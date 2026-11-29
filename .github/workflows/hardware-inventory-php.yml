@@ -47,3 +47,58 @@ jobs:
           for file in "${files[@]}"; do
             php -l "$file"
           done
+  migration-smoke:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: hardware_inventory_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP with PDO MySQL
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql
+          coverage: none
+      - name: Apply Hardware Inventory migrations in order
+        shell: bash
+        run: |
+          php <<'PHP'
+          <?php
+          $pdo = new PDO(
+              'mysql:host=127.0.0.1;port=3306;dbname=hardware_inventory_test;charset=utf8mb4',
+              'root',
+              'root',
+              [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::MYSQL_ATTR_MULTI_STATEMENTS => true]
+          );
+          $files = [
+              'migrations/043-hardware-inventory-core.sql',
+              'migrations/044-hardware-inventory-directory.sql',
+              'migrations/045-hardware-inventory-directory-batches.sql',
+              'migrations/046-hardware-inventory-directory-lock.sql',
+              'migrations/047-hardware-inventory-agent-capabilities.sql',
+              'migrations/048-hardware-inventory-directory-description.sql',
+              'migrations/049-hardware-inventory-directory-asset-link-unique.sql',
+              'migrations/050-hardware-inventory-agent-directory-scope.sql',
+          ];
+          foreach ($files as $file) {
+              $sql = file_get_contents($file);
+              if ($sql === false) {
+                  throw new RuntimeException("Cannot read migration: $file");
+              }
+              $pdo->exec($sql);
+              echo "Applied $file\n";
+          }
+          echo "Hardware Inventory schema migrations completed successfully.\n";
+          PHP
+
