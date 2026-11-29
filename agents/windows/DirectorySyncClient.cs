@@ -202,6 +202,7 @@ internal static class DirectorySyncClient
             if (!transient || attempt == 4)
                 throw new InvalidOperationException($"Directory API returned HTTP {(int)response.StatusCode}: {responseText}");
             var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
+            if (delay < TimeSpan.Zero) delay = TimeSpan.FromSeconds(2);
             await Task.Delay(delay > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : delay);
         }
     }
