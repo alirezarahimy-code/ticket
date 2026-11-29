@@ -229,7 +229,7 @@ function food_ticket_route_allowed(array $user, string $route): bool
         $readMenu = [
             'food-menu/status', 'food-menu/month', 'food-menu/catalog', 'food-menu/cancel-requests',
             'food-menu/emergency/people', 'food-menu/emergency/orders', 'food-menu/bulk-snapshot',
-            'food-menu/guest-requests', 'food-menu/reconciliation-employees',
+            'food-menu/guest-requests',
         ];
         $writeMenu = [
             'food-menu/catalog', 'food-menu/day', 'food-menu/cancel-request-decide',
@@ -249,6 +249,13 @@ function food_ticket_route_allowed(array $user, string $route): bool
             // ۱.۶۳.۴ — نگاشت سازمانی برای «نمایش بر اساس معاونت» در گزارش‌های غذا.
             'food-menu/org-map',
         ];
+        // This endpoint backs the editable leftover-allocation modal. The read-menu
+        // route gate must mirror the endpoint's authorization or menu editors are
+        // rejected before food_reconciliation_api_handle() can run.
+        if ($route === 'food-menu/reconciliation-employees') {
+            return $method === 'GET'
+                && (user_can($user, 'food.menu') || user_can($user, 'food.menu_edit'));
+        }
         if ($route === 'food-menu/emergency-window-state') {
             return $method === 'GET' && user_can($user, 'food.emergency_window');
         }

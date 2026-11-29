@@ -21,6 +21,14 @@ class LeftoverEmployeeListPermissionTests(unittest.TestCase):
         self.assertIn("$companyId", endpoint)
         self.assertNotIn("food_order_require_permission($user, 'food.menu');", endpoint)
 
+    def test_global_route_gate_also_allows_menu_edit_before_module_dispatch(self):
+        start = self.absent_report.index("function food_ticket_route_allowed")
+        end = self.absent_report.index("\nfunction ", start + 10)
+        route_gate = self.absent_report[start:end]
+        self.assertIn("if ($route === 'food-menu/reconciliation-employees')", route_gate)
+        self.assertIn("user_can($user, 'food.menu') || user_can($user, 'food.menu_edit')", route_gate)
+        self.assertNotIn("'food-menu/reconciliation-employees'", route_gate[route_gate.index("$readMenu = ["):route_gate.index("$writeMenu = [")])
+
     def test_server_scoped_absence_report_survives_the_1_63_7_base(self):
         self.assertIn("function food_ticket_absent_lunch_scope", self.absent_report)
         self.assertIn("food_ticket_api_absent($from, $to, $rangeTotals, is_array($user) ? $user : [])", self.absent_report)
