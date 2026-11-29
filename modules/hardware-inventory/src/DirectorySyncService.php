@@ -142,11 +142,16 @@ final class DirectorySyncService
     private static function validate(array $report): void
     {
         if (($report['schema_version'] ?? '') !== '1.0') throw new RuntimeException('نسخه قرارداد AD پشتیبانی نمی‌شود.');
-        if (!self::isUuid(strtolower((string) ($report['report_id'] ?? ''))) || !self::isUuid(strtolower((string) ($report['sync_id'] ?? '')))) {
+        if (!is_string($report['report_id'] ?? null) || !self::isUuid(strtolower($report['report_id']))
+            || !is_string($report['sync_id'] ?? null) || !self::isUuid(strtolower($report['sync_id']))) {
             throw new RuntimeException('شناسه همگام‌سازی معتبر نیست.');
         }
-        if (trim((string) ($report['domain_name'] ?? '')) === '') throw new RuntimeException('نام دامنه الزامی است.');
-        if (trim((string) ($report['search_base_dn'] ?? '')) === '') throw new RuntimeException('Search Base DN الزامی است.');
+        if (!is_string($report['domain_name'] ?? null) || trim($report['domain_name']) === '') {
+            throw new RuntimeException('نام دامنه الزامی است.');
+        }
+        if (!is_string($report['search_base_dn'] ?? null) || trim($report['search_base_dn']) === '') {
+            throw new RuntimeException('Search Base DN الزامی است.');
+        }
         if (!in_array(strtolower((string) ($report['status'] ?? '')), ['success', 'partial', 'failed'], true)) {
             throw new RuntimeException('وضعیت همگام‌سازی معتبر نیست.');
         }
@@ -154,14 +159,29 @@ final class DirectorySyncService
             throw new RuntimeException('تعداد یا ساختار رایانه‌های گزارش معتبر نیست.');
         }
         foreach ($report['computers'] as $computer) {
-            if (!is_array($computer) || !self::isUuid(strtolower((string) ($computer['directory_guid'] ?? ''))) || trim((string) ($computer['distinguished_name'] ?? '')) === '') {
+            if (!is_array($computer)
+                || !is_string($computer['directory_guid'] ?? null)
+                || !self::isUuid(strtolower($computer['directory_guid']))
+                || !is_string($computer['distinguished_name'] ?? null)
+                || trim($computer['distinguished_name']) === '') {
                 throw new RuntimeException('هر رکورد AD باید GUID و Distinguished Name معتبر داشته باشد.');
             }
-        }
-        foreach ($report['computers'] as $computer) {
-            foreach (['directory_guid', 'distinguished_name', 'description', 'hostname', 'dns_hostname', 'ou_path', 'site_name', 'object_sid', 'operating_system', 'operating_system_version', 'when_created', 'when_changed', 'last_logon_timestamp'] as $field) {
-                if (isset($computer[$field]) && !is_scalar($computer[$field])) throw new RuntimeException('فیلد متنی رکورد AD معتبر نیست.');
+            foreach (['description', 'hostname', 'dns_hostname', 'ou_path', 'site_name', 'object_sid', 'operating_system', 'operating_system_version', 'when_created', 'when_changed', 'last_logon_timestamp'] as $field) {
+                if (isset($computer[$field]) && !is_string($computer[$field])) {
+                    throw new RuntimeException('فیلد متنی رکورد AD معتبر نیست.');
+                }
             }
+            foreach (['user_account_control', 'usn_changed'] as $field) {
+                if (isset($computer[$field]) && !is_numeric($computer[$field])) {
+                    throw new RuntimeException('فیلد عددی رکورد AD معتبر نیست.');
+                }
+            }
+            if (isset($computer['enabled']) && !is_bool($computer['enabled']) && !in_array($computer['enabled'], [0, 1, '0', '1'], true)) {
+                throw new RuntimeException('وضعیت فعال‌بودن رایانه AD معتبر نیست.');
+            }
+        }
+        if (isset($report['errors']) && !is_array($report['errors'])) {
+            throw new RuntimeException('ساختار خطاهای همگام‌سازی معتبر نیست.');
         }
         if (($report['is_complete'] ?? false) === true && ($report['is_final'] ?? false) !== true) {
             throw new RuntimeException('فقط دسته نهایی می‌تواند همگام‌سازی کامل را اعلام کند.');
