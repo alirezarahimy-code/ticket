@@ -79,6 +79,7 @@ internal static class Program
         Collect("storage", "SELECT Index, DeviceID, Model, SerialNumber, FirmwareRevision, InterfaceType, MediaType, Size, Status, PNPDeviceID FROM Win32_DiskDrive",
             new[] { "Index", "DeviceID", "Model", "SerialNumber", "FirmwareRevision", "InterfaceType", "MediaType", "Size", "Status", "PNPDeviceID" }, components, statuses, errors);
         EnrichStorage(components, statuses, errors);
+        CollectPartitions(components, statuses, errors);
         Collect("network", "SELECT GUID, MACAddress, Description, Name, Manufacturer, NetConnectionID, Speed, AdapterType, PNPDeviceID FROM Win32_NetworkAdapter WHERE PhysicalAdapter = TRUE",
             new[] { "GUID", "MACAddress", "Description", "Name", "Manufacturer", "NetConnectionID", "Speed", "AdapterType", "PNPDeviceID" }, components, statuses, errors);
         if (components.TryGetValue("network", out var networkRows)) identifiers["mac_address"] = networkRows.Select(row => Clean(row.GetValueOrDefault("MACAddress")?.ToString())).FirstOrDefault(value => value is not null);
@@ -142,6 +143,30 @@ internal static class Program
         {
             Console.Error.WriteLine($"Upload failed: {ex.Message}");
             return 1;
+        }
+    }
+
+    private static void CollectPartitions(IDictionary<string, List<Dictionary<string, object?>>> components,
+        IDictionary<string, CollectionStatus> statuses, ICollection<CollectionError> errors)
+    {
+        try
+        {
+            var rows = Query("SELECT DiskIndex, Index, Name, Type, Size, BootPartition, PrimaryPartition, StartingOffset FROM Win32_DiskPartition",
+                new[] { "DiskIndex", "Index", "Name", "Type", "Size", "BootPartition", "PrimaryPartition", "StartingOffset" }, @"ROOT\CIMV2");
+            foreach (var row in rows)
+            {
+                row["type"] = "partition";
+                row["component_key"] = $"{row.GetValueOrDefault("DiskIndex")}:{row.GetValueOrDefault("Index")}";
+                row["partition_style"] = MarcoHardwareHelpers.PartitionStyle(row.GetValueOrDefault("Type")?.ToString());
+            }
+            components["partitions"] = rows;
+            statuses["partitions"] = Status(true, true);
+        }
+        catch (Exception ex)
+        {
+            components["partitions"] = [];
+            statuses["partitions"] = Status(false, false);
+            errors.Add(new CollectionError { Category = "partitions", Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
         }
     }
 
