@@ -115,13 +115,22 @@ internal static class Program
         var json = JsonSerializer.Serialize(report, JsonOptions);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var body = new StringContent(json, Encoding.UTF8, "application/json");
         try
         {
-            using var response = await http.PostAsync(uri, body);
-            var responseText = await response.Content.ReadAsStringAsync();
-            Console.WriteLine($"HTTP {(int)response.StatusCode}: {responseText}");
-            return response.IsSuccessStatusCode ? 0 : 1;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                using var body = new StringContent(json, Encoding.UTF8, "application/json");
+                using var response = await http.PostAsync(uri, body);
+                var responseText = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"HTTP {(int)response.StatusCode}: {responseText}");
+                if (response.IsSuccessStatusCode) return 0;
+                var transient = response.StatusCode == System.Net.HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
+                if (!transient || attempt == 4) return 1;
+                var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
+                if (delay < TimeSpan.Zero) delay = TimeSpan.FromSeconds(2);
+                await Task.Delay(delay > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : delay);
+            }
+            return 1;
         }
         catch (Exception ex)
         {
