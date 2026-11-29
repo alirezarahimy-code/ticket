@@ -30,6 +30,11 @@ jobs:
         run: dotnet restore agents/windows/HardwareInventory.Agent.csproj
       - name: Publish win-x64
         run: dotnet publish agents/windows/HardwareInventory.Agent.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore --output artifacts/hardware-inventory-agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hardware-inventory-agent-win-x64
+          path: artifacts/hardware-inventory-agent/**
+          if-no-files-found: error
       - name: Verify executable
         shell: pwsh
         run: |
