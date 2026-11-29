@@ -75,7 +75,7 @@ internal static class Program
         Collect("optical", "SELECT DeviceID, Name, Manufacturer, MediaType, PNPDeviceID FROM Win32_CDROMDrive",
             new[] { "DeviceID", "Name", "Manufacturer", "MediaType", "PNPDeviceID" }, components, statuses, errors);
         Collect("tpm", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, IsOwned_InitialValue, ManufacturerId, ManufacturerVersion, SpecVersion FROM Win32_Tpm",
-            new[] { "IsEnabled_InitialValue", "IsActivated_InitialValue", "IsOwned_InitialValue", "ManufacturerId", "ManufacturerVersion", "SpecVersion" }, components, statuses, errors, @"ROOT\\CIMV2\\Security\\MicrosoftTpm");
+            new[] { "IsEnabled_InitialValue", "IsActivated_InitialValue", "IsOwned_InitialValue", "ManufacturerId", "ManufacturerVersion", "SpecVersion" }, components, statuses, errors, @"ROOT\CIMV2\Security\MicrosoftTpm");
 
         var report = new InventoryReport
         {
@@ -132,7 +132,7 @@ internal static class Program
                 module["memory_type_name"] = MarcoHardwareHelpers.DescribeMemoryType(type);
                 module["form_factor_name"] = MarcoHardwareHelpers.DescribeFormFactor(ToInt(module.GetValueOrDefault("FormFactor")));
             }
-            var arrays = Query("SELECT MemoryDevices, MaxCapacity, MaxCapacityEx FROM Win32_PhysicalMemoryArray", new[] { "MemoryDevices", "MaxCapacity", "MaxCapacityEx" }, @"ROOT\\CIMV2");
+            var arrays = Query("SELECT MemoryDevices, MaxCapacity, MaxCapacityEx FROM Win32_PhysicalMemoryArray", new[] { "MemoryDevices", "MaxCapacity", "MaxCapacityEx" }, @"ROOT\CIMV2");
             ulong maxKb = 0;
             var slots = 0;
             foreach (var array in arrays)
@@ -170,7 +170,7 @@ internal static class Program
         try
         {
             var physical = Query("SELECT DeviceId, SerialNumber, MediaType, BusType, HealthStatus, FirmwareVersion, Size FROM MSFT_PhysicalDisk",
-                new[] { "DeviceId", "SerialNumber", "MediaType", "BusType", "HealthStatus", "FirmwareVersion", "Size" }, @"ROOT\\Microsoft\\Windows\\Storage");
+                new[] { "DeviceId", "SerialNumber", "MediaType", "BusType", "HealthStatus", "FirmwareVersion", "Size" }, @"ROOT\Microsoft\Windows\Storage");
             foreach (var item in physical)
             {
                 var id = item.GetValueOrDefault("DeviceId")?.ToString();
@@ -195,7 +195,7 @@ internal static class Program
         try
         {
             var counters = Query("SELECT DeviceId, Temperature, Wear, PowerOnHours FROM MSFT_StorageReliabilityCounter",
-                new[] { "DeviceId", "Temperature", "Wear", "PowerOnHours" }, @"ROOT\\Microsoft\\Windows\\Storage");
+                new[] { "DeviceId", "Temperature", "Wear", "PowerOnHours" }, @"ROOT\Microsoft\Windows\Storage");
             foreach (var counter in counters)
             {
                 var id = counter.GetValueOrDefault("DeviceId")?.ToString();
@@ -217,7 +217,7 @@ internal static class Program
         try
         {
             var predict = Query("SELECT InstanceName, PredictFailure FROM MSStorageDriver_FailurePredictStatus",
-                new[] { "InstanceName", "PredictFailure" }, @"ROOT\\WMI");
+                new[] { "InstanceName", "PredictFailure" }, @"ROOT\WMI");
             foreach (var prediction in predict)
             {
                 var instance = prediction.GetValueOrDefault("InstanceName")?.ToString();
@@ -226,7 +226,7 @@ internal static class Program
                 if (disk is not null) disk["smart_predict_failure"] = prediction.GetValueOrDefault("PredictFailure");
             }
             var smart = Query("SELECT InstanceName, VendorSpecific FROM MSStorageDriver_FailurePredictData",
-                new[] { "InstanceName", "VendorSpecific" }, @"ROOT\\WMI");
+                new[] { "InstanceName", "VendorSpecific" }, @"ROOT\WMI");
             foreach (var row in smart)
             {
                 var instance = row.GetValueOrDefault("InstanceName")?.ToString();
