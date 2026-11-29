@@ -163,6 +163,7 @@ if (!$agents) echo '<tr><td colspan="7">هنوز عاملی ثبت نشده اس
 echo '</tbody></table></div></section>';
 
 echo '<section class="card"><div class="page-heading"><div><h2>فهرست دارایی‌ها</h2><p class="muted">هویت داخلی هر دارایی ثابت است؛ hostname و MAC به‌تنهایی مبنای ادغام نیستند.</p></div></div><form method="get" class="inline-form"><input name="q" value="' . e((string) ($_GET['q'] ?? '')) . '" placeholder="جست‌وجوی نام، FQDN یا سریال"><button class="button secondary" type="submit">جست‌وجو</button></form>';
+echo '</section>';
 if ($directoryReady) {
     echo '<section class="card"><div class="page-heading"><div><h2>کشف رایانه‌های Active Directory</h2><p class="muted">اشیای دایرکتوری مستقل از Agent نگهداری می‌شوند؛ همگام‌سازی ناقص نباید باعث حذف رایانه‌ها شود.</p></div></div>';
     if ($directoryRun) {
@@ -190,6 +191,7 @@ if ($directoryReady) {
     echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن رایانه‌های AD، مهاجرت‌های 044 تا 049 را اجرا کنید.</p></section>';
 }
 
+echo '<section class="card">';
 echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>سازنده / مدل</th><th>سریال</th><th>آخرین گزارش</th><th></th></tr></thead><tbody>';
 
 foreach ($assets as $asset) {
