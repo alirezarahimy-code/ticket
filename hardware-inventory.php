@@ -137,7 +137,7 @@ if ($issuedToken !== null) {
     echo '<section class="card" style="border:1px solid var(--success,#27845b)"><h2>توکن عامل — نمایش یک‌باره</h2><p>این مقدار را در Secret Store یا متغیر محیطی مقصد ذخیره کنید. آن را در تیکت یا گزارش عمومی قرار ندهید.</p><code style="display:block;overflow-wrap:anywhere;padding:14px;background:var(--surface-2,#f4f5f7)">' . e($issuedToken) . '</code><p class="muted">عامل: ' . e($issuedLabel) . '</p></section>';
 }
 if (!$schemaReady) {
-    echo '<section class="card"><h2>پایگاه داده هنوز آماده نیست</h2><p>ابتدا از دیتابیس پشتیبان بگیرید و سپس فایل <code>migrations/043-hardware-inventory-core.sql</code> را اجرا کنید. این ماژول جداول قدیمی دارایی را تغییر نمی‌دهد.</p></section>';
+    echo '<section class="card"><h2>پایگاه داده هنوز آماده نیست</h2><p>ابتدا از دیتابیس پشتیبان بگیرید و سپس فایل <code>مهاجرت‌های <code>043</code> تا <code>050</code> را به‌ترتیب اجرا کنید. این ماژول جداول قدیمی دارایی را تغییر نمی‌دهد.</p></section>';
     render_footer();
     exit;
 }
