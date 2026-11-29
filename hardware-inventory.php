@@ -62,6 +62,9 @@ $selectedAsset = null;
 $components = [];
 $changes = [];
 $notes = [];
+$directoryComputers = [];
+$directoryRun = null;
+$directoryReady = false;
 $schemaReady = true;
 try {
     $agents = db()->query('SELECT id, agent_uuid, label, token_prefix, status, platform, agent_version, last_seen_at, created_at FROM inventory_agents ORDER BY created_at DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
@@ -73,6 +76,13 @@ try {
         $assets = $stmt->fetchAll(PDO::FETCH_ASSOC);
     } else {
         $assets = db()->query('SELECT * FROM inventory_assets ORDER BY last_reported_at DESC LIMIT 250')->fetchAll(PDO::FETCH_ASSOC);
+    }
+    try {
+        $directoryComputers = db()->query('SELECT directory_guid, domain_name, hostname, dns_hostname, ou_path, site_name, enabled, operating_system, operating_system_version, last_logon_timestamp, linked_asset_id, last_seen_at, stale_since FROM inventory_directory_computers ORDER BY last_seen_at DESC LIMIT 200')->fetchAll(PDO::FETCH_ASSOC);
+        $directoryRun = db()->query('SELECT domain_name, status, is_complete, objects_seen, objects_created, objects_updated, objects_stale, conflicts, error_count, completed_at FROM inventory_directory_sync_runs ORDER BY started_at DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: null;
+        $directoryReady = true;
+    } catch (PDOException) {
+        $directoryReady = false;
     }
     $selectedId = max(0, (int) ($_GET['asset_id'] ?? 0));
     if ($selectedId > 0) {
@@ -129,6 +139,24 @@ if (!$agents) echo '<tr><td colspan="6">هنوز عاملی ثبت نشده اس
 echo '</tbody></table></div></section>';
 
 echo '<section class="card"><div class="page-heading"><div><h2>فهرست دارایی‌ها</h2><p class="muted">هویت داخلی هر دارایی ثابت است؛ hostname و MAC به‌تنهایی مبنای ادغام نیستند.</p></div></div><form method="get" class="inline-form"><input name="q" value="' . e((string) ($_GET['q'] ?? '')) . '" placeholder="جست‌وجوی نام، FQDN یا سریال"><button class="button secondary" type="submit">جست‌وجو</button></form><div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>سازنده / مدل</th><th>سریال</th><th>آخرین گزارش</th><th></th></tr></thead><tbody>';
+if ($directoryReady) {
+    echo '<section class="card"><div class="page-heading"><div><h2>کشف رایانه‌های Active Directory</h2><p class="muted">اشیای دایرکتوری مستقل از Agent نگهداری می‌شوند؛ همگام‌سازی ناقص نباید باعث حذف رایانه‌ها شود.</p></div></div>';
+    if ($directoryRun) {
+        echo '<p>دامنه: <strong>' . e($directoryRun['domain_name']) . '</strong> • آخرین اجرا: ' . e((string) ($directoryRun['completed_at'] ?? 'در حال اجرا')) . ' • وضعیت: ' . e($directoryRun['status']) . ' • کامل: ' . ((int) $directoryRun['is_complete'] === 1 ? 'بله' : 'خیر') . '</p>';
+        echo '<p class="muted">مشاهده‌شده: ' . (int) $directoryRun['objects_seen'] . ' • ایجاد: ' . (int) $directoryRun['objects_created'] . ' • به‌روزرسانی: ' . (int) $directoryRun['objects_updated'] . ' • تعارض: ' . (int) $directoryRun['conflicts'] . ' • خطا: ' . (int) $directoryRun['error_count'] . '</p>';
+    } else {
+        echo '<p>هنوز اجرای همگام‌سازی Active Directory ثبت نشده است. سرویس LDAP/AD در مرحله بعدی توسعه متصل می‌شود.</p>';
+    }
+    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین مشاهده</th></tr></thead><tbody>';
+    foreach ($directoryComputers as $computer) {
+        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
+    }
+    if (!$directoryComputers) echo '<tr><td colspan="7">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
+    echo '</tbody></table></div></section>';
+} else {
+    echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن مستقل رایانه‌های AD، مهاجرت 044 را اجرا کنید. اتصال LDAP و همگام‌سازی واقعی هنوز در حال توسعه است.</p></section>';
+}
+
 foreach ($assets as $asset) {
     echo '<tr><td>' . e($asset['hostname']) . '</td><td>' . e(trim((string) ($asset['manufacturer'] ?? '') . ' ' . (string) ($asset['model'] ?? ''))) . '</td><td>' . e((string) ($asset['system_serial'] ?? '—')) . '</td><td>' . e((string) ($asset['last_reported_at'] ?? '—')) . '</td><td><a class="button secondary small" href="hardware-inventory.php?asset_id=' . (int) $asset['id'] . '">جزئیات</a></td></tr>';
 }
