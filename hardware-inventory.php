@@ -147,11 +147,11 @@ if ($directoryReady) {
     } else {
         echo '<p>هنوز اجرای همگام‌سازی Active Directory ثبت نشده است. سرویس LDAP/AD در مرحله بعدی توسعه متصل می‌شود.</p>';
     }
-    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین مشاهده</th></tr></thead><tbody>';
+    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>توضیحات AD</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین مشاهده</th></tr></thead><tbody>';
     foreach ($directoryComputers as $computer) {
-        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
+        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['description'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
     }
-    if (!$directoryComputers) echo '<tr><td colspan="7">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
+    if (!$directoryComputers) echo '<tr><td colspan="8">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
     echo '</tbody></table></div></section>';
 } else {
     echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن مستقل رایانه‌های AD، مهاجرت 044 را اجرا کنید. اتصال LDAP و همگام‌سازی واقعی هنوز در حال توسعه است.</p></section>';
