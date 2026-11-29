@@ -1,0 +1,71 @@
+-- Active Directory discovery inventory. AD computer objects are stored independently
+-- from installed agents/assets so un-enrolled and currently-offline computers remain visible.
+CREATE TABLE IF NOT EXISTS inventory_directory_computers (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  directory_guid CHAR(36) NOT NULL,
+  domain_name VARCHAR(190) NOT NULL,
+  distinguished_name VARCHAR(1000) NOT NULL,
+  hostname VARCHAR(190) NULL,
+  dns_hostname VARCHAR(255) NULL,
+  ou_path VARCHAR(1000) NULL,
+  site_name VARCHAR(190) NULL,
+  object_sid VARCHAR(190) NULL,
+  user_account_control BIGINT UNSIGNED NULL,
+  enabled TINYINT(1) NULL,
+  operating_system VARCHAR(190) NULL,
+  operating_system_version VARCHAR(100) NULL,
+  when_created DATETIME NULL,
+  when_changed DATETIME NULL,
+  last_logon_timestamp DATETIME NULL,
+  usn_changed BIGINT UNSIGNED NULL,
+  linked_asset_id BIGINT UNSIGNED NULL,
+  sync_run_id BIGINT UNSIGNED NULL,
+  last_seen_at DATETIME NOT NULL,
+  stale_since DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_inventory_directory_computer_guid (directory_guid),
+  KEY ix_inventory_directory_computer_hostname (hostname),
+  KEY ix_inventory_directory_computer_dns (dns_hostname),
+  KEY ix_inventory_directory_computer_domain (domain_name),
+  KEY ix_inventory_directory_computer_asset (linked_asset_id),
+  KEY ix_inventory_directory_computer_seen (last_seen_at),
+  CONSTRAINT fk_inventory_directory_computer_asset FOREIGN KEY (linked_asset_id) REFERENCES inventory_assets(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS inventory_directory_sync_runs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  run_uuid CHAR(36) NOT NULL,
+  domain_name VARCHAR(190) NOT NULL,
+  search_base_dn VARCHAR(1000) NULL,
+  status VARCHAR(20) NOT NULL,
+  is_complete TINYINT(1) NOT NULL DEFAULT 0,
+  objects_seen INT UNSIGNED NOT NULL DEFAULT 0,
+  objects_created INT UNSIGNED NOT NULL DEFAULT 0,
+  objects_updated INT UNSIGNED NOT NULL DEFAULT 0,
+  objects_stale INT UNSIGNED NOT NULL DEFAULT 0,
+  conflicts INT UNSIGNED NOT NULL DEFAULT 0,
+  error_count INT UNSIGNED NOT NULL DEFAULT 0,
+  error_summary TEXT NULL,
+  started_at DATETIME NOT NULL,
+  completed_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_inventory_directory_run_uuid (run_uuid),
+  KEY ix_inventory_directory_run_domain_time (domain_name, started_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS inventory_directory_settings (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  domain_name VARCHAR(190) NOT NULL,
+  ldap_server VARCHAR(255) NULL,
+  ldap_port SMALLINT UNSIGNED NOT NULL DEFAULT 636,
+  search_base_dn VARCHAR(1000) NOT NULL,
+  use_ldaps TINYINT(1) NOT NULL DEFAULT 1,
+  auth_mode VARCHAR(20) NOT NULL DEFAULT 'integrated',
+  page_size SMALLINT UNSIGNED NOT NULL DEFAULT 500,
+  enabled TINYINT(1) NOT NULL DEFAULT 0,
+  last_successful_sync_at DATETIME NULL,
+  updated_by INT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_inventory_directory_domain (domain_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
