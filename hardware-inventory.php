@@ -82,7 +82,7 @@ try {
     }
     try {
         $directoryComputers = db()->query('SELECT directory_guid, domain_name, hostname, dns_hostname, ou_path, site_name, enabled, operating_system, operating_system_version, last_logon_timestamp, linked_asset_id, last_seen_at, stale_since FROM inventory_directory_computers ORDER BY last_seen_at DESC LIMIT 200')->fetchAll(PDO::FETCH_ASSOC);
-        $directoryRun = db()->query('SELECT domain_name, status, is_complete, objects_seen, objects_created, objects_updated, objects_stale, conflicts, error_count, completed_at FROM inventory_directory_sync_runs ORDER BY started_at DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: null;
+        $directoryRun = db()->query("SELECT sync_uuid, domain_name, CASE WHEN MAX(is_complete) = 1 THEN 'success' ELSE 'partial' END AS status, MAX(is_complete) AS is_complete, SUM(objects_seen) AS objects_seen, SUM(objects_created) AS objects_created, SUM(objects_updated) AS objects_updated, SUM(objects_stale) AS objects_stale, SUM(conflicts) AS conflicts, SUM(error_count) AS error_count, MAX(completed_at) AS completed_at FROM inventory_directory_sync_runs WHERE sync_uuid = (SELECT sync_uuid FROM inventory_directory_sync_runs ORDER BY started_at DESC, id DESC LIMIT 1) GROUP BY sync_uuid, domain_name")->fetch(PDO::FETCH_ASSOC) ?: null;
         $directoryReady = true;
     } catch (PDOException) {
         $directoryReady = false;
