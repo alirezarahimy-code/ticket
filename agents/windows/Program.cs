@@ -57,6 +57,12 @@ internal static class Program
         if (system is not null) systemRows.Add(ToComponent(system, "system"));
         components["system"] = systemRows;
         statuses["system"] = Status(system is not null, system is not null);
+        components["bios"] = bios is null ? [] : [ToComponent(bios, "bios")];
+        statuses["bios"] = Status(bios is not null, bios is not null);
+        components["motherboard"] = board is null ? [] : [ToComponent(board, "motherboard")];
+        statuses["motherboard"] = Status(board is not null, board is not null);
+        components["os"] = os is null ? [] : [ToComponent(os, "os")];
+        statuses["os"] = Status(os is not null, os is not null);
 
         Collect("cpu", "SELECT DeviceID, Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, ProcessorId, SocketDesignation FROM Win32_Processor",
             new[] { "DeviceID", "Name", "Manufacturer", "NumberOfCores", "NumberOfLogicalProcessors", "MaxClockSpeed", "ProcessorId", "SocketDesignation" }, components, statuses, errors);
@@ -70,8 +76,7 @@ internal static class Program
             new[] { "GUID", "MACAddress", "Description", "Name", "Manufacturer", "NetConnectionID", "Speed", "AdapterType", "PNPDeviceID" }, components, statuses, errors);
         Collect("gpu", "SELECT PNPDeviceID, Name, AdapterCompatibility, VideoProcessor, AdapterRAM, DriverVersion, VideoModeDescription FROM Win32_VideoController",
             new[] { "PNPDeviceID", "Name", "AdapterCompatibility", "VideoProcessor", "AdapterRAM", "DriverVersion", "VideoModeDescription" }, components, statuses, errors);
-        Collect("monitor", "SELECT PNPDeviceID, Name, MonitorManufacturer, MonitorType, SerialNumberID, UserFriendlyName, WeekOfManufacture, YearOfManufacture FROM WmiMonitorID",
-            new[] { "PNPDeviceID", "Name", "MonitorManufacturer", "MonitorType", "SerialNumberID", "UserFriendlyName", "WeekOfManufacture", "YearOfManufacture" }, components, statuses, errors, @"ROOT\WMI");
+        CollectMonitors(components, statuses, errors);
         Collect("optical", "SELECT DeviceID, Name, Manufacturer, MediaType, PNPDeviceID FROM Win32_CDROMDrive",
             new[] { "DeviceID", "Name", "Manufacturer", "MediaType", "PNPDeviceID" }, components, statuses, errors);
         Collect("tpm", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, IsOwned_InitialValue, ManufacturerId, ManufacturerVersion, SpecVersion FROM Win32_Tpm",
@@ -115,6 +120,46 @@ internal static class Program
             Console.Error.WriteLine($"Upload failed: {ex.Message}");
             return 1;
         }
+    }
+
+    private static void CollectMonitors(IDictionary<string, List<Dictionary<string, object?>>> components,
+        IDictionary<string, CollectionStatus> statuses, ICollection<CollectionError> errors)
+    {
+        try
+        {
+            var rows = Query("SELECT InstanceName, Active, ManufacturerName, ProductCodeID, SerialNumberID, UserFriendlyName, WeekOfManufacture, YearOfManufacture FROM WmiMonitorID",
+                new[] { "InstanceName", "Active", "ManufacturerName", "ProductCodeID", "SerialNumberID", "UserFriendlyName", "WeekOfManufacture", "YearOfManufacture" }, @"ROOT\WMI");
+            foreach (var row in rows)
+            {
+                row["type"] = "monitor";
+                row["component_key"] = row.GetValueOrDefault("InstanceName")?.ToString() ?? ComponentKey("monitor", row);
+                row["manufacturer"] = DecodeEdidString(row.GetValueOrDefault("ManufacturerName"));
+                row["product_code"] = DecodeEdidString(row.GetValueOrDefault("ProductCodeID"));
+                row["serial_number"] = DecodeEdidString(row.GetValueOrDefault("SerialNumberID"));
+                row["display_name"] = DecodeEdidString(row.GetValueOrDefault("UserFriendlyName"));
+            }
+            components["monitor"] = rows;
+            statuses["monitor"] = Status(true, true);
+        }
+        catch (Exception ex)
+        {
+            components["monitor"] = [];
+            statuses["monitor"] = Status(false, false);
+            errors.Add(new CollectionError { Category = "monitor", Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+        }
+    }
+
+    private static string? DecodeEdidString(object? value)
+    {
+        if (value is null) return null;
+        var raw = value.ToString();
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var chars = raw.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => ushort.TryParse(part.Trim(), out var code) ? (char)code : '\0')
+            .TakeWhile(ch => ch != '\0')
+            .ToArray();
+        var decoded = new string(chars).Trim();
+        return string.IsNullOrWhiteSpace(decoded) ? null : decoded;
     }
 
     private static void EnrichMemory(IDictionary<string, List<Dictionary<string, object?>>> components,
