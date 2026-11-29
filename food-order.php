@@ -3885,13 +3885,30 @@ function food_order_menu_api_handle(string $route, array $user): never
         food_order_require_permission($user, 'food.menu_edit');
         food_order_send_json(food_order_save_cancel_request_cutoff($user, food_order_api_body()));
     }
+    // Handle this route before the broader reconciliation module dispatch so even
+    // older module/dispatcher combinations cannot fall through to the generic 404.
+    if ($method === 'GET' && $route === 'food-menu/reconciliation-employees') {
+        if (!food_order_user_can($user, 'food.menu') && !food_order_user_can($user, 'food.menu_edit')) {
+            food_order_send_json(['error' => 'دسترسی به فهرست پرسنل مجاز نیست.'], 403);
+        }
+        $companyId = max(1, (int) ($user['company_id'] ?? 1));
+        $stmt = db()->prepare("SELECT id, full_name, employee_number FROM users
+            WHERE company_id = ? AND is_active = 1 AND role IN ('user', 'local_user')
+            ORDER BY full_name, id LIMIT 3000");
+        $stmt->execute([$companyId]);
+        $items = array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'name' => (string) ($row['full_name'] ?? ''),
+            'employee_number' => (string) ($row['employee_number'] ?? ''),
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        food_order_send_json(['items' => $items]);
+    }
     try {
         if (in_array($route, [
             'food-menu/reconciliation', 'food-menu/reconciliation-save',
             'food-menu/reconciliation-remainder',
             'food-menu/guest-actuals',
             'food-menu/reconciliation-export', 'food-menu/invoice-upload', 'food-menu/invoice-file',
-            'food-menu/reconciliation-employees',
         ], true)) {
             if (!function_exists('food_reconciliation_api_handle')) {
                 throw new RuntimeException('ماژول تطبیق و فاکتور غذا بارگذاری نشده است.');
