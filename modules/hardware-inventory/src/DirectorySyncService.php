@@ -58,13 +58,13 @@ final class DirectorySyncService
 
             $upsert = $pdo->prepare(
                 'INSERT INTO inventory_directory_computers
-                 (directory_guid, domain_name, distinguished_name, hostname, dns_hostname, ou_path, site_name,
+                 (directory_guid, domain_name, distinguished_name, description, hostname, dns_hostname, ou_path, site_name,
                   object_sid, user_account_control, enabled, operating_system, operating_system_version,
                   when_created, when_changed, last_logon_timestamp, usn_changed, sync_run_id, last_sync_uuid,
                   last_seen_at, stale_since)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NULL)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NULL)
                  ON DUPLICATE KEY UPDATE
-                  domain_name = VALUES(domain_name), distinguished_name = VALUES(distinguished_name),
+                  domain_name = VALUES(domain_name), distinguished_name = VALUES(distinguished_name), description = VALUES(description),
                   hostname = VALUES(hostname), dns_hostname = VALUES(dns_hostname), ou_path = VALUES(ou_path),
                   site_name = VALUES(site_name), object_sid = VALUES(object_sid),
                   user_account_control = VALUES(user_account_control), enabled = VALUES(enabled),
@@ -91,7 +91,7 @@ final class DirectorySyncService
                 $uac = isset($computer['user_account_control']) ? max(0, (int) $computer['user_account_control']) : null;
                 $enabled = isset($computer['enabled']) ? ((bool) $computer['enabled'] ? 1 : 0) : (is_int($uac) ? (($uac & 2) === 0 ? 1 : 0) : null);
                 $upsert->execute([
-                    $guid, $domain, $dn, self::text($computer['hostname'] ?? '', 190),
+                    $guid, $domain, $dn, self::text($computer['description'] ?? '', 2000), self::text($computer['hostname'] ?? '', 190),
                     self::text($computer['dns_hostname'] ?? '', 255),
                     self::text($computer['ou_path'] ?? self::deriveOu($dn), 1000),
                     self::text($computer['site_name'] ?? '', 190),
