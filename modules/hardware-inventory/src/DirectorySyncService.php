@@ -158,6 +158,11 @@ final class DirectorySyncService
                 throw new RuntimeException('هر رکورد AD باید GUID و Distinguished Name معتبر داشته باشد.');
             }
         }
+        foreach ($report['computers'] as $computer) {
+            foreach (['directory_guid', 'distinguished_name', 'description', 'hostname', 'dns_hostname', 'ou_path', 'site_name', 'object_sid', 'operating_system', 'operating_system_version', 'when_created', 'when_changed', 'last_logon_timestamp'] as $field) {
+                if (isset($computer[$field]) && !is_scalar($computer[$field])) throw new RuntimeException('فیلد متنی رکورد AD معتبر نیست.');
+            }
+        }
         if (($report['is_complete'] ?? false) === true && ($report['is_final'] ?? false) !== true) {
             throw new RuntimeException('فقط دسته نهایی می‌تواند همگام‌سازی کامل را اعلام کند.');
         }
