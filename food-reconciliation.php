@@ -1477,10 +1477,22 @@ function food_reconciliation_api_handle(string $route, string $method, array $us
         }
     }
     if ($method === 'GET' && $route === 'food-menu/reconciliation-employees') {
-        food_order_require_permission($user, 'food.menu');
-        $stmt=db()->prepare("SELECT id, full_name, employee_number FROM users WHERE company_id=? AND is_active=1 AND role IN ('user','local_user') ORDER BY full_name LIMIT 3000");
-        $stmt->execute([(int)($user['company_id']??1)]);
-        food_order_send_json(['items'=>array_map(static fn($r)=>['id'=>(int)$r['id'],'name'=>(string)$r['full_name'],'employee_number'=>(string)($r['employee_number']??'')],$stmt->fetchAll(PDO::FETCH_ASSOC))]);
+        // The leftover editor is available to users who can edit the food menu,
+        // even when they do not also have the separate read-only food.menu grant.
+        if (!food_order_user_can($user, 'food.menu') && !food_order_user_can($user, 'food.menu_edit')) {
+            throw new RuntimeException('دسترسی به فهرست پرسنل مجاز نیست.');
+        }
+        $companyId = max(1, (int) ($user['company_id'] ?? 1));
+        $stmt = db()->prepare("SELECT id, full_name, employee_number FROM users
+            WHERE company_id = ? AND is_active = 1 AND role IN ('user', 'local_user')
+            ORDER BY full_name, id LIMIT 3000");
+        $stmt->execute([$companyId]);
+        $items = array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'name' => (string) ($row['full_name'] ?? ''),
+            'employee_number' => (string) ($row['employee_number'] ?? ''),
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        food_order_send_json(['items' => $items]);
     }
     if ($method === 'POST' && $route === 'food-menu/reconciliation-save') {
         food_order_send_json(food_reconciliation_save(food_order_api_body(), $user));
