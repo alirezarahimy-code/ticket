@@ -11,6 +11,12 @@ use Ticket\HardwareInventory\DirectorySyncService;
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
+    http_response_code(426);
+    echo json_encode(['ok' => false, 'error' => 'همگام‌سازی Active Directory فقط از طریق HTTPS مجاز است.'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 function hardware_inventory_directory_reply(int $status, array $body): never
 {
     http_response_code($status);
