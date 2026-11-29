@@ -18,6 +18,10 @@ function hardware_inventory_reply(int $status, array $body): never
     exit;
 }
 
+if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
+    hardware_inventory_reply(426, ['ok' => false, 'error' => 'ارسال گزارش عامل فقط از طریق HTTPS مجاز است.']);
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
     hardware_inventory_reply(405, ['ok' => false, 'error' => 'فقط POST مجاز است.']);
