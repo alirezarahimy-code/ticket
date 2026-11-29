@@ -11,6 +11,7 @@ final class DirectorySyncService
     public static function ingest(PDO $pdo, array $agent, array $report): array
     {
         self::validate($report);
+        self::assertAgentScope($agent, $report);
         $reportId = strtolower((string) $report['report_id']);
         $syncId = strtolower((string) $report['sync_id']);
         $domain = self::text($report['domain_name'], 190);
@@ -139,6 +140,22 @@ final class DirectorySyncService
         }
     }
 
+    private static function assertAgentScope(array $agent, array $report): void
+    {
+        if ((int) ($agent['can_directory_sync'] ?? 0) !== 1) {
+            throw new RuntimeException('این عامل مجوز همگام‌سازی Active Directory ندارد.');
+        }
+        $allowedDomain = trim((string) ($agent['directory_domain'] ?? ''));
+        $allowedBase = trim((string) ($agent['directory_search_base_dn'] ?? ''));
+        $reportedDomain = trim((string) ($report['domain_name'] ?? ''));
+        $reportedBase = trim((string) ($report['search_base_dn'] ?? ''));
+        if ($allowedDomain === '' || $allowedBase === ''
+            || strcasecmp($allowedDomain, $reportedDomain) !== 0
+            || strcasecmp($allowedBase, $reportedBase) !== 0) {
+            throw new RuntimeException('دامنه یا Search Base DN گزارش با محدوده مجاز تعریف‌شده برای این عامل مطابقت ندارد.');
+        }
+    }
+
     private static function validate(array $report): void
     {
         if (($report['schema_version'] ?? '') !== '1.0') throw new RuntimeException('نسخه قرارداد AD پشتیبانی نمی‌شود.');
@@ -158,13 +175,25 @@ final class DirectorySyncService
         if (!is_array($report['computers'] ?? null) || count($report['computers']) > 1000) {
             throw new RuntimeException('تعداد یا ساختار رایانه‌های گزارش معتبر نیست.');
         }
+        $seenGuids = [];
+        $domain = trim((string) $report['domain_name']);
+        $base = trim((string) $report['search_base_dn']);
         foreach ($report['computers'] as $computer) {
             if (!is_array($computer)
                 || !is_string($computer['directory_guid'] ?? null)
                 || !self::isUuid(strtolower($computer['directory_guid']))
                 || !is_string($computer['distinguished_name'] ?? null)
-                || trim($computer['distinguished_name']) === '') {
-                throw new RuntimeException('هر رکورد AD باید GUID و Distinguished Name معتبر داشته باشد.');
+                || trim($computer['distinguished_name']) === ''
+                || !is_string($computer['domain_name'] ?? null)
+                || strcasecmp(trim($computer['domain_name']), $domain) !== 0) {
+                throw new RuntimeException('هر رکورد AD باید GUID، دامنه و Distinguished Name معتبر و هم‌دامنه داشته باشد.');
+            }
+            $guid = strtolower($computer['directory_guid']);
+            if (isset($seenGuids[$guid])) throw new RuntimeException('یک GUID تکراری در یک دسته همگام‌سازی دریافت شد.');
+            $seenGuids[$guid] = true;
+            $dn = trim($computer['distinguished_name']);
+            if (strcasecmp($dn, $base) !== 0 && !str_ends_with(strtolower($dn), ',' . strtolower($base))) {
+                throw new RuntimeException('رکورد رایانه خارج از Search Base مجاز قرار دارد.');
             }
             foreach (['description', 'hostname', 'dns_hostname', 'ou_path', 'site_name', 'object_sid', 'operating_system', 'operating_system_version', 'when_created', 'when_changed', 'last_logon_timestamp'] as $field) {
                 if (isset($computer[$field]) && !is_string($computer[$field])) {
@@ -183,8 +212,11 @@ final class DirectorySyncService
         if (isset($report['errors']) && !is_array($report['errors'])) {
             throw new RuntimeException('ساختار خطاهای همگام‌سازی معتبر نیست.');
         }
-        if (($report['is_complete'] ?? false) === true && ($report['is_final'] ?? false) !== true) {
-            throw new RuntimeException('فقط دسته نهایی می‌تواند همگام‌سازی کامل را اعلام کند.');
+        foreach (['is_final', 'is_complete'] as $flag) {
+            if (isset($report[$flag]) && !is_bool($report[$flag])) throw new RuntimeException('پرچم نهایی‌بودن گزارش معتبر نیست.');
+        }
+        if (($report['is_complete'] ?? false) === true && (($report['is_final'] ?? false) !== true || strtolower((string) ($report['status'] ?? '')) !== 'success')) {
+            throw new RuntimeException('فقط دسته نهایی موفق می‌تواند همگام‌سازی کامل را اعلام کند.');
         }
     }
 
