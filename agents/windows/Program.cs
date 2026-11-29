@@ -415,7 +415,7 @@ internal static class Program
         {
             "cpu" => new[] { "DeviceID", "ProcessorId" },
             "memory" => new[] { "DeviceLocator", "BankLabel", "SerialNumber" },
-            "storage" => new[] { "SerialNumber", "DeviceID", "Model" },
+            "storage" => new[] { "DeviceID", "SerialNumber", "Model" },
             "network" => new[] { "GUID", "MACAddress", "PNPDeviceID" },
             "gpu" => new[] { "PNPDeviceID", "Name" },
             "monitor" => new[] { "PNPDeviceID", "SerialNumberID", "UserFriendlyName" },
