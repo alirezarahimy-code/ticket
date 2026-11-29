@@ -54,18 +54,19 @@ internal static class DirectorySyncClient
         var invalidRecords = 0;
         var pending = new List<DirectoryComputer>(UploadBatchSize);
 
-        using var connection = new LdapConnection(new LdapDirectoryIdentifier(server, port))
-        {
-            AuthType = AuthType.Negotiate,
-            Credential = CredentialCache.DefaultNetworkCredentials,
-            Timeout = TimeSpan.FromSeconds(90)
-        };
-        connection.SessionOptions.ProtocolVersion = 3;
-        connection.SessionOptions.SecureSocketLayer = useLdaps;
-        connection.SessionOptions.ReferralChasing = ReferralChasingOptions.None;
 
         try
         {
+            using var connection = new LdapConnection(new LdapDirectoryIdentifier(server, port))
+            {
+                AuthType = AuthType.Negotiate,
+                Credential = CredentialCache.DefaultNetworkCredentials,
+                Timeout = TimeSpan.FromSeconds(90)
+            };
+            connection.SessionOptions.ProtocolVersion = 3;
+            connection.SessionOptions.SecureSocketLayer = useLdaps;
+            connection.SessionOptions.ReferralChasing = ReferralChasingOptions.None;
+    
             connection.Bind();
             byte[] cookie = [];
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
@@ -78,7 +79,7 @@ internal static class DirectorySyncClient
                     "(&(objectCategory=computer)(objectClass=computer))",
                     SearchScope.Subtree,
                     "cn", "sAMAccountName", "dNSHostName", "distinguishedName", "objectGUID", "description",
-                    "userAccountControl", "description", "whenCreated", "whenChanged",
+                    "userAccountControl", "whenCreated", "whenChanged",
                     "lastLogonTimestamp", "operatingSystem", "operatingSystemVersion", "objectSid", "uSNChanged",
                     "msDS-SiteName");
                 request.Controls.Add(new PageResultRequestControl(PageSize) { Cookie = cookie });
@@ -94,27 +95,38 @@ internal static class DirectorySyncClient
                 }
 
                 var morePages = cookie.Length > 0;
-                if (pending.Count >= UploadBatchSize)
+                if (morePages)
                 {
-                    var batch = pending.ToList();
-                    pending.Clear();
-                    await UploadAsync(http, uri, token, syncId, domain, baseDn, started, batch, isFinal: false, isComplete: false);
-                    uploaded += batch.Count;
-                }
-
-                if (!morePages)
-                {
-                    if (pending.Count > 0 || total == 0)
+                    while (pending.Count >= UploadBatchSize)
                     {
-                        await UploadAsync(http, uri, token, syncId, domain, baseDn, started, pending.ToList(), isFinal: true, isComplete: invalidRecords == 0);
-                        uploaded += pending.Count;
+                        var batch = pending.Take(UploadBatchSize).ToList();
+                        pending.RemoveRange(0, batch.Count);
+                        await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, isFinal: false, isComplete: false);
+                        uploaded += batch.Count;
+                    }
+                }
+                else
+                {
+                    while (pending.Count > UploadBatchSize)
+                    {
+                        var batch = pending.Take(UploadBatchSize).ToList();
+                        pending.RemoveRange(0, batch.Count);
+                        await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, isFinal: false, isComplete: false);
+                        uploaded += batch.Count;
+                    }
+
+                    if (pending.Count > 0 || total == 0 || invalidRecords > 0)
+                    {
+                        var finalBatch = pending.ToList();
+                        await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, isFinal: true, isComplete: invalidRecords == 0);
+                        uploaded += finalBatch.Count;
                         pending.Clear();
                     }
                     else
                     {
-                        // The last complete 250-item batch may have been sent before the LDAP page cookie
-                        // revealed that this was the final page. Send an empty final marker for safe stale marking.
-                        await UploadAsync(http, uri, token, syncId, domain, baseDn, started, [], isFinal: true, isComplete: invalidRecords == 0);
+                        // All records were already sent in earlier pages; send a final marker only after
+                        // the complete LDAP search has returned an empty paging cookie.
+                        await UploadAsync(http, uri, syncId, domain, baseDn, started, [], isFinal: true, isComplete: true);
                     }
                 }
             } while (cookie.Length > 0);
@@ -161,7 +173,7 @@ internal static class DirectorySyncClient
         };
     }
 
-    private static async Task UploadAsync(HttpClient http, Uri endpoint, string token, Guid syncId,
+    private static async Task UploadAsync(HttpClient http, Uri endpoint, Guid syncId,
         string domain, string baseDn, DateTimeOffset started, IReadOnlyList<DirectoryComputer> computers,
         bool isFinal, bool isComplete)
     {
