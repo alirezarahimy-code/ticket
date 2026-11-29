@@ -1,0 +1,49 @@
+name: Hardware Inventory PHP Syntax
+
+on:
+  push:
+    branches:
+      - feature/hardware-inventory-20261130
+    paths:
+      - 'api/hardware-inventory*.php'
+      - 'hardware-inventory.php'
+      - 'modules/hardware-inventory/**'
+      - '.github/workflows/hardware-inventory-php.yml'
+  pull_request:
+    branches:
+      - feature/hardware-inventory-20261130
+    paths:
+      - 'api/hardware-inventory*.php'
+      - 'hardware-inventory.php'
+      - 'modules/hardware-inventory/**'
+      - '.github/workflows/hardware-inventory-php.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Lint Hardware Inventory PHP files
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            api/hardware-inventory.php
+            api/hardware-inventory-directory.php
+            hardware-inventory.php
+            modules/hardware-inventory/src/AgentAuthenticator.php
+            modules/hardware-inventory/src/DirectorySyncService.php
+            modules/hardware-inventory/src/InventoryService.php
+          )
+          for file in "${files[@]}"; do
+            php -l "$file"
+          done
