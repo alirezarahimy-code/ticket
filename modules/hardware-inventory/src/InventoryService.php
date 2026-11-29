@@ -230,8 +230,8 @@ final class InventoryService
 
     private static function placeholder(string $value): bool
     {
-        return in_array(strtolower(trim($value)), ['', 'none', 'unknown', 'not available', 'n/a', 'default string', 'to be filled by o.e.m.'], true)
-            || preg_match('/^0{4,}(-0{2,})*$/', trim($value)) === 1;
+        return in_array(strtolower(trim($value)), ['', 'none', 'unknown', 'not available', 'not specified', 'not applicable', 'system serial number', 'n/a', 'default string', 'to be filled by o.e.m.'], true)
+            || preg_match('/^(0{4,}(-0{2,})*|f{8}-f{4}-f{4}-f{4}-f{12})$/i', trim($value)) === 1;
     }
 
     private static function dateOrNull(mixed $value): ?string
