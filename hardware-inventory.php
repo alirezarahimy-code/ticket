@@ -27,7 +27,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'issue_agent') {
             $editor = require_permission('asset.edit');
             $issuedLabel = trim((string) ($_POST['label'] ?? ''));
-            $issued = AgentAuthenticator::issue(db(), $issuedLabel, (int) $editor['id']);
+            $issued = AgentAuthenticator::issue(db(), $issuedLabel, (int) $editor['id'], isset($_POST['can_directory_sync']) && $_POST['can_directory_sync'] === '1');
             $issuedToken = $issued['token'];
             $successMessage = 'عامل جدید ایجاد شد. توکن را همین حالا در مقصد امن ذخیره کنید؛ بعداً قابل نمایش نیست.';
         } elseif ($action === 'revoke_agent') {
@@ -67,7 +67,7 @@ $directoryRun = null;
 $directoryReady = false;
 $schemaReady = true;
 try {
-    $agents = db()->query('SELECT id, agent_uuid, label, token_prefix, status, platform, agent_version, last_seen_at, created_at FROM inventory_agents ORDER BY created_at DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
+    $agents = db()->query('SELECT id, agent_uuid, label, token_prefix, status, platform, can_directory_sync, agent_version, last_seen_at, created_at FROM inventory_agents ORDER BY created_at DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
     $q = trim((string) ($_GET['q'] ?? ''));
     if ($q !== '') {
         $like = '%' . $q . '%';
@@ -121,21 +121,21 @@ if (!$schemaReady) {
 echo '<div class="grid grid-2">';
 echo '<section class="card"><h2>ثبت عامل جدید</h2><p class="muted">برای هر رایانه یک توکن مستقل صادر کنید؛ توکن قابل لغو است و فقط هنگام صدور نمایش داده می‌شود.</p>';
 if (user_can($user, 'asset.edit')) {
-    echo '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="issue_agent"><label>نام عامل / رایانه<input name="label" maxlength="190" required placeholder="مثلاً PC-IT-014"></label><button class="button" type="submit">صدور توکن عامل</button></form>';
+    echo '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="issue_agent"><label>نام عامل / رایانه<input name="label" maxlength="190" required placeholder="مثلاً PC-IT-014"></label><label class="checkbox-label"><input type="checkbox" name="can_directory_sync" value="1"> مجاز به همگام‌سازی Active Directory (فقط برای عامل سرور دامنه)</label><button class="button" type="submit">صدور توکن عامل</button></form>';
 } else {
     echo '<p>برای صدور یا لغو عامل، مجوز ویرایش دارایی لازم است.</p>';
 }
 echo '</section><section class="card"><h2>خلاصه موجودی</h2><div class="inventory-summary"><div><strong>' . count($assets) . '</strong><span>دارایی در فهرست جاری</span></div><div><strong>' . count(array_filter($agents, static fn($a) => $a['status'] === 'active')) . '</strong><span>عامل فعال (۱۰۰ مورد اخیر)</span></div><div><strong>' . count(array_filter($agents, static fn($a) => !empty($a['last_seen_at']) && strtotime((string)$a['last_seen_at']) > time() - 86400)) . '</strong><span>عامل گزارش‌دهنده در ۲۴ ساعت</span></div></div></section></div>';
 
-echo '<section class="card"><div class="page-heading"><div><h2>عامل‌های ثبت‌شده</h2><p class="muted">وضعیت اتصال بر اساس آخرین heartbeat / گزارش</p></div></div><div class="table-wrap"><table><thead><tr><th>نام</th><th>شناسه</th><th>توکن</th><th>وضعیت</th><th>آخرین ارتباط</th><th>عملیات</th></tr></thead><tbody>';
+echo '<section class="card"><div class="page-heading"><div><h2>عامل‌های ثبت‌شده</h2><p class="muted">وضعیت اتصال بر اساس آخرین heartbeat / گزارش</p></div></div><div class="table-wrap"><table><thead><tr><th>نام</th><th>شناسه</th><th>توکن</th><th>مجوز AD</th><th>وضعیت</th><th>آخرین ارتباط</th><th>عملیات</th></tr></thead><tbody>';
 foreach ($agents as $agent) {
-    echo '<tr><td>' . e($agent['label']) . '</td><td><code>' . e($agent['agent_uuid']) . '</code></td><td><code>' . e($agent['token_prefix']) . '…</code></td><td>' . e($agent['status']) . '</td><td>' . e((string) ($agent['last_seen_at'] ?? '—')) . '</td><td>';
+    echo '<tr><td>' . e($agent['label']) . '</td><td><code>' . e($agent['agent_uuid']) . '</code></td><td><code>' . e($agent['token_prefix']) . '…</code></td><td>' . ((int) ($agent['can_directory_sync'] ?? 0) === 1 ? 'مجاز' : '—') . '</td><td>' . e($agent['status']) . '</td><td>' . e((string) ($agent['last_seen_at'] ?? '—')) . '</td><td>';
     if ($agent['status'] === 'active' && user_can($user, 'asset.edit')) {
         echo '<form method="post" onsubmit="return confirm(\'توکن این عامل لغو شود؟\')">' . csrf_field() . '<input type="hidden" name="action" value="revoke_agent"><input type="hidden" name="agent_id" value="' . (int) $agent['id'] . '"><button class="button danger small" type="submit">لغو دسترسی</button></form>';
     } else echo '—';
     echo '</td></tr>';
 }
-if (!$agents) echo '<tr><td colspan="6">هنوز عاملی ثبت نشده است.</td></tr>';
+if (!$agents) echo '<tr><td colspan="7">هنوز عاملی ثبت نشده است.</td></tr>';
 echo '</tbody></table></div></section>';
 
 echo '<section class="card"><div class="page-heading"><div><h2>فهرست دارایی‌ها</h2><p class="muted">هویت داخلی هر دارایی ثابت است؛ hostname و MAC به‌تنهایی مبنای ادغام نیستند.</p></div></div><form method="get" class="inline-form"><input name="q" value="' . e((string) ($_GET['q'] ?? '')) . '" placeholder="جست‌وجوی نام، FQDN یا سریال"><button class="button secondary" type="submit">جست‌وجو</button></form><div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>سازنده / مدل</th><th>سریال</th><th>آخرین گزارش</th><th></th></tr></thead><tbody>';
