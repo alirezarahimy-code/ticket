@@ -227,8 +227,17 @@ final class DirectorySyncService
 
     private static function deriveOu(string $dn): string
     {
-        $parts = explode(',', $dn, 2);
-        return isset($parts[1]) && preg_match('/^(OU|DC)=/i', trim($parts[1])) ? trim($parts[1]) : '';
+        $escaped = false;
+        $length = strlen($dn);
+        for ($index = 0; $index < $length; $index++) {
+            $character = $dn[$index];
+            if ($escaped) { $escaped = false; continue; }
+            if ($character === '\\\\') { $escaped = true; continue; }
+            if ($character !== ',') continue;
+            $suffix = trim(substr($dn, $index + 1));
+            return preg_match('/^(OU|DC)=/i', $suffix) ? $suffix : '';
+        }
+        return '';
     }
 
     private static function dateOrNow(mixed $value): string
