@@ -14,10 +14,14 @@ final class InventoryService
     {
         self::validate($report);
         $reportUuid = strtolower((string) $report['report_id']);
-        $existingRun = $pdo->prepare('SELECT id, asset_id FROM inventory_scan_runs WHERE report_uuid = ? LIMIT 1');
+        $existingRun = $pdo->prepare('SELECT id, asset_id, agent_id, payload_sha256 FROM inventory_scan_runs WHERE report_uuid = ? LIMIT 1');
         $existingRun->execute([$reportUuid]);
         $seen = $existingRun->fetch(PDO::FETCH_ASSOC);
         if ($seen) {
+            $incomingHash = hash('sha256', self::json($report));
+            if ((int) $seen['agent_id'] !== (int) $agent['id'] || !hash_equals((string) $seen['payload_sha256'], $incomingHash)) {
+                throw new RuntimeException('شناسه گزارش قبلاً با عامل یا محتوای دیگری ثبت شده است.');
+            }
             return ['accepted' => true, 'duplicate' => true, 'asset_id' => (int) $seen['asset_id'], 'scan_id' => (int) $seen['id']];
         }
 
