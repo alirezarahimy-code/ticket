@@ -169,13 +169,14 @@ if ($directoryReady) {
     } else {
         echo '<p>هنوز اجرای همگام‌سازی Active Directory ثبت نشده است. عامل اختصاصی دامنه را با گزینه مجوز AD اجرا کنید.</p>';
     }
+    echo '<datalist id="hardware-inventory-assets">';
+    foreach ($allAssetsForLink as $linkAsset) echo '<option value="' . (int) $linkAsset['id'] . '" label="' . e($linkAsset['hostname']) . '"></option>';
+    echo '</datalist>';
     echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>توضیحات AD</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین ورود</th><th>وضعیت Sync</th><th>پیوند با دارایی</th><th>آخرین مشاهده</th></tr></thead><tbody>';
     foreach ($directoryComputers as $computer) {
         echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['description'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e((string) ($computer['last_logon_timestamp'] ?? '—')) . '</td><td>' . (!empty($computer['stale_since']) ? 'قدیمی / خارج از آخرین Sync کامل' : 'مشاهده‌شده در Sync') . '</td><td>';
         if (user_can($user, 'asset.edit')) {
-            echo '<form method="post" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="link_directory_asset"><input type="hidden" name="directory_guid" value="' . e($computer['directory_guid']) . '"><select name="asset_id"><option value="0">بدون پیوند</option>';
-            foreach ($allAssetsForLink as $linkAsset) echo '<option value="' . (int) $linkAsset['id'] . '"' . ((int) ($computer['linked_asset_id'] ?? 0) === (int) $linkAsset['id'] ? ' selected' : '') . '>' . e($linkAsset['hostname']) . '</option>';
-            echo '</select><button class="button secondary small" type="submit">ذخیره</button></form>';
+            echo '<form method="post" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="link_directory_asset"><input type="hidden" name="directory_guid" value="' . e($computer['directory_guid']) . '"><input type="text" name="asset_id" list="hardware-inventory-assets" inputmode="numeric" pattern="[0-9]*" value="' . ((int) ($computer['linked_asset_id'] ?? 0) > 0 ? (int) $computer['linked_asset_id'] : '') . '" placeholder="شناسه دارایی / خالی برای قطع پیوند"><button class="button secondary small" type="submit">ذخیره</button></form>';
         } else {
             echo e((string) ($computer['linked_asset_hostname'] ?? 'بدون پیوند'));
         }
