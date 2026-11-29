@@ -49,6 +49,11 @@ jobs:
               throw "PowerShell syntax validation failed: $path"
             }
           }
+      - name: Generate executable SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash 'artifacts/hardware-inventory-agent/Ticket.HardwareInventory.Agent.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Ticket.HardwareInventory.Agent.exe" | Set-Content 'artifacts/hardware-inventory-agent/SHA256SUMS.txt' -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: hardware-inventory-agent-win-x64
