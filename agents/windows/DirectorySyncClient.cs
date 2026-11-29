@@ -118,7 +118,7 @@ internal static class DirectorySyncClient
                     if (pending.Count > 0 || total == 0 || invalidRecords > 0)
                     {
                         var finalBatch = pending.ToList();
-                        await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, isFinal: true, isComplete: invalidRecords == 0);
+                        await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, isFinal: true, isComplete: invalidRecords == 0, invalidRecordCount: invalidRecords);
                         uploaded += finalBatch.Count;
                         pending.Clear();
                     }
@@ -175,7 +175,7 @@ internal static class DirectorySyncClient
 
     private static async Task UploadAsync(HttpClient http, Uri endpoint, Guid syncId,
         string domain, string baseDn, DateTimeOffset started, IReadOnlyList<DirectoryComputer> computers,
-        bool isFinal, bool isComplete)
+        bool isFinal, bool isComplete, int invalidRecordCount = 0)
     {
         var report = new DirectoryBatch
         {
@@ -189,7 +189,16 @@ internal static class DirectorySyncClient
             CompletedAt = isFinal ? DateTimeOffset.UtcNow : null,
             DomainName = domain,
             SearchBaseDn = baseDn,
-            Computers = computers
+            Computers = computers,
+            Errors = invalidRecordCount > 0
+                ? [new DirectorySyncError
+                {
+                    Category = "directory",
+                    Collector = "LDAP",
+                    Code = "INVALID_RECORDS",
+                    Message = $"Skipped {invalidRecordCount} computer entries because required directory identifiers were missing or invalid."
+                }]
+                : []
         };
         var json = JsonSerializer.Serialize(report, JsonOptions);
         for (var attempt = 0; attempt < 5; attempt++)
@@ -289,6 +298,15 @@ internal static class DirectorySyncClient
         [JsonPropertyName("domain_name")] public string DomainName { get; init; } = "";
         [JsonPropertyName("search_base_dn")] public string SearchBaseDn { get; init; } = "";
         [JsonPropertyName("computers")] public IReadOnlyList<DirectoryComputer> Computers { get; init; } = [];
+        [JsonPropertyName("errors")] public IReadOnlyList<DirectorySyncError> Errors { get; init; } = [];
+    }
+
+    private sealed class DirectorySyncError
+    {
+        [JsonPropertyName("category")] public string Category { get; init; } = "";
+        [JsonPropertyName("collector")] public string Collector { get; init; } = "";
+        [JsonPropertyName("code")] public string Code { get; init; } = "";
+        [JsonPropertyName("message")] public string Message { get; init; } = "";
     }
 
     private sealed class DirectoryComputer
