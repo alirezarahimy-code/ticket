@@ -187,13 +187,11 @@ final class InventoryService
                 )->execute([$assetId, $category, $key, self::text($row['type'] ?? $category, 80), $json]);
                 self::change($pdo, $assetId, $scanId, $category, $key, 'added', null, $json);
             } else {
-                if ($old[$key] !== $json) {
-                    $pdo->prepare('UPDATE inventory_components SET payload_json = ?, is_present = 1, last_seen_at = NOW() WHERE asset_id = ? AND category = ? AND component_key = ?')
-                        ->execute([$json, $assetId, $category, $key]);
+                $changed = self::comparisonJson($old[$key]) !== self::comparisonJson($json);
+                $pdo->prepare('UPDATE inventory_components SET payload_json = ?, is_present = 1, last_seen_at = NOW() WHERE asset_id = ? AND category = ? AND component_key = ?')
+                    ->execute([$json, $assetId, $category, $key]);
+                if ($changed) {
                     self::change($pdo, $assetId, $scanId, $category, $key, 'updated', $old[$key], $json);
-                } else {
-                    $pdo->prepare('UPDATE inventory_components SET last_seen_at = NOW() WHERE asset_id = ? AND category = ? AND component_key = ?')
-                        ->execute([$assetId, $category, $key]);
                 }
             }
         }
@@ -203,6 +201,24 @@ final class InventoryService
                 ->execute([$assetId, $category, $key]);
             self::change($pdo, $assetId, $scanId, $category, $key, 'removed', $before, null);
         }
+    }
+
+    private static function comparisonJson(string $json): string
+    {
+        $decoded = json_decode($json, true);
+        if (!is_array($decoded)) return $json;
+        // Operational telemetry changes frequently and is not a hardware replacement/change event.
+        $volatile = array_fill_keys([
+            'temperature_c', 'smart_temperature_c', 'wear_percent', 'power_on_hours',
+            'smart_predict_failure', 'health_status', 'status', 'speed',
+            'estimatedchargeremaining', 'batterystatus', 'printerstatus', 'workoffline',
+            'videomodedescription'
+        ], true);
+        $stable = [];
+        foreach ($decoded as $key => $value) {
+            if (!isset($volatile[strtolower((string) $key)])) $stable[$key] = $value;
+        }
+        return self::json($stable);
     }
 
     private static function categoryComplete(mixed $status): bool
