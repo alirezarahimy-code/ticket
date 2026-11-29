@@ -148,16 +148,16 @@ if ($directoryReady) {
         echo '<p>دامنه: <strong>' . e($directoryRun['domain_name']) . '</strong> • آخرین اجرا: ' . e((string) ($directoryRun['completed_at'] ?? 'در حال اجرا')) . ' • وضعیت: ' . e($directoryRun['status']) . ' • کامل: ' . ((int) $directoryRun['is_complete'] === 1 ? 'بله' : 'خیر') . '</p>';
         echo '<p class="muted">مشاهده‌شده: ' . (int) $directoryRun['objects_seen'] . ' • ایجاد: ' . (int) $directoryRun['objects_created'] . ' • به‌روزرسانی: ' . (int) $directoryRun['objects_updated'] . ' • تعارض: ' . (int) $directoryRun['conflicts'] . ' • خطا: ' . (int) $directoryRun['error_count'] . '</p>';
     } else {
-        echo '<p>هنوز اجرای همگام‌سازی Active Directory ثبت نشده است. سرویس LDAP/AD در مرحله بعدی توسعه متصل می‌شود.</p>';
+        echo '<p>هنوز اجرای همگام‌سازی Active Directory ثبت نشده است. عامل اختصاصی دامنه را با گزینه مجوز AD اجرا کنید.</p>';
     }
-    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>توضیحات AD</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین مشاهده</th></tr></thead><tbody>';
+    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>توضیحات AD</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین ورود</th><th>وضعیت Sync</th><th>آخرین مشاهده</th></tr></thead><tbody>';
     foreach ($directoryComputers as $computer) {
-        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['description'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
+        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['description'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e((string) ($computer['last_logon_timestamp'] ?? '—')) . '</td><td>' . (!empty($computer['stale_since']) ? 'قدیمی / خارج از آخرین Sync کامل' : 'مشاهده‌شده در Sync') . '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
     }
-    if (!$directoryComputers) echo '<tr><td colspan="8">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
+    if (!$directoryComputers) echo '<tr><td colspan="10">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
     echo '</tbody></table></div></section>';
 } else {
-    echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن مستقل رایانه‌های AD، مهاجرت 044 را اجرا کنید. اتصال LDAP و همگام‌سازی واقعی هنوز در حال توسعه است.</p></section>';
+    echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن رایانه‌های AD، مهاجرت‌های 044 تا 048 را اجرا کنید.</p></section>';
 }
 
 foreach ($assets as $asset) {
