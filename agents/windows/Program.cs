@@ -1,0 +1,235 @@
+using System.Management;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Ticket.HardwareInventory.Agent;
+
+internal static class Program
+{
+    private const string AgentVersion = "0.1.0";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public static async Task<int> Main(string[] args)
+    {
+        var endpoint = Environment.GetEnvironmentVariable("TICKET_INVENTORY_URL")?.Trim();
+        var token = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
+        if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(token))
+        {
+            Console.Error.WriteLine("Set TICKET_INVENTORY_URL and TICKET_INVENTORY_TOKEN environment variables.");
+            return 2;
+        }
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            Console.Error.WriteLine("Inventory endpoint must be an absolute HTTPS URL.");
+            return 2;
+        }
+        if (token.Length != 64 || !token.All(Uri.IsHexDigit))
+        {
+            Console.Error.WriteLine("Agent token must be a 64-character hexadecimal value.");
+            return 2;
+        }
+
+        var started = DateTimeOffset.UtcNow;
+        var errors = new List<CollectionError>();
+        var statuses = new Dictionary<string, CollectionStatus>();
+        var components = new Dictionary<string, List<Dictionary<string, object?>>>();
+        var system = ReadSingle("SELECT Manufacturer, Model, Name, Domain, DNSHostName, TotalPhysicalMemory FROM Win32_ComputerSystem", errors, "system");
+        var os = ReadSingle("SELECT Caption, Version, OSArchitecture FROM Win32_OperatingSystem", errors, "os");
+        var bios = ReadSingle("SELECT SerialNumber, SMBIOSBIOSVersion, Manufacturer, ReleaseDate FROM Win32_BIOS", errors, "bios");
+        var board = ReadSingle("SELECT Manufacturer, Product, SerialNumber, Version FROM Win32_BaseBoard", errors, "motherboard");
+        var product = ReadSingle("SELECT UUID, IdentifyingNumber, Name FROM Win32_ComputerSystemProduct", errors, "system");
+        var hostname = Environment.MachineName;
+
+        var identifiers = new Dictionary<string, string?>
+        {
+            ["smbios_uuid"] = Clean(product?.GetValueOrDefault("UUID")?.ToString()),
+            ["system_serial"] = Clean(bios?.GetValueOrDefault("SerialNumber")?.ToString()) ?? Clean(product?.GetValueOrDefault("IdentifyingNumber")?.ToString()),
+            ["board_serial"] = Clean(board?.GetValueOrDefault("SerialNumber")?.ToString()),
+            ["bios_serial"] = Clean(bios?.GetValueOrDefault("SerialNumber")?.ToString()),
+        };
+        var systemRows = new List<Dictionary<string, object?>>();
+        if (system is not null) systemRows.Add(ToComponent(system, "system"));
+        components["system"] = systemRows;
+        statuses["system"] = Status(system is not null, system is not null);
+
+        Collect("cpu", "SELECT DeviceID, Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, ProcessorId, SocketDesignation FROM Win32_Processor",
+            new[] { "DeviceID", "Name", "Manufacturer", "NumberOfCores", "NumberOfLogicalProcessors", "MaxClockSpeed", "ProcessorId", "SocketDesignation" }, components, statuses, errors);
+        Collect("memory", "SELECT DeviceLocator, BankLabel, Capacity, Manufacturer, PartNumber, SerialNumber, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, FormFactor FROM Win32_PhysicalMemory",
+            new[] { "DeviceLocator", "BankLabel", "Capacity", "Manufacturer", "PartNumber", "SerialNumber", "Speed", "ConfiguredClockSpeed", "SMBIOSMemoryType", "FormFactor" }, components, statuses, errors);
+        Collect("storage", "SELECT DeviceID, Model, SerialNumber, FirmwareRevision, InterfaceType, MediaType, Size, Status FROM Win32_DiskDrive",
+            new[] { "DeviceID", "Model", "SerialNumber", "FirmwareRevision", "InterfaceType", "MediaType", "Size", "Status" }, components, statuses, errors);
+        Collect("network", "SELECT GUID, MACAddress, Description, Name, Manufacturer, NetConnectionID, Speed, AdapterType, PNPDeviceID FROM Win32_NetworkAdapter WHERE PhysicalAdapter = TRUE",
+            new[] { "GUID", "MACAddress", "Description", "Name", "Manufacturer", "NetConnectionID", "Speed", "AdapterType", "PNPDeviceID" }, components, statuses, errors);
+        Collect("gpu", "SELECT PNPDeviceID, Name, AdapterCompatibility, VideoProcessor, AdapterRAM, DriverVersion, VideoModeDescription FROM Win32_VideoController",
+            new[] { "PNPDeviceID", "Name", "AdapterCompatibility", "VideoProcessor", "AdapterRAM", "DriverVersion", "VideoModeDescription" }, components, statuses, errors);
+        Collect("monitor", "SELECT PNPDeviceID, Name, MonitorManufacturer, MonitorType, SerialNumberID, UserFriendlyName, WeekOfManufacture, YearOfManufacture FROM WmiMonitorID",
+            new[] { "PNPDeviceID", "Name", "MonitorManufacturer", "MonitorType", "SerialNumberID", "UserFriendlyName", "WeekOfManufacture", "YearOfManufacture" }, components, statuses, errors, @"ROOT\WMI");
+        Collect("optical", "SELECT DeviceID, Name, Manufacturer, MediaType, PNPDeviceID FROM Win32_CDROMDrive",
+            new[] { "DeviceID", "Name", "Manufacturer", "MediaType", "PNPDeviceID" }, components, statuses, errors);
+
+        var report = new InventoryReport
+        {
+            SchemaVersion = "1.0",
+            ReportId = Guid.NewGuid(),
+            AgentVersion = AgentVersion,
+            Status = errors.Count == 0 ? "success" : "partial",
+            StartedAt = started,
+            CompletedAt = DateTimeOffset.UtcNow,
+            Hostname = hostname,
+            Fqdn = Clean(system?.GetValueOrDefault("DNSHostName")?.ToString()),
+            DomainName = Clean(system?.GetValueOrDefault("Domain")?.ToString()),
+            Manufacturer = Clean(system?.GetValueOrDefault("Manufacturer")?.ToString()),
+            Model = Clean(system?.GetValueOrDefault("Model")?.ToString()),
+            OsName = Clean(os?.GetValueOrDefault("Caption")?.ToString()),
+            OsVersion = Clean(os?.GetValueOrDefault("Version")?.ToString()),
+            OsArchitecture = Clean(os?.GetValueOrDefault("OSArchitecture")?.ToString()),
+            Identifiers = identifiers,
+            CollectionStatus = statuses,
+            Components = components,
+            Errors = errors
+        };
+
+        var json = JsonSerializer.Serialize(report, JsonOptions);
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var body = new StringContent(json, Encoding.UTF8, "application/json");
+        try
+        {
+            using var response = await http.PostAsync(uri, body);
+            var responseText = await response.Content.ReadAsStringAsync();
+            Console.WriteLine($"HTTP {(int)response.StatusCode}: {responseText}");
+            return response.IsSuccessStatusCode ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Upload failed: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static void Collect(string category, string query, string[] fields,
+        IDictionary<string, List<Dictionary<string, object?>>> components,
+        IDictionary<string, CollectionStatus> statuses, ICollection<CollectionError> errors, string scope = @"ROOT\CIMV2")
+    {
+        try
+        {
+            var rows = Query(query, fields, scope);
+            components[category] = rows;
+            statuses[category] = Status(true, true);
+        }
+        catch (Exception ex)
+        {
+            components[category] = [];
+            statuses[category] = Status(false, false);
+            errors.Add(new CollectionError { Category = category, Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+        }
+    }
+
+    private static Dictionary<string, object?>? ReadSingle(string query, ICollection<CollectionError> errors, string category)
+    {
+        try { return Query(query, null, @"ROOT\CIMV2").FirstOrDefault(); }
+        catch (Exception ex)
+        {
+            errors.Add(new CollectionError { Category = category, Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+            return null;
+        }
+    }
+
+    private static List<Dictionary<string, object?>> Query(string query, string[]? fields, string scope)
+    {
+        using var searcher = new ManagementObjectSearcher(scope, query);
+        using var results = searcher.Get();
+        var output = new List<Dictionary<string, object?>>();
+        foreach (ManagementObject item in results)
+        {
+            using (item)
+            {
+                var row = new Dictionary<string, object?>();
+                var names = fields ?? item.Properties.Cast<PropertyData>().Select(p => p.Name).ToArray();
+                foreach (var name in names)
+                {
+                    try
+                    {
+                        var value = item[name];
+                        row[name] = value switch
+                        {
+                            null => null,
+                            byte[] bytes => Convert.ToBase64String(bytes),
+                            Array array => string.Join(",", array.Cast<object>().Select(x => x?.ToString())),
+                            _ => value
+                        };
+                    }
+                    catch { row[name] = null; }
+                }
+                output.Add(row);
+            }
+        }
+        return output;
+    }
+
+    private static Dictionary<string, object?> ToComponent(Dictionary<string, object?> row, string type)
+    {
+        row["type"] = type;
+        row["component_key"] = type;
+        return row;
+    }
+
+    private static CollectionStatus Status(bool success, bool complete) => new()
+    {
+        Status = success ? "success" : "failed",
+        Complete = complete
+    };
+
+    private static string? Clean(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var text = value.Trim();
+        if (new[] { "none", "unknown", "n/a", "default string", "to be filled by o.e.m." }.Contains(text, StringComparer.OrdinalIgnoreCase)) return null;
+        if (text.All(c => c == '0' || c == '-' || c == ' ')) return null;
+        return text.Length > 255 ? text[..255] : text;
+    }
+
+    private static string Limit(string value, int max) => value.Length <= max ? value : value[..max];
+
+    private sealed class InventoryReport
+    {
+        [JsonPropertyName("schema_version")] public string SchemaVersion { get; init; } = "1.0";
+        [JsonPropertyName("report_id")] public Guid ReportId { get; init; }
+        [JsonPropertyName("agent_version")] public string AgentVersion { get; init; } = "";
+        [JsonPropertyName("status")] public string Status { get; init; } = "partial";
+        [JsonPropertyName("started_at")] public DateTimeOffset StartedAt { get; init; }
+        [JsonPropertyName("completed_at")] public DateTimeOffset CompletedAt { get; init; }
+        [JsonPropertyName("hostname")] public string Hostname { get; init; } = "";
+        [JsonPropertyName("fqdn")] public string? Fqdn { get; init; }
+        [JsonPropertyName("domain_name")] public string? DomainName { get; init; }
+        [JsonPropertyName("manufacturer")] public string? Manufacturer { get; init; }
+        [JsonPropertyName("model")] public string? Model { get; init; }
+        [JsonPropertyName("os_name")] public string? OsName { get; init; }
+        [JsonPropertyName("os_version")] public string? OsVersion { get; init; }
+        [JsonPropertyName("os_architecture")] public string? OsArchitecture { get; init; }
+        [JsonPropertyName("identifiers")] public Dictionary<string, string?> Identifiers { get; init; } = [];
+        [JsonPropertyName("collection_status")] public Dictionary<string, CollectionStatus> CollectionStatus { get; init; } = [];
+        [JsonPropertyName("components")] public Dictionary<string, List<Dictionary<string, object?>>> Components { get; init; } = [];
+        [JsonPropertyName("errors")] public List<CollectionError> Errors { get; init; } = [];
+    }
+
+    private sealed class CollectionStatus
+    {
+        [JsonPropertyName("status")] public string Status { get; init; } = "";
+        [JsonPropertyName("complete")] public bool Complete { get; init; }
+    }
+
+    private sealed class CollectionError
+    {
+        [JsonPropertyName("category")] public string Category { get; init; } = "";
+        [JsonPropertyName("collector")] public string Collector { get; init; } = "";
+        [JsonPropertyName("code")] public string Code { get; init; } = "";
+        [JsonPropertyName("message")] public string Message { get; init; } = "";
+    }
+}
