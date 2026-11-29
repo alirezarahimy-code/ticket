@@ -29,10 +29,10 @@ final class AgentAuthenticator
             return null;
         }
         $hash = hash('sha256', strtolower($token));
-        $stmt = $pdo->prepare("SELECT id, agent_uuid, asset_id, label, platform, status FROM inventory_agents WHERE token_hash = ? AND status = 'active' AND revoked_at IS NULL LIMIT 1");
+        $stmt = $pdo->prepare("SELECT id, agent_uuid, asset_id, label, platform, status, token_hash FROM inventory_agents WHERE token_hash = ? AND status = 'active' AND revoked_at IS NULL LIMIT 1");
         $stmt->execute([$hash]);
         $agent = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($agent) || !hash_equals($hash, (string) $pdo->query("SELECT token_hash FROM inventory_agents WHERE id = " . (int) $agent['id'])->fetchColumn())) {
+        if (!is_array($agent) || !hash_equals($hash, (string) $agent['token_hash'])) {
             return null;
         }
         $pdo->prepare('UPDATE inventory_agents SET last_seen_at = NOW() WHERE id = ?')->execute([(int) $agent['id']]);
