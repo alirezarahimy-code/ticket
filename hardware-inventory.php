@@ -1,15 +1,20 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/bootstrap.php';
+if (!function_exists('current_user')) require __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/modules/hardware-inventory/src/AgentAuthenticator.php';
 require_once __DIR__ . '/modules/hardware-inventory/src/InventoryService.php';
-require_once __DIR__ . '/lib/render.php';
+if (!function_exists('render_header')) require_once __DIR__ . '/lib/render.php';
 
 use Ticket\HardwareInventory\AgentAuthenticator;
 
 $page = 'hardware-inventory';
 $user = require_permission('assets.view');
+if (!is_global_ticket_role($user['role'] ?? '') && user_service_group($user) !== 'it') {
+    security_log_access_denied($user, 'assets.scope.it', 'hardware-inventory');
+    http_response_code(403);
+    exit('این بخش فقط برای حوزه IT در دسترس است.');
+}
 $issuedToken = null;
 $issuedLabel = '';
 $errorMessage = '';
