@@ -252,7 +252,7 @@ internal static class DirectorySyncClient
     private static string? NormalizeGeneralizedTime(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        if (DateTimeOffset.TryParseExact(value, new[] { "yyyyMMddHHmmss.F'Z'", "yyyyMMddHHmmss'Z'", "O" },
+        if (DateTimeOffset.TryParseExact(value, new[] { "yyyyMMddHHmmss.FFFFFFF'Z'", "yyyyMMddHHmmss'Z'", "O" },
             CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
             return parsed.ToString("O", CultureInfo.InvariantCulture);
         if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out parsed))
