@@ -14,6 +14,7 @@ final class DirectorySyncService
         $reportId = strtolower((string) $report['report_id']);
         $syncId = strtolower((string) $report['sync_id']);
         $domain = self::text($report['domain_name'], 190);
+        $searchBase = self::text($report['search_base_dn'] ?? '', 1000);
         $payload = self::json($report);
         $payloadHash = hash('sha256', $payload);
         $final = ($report['is_final'] ?? false) === true;
@@ -47,7 +48,7 @@ final class DirectorySyncService
             );
             $stmt->execute([
                 $reportId, $syncId, (int) $agent['id'], $payloadHash, $domain,
-                self::text($report['search_base_dn'] ?? '', 1000), $runStatus,
+                $searchBase, $runStatus,
                 ($final && $complete && $status === 'success') ? 1 : 0,
                 count($computers), self::dateOrNow($report['started_at'] ?? null),
                 $final ? self::dateOrNow($report['completed_at'] ?? null) : null
@@ -109,12 +110,15 @@ final class DirectorySyncService
 
             $stale = 0;
             if ($final && $complete && $status === 'success') {
+                $scopeSuffix = ',' . $searchBase;
                 $mark = $pdo->prepare(
                     "UPDATE inventory_directory_computers
                      SET stale_since = COALESCE(stale_since, NOW())
-                     WHERE domain_name = ? AND (last_sync_uuid IS NULL OR last_sync_uuid <> ?)"
+                     WHERE domain_name = ?
+                       AND (last_sync_uuid IS NULL OR last_sync_uuid <> ?)
+                       AND (distinguished_name = ? OR RIGHT(distinguished_name, CHAR_LENGTH(?)) = ?)"
                 );
-                $mark->execute([$domain, $syncId]);
+                $mark->execute([$domain, $syncId, $searchBase, $scopeSuffix, $scopeSuffix]);
                 $stale = $mark->rowCount();
             }
 
@@ -142,6 +146,7 @@ final class DirectorySyncService
             throw new RuntimeException('شناسه همگام‌سازی معتبر نیست.');
         }
         if (trim((string) ($report['domain_name'] ?? '')) === '') throw new RuntimeException('نام دامنه الزامی است.');
+        if (trim((string) ($report['search_base_dn'] ?? '')) === '') throw new RuntimeException('Search Base DN الزامی است.');
         if (!in_array(strtolower((string) ($report['status'] ?? '')), ['success', 'partial', 'failed'], true)) {
             throw new RuntimeException('وضعیت همگام‌سازی معتبر نیست.');
         }
