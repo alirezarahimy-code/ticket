@@ -117,7 +117,7 @@ final class InventoryService
     {
         $ids = $report['identifiers'];
         $pdo->prepare(
-            'UPDATE inventory_assets SET hostname = ?, fqdn = ?, domain_name = ?, manufacturer = ?, model = ?, os_name = ?, os_version = ?, os_architecture = ?, system_serial = COALESCE(NULLIF(?, ""), system_serial), smbios_uuid = COALESCE(NULLIF(?, ""), smbios_uuid), last_reported_at = NOW() WHERE id = ?'
+            'UPDATE inventory_assets SET hostname = ?, fqdn = COALESCE(NULLIF(?, ""), fqdn), domain_name = COALESCE(NULLIF(?, ""), domain_name), manufacturer = COALESCE(NULLIF(?, ""), manufacturer), model = COALESCE(NULLIF(?, ""), model), os_name = COALESCE(NULLIF(?, ""), os_name), os_version = COALESCE(NULLIF(?, ""), os_version), os_architecture = COALESCE(NULLIF(?, ""), os_architecture), system_serial = COALESCE(NULLIF(?, ""), system_serial), smbios_uuid = COALESCE(NULLIF(?, ""), smbios_uuid), last_reported_at = NOW() WHERE id = ?'
         )->execute([
             self::text($report['hostname'], 190), self::text($report['fqdn'] ?? '', 255),
             self::text($report['domain_name'] ?? '', 190), self::text($report['manufacturer'] ?? '', 190),
@@ -155,8 +155,9 @@ final class InventoryService
         foreach ($rows as $row) {
             if (!is_array($row)) continue;
             $key = self::componentKey($row);
-            $json = self::json($row);
+            if (isset($seen[$key])) continue;
             $seen[$key] = true;
+            $json = self::json($row);
             if (!array_key_exists($key, $old)) {
                 $pdo->prepare(
                     'INSERT INTO inventory_components (asset_id, category, component_key, component_type, payload_json, is_present, first_seen_at, last_seen_at)
