@@ -12,10 +12,10 @@
 
 ## لینک‌های مستقیم GitHub
 
-- بستهٔ به‌روزرسانی: `https://github.com/alirezarahimy-code/ticket/releases/download/v1.63.8-r1-leftover-staff-list/ticket-update-1.63.8-r1-leftover-staff-list-20261119.zip`
-- SHA-256 به‌روزرسانی: `https://github.com/alirezarahimy-code/ticket/releases/download/v1.63.8-r1-leftover-staff-list/ticket-update-1.63.8-r1-leftover-staff-list-20261119.zip.sha256`
-- بستهٔ کامل: `https://github.com/alirezarahimy-code/ticket/releases/download/v1.63.8-r1-leftover-staff-list/ticket-full-1.63.8-r1-leftover-staff-list-20261119.zip`
-- SHA-256 بستهٔ کامل: `https://github.com/alirezarahimy-code/ticket/releases/download/v1.63.8-r1-leftover-staff-list/ticket-full-1.63.8-r1-leftover-staff-list-20261119.zip.sha256`
+- بستهٔ به‌روزرسانی: `https://github.com/alirezarahimy-code/ticket/raw/v1.63.8-r1-leftover-staff-list/downloads/ticket-update-1.63.8-r1-leftover-staff-list-20261119.zip`
+- SHA-256 به‌روزرسانی: `https://github.com/alirezarahimy-code/ticket/raw/v1.63.8-r1-leftover-staff-list/downloads/ticket-update-1.63.8-r1-leftover-staff-list-20261119.zip.sha256`
+- بستهٔ کامل: `https://github.com/alirezarahimy-code/ticket/raw/v1.63.8-r1-leftover-staff-list/downloads/ticket-full-1.63.8-r1-leftover-staff-list-20261119.zip`
+- SHA-256 بستهٔ کامل: `https://github.com/alirezarahimy-code/ticket/raw/v1.63.8-r1-leftover-staff-list/downloads/ticket-full-1.63.8-r1-leftover-staff-list-20261119.zip.sha256`
 
 ## آزمون و نصب
 
