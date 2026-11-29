@@ -60,10 +60,12 @@ internal static class Program
 
         Collect("cpu", "SELECT DeviceID, Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, ProcessorId, SocketDesignation FROM Win32_Processor",
             new[] { "DeviceID", "Name", "Manufacturer", "NumberOfCores", "NumberOfLogicalProcessors", "MaxClockSpeed", "ProcessorId", "SocketDesignation" }, components, statuses, errors);
-        Collect("memory", "SELECT DeviceLocator, BankLabel, Capacity, Manufacturer, PartNumber, SerialNumber, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, FormFactor FROM Win32_PhysicalMemory",
-            new[] { "DeviceLocator", "BankLabel", "Capacity", "Manufacturer", "PartNumber", "SerialNumber", "Speed", "ConfiguredClockSpeed", "SMBIOSMemoryType", "FormFactor" }, components, statuses, errors);
-        Collect("storage", "SELECT DeviceID, Model, SerialNumber, FirmwareRevision, InterfaceType, MediaType, Size, Status FROM Win32_DiskDrive",
-            new[] { "DeviceID", "Model", "SerialNumber", "FirmwareRevision", "InterfaceType", "MediaType", "Size", "Status" }, components, statuses, errors);
+        Collect("memory", "SELECT DeviceLocator, BankLabel, Capacity, Manufacturer, PartNumber, SerialNumber, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, MemoryType, FormFactor FROM Win32_PhysicalMemory",
+            new[] { "DeviceLocator", "BankLabel", "Capacity", "Manufacturer", "PartNumber", "SerialNumber", "Speed", "ConfiguredClockSpeed", "SMBIOSMemoryType", "MemoryType", "FormFactor" }, components, statuses, errors);
+        EnrichMemory(components, statuses, errors);
+        Collect("storage", "SELECT Index, DeviceID, Model, SerialNumber, FirmwareRevision, InterfaceType, MediaType, Size, Status, PNPDeviceID FROM Win32_DiskDrive",
+            new[] { "Index", "DeviceID", "Model", "SerialNumber", "FirmwareRevision", "InterfaceType", "MediaType", "Size", "Status", "PNPDeviceID" }, components, statuses, errors);
+        EnrichStorage(components, statuses, errors);
         Collect("network", "SELECT GUID, MACAddress, Description, Name, Manufacturer, NetConnectionID, Speed, AdapterType, PNPDeviceID FROM Win32_NetworkAdapter WHERE PhysicalAdapter = TRUE",
             new[] { "GUID", "MACAddress", "Description", "Name", "Manufacturer", "NetConnectionID", "Speed", "AdapterType", "PNPDeviceID" }, components, statuses, errors);
         Collect("gpu", "SELECT PNPDeviceID, Name, AdapterCompatibility, VideoProcessor, AdapterRAM, DriverVersion, VideoModeDescription FROM Win32_VideoController",
@@ -113,6 +115,147 @@ internal static class Program
             Console.Error.WriteLine($"Upload failed: {ex.Message}");
             return 1;
         }
+    }
+
+    private static void EnrichMemory(IDictionary<string, List<Dictionary<string, object?>>> components,
+        IDictionary<string, CollectionStatus> statuses, ICollection<CollectionError> errors)
+    {
+        try
+        {
+            var modules = components.GetValueOrDefault("memory") ?? [];
+            long installed = 0;
+            foreach (var module in modules)
+            {
+                var bytes = ToUInt64(module.GetValueOrDefault("Capacity"));
+                if (bytes is > 0 and <= long.MaxValue) installed += (long)bytes.Value;
+                var type = ToInt(module.GetValueOrDefault("SMBIOSMemoryType")) ?? ToInt(module.GetValueOrDefault("MemoryType"));
+                module["memory_type_name"] = MarcoHardwareHelpers.DescribeMemoryType(type);
+                module["form_factor_name"] = MarcoHardwareHelpers.DescribeFormFactor(ToInt(module.GetValueOrDefault("FormFactor")));
+            }
+            var arrays = Query("SELECT MemoryDevices, MaxCapacity, MaxCapacityEx FROM Win32_PhysicalMemoryArray", new[] { "MemoryDevices", "MaxCapacity", "MaxCapacityEx" }, @"ROOT\\CIMV2");
+            ulong maxKb = 0;
+            var slots = 0;
+            foreach (var array in arrays)
+            {
+                slots += ToInt(array.GetValueOrDefault("MemoryDevices")) ?? 0;
+                var kb = ToUInt64(array.GetValueOrDefault("MaxCapacityEx"));
+                if (kb is null or 0)
+                {
+                    kb = ToUInt64(array.GetValueOrDefault("MaxCapacity"));
+                    if (kb == MarcoHardwareHelpers.MaxCapacityPlaceholder) kb = null;
+                }
+                maxKb += kb ?? 0;
+            }
+            components["memory_platform"] = [new Dictionary<string, object?>
+            {
+                ["component_key"] = "memory-platform",
+                ["type"] = "memory_platform",
+                ["slots_total"] = slots > 0 ? slots : modules.Count,
+                ["slots_used"] = modules.Count,
+                ["max_capacity_bytes"] = MarcoHardwareHelpers.SanitizeMaxMemory(maxKb, installed)
+            }];
+            statuses["memory_platform"] = Status(true, true);
+        }
+        catch (Exception ex)
+        {
+            statuses["memory_platform"] = Status(false, false);
+            errors.Add(new CollectionError { Category = "memory_platform", Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+        }
+    }
+
+    private static void EnrichStorage(IDictionary<string, List<Dictionary<string, object?>>> components,
+        IDictionary<string, CollectionStatus> statuses, ICollection<CollectionError> errors)
+    {
+        var disks = components.GetValueOrDefault("storage") ?? [];
+        try
+        {
+            var physical = Query("SELECT DeviceId, SerialNumber, MediaType, BusType, HealthStatus, FirmwareVersion, Size FROM MSFT_PhysicalDisk",
+                new[] { "DeviceId", "SerialNumber", "MediaType", "BusType", "HealthStatus", "FirmwareVersion", "Size" }, @"ROOT\\Microsoft\\Windows\\Storage");
+            foreach (var item in physical)
+            {
+                var id = item.GetValueOrDefault("DeviceId")?.ToString();
+                var serial = item.GetValueOrDefault("SerialNumber")?.ToString()?.Trim();
+                var disk = disks.FirstOrDefault(d =>
+                    (!string.IsNullOrWhiteSpace(id) && string.Equals(d.GetValueOrDefault("Index")?.ToString(), id, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(serial) && string.Equals(d.GetValueOrDefault("SerialNumber")?.ToString()?.Trim(), serial, StringComparison.OrdinalIgnoreCase)));
+                if (disk is null) continue;
+                disk["media_type_enriched"] = MarcoHardwareHelpers.DescribeMediaType(ToInt(item.GetValueOrDefault("MediaType")));
+                disk["bus_type_enriched"] = MarcoHardwareHelpers.DescribeBusType(ToInt(item.GetValueOrDefault("BusType")));
+                disk["health_status"] = MarcoHardwareHelpers.DescribeHealth(ToInt(item.GetValueOrDefault("HealthStatus")));
+                disk["firmware_enriched"] = item.GetValueOrDefault("FirmwareVersion");
+            }
+            statuses["storage_enrichment"] = Status(true, true);
+        }
+        catch (Exception ex)
+        {
+            statuses["storage_enrichment"] = Status(false, false);
+            errors.Add(new CollectionError { Category = "storage_enrichment", Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+        }
+
+        try
+        {
+            var counters = Query("SELECT DeviceId, Temperature, Wear, PowerOnHours FROM MSFT_StorageReliabilityCounter",
+                new[] { "DeviceId", "Temperature", "Wear", "PowerOnHours" }, @"ROOT\\Microsoft\\Windows\\Storage");
+            foreach (var counter in counters)
+            {
+                var id = counter.GetValueOrDefault("DeviceId")?.ToString();
+                var disk = disks.FirstOrDefault(d => string.Equals(d.GetValueOrDefault("Index")?.ToString(), id, StringComparison.OrdinalIgnoreCase));
+                if (disk is null) continue;
+                var temperature = ToInt(counter.GetValueOrDefault("Temperature"));
+                var wear = ToInt(counter.GetValueOrDefault("Wear"));
+                var hours = ToInt(counter.GetValueOrDefault("PowerOnHours"));
+                disk["temperature_c"] = temperature is > 0 and < 150 ? temperature : null;
+                disk["wear_percent"] = wear is >= 0 and <= 100 ? wear : null;
+                disk["power_on_hours"] = hours is > 0 ? hours : null;
+            }
+        }
+        catch (Exception ex)
+        {
+            errors.Add(new CollectionError { Category = "storage_enrichment", Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+        }
+
+        try
+        {
+            var predict = Query("SELECT InstanceName, PredictFailure FROM MSStorageDriver_FailurePredictStatus",
+                new[] { "InstanceName", "PredictFailure" }, @"ROOT\\WMI");
+            foreach (var prediction in predict)
+            {
+                var instance = prediction.GetValueOrDefault("InstanceName")?.ToString();
+                var disk = disks.FirstOrDefault(d => !string.IsNullOrWhiteSpace(instance) &&
+                    (instance.Contains(d.GetValueOrDefault("PNPDeviceID")?.ToString() ?? "\0", StringComparison.OrdinalIgnoreCase)));
+                if (disk is not null) disk["smart_predict_failure"] = prediction.GetValueOrDefault("PredictFailure");
+            }
+            var smart = Query("SELECT InstanceName, VendorSpecific FROM MSStorageDriver_FailurePredictData",
+                new[] { "InstanceName", "VendorSpecific" }, @"ROOT\\WMI");
+            foreach (var row in smart)
+            {
+                var instance = row.GetValueOrDefault("InstanceName")?.ToString();
+                var disk = disks.FirstOrDefault(d => !string.IsNullOrWhiteSpace(instance) &&
+                    instance.Contains(d.GetValueOrDefault("PNPDeviceID")?.ToString() ?? "\0", StringComparison.OrdinalIgnoreCase));
+                var raw = row.GetValueOrDefault("VendorSpecific")?.ToString();
+                if (disk is not null && !string.IsNullOrWhiteSpace(raw))
+                {
+                    try { disk["smart_temperature_c"] = MarcoHardwareHelpers.SmartTemperature(Convert.FromBase64String(raw)); }
+                    catch (FormatException) { disk["smart_temperature_c"] = null; }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            errors.Add(new CollectionError { Category = "storage_enrichment", Collector = "WMI", Code = ex.GetType().Name, Message = Limit(ex.Message, 900) });
+        }
+    }
+
+    private static int? ToInt(object? value)
+    {
+        if (value is null) return null;
+        return int.TryParse(value.ToString(), out var parsed) ? parsed : null;
+    }
+
+    private static ulong? ToUInt64(object? value)
+    {
+        if (value is null) return null;
+        return ulong.TryParse(value.ToString(), out var parsed) ? parsed : null;
     }
 
     private static void Collect(string category, string query, string[] fields,
