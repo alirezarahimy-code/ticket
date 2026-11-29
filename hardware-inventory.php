@@ -40,7 +40,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } elseif ($action === 'link_directory_asset') {
             require_permission('asset.edit');
             $guid = strtolower(trim((string) ($_POST['directory_guid'] ?? '')));
-            $assetId = max(0, (int) ($_POST['asset_id'] ?? 0));
+            $assetIdRaw = trim((string) ($_POST['asset_id'] ?? ''));
+            if ($assetIdRaw !== '' && !ctype_digit($assetIdRaw)) throw new RuntimeException('شناسه دارایی باید عددی باشد.');
+            $assetId = $assetIdRaw === '' ? 0 : (int) $assetIdRaw;
             if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $guid)) {
                 throw new RuntimeException('شناسه رایانه در Active Directory معتبر نیست.');
             }
