@@ -75,9 +75,16 @@ final class InventoryService
     private static function validate(array $report): void
     {
         if (($report['schema_version'] ?? '') !== '1.0') throw new RuntimeException('نسخه قرارداد گزارش پشتیبانی نمی‌شود.');
-        if (!isset($report['report_id']) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', (string) $report['report_id'])) throw new RuntimeException('شناسه گزارش معتبر نیست.');
-        if (trim((string) ($report['hostname'] ?? '')) === '') throw new RuntimeException('نام رایانه الزامی است.');
-        if (!in_array(strtolower((string) ($report['status'] ?? '')), ['success', 'partial', 'failed'], true)) throw new RuntimeException('وضعیت گزارش معتبر نیست.');
+        if (!is_string($report['report_id'] ?? null)
+            || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $report['report_id'])) {
+            throw new RuntimeException('شناسه گزارش معتبر نیست.');
+        }
+        if (!is_string($report['hostname'] ?? null) || trim($report['hostname']) === '') {
+            throw new RuntimeException('نام رایانه الزامی است.');
+        }
+        if (!is_string($report['status'] ?? null) || !in_array(strtolower($report['status']), ['success', 'partial', 'failed'], true)) {
+            throw new RuntimeException('وضعیت گزارش معتبر نیست.');
+        }
         if (!is_array($report['identifiers'] ?? null) || !is_array($report['collection_status'] ?? null) || !is_array($report['components'] ?? null)) {
             throw new RuntimeException('ساختار شناسه‌ها، وضعیت جمع‌آوری یا قطعات معتبر نیست.');
         }
