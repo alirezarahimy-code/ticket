@@ -17,6 +17,9 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Any(arg => string.Equals(arg, "--sync-ad", StringComparison.OrdinalIgnoreCase)))
+            return await DirectorySyncClient.RunAsync();
+
         var endpoint = Environment.GetEnvironmentVariable("TICKET_INVENTORY_URL")?.Trim();
         var token = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
         if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(token))
