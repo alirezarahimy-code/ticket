@@ -75,14 +75,19 @@ final class DirectorySyncService
                   last_seen_at = NOW(), stale_since = NULL'
             );
 
+            $guidList = array_map(static fn(array $computer): string => strtolower((string) $computer['directory_guid']), $computers);
+            $existingGuids = [];
+            if ($guidList !== []) {
+                $marks = implode(',', array_fill(0, count($guidList), '?'));
+                $lookup = $pdo->prepare('SELECT directory_guid FROM inventory_directory_computers WHERE directory_guid IN (' . $marks . ')');
+                $lookup->execute($guidList);
+                foreach ($lookup->fetchAll(PDO::FETCH_COLUMN) as $existingGuid) $existingGuids[strtolower((string) $existingGuid)] = true;
+            }
             foreach ($computers as $computer) {
-                if (!is_array($computer)) continue;
-                $guid = strtolower(self::text($computer['directory_guid'] ?? '', 36));
-                $dn = self::text($computer['distinguished_name'] ?? '', 1000);
+                $guid = strtolower(self::text($computer['directory_guid'], 36));
+                $dn = self::text($computer['distinguished_name'], 1000);
                 if (!self::isUuid($guid) || $dn === '') continue;
-                $before = $pdo->prepare('SELECT id FROM inventory_directory_computers WHERE directory_guid = ? LIMIT 1');
-                $before->execute([$guid]);
-                $wasExisting = (bool) $before->fetchColumn();
+                $wasExisting = isset($existingGuids[$guid]);
                 $uac = isset($computer['user_account_control']) ? max(0, (int) $computer['user_account_control']) : null;
                 $enabled = isset($computer['enabled']) ? ((bool) $computer['enabled'] ? 1 : 0) : (is_int($uac) ? (($uac & 2) === 0 ? 1 : 0) : null);
                 $upsert->execute([
@@ -142,6 +147,11 @@ final class DirectorySyncService
         }
         if (!is_array($report['computers'] ?? null) || count($report['computers']) > 1000) {
             throw new RuntimeException('تعداد یا ساختار رایانه‌های گزارش معتبر نیست.');
+        }
+        foreach ($report['computers'] as $computer) {
+            if (!is_array($computer) || !self::isUuid(strtolower((string) ($computer['directory_guid'] ?? ''))) || trim((string) ($computer['distinguished_name'] ?? '')) === '') {
+                throw new RuntimeException('هر رکورد AD باید GUID و Distinguished Name معتبر داشته باشد.');
+            }
         }
         if (($report['is_complete'] ?? false) === true && ($report['is_final'] ?? false) !== true) {
             throw new RuntimeException('فقط دسته نهایی می‌تواند همگام‌سازی کامل را اعلام کند.');
