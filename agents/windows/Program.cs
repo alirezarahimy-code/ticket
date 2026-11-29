@@ -175,7 +175,8 @@ internal static class Program
     {
         try
         {
-            components.TryGetValue("memory", out var memoryRows);\n            var modules = memoryRows ?? [];
+            components.TryGetValue("memory", out var memoryRows);
+            var modules = memoryRows ?? [];
             long installed = 0;
             foreach (var module in modules)
             {
@@ -227,7 +228,8 @@ internal static class Program
     private static void EnrichStorage(IDictionary<string, List<Dictionary<string, object?>>> components,
         IDictionary<string, CollectionStatus> statuses, ICollection<CollectionError> errors)
     {
-        components.TryGetValue("storage", out var storageRows);\n        var disks = storageRows ?? [];
+        components.TryGetValue("storage", out var storageRows);
+        var disks = storageRows ?? [];
         try
         {
             var physical = Query("SELECT DeviceId, SerialNumber, MediaType, BusType, HealthStatus, FirmwareVersion, Size FROM MSFT_PhysicalDisk",
