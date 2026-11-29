@@ -262,10 +262,18 @@ internal static class DirectorySyncClient
 
     private static string? DeriveOu(string dn)
     {
-        var firstComma = dn.IndexOf(',');
-        if (firstComma < 0 || firstComma + 1 >= dn.Length) return null;
-        var suffix = dn[(firstComma + 1)..];
-        return suffix.StartsWith("OU=", StringComparison.OrdinalIgnoreCase) ? suffix : null;
+        var escaped = false;
+        for (var index = 0; index < dn.Length; index++)
+        {
+            var current = dn[index];
+            if (escaped) { escaped = false; continue; }
+            if (current == '\\\\') { escaped = true; continue; }
+            if (current != ',') continue;
+            var suffix = dn[(index + 1)..].Trim();
+            return suffix.StartsWith("OU=", StringComparison.OrdinalIgnoreCase)
+                || suffix.StartsWith("DC=", StringComparison.OrdinalIgnoreCase) ? suffix : null;
+        }
+        return null;
     }
 
     private sealed class DirectoryBatch
