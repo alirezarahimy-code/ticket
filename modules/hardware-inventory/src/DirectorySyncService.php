@@ -232,7 +232,7 @@ final class DirectorySyncService
         for ($index = 0; $index < $length; $index++) {
             $character = $dn[$index];
             if ($escaped) { $escaped = false; continue; }
-            if ($character === '\\\\') { $escaped = true; continue; }
+            if ($character === '\\') { $escaped = true; continue; }
             if ($character !== ',') continue;
             $suffix = trim(substr($dn, $index + 1));
             return preg_match('/^(OU|DC)=/i', $suffix) ? $suffix : '';
