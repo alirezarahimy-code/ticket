@@ -847,6 +847,7 @@ $pagePermissions = [
     'domain-scan' => 'domain.scan',
     'dashboard' => 'dash.view',
     'assets' => 'assets.view',
+    'hardware-inventory' => 'assets.view',
     'asset' => 'asset.view',
     'asset-history' => 'asset.history',
     'cd-dvd' => 'cddvd.view',
@@ -880,6 +881,19 @@ if (isset($pagePermissions[$page]) && !user_can($user, $pagePermissions[$page]))
     render_footer();
     exit;
 }
+if ($page === 'hardware-inventory') {
+    if (!is_global_ticket_role($user['role'] ?? '') && user_service_group($user) !== 'it') {
+        security_log_access_denied($user, 'assets.scope.it', 'hardware-inventory');
+        http_response_code(403);
+        render_header('عدم دسترسی', $user);
+        echo '<section class="page-heading"><div><span class="eyebrow">عدم دسترسی</span><h1>این بخش فقط برای حوزه IT در دسترس است</h1></div><a class="button" href="index.php">بازگشت</a></section>';
+        render_footer();
+        exit;
+    }
+    require __DIR__ . '/hardware-inventory.php';
+    exit;
+}
+
 if ($page === 'settings' && !user_can_any($user, ['settings.general', 'settings.domain', 'settings.users', 'settings.key_roles'])) {
     security_log_access_denied($user, 'settings.*', 'settings');
     http_response_code(403);
@@ -2539,6 +2553,9 @@ if (user_can($user, 'foodorder.self')) {
 }
 if (user_can($user, 'assets.view')) {
     $quickLinks[] = ['index.php?page=assets', 'شناسنامه‌های فنی', 'شناسنامه و مشخصات فنی سیستم‌ها'];
+}
+if (user_can($user, 'assets.view') && (is_global_ticket_role($user['role'] ?? '') || user_service_group($user) === 'it')) {
+    $quickLinks[] = ['index.php?page=hardware-inventory', 'موجودی سخت‌افزار', 'عامل‌ها، شناسنامه مستقل و تاریخچه تغییر قطعات'];
 }
 if (user_can($user, 'traffic.view')) {
     $quickLinks[] = ['index.php?page=traffic-control', 'کنترل تردد', 'ثبت و گزارش تردد مهمانان ساختمان'];
