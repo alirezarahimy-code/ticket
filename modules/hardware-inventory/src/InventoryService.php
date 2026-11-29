@@ -81,6 +81,16 @@ final class InventoryService
         if (!is_array($report['identifiers'] ?? null) || !is_array($report['collection_status'] ?? null) || !is_array($report['components'] ?? null)) {
             throw new RuntimeException('ساختار شناسه‌ها، وضعیت جمع‌آوری یا قطعات معتبر نیست.');
         }
+        foreach ($report['identifiers'] as $value) {
+            if ($value !== null && !is_scalar($value)) throw new RuntimeException('مقدار شناسه سخت‌افزاری معتبر نیست.');
+        }
+        foreach ($report['components'] as $category => $rows) {
+            if (!is_string($category) || !preg_match('/^[a-z][a-z0-9_]{0,59}$/', $category) || !is_array($rows) || count($rows) > 2000) {
+                throw new RuntimeException('ساختار دسته قطعات معتبر نیست.');
+            }
+            foreach ($rows as $row) if (!is_array($row)) throw new RuntimeException('ساختار یکی از قطعات معتبر نیست.');
+        }
+        if (isset($report['errors']) && !is_array($report['errors'])) throw new RuntimeException('ساختار خطاهای جمع‌آوری معتبر نیست.');
     }
 
     private static function resolveAsset(PDO $pdo, array $agent, array $report): int
