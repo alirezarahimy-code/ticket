@@ -121,7 +121,7 @@ final class InventoryService
     {
         $ids = $report['identifiers'];
         $pdo->prepare(
-            'UPDATE inventory_assets SET hostname = ?, fqdn = COALESCE(NULLIF(?, ""), fqdn), domain_name = COALESCE(NULLIF(?, ""), domain_name), manufacturer = COALESCE(NULLIF(?, ""), manufacturer), model = COALESCE(NULLIF(?, ""), model), os_name = COALESCE(NULLIF(?, ""), os_name), os_version = COALESCE(NULLIF(?, ""), os_version), os_architecture = COALESCE(NULLIF(?, ""), os_architecture), system_serial = COALESCE(NULLIF(?, ""), system_serial), smbios_uuid = COALESCE(NULLIF(?, ""), smbios_uuid), last_reported_at = NOW() WHERE id = ?'
+            "UPDATE inventory_assets SET hostname = ?, fqdn = COALESCE(NULLIF(?, ''), fqdn), domain_name = COALESCE(NULLIF(?, ''), domain_name), manufacturer = COALESCE(NULLIF(?, ''), manufacturer), model = COALESCE(NULLIF(?, ''), model), os_name = COALESCE(NULLIF(?, ''), os_name), os_version = COALESCE(NULLIF(?, ''), os_version), os_architecture = COALESCE(NULLIF(?, ''), os_architecture), system_serial = COALESCE(NULLIF(?, ''), system_serial), smbios_uuid = COALESCE(NULLIF(?, ''), smbios_uuid), last_reported_at = NOW() WHERE id = ?"
         )->execute([
             self::text($report['hostname'], 190), self::text($report['fqdn'] ?? '', 255),
             self::text($report['domain_name'] ?? '', 190), self::text($report['manufacturer'] ?? '', 190),
@@ -136,9 +136,9 @@ final class InventoryService
             $hash = hash('sha256', strtolower(trim($value)));
             $confidence = in_array($type, self::STRONG_IDENTIFIERS, true) ? 'strong' : (in_array($type, ['mac_address', 'hostname'], true) ? 'weak' : 'medium');
             $q = $pdo->prepare(
-                'INSERT INTO inventory_asset_identifiers (asset_id, identifier_type, identifier_value, identifier_hash, confidence, source, first_seen_at, last_seen_at)
-                 VALUES (?, ?, ?, ?, ?, "agent", NOW(), NOW())
-                 ON DUPLICATE KEY UPDATE last_seen_at = IF(asset_id = VALUES(asset_id), NOW(), last_seen_at)'
+                "INSERT INTO inventory_asset_identifiers (asset_id, identifier_type, identifier_value, identifier_hash, confidence, source, first_seen_at, last_seen_at)
+                 VALUES (?, ?, ?, ?, ?, 'agent', NOW(), NOW())
+                 ON DUPLICATE KEY UPDATE last_seen_at = IF(asset_id = VALUES(asset_id), NOW(), last_seen_at)"
             );
             $q->execute([$assetId, $type, $value, $hash, $confidence]);
             $check = $pdo->prepare('SELECT asset_id FROM inventory_asset_identifiers WHERE identifier_type = ? AND identifier_hash = ?');
@@ -190,8 +190,8 @@ final class InventoryService
 
     private static function categoryComplete(mixed $status): bool
     {
-        if (is_string($status)) return in_array(strtolower($status), ['success', 'complete'], true);
-        return is_array($status) && (($status['status'] ?? '') === 'success' || ($status['status'] ?? '') === 'complete') && (($status['complete'] ?? true) === true);
+        if (is_string($status)) return strtolower($status) === 'complete';
+        return is_array($status) && strtolower((string) ($status['status'] ?? '')) === 'success' && (($status['complete'] ?? false) === true);
     }
 
     private static function change(PDO $pdo, int $assetId, int $scanId, string $category, string $key, string $type, ?string $before, ?string $after): void
