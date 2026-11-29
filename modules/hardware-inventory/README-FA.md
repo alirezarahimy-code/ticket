@@ -7,7 +7,7 @@
 - هستهٔ مستقل دریافت گزارش، حل هویت چندشناسه‌ای، ذخیرهٔ Snapshot و ثبت تغییر قطعه ایجاد شده است.
 - احراز هویت عامل به‌ازای هر دستگاه و قابلیت لغو توکن طراحی و پیاده‌سازی شده است.
 - API گزارش نسخه‌دار در `api/hardware-inventory.php` قرار دارد.
-- مهاجرت‌های افزایشی 043 تا 047 ساختار دارایی، عامل، Snapshot، AD، دسته‌های همگام‌سازی، قفل همزمانی دامنه و مجوز مستقل همگام‌سازی دایرکتوری را ایجاد می‌کنند.
+- مهاجرت‌های افزایشی 043 تا 048 ساختار دارایی، عامل، Snapshot، AD، دسته‌های همگام‌سازی، قفل همزمانی دامنه، مجوز مستقل همگام‌سازی دایرکتوری و شرح رایانه AD را ایجاد می‌کنند.
 - صفحه مدیریتی اولیه در مسیر `index.php?page=hardware-inventory` اضافه شده است.
 - Agent ویندوزی اولیه در `agents/windows` ایجاد شده و WMI را به‌صورت یک‌باره جمع‌آوری و ارسال می‌کند.
 - الگوریتم‌های نگاشت SMBIOS RAM و تفسیر SMART/Storage از پروژه Marco (MIT) با ذکر منبع اقتباس شده‌اند؛ جزئیات در `THIRD-PARTY-NOTICES.md` است.
@@ -15,7 +15,7 @@
 
 ## قرارداد گزارش Agent
 
-`POST /api/hardware-inventory.php` با هدر `Authorization: Bearer <64-hex-token>` و بدنه JSON:
+`POST /api/hardware-inventory.php` برای Snapshot سخت‌افزاری و `POST /api/hardware-inventory-directory.php` برای دسته‌های AD، هر دو با هدر `Authorization: Bearer <64-hex-token>` و بدنه JSON:
 
 ```json
 {
@@ -57,7 +57,7 @@
 ## نصب اولیه
 
 1. از دیتابیس نسخهٔ پشتیبان تهیه کنید.
-2. فایل‌های `migrations/043-hardware-inventory-core.sql` تا `migrations/047-hardware-inventory-agent-capabilities.sql` را به‌ترتیب روی همان دیتابیس اجرا کنید.
+2. فایل‌های `migrations/043-hardware-inventory-core.sql` تا `migrations/048-hardware-inventory-directory-description.sql` را به‌ترتیب روی همان دیتابیس اجرا کنید.
 3. در محیط HTTPS، یک عامل با توکن مجزای همان دستگاه ثبت کنید. توکن فقط هنگام صدور نمایش داده می‌شود.
 4. برای رایانه عادی، عامل سخت‌افزاری گزارش را به مسیر API بالا ارسال می‌کند. فقط برای عامل سرور دامنه گزینه «مجاز به همگام‌سازی Active Directory» را هنگام صدور توکن فعال کنید؛ API دایرکتوری توکن فاقد این قابلیت را رد می‌کند. فرمان `--sync-ad` همگام‌سازی AD را اجرا می‌کند.
 
