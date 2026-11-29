@@ -445,8 +445,8 @@ internal static class Program
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var text = value.Trim();
-        if (new[] { "none", "unknown", "n/a", "default string", "to be filled by o.e.m." }.Contains(text, StringComparer.OrdinalIgnoreCase)) return null;
-        if (text.All(c => c == '0' || c == '-' || c == ' ')) return null;
+        if (new[] { "none", "unknown", "not available", "not specified", "not applicable", "system serial number", "n/a", "default string", "to be filled by o.e.m." }.Contains(text, StringComparer.OrdinalIgnoreCase)) return null;
+        if (text.All(c => c == '0' || c == '-' || c == ' ') || text.Equals("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", StringComparison.OrdinalIgnoreCase)) return null;
         return text.Length > 255 ? text[..255] : text;
     }
 
