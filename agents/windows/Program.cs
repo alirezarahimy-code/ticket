@@ -46,13 +46,15 @@ internal static class Program
         var os = ReadSingle("SELECT Caption, Version, OSArchitecture FROM Win32_OperatingSystem", errors, "os");
         var bios = ReadSingle("SELECT SerialNumber, SMBIOSBIOSVersion, Manufacturer, ReleaseDate FROM Win32_BIOS", errors, "bios");
         var board = ReadSingle("SELECT Manufacturer, Product, SerialNumber, Version FROM Win32_BaseBoard", errors, "motherboard");
+        var chassis = ReadSingle("SELECT Manufacturer, Model, SerialNumber, SMBIOSAssetTag, ChassisTypes FROM Win32_SystemEnclosure", errors, "chassis");
         var product = ReadSingle("SELECT UUID, IdentifyingNumber, Name FROM Win32_ComputerSystemProduct", errors, "system");
         var hostname = Environment.MachineName;
 
         var identifiers = new Dictionary<string, string?>
         {
             ["smbios_uuid"] = Clean(product?.GetValueOrDefault("UUID")?.ToString()),
-            ["system_serial"] = Clean(bios?.GetValueOrDefault("SerialNumber")?.ToString()) ?? Clean(product?.GetValueOrDefault("IdentifyingNumber")?.ToString()),
+            ["system_serial"] = Clean(bios?.GetValueOrDefault("SerialNumber")?.ToString()) ?? Clean(chassis?.GetValueOrDefault("SerialNumber")?.ToString()) ?? Clean(product?.GetValueOrDefault("IdentifyingNumber")?.ToString()),
+            ["chassis_serial"] = Clean(chassis?.GetValueOrDefault("SerialNumber")?.ToString()),
             ["board_serial"] = Clean(board?.GetValueOrDefault("SerialNumber")?.ToString()),
             ["bios_serial"] = Clean(bios?.GetValueOrDefault("SerialNumber")?.ToString()),
         };
@@ -64,6 +66,8 @@ internal static class Program
         statuses["bios"] = Status(bios is not null, bios is not null);
         components["motherboard"] = board is null ? [] : [ToComponent(board, "motherboard")];
         statuses["motherboard"] = Status(board is not null, board is not null);
+        components["chassis"] = chassis is null ? [] : [ToComponent(chassis, "chassis")];
+        statuses["chassis"] = Status(chassis is not null, chassis is not null);
         components["os"] = os is null ? [] : [ToComponent(os, "os")];
         statuses["os"] = Status(os is not null, os is not null);
 
@@ -77,6 +81,7 @@ internal static class Program
         EnrichStorage(components, statuses, errors);
         Collect("network", "SELECT GUID, MACAddress, Description, Name, Manufacturer, NetConnectionID, Speed, AdapterType, PNPDeviceID FROM Win32_NetworkAdapter WHERE PhysicalAdapter = TRUE",
             new[] { "GUID", "MACAddress", "Description", "Name", "Manufacturer", "NetConnectionID", "Speed", "AdapterType", "PNPDeviceID" }, components, statuses, errors);
+        if (components.TryGetValue("network", out var networkRows)) identifiers["mac_address"] = networkRows.Select(row => Clean(row.GetValueOrDefault("MACAddress")?.ToString())).FirstOrDefault(value => value is not null);
         Collect("gpu", "SELECT PNPDeviceID, Name, AdapterCompatibility, VideoProcessor, AdapterRAM, DriverVersion, VideoModeDescription FROM Win32_VideoController",
             new[] { "PNPDeviceID", "Name", "AdapterCompatibility", "VideoProcessor", "AdapterRAM", "DriverVersion", "VideoModeDescription" }, components, statuses, errors);
         CollectMonitors(components, statuses, errors);
@@ -388,6 +393,7 @@ internal static class Program
 
     private static string ComponentKey(string category, IReadOnlyDictionary<string, object?> row)
     {
+        if (category == "tpm") return "tpm";
         var candidates = category switch
         {
             "cpu" => new[] { "DeviceID", "ProcessorId" },
