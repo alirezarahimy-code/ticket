@@ -34,6 +34,7 @@ try {
     $pdo = db();
     $agent = AgentAuthenticator::authenticate($pdo, $match[1]);
     if (!$agent) hardware_inventory_directory_reply(401, ['ok' => false, 'error' => 'توکن عامل نامعتبر یا لغوشده است.']);
+    if ((int) ($agent['can_directory_sync'] ?? 0) !== 1) hardware_inventory_directory_reply(403, ['ok' => false, 'error' => 'این عامل مجوز همگام‌سازی Active Directory ندارد.']);
     if (function_exists('check_api_rate_limit')) {
         check_api_rate_limit('hardware_inventory_directory_' . (int) $agent['id'], 60, 60);
     }
