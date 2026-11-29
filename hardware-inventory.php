@@ -1,0 +1,151 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/modules/hardware-inventory/src/AgentAuthenticator.php';
+require_once __DIR__ . '/modules/hardware-inventory/src/InventoryService.php';
+require_once __DIR__ . '/lib/render.php';
+
+use Ticket\HardwareInventory\AgentAuthenticator;
+
+$page = 'hardware-inventory';
+$user = require_permission('assets.view');
+$issuedToken = null;
+$issuedLabel = '';
+$errorMessage = '';
+$successMessage = '';
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    require_csrf(false);
+    $action = (string) ($_POST['action'] ?? '');
+    try {
+        if ($action === 'issue_agent') {
+            $editor = require_permission('asset.edit');
+            $issuedLabel = trim((string) ($_POST['label'] ?? ''));
+            $issued = AgentAuthenticator::issue(db(), $issuedLabel, (int) $editor['id']);
+            $issuedToken = $issued['token'];
+            $successMessage = 'عامل جدید ایجاد شد. توکن را همین حالا در مقصد امن ذخیره کنید؛ بعداً قابل نمایش نیست.';
+        } elseif ($action === 'revoke_agent') {
+            require_permission('asset.edit');
+            AgentAuthenticator::revoke(db(), max(0, (int) ($_POST['agent_id'] ?? 0)));
+            $successMessage = 'دسترسی عامل لغو شد.';
+        } elseif ($action === 'save_note') {
+            $editor = require_permission('asset.edit');
+            $assetId = max(0, (int) ($_POST['asset_id'] ?? 0));
+            $field = trim((string) ($_POST['field_key'] ?? ''));
+            $value = trim((string) ($_POST['field_value'] ?? ''));
+            if ($assetId <= 0 || !in_array($field, ['location', 'owner', 'department', 'notes'], true)) {
+                throw new RuntimeException('فیلد یا شناسه دارایی معتبر نیست.');
+            }
+            db()->prepare(
+                'INSERT INTO inventory_asset_notes (asset_id, field_key, field_value, updated_by, updated_at)
+                 VALUES (?, ?, ?, ?, NOW())
+                 ON DUPLICATE KEY UPDATE field_value = VALUES(field_value), updated_by = VALUES(updated_by), updated_at = NOW()'
+            )->execute([$assetId, $field, $value, (int) $editor['id']]);
+            $successMessage = 'اطلاعات تکمیلی ذخیره شد.';
+        }
+    } catch (Throwable $e) {
+        $errorMessage = $e instanceof PDOException
+            ? 'ساختار پایگاه داده آماده نیست یا عملیات دیتابیس ناموفق بود. مهاجرت 043 را اجرا و گزارش فنی را بررسی کنید.'
+            : $e->getMessage();
+    }
+}
+
+$agents = [];
+$assets = [];
+$selectedAsset = null;
+$components = [];
+$changes = [];
+$notes = [];
+$schemaReady = true;
+try {
+    $agents = db()->query('SELECT id, agent_uuid, label, token_prefix, status, platform, agent_version, last_seen_at, created_at FROM inventory_agents ORDER BY created_at DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
+    $q = trim((string) ($_GET['q'] ?? ''));
+    if ($q !== '') {
+        $like = '%' . $q . '%';
+        $stmt = db()->prepare('SELECT * FROM inventory_assets WHERE hostname LIKE ? OR fqdn LIKE ? OR system_serial LIKE ? ORDER BY last_reported_at DESC LIMIT 250');
+        $stmt->execute([$like, $like, $like]);
+        $assets = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        $assets = db()->query('SELECT * FROM inventory_assets ORDER BY last_reported_at DESC LIMIT 250')->fetchAll(PDO::FETCH_ASSOC);
+    }
+    $selectedId = max(0, (int) ($_GET['asset_id'] ?? 0));
+    if ($selectedId > 0) {
+        $stmt = db()->prepare('SELECT * FROM inventory_assets WHERE id = ? LIMIT 1');
+        $stmt->execute([$selectedId]);
+        $selectedAsset = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($selectedAsset) {
+            $stmt = db()->prepare('SELECT category, component_key, component_type, payload_json, last_seen_at FROM inventory_components WHERE asset_id = ? AND is_present = 1 ORDER BY category, component_key');
+            $stmt->execute([$selectedId]);
+            $components = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $stmt = db()->prepare('SELECT category, component_key, change_type, before_json, after_json, created_at FROM inventory_changes WHERE asset_id = ? ORDER BY created_at DESC LIMIT 100');
+            $stmt->execute([$selectedId]);
+            $changes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $stmt = db()->prepare('SELECT field_key, field_value FROM inventory_asset_notes WHERE asset_id = ?');
+            $stmt->execute([$selectedId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $note) $notes[$note['field_key']] = $note['field_value'];
+        }
+    }
+} catch (PDOException $e) {
+    $schemaReady = false;
+}
+
+render_header('موجودی سخت‌افزار', $user);
+echo '<section class="page-heading"><div><span class="eyebrow">HARDWARE INVENTORY</span><h1>مدیریت موجودی سخت‌افزار</h1><p>مخزن مستقل شناسنامه‌ها، عامل‌های نصب‌شده، Snapshotها و تغییرات قطعات.</p></div><div class="page-actions"><a class="button secondary" href="index.php?page=assets">شناسنامه‌های قدیمی</a></div></section>';
+if ($successMessage !== '') echo '<div class="alert success">' . e($successMessage) . '</div>';
+if ($errorMessage !== '') echo '<div class="alert danger">' . e($errorMessage) . '</div>';
+if ($issuedToken !== null) {
+    echo '<section class="card" style="border:1px solid var(--success,#27845b)"><h2>توکن عامل — نمایش یک‌باره</h2><p>این مقدار را در Secret Store یا متغیر محیطی مقصد ذخیره کنید. آن را در تیکت یا گزارش عمومی قرار ندهید.</p><code style="display:block;overflow-wrap:anywhere;padding:14px;background:var(--surface-2,#f4f5f7)">' . e($issuedToken) . '</code><p class="muted">عامل: ' . e($issuedLabel) . '</p></section>';
+}
+if (!$schemaReady) {
+    echo '<section class="card"><h2>پایگاه داده هنوز آماده نیست</h2><p>ابتدا از دیتابیس پشتیبان بگیرید و سپس فایل <code>migrations/043-hardware-inventory-core.sql</code> را اجرا کنید. این ماژول جداول قدیمی دارایی را تغییر نمی‌دهد.</p></section>';
+    render_footer();
+    exit;
+}
+
+echo '<div class="grid grid-2">';
+echo '<section class="card"><h2>ثبت عامل جدید</h2><p class="muted">برای هر رایانه یک توکن مستقل صادر کنید؛ توکن قابل لغو است و فقط هنگام صدور نمایش داده می‌شود.</p>';
+if (user_can($user, 'asset.edit')) {
+    echo '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="issue_agent"><label>نام عامل / رایانه<input name="label" maxlength="190" required placeholder="مثلاً PC-IT-014"></label><button class="button" type="submit">صدور توکن عامل</button></form>';
+} else {
+    echo '<p>برای صدور یا لغو عامل، مجوز ویرایش دارایی لازم است.</p>';
+}
+echo '</section><section class="card"><h2>خلاصه موجودی</h2><div class="inventory-summary"><div><strong>' . count($assets) . '</strong><span>دارایی در فهرست جاری</span></div><div><strong>' . count(array_filter($agents, static fn($a) => $a['status'] === 'active')) . '</strong><span>عامل فعال (۱۰۰ مورد اخیر)</span></div><div><strong>' . count(array_filter($agents, static fn($a) => !empty($a['last_seen_at']) && strtotime((string)$a['last_seen_at']) > time() - 86400)) . '</strong><span>عامل گزارش‌دهنده در ۲۴ ساعت</span></div></div></section></div>';
+
+echo '<section class="card"><div class="page-heading"><div><h2>عامل‌های ثبت‌شده</h2><p class="muted">وضعیت اتصال بر اساس آخرین heartbeat / گزارش</p></div></div><div class="table-wrap"><table><thead><tr><th>نام</th><th>شناسه</th><th>توکن</th><th>وضعیت</th><th>آخرین ارتباط</th><th>عملیات</th></tr></thead><tbody>';
+foreach ($agents as $agent) {
+    echo '<tr><td>' . e($agent['label']) . '</td><td><code>' . e($agent['agent_uuid']) . '</code></td><td><code>' . e($agent['token_prefix']) . '…</code></td><td>' . e($agent['status']) . '</td><td>' . e((string) ($agent['last_seen_at'] ?? '—')) . '</td><td>';
+    if ($agent['status'] === 'active' && user_can($user, 'asset.edit')) {
+        echo '<form method="post" onsubmit="return confirm(\'توکن این عامل لغو شود؟\')">' . csrf_field() . '<input type="hidden" name="action" value="revoke_agent"><input type="hidden" name="agent_id" value="' . (int) $agent['id'] . '"><button class="button danger small" type="submit">لغو دسترسی</button></form>';
+    } else echo '—';
+    echo '</td></tr>';
+}
+if (!$agents) echo '<tr><td colspan="6">هنوز عاملی ثبت نشده است.</td></tr>';
+echo '</tbody></table></div></section>';
+
+echo '<section class="card"><div class="page-heading"><div><h2>فهرست دارایی‌ها</h2><p class="muted">هویت داخلی هر دارایی ثابت است؛ hostname و MAC به‌تنهایی مبنای ادغام نیستند.</p></div></div><form method="get" class="inline-form"><input name="q" value="' . e((string) ($_GET['q'] ?? '')) . '" placeholder="جست‌وجوی نام، FQDN یا سریال"><button class="button secondary" type="submit">جست‌وجو</button></form><div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>سازنده / مدل</th><th>سریال</th><th>آخرین گزارش</th><th></th></tr></thead><tbody>';
+foreach ($assets as $asset) {
+    echo '<tr><td>' . e($asset['hostname']) . '</td><td>' . e(trim((string) ($asset['manufacturer'] ?? '') . ' ' . (string) ($asset['model'] ?? ''))) . '</td><td>' . e((string) ($asset['system_serial'] ?? '—')) . '</td><td>' . e((string) ($asset['last_reported_at'] ?? '—')) . '</td><td><a class="button secondary small" href="hardware-inventory.php?asset_id=' . (int) $asset['id'] . '">جزئیات</a></td></tr>';
+}
+if (!$assets) echo '<tr><td colspan="5">هنوز گزارشی دریافت نشده است.</td></tr>';
+echo '</tbody></table></div></section>';
+
+if ($selectedAsset) {
+    echo '<section class="card"><h2>شناسنامه: ' . e($selectedAsset['hostname']) . '</h2><p class="muted">شناسه داخلی: ' . e($selectedAsset['asset_uuid']) . ' • ' . e((string) ($selectedAsset['fqdn'] ?? '')) . '</p>';
+    echo '<h3>اطلاعات تکمیلی دستی</h3>';
+    if (user_can($user, 'asset.edit')) {
+        foreach (['location' => 'مکان استقرار', 'owner' => 'مسئول / تحویل‌گیرنده', 'department' => 'واحد سازمانی', 'notes' => 'توضیحات'] as $key => $label) {
+            echo '<form method="post" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="save_note"><input type="hidden" name="asset_id" value="' . (int) $selectedAsset['id'] . '"><input type="hidden" name="field_key" value="' . e($key) . '"><label>' . e($label) . '<input name="field_value" maxlength="4000" value="' . e((string) ($notes[$key] ?? '')) . '"></label><button class="button secondary small" type="submit">ذخیره</button></form>';
+        }
+    }
+    echo '<h3>قطعات شناسایی‌شده</h3><div class="table-wrap"><table><thead><tr><th>دسته</th><th>کلید قطعه</th><th>نوع</th><th>مشخصات</th></tr></thead><tbody>';
+    foreach ($components as $component) {
+        echo '<tr><td>' . e($component['category']) . '</td><td>' . e($component['component_key']) . '</td><td>' . e($component['component_type']) . '</td><td><code>' . e((string) $component['payload_json']) . '</code></td></tr>';
+    }
+    if (!$components) echo '<tr><td colspan="4">اطلاعات قطعه‌ای دریافت نشده است.</td></tr>';
+    echo '</tbody></table></div><h3>تاریخچه تغییرات</h3><div class="table-wrap"><table><thead><tr><th>زمان</th><th>دسته</th><th>قطعه</th><th>تغییر</th></tr></thead><tbody>';
+    foreach ($changes as $change) echo '<tr><td>' . e($change['created_at']) . '</td><td>' . e($change['category']) . '</td><td>' . e($change['component_key']) . '</td><td>' . e($change['change_type']) . '</td></tr>';
+    if (!$changes) echo '<tr><td colspan="4">تغییری ثبت نشده است.</td></tr>';
+    echo '</tbody></table></div></section>';
+}
+render_footer();
