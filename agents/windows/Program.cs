@@ -106,7 +106,7 @@ internal static class Program
             StartedAt = started,
             CompletedAt = DateTimeOffset.UtcNow,
             Hostname = hostname,
-            Fqdn = Clean(system?.GetValueOrDefault("DNSHostName")?.ToString()),
+            Fqdn = BuildFqdn(Clean(system?.GetValueOrDefault("DNSHostName")?.ToString()), Clean(system?.GetValueOrDefault("Domain")?.ToString())),
             DomainName = Clean(system?.GetValueOrDefault("Domain")?.ToString()),
             Manufacturer = Clean(system?.GetValueOrDefault("Manufacturer")?.ToString()),
             Model = Clean(system?.GetValueOrDefault("Model")?.ToString()),
@@ -479,6 +479,14 @@ internal static class Program
         Status = success ? "success" : "failed",
         Complete = complete
     };
+
+    private static string? BuildFqdn(string? dnsHost, string? domain)
+    {
+        if (string.IsNullOrWhiteSpace(dnsHost)) return null;
+        if (dnsHost.Contains('.', StringComparison.Ordinal)) return dnsHost;
+        if (string.IsNullOrWhiteSpace(domain) || domain.Equals("WORKGROUP", StringComparison.OrdinalIgnoreCase)) return null;
+        return $"{dnsHost}.{domain}";
+    }
 
     private static string? Clean(string? value)
     {
