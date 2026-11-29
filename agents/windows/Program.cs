@@ -120,28 +120,28 @@ internal static class Program
         };
 
         var json = JsonSerializer.Serialize(report, JsonOptions);
+        try
+        {
+            var queuedPath = ReportOutbox.Enqueue(json, report.ReportId);
+            Console.WriteLine($"Report queued locally: {Path.GetFileName(queuedPath)}");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Unable to persist inventory report locally: {ex.Message}");
+            return 1;
+        }
+
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         try
         {
-            for (var attempt = 0; attempt < 5; attempt++)
-            {
-                using var body = new StringContent(json, Encoding.UTF8, "application/json");
-                using var response = await http.PostAsync(uri, body);
-                var responseText = await response.Content.ReadAsStringAsync();
-                Console.WriteLine($"HTTP {(int)response.StatusCode}: {responseText}");
-                if (response.IsSuccessStatusCode) return 0;
-                var transient = response.StatusCode == System.Net.HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
-                if (!transient || attempt == 4) return 1;
-                var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
-                if (delay < TimeSpan.Zero) delay = TimeSpan.FromSeconds(2);
-                await Task.Delay(delay > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : delay);
-            }
-            return 1;
+            var result = await ReportOutbox.FlushAsync(http, uri);
+            Console.WriteLine($"Inventory upload completed. Sent={result.Sent}; pending={result.Remaining}");
+            return result.Remaining == 0 ? 0 : 1;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Upload failed: {ex.Message}");
+            Console.Error.WriteLine($"Inventory outbox flush failed; queued report is retained: {ex.Message}");
             return 1;
         }
     }
