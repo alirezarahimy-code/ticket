@@ -118,7 +118,7 @@ internal static class DirectorySyncClient
                     if (pending.Count > 0 || total == 0 || invalidRecords > 0)
                     {
                         var finalBatch = pending.ToList();
-                        await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, isFinal: true, isComplete: invalidRecords == 0, invalidRecordCount: invalidRecords);
+                        await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, isFinal: true, isComplete: invalidRecords == 0 && total > 0, invalidRecordCount: invalidRecords, emptyResult: total == 0);
                         uploaded += finalBatch.Count;
                         pending.Clear();
                     }
@@ -175,7 +175,7 @@ internal static class DirectorySyncClient
 
     private static async Task UploadAsync(HttpClient http, Uri endpoint, Guid syncId,
         string domain, string baseDn, DateTimeOffset started, IReadOnlyList<DirectoryComputer> computers,
-        bool isFinal, bool isComplete, int invalidRecordCount = 0)
+        bool isFinal, bool isComplete, int invalidRecordCount = 0, bool emptyResult = false)
     {
         var report = new DirectoryBatch
         {
@@ -198,7 +198,15 @@ internal static class DirectorySyncClient
                     Code = "INVALID_RECORDS",
                     Message = $"Skipped {invalidRecordCount} computer entries because required directory identifiers were missing or invalid."
                 }]
-                : []
+                : emptyResult
+                    ? [new DirectorySyncError
+                    {
+                        Category = "directory",
+                        Collector = "LDAP",
+                        Code = "EMPTY_RESULT",
+                        Message = "The configured Search Base returned no computer objects; stale marking was suppressed."
+                    }]
+                    : []
         };
         var json = JsonSerializer.Serialize(report, JsonOptions);
         for (var attempt = 0; attempt < 5; attempt++)
