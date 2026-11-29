@@ -132,7 +132,15 @@ internal static class Program
                 module["memory_type_name"] = MarcoHardwareHelpers.DescribeMemoryType(type);
                 module["form_factor_name"] = MarcoHardwareHelpers.DescribeFormFactor(ToInt(module.GetValueOrDefault("FormFactor")));
             }
-            var arrays = Query("SELECT MemoryDevices, MaxCapacity, MaxCapacityEx FROM Win32_PhysicalMemoryArray", new[] { "MemoryDevices", "MaxCapacity", "MaxCapacityEx" }, @"ROOT\CIMV2");
+            List<Dictionary<string, object?>> arrays;
+            try
+            {
+                arrays = Query("SELECT MemoryDevices, MaxCapacity, MaxCapacityEx FROM Win32_PhysicalMemoryArray", new[] { "MemoryDevices", "MaxCapacity", "MaxCapacityEx" }, @"ROOT\CIMV2");
+            }
+            catch
+            {
+                arrays = Query("SELECT MemoryDevices, MaxCapacity FROM Win32_PhysicalMemoryArray", new[] { "MemoryDevices", "MaxCapacity" }, @"ROOT\CIMV2");
+            }
             ulong maxKb = 0;
             var slots = 0;
             foreach (var array in arrays)
