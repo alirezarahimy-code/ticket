@@ -1,11 +1,12 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $false)]
-    [string]$AgentExe = (Join-Path $PSScriptRoot "Ticket.HardwareInventory.Agent.exe"),
     [switch]$IncludeDirectorySync
 )
 $ErrorActionPreference = "Stop"
+ $AgentExe = Join-Path $PSScriptRoot "Ticket.HardwareInventory.Agent.exe"
+$RunnerScript = Join-Path $PSScriptRoot "run-agent.ps1"
 if (-not (Test-Path -LiteralPath $AgentExe -PathType Leaf)) { throw "Agent executable not found: $AgentExe" }
+if (-not (Test-Path -LiteralPath $RunnerScript -PathType Leaf)) { throw "Agent runner script not found: $RunnerScript" }
 function Get-ConfiguredValue([string]$Name) {
     foreach ($scope in @("User", "Machine", "Process")) {
         $value = [Environment]::GetEnvironmentVariable($Name, $scope)
@@ -29,10 +30,13 @@ $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Highest
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-$inventoryAction = New-ScheduledTaskAction -Execute $AgentExe
+$powerShellExe = (Get-Command powershell.exe -ErrorAction Stop).Source
+$inventoryArguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$RunnerScript`""
+$inventoryAction = New-ScheduledTaskAction -Execute $powerShellExe -Argument $inventoryArguments
 Register-ScheduledTask -TaskName "Ticket Hardware Inventory" -Description "Collect and upload hardware inventory every six hours." -Action $inventoryAction -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 if ($IncludeDirectorySync) {
-    $directoryAction = New-ScheduledTaskAction -Execute $AgentExe -Argument "--sync-ad"
+    $directoryArguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$RunnerScript`" -SyncDirectory"
+    $directoryAction = New-ScheduledTaskAction -Execute $powerShellExe -Argument $directoryArguments
     Register-ScheduledTask -TaskName "Ticket Hardware Inventory - Active Directory" -Description "Synchronize Active Directory computer objects every six hours." -Action $directoryAction -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 }
 Write-Host "Scheduled task installed for $identity. It runs every six hours when this user is logged on."
