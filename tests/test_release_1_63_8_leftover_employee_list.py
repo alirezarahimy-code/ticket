@@ -17,7 +17,8 @@ class LeftoverEmployeeListPermissionTests(unittest.TestCase):
         self.assertIn("!food_order_user_can($user, 'food.menu')", endpoint)
         self.assertIn("!food_order_user_can($user, 'food.menu_edit')", endpoint)
         self.assertIn("food_order_user_can($user, 'food.menu') && !food_order_user_can($user, 'food.menu_edit')", endpoint)
-        self.assertIn("WHERE company_id = ? AND is_active = 1 AND role IN ('user', 'local_user')", endpoint)
+        self.assertIn("WHERE company_id = ? AND is_active = 1", endpoint)
+        self.assertNotIn("LIMIT 3000", endpoint)
         self.assertIn("$companyId", endpoint)
         self.assertNotIn("food_order_require_permission($user, 'food.menu');", endpoint)
 

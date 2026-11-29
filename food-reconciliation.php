@@ -817,7 +817,7 @@ function food_reconciliation_save(array $body, array $user): array
             $allocIns = $pdo->prepare('INSERT INTO food_leftover_allocations (reconciliation_id, employee_id, quantity, created_by) VALUES (?,?,?,?)');
             foreach ($allocations as $allocation) if (is_array($allocation)) {
                 $personId=(int)$allocation['employee_id'];
-                $personCheck=$pdo->prepare("SELECT id FROM users WHERE id=? AND company_id=? AND is_active=1 AND role IN ('user','local_user') LIMIT 1");
+                $personCheck=$pdo->prepare('SELECT id FROM users WHERE id=? AND company_id=? AND is_active=1 LIMIT 1');
                 $personCheck->execute([$personId,(int)($user['company_id']??1)]);
                 if($personCheck->fetchColumn()===false) throw new RuntimeException('یکی از پرسنل انتخاب‌شده دیگر فعال یا مجاز نیست؛ فهرست را تازه‌سازی کنید.');
                 $allocIns->execute([$id,$personId,(int)$allocation['quantity'],(int)($user['id']??0)]);
@@ -1483,9 +1483,11 @@ function food_reconciliation_api_handle(string $route, string $method, array $us
             throw new RuntimeException('دسترسی به فهرست پرسنل مجاز نیست.');
         }
         $companyId = max(1, (int) ($user['company_id'] ?? 1));
+        // The list includes active accounts of every role, including its editor, and
+        // is not capped so large companies do not silently lose eligible people.
         $stmt = db()->prepare("SELECT id, full_name, employee_number FROM users
-            WHERE company_id = ? AND is_active = 1 AND role IN ('user', 'local_user')
-            ORDER BY full_name, id LIMIT 3000");
+            WHERE company_id = ? AND is_active = 1
+            ORDER BY full_name, employee_number, id");
         $stmt->execute([$companyId]);
         $items = array_map(static fn (array $row): array => [
             'id' => (int) $row['id'],

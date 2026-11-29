@@ -18,7 +18,9 @@ class LeftoverEmployeeRouteCompatibilityTests(unittest.TestCase):
         self.assertIn(route, handler)
         self.assertLess(handler.index(route), handler.index("مسیر API برنامه غذایی پیدا نشد."))
         self.assertIn("!food_order_user_can($user, 'food.menu') && !food_order_user_can($user, 'food.menu_edit')", handler)
-        self.assertIn("WHERE company_id = ? AND is_active = 1 AND role IN ('user', 'local_user')", handler)
+        self.assertIn("WHERE company_id = ? AND is_active = 1", handler)
+        self.assertNotIn("LIMIT 3000", handler)
+        self.assertIn("ORDER BY full_name, employee_number, id", handler)
 
     def test_expected_food_ticket_dispatch_and_route_gate_remain_present(self):
         self.assertIn("if ($page === 'food-ticket' && isset($_GET['food_api']))", (ROOT / "index.php").read_text(encoding="utf-8"))

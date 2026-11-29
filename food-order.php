@@ -3892,9 +3892,11 @@ function food_order_menu_api_handle(string $route, array $user): never
             food_order_send_json(['error' => 'دسترسی به فهرست پرسنل مجاز نیست.'], 403);
         }
         $companyId = max(1, (int) ($user['company_id'] ?? 1));
+        // Include every active account in this company, including the current editor;
+        // do not silently omit elevated roles or truncate large-company results.
         $stmt = db()->prepare("SELECT id, full_name, employee_number FROM users
-            WHERE company_id = ? AND is_active = 1 AND role IN ('user', 'local_user')
-            ORDER BY full_name, id LIMIT 3000");
+            WHERE company_id = ? AND is_active = 1
+            ORDER BY full_name, employee_number, id");
         $stmt->execute([$companyId]);
         $items = array_map(static fn (array $row): array => [
             'id' => (int) $row['id'],
