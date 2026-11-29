@@ -21,8 +21,12 @@ final class DirectorySyncService
         $status = strtolower((string) $report['status']);
         $computers = $report['computers'];
 
+        $pdo->prepare('INSERT IGNORE INTO inventory_directory_sync_mutex (domain_name) VALUES (?)')->execute([$domain]);
         $pdo->beginTransaction();
         try {
+            $domainLock = $pdo->prepare('SELECT domain_name FROM inventory_directory_sync_mutex WHERE domain_name = ? FOR UPDATE');
+            $domainLock->execute([$domain]);
+            $domainLock->fetchColumn();
             $existing = $pdo->prepare('SELECT id, agent_id, payload_sha256 FROM inventory_directory_sync_runs WHERE run_uuid = ? LIMIT 1');
             $existing->execute([$reportId]);
             $seen = $existing->fetch(PDO::FETCH_ASSOC);
@@ -146,7 +150,7 @@ final class DirectorySyncService
 
     private static function isUuid(string $value): bool
     {
-        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $value) === 1;
+        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) === 1;
     }
 
     private static function deriveOu(string $dn): string
