@@ -49,6 +49,9 @@ try {
     if (!is_array($report)) hardware_inventory_directory_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']);
     $result = DirectorySyncService::ingest($pdo, $agent, $report);
     hardware_inventory_directory_reply(200, ['ok' => true] + $result);
+} catch (\PDOException $e) {
+    if (function_exists('system_log')) system_log('error', 'hardware_inventory_directory_db', $e->getMessage());
+    hardware_inventory_directory_reply(500, ['ok' => false, 'error' => 'خطای پایگاه داده هنگام همگام‌سازی دایرکتوری رخ داد.']);
 } catch (\InvalidArgumentException | \RuntimeException $e) {
     hardware_inventory_directory_reply(422, ['ok' => false, 'error' => $e->getMessage()]);
 } catch (\Throwable $e) {
