@@ -15,8 +15,10 @@ if (!is_global_ticket_role($user['role'] ?? '') && user_service_group($user) !==
     http_response_code(403);
     exit('این بخش فقط برای حوزه IT در دسترس است.');
 }
-$issuedToken = null;
-$issuedLabel = '';
+$issuedToken = (string) ($_SESSION['hardware_inventory_issued_token'] ?? '');
+$issuedLabel = (string) ($_SESSION['hardware_inventory_issued_label'] ?? '');
+unset($_SESSION['hardware_inventory_issued_token'], $_SESSION['hardware_inventory_issued_label']);
+if ($issuedToken === '') $issuedToken = null;
 $errorMessage = '';
 $successMessage = '';
 
@@ -28,8 +30,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $editor = require_permission('asset.edit');
             $issuedLabel = trim((string) ($_POST['label'] ?? ''));
             $issued = AgentAuthenticator::issue(db(), $issuedLabel, (int) $editor['id'], isset($_POST['can_directory_sync']) && $_POST['can_directory_sync'] === '1');
-            $issuedToken = $issued['token'];
-            $successMessage = 'عامل جدید ایجاد شد. توکن را همین حالا در مقصد امن ذخیره کنید؛ بعداً قابل نمایش نیست.';
+            $_SESSION['hardware_inventory_issued_token'] = $issued['token'];
+            $_SESSION['hardware_inventory_issued_label'] = $issuedLabel;
+            redirect('index.php?page=hardware-inventory');
         } elseif ($action === 'revoke_agent') {
             require_permission('asset.edit');
             AgentAuthenticator::revoke(db(), max(0, (int) ($_POST['agent_id'] ?? 0)));
