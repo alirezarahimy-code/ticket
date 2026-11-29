@@ -72,6 +72,8 @@ internal static class Program
             new[] { "PNPDeviceID", "Name", "MonitorManufacturer", "MonitorType", "SerialNumberID", "UserFriendlyName", "WeekOfManufacture", "YearOfManufacture" }, components, statuses, errors, @"ROOT\WMI");
         Collect("optical", "SELECT DeviceID, Name, Manufacturer, MediaType, PNPDeviceID FROM Win32_CDROMDrive",
             new[] { "DeviceID", "Name", "Manufacturer", "MediaType", "PNPDeviceID" }, components, statuses, errors);
+        Collect("tpm", "SELECT IsEnabled_InitialValue, IsActivated_InitialValue, IsOwned_InitialValue, ManufacturerId, ManufacturerVersion, SpecVersion FROM Win32_Tpm",
+            new[] { "IsEnabled_InitialValue", "IsActivated_InitialValue", "IsOwned_InitialValue", "ManufacturerId", "ManufacturerVersion", "SpecVersion" }, components, statuses, errors, @"ROOT\\CIMV2\\Security\\MicrosoftTpm");
 
         var report = new InventoryReport
         {
@@ -120,6 +122,11 @@ internal static class Program
         try
         {
             var rows = Query(query, fields, scope);
+            foreach (var row in rows)
+            {
+                row["type"] = category;
+                row["component_key"] = ComponentKey(category, row);
+            }
             components[category] = rows;
             statuses[category] = Status(true, true);
         }
@@ -178,6 +185,32 @@ internal static class Program
         row["type"] = type;
         row["component_key"] = type;
         return row;
+    }
+
+    private static string ComponentKey(string category, IReadOnlyDictionary<string, object?> row)
+    {
+        var candidates = category switch
+        {
+            "cpu" => new[] { "DeviceID", "ProcessorId" },
+            "memory" => new[] { "DeviceLocator", "BankLabel", "SerialNumber" },
+            "storage" => new[] { "SerialNumber", "DeviceID", "Model" },
+            "network" => new[] { "GUID", "MACAddress", "PNPDeviceID" },
+            "gpu" => new[] { "PNPDeviceID", "Name" },
+            "monitor" => new[] { "PNPDeviceID", "SerialNumberID", "UserFriendlyName" },
+            "optical" => new[] { "PNPDeviceID", "DeviceID" },
+            _ => new[] { "DeviceID", "PNPDeviceID", "SerialNumber", "Name" }
+        };
+        foreach (var candidate in candidates)
+        {
+            if (row.TryGetValue(candidate, out var value) && value is not null)
+            {
+                var text = value.ToString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(text) && text != "0")
+                    return text.Length > 180 ? text[..180] : text;
+            }
+        }
+        var canonical = JsonSerializer.Serialize(row, JsonOptions);
+        return "sha256-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant()[..48];
     }
 
     private static CollectionStatus Status(bool success, bool complete) => new()
