@@ -156,7 +156,9 @@ internal static class Program
             foreach (var row in rows)
             {
                 row["type"] = "partition";
-                row["component_key"] = $"{row.GetValueOrDefault("DiskIndex")}:{row.GetValueOrDefault("Index")}";
+                var diskIndex = row.GetValueOrDefault("DiskIndex")?.ToString() ?? "0";
+                var partitionIndex = row.GetValueOrDefault("Index")?.ToString() ?? "0";
+                row["component_key"] = $"{diskIndex}:{partitionIndex}";
                 row["partition_style"] = MarcoHardwareHelpers.PartitionStyle(row.GetValueOrDefault("Type")?.ToString());
             }
             components["partitions"] = rows;
