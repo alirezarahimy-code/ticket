@@ -38,7 +38,7 @@ internal static class ReportOutbox
         {
             string json;
             try { json = await File.ReadAllTextAsync(file.FullName, Encoding.UTF8); }
-            catch (IOException) { continue; }
+            catch (IOException) { break; }
 
             var delivered = false;
             for (var attempt = 0; attempt < 5; attempt++)
