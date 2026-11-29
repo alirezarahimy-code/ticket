@@ -187,7 +187,7 @@ if ($directoryReady) {
     if (!$directoryComputers) echo '<tr><td colspan="11">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
     echo '</tbody></table></div></section>';
 } else {
-    echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن رایانه‌های AD، مهاجرت‌های 044 تا 048 را اجرا کنید.</p></section>';
+    echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن رایانه‌های AD، مهاجرت‌های 044 تا 049 را اجرا کنید.</p></section>';
 }
 
 foreach ($assets as $asset) {
