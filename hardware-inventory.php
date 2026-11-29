@@ -37,6 +37,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             require_permission('asset.edit');
             AgentAuthenticator::revoke(db(), max(0, (int) ($_POST['agent_id'] ?? 0)));
             $successMessage = 'دسترسی عامل لغو شد.';
+        } elseif ($action === 'link_directory_asset') {
+            require_permission('asset.edit');
+            $guid = strtolower(trim((string) ($_POST['directory_guid'] ?? '')));
+            $assetId = max(0, (int) ($_POST['asset_id'] ?? 0));
+            if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $guid)) {
+                throw new RuntimeException('شناسه رایانه در Active Directory معتبر نیست.');
+            }
+            if ($assetId > 0) {
+                $checkAsset = db()->prepare('SELECT id FROM inventory_assets WHERE id = ? LIMIT 1');
+                $checkAsset->execute([$assetId]);
+                if (!$checkAsset->fetchColumn()) throw new RuntimeException('دارایی انتخاب‌شده وجود ندارد.');
+                $conflict = db()->prepare('SELECT directory_guid FROM inventory_directory_computers WHERE linked_asset_id = ? AND directory_guid <> ? LIMIT 1');
+                $conflict->execute([$assetId, $guid]);
+                if ($conflict->fetchColumn()) throw new RuntimeException('این دارایی قبلاً به یک رایانه AD دیگر متصل شده است.');
+            }
+            db()->prepare('UPDATE inventory_directory_computers SET linked_asset_id = ? WHERE directory_guid = ?')->execute([$assetId > 0 ? $assetId : null, $guid]);
+            $successMessage = 'پیوند دستی Active Directory به دارایی به‌روزرسانی شد.';
         } elseif ($action === 'save_note') {
             $editor = require_permission('asset.edit');
             $assetId = max(0, (int) ($_POST['asset_id'] ?? 0));
@@ -66,6 +83,7 @@ $components = [];
 $changes = [];
 $notes = [];
 $directoryComputers = [];
+$allAssetsForLink = [];
 $directoryRun = null;
 $directoryReady = false;
 $schemaReady = true;
@@ -81,7 +99,8 @@ try {
         $assets = db()->query('SELECT * FROM inventory_assets ORDER BY last_reported_at DESC LIMIT 250')->fetchAll(PDO::FETCH_ASSOC);
     }
     try {
-        $directoryComputers = db()->query('SELECT directory_guid, domain_name, hostname, dns_hostname, ou_path, site_name, enabled, operating_system, operating_system_version, last_logon_timestamp, linked_asset_id, last_seen_at, stale_since FROM inventory_directory_computers ORDER BY last_seen_at DESC LIMIT 200')->fetchAll(PDO::FETCH_ASSOC);
+        $directoryComputers = db()->query('SELECT c.directory_guid, c.domain_name, c.hostname, c.dns_hostname, c.ou_path, c.description, c.site_name, c.enabled, c.operating_system, c.operating_system_version, c.last_logon_timestamp, c.linked_asset_id, a.hostname AS linked_asset_hostname, c.last_seen_at, c.stale_since FROM inventory_directory_computers c LEFT JOIN inventory_assets a ON a.id = c.linked_asset_id ORDER BY c.last_seen_at DESC LIMIT 200')->fetchAll(PDO::FETCH_ASSOC);
+        $allAssetsForLink = db()->query('SELECT id, hostname FROM inventory_assets ORDER BY hostname LIMIT 1000')->fetchAll(PDO::FETCH_ASSOC);
         $directoryRun = db()->query("SELECT sync_uuid, domain_name, CASE WHEN MAX(is_complete) = 1 THEN 'success' ELSE 'partial' END AS status, MAX(is_complete) AS is_complete, SUM(objects_seen) AS objects_seen, SUM(objects_created) AS objects_created, SUM(objects_updated) AS objects_updated, SUM(objects_stale) AS objects_stale, SUM(conflicts) AS conflicts, SUM(error_count) AS error_count, MAX(completed_at) AS completed_at FROM inventory_directory_sync_runs WHERE sync_uuid = (SELECT sync_uuid FROM inventory_directory_sync_runs ORDER BY started_at DESC, id DESC LIMIT 1) GROUP BY sync_uuid, domain_name")->fetch(PDO::FETCH_ASSOC) ?: null;
         $directoryReady = true;
     } catch (PDOException) {
@@ -150,11 +169,19 @@ if ($directoryReady) {
     } else {
         echo '<p>هنوز اجرای همگام‌سازی Active Directory ثبت نشده است. عامل اختصاصی دامنه را با گزینه مجوز AD اجرا کنید.</p>';
     }
-    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>توضیحات AD</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین ورود</th><th>وضعیت Sync</th><th>آخرین مشاهده</th></tr></thead><tbody>';
+    echo '<div class="table-wrap"><table><thead><tr><th>نام رایانه</th><th>دامنه</th><th>OU</th><th>توضیحات AD</th><th>سایت</th><th>فعال</th><th>سیستم‌عامل</th><th>آخرین ورود</th><th>وضعیت Sync</th><th>پیوند با دارایی</th><th>آخرین مشاهده</th></tr></thead><tbody>';
     foreach ($directoryComputers as $computer) {
-        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['description'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e((string) ($computer['last_logon_timestamp'] ?? '—')) . '</td><td>' . (!empty($computer['stale_since']) ? 'قدیمی / خارج از آخرین Sync کامل' : 'مشاهده‌شده در Sync') . '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
+        echo '<tr><td>' . e((string) ($computer['dns_hostname'] ?: $computer['hostname'] ?: '—')) . '</td><td>' . e($computer['domain_name']) . '</td><td>' . e((string) ($computer['ou_path'] ?? '—')) . '</td><td>' . e((string) ($computer['description'] ?? '—')) . '</td><td>' . e((string) ($computer['site_name'] ?? '—')) . '</td><td>' . ($computer['enabled'] === null ? 'نامشخص' : ((int) $computer['enabled'] === 1 ? 'بله' : 'خیر')) . '</td><td>' . e(trim((string) ($computer['operating_system'] ?? '') . ' ' . (string) ($computer['operating_system_version'] ?? ''))) . '</td><td>' . e((string) ($computer['last_logon_timestamp'] ?? '—')) . '</td><td>' . (!empty($computer['stale_since']) ? 'قدیمی / خارج از آخرین Sync کامل' : 'مشاهده‌شده در Sync') . '</td><td>';
+        if (user_can($user, 'asset.edit')) {
+            echo '<form method="post" class="inline-form">' . csrf_field() . '<input type="hidden" name="action" value="link_directory_asset"><input type="hidden" name="directory_guid" value="' . e($computer['directory_guid']) . '"><select name="asset_id"><option value="0">بدون پیوند</option>';
+            foreach ($allAssetsForLink as $linkAsset) echo '<option value="' . (int) $linkAsset['id'] . '"' . ((int) ($computer['linked_asset_id'] ?? 0) === (int) $linkAsset['id'] ? ' selected' : '') . '>' . e($linkAsset['hostname']) . '</option>';
+            echo '</select><button class="button secondary small" type="submit">ذخیره</button></form>';
+        } else {
+            echo e((string) ($computer['linked_asset_hostname'] ?? 'بدون پیوند'));
+        }
+        echo '</td><td>' . e($computer['last_seen_at']) . '</td></tr>';
     }
-    if (!$directoryComputers) echo '<tr><td colspan="10">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
+    if (!$directoryComputers) echo '<tr><td colspan="11">هنوز رایانه‌ای از Active Directory دریافت نشده است.</td></tr>';
     echo '</tbody></table></div></section>';
 } else {
     echo '<section class="card"><h2>Active Directory</h2><p>برای فعال‌شدن مخزن رایانه‌های AD، مهاجرت‌های 044 تا 048 را اجرا کنید.</p></section>';
