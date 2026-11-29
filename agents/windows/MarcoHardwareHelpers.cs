@@ -52,7 +52,7 @@ internal static class MarcoHardwareHelpers
     public static string? PartitionStyle(string? type)
     {
         if (string.IsNullOrWhiteSpace(type)) return null;
-        return type.StartsWith("GPT", StringComparison.OrdinalIgnoreCase) ? "GPT" : "MBR";
+        return type.StartsWith("GPT", StringComparison.OrdinalIgnoreCase) || Guid.TryParse(type, out _) ? "GPT" : "MBR";
     }
 
     /// <summary>
