@@ -93,8 +93,8 @@ internal static class Program
             new[] { "DeviceID", "PNPDeviceID", "Name", "Manufacturer", "Service", "Status", "ClassGuid" }, components, statuses, errors);
         Collect("printers", "SELECT DeviceID, Name, DriverName, PortName, Default, Network, Shared, PrinterStatus, WorkOffline FROM Win32_Printer",
             new[] { "DeviceID", "Name", "DriverName", "PortName", "Default", "Network", "Shared", "PrinterStatus", "WorkOffline" }, components, statuses, errors);
-        Collect("battery", "SELECT DeviceID, Name, Chemistry, DesignCapacity, FullChargeCapacity, EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery",
-            new[] { "DeviceID", "Name", "Chemistry", "DesignCapacity", "FullChargeCapacity", "EstimatedChargeRemaining", "BatteryStatus" }, components, statuses, errors);
+        Collect("battery", "SELECT DeviceID, Name, Chemistry, DesignCapacity, DesignVoltage, EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery",
+            new[] { "DeviceID", "Name", "Chemistry", "DesignCapacity", "DesignVoltage", "EstimatedChargeRemaining", "BatteryStatus" }, components, statuses, errors);
 
         var report = new InventoryReport
         {
