@@ -36,6 +36,18 @@ jobs:
           Copy-Item agents/windows/install-task.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/uninstall-task.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/README-FA.md artifacts/hardware-inventory-agent/
+      - name: Validate PowerShell deployment scripts
+        shell: pwsh
+        run: |
+          foreach ($path in @('agents/windows/install-task.ps1', 'agents/windows/uninstall-task.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_ }
+              throw "PowerShell syntax validation failed: $path"
+            }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: hardware-inventory-agent-win-x64
