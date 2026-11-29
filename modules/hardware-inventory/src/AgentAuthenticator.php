@@ -16,10 +16,10 @@ final class AgentAuthenticator
         $directoryDomain = $canDirectorySync ? trim((string) $directoryDomain) : null;
         $directorySearchBaseDn = $canDirectorySync ? trim((string) $directorySearchBaseDn) : null;
         if ($canDirectorySync && ($directoryDomain === '' || $directorySearchBaseDn === '')) {
-            throw new \\InvalidArgumentException('دامنه و Search Base DN برای عامل Active Directory الزامی است.');
+            throw new \InvalidArgumentException('دامنه و Search Base DN برای عامل Active Directory الزامی است.');
         }
         if ($directoryDomain !== null && (strlen($directoryDomain) > 190 || strlen((string) $directorySearchBaseDn) > 1000)) {
-            throw new \\InvalidArgumentException('محدوده Active Directory بیش از حد مجاز است.');
+            throw new \InvalidArgumentException('محدوده Active Directory بیش از حد مجاز است.');
         }
         $agentUuid = self::uuid();
         $token = bin2hex(random_bytes(32));
