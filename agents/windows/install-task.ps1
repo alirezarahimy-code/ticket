@@ -3,7 +3,7 @@ param(
     [switch]$IncludeDirectorySync
 )
 $ErrorActionPreference = "Stop"
- $AgentExe = Join-Path $PSScriptRoot "Ticket.HardwareInventory.Agent.exe"
+$AgentExe = Join-Path $PSScriptRoot "Ticket.HardwareInventory.Agent.exe"
 $RunnerScript = Join-Path $PSScriptRoot "run-agent.ps1"
 if (-not (Test-Path -LiteralPath $AgentExe -PathType Leaf)) { throw "Agent executable not found: $AgentExe" }
 if (-not (Test-Path -LiteralPath $RunnerScript -PathType Leaf)) { throw "Agent runner script not found: $RunnerScript" }
@@ -22,7 +22,11 @@ if ([string]::IsNullOrWhiteSpace($inventoryUrl) -or [string]::IsNullOrWhiteSpace
 if ($inventoryUrl -notmatch '^https://') { throw "TICKET_INVENTORY_URL must use HTTPS." }
 if ($token -notmatch '^[0-9a-fA-F]{64}$') { throw "TICKET_INVENTORY_TOKEN must be 64 hexadecimal characters." }
 if ($IncludeDirectorySync) {
-    foreach ($name in @("TICKET_INVENTORY_DIRECTORY_URL", "TICKET_AD_SERVER", "TICKET_AD_BASE_DN", "TICKET_AD_DOMAIN")) {
+    $directoryUrl = Get-ConfiguredValue "TICKET_INVENTORY_DIRECTORY_URL"
+    if ([string]::IsNullOrWhiteSpace($directoryUrl) -or $directoryUrl -notmatch '^https://') {
+        throw "TICKET_INVENTORY_DIRECTORY_URL must be configured and use HTTPS."
+    }
+    foreach ($name in @("TICKET_AD_SERVER", "TICKET_AD_BASE_DN", "TICKET_AD_DOMAIN")) {
         if ([string]::IsNullOrWhiteSpace((Get-ConfiguredValue $name))) { throw "Directory sync requested but $name is not configured." }
     }
 }
