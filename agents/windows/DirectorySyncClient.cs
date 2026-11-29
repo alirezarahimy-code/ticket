@@ -51,6 +51,7 @@ internal static class DirectorySyncClient
         var syncId = Guid.NewGuid();
         var total = 0;
         var uploaded = 0;
+        var invalidRecords = 0;
         var pending = new List<DirectoryComputer>(UploadBatchSize);
 
         using var connection = new LdapConnection(new LdapDirectoryIdentifier(server, port))
@@ -88,7 +89,7 @@ internal static class DirectorySyncClient
                 foreach (SearchResultEntry entry in response.Entries)
                 {
                     var computer = ParseComputer(entry, domain);
-                    if (computer is not null) pending.Add(computer);
+                    if (computer is not null) pending.Add(computer); else invalidRecords++;
                     total++;
                 }
 
@@ -105,7 +106,7 @@ internal static class DirectorySyncClient
                 {
                     if (pending.Count > 0 || total == 0)
                     {
-                        await UploadAsync(http, uri, token, syncId, domain, baseDn, started, pending.ToList(), isFinal: true, isComplete: true);
+                        await UploadAsync(http, uri, token, syncId, domain, baseDn, started, pending.ToList(), isFinal: true, isComplete: invalidRecords == 0);
                         uploaded += pending.Count;
                         pending.Clear();
                     }
@@ -113,13 +114,13 @@ internal static class DirectorySyncClient
                     {
                         // The last complete 250-item batch may have been sent before the LDAP page cookie
                         // revealed that this was the final page. Send an empty final marker for safe stale marking.
-                        await UploadAsync(http, uri, token, syncId, domain, baseDn, started, [], isFinal: true, isComplete: true);
+                        await UploadAsync(http, uri, token, syncId, domain, baseDn, started, [], isFinal: true, isComplete: invalidRecords == 0);
                     }
                 }
             } while (cookie.Length > 0);
 
-            Console.WriteLine($"AD sync complete. Domain={domain}; objects={total}; uploaded={uploaded}; sync={syncId:D}");
-            return 0;
+            Console.WriteLine($"AD sync finished. Domain={domain}; objects={total}; uploaded={uploaded}; invalid={invalidRecords}; complete={invalidRecords == 0}; sync={syncId:D}");
+            return invalidRecords == 0 ? 0 : 1;
         }
         catch (Exception ex)
         {
@@ -168,7 +169,7 @@ internal static class DirectorySyncClient
             SchemaVersion = "1.0",
             ReportId = Guid.NewGuid(),
             SyncId = syncId,
-            Status = "success",
+            Status = isFinal && !isComplete ? "partial" : "success",
             IsFinal = isFinal,
             IsComplete = isComplete,
             StartedAt = started,
