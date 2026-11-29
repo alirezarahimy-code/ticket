@@ -267,7 +267,7 @@ internal static class DirectorySyncClient
         {
             var current = dn[index];
             if (escaped) { escaped = false; continue; }
-            if (current == '\\\\') { escaped = true; continue; }
+            if (current == '\\') { escaped = true; continue; }
             if (current != ',') continue;
             var suffix = dn[(index + 1)..].Trim();
             return suffix.StartsWith("OU=", StringComparison.OrdinalIgnoreCase)
