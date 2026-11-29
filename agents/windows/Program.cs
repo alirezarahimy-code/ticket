@@ -120,6 +120,20 @@ internal static class Program
         };
 
         var json = JsonSerializer.Serialize(report, JsonOptions);
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Drain older reports first so a recovered connection can free local queue capacity.
+        try
+        {
+            var previous = await ReportOutbox.FlushAsync(http, uri);
+            if (previous.Sent > 0) Console.WriteLine($"Previously queued reports sent: {previous.Sent}");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Previous outbox flush deferred: {ex.Message}");
+        }
+
         try
         {
             var queuedPath = ReportOutbox.Enqueue(json, report.ReportId);
@@ -131,8 +145,6 @@ internal static class Program
             return 1;
         }
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         try
         {
             var result = await ReportOutbox.FlushAsync(http, uri);
