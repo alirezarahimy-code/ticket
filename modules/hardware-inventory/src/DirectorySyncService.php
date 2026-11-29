@@ -1,0 +1,182 @@
+<?php
+declare(strict_types=1);
+
+namespace Ticket\HardwareInventory;
+
+use PDO;
+use RuntimeException;
+
+final class DirectorySyncService
+{
+    public static function ingest(PDO $pdo, array $agent, array $report): array
+    {
+        self::validate($report);
+        $reportId = strtolower((string) $report['report_id']);
+        $syncId = strtolower((string) $report['sync_id']);
+        $domain = self::text($report['domain_name'], 190);
+        $payload = self::json($report);
+        $payloadHash = hash('sha256', $payload);
+        $final = ($report['is_final'] ?? false) === true;
+        $complete = ($report['is_complete'] ?? false) === true;
+        $status = strtolower((string) $report['status']);
+        $computers = $report['computers'];
+
+        $pdo->beginTransaction();
+        try {
+            $existing = $pdo->prepare('SELECT id, agent_id, payload_sha256 FROM inventory_directory_sync_runs WHERE run_uuid = ? LIMIT 1');
+            $existing->execute([$reportId]);
+            $seen = $existing->fetch(PDO::FETCH_ASSOC);
+            if ($seen) {
+                if ((int) ($seen['agent_id'] ?? 0) !== (int) $agent['id'] || !hash_equals((string) ($seen['payload_sha256'] ?? ''), $payloadHash)) {
+                    throw new RuntimeException('شناسه دسته همگام‌سازی قبلاً با محتوای دیگری ثبت شده است.');
+                }
+                $pdo->commit();
+                return ['accepted' => true, 'duplicate' => true, 'sync_id' => $syncId, 'run_id' => (int) $seen['id']];
+            }
+
+            $runStatus = $status === 'success' ? ($final && $complete ? 'success' : 'partial') : $status;
+            $stmt = $pdo->prepare(
+                'INSERT INTO inventory_directory_sync_runs
+                 (run_uuid, sync_uuid, agent_id, payload_sha256, domain_name, search_base_dn, status, is_complete,
+                  objects_seen, started_at, completed_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $reportId, $syncId, (int) $agent['id'], $payloadHash, $domain,
+                self::text($report['search_base_dn'] ?? '', 1000), $runStatus,
+                ($final && $complete && $status === 'success') ? 1 : 0,
+                count($computers), self::dateOrNow($report['started_at'] ?? null),
+                $final ? self::dateOrNow($report['completed_at'] ?? null) : null
+            ]);
+            $runId = (int) $pdo->lastInsertId();
+            $created = 0;
+            $updated = 0;
+
+            $upsert = $pdo->prepare(
+                'INSERT INTO inventory_directory_computers
+                 (directory_guid, domain_name, distinguished_name, hostname, dns_hostname, ou_path, site_name,
+                  object_sid, user_account_control, enabled, operating_system, operating_system_version,
+                  when_created, when_changed, last_logon_timestamp, usn_changed, sync_run_id, last_sync_uuid,
+                  last_seen_at, stale_since)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NULL)
+                 ON DUPLICATE KEY UPDATE
+                  domain_name = VALUES(domain_name), distinguished_name = VALUES(distinguished_name),
+                  hostname = VALUES(hostname), dns_hostname = VALUES(dns_hostname), ou_path = VALUES(ou_path),
+                  site_name = VALUES(site_name), object_sid = VALUES(object_sid),
+                  user_account_control = VALUES(user_account_control), enabled = VALUES(enabled),
+                  operating_system = VALUES(operating_system), operating_system_version = VALUES(operating_system_version),
+                  when_created = VALUES(when_created), when_changed = VALUES(when_changed),
+                  last_logon_timestamp = VALUES(last_logon_timestamp), usn_changed = VALUES(usn_changed),
+                  sync_run_id = VALUES(sync_run_id), last_sync_uuid = VALUES(last_sync_uuid),
+                  last_seen_at = NOW(), stale_since = NULL'
+            );
+
+            foreach ($computers as $computer) {
+                if (!is_array($computer)) continue;
+                $guid = strtolower(self::text($computer['directory_guid'] ?? '', 36));
+                $dn = self::text($computer['distinguished_name'] ?? '', 1000);
+                if (!self::isUuid($guid) || $dn === '') continue;
+                $before = $pdo->prepare('SELECT id FROM inventory_directory_computers WHERE directory_guid = ? LIMIT 1');
+                $before->execute([$guid]);
+                $wasExisting = (bool) $before->fetchColumn();
+                $uac = isset($computer['user_account_control']) ? max(0, (int) $computer['user_account_control']) : null;
+                $enabled = isset($computer['enabled']) ? ((bool) $computer['enabled'] ? 1 : 0) : (is_int($uac) ? (($uac & 2) === 0 ? 1 : 0) : null);
+                $upsert->execute([
+                    $guid, $domain, $dn, self::text($computer['hostname'] ?? '', 190),
+                    self::text($computer['dns_hostname'] ?? '', 255),
+                    self::text($computer['ou_path'] ?? self::deriveOu($dn), 1000),
+                    self::text($computer['site_name'] ?? '', 190),
+                    self::text($computer['object_sid'] ?? '', 190), $uac, $enabled,
+                    self::text($computer['operating_system'] ?? '', 190),
+                    self::text($computer['operating_system_version'] ?? '', 100),
+                    self::dateOrNull($computer['when_created'] ?? null),
+                    self::dateOrNull($computer['when_changed'] ?? null),
+                    self::dateOrNull($computer['last_logon_timestamp'] ?? null),
+                    isset($computer['usn_changed']) ? max(0, (int) $computer['usn_changed']) : null,
+                    $runId, $syncId
+                ]);
+                if ($wasExisting) $updated++; else $created++;
+            }
+
+            $stale = 0;
+            if ($final && $complete && $status === 'success') {
+                $mark = $pdo->prepare(
+                    "UPDATE inventory_directory_computers
+                     SET stale_since = COALESCE(stale_since, NOW())
+                     WHERE domain_name = ? AND (last_sync_uuid IS NULL OR last_sync_uuid <> ?)"
+                );
+                $mark->execute([$domain, $syncId]);
+                $stale = $mark->rowCount();
+            }
+
+            $pdo->prepare(
+                'UPDATE inventory_directory_sync_runs SET objects_created = ?, objects_updated = ?, objects_stale = ?, conflicts = 0, error_count = ? WHERE id = ?'
+            )->execute([$created, $updated, $stale, count($report['errors'] ?? []), $runId]);
+            $pdo->prepare('UPDATE inventory_agents SET last_seen_at = NOW() WHERE id = ?')->execute([(int) $agent['id']]);
+            $pdo->commit();
+
+            return [
+                'accepted' => true, 'duplicate' => false, 'sync_id' => $syncId, 'run_id' => $runId,
+                'created' => $created, 'updated' => $updated, 'marked_stale' => $stale,
+                'finalized' => $final && $complete && $status === 'success'
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private static function validate(array $report): void
+    {
+        if (($report['schema_version'] ?? '') !== '1.0') throw new RuntimeException('نسخه قرارداد AD پشتیبانی نمی‌شود.');
+        if (!self::isUuid(strtolower((string) ($report['report_id'] ?? ''))) || !self::isUuid(strtolower((string) ($report['sync_id'] ?? '')))) {
+            throw new RuntimeException('شناسه همگام‌سازی معتبر نیست.');
+        }
+        if (trim((string) ($report['domain_name'] ?? '')) === '') throw new RuntimeException('نام دامنه الزامی است.');
+        if (!in_array(strtolower((string) ($report['status'] ?? '')), ['success', 'partial', 'failed'], true)) {
+            throw new RuntimeException('وضعیت همگام‌سازی معتبر نیست.');
+        }
+        if (!is_array($report['computers'] ?? null) || count($report['computers']) > 1000) {
+            throw new RuntimeException('تعداد یا ساختار رایانه‌های گزارش معتبر نیست.');
+        }
+        if (($report['is_complete'] ?? false) === true && ($report['is_final'] ?? false) !== true) {
+            throw new RuntimeException('فقط دسته نهایی می‌تواند همگام‌سازی کامل را اعلام کند.');
+        }
+    }
+
+    private static function isUuid(string $value): bool
+    {
+        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $value) === 1;
+    }
+
+    private static function deriveOu(string $dn): string
+    {
+        $parts = explode(',', $dn, 2);
+        return isset($parts[1]) && preg_match('/^(OU|DC)=/i', trim($parts[1])) ? trim($parts[1]) : '';
+    }
+
+    private static function dateOrNow(mixed $value): string
+    {
+        return self::dateOrNull($value) ?? date('Y-m-d H:i:s');
+    }
+
+    private static function dateOrNull(mixed $value): ?string
+    {
+        if (!is_string($value) || trim($value) === '') return null;
+        $time = strtotime($value);
+        return $time === false ? null : date('Y-m-d H:i:s', $time);
+    }
+
+    private static function text(mixed $value, int $max): string
+    {
+        $value = trim((string) $value);
+        return function_exists('mb_substr') ? mb_substr($value, 0, $max) : substr($value, 0, $max);
+    }
+
+    private static function json(array $value): string
+    {
+        $json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        if (!is_string($json)) throw new RuntimeException('تبدیل گزارش AD به JSON ناموفق بود.');
+        return $json;
+    }
+}
