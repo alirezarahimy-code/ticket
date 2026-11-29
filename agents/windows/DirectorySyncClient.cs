@@ -192,11 +192,18 @@ internal static class DirectorySyncClient
             Computers = computers
         };
         var json = JsonSerializer.Serialize(report, JsonOptions);
-        using var content = new StringContent(json, Encoding.UTF8, "application/json");
-        using var response = await http.PostAsync(endpoint, content);
-        var responseText = await response.Content.ReadAsStringAsync();
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Directory API returned HTTP {(int)response.StatusCode}: {responseText}");
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var response = await http.PostAsync(endpoint, content);
+            var responseText = await response.Content.ReadAsStringAsync();
+            if (response.IsSuccessStatusCode) return;
+            var transient = response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
+            if (!transient || attempt == 4)
+                throw new InvalidOperationException($"Directory API returned HTTP {(int)response.StatusCode}: {responseText}");
+            var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
+            await Task.Delay(delay > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : delay);
+        }
     }
 
     private static string? ReadString(SearchResultEntry entry, string name)
