@@ -77,7 +77,7 @@ internal static class DirectorySyncClient
                     baseDn,
                     "(&(objectCategory=computer)(objectClass=computer))",
                     SearchScope.Subtree,
-                    "cn", "sAMAccountName", "dNSHostName", "distinguishedName", "objectGUID",
+                    "cn", "sAMAccountName", "dNSHostName", "distinguishedName", "objectGUID", "description",
                     "userAccountControl", "description", "whenCreated", "whenChanged",
                     "lastLogonTimestamp", "operatingSystem", "operatingSystemVersion", "objectSid", "uSNChanged",
                     "msDS-SiteName");
@@ -144,6 +144,7 @@ internal static class DirectorySyncClient
             DirectoryGuid = guid,
             DomainName = domain,
             DistinguishedName = dn,
+            Description = ReadString(entry, "description"),
             Hostname = (sam ?? ReadString(entry, "cn"))?.TrimEnd('$'),
             DnsHostname = ReadString(entry, "dNSHostName"),
             OuPath = DeriveOu(dn),
@@ -267,6 +268,7 @@ internal static class DirectorySyncClient
         [JsonPropertyName("directory_guid")] public string DirectoryGuid { get; init; } = "";
         [JsonPropertyName("domain_name")] public string DomainName { get; init; } = "";
         [JsonPropertyName("distinguished_name")] public string DistinguishedName { get; init; } = "";
+        [JsonPropertyName("description")] public string? Description { get; init; }
         [JsonPropertyName("hostname")] public string? Hostname { get; init; }
         [JsonPropertyName("dns_hostname")] public string? DnsHostname { get; init; }
         [JsonPropertyName("ou_path")] public string? OuPath { get; init; }
