@@ -40,7 +40,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\install-task.ps1
 ```
 
-این اسکریپت Task Scheduler را برای اجرای هر ۶ ساعت ثبت می‌کند. وظایف از طریق `run-agent.ps1` اجرا می‌شوند؛ خروجی و خطاها در `%LOCALAPPDATA%\\Ticket\\HardwareInventory\\logs` با نگهداری ۳۰ روزه ثبت می‌شوند. وظیفه با حساب کاربر فعلی و فقط هنگام ورود همان کاربر اجرا می‌شود؛ این نسخه Windows Service نیست و اجرای مستقل در زمان Logoff را تضمین نمی‌کند. برای حذف وظایف:
+این اسکریپت Task Scheduler را برای اجرای هر ۶ ساعت ثبت می‌کند. وظایف از طریق `run-agent.ps1` اجرا می‌شوند؛ خروجی و خطاها در `%LOCALAPPDATA%\Ticket\HardwareInventory\logs` با نگهداری ۳۰ روزه ثبت می‌شوند. وظیفه با حساب کاربر فعلی و فقط هنگام ورود همان کاربر اجرا می‌شود؛ این نسخه Windows Service نیست و اجرای مستقل در زمان Logoff را تضمین نمی‌کند. برای حذف وظایف:
 
 ```powershell
 .\uninstall-task.ps1
