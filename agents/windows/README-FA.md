@@ -27,7 +27,7 @@ $env:TICKET_INVENTORY_TOKEN = '<64-hex-agent-token>'
 
 کد خروجی صفر یعنی صف محلی خالی شده و همه گزارش‌های صف‌شده پاسخ موفق API گرفته‌اند. اگر سرور در دسترس نباشد، گزارش ابتدا به‌صورت اتمیک در مسیر زیر ذخیره می‌شود و در اجرای بعدی، گزارش‌های قدیمی‌تر قبل از گزارش جدید ارسال می‌شوند:
 
-`%LOCALAPPDATA%\Ticket\\HardwareInventory\\outbox`
+`%LOCALAPPDATA%\Ticket\HardwareInventory\outbox`
 
 صف تا ۱۰۰۰ گزارش یا ۱ گیگابایت ظرفیت دارد؛ در صورت پرشدن، فایل‌های قبلی حذف نمی‌شوند و اجرای جدید با خطا متوقف می‌شود تا داده بی‌صدا از دست نرود. فایل‌های صف حاوی Snapshot سخت‌افزار هستند و باید مانند داده سازمانی محافظت شوند. پوشه از ACL پیش‌فرض پروفایل کاربر ویندوز استفاده می‌کند؛ برای اجرای تحت حساب سرویس، همان حساب باید پروفایل و دسترسی پایدار به این مسیر داشته باشد.
 
@@ -65,7 +65,7 @@ $env:TICKET_AD_DOMAIN = 'example.local'
 $env:TICKET_AD_BASE_DN = 'OU=Computers,DC=example,DC=local'
 $env:TICKET_AD_LDAPS = 'true'
 $env:TICKET_AD_PORT = '636'
- .\bin\\Release\\net10.0-windows\\win-x64\\publish\Ticket.HardwareInventory.Agent.exe --sync-ad
+.\bin\Release\net10.0-windows\win-x64\publish\Ticket.HardwareInventory.Agent.exe --sync-ad
 ```
 
 LDAPS به‌صورت پیش‌فرض فعال است و گواهی DC باید در زنجیره اعتماد Windows معتبر باشد. برای LDAP بدون TLS فقط در شبکه آزمایشگاهی ایزوله، `TICKET_AD_LDAPS=false` و پورت 389 را تنظیم کنید. جست‌وجو با LDAP paging انجام می‌شود. اگر جست‌وجو کامل نشود یا رکورد GUID نامعتبر داشته باشد، پیام نهایی complete ارسال نمی‌شود و رایانه‌های قبلی stale نمی‌شوند.
