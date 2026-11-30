@@ -97,11 +97,18 @@ if (-not $result.ok) { exit 1 }
 
     $taskPath = "C:\$remoteRelative\bootstrap.ps1"
     $taskCommand = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $taskPath + '"'
-    $date = (Get-Date).AddDays(1).ToString('MM/dd/yyyy',[Globalization.CultureInfo]::InvariantCulture)
-    & schtasks.exe /Create /S $ComputerName /TN $taskName /SC ONCE /SD $date /ST '23:59' /RU SYSTEM /TR $taskCommand /F | Out-Null
-    if ($LASTEXITCODE -ne 0) { Fail 'TASK_CREATE_FAILED' "Remote SYSTEM task could not be created (exit $LASTEXITCODE). Check Task Scheduler RPC/firewall policy." }
-    & schtasks.exe /Run /S $ComputerName /TN $taskName | Out-Null
-    if ($LASTEXITCODE -ne 0) { Fail 'TASK_RUN_FAILED' "Remote SYSTEM task could not be started (exit $LASTEXITCODE)." }
+    $taskPath = "C:\$remoteRelative\bootstrap.ps1"
+    $taskSession = New-CimSession -ComputerName $ComputerName -Credential $credential -ErrorAction Stop
+    try {
+        $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $taskPath + '"')
+        $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+        $definition = New-ScheduledTask -Action $action -Principal $principal -Settings $settings
+        Register-ScheduledTask -CimSession $taskSession -TaskName $taskName -InputObject $definition -Force -ErrorAction Stop | Out-Null
+        Start-ScheduledTask -CimSession $taskSession -TaskName $taskName -ErrorAction Stop
+    } catch {
+        Fail 'TASK_START_FAILED' ("Remote SYSTEM task could not be created or started through authenticated CIM: " + $_.Exception.Message)
+    }
 
     $deadline = [DateTime]::UtcNow.AddMinutes(4)
     $result = $null
@@ -119,9 +126,12 @@ if (-not $result.ok) { exit 1 }
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
 } finally {
-    if ($drive) { Remove-PSDrive -Name $driveName -Force -ErrorAction SilentlyContinue }
-    & schtasks.exe /Delete /S $ComputerName /TN $taskName /F 2>$null | Out-Null
+    if ($taskSession) {
+        Unregister-ScheduledTask -CimSession $taskSession -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-CimSession -CimSession $taskSession -ErrorAction SilentlyContinue
+    }
     if ($remoteRoot -and (Test-Path -LiteralPath $remoteRoot)) {
         Remove-Item -LiteralPath $remoteRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
+    if ($drive) { Remove-PSDrive -Name $driveName -Force -ErrorAction SilentlyContinue }
 }
