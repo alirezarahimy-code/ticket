@@ -104,6 +104,7 @@ foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory
 }
 $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
 $check('SQLite native provider is initialized', str_contains($read('modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs'), 'Batteries_V2.Init'));
+$check('self-contained Agent embeds native SQLite libraries for service deployment', str_contains($read('modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj'), 'IncludeNativeLibrariesForSelfExtract') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), '-p:IncludeNativeLibrariesForSelfExtract=true'));
 $check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'ProtectedData.Protect') && str_contains($outbox, 'ProtectedData.Unprotect'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('AD collector queries LDAP computer objects', str_contains($directory, 'SearchRequest') && str_contains($directory, 'distinguishedName'));
