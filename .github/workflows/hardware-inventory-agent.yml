@@ -117,13 +117,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p artifacts
+          mkdir -p qc-source/artifacts
           git -C qc-source archive --format=zip --output=artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip HEAD
-          sha256sum artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip > artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip.sha256
+          sha256sum qc-source/artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip > qc-source/artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: ticket-hardware-inventory-1.63.12-qc-source
-          path: artifacts/
+          path: qc-source/artifacts/
           if-no-files-found: error
 
   mariadb-migrations:
