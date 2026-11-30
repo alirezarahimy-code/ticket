@@ -8,9 +8,17 @@ internal static class ReportOutbox
     private const int MaxPendingReports = 1000;
     private const long MaxPendingBytes = 1024L * 1024 * 1024;
 
-    private static string DirectoryPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Ticket", "HardwareInventory", "outbox");
+    private static string DirectoryPath
+    {
+        get
+        {
+            var configuredRoot = Environment.GetEnvironmentVariable("TICKET_INVENTORY_DATA_DIR")?.Trim();
+            var root = !string.IsNullOrWhiteSpace(configuredRoot)
+                ? configuredRoot
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ticket", "HardwareInventory");
+            return Path.Combine(root, "outbox");
+        }
+    }
 
     public static string Enqueue(string json, Guid reportId)
     {
