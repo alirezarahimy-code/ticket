@@ -50,7 +50,9 @@ def test_selected_deployment_is_module_owned_and_uses_secure_remote_task():
     deploy = (ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1").read_text(encoding="utf-8")
     assert "deploy_domain_selected" in page
     assert "hwi_domain_probe_selected($selectedHosts)" in source
-    assert "New-CimSession -ComputerName $ComputerName -Credential $credential" in deploy
-    assert "New-ScheduledTaskPrincipal -UserId 'SYSTEM'" in deploy
-    assert "ITSM_HWI_TOKEN" in deploy
+    assert "New-PSSession -ComputerName $ComputerName -Credential $credential" in deploy
+    assert "Invoke-Command -Session $session" in deploy
+    assert "[Security.SecureString]$TokenSecureString" in deploy
     assert "schtasks.exe" not in deploy
+
+    assert "enrollment.token" not in deploy
