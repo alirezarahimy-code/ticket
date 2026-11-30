@@ -64,9 +64,12 @@ function hardware_inventory_render_page(array $user): never
                 FROM hardware_inventory_agents a';
         $params = [];
         if ($search !== '') {
-            $sql .= ' WHERE a.hostname LIKE ? OR a.agent_uuid LIKE ? OR a.asset_tag LIKE ?';
+            $sql .= ' WHERE a.hostname LIKE ? OR a.agent_uuid LIKE ? OR a.asset_tag LIKE ?
+                     OR EXISTS (SELECT 1 FROM hardware_inventory_snapshots sx WHERE sx.agent_id=a.id AND sx.id=(SELECT MAX(s2.id) FROM hardware_inventory_snapshots s2 WHERE s2.agent_id=a.id) AND sx.payload_json LIKE ?)
+                     OR EXISTS (SELECT 1 FROM hardware_inventory_tags tx WHERE tx.agent_id=a.id AND tx.tag LIKE ?)
+                     OR EXISTS (SELECT 1 FROM hardware_inventory_notes nx WHERE nx.agent_id=a.id AND nx.note LIKE ?)';
             $like = '%' . $search . '%';
-            $params = [$like, $like, $like];
+            $params = [$like, $like, $like, $like, $like, $like];
         }
         $sql .= ' ORDER BY a.hostname, a.agent_uuid';
         $q = db()->prepare($sql);
@@ -101,7 +104,7 @@ function hardware_inventory_render_page(array $user): never
         $active = count(array_filter($agents, static fn(array $a): bool => (int) $a['is_enabled'] === 1));
         $snapshots = array_sum(array_map(static fn(array $a): int => (int) $a['snapshot_count'], $agents));
         echo '<section class="stats-grid"><article class="stat-card"><span>Agentهای منطبق</span><strong>' . count($agents) . '</strong></article><article class="stat-card"><span>Agent فعال</span><strong>' . $active . '</strong></article><article class="stat-card"><span>برداشت دریافت‌شده</span><strong>' . $snapshots . '</strong></article></section>';
-        echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><div class="form-row"><input type="search" name="q" value="' . e($search) . '" placeholder="جستجو بر اساس نام سیستم، UUID یا Asset Tag"><button class="btn btn-primary" type="submit">جستجو</button><a class="btn btn-secondary" href="index.php?page=hardware-inventory">پاک‌کردن</a></div></form>';
+        echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><div class="form-row"><input type="search" name="q" value="' . e($search) . '" placeholder="جستجو: نام، UUID، Asset Tag، شماره سریال، نرم‌افزار، برچسب یا یادداشت"><button class="btn btn-primary" type="submit">جستجو</button><a class="btn btn-secondary" href="index.php?page=hardware-inventory">پاک‌کردن</a></div></form>';
         echo '<section class="card ticket-table"><div class="table-header"><span>نام دستگاه</span><span>شناسه / برچسب</span><span>وضعیت</span><span>آخرین دریافت</span><span>برداشت‌ها</span></div>';
         foreach ($agents as $agent) {
             $label = trim((string) ($agent['hostname'] ?? '')) ?: (string) $agent['agent_uuid'];
