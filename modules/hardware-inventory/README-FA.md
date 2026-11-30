@@ -99,3 +99,10 @@
 php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --profiles-days=1095
 php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --profiles-days=1095 --execute
 ```
+
+
+### نصب خودکار Agent روی رایانه‌های انتخاب‌شده
+
+برای فعال شدن دکمه «نصب خودکار Agent و استخراج فقط رایانه‌های انتخاب‌شده»، در بستهٔ کامل تحویل، مسیر `04-server-agent-payload/modules` را با حفظ ساختار در ریشهٔ نصب Ticket ادغام کنید. فایل‌های اجرایی x64 باید در `modules/hardware-inventory/agent/publish/win-x64` قرار بگیرند. سپس در صفحهٔ Inventory، رایانه‌های موردنظر را تیک بزنید، حساب دامنه‌ای را وارد کنید که روی مقصدها عضو Administrators محلی است و عملیات را اجرا کنید.
+
+این عملیات فقط روی میزبان‌های تیک‌خورده انجام می‌شود: ابتدا همان میزبان‌ها بررسی شبکه می‌شوند، سپس Agent x64 از طریق ADMIN$ کپی و نصب‌کننده با Task Scheduler/CIM و هویت SYSTEM اجرا می‌شود. مقصد باید SMB (TCP 445)، مدیریت Task Scheduler از طریق CIM و دسترسی Administrator را بپذیرد. آدرس API Agent باید HTTPS باشد؛ در صورت استفاده از Reverse Proxy یا نشانی متفاوت، مقدار `hwi_agent_endpoint` را در تنظیمات سامانه تعیین کنید. رمز حساب فقط در محیط فرایند همان عملیات استفاده می‌شود و در پایگاه داده/نشست ذخیره نمی‌شود.
