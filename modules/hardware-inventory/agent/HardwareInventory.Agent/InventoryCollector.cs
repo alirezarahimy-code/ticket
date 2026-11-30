@@ -89,13 +89,54 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  private static string ReadMachineGuid(){try{return Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","")?.ToString()??"";}catch{return "";}}
  private static string StableId(params object?[] values){var s=string.Join("|",values.Select(v=>v?.ToString()?.Trim()).Where(v=>!string.IsNullOrWhiteSpace(v)));return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();}
  private static object[] ReadInstalledSoftware() {
+  // The Agent runs as LocalSystem. CurrentUser would therefore inspect the service
+  // account rather than the people using the workstation. Read machine-wide and
+  // currently loaded user uninstall registries explicitly instead.
   var rows=new List<object>();
-  foreach(var hive in new[]{(Microsoft.Win32.RegistryHive.LocalMachine,Microsoft.Win32.RegistryView.Registry64),(Microsoft.Win32.RegistryHive.LocalMachine,Microsoft.Win32.RegistryView.Registry32),(Microsoft.Win32.RegistryHive.CurrentUser,Microsoft.Win32.RegistryView.Default)}) try {
-   using var root=Microsoft.Win32.RegistryKey.OpenBaseKey(hive.Item1,hive.Item2);
-   using var key=root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
-   if(key is null) continue;
-   foreach(var name in key.GetSubKeyNames()) {using var app=key.OpenSubKey(name);var display=app?.GetValue("DisplayName")?.ToString();if(string.IsNullOrWhiteSpace(display))continue;rows.Add(new{name=display,registry_key=name,version=app?.GetValue("DisplayVersion")?.ToString(),publisher=app?.GetValue("Publisher")?.ToString(),install_date=app?.GetValue("InstallDate")?.ToString()});}
-  } catch(System.Security.SecurityException) {}
+  var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var views=new[]{Microsoft.Win32.RegistryView.Registry64,Microsoft.Win32.RegistryView.Registry32};
+  foreach(var view in views) {
+   ReadUninstallBranch(Microsoft.Win32.RegistryHive.LocalMachine,view,
+    @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall","machine",null,rows,seen);
+   try {
+    using var users=Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.Users,view);
+    foreach(var sid in users.GetSubKeyNames()) {
+     if(!System.Text.RegularExpressions.Regex.IsMatch(sid,@"^S-1-(?:5-21-(?:\\d+-){2}\\d+|12-1-(?:\\d+-){3}\\d+)$",System.Text.RegularExpressions.RegexOptions.CultureInvariant)) continue;
+     ReadUninstallBranch(Microsoft.Win32.RegistryHive.Users,view,
+      sid+@"\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall","user",sid,rows,seen);
+    }
+   } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+  }
   return rows.ToArray();
+ }
+ private static void ReadUninstallBranch(
+  Microsoft.Win32.RegistryHive hive,
+  Microsoft.Win32.RegistryView view,
+  string subKey,
+  string scope,
+  string? userSid,
+  List<object> rows,
+  HashSet<string> seen) {
+  try {
+   using var root=Microsoft.Win32.RegistryKey.OpenBaseKey(hive,view);
+   using var uninstall=root.OpenSubKey(subKey);
+   if(uninstall is null) return;
+   foreach(var name in uninstall.GetSubKeyNames()) {
+    try {
+     using var app=uninstall.OpenSubKey(name);
+     var display=app?.GetValue("DisplayName")?.ToString()?.Trim();
+     if(string.IsNullOrWhiteSpace(display)) continue;
+     var version=app?.GetValue("DisplayVersion")?.ToString();
+     var publisher=app?.GetValue("Publisher")?.ToString();
+     var identity=string.Join("|",scope,userSid??"",display,publisher??"",version??"",name);
+     if(!seen.Add(identity)) continue;
+     rows.Add(new {
+      name=display,registry_key=name,version,publisher,
+      install_date=app?.GetValue("InstallDate")?.ToString(),
+      scope,user_sid=userSid,registry_view=view.ToString()
+     });
+    } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+   }
+  } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
  }
 }
