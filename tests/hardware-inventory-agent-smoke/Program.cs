@@ -14,7 +14,9 @@ try
     {
         ["Inventory:AgentId"] = agentId,
         ["Inventory:DataDirectory"] = root,
-        ["Inventory:CredentialFile"] = "agent.token.dpapi"
+        ["Inventory:CredentialFile"] = "agent.token.dpapi",
+        ["Inventory:Endpoint"] = "https://ticket.example/api/hardware-inventory.php",
+        ["Inventory:MaxQueuedSnapshots"] = "100"
     };
     var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
@@ -39,6 +41,38 @@ try
     store.Ack(retained.Id);
     if (store.Peek() is not null) throw new Exception("Outbox acknowledgement did not remove the item.");
 
+    // The queue must fail closed at its configured limit rather than silently
+    // deleting unacknowledged inventory when connectivity is unavailable.
+    for (var i = 0; i < 100; i++) store.Enqueue(payload, captured);
+    var queueLimitRejected = false;
+    try { store.Enqueue(payload, captured); }
+    catch (InvalidOperationException) { queueLimitRejected = true; }
+    if (!queueLimitRejected) throw new Exception("Outbox did not enforce its configured safety limit.");
+    if (store.Peek() is null) throw new Exception("Outbox queue limit removed pending data.");
+    using (var cleanup = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = Path.Combine(root, "inventory-outbox.sqlite") }.ToString()))
+    {
+        cleanup.Open();
+        using var clear = cleanup.CreateCommand();
+        clear.CommandText = "DELETE FROM outbox";
+        clear.ExecuteNonQuery();
+    }
+
+    // A successful HTTP status without the explicit API ACK must never dequeue data.
+    var credentials = new CredentialStore(configuration);
+    using (var badHttp = new HttpClient(new StubHandler("{\\"ok\\":true}")))
+    {
+        var transport = new InventoryTransport(badHttp, configuration, credentials);
+        var rejected = false;
+        try { await transport.SendAsync(payload, CancellationToken.None); }
+        catch (HttpRequestException) { rejected = true; }
+        if (!rejected) throw new Exception("Transport accepted a success response without acknowledged=true.");
+    }
+    using (var goodHttp = new HttpClient(new StubHandler("{\\"ok\\":true,\\"acknowledged\\":true}")))
+    {
+        var transport = new InventoryTransport(goodHttp, configuration, credentials);
+        await transport.SendAsync(payload, CancellationToken.None);
+    }
+
     // Exercise the real WMI/registry/AD collector on a Windows runner. The runner
     // need not be domain joined; the directory collector must report that state safely.
     var collector = new InventoryCollector(new DirectoryCollector());
@@ -53,9 +87,24 @@ try
     if (!DateTimeOffset.TryParse(capturedAt, out _))
         throw new Exception("Collector returned an invalid capture timestamp.");
 
-    Console.WriteLine("Agent smoke: DPAPI credential round-trip, SQLite offline queue retry/ack, and Windows inventory collector schema passed.");
+    Console.WriteLine("Agent smoke: DPAPI, SQLite retry/ack/queue cap, explicit API ACK validation, and Windows inventory collector schema passed.");
 }
 finally
 {
     try { Directory.Delete(root, true); } catch { }
+}
+
+
+sealed class StubHandler(string responseBody) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.Headers.Authorization is not null) throw new Exception("Unexpected Authorization header.");
+        if (!request.Headers.Contains("X-Agent-Token") || !request.Headers.Contains("X-Agent-Nonce"))
+            throw new Exception("Agent authentication headers are missing.");
+        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
+        });
+    }
 }
