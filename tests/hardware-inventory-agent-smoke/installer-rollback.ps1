@@ -185,7 +185,7 @@ try {
 
     # Seed an encrypted offline snapshot before starting the previous real Windows service.
     Seed-HwiRollbackQueue
-    # Start the previous real Windows service and prove that it drains the DPAPI-protected queue over HTTPS.
+    # Start the previous real Windows service and prove its old DPAPI token is accepted by the token-validating HTTPS endpoint while draining the protected queue.
     & sc.exe create $oldServiceName binPath= "`"$(Join-Path $installPath 'HardwareInventory.Agent.exe')`"" start= demand DisplayName= "Ticket Hardware Inventory Rollback Test" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create previous test service." }
     Start-HwiTestService $oldServiceName
