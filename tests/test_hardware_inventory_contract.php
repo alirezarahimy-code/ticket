@@ -26,6 +26,28 @@ $installer = $read('modules/hardware-inventory/agent/install.ps1');
 $uninstaller = $read('modules/hardware-inventory/agent/uninstall.ps1');
 $page = $read('modules/hardware-inventory/Page.php');
 $manage = $read('tools/manage-hardware-inventory-agent.php');
+require_once $root . '/modules/hardware-inventory/Profile.php';
+$profileSections = hwi_profile_sections();
+$profileFields = [];
+foreach ($profileSections as $section) foreach ($section['fields'] as $field) $profileFields[] = $field;
+$automaticKeys = array_column(array_values(array_filter($profileFields, static fn(array $field): bool => !empty($field['auto']))), 'key');
+$manualKeys = array_column(array_values(array_filter($profileFields, static fn(array $field): bool => empty($field['auto']))), 'key');
+$sampleMapped = hwi_profile_auto_values([
+    'computer' => ['hostname' => 'WS-001', 'model' => 'Model X', 'current_user' => 'ORG\\user'],
+    'bios' => ['SerialNumber' => 'BIOS-123'],
+    'operating_system' => ['Caption' => 'Windows 11', 'Version' => '10.0', 'SerialNumber' => 'OS-ID'],
+    'processors' => [['Name' => 'CPU Test', 'ProcessorId' => 'CPU-ID', 'NumberOfCores' => 8]],
+    'memory_modules' => [['Capacity' => 17179869184, 'Manufacturer' => 'Test']],
+    'physical_disks' => [['Model' => 'SSD Test', 'Size' => 512000000000]],
+    'network_adapters' => [['IPAddress' => ['10.0.0.1'], 'MACAddress' => '00-11-22-33-44-55', 'Description' => 'Ethernet']],
+    'network_interfaces' => [['status' => 'Up']],
+    'directory' => ['status' => 'synchronized', 'online' => true, 'last_logon' => '2026-01-01T00:00:00Z']
+]);
+$check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
+$check('profile catalog classifies 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
+$check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
+$check('sample profile mapping resolves machine identity and CPU', ($sampleMapped['hostname'] ?? '') === 'WS-001' && ($sampleMapped['machine_serial'] ?? '') === 'BIOS-123' && ($sampleMapped['cpu_model'] ?? '') === 'CPU Test');
+
 
 foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_inventory_events','hardware_inventory_nonces'] as $table) {
     $check("migration creates {$table}", str_contains($migration, "CREATE TABLE IF NOT EXISTS {$table}"));
