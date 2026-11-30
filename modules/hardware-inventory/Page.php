@@ -345,7 +345,15 @@ function hardware_inventory_render_page(array $user): never
     if ($canManage) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>فهرست فقط از LDAP دریافت می‌شود. بررسی آنلاین‌بودن و هر عملیات بعدی صرفاً روی رایانه‌هایی اجرا می‌شود که تیک آن‌ها را انتخاب کرده‌اید.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form>';
         if ($domainComputers !== []) {
-            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field() . '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent <input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label><label>رمز عبور <input type="password" name="domain_password" autocomplete="current-password" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div><div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
+            $hwiSecurePage = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+                || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field();
+            if ($hwiSecurePage) {
+                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent <input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label><label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>';
+            } else {
+                echo '<p class="muted">برای جلوگیری از ارسال رمز به‌صورت ناامن، فیلدهای نصب Agent فقط در اتصال HTTPS نمایش داده می‌شوند.</p>';
+            }
+            echo '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
             foreach ($domainComputers as $pc) {
                 if (!is_array($pc)) continue;
                 $host = (string)($pc['hostname'] ?? '');
@@ -354,7 +362,13 @@ function hardware_inventory_render_page(array $user): never
                 $networkBadge = $online === true ? '<span class="badge success">آنلاین</span>' : ($online === false ? '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>' : '<span class="badge">بررسی‌نشده</span>');
                 echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
             }
-            echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button><button class="btn btn-primary" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent و استخراج فقط رایانه‌های انتخاب‌شده</button><button class="btn btn-secondary" type="submit" name="hwi_action" value="register_domain_selected">فقط ثبت هویت Agent</button></div><p class="muted">نصب خودکار از طریق SMB و PowerShell Remoting با اعتبارنامه مدیر محلی انجام می‌شود؛ سرویس Agent پس از نصب با هویت SYSTEM اجرا خواهد شد. فقط میزبان‌های تیک‌خورده و آنلاین پردازش می‌شوند؛ رمز حساب در سامانه ذخیره نمی‌شود.</p></form>';
+            echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button>';
+            if ($hwiSecurePage) {
+                echo '<button class="btn btn-primary" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent و استخراج فقط رایانه‌های انتخاب‌شده</button>';
+            } else {
+                echo '<button class="btn btn-primary" type="button" disabled>نصب خودکار فقط در HTTPS فعال است</button>';
+            }
+            echo '<button class="btn btn-secondary" type="submit" name="hwi_action" value="register_domain_selected">فقط ثبت هویت Agent</button></div><p class="muted">نصب خودکار از طریق SMB و PowerShell Remoting با اعتبارنامه مدیر محلی انجام می‌شود؛ سرویس Agent پس از نصب با هویت SYSTEM اجرا خواهد شد. فقط میزبان‌های تیک‌خورده و آنلاین پردازش می‌شوند؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p></form>';
         } else {
             echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
         }
