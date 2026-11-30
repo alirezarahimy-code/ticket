@@ -25,7 +25,7 @@ internal static class AgentConfiguration
             var clear = Encoding.UTF8.GetBytes(token);
             try
             {
-                var encrypted = ProtectedData.Protect(clear, optionalEntropy: null, DataProtectionScope.LocalMachine);
+                var encrypted = WindowsDpapi.ProtectForLocalMachine(clear);
                 var temporaryPath = ProtectedTokenPath + ".tmp";
                 File.WriteAllBytes(temporaryPath, encrypted);
                 File.Move(temporaryPath, ProtectedTokenPath, overwrite: true);
@@ -64,7 +64,7 @@ internal static class AgentConfiguration
         try
         {
             var encrypted = File.ReadAllBytes(ProtectedTokenPath);
-            var clear = ProtectedData.Unprotect(encrypted, optionalEntropy: null, DataProtectionScope.LocalMachine);
+            var clear = WindowsDpapi.UnprotectForLocalMachine(encrypted);
             try { return Encoding.UTF8.GetString(clear).Trim(); }
             finally { CryptographicOperations.ZeroMemory(clear); }
         }
