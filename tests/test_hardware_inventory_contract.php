@@ -84,6 +84,8 @@ $check('device tags are persisted and removable', str_contains($page, 'hardware_
 $check('asset tag can be maintained by authorized operator', str_contains($page, 'set_asset_tag') && str_contains($page, 'UPDATE hardware_inventory_agents SET asset_tag'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
 $check('uninstaller preserves local queue unless explicitly purged', str_contains($uninstaller, 'PurgeData') && str_contains($uninstaller, 'Local inventory queue and DPAPI token retained'));
+$check('Agent can be enrolled from the module UI with one-time token display', str_contains($page, 'create_agent') && str_contains($page, 'hwi_agent_token_once'));
+$check('Agent token rotation and revocation are available in the module UI', str_contains($page, 'rotate_agent_token') && str_contains($page, 'revoke_agent'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
 $check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
