@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$AgentId,[string]$PublishPath=(Join-Path $PSScriptRoot "publish\\win-x64"),[Parameter(Mandatory=$true)][string]$Endpoint,[string]$ServiceName="TicketHardwareInventory",[string]$InstallPath="$env:ProgramFiles\TicketHardwareInventory")
+if(-not(Test-Path (Join-Path $PublishPath "HardwareInventory.Agent.exe")) -and (Test-Path (Join-Path $PSScriptRoot "HardwareInventory.Agent.exe"))){$PublishPath=$PSScriptRoot}
 $ErrorActionPreference="Stop"
 if(-not $Endpoint.StartsWith("https://",[StringComparison]::OrdinalIgnoreCase)){throw "HTTPS endpoint is required."}
 if($AgentId -notmatch '^[0-9a-fA-F-]{36}$'){throw "AgentId must be a UUID."}
