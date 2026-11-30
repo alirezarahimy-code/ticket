@@ -91,6 +91,10 @@ function render_header(string $title, ?array $user = null): void
         if (user_can($user, 'assets.view')) {
             $supportLinks[] = $submenuLink('index.php?page=assets', 'شناسنامه‌های فنی');
         }
+        if (user_can($user, 'hardware_inventory.view')
+            && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
+            $supportLinks[] = $submenuLink('index.php?page=hardware-inventory', 'موجودی سخت‌افزار و نرم‌افزار');
+        }
         $reportLinks = [];
         if (user_can($user, 'reports.view')) {
             $reportLinks[] = $submenuLink('index.php?page=reports', 'گزارش درخواست‌ها');
