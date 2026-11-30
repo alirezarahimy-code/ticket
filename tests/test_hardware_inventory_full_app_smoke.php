@@ -120,11 +120,12 @@ ROUTER;
     };
     [$seedStatus,$seedBody,$cookie] = $request('/__hwi_qc_seed');
     if ($seedStatus!==200 || $seedBody!=='seeded' || $cookie==='') throw new RuntimeException('Could not establish authenticated QC session for the full application.');
-    [$status,$html] = $request('/index.php?page=hardware-inventory',$cookie);
+    [$status,$html] = $request('/index.php?page=hardware-inventory&id=' . $agentId,$cookie);
     if ($status!==200
         || !str_contains($html,'شناسنامه سخت‌افزاری مستقل')
         || !str_contains($html,'HWI-FULL-APP-CI')
-        || !str_contains($html,'QC Full App')) {
+        || !str_contains($html,'QC Full App')
+        || !str_contains($html,'تاریخچه برداشت‌های دستگاه')) {
         throw new RuntimeException('The real index.php hardware-inventory route did not render expected data: HTTP '.$status.'. '.substr($html,0,2200).'. Server log: '.(is_file($logPath)?file_get_contents($logPath):''));
     }
     $q=$pdo->prepare("SELECT COUNT(*) FROM hardware_inventory_events WHERE agent_id=? AND event_type='device_profile_viewed'");
