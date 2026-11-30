@@ -64,6 +64,7 @@ $config = @{
         Endpoint = $Endpoint
         AgentId = $AgentId
         IntervalMinutes = 1440
+        MaxQueuedSnapshots = 10000
         DataDirectory = $data
         CredentialFile = "agent.token.dpapi"
     }
