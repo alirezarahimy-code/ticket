@@ -9,7 +9,11 @@
     <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs" Link="AgentOptions.cs" />
     <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs" Link="CredentialStore.cs" />
     <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs" Link="OutboxStore.cs" />
+    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs" Link="DirectoryCollector.cs" />
+    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <PackageReference Include="System.Management" Version="10.0.0" />
+    <PackageReference Include="System.DirectoryServices.Protocols" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
