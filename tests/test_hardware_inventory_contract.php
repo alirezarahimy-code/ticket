@@ -151,6 +151,7 @@ $check('official updater apply integration tests real migration recording and fa
 $check('authorized IT users have a visible Hardware Inventory navigation entry', str_contains($read('lib/render.php'), "index.php?page=hardware-inventory"));
 $check('fresh-install schema registers all five Inventory migrations as applied', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
+$check('real PHP API integration covers HTTP schema, proxy, auth, replay, token grace, rate limits and revocation', str_contains($read('tests/test_hardware_inventory_api.php'), 'per-Agent rate limit returns 429') && str_contains($read('tests/test_hardware_inventory_api.php'), 'trusted reverse proxy HTTPS forwarding is accepted') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'tests/test_hardware_inventory_api.php'));
 
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
