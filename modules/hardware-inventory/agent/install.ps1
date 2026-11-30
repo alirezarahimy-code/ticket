@@ -45,6 +45,7 @@ $previousServiceExists = $null -ne $previousService
 $previousServiceStopped = $false
 $previousServiceDeleted = $false
 $previousInstallMoved = $false
+$newInstallPlaced = $false
 $tokenReplaced = $false
 $previousTokenExists = Test-Path $tokenPath
 $newServiceCreated = $false
@@ -100,6 +101,7 @@ try {
         $previousInstallMoved = $true
     }
     Move-Item -LiteralPath $stagePath -Destination $InstallPath
+    $newInstallPlaced = $true
     [IO.File]::WriteAllBytes($tokenPath, $protected)
     $tokenReplaced = $true
 
@@ -125,7 +127,7 @@ catch {
             & sc.exe delete $ServiceName | Out-Null
             Start-Sleep -Seconds 2
         }
-        if ($previousInstallMoved -and (Test-Path $InstallPath)) { Remove-Item -LiteralPath $InstallPath -Recurse -Force }
+        if ($newInstallPlaced -and (Test-Path $InstallPath)) { Remove-Item -LiteralPath $InstallPath -Recurse -Force }
         if ($previousInstallMoved -and (Test-Path $backupPath)) { Move-Item -LiteralPath $backupPath -Destination $InstallPath }
         if ($tokenReplaced) {
             if ($previousTokenExists -and (Test-Path $tokenBackup)) { Copy-Item -LiteralPath $tokenBackup -Destination $tokenPath -Force }
