@@ -32,8 +32,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hardware-inventory-${{ github.ref }}
-  cancel-in-progress: true
+  group: hardware-inventory-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   contract:
     runs-on: ubuntu-latest
