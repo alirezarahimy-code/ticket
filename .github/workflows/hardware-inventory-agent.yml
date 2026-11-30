@@ -74,3 +74,96 @@ jobs:
           name: hardware-inventory-agent-win-x64
           path: artifacts/hardware-inventory/win-x64/
           if-no-files-found: error
+
+  update-package:
+    needs: [contract, windows-agent]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            api/hardware-inventory.php
+            index.php
+            migrations/045-hardware-inventory-profiles.sql
+            modules/hardware-inventory
+            tools/create-hardware-inventory-agent.php
+            tools/manage-hardware-inventory-agent.php
+            VERSION
+          sparse-checkout-cone-mode: false
+      - name: Assemble Ticket update package
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/hardware-inventory-update"
+          mkdir -p "$stage/files" "$stage/migrations"
+          files=(
+            "VERSION"
+            "index.php"
+            "api/hardware-inventory.php"
+            "modules/hardware-inventory/Page.php"
+            "modules/hardware-inventory/Profile.php"
+            "modules/hardware-inventory/README-FA.md"
+            "modules/hardware-inventory/THIRD-PARTY-NOTICES.md"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryWorker.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs"
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json"
+            "modules/hardware-inventory/agent/README-FA.md"
+            "modules/hardware-inventory/agent/install.ps1"
+            "modules/hardware-inventory/agent/publish-win-x64.ps1"
+            "modules/hardware-inventory/agent/uninstall.ps1"
+            "tools/create-hardware-inventory-agent.php"
+            "tools/manage-hardware-inventory-agent.php"
+          )
+          for file in "${files[@]}"; do
+            mkdir -p "$stage/files/$(dirname "$file")"
+            cp "$file" "$stage/files/$file"
+          done
+          cp migrations/045-hardware-inventory-profiles.sql "$stage/migrations/"
+          cat > "$stage/manifest.json" <<'JSON'
+          {
+            "name": "ticket-hardware-inventory-profile",
+            "version": "1.63.13",
+            "date": "2026-11-30",
+            "title": "تکمیل شناسنامه ۷۶ فیلدی و مدیریت Agent",
+            "requires_version": "1.63.12",
+            "migrations": ["045-hardware-inventory-profiles.sql"],
+            "files": [
+              "VERSION", "index.php", "api/hardware-inventory.php",
+              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
+              "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryWorker.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
+              "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
+              "modules/hardware-inventory/agent/README-FA.md",
+              "modules/hardware-inventory/agent/install.ps1",
+              "modules/hardware-inventory/agent/publish-win-x64.ps1",
+              "modules/hardware-inventory/agent/uninstall.ps1",
+              "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php"
+            ],
+            "notes": "Install on a 1.63.12 system using the built-in update installer. Back up the database first. The Windows x64 Agent binary is provided as a separate workflow artifact."
+          }
+          JSON
+          mkdir -p artifacts
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-update.zip" manifest.json migrations files)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.13-update.zip > artifacts/ticket-hardware-inventory-1.63.13-update.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticket-hardware-inventory-1.63.13-update
+          path: |
+            artifacts/ticket-hardware-inventory-1.63.13-update.zip
+            artifacts/ticket-hardware-inventory-1.63.13-update.zip.sha256
+          if-no-files-found: error
