@@ -53,6 +53,30 @@ foreach ($entry in $accessEntries) {
     $directoryAcl.AddAccessRule($rule)
 }
 Set-Acl -LiteralPath $dataDirectory -AclObject $directoryAcl
+
+$serviceDataDirectory = Join-Path $dataDirectory 'service-data'
+New-Item -ItemType Directory -Path $serviceDataDirectory -Force | Out-Null
+$serviceDataAcl = New-Object System.Security.AccessControl.DirectorySecurity
+$serviceDataAcl.SetAccessRuleProtection($true, $false)
+$serviceDataAcl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\Administrators'))
+$serviceDataEntries = @(
+    [pscustomobject]@{ Identity = 'NT AUTHORITY\SYSTEM'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+    [pscustomobject]@{ Identity = 'BUILTIN\Administrators'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
+)
+if ($account -ne 'LocalSystem') {
+    $serviceDataEntries += [pscustomobject]@{ Identity = $account; Rights = [System.Security.AccessControl.FileSystemRights]::Modify }
+}
+foreach ($entry in $serviceDataEntries) {
+    $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+        $entry.Identity,
+        $entry.Rights,
+        [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit,
+        [System.Security.AccessControl.PropagationFlags]::None,
+        [System.Security.AccessControl.AccessControlType]::Allow
+    )
+    $serviceDataAcl.AddAccessRule($rule)
+}
+Set-Acl -LiteralPath $serviceDataDirectory -AclObject $serviceDataAcl
 & $AgentExe --protect-token
 if ($LASTEXITCODE -ne 0) { throw "Unable to protect the service token. Agent exit code: $LASTEXITCODE." }
 if (-not [System.Diagnostics.EventLog]::SourceExists($DisplayName)) { New-EventLog -LogName Application -Source $DisplayName }
