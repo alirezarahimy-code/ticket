@@ -83,7 +83,11 @@ $profileCountFixture = hwi_profile_auto_values([
         ['SID' => 'S-1-5-21-3', 'LocalPath' => 'C:\\Users\\Public'],
         ['SID' => 'S-1-5-21-4', 'LocalPath' => 'C:\\Users\\Default'],
         ['SID' => 'S-1-5-21-5', 'LocalPath' => 'C:\\Windows\\System32\\config\\systemprofile'],
-        ['SID' => 'S-1-5-21-6', 'LocalPath' => 'C:\\Users\\service
+        ['SID' => 'S-1-5-21-6', 'LocalPath' => 'C:\\Users\\service$'],
+    ],
+]);
+$check('profile user count excludes public/default/system/service profiles', ($profileCountFixture['user_count'] ?? '') === '2');
+
 $domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
 $domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
 $domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
