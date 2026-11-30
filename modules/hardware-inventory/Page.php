@@ -42,7 +42,7 @@ function hardware_inventory_render_page(array $user): never
         }
         if ($hwiAction === 'probe_domain_selected') {
             require_permission('hardware_inventory.manage');
-            $selectedHosts = (array) ($_POST['domain_hosts'] ?? []);
+            $selectedHosts = hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? []));
             $probeResults = hwi_domain_probe_selected($selectedHosts);
             $computers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
             $_SESSION['hwi_domain_selected'] = array_values(array_map(static fn(array $r): string => $r['hostname'], $probeResults));
@@ -63,7 +63,7 @@ function hardware_inventory_render_page(array $user): never
         if ($hwiAction === 'deploy_domain_selected') {
             require_permission('hardware_inventory.manage');
             $deployment = hwi_domain_deploy_selected(
-                (array) ($_POST['domain_hosts'] ?? []),
+                hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])),
                 ['username'=>(string)($_POST['domain_username'] ?? ''),'password'=>(string)($_POST['domain_password'] ?? '')],
                 $viewer
             );
@@ -78,7 +78,7 @@ function hardware_inventory_render_page(array $user): never
         }
         if ($hwiAction === 'register_domain_selected') {
             require_permission('hardware_inventory.manage');
-            $result = hwi_domain_register_selected((array)($_POST['domain_hosts'] ?? []), $viewer);
+            $result = hwi_domain_register_selected(hwi_domain_selected_from_discovery((array)($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])), $viewer);
             $_SESSION['hwi_agent_tokens_once'] = $result['tokens'];
             $_SESSION['hwi_domain_registration_result'] = $result['devices'];
             flash('success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت شد؛ برای موارد جدید، توکن نصب Agent فقط همین یک‌بار نمایش داده می‌شود.');
