@@ -33,6 +33,7 @@ $manage = $read('tools/manage-hardware-inventory-agent.php');
 $retention = $read('tools/maintain-hardware-inventory.php');
 $transportSource = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 require_once $root . '/modules/hardware-inventory/Profile.php';
+require_once $root . '/modules/hardware-inventory/DomainIntegration.php';
 $profileSections = hwi_profile_sections();
 $profileFields = [];
 foreach ($profileSections as $section) foreach ($section['fields'] as $field) $profileFields[] = $field;
@@ -49,6 +50,11 @@ $sampleMapped = hwi_profile_auto_values([
     'network_interfaces' => [['status' => 'Up']],
     'directory' => ['status' => 'synchronized', 'online' => true, 'last_logon' => '2026-01-01T00:00:00Z']
 ]);
+$sessionSelection = hwi_domain_selected_from_discovery(['PC-01'], [['hostname'=>'PC-01'],['hostname'=>'PC-02']]);
+$selectionRejected = false;
+try { hwi_domain_selected_from_discovery(['PC-03'], [['hostname'=>'PC-01'],['hostname'=>'PC-02']]); } catch (RuntimeException) { $selectionRejected = true; }
+$check('only explicitly checked rows from the current AD session are accepted', $sessionSelection === ['PC-01'] && $selectionRejected);
+
 $check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
 $check('profile catalog classifies 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
 $check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
