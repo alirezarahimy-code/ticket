@@ -63,14 +63,9 @@ try {
     $lastHealthError = "no health response received"
     do {
         try {
-            $healthJson = & curl.exe --noproxy "*" --insecure --tlsv1.2 --tls-max 1.2 --fail --silent --show-error "https://localhost:$port/health"
-            if ($LASTEXITCODE -eq 0) {
-                $health = $healthJson | ConvertFrom-Json
-                if ($health.ok -eq $true) { $healthy = $true; break }
-                $lastHealthError = "health endpoint returned an unexpected response: $healthJson"
-            } else {
-                $lastHealthError = "curl exited with code $LASTEXITCODE"
-            }
+            $healthResponse = Invoke-RestMethod -Uri "https://localhost:$port/health" -Method Get -SkipCertificateCheck -TimeoutSec 5
+            if ($healthResponse.ok -eq $true) { $healthy = $true; break }
+            $lastHealthError = "health endpoint returned an unexpected response: " + ($healthResponse | ConvertTo-Json -Compress)
         } catch { $lastHealthError = $_.Exception.ToString() }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $healthDeadline)
