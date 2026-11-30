@@ -1,5 +1,7 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using System.Text;
 
 var certificatePath = Environment.GetEnvironmentVariable("HWI_MOCK_CERT") ?? throw new InvalidOperationException("HWI_MOCK_CERT is required.");
@@ -10,7 +12,7 @@ var port = int.Parse(Environment.GetEnvironmentVariable("HWI_MOCK_PORT") ?? "443
 using var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath, certificatePassword, X509KeyStorageFlags.EphemeralKeySet);
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port, listen => listen.UseHttps(certificate)));
+builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port, listen => { listen.UseHttps(certificate); listen.Protocols = HttpProtocols.Http1; }));
 var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
