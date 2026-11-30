@@ -20,6 +20,7 @@ $outbox = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/Outbox
 $transport = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 $installer = $read('modules/hardware-inventory/agent/install.ps1');
 $page = $read('modules/hardware-inventory/Page.php');
+$manage = $read('tools/manage-hardware-inventory-agent.php');
 
 foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_inventory_events','hardware_inventory_nonces'] as $table) {
     $check("migration creates {$table}", str_contains($migration, "CREATE TABLE IF NOT EXISTS {$table}"));
@@ -37,6 +38,8 @@ foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory
 $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
+$check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'hash(\'sha256\',$token)'));
+$check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
 $check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 
