@@ -45,6 +45,9 @@ $check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'Pr
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('AD collector queries LDAP computer objects', str_contains($directory, 'SearchRequest') && str_contains($directory, 'distinguishedName'));
 $check('AD collector includes RSOP GPO metadata', str_contains($directory, 'RSOP_GPO'));
+$check('LDAP channel signing and sealing are enabled', str_contains($directory, 'SessionOptions.Signing = true') && str_contains($directory, 'SessionOptions.Sealing = true'));
+$check('operator notes are CSRF protected', str_contains($page, 'require_csrf()') && str_contains($page, 'hardware_inventory_notes'));
+$check('device tags are persisted and removable', str_contains($page, 'hardware_inventory_tags') && str_contains($page, 'remove_tag'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
