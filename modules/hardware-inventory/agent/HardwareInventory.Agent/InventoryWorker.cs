@@ -16,6 +16,8 @@ public sealed class InventoryWorker(ILogger<InventoryWorker> log,IConfiguration 
       var (json,captured)=await collector.CollectAsync(ct);
       outbox.Enqueue(json,captured);
       nextCollection=DateTimeOffset.UtcNow+interval;
+      // Do not wait for the next one-minute poll after a fresh collection.
+      await Drain(ct);
      }
     }
    } catch(OperationCanceledException) when(ct.IsCancellationRequested){break;}
