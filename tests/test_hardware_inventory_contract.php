@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$checks = 0;
+$failures = [];
+$check = static function (string $name, bool $ok) use (&$checks, &$failures): void {
+    $checks++;
+    if (!$ok) $failures[] = $name;
+};
+$read = static function (string $path) use ($root): string {
+    $value = file_get_contents($root . '/' . $path);
+    return is_string($value) ? $value : '';
+};
+$migration = $read('migrations/043-hardware-inventory-core.sql');
+$schema = $read('schema.sql');
+$api = $read('api/hardware-inventory.php');
+$agent = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs');
+$outbox = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs');
+$transport = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
+$installer = $read('modules/hardware-inventory/agent/install.ps1');
+$page = $read('modules/hardware-inventory/Page.php');
+
+foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_inventory_events','hardware_inventory_nonces'] as $table) {
+    $check("migration creates {$table}", str_contains($migration, "CREATE TABLE IF NOT EXISTS {$table}"));
+    $check("fresh schema contains {$table}", str_contains($schema, "CREATE TABLE IF NOT EXISTS {$table}"));
+}
+$check('fresh schema records migration 043', str_contains($schema, "043-hardware-inventory-core.sql"));
+$check('API validates agent token using constant-time comparison', str_contains($api, 'hash_equals'));
+$check('API enforces request timestamp window', str_contains($api, 'request_expired') && str_contains($api, '300'));
+$check('API rejects replayed nonce', str_contains($api, 'nonce_replayed') && str_contains($api, 'hardware_inventory_nonces'));
+$check('API enforces payload limit', str_contains($api, '8*1024*1024'));
+$check('collector avoids Win32_Product', !str_contains($agent, 'Win32_Product'));
+foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory','Win32_DiskDrive','Win32_NetworkAdapterConfiguration','Win32_VideoController'] as $class) {
+    $check("collector includes {$class}", str_contains($agent, $class));
+}
+$check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
+$check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
+$check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
+$check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
+$check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
+
+echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
+foreach ($failures as $failure) echo "FAIL: {$failure}\n";
+exit($failures === [] ? 0 : 1);
