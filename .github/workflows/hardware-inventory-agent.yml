@@ -360,9 +360,33 @@ jobs:
           mkdir -p artifacts
           (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.12-update.zip" manifest.json migrations files)
           sha256sum artifacts/ticket-hardware-inventory-1.63.12-update.zip > artifacts/ticket-hardware-inventory-1.63.12-update.zip.sha256
-      - name: Validate final ZIP through the actual Ticket updater reader and extractor
-        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
-      - name: Apply final ZIP through the actual Ticket updater and exercise migration failure safety
+      - uses: actions/checkout@v4
+        with:
+          ref: arena/dacdd8a7-ticket
+          path: base-updater
+          sparse-checkout: |
+            system-update.php
+          sparse-checkout-cone-mode: false
+      - name: Create isolated databases for base and hardened updater integration
+        run: |
+          php -r '$pdo=new PDO("mysql:host=127.0.0.1;port=3306","root","root"); $pdo->exec("CREATE DATABASE IF NOT EXISTS hwi_updater_base_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"); $pdo->exec("CREATE DATABASE IF NOT EXISTS hwi_updater_hardened_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
+      - name: Apply final ZIP using the actual 1.63.11 base-branch updater
+        env:
+          HWI_DB_HOST: 127.0.0.1
+          HWI_DB_PORT: 3306
+          HWI_DB_NAME: hwi_updater_base_test
+          HWI_DB_USER: root
+          HWI_DB_PASSWORD: root
+          HWI_UPDATER_SOURCE: base-updater/system-update.php
+          HWI_TEST_UPDATER_MODE: base
+        run: php tests/test_hwi_updater_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
+      - name: Apply final ZIP using hardened updater and exercise file-copy rollback
+        env:
+          HWI_DB_HOST: 127.0.0.1
+          HWI_DB_PORT: 3306
+          HWI_DB_NAME: hwi_updater_hardened_test
+          HWI_DB_USER: root
+          HWI_DB_PASSWORD: root
         run: php tests/test_hwi_updater_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
       - name: Download the published Windows Agent into the unified delivery
         uses: actions/download-artifact@v4
