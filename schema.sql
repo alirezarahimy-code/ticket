@@ -1631,7 +1631,8 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.4', '041-food-monthly-prices-and-leftover-allocations.sql'),
     ('1.63.4', '042-food-invoice-finalization-state.sql'),
     ('1.63.11', '043-hardware-inventory-core.sql'),
-    ('1.63.12', '044-hardware-inventory-notes-and-tags.sql');
+    ('1.63.12', '044-hardware-inventory-notes-and-tags.sql'),
+    ('1.63.13', '045-hardware-inventory-profiles.sql');
 
 
 
@@ -1741,4 +1742,17 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_tags (
  UNIQUE KEY uq_hwi_agent_tag (agent_id,tag),
  CONSTRAINT fk_hwi_tag_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
  CONSTRAINT fk_hwi_tag_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Tables added in 1.63.13: independently persisted manual fields of the legacy 76-field profile.
+CREATE TABLE IF NOT EXISTS hardware_inventory_profiles (
+    agent_id BIGINT UNSIGNED NOT NULL,
+    profile_json LONGTEXT NOT NULL,
+    updated_by INT UNSIGNED NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (agent_id),
+    KEY idx_hwi_profile_updated (updated_at),
+    CONSTRAINT fk_hwi_profile_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
+    CONSTRAINT fk_hwi_profile_user FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
