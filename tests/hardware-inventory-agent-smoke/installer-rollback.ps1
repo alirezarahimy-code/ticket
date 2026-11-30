@@ -235,6 +235,7 @@ try {
     $afterRollbackMarkerCount = Wait-ForAcceptedMarker $serverLog "hwi-rollback-queue-preservation" $initialMarkerCount 60
     if ($afterRollbackMarkerCount -le $initialMarkerCount) { throw "The restored Agent did not ACK the SQLite queue item that was present during rollback." }
     Assert-HwiRestrictedAcl $dataPath
+    foreach ($dataItem in @(Get-ChildItem -LiteralPath $dataPath -Force -Recurse)) { Assert-HwiRestrictedAcl $dataItem.FullName }
     Assert-HwiRestrictedAcl $tokenPath
     if (Get-ChildItem -LiteralPath (Split-Path -Parent $installPath) -Directory -Filter "Ticket Hardware Inventory.backup.*") { throw "Unexpected leftover installation backup after successful rollback." }
     if (Get-ChildItem -LiteralPath $dataPath -File -Filter ".agent-token-*.bak") { throw "Temporary DPAPI token backup was not removed after successful rollback." }
