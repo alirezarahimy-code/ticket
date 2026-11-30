@@ -13,6 +13,7 @@ $read = static function (string $path) use ($root): string {
     return is_string($value) ? $value : '';
 };
 $migration = $read('migrations/043-hardware-inventory-core.sql');
+$migration44 = $read('migrations/044-hardware-inventory-notes-and-tags.sql');
 $schema = $read('schema.sql');
 $api = $read('api/hardware-inventory.php');
 $agent = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs');
@@ -28,6 +29,8 @@ foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_i
     $check("fresh schema contains {$table}", str_contains($schema, "CREATE TABLE IF NOT EXISTS {$table}"));
 }
 $check('fresh schema records migration 043', str_contains($schema, "043-hardware-inventory-core.sql"));
+$check('migration 044 creates notes and tags', str_contains($migration44, 'hardware_inventory_notes') && str_contains($migration44, 'hardware_inventory_tags'));
+$check('fresh schema contains notes and tags', str_contains($schema, 'CREATE TABLE IF NOT EXISTS hardware_inventory_notes') && str_contains($schema, 'CREATE TABLE IF NOT EXISTS hardware_inventory_tags'));
 $check('API validates agent token using constant-time comparison', str_contains($api, 'hash_equals'));
 $check('API enforces request timestamp window', str_contains($api, 'request_expired') && str_contains($api, '300'));
 $check('API rejects replayed nonce', str_contains($api, 'nonce_replayed') && str_contains($api, 'hardware_inventory_nonces'));
