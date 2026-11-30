@@ -88,6 +88,19 @@ $profileCountFixture = hwi_profile_auto_values([
 ]);
 $check('profile user count excludes public/default/system/service profiles', ($profileCountFixture['user_count'] ?? '') === '2');
 
+$clientAndPrinterFixture = hwi_profile_auto_values([
+    'computer' => ['computer_type' => 'لپ‌تاپ'],
+    'operating_system' => ['Caption' => 'Microsoft Windows 11 Pro'],
+    'printers' => [
+        ['Name' => 'Microsoft XPS Document Writer', 'DriverName' => 'Microsoft XPS', 'PortName' => 'PORTPROMPT:'],
+        ['Name' => 'Network Laser', 'DriverName' => 'PCL', 'PortName' => 'TCP001', 'Network' => true],
+        ['Name' => 'HP LaserJet', 'DriverName' => 'HP PCL', 'PortName' => 'USB001'],
+    ],
+]);
+$serverFixture = hwi_profile_auto_values(['operating_system' => ['Caption' => 'Microsoft Windows Server 2022 Standard']]);
+$check('computer type follows the legacy Windows client/server rule, not chassis type', ($clientAndPrinterFixture['computer_type'] ?? '') === 'Windows client' && ($serverFixture['computer_type'] ?? '') === 'Windows Server');
+$check('printer mapping excludes virtual printers and prefers a physical local printer', ($clientAndPrinterFixture['printer_model'] ?? '') === 'HP LaserJet (پرینتر فیزیکی)');
+
 $domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
 $domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
 $domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
