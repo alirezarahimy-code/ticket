@@ -29,6 +29,25 @@ if ($account -ne 'LocalSystem') {
     }
 }
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { throw "Service $ServiceName already exists. Run uninstall-service.ps1 first." }
+
+$dataDirectory = Join-Path $env:ProgramData 'Ticket\HardwareInventory'
+New-Item -ItemType Directory -Path $dataDirectory -Force | Out-Null
+$directoryAcl = New-Object System.Security.AccessControl.DirectorySecurity
+$directoryAcl.SetAccessRuleProtection($true, $false)
+$directoryAcl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\Administrators'))
+foreach ($identity in @('NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', $account) | Select-Object -Unique) {
+    $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+        $identity,
+        [System.Security.AccessControl.FileSystemRights]::FullControl,
+        [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit,
+        [System.Security.AccessControl.PropagationFlags]::None,
+        [System.Security.AccessControl.AccessControlType]::Allow
+    )
+    $directoryAcl.AddAccessRule($rule)
+}
+Set-Acl -LiteralPath $dataDirectory -AclObject $directoryAcl
+& $AgentExe --protect-token
+if ($LASTEXITCODE -ne 0) { throw "Unable to protect the service token. Agent exit code: $LASTEXITCODE." }
 if (-not [System.Diagnostics.EventLog]::SourceExists($DisplayName)) { New-EventLog -LogName Application -Source $DisplayName }
 $binaryPath = '"' + $AgentExe + '" --service'
 $createArgs = @('create', $ServiceName, 'binPath=', $binaryPath, 'start=', 'auto', 'obj=', $account, 'password=', '')
@@ -40,5 +59,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Unable to set service description.' }
 & sc.exe failure $ServiceName reset= 86400 actions= restart/60000/restart/60000/restart/300000 | Out-Null
 & sc.exe failureflag $ServiceName 1 | Out-Null
 Start-Service -Name $ServiceName
+[Environment]::SetEnvironmentVariable('TICKET_INVENTORY_TOKEN', $null, 'Machine')
 Write-Host "Installed and started $DisplayName as $account."
+Write-Host "The plaintext machine token variable was cleared; the service now reads its DPAPI-protected token from $dataDirectory."
 Write-Host 'The service reads TICKET_* configuration from Machine environment variables and records operational messages in the Windows Application event log.'
