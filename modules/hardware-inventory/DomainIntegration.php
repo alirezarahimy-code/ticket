@@ -11,14 +11,54 @@ function hwi_domain_discover(int $limit = 1000): array
 {
     $limit = max(1, min(2000, $limit));
     $computers = ldap_domain_computers($limit);
-    $hosts = array_values(array_map(static fn(array $pc): string => (string) $pc['hostname'], $computers));
-    $reachability = domain_scan_ping_hosts($hosts);
+    // Discovery is LDAP-only. Network probes must never run for every AD computer;
+    // they are dispatched explicitly for the user's checked selection.
     foreach ($computers as &$pc) {
-        $key = strtolower((string) $pc['hostname']);
-        $pc['online'] = (bool) ($reachability[$key] ?? false);
+        $pc['online'] = null;
+        $pc['scanned_at'] = null;
     }
     unset($pc);
     return $computers;
+}
+
+/** Probe only checked AD computers, after revalidating them against the live directory. */
+function hwi_domain_probe_selected(array $selectedHosts): array
+{
+    $selected = [];
+    foreach ($selectedHosts as $host) {
+        $host = trim((string) $host);
+        if ($host !== '' && preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host)) {
+            $selected[strtolower($host)] = $host;
+        }
+    }
+    if ($selected === []) {
+        throw new RuntimeException('ابتدا حداقل یک رایانه را برای بررسی وضعیت شبکه انتخاب کنید.');
+    }
+    if (count($selected) > 5000) {
+        throw new RuntimeException('برای هر نوبت حداکثر ۵۰۰۰ رایانه را انتخاب کنید.');
+    }
+
+    $verified = [];
+    foreach (ldap_domain_computers(2000) as $pc) {
+        $key = strtolower((string) ($pc['hostname'] ?? ''));
+        if ($key !== '' && isset($selected[$key])) $verified[$key] = (string) $pc['hostname'];
+    }
+    if (count($verified) !== count($selected)) {
+        throw new RuntimeException('فهرست Active Directory تغییر کرده است؛ فهرست را تازه‌سازی و دوباره انتخاب کنید.');
+    }
+
+    // Critical contract: only the verified checked hosts are passed to the network probe.
+    $reachability = domain_scan_ping_hosts(array_values($verified));
+    $scannedAt = date('Y-m-d H:i:s');
+    $results = [];
+    foreach ($verified as $key => $hostname) {
+        $results[$key] = [
+            'hostname' => $hostname,
+            'online' => (bool) ($reachability[$key] ?? false),
+            'scanned_at' => $scannedAt,
+        ];
+    }
+    return $results;
 }
 
 /** Create module-owned Agent identities for selected, freshly verified AD computers. */
