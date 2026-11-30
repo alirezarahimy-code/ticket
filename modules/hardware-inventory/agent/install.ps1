@@ -37,7 +37,7 @@ $previousInstallExists = Test-Path $InstallPath
 if ($previousInstallExists) {
     $oldConfigPath = Join-Path $InstallPath "appsettings.json"
     if (-not (Test-Path -LiteralPath $oldConfigPath -PathType Leaf)) {
-        throw "An existing Agent installation has no appsettings.json. Refusing upgrade because the offline queue identity cannot be verified. Restore the original config or perform an explicitly documented clean reinstall after exporting the queue."
+        throw "An existing Agent installation has no appsettings.json. Refusing upgrade because the offline queue identity cannot be verified. Restore the original appsettings.json and protected token from the same Agent installation; do not delete or reuse the existing ProgramData queue under a new AgentId."
     }
     try {
         $oldConfig = Get-Content -LiteralPath $oldConfigPath -Raw | ConvertFrom-Json
