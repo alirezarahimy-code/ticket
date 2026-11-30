@@ -63,8 +63,8 @@ $serviceDataAcl = New-Object System.Security.AccessControl.DirectorySecurity
 $serviceDataAcl.SetAccessRuleProtection($true, $false)
 $serviceDataAcl.SetOwner([System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
 $serviceDataEntries = @(
-    [pscustomobject]@{ Identity = 'NT AUTHORITY\SYSTEM'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
-    [pscustomobject]@{ Identity = 'BUILTIN\Administrators'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
+    [pscustomobject]@{ Identity = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'); Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+    [pscustomobject]@{ Identity = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'); Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
 )
 if ($account -ne 'LocalSystem') {
     $serviceDataEntries += [pscustomobject]@{ Identity = $account; Rights = [System.Security.AccessControl.FileSystemRights]::Modify }
