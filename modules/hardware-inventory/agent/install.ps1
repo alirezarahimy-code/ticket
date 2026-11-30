@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$AgentId,
-    [string]$PublishPath=(Join-Path $PSScriptRoot "publish\\win-x64"),
+    [string]$PublishPath=(Join-Path $PSScriptRoot "publish\win-x64"),
     [Parameter(Mandatory=$true)][string]$Endpoint,
     [string]$ServiceName="TicketHardwareInventory",
-    [string]$InstallPath="$env:ProgramFiles\\TicketHardwareInventory"
+    [string]$InstallPath="$env:ProgramFiles\TicketHardwareInventory"
 )
 $ErrorActionPreference = "Stop"
 
