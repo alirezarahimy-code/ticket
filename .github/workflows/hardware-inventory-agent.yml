@@ -28,6 +28,7 @@ on:
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/test_hardware_inventory_api.php'
+      - 'tests/test_hardware_inventory_page_smoke.php'
       - 'tests/test_hwi_release_package.php'
       - 'tests/test_hwi_updater_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
@@ -157,6 +158,7 @@ jobs:
           sparse-checkout: |
             api
             migrations
+            modules/hardware-inventory
             tests
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
@@ -167,6 +169,8 @@ jobs:
         run: php tests/test_hardware_inventory_migrations.php
       - name: Exercise API schema validation, trusted proxy TLS, authentication, replay, token grace, rate limits and revocation
         run: php tests/test_hardware_inventory_api.php
+      - name: Render the real Inventory list and detail pages through PHP and MariaDB
+        run: php tests/test_hardware_inventory_page_smoke.php
 
 
   mysql57-compatibility:
