@@ -40,7 +40,10 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\install-task.ps1
 ```
 
-این اسکریپت Task Scheduler را برای اجرای هر ۶ ساعت ثبت می‌کند. وظایف از طریق `run-agent.ps1` اجرا می‌شوند؛ خروجی و خطاها در `%LOCALAPPDATA%\Ticket\HardwareInventory\logs` با نگهداری ۳۰ روزه ثبت می‌شوند. وظیفه با حساب کاربر فعلی و فقط هنگام ورود همان کاربر اجرا می‌شود؛ این نسخه Windows Service نیست و اجرای مستقل در زمان Logoff را تضمین نمی‌کند. برای اجرای بدون نشست کاربر، نصب‌کننده از gMSA دامنه نیز پشتیبانی می‌کند: ابتدا gMSA را در Active Directory ایجاد کنید، رایانه میزبان را مجاز به دریافت رمز مدیریت‌شده کنید، دسترسی Read به OU هدف و حق Log on as a batch job را بدهید؛ سپس متغیرهای `TICKET_*` را در سطح Machine تنظیم و نصب‌کننده را از PowerShell مدیر اجرا کنید: `.\install-task.ps1 -IncludeDirectorySync -ServiceAccount 'CORP\gmsaInventory برای حذف وظایف:
+این اسکریپت Task Scheduler را برای اجرای هر ۶ ساعت ثبت می‌کند. وظایف از طریق \`run-agent.ps1\` اجرا می‌شوند؛ خروجی و خطاها در \`%LOCALAPPDATA%\Ticket\HardwareInventory\logs\` با نگهداری ۳۰ روزه ثبت می‌شوند. وظیفه به‌صورت پیش‌فرض با حساب کاربر فعلی و فقط هنگام ورود همان کاربر اجرا می‌شود؛ این نسخه Windows Service نیست و اجرای مستقل در زمان Logoff را تضمین نمی‌کند.
+برای اجرای بدون نشست کاربر، نصب‌کننده از gMSA دامنه نیز پشتیبانی می‌کند: ابتدا gMSA را در Active Directory ایجاد کنید، رایانه میزبان را مجاز به دریافت رمز مدیریت‌شده کنید، دسترسی Read به OU هدف و حق Log on as a batch job را بدهید؛ سپس متغیرهای \`TICKET_*\` را در سطح Machine تنظیم و نصب‌کننده را از PowerShell مدیر اجرا کنید:
+ \`.\install-task.ps1 -IncludeDirectorySync -ServiceAccount 'CORP\gmsaInventory$'\`
+در این حالت هیچ رمز عبوری در اسکریپت یا Task Scheduler ذخیره نمی‌شود. این روش جایگزین Windows Service نیست؛ از Task Scheduler با هویت gMSA استفاده می‌کند.
 
 ```powershell
 .\uninstall-task.ps1
