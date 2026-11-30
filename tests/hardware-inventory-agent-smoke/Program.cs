@@ -47,7 +47,7 @@ try
     var queueLimitRejected = false;
     try { store.Enqueue(payload, captured); }
     catch (InvalidOperationException) { queueLimitRejected = true; }
-    if (!queueLimitRejected) throw new Exception("Outbox did not enforce its configured safety limit.");
+    if (!queueLimitRejected || !store.IsAtCapacity()) throw new Exception("Outbox did not enforce its configured safety limit.");
     if (store.Peek() is null) throw new Exception("Outbox queue limit removed pending data.");
     using (var cleanup = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = Path.Combine(root, "inventory-outbox.sqlite") }.ToString()))
     {
