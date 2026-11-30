@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -37,7 +38,7 @@ internal static class AgentConfiguration
             Console.WriteLine("Agent token protected with Windows DPAPI (LocalMachine).");
             return 0;
         }
-        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is CryptographicException or Win32Exception or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Unable to protect agent token: {ex.Message}");
             return 1;
