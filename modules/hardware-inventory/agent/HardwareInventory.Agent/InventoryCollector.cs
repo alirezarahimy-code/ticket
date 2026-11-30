@@ -38,6 +38,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
  }
  private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
+ private static EnumerationOptions QueryOptions()=>new(){Timeout=TimeSpan.FromSeconds(20),ReturnImmediately=true,Rewindable=false};
  private static string ComputerType(Dictionary<string,object?> enclosure) {
   if(enclosure.TryGetValue("ChassisTypes",out var raw)&&raw is Array values) {
    var codes=values.Cast<object?>().Select(v=>int.TryParse(v?.ToString(),out var n)?n:0).ToArray();
@@ -50,7 +51,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var rows=new List<Dictionary<string,object?>>();
   try {
    var scope=new ManagementScope(@"\\.\root\SecurityCenter2"); scope.Connect();
-   using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q)); using var result=search.Get();
+   using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions()); using var result=search.Get();
    foreach(ManagementObject item in result) using(item) {
     var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
     foreach(PropertyData p in item.Properties) row[p.Name]=p.Value?.ToString();
@@ -72,7 +73,8 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  }
  private static List<Dictionary<string,object?>> Query(string q) {
   var rows=new List<Dictionary<string,object?>>();
-  try { using var search=new ManagementObjectSearcher(q); using var result=search.Get();
+  try { var scope=new ManagementScope(@"\\.\root\cimv2"); scope.Connect();
+   using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions()); using var result=search.Get();
    foreach(ManagementObject item in result) using(item) {
     var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
     foreach(PropertyData p in item.Properties) {
