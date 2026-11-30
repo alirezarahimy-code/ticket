@@ -16,6 +16,7 @@ $length=(int)($_SERVER['CONTENT_LENGTH']??0);
 if($length<2||$length>8*1024*1024) hwi_reply(413,['ok'=>false,'error'=>'payload_size_invalid']);
 $raw=file_get_contents('php://input');
 if(!is_string($raw)||$raw==='') hwi_reply(400,['ok'=>false,'error'=>'empty_body']);
+if(strlen($raw)>8*1024*1024) hwi_reply(413,['ok'=>false,'error'=>'payload_size_invalid']);
 $payload=json_decode($raw,true);
 if(!is_array($payload)||json_last_error()!==JSON_ERROR_NONE) hwi_reply(400,['ok'=>false,'error'=>'invalid_json']);
 
@@ -49,6 +50,7 @@ try {
   $s->execute([$agentId,$captured,$payloadHash,$raw]); $snapshotId=(int)$pdo->lastInsertId();
   $u=$pdo->prepare("UPDATE hardware_inventory_agents SET hostname=NULLIF(?,''),machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");
   $u->execute([$hostname,$machineGuid,$agentId]);
+  $pdo->prepare('DELETE FROM hardware_inventory_nonces WHERE seen_at < NOW() - INTERVAL 1 DAY')->execute();
   $pdo->commit();
  } catch(Throwable $e) {
   if($pdo->inTransaction()) $pdo->rollBack();
