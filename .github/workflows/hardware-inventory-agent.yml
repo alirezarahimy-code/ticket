@@ -212,9 +212,10 @@ jobs:
           }
       - name: Exercise Agent installer fail-closed guards
         shell: pwsh
-        run: |
-          ./tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1
-          ./tests/hardware-inventory-agent-smoke/installer-rollback.ps1
+        run: ./tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1
+      - name: Exercise Windows service install and rollback with startup diagnostics
+        shell: pwsh
+        run: ./tests/hardware-inventory-agent-smoke/installer-rollback.ps1
       - name: Include install and uninstall scripts in the Windows bundle
         shell: pwsh
         run: |
