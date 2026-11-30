@@ -47,6 +47,8 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  private static int CountRealUserProfiles(List<Dictionary<string,object?>> profiles) {
   var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   foreach(var profile in profiles) {
+   var special=bool.TryParse(Get(profile,"Special")?.ToString(),out var isSpecial)&&isSpecial;
+   if(special) continue;
    var path=Get(profile,"LocalPath")?.ToString()?.Trim()??"";
    var name=Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar));
    if(string.IsNullOrWhiteSpace(name)) name=Get(profile,"Name")?.ToString()?.Trim()??"";
