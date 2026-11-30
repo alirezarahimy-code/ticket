@@ -48,7 +48,7 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
     $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
-    $certificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddDays(2)
+    $certificate = New-SelfSignedCertificate -Type SSLServerAuthentication -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(2)
     $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $certificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
     Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
 
