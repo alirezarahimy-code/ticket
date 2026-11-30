@@ -73,9 +73,11 @@ try {
     do {
         if ($serverProcess.HasExited) { break }
         try {
-            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -NoProxy -SkipCertificateCheck
-            if ($health.ok -eq $true) { $healthy = $true; break }
-        } catch { $exception = $_.Exception; $details = @(); while ($null -ne $exception) { $details += $exception.Message; $exception = $exception.InnerException }; $healthError = $details -join " --> "; Start-Sleep -Seconds 1 }
+            $healthJson = & curl.exe --noproxy "*" --insecure --silent --show-error --fail --resolve "localhost:$port:127.0.0.1" "https://localhost:$port/health" 2>&1
+            if ($LASTEXITCODE -eq 0 -and ($healthJson | ConvertFrom-Json).ok -eq $true) { $healthy = $true; break }
+            $healthError = "curl exit $LASTEXITCODE; $healthJson"
+        } catch { $healthError = $_.Exception.Message }
+        Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
         $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
