@@ -60,6 +60,22 @@ function hardware_inventory_render_page(array $user): never
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
+        if ($hwiAction === 'deploy_domain_selected') {
+            require_permission('hardware_inventory.manage');
+            $deployment = hwi_domain_deploy_selected(
+                (array) ($_POST['domain_hosts'] ?? []),
+                ['username'=>(string)($_POST['domain_username'] ?? ''),'password'=>(string)($_POST['domain_password'] ?? '')],
+                $viewer
+            );
+            $_SESSION['hwi_domain_selected'] = array_values(array_map(static fn(array $r): string => (string)$r['hostname'], array_filter($deployment['results'], static fn(array $r): bool => in_array($r['status'], ['deployed','failed','offline'], true))));
+            $_SESSION['hwi_deploy_results_once'] = $deployment['results'];
+            $_SESSION['hwi_agent_tokens_once'] = $deployment['tokens'];
+            $deployedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'deployed'));
+            $failedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'failed'));
+            flash($failedCount > 0 ? 'warning' : 'success', $deployedCount . ' Agent نصب و استخراج اولیه آغاز شد؛ ' . $failedCount . ' مورد ناموفق و ' . $deployment['offline'] . ' مورد آفلاین بود.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
         if ($hwiAction === 'register_domain_selected') {
             require_permission('hardware_inventory.manage');
             $result = hwi_domain_register_selected((array)($_POST['domain_hosts'] ?? []), $viewer);
@@ -306,6 +322,18 @@ function hardware_inventory_render_page(array $user): never
     render_header('Inventory مستقل', $viewer);
     $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
     unset($_SESSION['hwi_agent_tokens_once']);
+    $deploymentResults = $_SESSION['hwi_deploy_results_once'] ?? [];
+    unset($_SESSION['hwi_deploy_results_once']);
+    if (is_array($deploymentResults) && $deploymentResults !== []) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>نتیجه نصب Agent و شروع استخراج</h2><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>وضعیت</th><th>جزئیات</th></tr></thead><tbody>';
+        foreach ($deploymentResults as $resultRow) {
+            if (!is_array($resultRow)) continue;
+            $status = (string)($resultRow['status'] ?? '');
+            $label = $status === 'deployed' ? 'Agent نصب شد؛ برداشت اولیه شروع شده' : ($status === 'offline' ? 'آفلاین؛ رد شد' : 'ناموفق');
+            echo '<tr><td>' . e((string)($resultRow['hostname'] ?? '')) . '</td><td>' . e($label) . '</td><td>' . e((string)($resultRow['message'] ?? '')) . '</td></tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
     if (is_array($domainTokens) && $domainTokens !== []) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
         foreach ($domainTokens as $entry) {
@@ -317,7 +345,7 @@ function hardware_inventory_render_page(array $user): never
     if ($canManage) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>فهرست فقط از LDAP دریافت می‌شود. بررسی آنلاین‌بودن و هر عملیات بعدی صرفاً روی رایانه‌هایی اجرا می‌شود که تیک آن‌ها را انتخاب کرده‌اید.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form>';
         if ($domainComputers !== []) {
-            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field() . '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
+            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field() . '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent <input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label><label>رمز عبور <input type="password" name="domain_password" autocomplete="current-password" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div><div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
             foreach ($domainComputers as $pc) {
                 if (!is_array($pc)) continue;
                 $host = (string)($pc['hostname'] ?? '');
@@ -326,7 +354,7 @@ function hardware_inventory_render_page(array $user): never
                 $networkBadge = $online === true ? '<span class="badge success">آنلاین</span>' : ($online === false ? '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>' : '<span class="badge">بررسی‌نشده</span>');
                 echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
             }
-            echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button><button class="btn btn-primary" type="submit" name="hwi_action" value="register_domain_selected">ثبت هویت Agent برای رایانه‌های انتخاب‌شده</button></div><p class="muted">ثبت هویت Agent به‌تنهایی به معنی نصب Agent یا استخراج شناسنامه نیست؛ آن مرحله باید جداگانه اجرا و نتیجه‌اش تأیید شود.</p></form>';
+            echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button><button class="btn btn-primary" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent و استخراج فقط رایانه‌های انتخاب‌شده</button><button class="btn btn-secondary" type="submit" name="hwi_action" value="register_domain_selected">فقط ثبت هویت Agent</button></div><p class="muted">نصب خودکار از طریق SMB و اجرای نصب‌کننده با هویت SYSTEM انجام می‌شود. فقط میزبان‌های تیک‌خورده و آنلاین پردازش می‌شوند؛ رمز حساب در سامانه ذخیره نمی‌شود.</p></form>';
         } else {
             echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
         }
