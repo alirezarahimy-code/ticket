@@ -6,6 +6,11 @@ param(
     [switch]$PurgeData
 )
 $ErrorActionPreference = "Stop"
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]::new($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw "Run this uninstaller from an elevated PowerShell session (Run as Administrator)."
+}
 $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 if ($service) {
     if ($service.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force }
