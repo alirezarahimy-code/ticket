@@ -17,6 +17,11 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 if (-not $Endpoint.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase)) {
     throw "HTTPS endpoint is required."
 }
+
+function Protect-HwiCredentialFile([string]$Path) {
+    & icacls $Path /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not restrict credential-file permissions at $Path (icacls exit $LASTEXITCODE)." }
+}
 try { [void][Guid]::Parse($AgentId) } catch { throw "AgentId must be a valid UUID." }
 
 $exeName = "HardwareInventory.Agent.exe"
@@ -103,7 +108,10 @@ try {
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     & icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not secure the Agent data directory (icacls exit $LASTEXITCODE)." }
-    if ($previousTokenExists) { Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force }
+    if ($previousTokenExists) {
+        Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force
+        Protect-HwiCredentialFile $tokenBackup
+    }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $AgentId)
     $clear = [Text.Encoding]::UTF8.GetBytes($Token)
@@ -147,6 +155,7 @@ try {
     Move-Item -LiteralPath $stagePath -Destination $InstallPath
     $newInstallPlaced = $true
     [IO.File]::WriteAllBytes($tokenPath, $protected)
+    Protect-HwiCredentialFile $tokenPath
     $tokenReplaced = $true
 
     $exe = Join-Path $InstallPath $exeName
@@ -175,7 +184,10 @@ catch {
         if ($newInstallPlaced -and (Test-Path $InstallPath)) { Remove-Item -LiteralPath $InstallPath -Recurse -Force }
         if ($previousInstallMoved -and (Test-Path $backupPath)) { Move-Item -LiteralPath $backupPath -Destination $InstallPath }
         if ($tokenReplaced) {
-            if ($previousTokenExists -and (Test-Path $tokenBackup)) { Copy-Item -LiteralPath $tokenBackup -Destination $tokenPath -Force }
+            if ($previousTokenExists -and (Test-Path $tokenBackup)) {
+                Copy-Item -LiteralPath $tokenBackup -Destination $tokenPath -Force
+                Protect-HwiCredentialFile $tokenPath
+            }
             elseif (-not $previousTokenExists -and (Test-Path $tokenPath)) { Remove-Item -LiteralPath $tokenPath -Force }
         }
         if ($previousServiceExists) {
