@@ -8,8 +8,12 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
   ct.ThrowIfCancellationRequested();
   var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem");
+  var enclosure=First("SELECT Manufacturer,Model,ChassisTypes FROM Win32_SystemEnclosure");
   var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS");
-  var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime FROM Win32_OperatingSystem");
+  var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime,WindowsDirectory FROM Win32_OperatingSystem");
+  var userProfiles=Query("SELECT SID FROM Win32_UserProfile WHERE Special=False");
+  var audio=Query("SELECT Name,Manufacturer,ProductName,Status FROM Win32_SoundDevice");
+  var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct");
   var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor");
   var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard");
   var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType FROM Win32_PhysicalMemory");
@@ -25,14 +29,35 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var host=Get(computer,"DNSHostName")??Get(computer,"Name");
   var payload=new {
    schema_version=1,captured_at=captured,
-   computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
-   operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,printers,pnp_devices=pnpDevices,
+   computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
+   operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfiles.Count,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
    installed_software=ReadInstalledSoftware()
   };
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
  }
  private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
+ private static string ComputerType(Dictionary<string,object?> enclosure) {
+  if(enclosure.TryGetValue("ChassisTypes",out var raw)&&raw is Array values) {
+   var codes=values.Select(v=>int.TryParse(v?.ToString(),out var n)?n:0).ToArray();
+   if(codes.Any(n=>new[]{8,9,10,11,12,14,18,21,30,31,32}.Contains(n))) return "لپ‌تاپ / قابل‌حمل";
+   if(codes.Any(n=>n==3||n==4||n==5||n==6||n==7||n==15||n==16)) return "رایانه رومیزی";
+  }
+  return "نامشخص";
+ }
+ private static List<Dictionary<string,object?>> QuerySecurityCenter(string q) {
+  var rows=new List<Dictionary<string,object?>>();
+  try {
+   var scope=new ManagementScope(@"\\.\root\SecurityCenter2"); scope.Connect();
+   using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q)); using var result=search.Get();
+   foreach(ManagementObject item in result) using(item) {
+    var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+    foreach(PropertyData p in item.Properties) row[p.Name]=p.Value?.ToString();
+    rows.Add(row);
+   }
+  } catch(ManagementException) {} catch(UnauthorizedAccessException) {}
+  return rows;
+ }
  private static List<Dictionary<string,object?>> QueryWmi(string q) {
   var rows=new List<Dictionary<string,object?>>();
   try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q));using var result=search.Get();
