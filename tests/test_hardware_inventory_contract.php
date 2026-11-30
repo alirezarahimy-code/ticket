@@ -54,6 +54,34 @@ $check('profile catalog classifies 51 automatic and 25 manual fields', count($au
 $check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
 $check('sample profile mapping resolves machine identity and CPU', ($sampleMapped['hostname'] ?? '') === 'WS-001' && ($sampleMapped['machine_serial'] ?? '') === 'BIOS-123' && ($sampleMapped['cpu_model'] ?? '') === 'CPU Test');
 
+$mappingFixture = hwi_profile_auto_values([
+    'computer' => ['hostname' => 'WS-QUALITY', 'manufacturer' => 'Dell', 'model' => 'OptiPlex', 'case_manufacturer' => 'Dell', 'case_model' => '7090', 'current_user' => 'ORG\\\\alice'],
+    'operating_system' => ['InstallDate' => '20230102120000.000000+000'],
+    'physical_disks' => [
+        ['Index' => 2, 'Model' => 'Second'],
+        ['Index' => 0, 'Model' => 'First'],
+    ],
+    'memory_modules' => [
+        ['DeviceLocator' => 'DIMM B', 'PartNumber' => 'B', 'Capacity' => 2147483648],
+        ['DeviceLocator' => 'DIMM A', 'PartNumber' => 'A', 'Capacity' => 4294967296],
+    ],
+    'network_adapters' => [
+        ['IPAddress' => ['169.254.1.5'], 'MACAddress' => '00-00-00-00-00-01', 'Description' => 'APIPA'],
+        ['IPAddress' => ['10.20.0.10'], 'DefaultIPGateway' => ['10.20.0.1'], 'MACAddress' => '00-11-22-33-44-55', 'Description' => 'Primary Ethernet'],
+    ],
+]);
+$check('profile mapping preserves legacy computer identity semantics', ($mappingFixture['machine_model'] ?? '') === 'Dell OptiPlex' && ($mappingFixture['case_model'] ?? '') === 'Dell 7090' && ($mappingFixture['user_login'] ?? '') === 'alice');
+$check('profile mapping orders disks by device index and RAM by slot', ($mappingFixture['disk1_model'] ?? '') === 'First' && str_contains((string) ($mappingFixture['ram1'] ?? ''), 'A'));
+$check('profile mapping chooses a usable gateway-backed IP instead of APIPA', ($mappingFixture['ip_address'] ?? '') === '10.20.0.10' && ($mappingFixture['mac_address'] ?? '') === '00-11-22-33-44-55' && ($mappingFixture['netcard'] ?? '') === 'Primary Ethernet');
+$check('profile mapping normalizes WMI install date', ($mappingFixture['os_install_date'] ?? '') === '2023-01-02');
+
+$domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
+$domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
+$domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
+$check('AD discovery never pings the entire domain', str_contains($domainDiscovery, "ldap_domain_computers($limit)") && !str_contains($domainDiscovery, 'domain_scan_ping_hosts'));
+$check('AD reachability probes only the verified selected hostnames', str_contains($domainProbe, 'domain_scan_ping_hosts(array_values($verified))'));
+$check('module UI exposes explicit selected-only probe action', str_contains($page, 'probe_domain_selected') && str_contains($page, 'name="domain_hosts[]"'));
+
 
 foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_inventory_events','hardware_inventory_nonces'] as $table) {
     $check("migration creates {$table}", str_contains($migration, "CREATE TABLE IF NOT EXISTS {$table}"));
