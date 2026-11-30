@@ -4,6 +4,7 @@ $ErrorActionPreference="Stop"
 if(-not $Endpoint.StartsWith("https://",[StringComparison]::OrdinalIgnoreCase)){throw "HTTPS endpoint is required."}
 if($AgentId -notmatch '^[0-9a-fA-F-]{36}$'){throw "AgentId must be a UUID."}
 $ErrorActionPreference="Stop"
+$Token=$null
 New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
 if(-not(Test-Path (Join-Path $PublishPath "HardwareInventory.Agent.exe"))){throw "Publish output not found at $PublishPath"}
 Copy-Item -Path (Join-Path $PublishPath "*") -Destination $InstallPath -Recurse -Force
@@ -14,7 +15,7 @@ if([string]::IsNullOrWhiteSpace($Token)){
  try{$Token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)}
 }
 $data=Join-Path $env:ProgramData "TicketHardwareInventory";New-Item -ItemType Directory -Force -Path $data|Out-Null
-icacls $data /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" | Out-Null
+icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
 $entropy=[Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:"+$AgentId);$clear=[Text.Encoding]::UTF8.GetBytes($Token)
 $protected=[Security.Cryptography.ProtectedData]::Protect($clear,$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
 [IO.File]::WriteAllBytes((Join-Path $data "agent.token.dpapi"),$protected);[Array]::Clear($clear,0,$clear.Length)
