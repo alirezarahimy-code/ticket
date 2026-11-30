@@ -102,10 +102,14 @@ jobs:
         with:
           sparse-checkout: |
             modules/hardware-inventory/agent
+            tests/hardware-inventory-agent-smoke
           sparse-checkout-cone-mode: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Smoke-test DPAPI credentials and offline SQLite outbox
+        shell: pwsh
+        run: dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
