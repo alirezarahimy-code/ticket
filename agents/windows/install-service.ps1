@@ -35,7 +35,8 @@ New-Item -ItemType Directory -Path $dataDirectory -Force | Out-Null
 $directoryAcl = New-Object System.Security.AccessControl.DirectorySecurity
 $directoryAcl.SetAccessRuleProtection($true, $false)
 $directoryAcl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\Administrators'))
-foreach ($identity in @('NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', $account) | Select-Object -Unique) {
+$identities = @('NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', $account) | Select-Object -Unique
+foreach ($identity in $identities) {
     $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
         $identity,
         [System.Security.AccessControl.FileSystemRights]::FullControl,
