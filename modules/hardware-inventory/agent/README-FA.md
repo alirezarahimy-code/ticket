@@ -7,7 +7,7 @@
 
 نصب پس از ساخت و ایجاد Agent در صفحه «Inventory مستقل» سامانه (توکن در پنجره نصب به‌صورت مخفی پرسیده می‌شود):
 ~~~powershell
-.\install.ps1 -AgentId "UUID" -Token "TOKEN" -Endpoint "https://ticket.example/api/hardware-inventory.php"
+.\install.ps1 -AgentId "UUID" -Endpoint "https://ticket.example/api/hardware-inventory.php"
 ~~~
 
 Agent به‌صورت Windows Service اجرا می‌شود. توکن با DPAPI LocalMachine محافظت و برداشت‌های ارسال‌نشده در SQLite با WAL و synchronous=FULL نگهداری می‌شوند. WMI/CIM و رجیستری Uninstall منبع داده‌اند؛ Win32_Product استفاده نمی‌شود. برداشت شامل ComputerSystem، BIOS، OS، CPU، BaseBoard، RAM، دیسک، شبکه، GPU، مانیتور، چاپگر و نرم‌افزارهای ثبت‌شده است. در سیستم عضو Domain، Agent با اعتبارنامهٔ حساب سرویس از LDAP اطلاعات Computer Object، OU، گروه‌های کامپیوتر و آخرین تغییر را می‌خواند و در صورت وجود، GPOهای اعمال‌شده را از RSOP/WMI ثبت می‌کند. در قطع ارتباط با Domain، خطا باعث از دست‌رفتن برداشت سخت‌افزاری نمی‌شود و وضعیت AD به‌صورت unavailable ثبت خواهد شد.
