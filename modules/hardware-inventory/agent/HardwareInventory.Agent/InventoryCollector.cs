@@ -28,7 +28,13 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0");
   var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
   var directoryInfo=directory.Collect(computer);
-  var host=Get(computer,"DNSHostName")??Get(computer,"Name");
+  var host=(Get(computer,"DNSHostName")??Get(computer,"Name"))?.ToString()?.Trim().TrimEnd('.')??"";
+  var domainName=Get(computer,"Domain")?.ToString()?.Trim().Trim('.')??"";
+  var partOfDomain=bool.TryParse(Get(computer,"PartOfDomain")?.ToString(),out var joinedToDomain)&&joinedToDomain;
+  // AD computer objects are keyed by dNSHostName (FQDN). Keep the Agent's
+  // identity in that same canonical form so future selected deployments rotate
+  // the existing Agent token instead of creating a duplicate short-name row.
+  if(partOfDomain&&host.Length>0&&!host.Contains('.')&&domainName.Length>0) host=host+"."+domainName;
   var payload=new {
    schema_version=1,captured_at=captured,
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),case_manufacturer=Get(enclosure,"Manufacturer"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
