@@ -3,6 +3,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $installer = Join-Path $repoRoot "modules/hardware-inventory/agent/install.ps1"
 $publishedAgent = Join-Path $repoRoot "artifacts/hardware-inventory/win-x64/HardwareInventory.Agent.exe"
 $mockProject = Join-Path $PSScriptRoot "MockHttpsServer/MockHttpsServer.csproj"
+$smokeProject = Join-Path $PSScriptRoot "Hwi.Agent.Smoke.csproj"
 $mockDll = Join-Path $PSScriptRoot "MockHttpsServer/bin/Release/net10.0/MockHttpsServer.dll"
 if (-not (Test-Path $publishedAgent)) { throw "Published Windows Agent executable is required for rollback integration test." }
 if (-not (Test-Path $mockDll)) { throw "Built Mock HTTPS server assembly is missing at $mockDll." }
@@ -56,6 +57,43 @@ function Start-HwiTestService([string]$Name) {
         $eventText = if ($events.Count) { $events -join "`n" } else { "No matching application crash events." }
         throw "Windows Agent service failed to reach Running state. Start error: $($_.Exception.Message). sc query: $serviceQuery. sc qc: $serviceConfig. Application diagnostics: $eventText"
     }
+}
+
+function Get-AcceptedMarkerCount([string]$Path,[string]$Marker) {
+    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    return @((Get-Content -LiteralPath $Path | Where-Object { $_ -match (" accepted " + [regex]::Escape($Marker) + "$") })).Count
+}
+function Wait-ForAcceptedMarker([string]$Path,[string]$Marker,[int]$PreviousCount,[int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $count = Get-AcceptedMarkerCount $Path $Marker
+        if ($count -gt $PreviousCount) { return $count }
+        Start-Sleep -Seconds 2
+    } while ((Get-Date) -lt $deadline)
+    $tail = if (Test-Path $Path) { (Get-Content $Path -Tail 10) -join '; ' } else { 'no requests logged' }
+    throw "Agent did not ACK the preserved offline rollback probe. Last server log: $tail"
+}
+function Seed-HwiRollbackQueue {
+    & dotnet run --project $smokeProject -c Release --no-build -- --seed-outbox $dataPath $agentId
+    if ($LASTEXITCODE -ne 0) { throw "Could not seed the DPAPI-protected SQLite rollback probe (dotnet exit $LASTEXITCODE)." }
+}
+function Assert-HwiRestrictedAcl([string]$Path) {
+    $acl = Get-Acl -LiteralPath $Path
+    if (-not $acl.AreAccessRulesProtected) { throw "ACL inheritance is still enabled for $Path." }
+    $allowed = @("S-1-5-18","S-1-5-32-544")
+    $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+    $seen = @{}
+    foreach ($rule in $rules) {
+        $sid = $rule.IdentityReference.Value
+        if ($sid -notin $allowed -or $rule.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) {
+            throw "Unexpected ACL principal or deny rule on $Path ($sid)."
+        }
+        if (($rule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::FullControl) -ne [Security.AccessControl.FileSystemRights]::FullControl) {
+            throw "SYSTEM/Administrators do not have FullControl on $Path."
+        }
+        $seen[$sid] = $true
+    }
+    foreach ($sid in $allowed) { if (-not $seen.ContainsKey($sid)) { throw "Required ACL principal $sid is missing from $Path." } }
 }
 
 function Get-AcceptedRequestCount([string]$Path) {
@@ -145,11 +183,16 @@ try {
     $oldConfigHash = (Get-FileHash $oldConfigPath -Algorithm SHA256).Hash
     $oldTokenHash = (Get-FileHash $tokenPath -Algorithm SHA256).Hash
 
-    # Start the previous real Windows service and prove that its old DPAPI token is accepted over HTTPS.
+    # Seed an encrypted offline snapshot before starting the previous real Windows service.
+    Seed-HwiRollbackQueue
+    # Start the previous real Windows service and prove that it drains the DPAPI-protected queue over HTTPS.
     & sc.exe create $oldServiceName binPath= "`"$(Join-Path $installPath 'HardwareInventory.Agent.exe')`"" start= demand DisplayName= "Ticket Hardware Inventory Rollback Test" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create previous test service." }
     Start-HwiTestService $oldServiceName
-    $initialAccepted = Wait-ForAcceptedRequest $serverLog 0 180
+    $initialMarkerCount = Wait-ForAcceptedMarker $serverLog "hwi-rollback-queue-preservation" 0 60
+    Stop-Service -Name $oldServiceName -Force
+    (Get-Service -Name $oldServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped,[TimeSpan]::FromSeconds(30))
+    Seed-HwiRollbackQueue
 
     # The replacement is deliberately not a Windows service. Its startup must fail after the old service is stopped and moved.
     Set-Content -LiteralPath (Join-Path $publishPath "HardwareInventory.Agent.exe") -Value "not-a-windows-service"
@@ -169,8 +212,10 @@ try {
     if ((Get-FileHash $tokenPath -Algorithm SHA256).Hash -ne $oldTokenHash) { throw "Previous DPAPI token file was not restored." }
     $restored = Get-Service -Name $oldServiceName -ErrorAction Stop
     $restored.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
-    $afterRollbackAccepted = Wait-ForAcceptedRequest $serverLog $initialAccepted 180
-    if ($afterRollbackAccepted -le $initialAccepted) { throw "The restored Agent did not complete an authenticated HTTPS ACK after rollback." }
+    $afterRollbackMarkerCount = Wait-ForAcceptedMarker $serverLog "hwi-rollback-queue-preservation" $initialMarkerCount 60
+    if ($afterRollbackMarkerCount -le $initialMarkerCount) { throw "The restored Agent did not ACK the SQLite queue item that was present during rollback." }
+    Assert-HwiRestrictedAcl $dataPath
+    Assert-HwiRestrictedAcl $tokenPath
     if (Get-ChildItem -LiteralPath (Split-Path -Parent $installPath) -Directory -Filter "Ticket Hardware Inventory.backup.*") { throw "Unexpected leftover installation backup after successful rollback." }
     Write-Host "Installer rollback integration passed: old files, appsettings, DPAPI token, running Windows service and authenticated HTTPS ACK were restored."
 }
