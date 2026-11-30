@@ -55,7 +55,7 @@ $check('every automatic source field has a collector mapping', array_diff($autom
 $check('sample profile mapping resolves machine identity and CPU', ($sampleMapped['hostname'] ?? '') === 'WS-001' && ($sampleMapped['machine_serial'] ?? '') === 'BIOS-123' && ($sampleMapped['cpu_model'] ?? '') === 'CPU Test');
 
 $mappingFixture = hwi_profile_auto_values([
-    'computer' => ['hostname' => 'WS-QUALITY', 'manufacturer' => 'Dell', 'model' => 'OptiPlex', 'case_manufacturer' => 'Dell', 'case_model' => '7090', 'current_user' => 'ORG\\\\alice'],
+    'computer' => ['hostname' => 'WS-QUALITY', 'manufacturer' => 'Dell', 'model' => 'OptiPlex', 'case_manufacturer' => 'Dell', 'case_model' => '7090', 'current_user' => 'ORG\\alice'],
     'operating_system' => ['InstallDate' => '20230102120000.000000+000'],
     'physical_disks' => [
         ['Index' => 2, 'Model' => 'Second'],
@@ -78,7 +78,7 @@ $check('profile mapping normalizes WMI install date', ($mappingFixture['os_insta
 $domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
 $domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
 $domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
-$check('AD discovery never pings the entire domain', str_contains($domainDiscovery, "ldap_domain_computers($limit)") && !str_contains($domainDiscovery, 'domain_scan_ping_hosts'));
+$check('AD discovery never pings the entire domain', str_contains($domainDiscovery, 'ldap_domain_computers($limit)') && !str_contains($domainDiscovery, 'domain_scan_ping_hosts'));
 $check('AD reachability probes only the verified selected hostnames', str_contains($domainProbe, 'domain_scan_ping_hosts(array_values($verified))'));
 $check('module UI exposes explicit selected-only probe action', str_contains($page, 'probe_domain_selected') && str_contains($page, 'name="domain_hosts[]"'));
 
