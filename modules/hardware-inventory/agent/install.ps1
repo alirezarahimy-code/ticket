@@ -138,7 +138,8 @@ catch {
                 if ($LASTEXITCODE -ne 0) { throw "Could not restore the previous Windows service." }
                 & sc.exe description $ServiceName "Collects hardware inventory and syncs via offline queue." | Out-Null
             }
-            if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { Start-Service -Name $ServiceName }
+            $restoredService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if ($restoredService -and $restoredService.Status -ne "Running") { Start-Service -Name $ServiceName }
         }
     }
     catch {
