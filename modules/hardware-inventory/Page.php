@@ -329,7 +329,7 @@ function hardware_inventory_render_page(array $user): never
         foreach ($deploymentResults as $resultRow) {
             if (!is_array($resultRow)) continue;
             $status = (string)($resultRow['status'] ?? '');
-            $label = $status === 'deployed' ? 'Agent نصب شد؛ برداشت اولیه شروع شده' : ($status === 'offline' ? 'آفلاین؛ رد شد' : 'ناموفق');
+            $label = $status === 'deployed' ? 'Agent نصب شد؛ ارسال شناسنامه در حال آغاز است' : ($status === 'offline' ? 'آفلاین؛ رد شد' : 'ناموفق');
             echo '<tr><td>' . e((string)($resultRow['hostname'] ?? '')) . '</td><td>' . e($label) . '</td><td>' . e((string)($resultRow['message'] ?? '')) . '</td></tr>';
         }
         echo '</tbody></table></div></section>';
