@@ -51,12 +51,21 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
     $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
-    # Use a real test CA + server-auth leaf certificate. Trusting a self-signed
-    # leaf directly can still produce platform-specific TLS chain failures.
-    $rootSigningCertificate = New-SelfSignedCertificate -Subject "CN=Ticket HWI Test Root" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage CertSign,CRLSign,DigitalSignature -TextExtension @("2.5.29.19={critical}{text}ca=TRUE") -NotAfter (Get-Date).AddDays(3)
-    $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $rootSigningCertificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
-    $certificate = New-SelfSignedCertificate -DnsName "localhost" -Signer $rootSigningCertificate -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
+    # Create a localhost server-auth certificate and explicitly trust that
+    # exact certificate in LocalMachine\\Root for this isolated test process.
+    # This avoids ambiguous CA basic-constraints/chain-building behavior on
+    # hosted Windows images while preserving normal TLS validation.
+    $certificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
+    $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $certificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
     Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
+    if (-not $certificate.HasPrivateKey) { throw "Mock HTTPS certificate does not have its private key." }
+    $chainCheck = [Security.Cryptography.X509Certificates.X509Chain]::new()
+    try {
+        if (-not $chainCheck.Build($certificate)) {
+            $chainErrors = ($chainCheck.ChainStatus | ForEach-Object { "$($_.Status): $($_.StatusInformation.Trim())" }) -join "; "
+            throw "Mock HTTPS certificate chain is not trusted: $chainErrors"
+        }
+    } finally { $chainCheck.Dispose() }
 
     $env:HWI_MOCK_CERT = $pfxPath
     $env:HWI_MOCK_CERT_PASSWORD = "Hwi-Rollback-Test-Only!"
@@ -79,7 +88,7 @@ try {
             $healthResponse = Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5
             if ($healthResponse.ok -eq $true) { $healthy = $true; break }
             $healthError = "HTTPS health endpoint returned an unexpected response: $($healthResponse | ConvertTo-Json -Compress)"
-        } catch { $healthError = $_.Exception.Message }
+        } catch { $healthError = $_.Exception.ToString() }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
