@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Profile.php';
+
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
 function hardware_inventory_render_page(array $user): never
 {
@@ -41,6 +43,28 @@ function hardware_inventory_render_page(array $user): never
                 $assetTag = function_exists('mb_substr') ? mb_substr($assetTag, 0, 100) : substr($assetTag, 0, 100);
                 db()->prepare('UPDATE hardware_inventory_agents SET asset_tag=NULLIF(?, \'\') WHERE id=?')->execute([$assetTag, $selectedId]);
                 flash('success', 'Asset Tag دستگاه به‌روزرسانی شد.');
+            } elseif ($action === 'save_profile') {
+                $manual = [];
+                foreach (hwi_profile_sections() as $section) {
+                    foreach ($section['fields'] as $field) {
+                        if (!empty($field['auto'])) continue;
+                        $key = (string) $field['key'];
+                        $value = trim((string) ($_POST['profile'][$key] ?? ''));
+                        $limit = ($field['type'] ?? '') === 'textarea' ? 12000 : 1000;
+                        $value = function_exists('mb_substr') ? mb_substr($value, 0, $limit) : substr($value, 0, $limit);
+                        if (($field['type'] ?? '') === 'date' && $value !== '' && !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $value)) {
+                            $value = '';
+                        }
+                        if (($field['type'] ?? '') === 'bool' && !in_array($value, ['', '0', '1'], true)) $value = '';
+                        $manual[$key] = $value;
+                    }
+                }
+                $json = json_encode($manual, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if (is_string($json)) {
+                    db()->prepare('INSERT INTO hardware_inventory_profiles (agent_id,profile_json,updated_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE profile_json=VALUES(profile_json),updated_by=VALUES(updated_by)')
+                        ->execute([$selectedId, $json, (int) ($viewer['id'] ?? 0) ?: null]);
+                    flash('success', 'فیلدهای دستی شناسنامه ذخیره شد.');
+                }
             } elseif ($action === 'remove_tag') {
                 db()->prepare('DELETE FROM hardware_inventory_tags WHERE id=? AND agent_id=?')
                     ->execute([max(0, (int) ($_POST['tag_id'] ?? 0)), $selectedId]);
@@ -56,6 +80,8 @@ function hardware_inventory_render_page(array $user): never
     $tags = [];
     $selected = null;
     $snapshot = null;
+    $profileManual = [];
+    $autoValues = [];
     $schemaReady = true;
     $search = trim((string) ($_GET['q'] ?? ''));
     try {
@@ -84,6 +110,10 @@ function hardware_inventory_render_page(array $user): never
                 $s = db()->prepare('SELECT * FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1');
                 $s->execute([$selectedId]);
                 $snapshot = $s->fetch(PDO::FETCH_ASSOC) ?: null;
+                $p = db()->prepare('SELECT profile_json FROM hardware_inventory_profiles WHERE agent_id=? LIMIT 1');
+                $p->execute([$selectedId]);
+                $profileDecoded = json_decode((string) ($p->fetchColumn() ?: '{}'), true);
+                $profileManual = is_array($profileDecoded) ? $profileDecoded : [];
                 $n = db()->prepare('SELECT n.*, u.full_name AS author FROM hardware_inventory_notes n LEFT JOIN users u ON u.id=n.created_by WHERE n.agent_id=? ORDER BY n.created_at DESC LIMIT 100');
                 $n->execute([$selectedId]);
                 $notes = $n->fetchAll(PDO::FETCH_ASSOC);
@@ -94,6 +124,14 @@ function hardware_inventory_render_page(array $user): never
         }
     } catch (PDOException $e) {
         $schemaReady = false;
+    }
+
+    if ($selected && (string) ($_GET['export'] ?? '') === 'excel' && function_exists('excel_download')) {
+        $exportFields = [];
+        foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
+            $exportFields[] = [(string) $field['label'], hwi_profile_text(!empty($field['auto']) ? ($autoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? ''))];
+        }
+        excel_download('hardware-profile-' . $selectedId . '.xlsx', 'شناسنامه سخت‌افزاری', array_column($exportFields, 0), [array_column($exportFields, 1)]);
     }
 
     render_header('Inventory مستقل', $viewer);
@@ -116,6 +154,7 @@ function hardware_inventory_render_page(array $user): never
         if ($selected) {
             $data = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
             $data = is_array($data) ? $data : [];
+            $autoValues = hwi_profile_auto_values($data);
             $computer = is_array($data['computer'] ?? null) ? $data['computer'] : [];
             $os = is_array($data['operating_system'] ?? null) ? $data['operating_system'] : [];
             $directory = is_array($data['directory'] ?? null) ? $data['directory'] : [];
@@ -169,6 +208,34 @@ function hardware_inventory_render_page(array $user): never
                 echo '<p>هنوز هیچ برداشت سخت‌افزاری از این Agent دریافت نشده است.</p>';
             }
             echo '</section>';
+            echo '<section class="card" style="padding:20px;margin-top:18px" id="hardware-profile"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>شناسنامه کامل دستگاه</h2><p class="muted">ساختار فیلدها مطابق شناسنامه فعلی سامانه؛ مقادیر خودکار از آخرین برداشت و مقادیر دستی از فرم مستقل ذخیره می‌شوند.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" onclick="window.print()">چاپ / ذخیره PDF</button><a class="btn btn-secondary" href="index.php?page=hardware-inventory&id=' . $selectedId . '&export=excel">خروجی Excel</a></div></div>';
+            echo '<form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="save_profile">';
+            foreach (hwi_profile_sections() as $section) {
+                echo '<h3 style="margin:22px 0 12px">' . e((string) $section['title']) . '</h3><div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">';
+                foreach ($section['fields'] as $field) {
+                    $key = (string) $field['key'];
+                    $label = (string) $field['label'];
+                    $value = !empty($field['auto']) ? hwi_profile_text($autoValues[$key] ?? '') : (string) ($profileManual[$key] ?? '');
+                    echo '<div class="form-group" style="min-width:0"><label for="hwi-profile-' . e($key) . '">' . e($label) . (!empty($field['auto']) ? ' <small class="muted">(خودکار)</small>' : ' <small class="muted">(دستی)</small>') . '</label>';
+                    if (!empty($field['auto'])) {
+                        echo '<div id="hwi-profile-' . e($key) . '" class="form-control" style="min-height:38px;background:var(--surface-2,#f5f5f5);padding:9px 11px;border-radius:8px;overflow-wrap:anywhere">' . e($value !== '' ? $value : 'در برداشت موجود نیست') . '</div>';
+                    } elseif (($field['type'] ?? '') === 'textarea') {
+                        echo '<textarea id="hwi-profile-' . e($key) . '" name="profile[' . e($key) . ']" rows="3" maxlength="12000">' . e($value) . '</textarea>';
+                    } elseif (($field['type'] ?? '') === 'select') {
+                        echo '<select id="hwi-profile-' . e($key) . '" name="profile[' . e($key) . ']">';
+                        foreach (($field['options'] ?? []) as $option) echo '<option value="' . e((string) $option) . '"' . ((string) $option === $value ? ' selected' : '') . '>' . e((string) ($option !== '' ? $option : '— انتخاب نشده —')) . '</option>';
+                        echo '</select>';
+                    } elseif (($field['type'] ?? '') === 'bool') {
+                        echo '<select id="hwi-profile-' . e($key) . '" name="profile[' . e($key) . ']"><option value=""' . ($value === '' ? ' selected' : '') . '>نامشخص</option><option value="1"' . ($value === '1' ? ' selected' : '') . '>بله</option><option value="0"' . ($value === '0' ? ' selected' : '') . '>خیر</option></select>';
+                    } else {
+                        $type = ($field['type'] ?? '') === 'date' ? 'date' : 'text';
+                        echo '<input id="hwi-profile-' . e($key) . '" type="' . $type . '" name="profile[' . e($key) . ']" value="' . e($value) . '" maxlength="1000">';
+                    }
+                    echo '</div>';
+                }
+                echo '</div>';
+            }
+            echo '<div style="margin-top:18px"><button class="btn btn-primary" type="submit">ذخیره اطلاعات دستی شناسنامه</button></div></form></section>';
             echo '<section class="card" style="padding:20px;margin-top:18px"><h3>شناسه اموال</h3><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" class="form-row">' . csrf_field() . '<input type="hidden" name="hwi_action" value="set_asset_tag"><input type="text" name="asset_tag" maxlength="100" value="' . e((string) ($selected['asset_tag'] ?? '')) . '" placeholder="Asset Tag / شماره اموال"><button class="btn btn-secondary" type="submit">ذخیره شناسه</button></form><h3 style="margin-top:20px">برچسب‌ها و یادداشت‌های دستگاه</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
             foreach ($tags as $tagRow) {
                 echo '<span class="badge">' . e((string) $tagRow['tag']) . '</span><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" style="display:inline">' . csrf_field() . '<input type="hidden" name="hwi_action" value="remove_tag"><input type="hidden" name="tag_id" value="' . (int) $tagRow['id'] . '"><button class="btn btn-secondary" type="submit" aria-label="حذف برچسب">×</button></form>';
