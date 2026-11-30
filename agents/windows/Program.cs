@@ -27,7 +27,7 @@ internal static class Program
     internal static async Task<int> RunInventoryAsync()
     {
         var endpoint = Environment.GetEnvironmentVariable("TICKET_INVENTORY_URL")?.Trim();
-        var token = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
+        var token = AgentConfiguration.ReadToken();
         if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(token))
         {
             Console.Error.WriteLine("Set TICKET_INVENTORY_URL and TICKET_INVENTORY_TOKEN environment variables.");
