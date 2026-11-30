@@ -17,6 +17,8 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Any(arg => string.Equals(arg, "--protect-token", StringComparison.OrdinalIgnoreCase)))
+            return AgentConfiguration.ProtectTokenFromEnvironment();
         if (args.Any(arg => string.Equals(arg, "--service", StringComparison.OrdinalIgnoreCase)))
             return await InventoryServiceHost.RunAsync(args);
         if (args.Any(arg => string.Equals(arg, "--sync-ad", StringComparison.OrdinalIgnoreCase)))
