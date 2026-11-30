@@ -284,6 +284,7 @@ jobs:
           done
           files=(
             "VERSION"
+            "system-update.php"
             ".env.example"
             "index.php"
             "lib/render.php"
@@ -332,7 +333,7 @@ jobs:
               "047-hardware-inventory-independent-permissions.sql"
             ],
             "files": [
-              "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "api/hardware-inventory.php",
+              "VERSION", "system-update.php", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "api/hardware-inventory.php",
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md",
