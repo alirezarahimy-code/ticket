@@ -118,7 +118,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p qc-source/artifacts
-          git -C qc-source archive --format=zip --output=artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip HEAD
+          git -C qc-source archive --format=zip --output=artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip HEAD \
+            ':(glob)**/*.php' ':(glob)**/*.sql' ':(glob)**/*.cs' ':(glob)**/*.ps1' \
+            ':(glob)**/*.json' ':(glob)**/*.md' ':(glob)**/*.yml' \
+            VERSION README.md .env.example system-update.php schema.sql
           sha256sum qc-source/artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip > qc-source/artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
