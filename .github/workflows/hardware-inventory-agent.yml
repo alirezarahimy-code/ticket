@@ -273,12 +273,8 @@ jobs:
           }
           JSON
           (cd "$delivery" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
-          (cd artifacts && zip -qr ticket-hardware-inventory-1.63.15-complete.zip ticket-hardware-inventory-1.63.15-complete)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.15-complete.zip > artifacts/ticket-hardware-inventory-1.63.15-complete.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: ticket-hardware-inventory-1.63.15-complete
-          path: |
-            artifacts/ticket-hardware-inventory-1.63.15-complete.zip
-            artifacts/ticket-hardware-inventory-1.63.15-complete.zip.sha256
+          path: artifacts/ticket-hardware-inventory-1.63.15-complete/
           if-no-files-found: error
