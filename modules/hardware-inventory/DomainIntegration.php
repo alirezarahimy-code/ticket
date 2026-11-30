@@ -505,7 +505,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     }
     if ($onlineHosts === []) return ['results'=>$offline,'tokens'=>[],'online'=>0,'offline'=>count($offline)];
 
-    $registration = hwi_domain_register_selected($onlineHosts, $user);
+    $registration = hwi_domain_register_selected($onlineHosts, $user, true);
     $tokensByHost = [];
     foreach ($registration['tokens'] as $tokenRow) $tokensByHost[strtolower((string)$tokenRow['hostname'])] = $tokenRow;
     $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
@@ -548,7 +548,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
 }
 
 /** Create module-owned Agent identities for selected, freshly verified AD computers. */
-function hwi_domain_register_selected(array $selectedHosts, array $user): array
+function hwi_domain_register_selected(array $selectedHosts, array $user, bool $rotateExisting = false): array
 {
     $selected = [];
     foreach ($selectedHosts as $host) {
@@ -582,6 +582,10 @@ function hwi_domain_register_selected(array $selectedHosts, array $user): array
             $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
             if ($existing) {
                 $id = (int) $existing['id'];
+                if (!$rotateExisting) {
+                    $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>true];
+                    continue;
+                }
                 if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
                     throw new RuntimeException('Agent رایانه ' . $hostname . ' غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، استقرار خودکار متوقف شد.');
                 }
