@@ -108,9 +108,7 @@ function hwi_profile_auto_values(array $payload): array
     if ($netcard === '') $netcard = $first($networks, 'Description');
 
     $computerModel = trim((string) ($computer['manufacturer'] ?? '') . ' ' . (string) ($computer['model'] ?? ''));
-    $caseModel = trim((string) ($payload['computer']['case_model'] ?? ''));
-    $enclosure = is_array($payload['enclosure'] ?? null) ? $payload['enclosure'] : [];
-    if ($caseModel === '') $caseModel = trim((string) ($enclosure['Manufacturer'] ?? '') . ' ' . (string) ($enclosure['Model'] ?? ''));
+    $caseModel = trim((string) ($computer['case_manufacturer'] ?? '') . ' ' . (string) ($computer['case_model'] ?? ''));
 
     $monitorNames = [];
     foreach ($rows('monitors') as $monitor) {
@@ -154,10 +152,9 @@ function hwi_profile_auto_values(array $payload): array
         if (stripos($class, 'keyboard') !== false || stripos($name, 'keyboard') !== false) $keyboardNames[] = $name;
         if (stripos($class, 'mouse') !== false || stripos($name, 'mouse') !== false) $mouseNames[] = $name;
     }
+    // The legacy profile treats a usable target address as connected; an
+    // adapter's "Up" state alone can be a disconnected/virtual interface.
     $networkUp = $ip !== '';
-    foreach ($interfaces as $interface) {
-        if (strtolower((string) ($interface['status'] ?? '')) === 'up' && $networkUp) $networkUp = true;
-    }
 
     $rawInstall = trim((string) ($os['InstallDate'] ?? ''));
     $installDate = '';
