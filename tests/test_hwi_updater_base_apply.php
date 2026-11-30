@@ -87,8 +87,8 @@ if (!is_file($firstSnapshot)) throw new RuntimeException('Base updater did not c
 $snapshotZip = new ZipArchive();
 if ($snapshotZip->open($firstSnapshot) !== true) throw new RuntimeException('Cannot open the base updater file snapshot.');
 try {
-    if ($snapshotZip->getFromName('index.php') !== 'base-index-sentinel\\n'
-        || $snapshotZip->getFromName('system-update.php') !== 'base-updater-sentinel\\n') {
+    if ($snapshotZip->getFromName('index.php') !== "base-index-sentinel\n"
+        || $snapshotZip->getFromName('system-update.php') !== "base-updater-sentinel\n") {
         throw new RuntimeException('Base updater file snapshot cannot restore the original application files.');
     }
 } finally { $snapshotZip->close(); }
