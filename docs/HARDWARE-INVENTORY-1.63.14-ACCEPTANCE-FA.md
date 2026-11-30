@@ -56,7 +56,7 @@
 
 - آزمون واقعی Migrationهای 043، 044 و 045 روی MariaDB 11.4 در CI؛ اجرای مجدد Migrationها، بررسی ایجاد هفت جدول، CRUD، کلیدهای خارجی، حفظ یادداشت با حذف کاربر و حذف آبشاری داده‌های Agent بررسی می‌شوند.
 - آزمون قرارداد PHP شامل ۶۰ بررسی و کنترل Syntax.
-- آزمون Windows روی DPAPI LocalMachine برای رمز توکن و رمزگذاری/رمزگشایی payload صف SQLite؛ سناریوی enqueue، نگهداری پس از خطای ارسال و حذف پس از ACK. همچنین اجرای واقعی Collector روی Windows Runner و کنترل ساختار Snapshot، بخش‌های WMI، نرم‌افزار و وضعیت Directory.
+- آزمون Windows روی DPAPI LocalMachine برای رمز توکن و رمزگذاری/رمزگشایی payload صف SQLite؛ سناریوی enqueue، نگهداری پس از خطای ارسال و حذف پس از ACK. همچنین اجرای واقعی Collector روی Windows Runner و کنترل ساختار Snapshot، بخش‌های WMI، نرم‌افزار و وضعیت Directory؛ Queryهای WMI دارای timeout محدود ۲۰ ثانیه‌ای هستند تا برداشت اطلاعات در برابر providerهای معیوب بی‌نهایت متوقف نشود.
 - بررسی Syntax نصب‌کننده و حذف‌کننده PowerShell در Windows Runner.
 - اصلاح نام Windows Service برای یکسان‌شدن شناسه ثبت‌شده در برنامه و نامی که نصب‌کننده در SCM ایجاد می‌کند.
 - نصب‌کننده اکنون اجرای Administrator، UUID و HTTPS، ACL پوشه داده و خطاهای ایجاد/راه‌اندازی سرویس را کنترل می‌کند.
