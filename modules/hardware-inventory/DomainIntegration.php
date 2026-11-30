@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Adapts the proven legacy AD discovery/reachability services to the
- * Hardware Inventory module's own tables. No legacy assets are created.
+ * Hardware Inventory-owned Active Directory discovery and network reachability.
+ * Only shared application configuration/database adapters are consumed; no
+ * legacy domain-scan page, queue, or asset table is required.
  */
 function hwi_domain_timeout_ms(): int
 {
