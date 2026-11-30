@@ -219,6 +219,7 @@ $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT
 
 $deployScript = $read('modules/hardware-inventory/agent/deploy-via-smb.ps1');
 $check('selected extraction action probes only checked hosts before Agent deployment', str_contains($page, 'deploy_domain_selected') && str_contains($domainIntegration, 'hwi_domain_probe_selected($selectedHosts)'));
+$check('checkbox POSTs are restricted to the current session AD discovery list', str_contains($domainIntegration, 'function hwi_domain_selected_from_discovery') && substr_count($page, 'hwi_domain_selected_from_discovery(') >= 3);
 $check('remote Agent deployment uses authenticated CIM and runs installer as SYSTEM', str_contains($deployScript, 'New-CimSession -ComputerName $ComputerName -Credential $credential') && str_contains($deployScript, "New-ScheduledTaskPrincipal -UserId 'SYSTEM'") && str_contains($deployScript, 'TokenSecureString'));
 $check('remote Agent deployment does not put passwords in process command arguments', !str_contains($deployScript, 'schtasks.exe') && str_contains($deployScript, 'ITSM_SCAN_PASS'));
 $check('existing Agent token rotation retains seven-day rollback token', str_contains($domainIntegration, 'hardware_inventory_previous_tokens') && str_contains($domainIntegration, 'INTERVAL 7 DAY') && str_contains($domainIntegration, 'agent_token_rotated_from_ad'));
