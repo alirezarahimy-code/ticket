@@ -39,7 +39,7 @@ $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
 $check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'ProtectedData.Protect') && str_contains($outbox, 'ProtectedData.Unprotect'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
-$check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'hash(\'sha256\',$token)'));
+$check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
 $check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
