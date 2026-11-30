@@ -121,4 +121,39 @@ if(trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.12'
     ||trim((string)file_get_contents(APP_ROOT.'/system-update.php'))!=='updater-before-failed-update'){
     throw new RuntimeException('Base updater replaced application files or VERSION after migration failure.');
 }
-echo "Base-updater integration passed: the actual 1.63.11 updater installed the ZIP, all five migrations and the new rollback-safe updater; a later migration failure left application files and VERSION untouched.\n";
+
+/* Simulate a late copy failure with the legacy updater, then restore its pre-update file snapshot. */
+file_put_contents(APP_ROOT.'/VERSION',"1.63.12\n");
+file_put_contents(APP_ROOT.'/index.php',"index-before-copy-failure\n");
+file_put_contents(APP_ROOT.'/system-update.php',"updater-before-copy-failure\n");
+file_put_contents(APP_ROOT.'/permissions.php',"permissions-before-copy-failure\n");
+file_put_contents(APP_ROOT.'/modules/hardware-inventory/Page.php',"page-before-copy-failure\n");
+$lateTarget=APP_ROOT.'/tools/manage-hardware-inventory-agent.php';
+if(is_file($lateTarget)) unlink($lateTarget);
+if(!is_dir($lateTarget)&&!mkdir($lateTarget,0700,true)) throw new RuntimeException('Cannot prepare legacy updater copy-failure fixture.');
+$copyFailed=false;
+try { system_update_apply($upload,['id'=>1]); }
+catch(RuntimeException $e) { $copyFailed=true; }
+if(!$copyFailed) throw new RuntimeException('Legacy updater did not stop on the deliberate late file-copy failure.');
+$latestBackupPath=end($GLOBALS['hwiBaseUpdaterBackupPaths']);
+$latestSnapshot=$latestBackupPath.'/system-files-before-update.zip';
+if(!is_file($latestSnapshot)) throw new RuntimeException('Legacy updater did not retain a file snapshot for manual recovery.');
+$restoreZip=new ZipArchive();
+if($restoreZip->open($latestSnapshot)!==true) throw new RuntimeException('Cannot open legacy updater recovery snapshot.');
+try {
+    if(!$restoreZip->extractTo(APP_ROOT)) throw new RuntimeException('Cannot restore legacy updater file snapshot.');
+} finally { $restoreZip->close(); }
+foreach ([
+    'VERSION'=>'1.63.12',
+    'index.php'=>'index-before-copy-failure',
+    'system-update.php'=>'updater-before-copy-failure',
+    'permissions.php'=>'permissions-before-copy-failure',
+    'modules/hardware-inventory/Page.php'=>'page-before-copy-failure',
+] as $relative=>$expected) {
+    if(trim((string)file_get_contents(APP_ROOT.'/'.$relative))!==$expected) {
+        throw new RuntimeException('Legacy updater recovery snapshot failed to restore '.$relative);
+    }
+}
+if($GLOBALS['hwiBaseUpdaterBackups']<3) throw new RuntimeException('Legacy updater did not create a backup before the late copy failure.');
+
+echo "Base-updater integration passed: the actual 1.63.11 updater installed the ZIP, all five migrations and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
