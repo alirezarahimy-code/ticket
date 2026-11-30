@@ -1,4 +1,5 @@
 using System.Security.Authentication;
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -24,6 +25,7 @@ request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false
 request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, false));
 var subjectAlternativeNames = new SubjectAlternativeNameBuilder();
 subjectAlternativeNames.AddDnsName("localhost");
+subjectAlternativeNames.AddIpAddress(IPAddress.Loopback);
 request.CertificateExtensions.Add(subjectAlternativeNames.Build());
 var enhancedKeyUsages = new OidCollection();
 enhancedKeyUsages.Add(new Oid("1.3.6.1.5.5.7.3.1"));
@@ -34,7 +36,7 @@ if (!certificate.HasPrivateKey) throw new InvalidOperationException("The mock TL
 File.WriteAllBytes(publicCertificatePath, rootCertificate.Export(X509ContentType.Cert));
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port, listen => { listen.UseHttps(certificate, https => https.SslProtocols = SslProtocols.Tls12); listen.Protocols = HttpProtocols.Http1; }));
+builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port, listen => { listen.UseHttps(certificate, https => https.SslProtocols = SslProtocols.Tls12); listen.Protocols = HttpProtocols.Http1; }));
 var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
