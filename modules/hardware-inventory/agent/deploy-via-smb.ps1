@@ -39,6 +39,7 @@ $nonce = [Guid]::NewGuid().ToString('N')
 $taskName = "TicketHwiDeploy_$nonce"
 $remoteRelative = "ProgramData\TicketHardwareInventory\Deploy\$nonce"
 $remoteRoot = $null
+$taskSession = $null
 try {
     try {
         $drive = New-PSDrive -Name $driveName -PSProvider FileSystem -Root "\\$ComputerName\C$" -Credential $credential -ErrorAction Stop
@@ -102,7 +103,6 @@ if (-not $result.ok) { exit 1 }
 
     $taskPath = Join-Path $remoteRootPath 'bootstrap.ps1'
     $taskCommand = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $taskPath + '"'
-    $taskPath = "C:\$remoteRelative\bootstrap.ps1"
     $taskSession = New-CimSession -ComputerName $ComputerName -Credential $credential -ErrorAction Stop
     try {
         $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $taskPath + '"')
