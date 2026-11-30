@@ -46,16 +46,27 @@ internal static class AgentConfiguration
 
     public static string? ReadToken()
     {
+        var preferProtected = string.Equals(
+            Environment.GetEnvironmentVariable("TICKET_INVENTORY_PREFER_PROTECTED_TOKEN"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+        if (preferProtected)
+            return ReadProtectedToken();
+
         var environmentToken = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
         if (!string.IsNullOrWhiteSpace(environmentToken)) return environmentToken;
+        return ReadProtectedToken();
+    }
+
+    private static string? ReadProtectedToken()
+    {
         if (!File.Exists(ProtectedTokenPath)) return null;
         try
         {
             var encrypted = File.ReadAllBytes(ProtectedTokenPath);
             var clear = ProtectedData.Unprotect(encrypted, optionalEntropy: null, DataProtectionScope.LocalMachine);
-            var token = Encoding.UTF8.GetString(clear).Trim();
-            CryptographicOperations.ZeroMemory(clear);
-            return token;
+            try { return Encoding.UTF8.GetString(clear).Trim(); }
+            finally { CryptographicOperations.ZeroMemory(clear); }
         }
         catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
         {
