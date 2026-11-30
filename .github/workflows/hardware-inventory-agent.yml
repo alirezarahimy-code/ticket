@@ -1,0 +1,52 @@
+name: Hardware Inventory Agent
+on:
+  push:
+    paths:
+      - 'modules/hardware-inventory/**'
+      - 'api/hardware-inventory.php'
+      - 'migrations/043-hardware-inventory-core.sql'
+      - 'schema.sql'
+      - 'tools/create-hardware-inventory-agent.php'
+      - 'tests/test_hardware_inventory_contract.php'
+      - '.github/workflows/hardware-inventory-agent.yml'
+  pull_request:
+    paths:
+      - 'modules/hardware-inventory/**'
+      - 'api/hardware-inventory.php'
+      - 'migrations/043-hardware-inventory-core.sql'
+      - 'schema.sql'
+      - 'tools/create-hardware-inventory-agent.php'
+      - 'tests/test_hardware_inventory_contract.php'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: PHP syntax
+        run: |
+          php -l api/hardware-inventory.php
+          php -l tools/create-hardware-inventory-agent.php
+          php -l modules/hardware-inventory/Page.php
+          php tests/test_hardware_inventory_contract.php
+  windows-agent:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained Windows x64 agent
+        shell: pwsh
+        run: |
+          dotnet publish modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/hardware-inventory/win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hardware-inventory-agent-win-x64
+          path: artifacts/hardware-inventory/win-x64/
+          if-no-files-found: error
