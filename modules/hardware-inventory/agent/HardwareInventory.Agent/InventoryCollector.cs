@@ -97,13 +97,13 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var views=new[]{Microsoft.Win32.RegistryView.Registry64,Microsoft.Win32.RegistryView.Registry32};
   foreach(var view in views) {
    ReadUninstallBranch(Microsoft.Win32.RegistryHive.LocalMachine,view,
-    @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall","machine",null,rows,seen);
+    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall","machine",null,rows,seen);
    try {
     using var users=Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.Users,view);
     foreach(var sid in users.GetSubKeyNames()) {
-     if(!System.Text.RegularExpressions.Regex.IsMatch(sid,@"^S-1-(?:5-21-(?:\\d+-){2}\\d+|12-1-(?:\\d+-){3}\\d+)$",System.Text.RegularExpressions.RegexOptions.CultureInvariant)) continue;
+     if(!System.Text.RegularExpressions.Regex.IsMatch(sid,@"^S-1-(?:5-21-(?:\d+-){3}\d+|12-1-(?:\d+-){3}\d+)$",System.Text.RegularExpressions.RegexOptions.CultureInvariant)) continue;
      ReadUninstallBranch(Microsoft.Win32.RegistryHive.Users,view,
-      sid+@"\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall","user",sid,rows,seen);
+      sid+@"\Software\Microsoft\Windows\CurrentVersion\Uninstall","user",sid,rows,seen);
     }
    } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
   }
