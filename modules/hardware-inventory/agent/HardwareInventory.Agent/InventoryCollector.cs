@@ -16,8 +16,8 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct");
   var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor");
   var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard");
-  var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType FROM Win32_PhysicalMemory");
-  var disks=Query("SELECT Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive");
+  var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType,DeviceLocator,BankLabel FROM Win32_PhysicalMemory");
+  var disks=Query("SELECT Index,Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive");
   var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True");
   var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController");
   var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
