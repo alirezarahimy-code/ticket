@@ -591,6 +591,10 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
             $find = $pdo->prepare('SELECT id,agent_uuid,token_hash,is_enabled FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
             $find->execute([$hostname]);
             $existing = $find->fetch(PDO::FETCH_ASSOC);
+            if (empty($pc['enabled'])) {
+                $errors[] = ['id'=>(int)($existing['id'] ?? 0),'hostname'=>$hostname,'message'=>'حساب رایانه در Active Directory غیرفعال است؛ نصب Agent انجام نشد.'];
+                continue;
+            }
             $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
             $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
             if ($existing) {
