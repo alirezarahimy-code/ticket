@@ -91,7 +91,7 @@ function hardware_inventory_render_page(array $user): never
     render_header('Inventory مستقل', $viewer);
     echo '<section class="page-heading"><div><span class="eyebrow">HARDWARE INVENTORY</span><h1>شناسنامه سخت‌افزاری مستقل</h1><p>مدیریت Agentهای ویندوز، مشخصات سخت‌افزار و نرم‌افزار و تاریخچه برداشت آفلاین.</p></div></section>';
     if (!$schemaReady) {
-        echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>پس از پشتیبان‌گیری، migration شماره 043 را روی پایگاه‌داده اجرا کنید. این ماژول جداول مستقل دارد و جدول قدیمی assets را تغییر نمی‌دهد.</p></section>';
+        echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>پس از پشتیبان‌گیری، migrationهای 043 و 044 را روی پایگاه‌داده اجرا کنید. این ماژول جداول مستقل دارد و جدول قدیمی assets را تغییر نمی‌دهد.</p></section>';
     } else {
         $active = count(array_filter($agents, static fn(array $a): bool => (int) $a['is_enabled'] === 1));
         $snapshots = array_sum(array_map(static fn(array $a): int => (int) $a['snapshot_count'], $agents));
