@@ -24,6 +24,8 @@ try { $localNames += [Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName } catch
 if ($localNames -contains $ComputerName) { Fail 'LOCAL_HOST' 'Refusing remote deployment to the application server itself.' }
 
 $securePassword = ConvertTo-SecureString $pass -AsPlainText -Force
+$pass = $null
+Remove-Item Env:ITSM_SCAN_PASS -ErrorAction SilentlyContinue
 $credential = [Management.Automation.PSCredential]::new($user,$securePassword)
 $tcp = [Net.Sockets.TcpClient]::new()
 try {
@@ -78,6 +80,8 @@ try {
     $remoteInstallerPath = Join-Path $remoteRootPath 'install.ps1'
     $session = New-PSSession -ComputerName $ComputerName -Credential $credential -Authentication Negotiate -ErrorAction Stop
     $secureToken = ConvertTo-SecureString $token -AsPlainText -Force
+    $token = $null
+    Remove-Item Env:ITSM_HWI_TOKEN -ErrorAction SilentlyContinue
     $remoteResult = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
         param(
             [string]$InstallerPath,
@@ -106,6 +110,7 @@ try {
     exit 1
 } finally {
     if ($secureToken) { $secureToken.Dispose() }
+    if ($securePassword) { $securePassword.Dispose() }
     if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
     if ($remoteRoot -and (Test-Path -LiteralPath $remoteRoot)) {
         Remove-Item -LiteralPath $remoteRoot -Recurse -Force -ErrorAction SilentlyContinue
