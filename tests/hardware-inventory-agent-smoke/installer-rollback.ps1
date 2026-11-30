@@ -170,11 +170,11 @@ try {
     if (-not $wrongHostRejected) { throw "TLS accepted a certificate whose SAN does not match the requested IP address." }
 
     $rootThumbprint = $rootCertificate.Thumbprint
-    Remove-Item -LiteralPath ("Cert:\\LocalMachine\\Root\\" + $rootThumbprint) -Force
+    Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootThumbprint) -Force
     $untrustedCertificateRejected = $false
     try { Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5 | Out-Null }
     catch { $untrustedCertificateRejected = $true }
-    finally { $rootCertificate = Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\\LocalMachine\\Root" }
+    finally { $rootCertificate = Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\LocalMachine\Root" }
     if (-not $untrustedCertificateRejected) { throw "TLS accepted a server certificate after its trust anchor was removed." }
     $restoredHealth = Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5
     if ($restoredHealth.ok -ne $true) { throw "TLS did not recover after restoring the trusted test certificate." }
