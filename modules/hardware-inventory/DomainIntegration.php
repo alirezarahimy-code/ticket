@@ -437,8 +437,10 @@ function hwi_domain_agent_endpoint(): string
 {
     $configured = trim((string) setting('hwi_agent_endpoint', ''));
     if ($configured !== '') return $configured;
-    $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
-    if ($host === '' || !preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/', $host)) {
+    $host = trim((string) ($_SERVER['SERVER_NAME'] ?? ''));
+    $port = (int) ($_SERVER['SERVER_PORT'] ?? 443);
+    if ($port > 0 && $port !== 443 && !str_contains($host, ':')) $host .= ':' . $port;
+    if ($host === '' || in_array(strtolower($host), ['localhost','127.0.0.1'], true) || !preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/', $host)) {
         throw new RuntimeException('نشانی HTTPS سامانه مشخص نیست؛ مقدار hwi_agent_endpoint را در تنظیمات وارد کنید.');
     }
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
