@@ -140,7 +140,7 @@ try {
     (Get-Service -Name $ServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(30))
 
     if (Test-Path $backupPath) { Remove-Item -LiteralPath $backupPath -Recurse -Force -ErrorAction SilentlyContinue }
-    if (Test-Path $tokenBackup) { Remove-Item -LiteralPath $tokenBackup -Force }
+    if (Test-Path $tokenBackup) { Remove-Item -LiteralPath $tokenBackup -Force -ErrorAction SilentlyContinue }
     Write-Host "Installed and running. Existing offline queue and data directory were preserved; token is protected with machine DPAPI."
 }
 catch {
