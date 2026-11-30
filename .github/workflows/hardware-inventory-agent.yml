@@ -6,6 +6,7 @@ on:
       - 'api/hardware-inventory.php'
       - 'migrations/043-hardware-inventory-core.sql'
       - 'migrations/044-hardware-inventory-notes-and-tags.sql'
+      - 'migrations/045-hardware-inventory-profiles.sql'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
@@ -17,6 +18,7 @@ on:
       - 'api/hardware-inventory.php'
       - 'migrations/043-hardware-inventory-core.sql'
       - 'migrations/044-hardware-inventory-notes-and-tags.sql'
+      - 'migrations/045-hardware-inventory-profiles.sql'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
@@ -50,6 +52,7 @@ jobs:
           php -l tools/create-hardware-inventory-agent.php
           php -l tools/manage-hardware-inventory-agent.php
           php -l modules/hardware-inventory/Page.php
+          php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
   windows-agent:
     runs-on: windows-latest
