@@ -7,7 +7,6 @@ using System.Text;
 
 var expectedToken = Environment.GetEnvironmentVariable("HWI_MOCK_TOKEN") ?? throw new InvalidOperationException("HWI_MOCK_TOKEN is required.");
 var logPath = Environment.GetEnvironmentVariable("HWI_MOCK_LOG") ?? throw new InvalidOperationException("HWI_MOCK_LOG is required.");
-var publicCertificatePath = Environment.GetEnvironmentVariable("HWI_MOCK_CERT_PUBLIC") ?? throw new InvalidOperationException("HWI_MOCK_CERT_PUBLIC is required.");
 var port = int.Parse(Environment.GetEnvironmentVariable("HWI_MOCK_PORT") ?? "44391");
 
 var pfxPath = Environment.GetEnvironmentVariable("HWI_MOCK_CERT_PFX") ?? throw new InvalidOperationException("HWI_MOCK_CERT_PFX is required.");
