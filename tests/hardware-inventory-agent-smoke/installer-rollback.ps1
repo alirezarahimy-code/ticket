@@ -135,6 +135,7 @@ try {
     $env:HWI_MOCK_TOKEN = $oldTokenText
     $env:HWI_MOCK_LOG = $serverLog
     $env:HWI_MOCK_PORT = [string]$port
+    $env:HWI_MOCK_TLS12_ONLY = "1"
     # Launch the already-built server assembly directly. "dotnet run --no-build"
     # adds an unnecessary project/MSBuild launch layer and can exit before Kestrel
     # becomes reachable on hosted Windows runners.
@@ -160,6 +161,23 @@ try {
         $exitState = if ($serverProcess.HasExited) { "exit code $($serverProcess.ExitCode)" } else { "process still running" }
         throw "Mock HTTPS server did not become healthy ($exitState). Health error: $healthError. stderr: $serverError. stdout: $serverOutput"
     }
+
+    # The client uses normal Windows/.NET TLS defaults. The endpoint is TLS 1.2-only,
+    # so a successful handshake proves TLS 1.2 negotiation without a client-side override.
+    $wrongHostRejected = $false
+    try { Invoke-RestMethod -Method Get -Uri "https://127.0.0.1:$port/health" -TimeoutSec 5 | Out-Null }
+    catch { $wrongHostRejected = $true }
+    if (-not $wrongHostRejected) { throw "TLS accepted a certificate whose SAN does not match the requested IP address." }
+
+    $rootThumbprint = $rootCertificate.Thumbprint
+    Remove-Item -LiteralPath ("Cert:\\LocalMachine\\Root\\" + $rootThumbprint) -Force
+    $untrustedCertificateRejected = $false
+    try { Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5 | Out-Null }
+    catch { $untrustedCertificateRejected = $true }
+    finally { $rootCertificate = Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\\LocalMachine\\Root" }
+    if (-not $untrustedCertificateRejected) { throw "TLS accepted a server certificate after its trust anchor was removed." }
+    $restoredHealth = Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5
+    if ($restoredHealth.ok -ne $true) { throw "TLS did not recover after restoring the trusted test certificate." }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $agentId)
     $clear = [Text.Encoding]::UTF8.GetBytes($oldTokenText)
@@ -231,6 +249,6 @@ finally {
     if ($rootSigningCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $rootSigningCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     if ($certificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $certificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     $env:ProgramData = $oldProgramData
-    foreach ($name in @("HWI_MOCK_CERT","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    foreach ($name in @("HWI_MOCK_CERT","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT","HWI_MOCK_TLS12_ONLY")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
