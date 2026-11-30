@@ -39,7 +39,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
  private static string ComputerType(Dictionary<string,object?> enclosure) {
   if(enclosure.TryGetValue("ChassisTypes",out var raw)&&raw is Array values) {
-   var codes=values.Select(v=>int.TryParse(v?.ToString(),out var n)?n:0).ToArray();
+   var codes=values.Cast<object?>().Select(v=>int.TryParse(v?.ToString(),out var n)?n:0).ToArray();
    if(codes.Any(n=>new[]{8,9,10,11,12,14,18,21,30,31,32}.Contains(n))) return "لپ‌تاپ / قابل‌حمل";
    if(codes.Any(n=>n==3||n==4||n==5||n==6||n==7||n==15||n==16)) return "رایانه رومیزی";
   }
