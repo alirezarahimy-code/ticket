@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $installer = Join-Path $repoRoot "modules/hardware-inventory/agent/install.ps1"
 $publishedAgent = Join-Path $repoRoot "artifacts/hardware-inventory/win-x64/HardwareInventory.Agent.exe"
-$mockProject = Join-Path $PSScriptRoot "MockHttpsServer/MockHttpsServer.csproj"
+$mockDll = Join-Path $PSScriptRoot "MockHttpsServer/bin/Release/net10.0/MockHttpsServer.dll"
 if (-not (Test-Path $publishedAgent)) { throw "Published Windows Agent executable is required for rollback integration test." }
 
 $tempRoot = Join-Path $env:TEMP ("hwi-installer-rollback-" + [Guid]::NewGuid().ToString("N"))
@@ -57,7 +57,8 @@ try {
     $env:HWI_MOCK_TOKEN = $oldTokenText
     $env:HWI_MOCK_LOG = $serverLog
     $env:HWI_MOCK_PORT = [string]$port
-    $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @("run","--project",$mockProject,"-c","Release","--no-build") -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
+    if (-not (Test-Path -LiteralPath $mockDll -PathType Leaf)) { throw "Built HTTPS mock server assembly was not found at $mockDll" }
+    $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @($mockDll) -WorkingDirectory (Split-Path -Parent $mockDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
     $healthDeadline = (Get-Date).AddSeconds(30)
     $healthy = $false
     do {
@@ -68,7 +69,9 @@ try {
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
         $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
-        throw "Mock HTTPS server did not start: $serverError"
+        $serverOutput = if (Test-Path $serverStdout) { Get-Content $serverStdout -Raw } else { "no server stdout" }
+        $processState = if ($serverProcess.HasExited) { "process exited with code $($serverProcess.ExitCode)" } else { "process is still running" }
+        throw "Mock HTTPS server did not start ($processState). stderr: $serverError stdout: $serverOutput"
     }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $agentId)
