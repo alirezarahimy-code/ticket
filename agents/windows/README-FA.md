@@ -62,7 +62,7 @@ PowerShell را با دسترسی مدیر باز کنید. برای اجرای 
 .\install-service.ps1 -ServiceAccount 'CORP\gmsaInventory$'
 ```
 
-نصب‌کننده توکن را با Windows DPAPI در سطح LocalMachine رمز می‌کند و در `%ProgramData%\\Ticket\\HardwareInventory\\agent-token.dpapi` با ACL محدود به SYSTEM، Administrators و حساب سرویس نگه می‌دارد؛ پس از شروع موفق سرویس، متغیر Machine حاوی توکن خام پاک می‌شود. برای چرخش توکن، مقدار جدید را موقتاً در Machine `TICKET_INVENTORY_TOKEN` قرار دهید و اجرا کنید: `.+\\rotate-agent-token.ps1`. سرویس با فاصلهٔ پیش‌فرض ۶ ساعت اجرا می‌شود؛ مقدار `TICKET_INVENTORY_INTERVAL_MINUTES` بین ۱۵ تا ۱۴۴۰ دقیقه قابل تنظیم است. گزارش‌های عملیاتی در Windows Application Event Log با منبع Ticket Hardware Inventory ثبت می‌شوند. اگر متغیرهای AD تنظیم شده باشند، هر چرخه پس از جمع‌آوری سخت‌افزار، همگام‌سازی AD را نیز اجرا می‌کند. برای حذف سرویس:
+نصب‌کننده توکن را با Windows DPAPI در سطح LocalMachine رمز می‌کند و در `%ProgramData%\Ticket\HardwareInventory\agent-token.dpapi` با ACL محدود به SYSTEM، Administrators و حساب سرویس نگه می‌دارد؛ پس از شروع موفق سرویس، متغیر Machine حاوی توکن خام پاک می‌شود. برای چرخش توکن، مقدار جدید را موقتاً در Machine `TICKET_INVENTORY_TOKEN` قرار دهید و اجرا کنید: `.\rotate-agent-token.ps1`. سرویس با فاصلهٔ پیش‌فرض ۶ ساعت اجرا می‌شود؛ مقدار `TICKET_INVENTORY_INTERVAL_MINUTES` بین ۱۵ تا ۱۴۴۰ دقیقه قابل تنظیم است. گزارش‌های عملیاتی در Windows Application Event Log با منبع Ticket Hardware Inventory ثبت می‌شوند. اگر متغیرهای AD تنظیم شده باشند، هر چرخه پس از جمع‌آوری سخت‌افزار، همگام‌سازی AD را نیز اجرا می‌کند. برای حذف سرویس:
 
 ```powershell
 .\uninstall-service.ps1
