@@ -49,7 +49,7 @@ function Start-HwiTestService([string]$Name) {
                 Select-Object -First 8 |
                 ForEach-Object {
                     $message = [string]$_.Message
-                    $message = $message -replace '(?i)(token|password|secret|authorization)(\\s*[:=]\\s*)[^\\s;]+','$1$2[REDACTED]'
+                    $message = $message -replace '(?i)(token|password|secret|authorization)(\s*[:=]\s*)[^\s;]+','$1$2[REDACTED]'
                     "[$($_.TimeCreated.ToString('o'))] $($_.ProviderName) EventId=$($_.Id): $message"
                 })
         } catch { $events = @("Application event log query unavailable: $($_.Exception.GetType().Name)") }
