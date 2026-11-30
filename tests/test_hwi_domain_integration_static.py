@@ -42,3 +42,15 @@ def test_page_exposes_selected_only_probe_and_registration_actions():
     assert 'name="domain_hosts[]"' in source
     assert "بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده" in source
     assert "بررسی‌نشده" in source
+
+
+def test_selected_deployment_is_module_owned_and_uses_secure_remote_task():
+    source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
+    page = (ROOT / "modules/hardware-inventory/Page.php").read_text(encoding="utf-8")
+    deploy = (ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1").read_text(encoding="utf-8")
+    assert "deploy_domain_selected" in page
+    assert "hwi_domain_probe_selected($selectedHosts)" in source
+    assert "New-CimSession -ComputerName $ComputerName -Credential $credential" in deploy
+    assert "New-ScheduledTaskPrincipal -UserId 'SYSTEM'" in deploy
+    assert "ITSM_HWI_TOKEN" in deploy
+    assert "schtasks.exe" not in deploy
