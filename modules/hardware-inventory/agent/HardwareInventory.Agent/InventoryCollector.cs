@@ -62,7 +62,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  }
  private static List<Dictionary<string,object?>> QueryWmi(string q) {
   var rows=new List<Dictionary<string,object?>>();
-  try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q));using var result=search.Get();
+  try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions());using var result=search.Get();
    foreach(ManagementObject item in result) using(item) {
     var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
     foreach(PropertyData p in item.Properties){object? v=p.Value;if(v is Array a)v=a.Cast<object?>().Select(x=>x?.ToString()).ToArray();else if(v is not null&&v is not string&&v is not bool&&v is not int&&v is not long&&v is not uint&&v is not ulong)v=v.ToString();row[p.Name]=v;}
