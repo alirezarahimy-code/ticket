@@ -1,0 +1,144 @@
+using System.Management;
+using System.Net.NetworkInformation;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+namespace HardwareInventory.Agent;
+public sealed class InventoryCollector(DirectoryCollector directory) {
+ public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
+  ct.ThrowIfCancellationRequested();
+  var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem");
+  var enclosure=First("SELECT Manufacturer,Model,ChassisTypes FROM Win32_SystemEnclosure");
+  var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS");
+  var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime,WindowsDirectory FROM Win32_OperatingSystem");
+  var userProfiles=Query("SELECT SID FROM Win32_UserProfile WHERE Special=False");
+  var audio=Query("SELECT Name,Manufacturer,ProductName,Status FROM Win32_SoundDevice");
+  var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct");
+  var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor");
+  var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard");
+  var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType FROM Win32_PhysicalMemory");
+  var disks=Query("SELECT Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive");
+  var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True");
+  var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController");
+  var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
+  var displayMonitors=Query("SELECT Name,MonitorManufacturer,MonitorType,PNPDeviceID FROM Win32_DesktopMonitor");
+  var logicalDisks=Query("SELECT DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType FROM Win32_LogicalDisk WHERE DriveType=3");
+  var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer");
+  var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0");
+  var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
+  var directoryInfo=directory.Collect(computer);
+  var host=Get(computer,"DNSHostName")??Get(computer,"Name");
+  var payload=new {
+   schema_version=1,captured_at=captured,
+   computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
+   operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,display_monitors=displayMonitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfiles.Count,
+   network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
+   installed_software=ReadInstalledSoftware()
+  };
+  return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
+ }
+ private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
+ private static System.Management.EnumerationOptions QueryOptions()=>new System.Management.EnumerationOptions(){Timeout=TimeSpan.FromSeconds(20),ReturnImmediately=true,Rewindable=false};
+ private static string ComputerType(Dictionary<string,object?> enclosure) {
+  if(enclosure.TryGetValue("ChassisTypes",out var raw)&&raw is Array values) {
+   var codes=values.Cast<object?>().Select(v=>int.TryParse(v?.ToString(),out var n)?n:0).ToArray();
+   if(codes.Any(n=>new[]{8,9,10,11,12,14,18,21,30,31,32}.Contains(n))) return "لپ‌تاپ / قابل‌حمل";
+   if(codes.Any(n=>n==3||n==4||n==5||n==6||n==7||n==15||n==16)) return "رایانه رومیزی";
+  }
+  return "نامشخص";
+ }
+ private static List<Dictionary<string,object?>> QuerySecurityCenter(string q) {
+  var rows=new List<Dictionary<string,object?>>();
+  try {
+   var scope=new ManagementScope(@"\\.\root\SecurityCenter2"); scope.Connect();
+   using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions()); using var result=search.Get();
+   foreach(ManagementObject item in result) using(item) {
+    var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+    foreach(PropertyData p in item.Properties) row[p.Name]=p.Value?.ToString();
+    rows.Add(row);
+   }
+  } catch(ManagementException) {} catch(UnauthorizedAccessException) {}
+  return rows;
+ }
+ private static List<Dictionary<string,object?>> QueryWmi(string q) {
+  var rows=new List<Dictionary<string,object?>>();
+  try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions());using var result=search.Get();
+   foreach(ManagementObject item in result) using(item) {
+    var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+    foreach(PropertyData p in item.Properties){object? v=p.Value;if(v is Array a)v=a.Cast<object?>().Select(x=>x?.ToString()).ToArray();else if(v is not null&&v is not string&&v is not bool&&v is not int&&v is not long&&v is not uint&&v is not ulong)v=v.ToString();row[p.Name]=v;}
+    rows.Add(row);
+   }
+  } catch(ManagementException){} catch(UnauthorizedAccessException){}
+  return rows;
+ }
+ private static List<Dictionary<string,object?>> Query(string q) {
+  var rows=new List<Dictionary<string,object?>>();
+  try { var scope=new ManagementScope(@"\\.\root\cimv2"); scope.Connect();
+   using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions()); using var result=search.Get();
+   foreach(ManagementObject item in result) using(item) {
+    var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+    foreach(PropertyData p in item.Properties) {
+     object? v=p.Value;
+     if(v is Array a) v=a.Cast<object?>().Select(x=>x?.ToString()).ToArray();
+     else if(v is not null && v is not string && v is not bool && v is not int && v is not long && v is not uint && v is not ulong) v=v.ToString();
+     row[p.Name]=v;
+    } rows.Add(row);
+   }
+  } catch(ManagementException) {} catch(UnauthorizedAccessException) {}
+  return rows;
+ }
+ private static object? Get(Dictionary<string,object?> d,string k)=>d.TryGetValue(k,out var v)?v:null;
+ private static string ReadMachineGuid(){try{return Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","")?.ToString()??"";}catch{return "";}}
+ private static string StableId(params object?[] values){var s=string.Join("|",values.Select(v=>v?.ToString()?.Trim()).Where(v=>!string.IsNullOrWhiteSpace(v)));return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();}
+ private static object[] ReadInstalledSoftware() {
+  // The Agent runs as LocalSystem. CurrentUser would therefore inspect the service
+  // account rather than the people using the workstation. Read machine-wide and
+  // currently loaded user uninstall registries explicitly instead.
+  var rows=new List<object>();
+  var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var views=new[]{Microsoft.Win32.RegistryView.Registry64,Microsoft.Win32.RegistryView.Registry32};
+  foreach(var view in views) {
+   ReadUninstallBranch(Microsoft.Win32.RegistryHive.LocalMachine,view,
+    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall","machine",null,rows,seen);
+   try {
+    using var users=Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.Users,view);
+    foreach(var sid in users.GetSubKeyNames()) {
+     if(!System.Text.RegularExpressions.Regex.IsMatch(sid,@"^S-1-(?:5-21-(?:\d+-){3}\d+|12-1-(?:\d+-){3}\d+)$",System.Text.RegularExpressions.RegexOptions.CultureInvariant)) continue;
+     ReadUninstallBranch(Microsoft.Win32.RegistryHive.Users,view,
+      sid+@"\Software\Microsoft\Windows\CurrentVersion\Uninstall","user",sid,rows,seen);
+    }
+   } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+  }
+  return rows.ToArray();
+ }
+ private static void ReadUninstallBranch(
+  Microsoft.Win32.RegistryHive hive,
+  Microsoft.Win32.RegistryView view,
+  string subKey,
+  string scope,
+  string? userSid,
+  List<object> rows,
+  HashSet<string> seen) {
+  try {
+   using var root=Microsoft.Win32.RegistryKey.OpenBaseKey(hive,view);
+   using var uninstall=root.OpenSubKey(subKey);
+   if(uninstall is null) return;
+   foreach(var name in uninstall.GetSubKeyNames()) {
+    try {
+     using var app=uninstall.OpenSubKey(name);
+     var display=app?.GetValue("DisplayName")?.ToString()?.Trim();
+     if(string.IsNullOrWhiteSpace(display)) continue;
+     var version=app?.GetValue("DisplayVersion")?.ToString();
+     var publisher=app?.GetValue("Publisher")?.ToString();
+     var identity=string.Join("|",scope,userSid??"",display,publisher??"",version??"",name);
+     if(!seen.Add(identity)) continue;
+     rows.Add(new {
+      name=display,registry_key=name,version,publisher,
+      install_date=app?.GetValue("InstallDate")?.ToString(),
+      scope,user_sid=userSid,registry_view=view.ToString()
+     });
+    } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+   }
+  } catch(Exception ex) when(ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+ }
+}
