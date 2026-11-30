@@ -78,8 +78,8 @@ $check('profile mapping normalizes WMI install date', ($mappingFixture['os_insta
 $domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
 $domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
 $domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
-$check('AD discovery never pings the entire domain', str_contains($domainDiscovery, 'ldap_domain_computers($limit)') && !str_contains($domainDiscovery, 'domain_scan_ping_hosts'));
-$check('AD reachability probes only the verified selected hostnames', str_contains($domainProbe, 'domain_scan_ping_hosts(array_values($verified))'));
+$check('AD discovery never pings the entire domain', str_contains($domainDiscovery, 'hwi_ldap_domain_computers($limit)') && !str_contains($domainDiscovery, 'hwi_domain_ping_hosts'));
+$check('AD reachability probes only the verified selected hostnames', str_contains($domainProbe, 'hwi_domain_ping_hosts(array_values($verified), $fallbackIps)') && str_contains($domainIntegration, 'hwi_domain_last_known_ips'));
 $check('module UI exposes explicit selected-only probe action', str_contains($page, 'probe_domain_selected') && str_contains($page, 'name="domain_hosts[]"'));
 
 
