@@ -154,9 +154,9 @@ try {
     }
     Move-Item -LiteralPath $stagePath -Destination $InstallPath
     $newInstallPlaced = $true
-    [IO.File]::WriteAllBytes($tokenPath, $protected)
-    # Arm rollback before ACL hardening: an ACL failure must restore the previous credential.
+    # Arm rollback before writing: even a partial write or subsequent ACL failure must restore the prior credential.
     $tokenReplaced = $true
+    [IO.File]::WriteAllBytes($tokenPath, $protected)
     Protect-HwiCredentialFile $tokenPath
 
     $exe = Join-Path $InstallPath $exeName
