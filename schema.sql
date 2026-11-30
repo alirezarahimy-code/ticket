@@ -1632,7 +1632,7 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.4', '042-food-invoice-finalization-state.sql'),
     ('1.63.11', '043-hardware-inventory-core.sql'),
     ('1.63.12', '044-hardware-inventory-notes-and-tags.sql'),
-    ('1.63.13', '045-hardware-inventory-profiles.sql');
+    ('1.63.14', '045-hardware-inventory-profiles.sql');
 
 
 
@@ -1745,7 +1745,7 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_tags (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
--- Tables added in 1.63.13: independently persisted manual fields of the legacy 76-field profile.
+-- Tables added in 1.63.14: independently persisted manual fields of the legacy 76-field profile.
 CREATE TABLE IF NOT EXISTS hardware_inventory_profiles (
     agent_id BIGINT UNSIGNED NOT NULL,
     profile_json LONGTEXT NOT NULL,
