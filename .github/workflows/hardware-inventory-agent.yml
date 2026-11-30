@@ -58,6 +58,8 @@ on:
       - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
+      - 'tests/test_hardware_inventory_api.php'
+      - 'tests/test_hardware_inventory_page_smoke.php'
       - 'tests/test_hwi_release_package.php'
       - 'tests/test_hwi_updater_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
