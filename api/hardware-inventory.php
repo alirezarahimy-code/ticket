@@ -88,7 +88,7 @@ foreach ($objectSections as $section) {
 $arraySections = [
     'processors','motherboards','memory_modules','physical_disks','logical_disks',
     'network_adapters','graphics_adapters','monitors','display_monitors','printers',
-    'pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software',
+    'pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software','user_profiles',
 ];
 foreach ($arraySections as $section) {
     if (!isset($payload[$section]) || !is_array($payload[$section]) || !array_is_list($payload[$section])) {
