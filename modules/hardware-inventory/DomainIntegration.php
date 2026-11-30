@@ -432,6 +432,91 @@ function hwi_domain_probe_selected(array $selectedHosts): array
     return $results;
 }
 
+/** Build the HTTPS API URL used by the remotely installed Windows Agent. */
+function hwi_domain_agent_endpoint(): string
+{
+    $configured = trim((string) setting('hwi_agent_endpoint', ''));
+    if ($configured !== '') return $configured;
+    $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host === '' || !preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/', $host)) {
+        throw new RuntimeException('نشانی HTTPS سامانه مشخص نیست؛ مقدار hwi_agent_endpoint را در تنظیمات وارد کنید.');
+    }
+    $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+    if (!$https) throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است.');
+    $script = str_replace('\\\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    $base = rtrim(str_replace('\\\\', '/', dirname($script)), '/.');
+    return 'https://' . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
+}
+
+/** Deploy and start the persistent Agent only on checked, verified, reachable hosts. */
+function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, array $user): array
+{
+    if (PHP_OS_FAMILY !== 'Windows') {
+        throw new RuntimeException('استقرار خودکار SMB روی میزبان PHP ویندوزی اجرا می‌شود؛ روی Linux باید Agent با بستهٔ نصب ویندوزی روی مقصد نصب شود.');
+    }
+    $username = trim((string) ($credentials['username'] ?? ''));
+    $password = (string) ($credentials['password'] ?? '');
+    if ($username === '' || $password === '') throw new RuntimeException('برای نصب Agent، حساب دامنه دارای دسترسی Administrator روی رایانه‌های انتخاب‌شده لازم است.');
+    $script = __DIR__ . '/agent/deploy-via-smb.ps1';
+    $publish = __DIR__ . '/agent/publish/win-x64';
+    if (!is_file($script) || !is_file($publish . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe')) {
+        throw new RuntimeException('بستهٔ Agent ویندوز x64 روی سرور سامانه نصب نشده است؛ پوشهٔ publish/win-x64 را از بستهٔ کامل در modules/hardware-inventory/agent قرار دهید.');
+    }
+    $endpoint = hwi_domain_agent_endpoint();
+    if (!preg_match('#^https://#i', $endpoint)) throw new RuntimeException('نشانی API برای Agent باید HTTPS باشد.');
+
+    $probe = hwi_domain_probe_selected($selectedHosts);
+    $onlineHosts = [];
+    $offline = [];
+    foreach ($probe as $row) {
+        if (!empty($row['online'])) $onlineHosts[] = (string) $row['hostname'];
+        else $offline[] = ['hostname'=>(string)$row['hostname'],'status'=>'offline','message'=>'در شبکه پاسخ نداد؛ نصب و استخراج اجرا نشد.'];
+    }
+    if ($onlineHosts === []) return ['results'=>$offline,'tokens'=>[],'online'=>0,'offline'=>count($offline)];
+
+    $registration = hwi_domain_register_selected($onlineHosts, $user);
+    $tokensByHost = [];
+    foreach ($registration['tokens'] as $tokenRow) $tokensByHost[strtolower((string)$tokenRow['hostname'])] = $tokenRow;
+    $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
+    $powershell = rtrim($powershellRoot, '\\\\/') . '\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe';
+    if (!is_file($powershell)) $powershell = 'powershell.exe';
+    $domain = trim((string) setting('domain_scan_domain', ''));
+    $login = $username;
+    if (strpos($login, '\\\\') === false && strpos($login, '@') === false && $domain !== '') $login = $domain . '\\\\' . $login;
+    $jobs = [];
+    foreach ($tokensByHost as $key => $tokenRow) {
+        $jobs[$key] = [
+            'cmd'=>[$powershell,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-ComputerName',(string)$tokenRow['hostname'],'-AgentId',(string)$tokenRow['uuid'],'-Endpoint',$endpoint],
+            'env'=>['ITSM_SCAN_USER'=>$login,'ITSM_SCAN_PASS'=>$password,'ITSM_HWI_TOKEN'=>(string)$tokenRow['token']],
+        ];
+    }
+    $processResults = hwi_domain_run_processes($jobs, 3, 300);
+    $results = $offline;
+    $retryTokens = [];
+    foreach ($tokensByHost as $key => $tokenRow) {
+        $process = $processResults[$key] ?? ['code'=>-1,'out'=>'','err'=>'Agent deployment process did not start.','timed_out'=>false];
+        $output = trim((string) $process['out']);
+        $output = preg_replace('/^\\xEF\\xBB\\xBF/', '', $output) ?? $output;
+        $start = strpos($output, '{');
+        $end = strrpos($output, '}');
+        $decoded = ($start !== false && $end !== false && $end >= $start)
+            ? json_decode(substr($output, $start, $end - $start + 1), true)
+            : null;
+        $ok = !$process['timed_out'] && (int)$process['code'] === 0 && is_array($decoded) && !empty($decoded['ok']);
+        if ($ok) {
+            $results[] = ['hostname'=>$tokenRow['hostname'],'status'=>'deployed','message'=>'Agent نصب و سرویس ویندوز اجرا شد.'];
+        } else {
+            $detail = trim((string)($process['err'] ?? ''));
+            if ($process['timed_out']) $detail = 'مهلت چهار دقیقه‌ای نصب Agent تمام شد.';
+            if ($detail === '') $detail = is_array($decoded) ? (string)($decoded['error'] ?? '') : 'نصب Agent موفق نبود؛ دسترسی SMB/مدیریتی و Task Scheduler مقصد را بررسی کنید.';
+            $results[] = ['hostname'=>$tokenRow['hostname'],'status'=>'failed','message'=>function_exists('mb_substr')?mb_substr($detail,0,1200):substr($detail,0,1200)];
+            $retryTokens[] = $tokenRow;
+        }
+    }
+    return ['results'=>$results,'tokens'=>$retryTokens,'online'=>count($onlineHosts),'offline'=>count($offlineHosts = $offline)];
+}
+
 /** Create module-owned Agent identities for selected, freshly verified AD computers. */
 function hwi_domain_register_selected(array $selectedHosts, array $user): array
 {
@@ -463,13 +548,26 @@ function hwi_domain_register_selected(array $selectedHosts, array $user): array
             $find = $pdo->prepare('SELECT id,agent_uuid FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
             $find->execute([$hostname]);
             $existing = $find->fetch(PDO::FETCH_ASSOC);
+            $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+            $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
             if ($existing) {
-                $created[] = ['id'=>(int)$existing['id'],'hostname'=>$hostname,'existing'=>true];
+                $id = (int) $existing['id'];
+                if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
+                    throw new RuntimeException('Agent رایانه ' . $hostname . ' غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، استقرار خودکار متوقف شد.');
+                }
+                $oldHash = (string) ($existing['token_hash'] ?? '');
+                if (preg_match('/^[a-f0-9]{64}$/i', $oldHash)) {
+                    $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY)) ON DUPLICATE KEY UPDATE expires_at=VALUES(expires_at)')
+                        ->execute([$id, $oldHash]);
+                }
+                $pdo->prepare('UPDATE hardware_inventory_agents SET token_hash=?,token_label=? WHERE id=?')
+                    ->execute([hash('sha256',$token), function_exists('mb_substr')?mb_substr($label,0,120):substr($label,0,120), $id]);
+                hwi_record_event($pdo,$id,'agent_token_rotated_from_ad',['hostname'=>$hostname,'rollback_grace_days'=>7],(int)($user['id']??0)?:null);
+                $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>true];
+                $tokens[] = ['id'=>$id,'uuid'=>(string)$existing['agent_uuid'],'hostname'=>$hostname,'token'=>$token];
                 continue;
             }
             $uuid = sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535));
-            $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
-            $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
             $pdo->prepare('INSERT INTO hardware_inventory_agents (agent_uuid,hostname,token_hash,token_label,is_enabled) VALUES (?,?,?,?,1)')
                 ->execute([$uuid,$hostname,hash('sha256',$token),function_exists('mb_substr')?mb_substr($label,0,120):substr($label,0,120)]);
             $id = (int)$pdo->lastInsertId();
