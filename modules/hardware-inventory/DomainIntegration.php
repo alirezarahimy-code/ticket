@@ -587,12 +587,12 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
             $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
             if ($existing) {
                 $id = (int) $existing['id'];
-                if (!$rotateExisting) {
-                    $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>true];
-                    continue;
-                }
                 if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
                     $errors[] = ['hostname'=>$hostname,'message'=>'Agent این رایانه غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، نصب رد شد.'];
+                    continue;
+                }
+                if (!$rotateExisting) {
+                    $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>true];
                     continue;
                 }
                 $oldHash = (string) ($existing['token_hash'] ?? '');
