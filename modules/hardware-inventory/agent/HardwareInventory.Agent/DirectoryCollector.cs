@@ -29,9 +29,9 @@ public sealed class DirectoryCollector
                 ?? computer.GetValueOrDefault("Name")?.ToString() ?? Environment.MachineName;
             var filter = "(&(objectCategory=computer)(sAMAccountName=" + EscapeFilter(hostname.Split('.')[0] + "$") + "))";
             var response = (SearchResponse)connection.SendRequest(new SearchRequest(namingContext, filter, SearchScope.Subtree,
-                "distinguishedName", "objectGUID", "operatingSystem", "operatingSystemVersion", "whenChanged", "memberOf"));
+                "distinguishedName", "objectGUID", "operatingSystem", "operatingSystemVersion", "whenChanged", "lastLogonTimestamp", "description", "memberOf"));
             if (response.Entries.Count == 0)
-                return new { status = "connected_computer_object_not_found", domain, naming_context = namingContext, distinguished_name = (string?)null, organizational_unit = (string?)null, object_guid = (string?)null, operating_system = (string?)null, operating_system_version = (string?)null, last_changed = (string?)null, member_of = Array.Empty<string>(), applied_gpos = ReadAppliedGpos() };
+                return new { status = "connected_computer_object_not_found", domain, naming_context = namingContext, distinguished_name = (string?)null, organizational_unit = (string?)null, object_guid = (string?)null, operating_system = (string?)null, operating_system_version = (string?)null, last_changed = (string?)null, last_logon = (string?)null, description = (string?)null, last_seen = (string?)null, scanned_at = DateTimeOffset.UtcNow, online = false, member_of = Array.Empty<string>(), applied_gpos = ReadAppliedGpos() };
 
             var entry = response.Entries[0];
             var dn = Value(entry, "distinguishedName");
@@ -50,14 +50,27 @@ public sealed class DirectoryCollector
                 operating_system = Value(entry, "operatingSystem"),
                 operating_system_version = Value(entry, "operatingSystemVersion"),
                 last_changed = Value(entry, "whenChanged"),
+                last_logon = FileTimeValue(entry, "lastLogonTimestamp"),
+                description = Value(entry, "description"),
+                last_seen = DateTimeOffset.UtcNow,
+                scanned_at = DateTimeOffset.UtcNow,
+                online = true,
                 member_of = groups,
                 applied_gpos = ReadAppliedGpos()
             };
         }
         catch (Exception ex) when (ex is LdapException or DirectoryOperationException or SocketException or UnauthorizedAccessException or TimeoutException)
         {
-            return new { status = "unavailable", domain, error = ex.GetType().Name, distinguished_name = (string?)null, organizational_unit = (string?)null, object_guid = (string?)null, operating_system = (string?)null, operating_system_version = (string?)null, last_changed = (string?)null, member_of = Array.Empty<string>(), applied_gpos = Array.Empty<object>() };
+            return new { status = "unavailable", domain, error = ex.GetType().Name, distinguished_name = (string?)null, organizational_unit = (string?)null, object_guid = (string?)null, operating_system = (string?)null, operating_system_version = (string?)null, last_changed = (string?)null, last_logon = (string?)null, description = (string?)null, last_seen = (string?)null, scanned_at = DateTimeOffset.UtcNow, online = false, member_of = Array.Empty<string>(), applied_gpos = Array.Empty<object>() };
         }
+    }
+
+    private static string? FileTimeValue(SearchResultEntry entry, string name)
+    {
+        var raw = Value(entry, name);
+        if (!long.TryParse(raw, out var fileTime) || fileTime <= 0) return null;
+        try { return DateTimeOffset.FromFileTime(fileTime).ToString("O"); }
+        catch (ArgumentOutOfRangeException) { return null; }
     }
 
     private static string Value(SearchResultEntry entry, string name) =>
