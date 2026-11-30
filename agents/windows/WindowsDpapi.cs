@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 namespace Ticket.HardwareInventory.Agent;
 
@@ -24,6 +25,25 @@ internal static class WindowsDpapi
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr LocalFree(IntPtr memory);
+
+    public static bool SelfTest()
+    {
+        var clear = RandomNumberGenerator.GetBytes(32);
+        byte[]? encrypted = null;
+        byte[]? restored = null;
+        try
+        {
+            encrypted = ProtectForLocalMachine(clear);
+            restored = UnprotectForLocalMachine(encrypted);
+            return CryptographicOperations.FixedTimeEquals(clear, restored);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(clear);
+            if (encrypted is not null) CryptographicOperations.ZeroMemory(encrypted);
+            if (restored is not null) CryptographicOperations.ZeroMemory(restored);
+        }
+    }
 
     public static byte[] ProtectForLocalMachine(byte[] clear)
     {
