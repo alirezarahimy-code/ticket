@@ -81,18 +81,8 @@ $check('profile mapping orders disks by device index and RAM by slot', ($mapping
 $check('profile mapping chooses a usable gateway-backed IP instead of APIPA', ($mappingFixture['ip_address'] ?? '') === '10.20.0.10' && ($mappingFixture['mac_address'] ?? '') === '00-11-22-33-44-55' && ($mappingFixture['netcard'] ?? '') === 'Primary Ethernet');
 $check('profile mapping normalizes WMI install date', ($mappingFixture['os_install_date'] ?? '') === '2023-01-02');
 
-$profileCountFixture = hwi_profile_auto_values([
-    'user_profile_count' => 7,
-    'user_profiles' => [
-        ['SID' => 'S-1-5-21-1', 'LocalPath' => 'C:\\Users\\alice'],
-        ['SID' => 'S-1-5-21-2', 'LocalPath' => 'C:\\Users\\bob'],
-        ['SID' => 'S-1-5-21-3', 'LocalPath' => 'C:\\Users\\Public'],
-        ['SID' => 'S-1-5-21-4', 'LocalPath' => 'C:\\Users\\Default'],
-        ['SID' => 'S-1-5-21-5', 'LocalPath' => 'C:\\Windows\\System32\\config\\systemprofile'],
-        ['SID' => 'S-1-5-21-6', 'LocalPath' => 'C:\\Users\\service$'],
-    ],
-]);
-$check('profile user count excludes public/default/system/service profiles', ($profileCountFixture['user_count'] ?? '') === '2');
+$profileCountFixture = hwi_profile_auto_values(['user_profile_count' => 2]);
+$check('profile maps the locally filtered real-user count', ($profileCountFixture['user_count'] ?? '') === '2');
 
 $clientAndPrinterFixture = hwi_profile_auto_values([
     'computer' => ['computer_type' => 'لپ‌تاپ'],
@@ -229,7 +219,7 @@ $check('checkbox POSTs are restricted to the current session AD discovery list',
 $check('remote Agent deployment uses encrypted PowerShell remoting and runs installer elevated', str_contains($deployScript, 'New-PSSession -ComputerName $ComputerName -Credential $credential') && str_contains($deployScript, 'Invoke-Command -Session $session') && str_contains($deployScript, '[Security.SecureString]$TokenSecureString'));
 $check('remote Agent deployment does not put passwords or enrollment tokens in process arguments or temporary files', !str_contains($deployScript, 'schtasks.exe') && !str_contains($deployScript, 'enrollment.token') && str_contains($deployScript, 'ITSM_SCAN_PASS'));
 $check('existing Agent token rotation retains seven-day rollback token', str_contains($domainIntegration, 'hardware_inventory_previous_tokens') && str_contains($domainIntegration, 'INTERVAL 7 DAY') && str_contains($domainIntegration, 'agent_token_rotated_from_ad'));
-$check('Agent inventory includes detailed user profile paths and legacy-compatible profile filtering', str_contains($agent, 'SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile') && str_contains($agent, 'CountRealUserProfiles') && str_contains($agent, 'user_profile_count=userProfileCount') && !str_contains($agent, 'user_profiles=userProfiles'));
+$check('Agent filters system/public/service profiles locally and sends only the count', str_contains($agent, 'SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile') && str_contains($agent, 'CountRealUserProfiles') && str_contains($agent, 'user_profile_count=userProfileCount') && !str_contains($agent, 'user_profiles=userProfiles') && str_contains($agent, 'systemprofile') && str_contains($agent, 'networkservice'));
 $check('API does not require or store detailed local user profile paths', !str_contains($api, 'user_profiles'));
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
