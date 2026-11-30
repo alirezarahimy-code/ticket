@@ -21,6 +21,10 @@ $portProbe.Start()
 $port = ([Net.IPEndPoint]$portProbe.LocalEndpoint).Port
 $portProbe.Stop()
 $cerPath = Join-Path $tempRoot "mock-server.cer"
+$pfxPath = Join-Path $tempRoot "mock-server.pfx"
+$pfxPasswordText = [Guid]::NewGuid().ToString("N")
+$pfxPassword = ConvertTo-SecureString $pfxPasswordText -AsPlainText -Force
+$serverCertificate = $null
 $serverLog = Join-Path $tempRoot "mock-server.log"
 $serverStdout = Join-Path $tempRoot "mock-server.stdout.log"
 $serverStderr = Join-Path $tempRoot "mock-server.stderr.log"
@@ -45,7 +49,11 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
-    $env:HWI_MOCK_CERT_PUBLIC = $cerPath
+    $serverCertificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\\LocalMachine\\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -Type SSLServerAuthentication -NotAfter (Get-Date).AddDays(2)
+    Export-PfxCertificate -Cert $serverCertificate -FilePath $pfxPath -Password $pfxPassword | Out-Null
+    Export-Certificate -Cert $serverCertificate -FilePath $cerPath | Out-Null
+    $env:HWI_MOCK_CERT_PFX = $pfxPath
+    $env:HWI_MOCK_CERT_PASSWORD = $pfxPasswordText
     $env:HWI_MOCK_TOKEN = $oldTokenText
     $env:HWI_MOCK_LOG = $serverLog
     $env:HWI_MOCK_PORT = [string]$port
@@ -138,6 +146,6 @@ finally {
     if ($serverProcess -and -not $serverProcess.HasExited) { Stop-Process -Id $serverProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($rootCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     $env:ProgramData = $oldProgramData
-    foreach ($name in @("HWI_MOCK_CERT_PUBLIC","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    foreach ($name in @("HWI_MOCK_CERT_PUBLIC","HWI_MOCK_CERT_PFX","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
