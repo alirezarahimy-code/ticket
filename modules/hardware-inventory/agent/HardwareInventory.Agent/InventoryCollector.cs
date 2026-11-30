@@ -38,7 +38,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
  }
  private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
- private static EnumerationOptions QueryOptions()=>new(){Timeout=TimeSpan.FromSeconds(20),ReturnImmediately=true,Rewindable=false};
+ private static System.Management.EnumerationOptions QueryOptions()=>new System.Management.EnumerationOptions(){Timeout=TimeSpan.FromSeconds(20),ReturnImmediately=true,Rewindable=false};
  private static string ComputerType(Dictionary<string,object?> enclosure) {
   if(enclosure.TryGetValue("ChassisTypes",out var raw)&&raw is Array values) {
    var codes=values.Cast<object?>().Select(v=>int.TryParse(v?.ToString(),out var n)?n:0).ToArray();
