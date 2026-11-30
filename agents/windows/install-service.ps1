@@ -35,11 +35,17 @@ New-Item -ItemType Directory -Path $dataDirectory -Force | Out-Null
 $directoryAcl = New-Object System.Security.AccessControl.DirectorySecurity
 $directoryAcl.SetAccessRuleProtection($true, $false)
 $directoryAcl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\Administrators'))
-$identities = @('NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', $account) | Select-Object -Unique
-foreach ($identity in $identities) {
+$accessEntries = @(
+    [pscustomobject]@{ Identity = 'NT AUTHORITY\SYSTEM'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+    [pscustomobject]@{ Identity = 'BUILTIN\Administrators'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
+)
+if ($account -ne 'LocalSystem') {
+    $accessEntries += [pscustomobject]@{ Identity = $account; Rights = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute }
+}
+foreach ($entry in $accessEntries) {
     $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
-        $identity,
-        [System.Security.AccessControl.FileSystemRights]::FullControl,
+        $entry.Identity,
+        $entry.Rights,
         [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit,
         [System.Security.AccessControl.PropagationFlags]::None,
         [System.Security.AccessControl.AccessControlType]::Allow
