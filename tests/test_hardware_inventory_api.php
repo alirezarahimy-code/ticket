@@ -22,7 +22,9 @@ $root = dirname(__DIR__);
 $temp = sys_get_temp_dir() . '/hwi-api-' . bin2hex(random_bytes(8));
 mkdir($temp, 0770, true);
 mkdir($temp . '/api', 0770, true);
-copy($root . '/api/hardware-inventory.php', $temp . '/api/hardware-inventory.php');
+if (!copy($root . '/api/hardware-inventory.php', $temp . '/api/hardware-inventory.php')) {
+    throw new RuntimeException('Cannot stage api/hardware-inventory.php for HTTP integration.');
+}
 
 file_put_contents($temp . '/bootstrap.php', <<<'BOOTSTRAP'
 <?php
