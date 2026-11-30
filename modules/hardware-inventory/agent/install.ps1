@@ -49,6 +49,7 @@ $newInstallPlaced = $false
 $tokenReplaced = $false
 $previousTokenExists = Test-Path $tokenPath
 $newServiceCreated = $false
+$rollbackFailed = $false
 
 try {
     # Stage and validate all files before touching a running installation.
@@ -145,11 +146,12 @@ catch {
         }
     }
     catch {
-        throw "Agent installation failed: $installError. Automatic rollback also failed: $($_.Exception.Message). Keep the backup folder $backupPath and inspect Windows Service Control Manager."
+        $rollbackFailed = $true
+        throw "Agent installation failed: $installError. Automatic rollback also failed: $($_.Exception.Message). Keep backup folder $backupPath and token backup $tokenBackup; inspect Windows Service Control Manager."
     }
     throw "Agent installation failed and the previous installation was restored: $installError"
 }
 finally {
     if (Test-Path $stagePath) { Remove-Item -LiteralPath $stagePath -Recurse -Force -ErrorAction SilentlyContinue }
-    if (Test-Path $tokenBackup) { Remove-Item -LiteralPath $tokenBackup -Force -ErrorAction SilentlyContinue }
+    if (-not $rollbackFailed -and (Test-Path $tokenBackup)) { Remove-Item -LiteralPath $tokenBackup -Force -ErrorAction SilentlyContinue }
 }
