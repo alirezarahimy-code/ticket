@@ -153,6 +153,7 @@ jobs:
             api/hardware-inventory.php
             index.php
             modules/hardware-inventory
+            migrations
             docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
@@ -165,6 +166,10 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/hardware-inventory-update"
           mkdir -p "$stage/files" "$stage/migrations"
+          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql; do
+            test -s "migrations/$migration"
+            cp "migrations/$migration" "$stage/migrations/$migration"
+          done
           files=(
             "VERSION"
             "index.php"
@@ -203,7 +208,11 @@ jobs:
             "date": "2026-11-30",
             "title": "تکمیل داشبورد، پایداری Agent و نگهداری اطلاعات",
             "requires_version": "1.63.14",
-            "migrations": [],
+            "migrations": [
+              "043-hardware-inventory-core.sql",
+              "044-hardware-inventory-notes-and-tags.sql",
+              "045-hardware-inventory-profiles.sql"
+            ],
             "files": [
               "VERSION", "index.php", "api/hardware-inventory.php",
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
