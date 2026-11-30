@@ -65,6 +65,7 @@ $check('API rejects replayed nonce', str_contains($api, 'nonce_replayed') && str
 $check('API enforces payload limit', str_contains($api, '8*1024*1024'));
 $check('collector avoids Win32_Product', !str_contains($agent, 'Win32_Product'));
 $check('installed software collector scans machine-wide and loaded user hives', str_contains($agent, 'RegistryHive.Users') && str_contains($agent, 'RegistryHive.LocalMachine'));
+$check('loaded domain user SID filter matches four SID sub-authorities', str_contains($agent, '(?:5-21-(?:\\d+-){3}\\d+') );
 $check('installed software collector avoids LocalSystem CurrentUser false inventory', !str_contains($agent, 'RegistryHive.CurrentUser'));
 $check('installed software collector records user scope and SID', str_contains($agent, 'user_sid=userSid') && str_contains($agent, 'scope'));
 $check('Windows service name matches installer service name', str_contains($read('modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs'), 'ServiceName="TicketHardwareInventory"') && str_contains($installer, 'ServiceName="TicketHardwareInventory"'));
