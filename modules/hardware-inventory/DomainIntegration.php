@@ -5,12 +5,340 @@ declare(strict_types=1);
  * Adapts the proven legacy AD discovery/reachability services to the
  * Hardware Inventory module's own tables. No legacy assets are created.
  */
-require_once dirname(__DIR__, 2) . '/domain-scan.php';
+function hwi_domain_timeout_ms(): int
+{
+    $value = (int) setting('hwi_domain_timeout', '2500');
+    return $value >= 500 && $value <= 30000 ? $value : 2500;
+}
+
+function hwi_domain_run_processes(array $jobs, int $concurrency, int $timeoutSec): array
+{
+    $results = [];
+    $running = [];
+    $queue = array_keys($jobs);
+    $tmpDir = sys_get_temp_dir();
+    $concurrency = max(1, $concurrency);
+    $timeoutSec = max(1, $timeoutSec);
+    $baseEnv = null;
+    if (!function_exists('proc_open')) {
+        foreach ($queue as $key) {
+            $results[$key] = ['code' => -1, 'out' => '', 'err' => 'proc_open is disabled in PHP', 'timed_out' => false, 'started' => false];
+        }
+        return $results;
+    }
+    while ($queue !== [] || $running !== []) {
+        while ($queue !== [] && count($running) < $concurrency) {
+            $key = array_shift($queue);
+            $job = $jobs[$key];
+            $out = tempnam($tmpDir, 'itsm');
+            $err = tempnam($tmpDir, 'itsm');
+            if ($out === false || $err === false) {
+                $results[$key] = ['code' => -1, 'out' => '', 'err' => 'temp file creation failed', 'timed_out' => false, 'started' => false];
+                continue;
+            }
+            $env = null;
+            if (!empty($job['env'])) {
+                if ($baseEnv === null) {
+                    $baseEnv = getenv();
+                }
+                $env = array_merge(is_array($baseEnv) ? $baseEnv : [], $job['env']);
+            }
+            $pipes = [];
+            $proc = @proc_open($job['cmd'], [0 => ['pipe', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']], $pipes, null, $env);
+            if (!is_resource($proc)) {
+                @unlink($out);
+                @unlink($err);
+                $results[$key] = ['code' => -1, 'out' => '', 'err' => 'proc_open failed', 'timed_out' => false, 'started' => false];
+                continue;
+            }
+            if (isset($pipes[0]) && is_resource($pipes[0])) {
+                fclose($pipes[0]);
+            }
+            $running[$key] = ['proc' => $proc, 'out' => $out, 'err' => $err, 'deadline' => microtime(true) + $timeoutSec];
+        }
+        foreach ($running as $key => $info) {
+            $status = proc_get_status($info['proc']);
+            $timedOut = false;
+            if (!empty($status['running'])) {
+                if (microtime(true) <= $info['deadline']) {
+                    continue;
+                }
+                @proc_terminate($info['proc']);
+                $timedOut = true;
+            }
+            $code = $timedOut ? -1 : (int) ($status['exitcode'] ?? -1);
+            @proc_close($info['proc']);
+            $outText = (string) @file_get_contents($info['out']);
+            $errText = (string) @file_get_contents($info['err']);
+            @unlink($info['out']);
+            @unlink($info['err']);
+            $results[$key] = ['code' => $code, 'out' => $outText, 'err' => $errText, 'timed_out' => $timedOut, 'started' => true];
+            unset($running[$key]);
+        }
+        if ($running !== []) {
+            usleep(40000);
+        }
+    }
+    return $results;
+}
+
+function hwi_domain_resolve_ipv4(string $host): string
+{
+    if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        return $host;
+    }
+    $ip = @gethostbyname($host);
+    return ($ip !== $host && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) ? $ip : '';
+}
+
+function hwi_domain_ping_command(string $target, int $timeoutMs): array
+{
+    if (PHP_OS_FAMILY === 'Windows') {
+        return ['ping', '-4', '-n', '1', '-w', (string) $timeoutMs, $target];
+    }
+    return ['ping', '-4', '-c', '1', '-W', (string) max(1, (int) ceil($timeoutMs / 1000)), $target];
+}
+
+function hwi_domain_icmp_round(array $targets, int $timeoutMs): array
+{
+    $jobs = [];
+    foreach ($targets as $key => $target) {
+        $jobs[$key] = ['cmd' => hwi_domain_ping_command($target, $timeoutMs)];
+    }
+    $results = hwi_domain_run_processes($jobs, 48, max(8, (int) ceil($timeoutMs / 1000) + 8));
+    $answer = [];
+    foreach ($targets as $key => $_target) {
+        $row = $results[$key] ?? null;
+        $answer[$key] = $row !== null && $row['started'] && !$row['timed_out'] && preg_match('/ttl\s*=/i', $row['out']) === 1;
+    }
+    return $answer;
+}
+
+function hwi_domain_tcp_probe(array $targets, array $ports, int $timeoutMs): array
+{
+    $up = [];
+    $pending = [];
+    $seq = 0;
+    try {
+        foreach ($targets as $key => $ip) {
+            foreach ($ports as $port) {
+                $errno = 0;
+                $error = '';
+                $socket = @stream_socket_client('tcp://' . $ip . ':' . $port, $errno, $error, 0, STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT);
+                if ($socket) {
+                    stream_set_blocking($socket, false);
+                    $pending[$seq++] = ['key' => $key, 'socket' => $socket];
+                }
+            }
+        }
+        $deadline = microtime(true) + max(0.3, $timeoutMs / 1000);
+        while ($pending !== [] && microtime(true) < $deadline) {
+            $read = null;
+            $write = [];
+            $except = [];
+            foreach ($pending as $id => $row) {
+                if (isset($up[$row['key']])) {
+                    fclose($row['socket']);
+                    unset($pending[$id]);
+                    continue;
+                }
+                $write[$id] = $row['socket'];
+                $except[$id] = $row['socket'];
+            }
+            if ($write === []) {
+                break;
+            }
+            $left = max(0.0, $deadline - microtime(true));
+            $ready = @stream_select($read, $write, $except, 0, (int) min(200000, $left * 1000000));
+            if ($ready === false) {
+                break;
+            }
+            foreach ($except as $id => $_socket) {
+                if (isset($pending[$id])) {
+                    fclose($pending[$id]['socket']);
+                    unset($pending[$id]);
+                }
+            }
+            foreach ($write as $id => $socket) {
+                if (!isset($pending[$id])) {
+                    continue;
+                }
+                $name = @stream_socket_get_name($socket, true);
+                if ($name !== false && $name !== '') {
+                    $up[$pending[$id]['key']] = true;
+                }
+                fclose($socket);
+                unset($pending[$id]);
+            }
+        }
+    } catch (Throwable $exception) {
+        app_error_log('[domain-scan] tcp probe: ' . $exception->getMessage());
+    }
+    foreach ($pending as $row) {
+        if (is_resource($row['socket'])) {
+            @fclose($row['socket']);
+        }
+    }
+    return $up;
+}
+
+function hwi_domain_ping_hosts(array $hosts, array $fallbackIps = []): array
+{
+    $clean = [];
+    foreach ($hosts as $host) {
+        $host = trim((string) $host);
+        if ($host !== '' && preg_match('/^[A-Za-z0-9._-]+$/', $host)) {
+            $clean[strtolower($host)] = $host;
+        }
+    }
+    if ($clean === []) {
+        return [];
+    }
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(300);
+    }
+    $timeout = hwi_domain_timeout_ms();
+    $results = array_fill_keys(array_keys($clean), false);
+
+    foreach (hwi_domain_icmp_round($clean, $timeout) as $key => $ok) {
+        if ($ok) {
+            $results[$key] = true;
+        }
+    }
+
+    // سیستم‌های بی‌پاسخ: IP واقعی را پیدا کن (DNS، و اگر نام حل نشد IP ثبت‌شده در شناسنامه)
+    $budgetEnd = microtime(true) + 20.0;
+    $ipTargets = [];
+    $viaFallback = [];
+    foreach ($clean as $key => $host) {
+        if ($results[$key] || microtime(true) > $budgetEnd) {
+            continue;
+        }
+        $ip = hwi_domain_resolve_ipv4($host);
+        if ($ip === '') {
+            $stored = trim((string) ($fallbackIps[$key] ?? ''));
+            if ($stored !== '' && filter_var($stored, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $ip = $stored;
+                $viaFallback[$key] = $stored;
+            }
+        }
+        if ($ip !== '') {
+            $ipTargets[$key] = $ip;
+        }
+    }
+    if ($viaFallback !== []) {
+        foreach (hwi_domain_icmp_round($viaFallback, $timeout) as $key => $ok) {
+            if ($ok) {
+                $results[$key] = true;
+                unset($ipTargets[$key]);
+            }
+        }
+    }
+    $tcpTargets = [];
+    foreach ($ipTargets as $key => $ip) {
+        if (!$results[$key]) {
+            $tcpTargets[$key] = $ip;
+        }
+    }
+    if ($tcpTargets !== []) {
+        foreach (hwi_domain_tcp_probe($tcpTargets, [445, 135, 3389, 5985], min(2500, max(800, $timeout))) as $key => $_up) {
+            $results[$key] = true;
+        }
+    }
+    return $results;
+}
+
+function hwi_domain_ad_time(string $value): ?string
+{
+    $value = trim($value);
+    if ($value === '' || !ctype_digit($value)) {
+        return null;
+    }
+    $filetime = (float) $value;
+    if ($filetime <= 0.0) {
+        return null;
+    }
+    $unix = ($filetime / 10000000.0) - 11644473600.0;
+    if ($unix <= 0.0 || $unix > 4102444800.0) {
+        return null;
+    }
+    return date('Y-m-d H:i:s', (int) $unix);
+}
+
+function hwi_ldap_domain_computers(int $limit = 0): array
+{
+    if (!function_exists('ldap_connect')) {
+        throw new RuntimeException('افزونهٔ LDAP در PHP فعال نیست.');
+    }
+    $host = trim((string) ldap_cfg('host', ''));
+    $baseDn = trim((string) ldap_cfg('base_dn', ''));
+    if ($host === '' || $baseDn === '') {
+        throw new RuntimeException('آدرس کنترلر و Base DN دامین را در تنظیمات وارد کنید.');
+    }
+    $ssl = (bool) ldap_cfg('ssl', false);
+    $connection = @ldap_connect(($ssl ? 'ldaps://' : 'ldap://') . $host, (int) ldap_cfg('port', $ssl ? 636 : 389));
+    if (!$connection) {
+        throw new RuntimeException('اتصال به کنترلر دامین برقرار نشد.');
+    }
+    ldap_set_option($connection, LDAP_OPT_PROTOCOL_VERSION, 3);
+    ldap_set_option($connection, LDAP_OPT_REFERRALS, 0);
+    if (defined('LDAP_OPT_NETWORK_TIMEOUT')) { @ldap_set_option($connection, LDAP_OPT_NETWORK_TIMEOUT, 10); }
+    if (defined('LDAP_OPT_TIMELIMIT')) { @ldap_set_option($connection, LDAP_OPT_TIMELIMIT, 10); }
+    $bindDn = (string) ldap_cfg('bind_dn', '');
+    if ($bindDn !== '' && !@ldap_bind($connection, $bindDn, (string) ldap_cfg('bind_password', ''))) {
+        throw new RuntimeException('ورود حساب سرویس LDAP ناموفق بود.');
+    }
+    $filter = '(&(objectCategory=computer)(objectClass=computer))';
+    $attributes = ['dNSHostName', 'name', 'operatingSystem', 'operatingSystemVersion', 'distinguishedName', 'description', 'lastLogonTimestamp', 'userAccountControl'];
+    $computers = [];
+    $cookie = '';
+    do {
+        if (function_exists('ldap_control_paged_result')) {
+            @ldap_control_paged_result($connection, 500, false, $cookie);
+        }
+        $search = @ldap_search($connection, $baseDn, $filter, $attributes);
+        if (!$search) {
+            throw new RuntimeException('جست‌وجوی کامپیوترهای دامین ناموفق بود.');
+        }
+        $entries = ldap_get_entries($connection, $search);
+        for ($index = 0; $index < (int) ($entries['count'] ?? 0); $index++) {
+            $entry = $entries[$index];
+            $hostname = trim((string) ($entry['dnshostname'][0] ?? ''));
+            if ($hostname === '') {
+                $hostname = trim((string) ($entry['name'][0] ?? ''));
+            }
+            if ($hostname === '') {
+                continue;
+            }
+            $computers[] = [
+                'hostname' => $hostname,
+                'name' => trim((string) ($entry['name'][0] ?? $hostname)),
+                'dn' => (string) ($entry['distinguishedname'][0] ?? ''),
+                'os' => (string) ($entry['operatingsystem'][0] ?? ''),
+                'os_version' => (string) ($entry['operatingsystemversion'][0] ?? ''),
+                'description' => (string) ($entry['description'][0] ?? ''),
+                'last_logon' => hwi_domain_ad_time((string) ($entry['lastlogontimestamp'][0] ?? '')),
+                'enabled' => (((int) ($entry['useraccountcontrol'][0] ?? 0)) & 2) !== 2,
+            ];
+            if ($limit > 0 && count($computers) >= $limit) {
+                break 2;
+            }
+        }
+        if (function_exists('ldap_control_paged_result_response')) {
+            $estimated = 0;
+            @ldap_control_paged_result_response($connection, $search, $cookie, $estimated);
+        } else {
+            $cookie = '';
+        }
+    } while ($cookie !== '');
+    usort($computers, static fn (array $a, array $b): int => strcasecmp($a['hostname'], $b['hostname']));
+    return $computers;
+}
 
 function hwi_domain_discover(int $limit = 1000): array
 {
     $limit = max(1, min(2000, $limit));
-    $computers = ldap_domain_computers($limit);
+    $computers = hwi_ldap_domain_computers($limit);
     // Discovery is LDAP-only. Network probes must never run for every AD computer;
     // they are dispatched explicitly for the user's checked selection.
     foreach ($computers as &$pc) {
@@ -39,7 +367,7 @@ function hwi_domain_probe_selected(array $selectedHosts): array
     }
 
     $verified = [];
-    foreach (ldap_domain_computers(2000) as $pc) {
+    foreach (hwi_ldap_domain_computers(2000) as $pc) {
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $verified[$key] = (string) $pc['hostname'];
     }
@@ -48,7 +376,7 @@ function hwi_domain_probe_selected(array $selectedHosts): array
     }
 
     // Critical contract: only the verified checked hosts are passed to the network probe.
-    $reachability = domain_scan_ping_hosts(array_values($verified));
+    $reachability = hwi_domain_ping_hosts(array_values($verified));
     $scannedAt = date('Y-m-d H:i:s');
     $results = [];
     foreach ($verified as $key => $hostname) {
@@ -74,7 +402,7 @@ function hwi_domain_register_selected(array $selectedHosts, array $user): array
     if ($selected === []) throw new RuntimeException('حداقل یک رایانه معتبر انتخاب کنید.');
 
     $directory = [];
-    foreach (ldap_domain_computers(2000) as $pc) {
+    foreach (hwi_ldap_domain_computers(2000) as $pc) {
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $directory[$key] = $pc;
     }
