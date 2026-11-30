@@ -24,7 +24,7 @@ internal static class DirectorySyncClient
         var baseDn = Environment.GetEnvironmentVariable("TICKET_AD_BASE_DN")?.Trim();
         var domain = Environment.GetEnvironmentVariable("TICKET_AD_DOMAIN")?.Trim();
         var endpoint = Environment.GetEnvironmentVariable("TICKET_INVENTORY_DIRECTORY_URL")?.Trim();
-        var token = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
+        var token = AgentConfiguration.ReadToken();
         var useLdaps = !string.Equals(Environment.GetEnvironmentVariable("TICKET_AD_LDAPS"), "false", StringComparison.OrdinalIgnoreCase);
         var portText = Environment.GetEnvironmentVariable("TICKET_AD_PORT");
         var port = int.TryParse(portText, out var configuredPort) ? configuredPort : useLdaps ? 636 : 389;
