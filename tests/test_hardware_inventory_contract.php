@@ -210,7 +210,7 @@ $check('remote Agent deployment uses authenticated CIM and runs installer as SYS
 $check('remote Agent deployment does not put passwords in process command arguments', !str_contains($deployScript, 'schtasks.exe') && str_contains($deployScript, 'ITSM_SCAN_PASS'));
 $check('existing Agent token rotation retains seven-day rollback token', str_contains($domainIntegration, 'hardware_inventory_previous_tokens') && str_contains($domainIntegration, 'INTERVAL 7 DAY') && str_contains($domainIntegration, 'agent_token_rotated_from_ad'));
 $check('Agent inventory includes detailed user profile paths and legacy-compatible profile filtering', str_contains($agent, 'SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile') && str_contains($agent, 'CountRealUserProfiles') && str_contains($agent, 'user_profiles=userProfiles'));
-$check('API accepts older Agents without user_profiles while validating it when supplied', !str_contains($api, "'installed_software','user_profiles'") && str_contains($api, "if (isset($payload['user_profiles']))"));
+$check('API accepts older Agents without user_profiles while validating it when supplied', !str_contains($api, "'installed_software','user_profiles'") && str_contains($api, 'if (isset($payload[\'user_profiles\']))'));
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
 exit($failures === [] ? 0 : 1);
