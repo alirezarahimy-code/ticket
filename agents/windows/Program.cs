@@ -17,9 +17,15 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Any(arg => string.Equals(arg, "--service", StringComparison.OrdinalIgnoreCase)))
+            return await InventoryServiceHost.RunAsync(args);
         if (args.Any(arg => string.Equals(arg, "--sync-ad", StringComparison.OrdinalIgnoreCase)))
             return await DirectorySyncClient.RunAsync();
+        return await RunInventoryAsync();
+    }
 
+    internal static async Task<int> RunInventoryAsync()
+    {
         var endpoint = Environment.GetEnvironmentVariable("TICKET_INVENTORY_URL")?.Trim();
         var token = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
         if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(token))
