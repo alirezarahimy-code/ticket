@@ -65,7 +65,20 @@ function hwi_profile_auto_values(array $payload): array
     $pnp = $rows('pnp_devices');
     $audio = $rows('audio_devices');
     $antivirus = $rows('antivirus_products');
-    $profileCount = max(0, (int) ($payload['user_profile_count'] ?? 0));
+    // Match the legacy shenasname: count real user profiles, not merely all
+    // Win32_UserProfile rows (Public/Default/system profiles are not users).
+    $userProfiles = $rows('user_profiles');
+    $profileKeys = [];
+    foreach ($userProfiles as $userProfile) {
+        $path = trim((string) ($userProfile['LocalPath'] ?? ''));
+        $name = trim((string) ($userProfile['Name'] ?? ''));
+        if ($name === '' && $path !== '') $name = basename(str_replace('\\\\', '/', $path));
+        if ($name === '' || preg_match('/\\$/', $name)
+            || in_array(strtolower($name), ['public','default','default user','all users','defaultuser0','systemprofile','localservice','networkservice'], true)) continue;
+        $sid = trim((string) ($userProfile['SID'] ?? ''));
+        $profileKeys[$sid !== '' ? $sid : strtolower($name)] = true;
+    }
+    $profileCount = $userProfiles !== [] ? count($profileKeys) : max(0, (int) ($payload['user_profile_count'] ?? 0));
 
     $first = static function (array $items, string $key): string {
         foreach ($items as $item) {
