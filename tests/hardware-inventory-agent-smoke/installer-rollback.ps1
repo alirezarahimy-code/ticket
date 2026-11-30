@@ -61,17 +61,19 @@ try {
     $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @($mockDll) -WorkingDirectory (Split-Path -Parent $mockDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
     $healthDeadline = (Get-Date).AddSeconds(30)
     $healthy = $false
+    $lastHealthError = "no health response received"
     do {
         try {
-            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -SkipCertificateCheck
+            $health = Invoke-RestMethod -Uri "https://127.0.0.1:$port/health" -TimeoutSec 2 -SkipCertificateCheck -NoProxy
             if ($health.ok -eq $true) { $healthy = $true; break }
-        } catch { Start-Sleep -Seconds 1 }
+            $lastHealthError = "health endpoint returned an unexpected response"
+        } catch { $lastHealthError = $_.Exception.ToString(); Start-Sleep -Seconds 1 }
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
         $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
         $serverOutput = if (Test-Path $serverStdout) { Get-Content $serverStdout -Raw } else { "no server stdout" }
         $processState = if ($serverProcess.HasExited) { "process exited with code $($serverProcess.ExitCode)" } else { "process is still running" }
-        throw "Mock HTTPS server did not start ($processState). stderr: $serverError stdout: $serverOutput"
+        throw "Mock HTTPS server health probe failed ($processState). Last probe: $lastHealthError. stderr: $serverError stdout: $serverOutput"
     }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $agentId)
