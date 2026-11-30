@@ -109,6 +109,22 @@ jobs:
       - name: Verify README version matches VERSION
         run: |
           python3 -c 'import pathlib,re; v=pathlib.Path("VERSION").read_text(encoding="utf-8").strip(); r=pathlib.Path("README.md").read_text(encoding="utf-8"); m=re.search(r"نسخه تحویل فعلی:\s*\x60([^\x60]+)\x60",r); assert m and m.group(1).strip()==v, f"README version {m.group(1) if m else None} != VERSION {v}"; print(f"README and VERSION agree: {v}")'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: qc-source
+      - name: Create exact-commit source snapshot for independent PHP quality review
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          git -C qc-source archive --format=zip --output=artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip HEAD
+          sha256sum artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip > artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticket-hardware-inventory-1.63.12-qc-source
+          path: artifacts/
+          if-no-files-found: error
 
   mariadb-migrations:
     runs-on: ubuntu-latest
