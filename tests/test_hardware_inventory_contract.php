@@ -78,12 +78,12 @@ $check('profile mapping normalizes WMI install date', ($mappingFixture['os_insta
 $profileCountFixture = hwi_profile_auto_values([
     'user_profile_count' => 7,
     'user_profiles' => [
-        ['SID' => 'S-1-5-21-1', 'LocalPath' => 'C:\\\\Users\\\\alice'],
-        ['SID' => 'S-1-5-21-2', 'LocalPath' => 'C:\\\\Users\\\\bob'],
-        ['SID' => 'S-1-5-21-3', 'LocalPath' => 'C:\\\\Users\\\\Public'],
-        ['SID' => 'S-1-5-21-4', 'LocalPath' => 'C:\\\\Users\\\\Default'],
-        ['SID' => 'S-1-5-21-5', 'LocalPath' => 'C:\\\\Windows\\\\System32\\\\config\\\\systemprofile'],
-        ['SID' => 'S-1-5-21-6', 'LocalPath' => 'C:\\\\Users\\\\service
+        ['SID' => 'S-1-5-21-1', 'LocalPath' => 'C:\\Users\\alice'],
+        ['SID' => 'S-1-5-21-2', 'LocalPath' => 'C:\\Users\\bob'],
+        ['SID' => 'S-1-5-21-3', 'LocalPath' => 'C:\\Users\\Public'],
+        ['SID' => 'S-1-5-21-4', 'LocalPath' => 'C:\\Users\\Default'],
+        ['SID' => 'S-1-5-21-5', 'LocalPath' => 'C:\\Windows\\System32\\config\\systemprofile'],
+        ['SID' => 'S-1-5-21-6', 'LocalPath' => 'C:\\Users\\service
 $domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
 $domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
 $domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
