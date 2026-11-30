@@ -6,20 +6,26 @@ public sealed class InventoryWorker(ILogger<InventoryWorker> log,IConfiguration 
   var nextCollection=DateTimeOffset.MinValue;
   while(!ct.IsCancellationRequested) {
    try {
-    if(DateTimeOffset.UtcNow>=nextCollection) {
-     var (json,captured)=await collector.CollectAsync(ct);
-     outbox.Enqueue(json,captured);
-     nextCollection=DateTimeOffset.UtcNow+interval;
-    }
+    // Drain first. If the queue is full, do not collect and lose a new
+    // snapshot; free capacity before the next collection attempt.
     await Drain(ct);
+    if(DateTimeOffset.UtcNow>=nextCollection) {
+     if(outbox.IsAtCapacity()) {
+      log.LogWarning("Inventory outbox is at its configured limit; collection is deferred until queued snapshots are acknowledged.");
+     } else {
+      var (json,captured)=await collector.CollectAsync(ct);
+      outbox.Enqueue(json,captured);
+      nextCollection=DateTimeOffset.UtcNow+interval;
+     }
+    }
    } catch(OperationCanceledException) when(ct.IsCancellationRequested){break;}
    catch(Exception ex){log.LogError(ex,"Inventory collection/sync failed; local outbox retained.");}
-   // Retry the offline queue every five minutes even when collection is daily.
-   await Task.Delay(TimeSpan.FromMinutes(5),ct);
+   // Frequent bounded draining allows a large offline backlog to recover without unbounded loops.
+   await Task.Delay(TimeSpan.FromMinutes(1),ct);
   }
  }
  private async Task Drain(CancellationToken ct) {
-  for(var i=0;i<25&&!ct.IsCancellationRequested;i++){var item=outbox.Peek();if(item is null)return;
+  for(var i=0;i<250&&!ct.IsCancellationRequested;i++){var item=outbox.Peek();if(item is null)return;
    try{await transport.SendAsync(item.Value.Payload,ct);outbox.Ack(item.Value.Id);log.LogInformation("Snapshot {Id} acknowledged.",item.Value.Id);}
    catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
    catch(Exception ex){outbox.Fail(item.Value.Id,ex.Message);log.LogWarning(ex,"Snapshot {Id} retained in offline queue.",item.Value.Id);return;}
