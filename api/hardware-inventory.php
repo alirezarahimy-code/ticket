@@ -1,0 +1,204 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/bootstrap.php';
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+function hwi_reply(int $status, array $data): never
+{
+    http_response_code($status);
+    if ($status === 429) header('Retry-After: 60');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+/** Trust X-Forwarded-Proto only when REMOTE_ADDR is explicitly configured as a trusted proxy. */
+function hwi_request_is_https(): bool
+{
+    $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+    if ($https !== '' && $https !== 'off' && $https !== '0') return true;
+    if (strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https') return true;
+
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $trusted = array_values(array_filter(array_map('trim', explode(',', (string) (getenv('HWI_TRUSTED_PROXY_IPS') ?: '')))));
+    return $remote !== '' && in_array($remote, $trusted, true)
+        && strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0])) === 'https';
+}
+
+function hwi_client_ip(): string
+{
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $trusted = array_values(array_filter(array_map('trim', explode(',', (string) (getenv('HWI_TRUSTED_PROXY_IPS') ?: '')))));
+    if ($remote !== '' && in_array($remote, $trusted, true)) {
+        $forwarded = trim((string) ($_SERVER['HTTP_X_REAL_IP'] ?? ''));
+        if (filter_var($forwarded, FILTER_VALIDATE_IP) !== false) return $forwarded;
+    }
+    return $remote !== '' ? $remote : 'unknown';
+}
+
+function hwi_rate_limit(PDO $pdo, string $scope, string $key, int $limit): int
+{
+    $sql = "INSERT INTO hardware_inventory_rate_limits (scope_type,scope_key,window_started_at,request_count)
+            VALUES (?,?,NOW(),1)
+            ON DUPLICATE KEY UPDATE
+              request_count=IF(window_started_at < NOW() - INTERVAL 1 MINUTE,1,request_count+1),
+              window_started_at=IF(window_started_at < NOW() - INTERVAL 1 MINUTE,NOW(),window_started_at)";
+    $pdo->prepare($sql)->execute([$scope, $key]);
+    $q = $pdo->prepare('SELECT request_count FROM hardware_inventory_rate_limits WHERE scope_type=? AND scope_key=?');
+    $q->execute([$scope, $key]);
+    $count = (int) $q->fetchColumn();
+    return $count > $limit ? 0 : $count;
+}
+
+if (!hwi_request_is_https()) hwi_reply(400, ['ok'=>false,'error'=>'https_required']);
+if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+    header('Allow: POST');
+    hwi_reply(405, ['ok'=>false,'error'=>'method_not_allowed']);
+}
+
+$length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+if ($length < 2 || $length > 8*1024*1024) hwi_reply(413, ['ok'=>false,'error'=>'payload_size_invalid']);
+$raw = file_get_contents('php://input');
+if (!is_string($raw) || $raw === '') hwi_reply(400, ['ok'=>false,'error'=>'empty_body']);
+if (strlen($raw) > 8 * 1024 * 1024) hwi_reply(413, ['ok'=>false,'error'=>'payload_size_invalid']);
+
+/* Decode as an object first: JSON arrays and scalar values are not inventory documents. */
+try {
+    $document = json_decode($raw, false, 64, JSON_THROW_ON_ERROR);
+    $payload = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+} catch (JsonException) {
+    hwi_reply(400, ['ok'=>false,'error'=>'json_invalid']);
+}
+if (!$document instanceof stdClass || !is_array($payload)) {
+    hwi_reply(400, ['ok'=>false,'error'=>'json_object_required']);
+}
+if (!isset($payload['schema_version']) || !is_int($payload['schema_version']) || $payload['schema_version'] !== 1) {
+    hwi_reply(422, ['ok'=>false,'error'=>'unsupported_schema_version']);
+}
+$computerObject = $document->computer ?? null;
+$computer = $payload['computer'] ?? null;
+if (!($computerObject instanceof stdClass) || !is_array($computer)) hwi_reply(422, ['ok'=>false,'error'=>'computer_object_required']);
+if (!isset($computer['hostname']) || !is_string($computer['hostname'])) hwi_reply(422, ['ok'=>false,'error'=>'hostname_required']);
+$objectSections = ['operating_system','bios','directory'];
+foreach ($objectSections as $section) {
+    if (!(($document->{$section} ?? null) instanceof stdClass)) hwi_reply(422, ['ok'=>false,'error'=>$section.'_object_required']);
+}
+$arraySections = [
+    'processors','motherboards','memory_modules','physical_disks','logical_disks',
+    'network_adapters','graphics_adapters','monitors','display_monitors','printers',
+    'pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software',
+];
+foreach ($arraySections as $section) {
+    if (!isset($payload[$section]) || !is_array($payload[$section]) || !array_is_list($payload[$section])) {
+        hwi_reply(422, ['ok'=>false,'error'=>$section.'_array_required']);
+    }
+    foreach ($payload[$section] as $row) {
+        if (!is_array($row) || array_is_list($row)) {
+            hwi_reply(422, ['ok'=>false,'error'=>$section.'_items_must_be_objects']);
+        }
+    }
+}
+if (!isset($payload['user_profile_count']) || !is_int($payload['user_profile_count']) || $payload['user_profile_count'] < 0) {
+    hwi_reply(422, ['ok'=>false,'error'=>'user_profile_count_invalid']);
+}
+$hostname = trim($computer['hostname']);
+if ($hostname === '' || strlen($hostname) > 190) hwi_reply(422, ['ok'=>false,'error'=>'hostname_required']);
+$capturedRaw = $payload['captured_at'] ?? null;
+if (!is_string($capturedRaw) || $capturedRaw === '') hwi_reply(422, ['ok'=>false,'error'=>'captured_at_required']);
+if (!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,7})?(Z|[+-](?:(?:0\\d|1[0-3]):[0-5]\\d|14:00))$/D', $capturedRaw, $timeParts)
+    || !checkdate((int) $timeParts[2], (int) $timeParts[3], (int) $timeParts[1])
+    || (int) $timeParts[4] > 23 || (int) $timeParts[5] > 59 || (int) $timeParts[6] > 59) {
+    hwi_reply(422, ['ok'=>false,'error'=>'captured_at_invalid']);
+}
+try {
+    $capturedDate = new DateTimeImmutable($capturedRaw);
+} catch (Throwable) {
+    hwi_reply(422, ['ok'=>false,'error'=>'captured_at_invalid']);
+}
+$capturedUnix = $capturedDate->getTimestamp();
+if ($capturedUnix < time() - (90 * 86400) || $capturedUnix > time() + 300) {
+    hwi_reply(422, ['ok'=>false,'error'=>'captured_at_out_of_range']);
+}
+$captured = $capturedDate->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s');
+$machineGuidRaw = $computer['machine_guid'] ?? '';
+if ($machineGuidRaw !== null && !is_string($machineGuidRaw)) hwi_reply(422, ['ok'=>false,'error'=>'machine_guid_invalid']);
+$machineGuid = trim((string) ($machineGuidRaw ?? ''));
+if (strlen($machineGuid) > 100) hwi_reply(422, ['ok'=>false,'error'=>'machine_guid_too_long']);
+
+$agentUuid = trim((string) ($_SERVER['HTTP_X_AGENT_ID'] ?? ''));
+$token = trim((string) ($_SERVER['HTTP_X_AGENT_TOKEN'] ?? ''));
+$timestamp = trim((string) ($_SERVER['HTTP_X_AGENT_TIMESTAMP'] ?? ''));
+$nonce = trim((string) ($_SERVER['HTTP_X_AGENT_NONCE'] ?? ''));
+if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $agentUuid)
+    || !preg_match('/^[A-Za-z0-9_-]{32,160}$/', $token)
+    || !preg_match('/^\d{10}$/', $timestamp)
+    || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)) {
+    hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
+}
+if (abs(time() - (int) $timestamp) > 300) hwi_reply(401, ['ok'=>false,'error'=>'request_expired']);
+
+try {
+    $pdo = db();
+    $pdo->beginTransaction();
+
+    /* Lock the Agent row in the same transaction as ingest so revoke cannot race a request. */
+    $find = $pdo->prepare('SELECT id,token_hash,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
+    $find->execute([$agentUuid]);
+    $agent = $find->fetch(PDO::FETCH_ASSOC);
+    if (!$agent || (int) $agent['is_enabled'] !== 1) {
+        $pdo->rollBack();
+        hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
+    }
+
+    $providedHash = hash('sha256', $token);
+    $tokenValid = hash_equals((string) $agent['token_hash'], $providedHash);
+    if (!$tokenValid) {
+        $previous = $pdo->prepare('SELECT token_hash FROM hardware_inventory_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
+        $previous->execute([(int) $agent['id']]);
+        foreach ($previous->fetchAll(PDO::FETCH_COLUMN) as $previousHash) {
+            if (is_string($previousHash) && hash_equals($previousHash, $providedHash)) {
+                $tokenValid = true;
+                break;
+            }
+        }
+    }
+    if (!$tokenValid) {
+        $pdo->rollBack();
+        hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
+    }
+
+    $agentId = (int) $agent['id'];
+    /* Fixed-window limits: 120 requests/minute per Agent and 300/minute per source IP.
+       IP addresses are hashed before persistence; no raw client address is stored. */
+    $ip = hwi_client_ip();
+    if (hwi_rate_limit($pdo, 'agent', (string) $agentId, 120) === 0
+        || hwi_rate_limit($pdo, 'ip', hash('sha256', $ip), 300) === 0) {
+        $pdo->commit();
+        hwi_reply(429, ['ok'=>false,'error'=>'rate_limit_exceeded']);
+    }
+
+    $n = $pdo->prepare('INSERT INTO hardware_inventory_nonces(agent_id,nonce,seen_at) VALUES(?,?,NOW())');
+    $n->execute([$agentId, $nonce]);
+    $payloadHash = hash('sha256', $raw);
+    $safeHostname = function_exists('mb_substr') ? mb_substr($hostname, 0, 190) : substr($hostname, 0, 190);
+    $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json)
+        VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
+    $s->execute([$agentId, $captured, $payloadHash, $raw]);
+    $snapshotId = (int) $pdo->lastInsertId();
+
+    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");
+    $u->execute([$safeHostname, $machineGuid, $agentId]);
+
+    $event = $pdo->prepare('INSERT INTO hardware_inventory_events(agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES(?,?,?,?,?)');
+    $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), 'snapshot_received', date('Y-m-d H:i:s'), json_encode(['snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash], JSON_UNESCAPED_SLASHES)]);
+    $pdo->commit();
+
+    hwi_reply(200, ['ok'=>true,'acknowledged'=>true,'snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash]);
+} catch (Throwable $e) {
+    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+    if ($e instanceof PDOException && (string) $e->getCode() === '23000') hwi_reply(409, ['ok'=>false,'error'=>'nonce_replayed']);
+    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed: '.$e->getMessage());
+    hwi_reply(500, ['ok'=>false,'error'=>'ingest_failed']);
+}
