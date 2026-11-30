@@ -16,19 +16,33 @@ public sealed class InventoryCollector {
   var disks=Query("SELECT Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive");
   var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True");
   var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController");
-  var monitors=Query("SELECT Name,MonitorManufacturer,MonitorType,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
+  var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
+  var logicalDisks=Query("SELECT DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType FROM Win32_LogicalDisk WHERE DriveType=3");
+  var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer");
+  var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0");
   var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
   var host=Get(computer,"DNSHostName")??Get(computer,"Name");
   var payload=new {
    schema_version=1,captured_at=captured,
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
-   operating_system=os,bios,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,network_adapters=network,graphics_adapters=gpu,monitors,
+   operating_system=os,bios,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,printers,pnp_devices=pnpDevices,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
    installed_software=ReadInstalledSoftware()
   };
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
  }
  private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
+ private static List<Dictionary<string,object?>> QueryWmi(string q) {
+  var rows=new List<Dictionary<string,object?>>();
+  try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q));using var result=search.Get();
+   foreach(ManagementObject item in result) using(item) {
+    var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+    foreach(PropertyData p in item.Properties){object? v=p.Value;if(v is Array a)v=a.Cast<object?>().Select(x=>x?.ToString()).ToArray();else if(v is not null&&v is not string&&v is not bool&&v is not int&&v is not long&&v is not uint&&v is not ulong)v=v.ToString();row[p.Name]=v;}
+    rows.Add(row);
+   }
+  } catch(ManagementException){} catch(UnauthorizedAccessException){}
+  return rows;
+ }
  private static List<Dictionary<string,object?>> Query(string q) {
   var rows=new List<Dictionary<string,object?>>();
   try { using var search=new ManagementObjectSearcher(q); using var result=search.Get();
@@ -53,7 +67,7 @@ public sealed class InventoryCollector {
    using var root=Microsoft.Win32.RegistryKey.OpenBaseKey(hive.Item1,hive.Item2);
    using var key=root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
    if(key is null) continue;
-   foreach(var name in key.GetSubKeyNames()) {using var app=key.OpenSubKey(name);var display=app?.GetValue("DisplayName")?.ToString();if(string.IsNullOrWhiteSpace(display))continue;rows.Add(new{name,version=app?.GetValue("DisplayVersion")?.ToString(),publisher=app?.GetValue("Publisher")?.ToString(),install_date=app?.GetValue("InstallDate")?.ToString()});}
+   foreach(var name in key.GetSubKeyNames()) {using var app=key.OpenSubKey(name);var display=app?.GetValue("DisplayName")?.ToString();if(string.IsNullOrWhiteSpace(display))continue;rows.Add(new{name=display,registry_key=name,version=app?.GetValue("DisplayVersion")?.ToString(),publisher=app?.GetValue("Publisher")?.ToString(),install_date=app?.GetValue("InstallDate")?.ToString()});}
   } catch(System.Security.SecurityException) {}
   return rows.ToArray();
  }
