@@ -13,12 +13,10 @@ on:
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tools/maintain-hardware-inventory.php'
-      - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/hardware-inventory-agent-smoke/**'
       - 'docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md'
-      - 'docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md'
       - '.github/workflows/hardware-inventory-agent.yml'
   pull_request:
@@ -226,7 +224,7 @@ jobs:
               "modules/hardware-inventory/agent/publish-win-x64.ps1",
               "modules/hardware-inventory/agent/uninstall.ps1",
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
-            "tools/maintain-hardware-inventory.php"
+              "tools/maintain-hardware-inventory.php"
             ],
             "notes": "Install on a 1.63.14 system using the built-in update installer. No database migration is required. The Windows x64 Agent binary is provided as a separate workflow artifact."
           }
