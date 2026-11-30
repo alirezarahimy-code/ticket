@@ -21,6 +21,7 @@ $directory = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/Dir
 $outbox = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs');
 $transport = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 $installer = $read('modules/hardware-inventory/agent/install.ps1');
+$uninstaller = $read('modules/hardware-inventory/agent/uninstall.ps1');
 $page = $read('modules/hardware-inventory/Page.php');
 $manage = $read('tools/manage-hardware-inventory-agent.php');
 
@@ -50,6 +51,7 @@ $check('operator notes are CSRF protected', str_contains($page, 'require_csrf()'
 $check('device tags are persisted and removable', str_contains($page, 'hardware_inventory_tags') && str_contains($page, 'remove_tag'));
 $check('asset tag can be maintained by authorized operator', str_contains($page, 'set_asset_tag') && str_contains($page, 'UPDATE hardware_inventory_agents SET asset_tag'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
+$check('uninstaller preserves local queue unless explicitly purged', str_contains($uninstaller, 'PurgeData') && str_contains($uninstaller, 'Local inventory queue and DPAPI token retained'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
 $check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
