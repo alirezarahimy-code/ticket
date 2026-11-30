@@ -63,7 +63,7 @@ try {
     $lastHealthError = "no health response received"
     do {
         try {
-            $healthResponse = Invoke-RestMethod -Uri "https://localhost:$port/health" -Method Get -SkipCertificateCheck -TimeoutSec 5
+            $healthResponse = Invoke-RestMethod -Uri "https://127.0.0.1:$port/health" -Method Get -SkipCertificateCheck -TimeoutSec 5
             if ($healthResponse.ok -eq $true) { $healthy = $true; break }
             $lastHealthError = "health endpoint returned an unexpected response: " + ($healthResponse | ConvertTo-Json -Compress)
         } catch { $lastHealthError = $_.Exception.ToString() }
@@ -83,7 +83,7 @@ try {
     [IO.File]::WriteAllBytes($tokenPath,$protected)
     $config = @{
         Inventory = @{
-            Endpoint = "https://localhost:$port/api/hardware-inventory.php"
+            Endpoint = "https://127.0.0.1:$port/api/hardware-inventory.php"
             AgentId = $agentId
             IntervalMinutes = 1440
             MaxQueuedSnapshots = 10000
@@ -109,7 +109,7 @@ try {
     Set-Content -LiteralPath (Join-Path $publishPath "HardwareInventory.Agent.exe") -Value "not-a-windows-service"
     $secureToken = ConvertTo-SecureString $newTokenText -AsPlainText -Force
     try {
-        & $installer -AgentId $agentId -Endpoint "https://localhost:$port/api/hardware-inventory.php" -PublishPath $publishPath -InstallPath $installPath -ServiceName $oldServiceName -TokenSecureString $secureToken
+        & $installer -AgentId $agentId -Endpoint "https://127.0.0.1:$port/api/hardware-inventory.php" -PublishPath $publishPath -InstallPath $installPath -ServiceName $oldServiceName -TokenSecureString $secureToken
         throw "Installer unexpectedly accepted the invalid replacement service."
     }
     catch {
