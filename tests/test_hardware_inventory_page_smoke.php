@@ -7,6 +7,7 @@ $dbPort = getenv('HWI_DB_PORT') ?: '3306';
 $name = getenv('HWI_DB_NAME') ?: 'hwi_test';
 $user = getenv('HWI_DB_USER') ?: 'root';
 $pass = getenv('HWI_DB_PASSWORD') ?: 'root';
+$root = dirname(__DIR__);
 $pdo = new PDO(
     "mysql:host={$host};port={$dbPort};dbname={$name};charset=utf8mb4",
     $user,
