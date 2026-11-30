@@ -59,7 +59,7 @@ try
 
     // A successful HTTP status without the explicit API ACK must never dequeue data.
     var credentials = new CredentialStore(configuration);
-    using (var badHttp = new HttpClient(new StubHandler("{\\"ok\\":true}")))
+    using (var badHttp = new HttpClient(new StubHandler("{\"ok\":true}")))
     {
         var transport = new InventoryTransport(badHttp, configuration, credentials);
         var rejected = false;
@@ -67,7 +67,7 @@ try
         catch (HttpRequestException) { rejected = true; }
         if (!rejected) throw new Exception("Transport accepted a success response without acknowledged=true.");
     }
-    using (var goodHttp = new HttpClient(new StubHandler("{\\"ok\\":true,\\"acknowledged\\":true}")))
+    using (var goodHttp = new HttpClient(new StubHandler("{\"ok\":true,\"acknowledged\":true}")))
     {
         var transport = new InventoryTransport(goodHttp, configuration, credentials);
         await transport.SendAsync(payload, CancellationToken.None);
