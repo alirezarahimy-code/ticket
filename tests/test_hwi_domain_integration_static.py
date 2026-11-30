@@ -44,7 +44,7 @@ def test_page_exposes_selected_only_probe_and_registration_actions():
     assert "بررسی‌نشده" in source
 
 
-def test_selected_deployment_is_module_owned_and_uses_secure_remote_task():
+def test_selected_deployment_is_module_owned_and_uses_secure_powershell_remoting():
     source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
     page = (ROOT / "modules/hardware-inventory/Page.php").read_text(encoding="utf-8")
     deploy = (ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1").read_text(encoding="utf-8")
