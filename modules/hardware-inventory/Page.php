@@ -35,7 +35,28 @@ function hardware_inventory_render_page(array $user): never
             require_permission('hardware_inventory.manage');
             $found = hwi_domain_discover(1000);
             $_SESSION['hwi_domain_computers'] = $found;
-            flash('success', count($found) . ' رایانه از Active Directory دریافت و وضعیت شبکه آن‌ها بررسی شد.');
+            $_SESSION['hwi_domain_selected'] = [];
+            flash('success', count($found) . ' رایانه از Active Directory دریافت شد. هنوز هیچ بررسی شبکه‌ای اجرا نشده است.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'probe_domain_selected') {
+            require_permission('hardware_inventory.manage');
+            $selectedHosts = (array) ($_POST['domain_hosts'] ?? []);
+            $probeResults = hwi_domain_probe_selected($selectedHosts);
+            $computers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+            $_SESSION['hwi_domain_selected'] = array_values(array_map(static fn(array $r): string => $r['hostname'], $probeResults));
+            foreach ($computers as &$pc) {
+                $key = strtolower((string) ($pc['hostname'] ?? ''));
+                if (isset($probeResults[$key])) {
+                    $pc['online'] = $probeResults[$key]['online'];
+                    $pc['scanned_at'] = $probeResults[$key]['scanned_at'];
+                }
+            }
+            unset($pc);
+            $_SESSION['hwi_domain_computers'] = $computers;
+            $onlineCount = count(array_filter($probeResults, static fn(array $r): bool => $r['online']));
+            flash('success', count($probeResults) . ' رایانه انتخاب‌شده بررسی شد؛ ' . $onlineCount . ' آنلاین و ' . (count($probeResults) - $onlineCount) . ' آفلاین/غیرقابل‌دسترسی.');
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
@@ -294,15 +315,18 @@ function hardware_inventory_render_page(array $user): never
     }
     $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
     if ($canManage) {
-        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>این بخش از سرویس LDAP و بررسی دسترسی شبکهٔ موجود در سامانه استفاده می‌کند؛ نتیجه مستقیماً در جداول مستقل Hardware Inventory ثبت می‌شود و جدول قدیمی assets را تغییر نمی‌دهد.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت فهرست دامنه و بررسی آنلاین‌بودن</button></form>';
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>فهرست فقط از LDAP دریافت می‌شود. بررسی آنلاین‌بودن و هر عملیات بعدی صرفاً روی رایانه‌هایی اجرا می‌شود که تیک آن‌ها را انتخاب کرده‌اید.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form>';
         if ($domainComputers !== []) {
-            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field() . '<input type="hidden" name="hwi_action" value="register_domain_selected"><div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
+            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field() . '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
             foreach ($domainComputers as $pc) {
                 if (!is_array($pc)) continue;
                 $host = (string)($pc['hostname'] ?? '');
-                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . (!empty($pc['online']) ? '<span class="badge success">آنلاین</span>' : '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>') . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
+                $checked = in_array($host, (array) ($_SESSION['hwi_domain_selected'] ?? []), true);
+                $online = $pc['online'] ?? null;
+                $networkBadge = $online === true ? '<span class="badge success">آنلاین</span>' : ($online === false ? '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>' : '<span class="badge">بررسی‌نشده</span>');
+                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
             }
-            echo '</tbody></table></div><button class="btn btn-primary" type="submit" style="margin-top:12px">ثبت رایانه‌های انتخاب‌شده در ماژول مستقل و صدور توکن Agent</button></form>';
+            echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button><button class="btn btn-primary" type="submit" name="hwi_action" value="register_domain_selected">ثبت هویت Agent برای رایانه‌های انتخاب‌شده</button></div><p class="muted">ثبت هویت Agent به‌تنهایی به معنی نصب Agent یا استخراج شناسنامه نیست؛ آن مرحله باید جداگانه اجرا و نتیجه‌اش تأیید شود.</p></form>';
         } else {
             echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
         }
