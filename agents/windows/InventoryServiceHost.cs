@@ -8,6 +8,7 @@ internal static class InventoryServiceHost
 {
     public static async Task<int> RunAsync(string[] args)
     {
+        Environment.SetEnvironmentVariable("TICKET_INVENTORY_PREFER_PROTECTED_TOKEN", "true");
         using var host = Host.CreateDefaultBuilder(Array.Empty<string>())
             .UseWindowsService(options => options.ServiceName = "Ticket Hardware Inventory")
             .ConfigureLogging(logging =>
