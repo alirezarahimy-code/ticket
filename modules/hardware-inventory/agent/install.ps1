@@ -82,7 +82,7 @@ finally {
 }
 if ([string]::IsNullOrWhiteSpace($Token)) { throw "Agent token cannot be empty." }
 
-$tokenBackup = Join-Path $env:TEMP "TicketHardwareInventory-token-$nonce.bak"
+$tokenBackup = Join-Path $data ".agent-token-$nonce.bak" # Keep rollback credentials inside the ACL-protected ProgramData directory.
 $previousService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 $previousServiceExists = $null -ne $previousService
 $previousServiceStopped = $false
