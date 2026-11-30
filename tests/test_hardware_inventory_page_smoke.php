@@ -62,7 +62,7 @@ function flash(string $type, string $message): void {}
 function e(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function render_header(string $title, array $viewer): void { echo '<!doctype html><html lang="fa"><head><title>' . e($title) . '</title></head><body>'; }
 function render_footer(): void { echo '</body></html>'; }
-require dirname(__DIR__) . '/modules/hardware-inventory/Page.php';
+require rtrim((string)getenv('HWI_SOURCE_ROOT'), DIRECTORY_SEPARATOR) . '/modules/hardware-inventory/Page.php';
 hardware_inventory_render_page($GLOBALS['hwiPageUser']);
 ROUTER;
 file_put_contents($temp . '/router.php', $router);
@@ -79,6 +79,7 @@ $env['HWI_DB_PORT'] = (string)$dbPort;
 $env['HWI_DB_NAME'] = $name;
 $env['HWI_DB_USER'] = $user;
 $env['HWI_DB_PASSWORD'] = $pass;
+$env['HWI_SOURCE_ROOT'] = $root;
 $process = proc_open(
     [PHP_BINARY, '-S', "127.0.0.1:{$port}", $temp . '/router.php'],
     [0 => ['pipe','r'], 1 => ['file',$logPath,'a'], 2 => ['file',$logPath,'a']],
