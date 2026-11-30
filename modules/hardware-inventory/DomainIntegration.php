@@ -487,7 +487,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
     $powershell = rtrim($powershellRoot, '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
     if (!is_file($powershell)) $powershell = 'powershell.exe';
-    $domain = trim((string) setting('domain_scan_domain', ''));
+    $domain = trim((string) ldap_cfg('domain_suffix', ''));
     $login = $username;
     if (strpos($login, '\\') === false && strpos($login, '@') === false && $domain !== '') $login = $domain . '\\' . $login;
     $jobs = [];
