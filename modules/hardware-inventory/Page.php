@@ -105,6 +105,7 @@ function hardware_inventory_render_page(array $user): never
     $tags = [];
     $selected = null;
     $snapshot = null;
+    $snapshotHistory = [];
     $profileManual = [];
     $autoValues = [];
     $schemaReady = true;
@@ -141,9 +142,18 @@ function hardware_inventory_render_page(array $user): never
             $q->execute([$selectedId]);
             $selected = $q->fetch(PDO::FETCH_ASSOC) ?: null;
             if ($selected) {
-                $s = db()->prepare('SELECT * FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1');
-                $s->execute([$selectedId]);
+                $snapshotId = max(0, (int) ($_GET['snapshot'] ?? 0));
+                if ($snapshotId > 0) {
+                    $s = db()->prepare('SELECT * FROM hardware_inventory_snapshots WHERE agent_id=? AND id=? LIMIT 1');
+                    $s->execute([$selectedId, $snapshotId]);
+                } else {
+                    $s = db()->prepare('SELECT * FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1');
+                    $s->execute([$selectedId]);
+                }
                 $snapshot = $s->fetch(PDO::FETCH_ASSOC) ?: null;
+                $history = db()->prepare('SELECT id,captured_at,received_at FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 50');
+                $history->execute([$selectedId]);
+                $snapshotHistory = $history->fetchAll(PDO::FETCH_ASSOC);
                 $p = db()->prepare('SELECT profile_json FROM hardware_inventory_profiles WHERE agent_id=? LIMIT 1');
                 $p->execute([$selectedId]);
                 $profileDecoded = json_decode((string) ($p->fetchColumn() ?: '{}'), true);
@@ -247,6 +257,23 @@ function hardware_inventory_render_page(array $user): never
                 echo '</tbody></table></div><details style="margin-top:18px"><summary>مشاهده JSON خام برداشت</summary><pre dir="ltr" style="white-space:pre-wrap;overflow:auto;max-height:620px;background:var(--surface-2,#f4f4f4);padding:16px;border-radius:10px">' . e(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') . '</pre></details>';
             } else {
                 echo '<p>هنوز هیچ برداشت سخت‌افزاری از این Agent دریافت نشده است.</p>';
+            }
+            echo '</section>';
+            echo '<section class="card" style="padding:18px;margin-top:18px"><h3>تاریخچه برداشت‌های دستگاه (آخرین ۵۰ مورد)</h3>';
+            if ($snapshotHistory === []) {
+                echo '<p class="muted">هنوز برداشتی برای این دستگاه ثبت نشده است.</p>';
+            } else {
+                echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>زمان برداشت</th><th>زمان دریافت در سامانه</th><th>وضعیت نمایش</th></tr></thead><tbody>';
+                foreach ($snapshotHistory as $historyRow) {
+                    $historyId = (int) $historyRow['id'];
+                    $isSelectedSnapshot = $snapshot && $historyId === (int) $snapshot['id'];
+                    $historyUrl = 'index.php?page=hardware-inventory&id=' . $selectedId . '&snapshot=' . $historyId;
+                    echo '<tr><td><a href="' . e($historyUrl) . '">' . e((string) $historyRow['captured_at']) . '</a></td><td>' . e((string) $historyRow['received_at']) . '</td><td>' . ($isSelectedSnapshot ? '<strong>در حال نمایش</strong>' : '<a href="' . e($historyUrl) . '">مشاهده این برداشت</a>') . '</td></tr>';
+                }
+                echo '</tbody></table></div>';
+            }
+            if ($snapshot && (int) $snapshot['id'] !== (int) ($snapshotHistory[0]['id'] ?? 0)) {
+                echo '<p><a class="btn btn-secondary" href="index.php?page=hardware-inventory&id=' . $selectedId . '">بازگشت به آخرین شناسنامه</a></p>';
             }
             echo '</section>';
             echo '<style>@media print{body *{visibility:hidden!important}#hardware-profile,#hardware-profile *{visibility:visible!important}#hardware-profile{position:absolute;left:0;top:0;width:100%;border:0!important;box-shadow:none!important}#hardware-profile button,#hardware-profile a{display:none!important}}</style><section class="card" style="padding:20px;margin-top:18px" id="hardware-profile"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>شناسنامه کامل دستگاه</h2><p class="muted">ساختار فیلدها مطابق شناسنامه فعلی سامانه؛ مقادیر خودکار از آخرین برداشت و مقادیر دستی از فرم مستقل ذخیره می‌شوند.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" onclick="window.print()">چاپ / ذخیره PDF</button><a class="btn btn-secondary" href="index.php?page=hardware-inventory&id=' . $selectedId . '&export=excel">خروجی Excel</a></div></div>';
