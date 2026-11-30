@@ -14,6 +14,8 @@ $read = static function (string $path) use ($root): string {
 };
 $migration = $read('migrations/043-hardware-inventory-core.sql');
 $migration44 = $read('migrations/044-hardware-inventory-notes-and-tags.sql');
+$migration45 = $read('migrations/045-hardware-inventory-profiles.sql');
+$profile = $read('modules/hardware-inventory/Profile.php');
 $schema = $read('schema.sql');
 $api = $read('api/hardware-inventory.php');
 $agent = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs');
@@ -31,12 +33,17 @@ foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_i
 }
 $check('fresh schema records migration 043', str_contains($schema, "043-hardware-inventory-core.sql"));
 $check('migration 044 creates notes and tags', str_contains($migration44, 'hardware_inventory_notes') && str_contains($migration44, 'hardware_inventory_tags'));
+$check('migration 045 creates independent manual profile storage', str_contains($migration45, 'hardware_inventory_profiles') && str_contains($migration45, 'profile_json'));
+$check('fresh schema includes profile storage and migration baseline', str_contains($schema, 'CREATE TABLE IF NOT EXISTS hardware_inventory_profiles') && str_contains($schema, "045-hardware-inventory-profiles.sql"));
+$check('profile catalog is independent of legacy asset tables', str_contains($profile, 'function hwi_profile_sections') && !str_contains($profile, 'asset_profiles'));
 $check('fresh schema contains notes and tags', str_contains($schema, 'CREATE TABLE IF NOT EXISTS hardware_inventory_notes') && str_contains($schema, 'CREATE TABLE IF NOT EXISTS hardware_inventory_tags'));
 $check('API validates agent token using constant-time comparison', str_contains($api, 'hash_equals'));
 $check('API enforces request timestamp window', str_contains($api, 'request_expired') && str_contains($api, '300'));
 $check('API rejects replayed nonce', str_contains($api, 'nonce_replayed') && str_contains($api, 'hardware_inventory_nonces'));
 $check('API enforces payload limit', str_contains($api, '8*1024*1024'));
 $check('collector avoids Win32_Product', !str_contains($agent, 'Win32_Product'));
+$check('collector provides profile-specific missing hardware sources', str_contains($agent, 'Win32_SystemEnclosure') && str_contains($agent, 'Win32_SoundDevice') && str_contains($agent, 'SecurityCenter2') && str_contains($agent, 'user_profile_count'));
+$check('AD collector captures last logon and online state', str_contains($directory, 'lastLogonTimestamp') && str_contains($directory, 'last_seen') && str_contains($directory, 'online'));
 foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory','Win32_DiskDrive','Win32_NetworkAdapterConfiguration','Win32_VideoController'] as $class) {
     $check("collector includes {$class}", str_contains($agent, $class));
 }
@@ -47,7 +54,10 @@ $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'
 $check('AD collector queries LDAP computer objects', str_contains($directory, 'SearchRequest') && str_contains($directory, 'distinguishedName'));
 $check('AD collector includes RSOP GPO metadata', str_contains($directory, 'RSOP_GPO'));
 $check('LDAP channel signing and sealing are enabled', str_contains($directory, 'SessionOptions.Signing = true') && str_contains($directory, 'SessionOptions.Sealing = true'));
-$check('operator notes are CSRF protected', str_contains($page, 'require_csrf()') && str_contains($page, 'hardware_inventory_notes'));
+$check('profile manual fields are CSRF protected and separately persisted', str_contains($page, 'save_profile') && str_contains($page, 'hardware_inventory_profiles') && str_contains($page, 'require_csrf()'));
+$check('profile UI offers print and spreadsheet export', str_contains($page, 'window.print()') && str_contains($page, 'export=excel'));
+$check('profile automatic values are mapped from agent snapshots', str_contains($page, 'hwi_profile_auto_values') && str_contains($profile, "'machine_serial' => $bios['SerialNumber']"));
+$check('profile catalog retains all 76 source fields and 51 auto flags', substr_count($profile, '"key"') >= 76 && substr_count($profile, '"auto":true') === 51);
 $check('device tags are persisted and removable', str_contains($page, 'hardware_inventory_tags') && str_contains($page, 'remove_tag'));
 $check('asset tag can be maintained by authorized operator', str_contains($page, 'set_asset_tag') && str_contains($page, 'UPDATE hardware_inventory_agents SET asset_tag'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
