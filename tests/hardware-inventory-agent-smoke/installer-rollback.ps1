@@ -50,7 +50,7 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
     $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
-    $certificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddDays(2)
+    $certificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
     $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $certificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
     Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
 
@@ -71,7 +71,7 @@ try {
         try {
             $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -NoProxy
             if ($health.ok -eq $true) { $healthy = $true; break }
-        } catch { $healthError = $_.Exception.Message; Start-Sleep -Seconds 1 }
+        } catch { $exception = $_.Exception; $details = @(); while ($null -ne $exception) { $details += $exception.Message; $exception = $exception.InnerException }; $healthError = $details -join " --> "; Start-Sleep -Seconds 1 }
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
         $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
