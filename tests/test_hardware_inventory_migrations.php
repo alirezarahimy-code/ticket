@@ -60,9 +60,11 @@ $permissionChecks = [
     ["SELECT COUNT(*) FROM role_permissions WHERE role='support_manager' AND permission='hardware_inventory.view'", 1],
     ["SELECT COUNT(*) FROM role_permissions WHERE role='support_manager' AND permission='hardware_inventory.manage'", 1],
     ["SELECT COUNT(*) FROM role_permissions WHERE role='agent' AND permission='hardware_inventory.export'", 1],
+    ["SELECT COUNT(*) FROM role_permissions WHERE role='agent' AND permission='hardware_inventory.view'", 1],
     ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=7 AND permission_code='hardware_inventory.view'", 1],
     ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=7 AND permission_code='hardware_inventory.manage'", 1],
     ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=8 AND permission_code='hardware_inventory.export'", 1],
+    ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=8 AND permission_code='hardware_inventory.view'", 1],
 ];
 foreach ($permissionChecks as [$sql, $expected]) if ((int) $pdo->query($sql)->fetchColumn() !== $expected) throw new RuntimeException('Independent Inventory permission migration failed: ' . $sql);
 
