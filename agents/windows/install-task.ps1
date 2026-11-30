@@ -1,14 +1,20 @@
 [CmdletBinding()]
 param(
-    [switch]$IncludeDirectorySync
+    [switch]$IncludeDirectorySync,
+    [string]$ServiceAccount
 )
 $ErrorActionPreference = "Stop"
 $AgentExe = Join-Path $PSScriptRoot "Ticket.HardwareInventory.Agent.exe"
 $RunnerScript = Join-Path $PSScriptRoot "run-agent.ps1"
 if (-not (Test-Path -LiteralPath $AgentExe -PathType Leaf)) { throw "Agent executable not found: $AgentExe" }
 if (-not (Test-Path -LiteralPath $RunnerScript -PathType Leaf)) { throw "Agent runner script not found: $RunnerScript" }
+$UseServiceAccount = -not [string]::IsNullOrWhiteSpace($ServiceAccount)
+if ($UseServiceAccount -and ($ServiceAccount -notmatch '^[^\\]+\\[^\\]+\$')) {
+    throw "ServiceAccount must be a group Managed Service Account in DOMAIN\name$ format."
+}
 function Get-ConfiguredValue([string]$Name) {
-    foreach ($scope in @("User", "Machine", "Process")) {
+    $scopes = if ($UseServiceAccount) { @("Machine") } else { @("User", "Machine", "Process") }
+    foreach ($scope in $scopes) {
         $value = [Environment]::GetEnvironmentVariable($Name, $scope)
         if (-not [string]::IsNullOrWhiteSpace($value)) { return $value.Trim() }
     }
@@ -30,8 +36,13 @@ if ($IncludeDirectorySync) {
         if ([string]::IsNullOrWhiteSpace((Get-ConfiguredValue $name))) { throw "Directory sync requested but $name is not configured." }
     }
 }
-$identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-$principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Highest
+if ($UseServiceAccount) {
+    $identity = $ServiceAccount
+    $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType ServiceAccount -RunLevel Highest
+} else {
+    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Highest
+}
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $powerShellExe = (Get-Command powershell.exe -ErrorAction Stop).Source
@@ -43,5 +54,10 @@ if ($IncludeDirectorySync) {
     $directoryAction = New-ScheduledTaskAction -Execute $powerShellExe -Argument $directoryArguments
     Register-ScheduledTask -TaskName "Ticket Hardware Inventory - Active Directory" -Description "Synchronize Active Directory computer objects every six hours." -Action $directoryAction -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 }
-Write-Host "Scheduled task installed for $identity. It runs every six hours when this user is logged on."
+if ($UseServiceAccount) {
+    Write-Host "Scheduled task installed for gMSA $identity. It can run without an interactive user session."
+    Write-Host "All TICKET_* configuration values were read from Machine environment scope."
+} else {
+    Write-Host "Scheduled task installed for $identity. It runs every six hours when this user is logged on."
+}
 Write-Host "The agent stores pending hardware reports in the current user's LocalAppData outbox."
