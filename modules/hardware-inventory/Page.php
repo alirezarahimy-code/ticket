@@ -171,10 +171,13 @@ function hardware_inventory_render_page(array $user): never
     }
 
     if ($selected && (string) ($_GET['export'] ?? '') === 'excel' && function_exists('excel_download')) {
+        $exportPayload = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
+        $exportPayload = is_array($exportPayload) ? $exportPayload : [];
+        $exportAutoValues = hwi_profile_auto_values($exportPayload);
         $exportRows = [];
         foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
             $isAuto = !empty($field['auto']);
-            $value = $isAuto ? ($autoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? '');
+            $value = $isAuto ? ($exportAutoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? '');
             $exportRows[] = [(string) $section['title'], (string) $field['label'], hwi_profile_text($value), $isAuto ? 'خودکار' : 'دستی'];
         }
         excel_download('hardware-profile-' . $selectedId . '.xlsx', 'شناسنامه سخت‌افزاری', ['بخش', 'عنوان فیلد', 'مقدار', 'روش تکمیل'], $exportRows);
