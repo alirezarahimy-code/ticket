@@ -11,6 +11,7 @@ on:
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tests/test_hardware_inventory_contract.php'
+      - 'tests/test_hardware_inventory_migrations.php'
       - '.github/workflows/hardware-inventory-agent.yml'
   pull_request:
     paths:
@@ -23,6 +24,8 @@ on:
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tests/test_hardware_inventory_contract.php'
+      - 'tests/test_hardware_inventory_migrations.php'
+      - '.github/workflows/hardware-inventory-agent.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,6 +57,42 @@ jobs:
           php -l modules/hardware-inventory/Page.php
           php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
+
+  mariadb-migrations:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: hwi_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      HWI_DB_HOST: 127.0.0.1
+      HWI_DB_PORT: 3306
+      HWI_DB_NAME: hwi_test
+      HWI_DB_USER: root
+      HWI_DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            migrations
+            tests
+          sparse-checkout-cone-mode: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql
+      - name: Apply migrations twice and verify schema, data and foreign keys
+        run: php tests/test_hardware_inventory_migrations.php
+
   windows-agent:
     runs-on: windows-latest
     steps:
@@ -82,7 +121,7 @@ jobs:
           if-no-files-found: error
 
   update-package:
-    needs: [contract, windows-agent]
+    needs: [contract, mariadb-migrations, windows-agent]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
