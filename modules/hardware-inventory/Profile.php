@@ -42,97 +42,177 @@ function hwi_profile_auto_values(array $payload): array
     $os = is_array($payload['operating_system'] ?? null) ? $payload['operating_system'] : [];
     $bios = is_array($payload['bios'] ?? null) ? $payload['bios'] : [];
     $directory = is_array($payload['directory'] ?? null) ? $payload['directory'] : [];
-    $disks = is_array($payload['physical_disks'] ?? null) ? array_values($payload['physical_disks']) : [];
-    $cpus = is_array($payload['processors'] ?? null) ? array_values($payload['processors']) : [];
-    $rams = is_array($payload['memory_modules'] ?? null) ? array_values($payload['memory_modules']) : [];
-    $gpus = is_array($payload['graphics_adapters'] ?? null) ? array_values($payload['graphics_adapters']) : [];
-    $networks = is_array($payload['network_adapters'] ?? null) ? array_values($payload['network_adapters']) : [];
-    $interfaces = is_array($payload['network_interfaces'] ?? null) ? array_values($payload['network_interfaces']) : [];
-    $monitors = is_array($payload['display_monitors'] ?? null) ? array_values($payload['display_monitors']) : (is_array($payload['monitors'] ?? null) ? array_values($payload['monitors']) : []);
-    $printers = is_array($payload['printers'] ?? null) ? array_values($payload['printers']) : [];
-    $pnp = is_array($payload['pnp_devices'] ?? null) ? array_values($payload['pnp_devices']) : [];
-    $audio = is_array($payload['audio_devices'] ?? null) ? array_values($payload['audio_devices']) : [];
-    $antivirus = is_array($payload['antivirus_products'] ?? null) ? array_values($payload['antivirus_products']) : [];
+    $rows = static function (string $key) use ($payload): array {
+        $value = $payload[$key] ?? [];
+        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+    };
+    $disks = $rows('physical_disks');
+    usort($disks, static function (array $a, array $b): int {
+        $ai = (int) ($a['Index'] ?? PHP_INT_MAX);
+        $bi = (int) ($b['Index'] ?? PHP_INT_MAX);
+        return ($ai <=> $bi) ?: strcasecmp((string) ($a['Model'] ?? ''), (string) ($b['Model'] ?? ''));
+    });
+    $rams = $rows('memory_modules');
+    usort($rams, static function (array $a, array $b): int {
+        $ak = (string) ($a['DeviceLocator'] ?? $a['BankLabel'] ?? $a['PartNumber'] ?? '');
+        $bk = (string) ($b['DeviceLocator'] ?? $b['BankLabel'] ?? $b['PartNumber'] ?? '');
+        return strcasecmp($ak, $bk);
+    });
+    $gpus = $rows('graphics_adapters');
+    usort($gpus, static fn(array $a, array $b): int => strcasecmp((string) ($a['Name'] ?? ''), (string) ($b['Name'] ?? '')));
+    $networks = $rows('network_adapters');
+    $interfaces = $rows('network_interfaces');
+    $pnp = $rows('pnp_devices');
+    $audio = $rows('audio_devices');
+    $antivirus = $rows('antivirus_products');
     $profileCount = max(0, (int) ($payload['user_profile_count'] ?? 0));
-    $sumRam = 0;
-    foreach ($rams as $row) if (is_array($row)) $sumRam += (int) ($row['Capacity'] ?? 0);
-    $first = static fn(array $rows, string $key): mixed => isset($rows[0]) && is_array($rows[0]) ? ($rows[0][$key] ?? null) : null;
-    $formatRam = static function (mixed $row): string {
-        if (!is_array($row)) return '';
-        $bytes = (int) ($row['Capacity'] ?? 0);
-        $size = $bytes > 0 ? number_format($bytes / 1073741824, 1) . ' GB' : '';
-        return trim($size . ' ' . (string) ($row['Manufacturer'] ?? '') . ' ' . (string) ($row['PartNumber'] ?? ''));
-    };
-    $ips = []; $macs = []; $cards = [];
-    foreach ($networks as $row) if (is_array($row)) {
-        $ips = array_merge($ips, (array) ($row['IPAddress'] ?? []));
-        if (!empty($row['MACAddress'])) $macs[] = (string) $row['MACAddress'];
-        if (!empty($row['Description'])) $cards[] = (string) $row['Description'];
-    }
-    $pnpByClass = static function (array $rows, array $needles): string {
-        $found = [];
-        foreach ($rows as $row) if (is_array($row)) {
-            $name = (string) ($row['Name'] ?? '');
-            $class = (string) ($row['PNPClass'] ?? '');
-            foreach ($needles as $needle) if (stripos($name, $needle) !== false || stripos($class, $needle) !== false) { $found[] = $name; break; }
+
+    $first = static function (array $items, string $key): string {
+        foreach ($items as $item) {
+            $value = trim((string) ($item[$key] ?? ''));
+            if ($value !== '') return $value;
         }
-        return implode('، ', array_unique(array_filter($found)));
+        return '';
     };
-    $networkUp = false;
-    foreach ($interfaces as $row) if (is_array($row) && strtolower((string) ($row['status'] ?? '')) === 'up') $networkUp = true;
+    $bytes = static function (mixed $value): string {
+        $size = (int) $value;
+        if ($size <= 0) return '';
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $power = min((int) floor(log($size, 1024)), count($units) - 1);
+        return number_format($size / (1024 ** $power), 1) . ' ' . $units[$power];
+    };
+    $usableIp = static function (mixed $candidate): string {
+        $ip = trim((string) $candidate);
+        if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) return '';
+        if (in_array(strtolower($ip), ['0.0.0.0', '::', '127.0.0.1', '::1'], true)) return '';
+        if (strncmp($ip, '169.254.', 8) === 0 || stripos($ip, 'fe80:') === 0) return '';
+        return $ip;
+    };
+
+    // Match the legacy profile's primary-NIC selection: prefer an adapter with
+    // a usable address and default gateway, rather than concatenating loopback,
+    // virtual, disconnected and APIPA addresses from every adapter.
+    $networkCandidates = [];
+    foreach ($networks as $adapter) {
+        $ips = array_values(array_filter(array_map($usableIp, (array) ($adapter['IPAddress'] ?? []))));
+        if ($ips === []) continue;
+        $gateways = array_values(array_filter(array_map($usableIp, (array) ($adapter['DefaultIPGateway'] ?? []))));
+        foreach ($ips as $ip) $networkCandidates[] = ['ip' => $ip, 'adapter' => $adapter, 'gateway' => $gateways !== []];
+    }
+    usort($networkCandidates, static fn(array $a, array $b): int => (int) $b['gateway'] <=> (int) $a['gateway']);
+    $primaryNetwork = $networkCandidates[0]['adapter'] ?? [];
+    $ip = (string) ($networkCandidates[0]['ip'] ?? '');
+    $mac = trim((string) ($primaryNetwork['MACAddress'] ?? ''));
+    if ($mac === '') $mac = $first($networks, 'MACAddress');
+    $netcard = trim((string) ($primaryNetwork['Description'] ?? ''));
+    if ($netcard === '') $netcard = $first($networks, 'Description');
+
+    $computerModel = trim((string) ($computer['manufacturer'] ?? '') . ' ' . (string) ($computer['model'] ?? ''));
+    $caseModel = trim((string) ($payload['computer']['case_model'] ?? ''));
+    $enclosure = is_array($payload['enclosure'] ?? null) ? $payload['enclosure'] : [];
+    if ($caseModel === '') $caseModel = trim((string) ($enclosure['Manufacturer'] ?? '') . ' ' . (string) ($enclosure['Model'] ?? ''));
+
     $monitorNames = [];
-    foreach ($monitors as $row) if (is_array($row)) $monitorNames[] = hwi_profile_text($row['Name'] ?? $row['UserFriendlyName'] ?? '') ?: hwi_profile_text($row['MonitorType'] ?? $row['InstanceName'] ?? '');
+    foreach ($rows('monitors') as $monitor) {
+        $friendly = $monitor['UserFriendlyName'] ?? null;
+        if (is_array($friendly)) {
+            $codes = array_values(array_filter(array_map('intval', $friendly), static fn(int $v): bool => $v > 0 && $v <= 65535));
+            if ($codes !== []) {
+                $packed = pack('v*', ...$codes);
+                if (function_exists('iconv')) $friendly = @iconv('UTF-16LE', 'UTF-8//IGNORE', $packed);
+                else $friendly = implode('', array_map(static fn(int $v): string => $v <= 127 ? chr($v) : '', $codes));
+            }
+        }
+        $name = trim(str_replace("\0", '', (string) ($friendly ?? '')));
+        if ($name === '') $name = trim((string) ($monitor['Name'] ?? $monitor['MonitorType'] ?? $monitor['InstanceName'] ?? ''));
+        if ($name !== '') $monitorNames[] = $name;
+    }
+    if ($monitorNames === []) {
+        foreach ($rows('display_monitors') as $monitor) {
+            $name = trim((string) ($monitor['Name'] ?? $monitor['MonitorType'] ?? ''));
+            if ($name !== '') $monitorNames[] = $name;
+        }
+    }
+
     $printerNames = [];
-    foreach ($printers as $row) if (is_array($row)) $printerNames[] = (string) ($row['Name'] ?? '');
-    $gpuMemory = static function (mixed $v): string {
-        $bytes = (int) $v;
-        return $bytes > 0 ? number_format($bytes / 1073741824, 1) . ' GB' : '';
-    };
-    $adStatus = (string) ($directory['status'] ?? '');
+    foreach ($rows('printers') as $printer) {
+        $name = trim((string) ($printer['Name'] ?? ''));
+        if ($name === '') continue;
+        $kind = !empty($printer['Network']) ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)';
+        $printerNames[] = $name . $kind;
+    }
+    $scannerNames = [];
+    $keyboardNames = [];
+    $mouseNames = [];
+    $barcodeNames = [];
+    foreach ($pnp as $device) {
+        $name = trim((string) ($device['Name'] ?? ''));
+        $class = trim((string) ($device['PNPClass'] ?? ''));
+        if ($name === '') continue;
+        if (preg_match('/barcode|bar code|بارکد/i', $name)) $barcodeNames[] = $name;
+        if (preg_match('/scanner|image/i', $class . ' ' . $name) && !preg_match('/camera|webcam|دوربین/i', $name)) $scannerNames[] = $name;
+        if (stripos($class, 'keyboard') !== false || stripos($name, 'keyboard') !== false) $keyboardNames[] = $name;
+        if (stripos($class, 'mouse') !== false || stripos($name, 'mouse') !== false) $mouseNames[] = $name;
+    }
+    $networkUp = $ip !== '';
+    foreach ($interfaces as $interface) {
+        if (strtolower((string) ($interface['status'] ?? '')) === 'up' && $networkUp) $networkUp = true;
+    }
+
+    $rawInstall = trim((string) ($os['InstallDate'] ?? ''));
+    $installDate = '';
+    if (preg_match('/^(\d{4})-?(\d{2})-?(\d{2})/', $rawInstall, $m)
+        && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        $installDate = $m[1] . '-' . $m[2] . '-' . $m[3];
+    }
+    $currentUser = trim((string) ($computer['current_user'] ?? ''));
+    $currentUser = trim((string) preg_replace('/^.*\\\\/', '', $currentUser));
+
     return [
         'computer_type' => $computer['computer_type'] ?? '',
-        'user_login' => $computer['current_user'] ?? '',
+        'user_login' => $currentUser,
         'os_name' => $os['Caption'] ?? '',
         'hostname' => $computer['hostname'] ?? '',
         'machine_serial' => $bios['SerialNumber'] ?? '',
-        'machine_model' => $computer['model'] ?? '',
+        'machine_model' => $computerModel,
         'windows_serial' => $os['SerialNumber'] ?? '',
         'os_version' => trim((string) ($os['Version'] ?? '') . ' ' . (string) ($os['BuildNumber'] ?? '')),
-        'os_install_path' => $os['WindowsDirectory'] ?? '',
-        'user_count' => $profileCount,
-        'os_install_date' => $os['InstallDate'] ?? '',
-        'disk1_model' => $first($disks, 'Model'),
-        'disk1_capacity' => isset($disks[0]['Size']) ? number_format((float) $disks[0]['Size'] / 1073741824, 1) . ' GB' : '',
-        'disk1_serial' => $first($disks, 'SerialNumber'),
+        'os_install_path' => $os['WindowsDirectory'] ?? $os['SystemDrive'] ?? '',
+        'user_count' => $profileCount > 0 ? (string) $profileCount : '',
+        'os_install_date' => $installDate,
+        'disk1_model' => $disks[0]['Model'] ?? '',
+        'disk1_capacity' => isset($disks[0]['Size']) ? $bytes($disks[0]['Size']) : '',
+        'disk1_serial' => $disks[0]['SerialNumber'] ?? '',
         'disk2_model' => $disks[1]['Model'] ?? '',
-        'disk2_capacity' => isset($disks[1]['Size']) ? number_format((float) $disks[1]['Size'] / 1073741824, 1) . ' GB' : '',
+        'disk2_capacity' => isset($disks[1]['Size']) ? $bytes($disks[1]['Size']) : '',
         'disk2_serial' => $disks[1]['SerialNumber'] ?? '',
-        'motherboard_model' => $first(is_array($payload['motherboards'] ?? null) ? $payload['motherboards'] : [], 'Manufacturer'),
-        'motherboard_product' => $first(is_array($payload['motherboards'] ?? null) ? $payload['motherboards'] : [], 'Product'),
-        'motherboard_serial' => $first(is_array($payload['motherboards'] ?? null) ? $payload['motherboards'] : [], 'SerialNumber'),
-        'cpu_model' => $first($cpus, 'Name'),
-        'cpu_serial' => $first($cpus, 'ProcessorId'),
-        'cpu_cores' => $first($cpus, 'NumberOfCores'),
-        'ram1' => $formatRam($rams[0] ?? null),
-        'ram2' => $formatRam($rams[1] ?? null),
-        'ram_total' => $sumRam > 0 ? number_format($sumRam / 1073741824, 1) . ' GB' : '',
-        'gpu1_model' => $first($gpus, 'Name'),
-        'gpu1_memory' => $gpuMemory($first($gpus, 'AdapterRAM')),
+        'motherboard_model' => $first($rows('motherboards'), 'Manufacturer'),
+        'motherboard_product' => $first($rows('motherboards'), 'Product'),
+        'motherboard_serial' => $first($rows('motherboards'), 'SerialNumber'),
+        'cpu_model' => $first($rows('processors'), 'Name'),
+        'cpu_serial' => $first($rows('processors'), 'ProcessorId'),
+        'cpu_cores' => $first($rows('processors'), 'NumberOfCores'),
+        'ram1' => isset($rams[0]) ? trim((string) ($rams[0]['Manufacturer'] ?? '') . ' ' . (string) ($rams[0]['PartNumber'] ?? '') . ' ' . $bytes($rams[0]['Capacity'] ?? 0)) : '',
+        'ram2' => isset($rams[1]) ? trim((string) ($rams[1]['Manufacturer'] ?? '') . ' ' . (string) ($rams[1]['PartNumber'] ?? '') . ' ' . $bytes($rams[1]['Capacity'] ?? 0)) : '',
+        'ram_total' => array_sum(array_map(static fn(array $r): int => (int) ($r['Capacity'] ?? 0), $rams)) > 0
+            ? $bytes(array_sum(array_map(static fn(array $r): int => (int) ($r['Capacity'] ?? 0), $rams))) : '',
+        'gpu1_model' => $gpus[0]['Name'] ?? '',
+        'gpu1_memory' => isset($gpus[0]['AdapterRAM']) ? $bytes($gpus[0]['AdapterRAM']) : '',
         'gpu2_model' => $gpus[1]['Name'] ?? '',
-        'gpu2_memory' => isset($gpus[1]['AdapterRAM']) ? $gpuMemory($gpus[1]['AdapterRAM']) : '',
-        'audio' => implode('، ', array_filter(array_map(static fn($r): string => is_array($r) ? (string) ($r['Name'] ?? '') : '', $audio))),
-        'ip_address' => implode('، ', array_unique(array_filter(array_map('trim', $ips)))),
-        'mac_address' => implode('، ', array_unique($macs)),
-        'netcard' => implode('، ', array_unique($cards)),
+        'gpu2_memory' => isset($gpus[1]['AdapterRAM']) ? $bytes($gpus[1]['AdapterRAM']) : '',
+        'audio' => implode('، ', array_values(array_unique(array_filter(array_map(static fn(array $r): string => (string) ($r['Name'] ?? ''), $audio))))),
+        'ip_address' => $ip,
+        'mac_address' => $mac,
+        'netcard' => $netcard,
         'connected_network' => $networkUp,
-        'monitor_model' => implode('، ', array_unique(array_filter($monitorNames))),
-        'printer_model' => implode('، ', array_unique(array_filter($printerNames))),
-        'scanner_model' => $pnpByClass($pnp, ['scanner','image']),
-        'keyboard_model' => $pnpByClass($pnp, ['keyboard']),
-        'mouse_model' => $pnpByClass($pnp, ['mouse']),
-        'barcode_reader' => $pnpByClass($pnp, ['barcode','bar code','reader']),
-        'antivirus' => implode('، ', array_filter(array_map(static fn($r): string => is_array($r) ? (string) ($r['displayName'] ?? $r['productName'] ?? $r['Name'] ?? '') : '', $antivirus))),
-        'case_model' => $computer['case_model'] ?? '',
+        'monitor_model' => implode('، ', array_values(array_unique($monitorNames))),
+        'printer_model' => implode('، ', array_values(array_unique($printerNames))),
+        'scanner_model' => implode('، ', array_values(array_unique($scannerNames))),
+        'keyboard_model' => implode('، ', array_values(array_unique($keyboardNames))),
+        'mouse_model' => implode('، ', array_values(array_unique($mouseNames))),
+        'barcode_reader' => implode('، ', array_values(array_unique($barcodeNames))),
+        'antivirus' => implode('، ', array_filter(array_map(static fn(array $r): string => (string) ($r['displayName'] ?? $r['productName'] ?? $r['Name'] ?? ''), $antivirus))),
+        'case_model' => $caseModel,
         'ad_dn' => $directory['distinguished_name'] ?? '',
         'ad_os' => $directory['operating_system'] ?? '',
         'ad_os_version' => $directory['operating_system_version'] ?? '',
@@ -143,3 +223,4 @@ function hwi_profile_auto_values(array $payload): array
         'ad_description' => $directory['description'] ?? '',
     ];
 }
+
