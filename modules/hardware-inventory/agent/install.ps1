@@ -47,6 +47,16 @@ function Set-HwiRestrictedAcl([string]$Path,[bool]$Directory) {
 function Protect-HwiCredentialFile([string]$Path) {
     Set-HwiRestrictedAcl -Path $Path -Directory $false
 }
+function Protect-HwiDataDirectory([string]$Path) {
+    Set-HwiRestrictedAcl -Path $Path -Directory $true
+    $children = @(Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop | Sort-Object { $_.FullName.Length })
+    foreach ($item in $children) {
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Reparse points are not allowed inside the Agent data directory ($($item.FullName))."
+        }
+        Set-HwiRestrictedAcl -Path $item.FullName -Directory ([bool]$item.PSIsContainer)
+    }
+}
 try { [void][Guid]::Parse($AgentId) } catch { throw "AgentId must be a valid UUID." }
 
 $exeName = "HardwareInventory.Agent.exe"
@@ -131,7 +141,7 @@ try {
     if (-not (Test-Path (Join-Path $stagePath $exeName))) { throw "Staged Agent executable is missing." }
 
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    Set-HwiRestrictedAcl -Path $data -Directory $true
+    Protect-HwiDataDirectory -Path $data
     if ($previousTokenExists) {
         Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force
         Protect-HwiCredentialFile $tokenBackup
