@@ -2,7 +2,7 @@ name: Hardware Inventory Agent
 on:
   push:
     branches:
-      - 'arena/hardware-inventory-hardening'
+      - 'arena/hwi-1.63.12-hardening'
     tags:
       - 'hardware-inventory-1.63.12'
     paths:
