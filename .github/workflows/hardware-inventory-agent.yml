@@ -70,7 +70,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hardware-inventory-${{ github.ref }}
+  group: hardware-inventory-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   contract:
