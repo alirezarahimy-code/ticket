@@ -1,5 +1,6 @@
 using HardwareInventory.Agent;
-var builder=Host.CreateApplicationBuilder(args);
+SQLitePCL.Batteries_V2.Init();
+var builder=Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args=args, ContentRootPath=AppContext.BaseDirectory });
 builder.Services.AddWindowsService(o=>o.ServiceName="Ticket Hardware Inventory Agent");
 builder.Services.AddSingleton<CredentialStore>();
 builder.Services.AddSingleton<OutboxStore>();
