@@ -108,6 +108,10 @@ $check('retention command is CLI-only and defaults to dry-run', str_contains($re
 $check('retention preserves latest snapshots per agent', str_contains($retention, 'ROW_NUMBER() OVER (PARTITION BY agent_id') && str_contains($retention, 'keep-latest'));
 $check('retention never deletes operator notes, tags or manual profiles', str_contains($retention, 'Notes, tags, device records and manual profile fields are never deleted'));
 $check('offline queue has a configurable hard safety limit', str_contains($outbox, 'MaxQueuedSnapshots') && str_contains($outbox, 'no queued data was deleted'));
+$worker = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryWorker.cs');
+$check('Agent drains before collection and defers collection while outbox is full', str_contains($outbox, 'IsAtCapacity') && str_contains($worker, 'await Drain(ct)') && str_contains($worker, 'if(outbox.IsAtCapacity())'));
+$check('Agent uses bounded batch draining for offline recovery', str_contains($worker, 'i<250') && str_contains($worker, 'FromMinutes(1)'));
+
 $check('agent requires explicit API acknowledgement before deleting queued snapshot', str_contains($transportSource, 'acknowledged') && str_contains($transportSource, 'did not contain a valid acknowledgement'));
 $check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
