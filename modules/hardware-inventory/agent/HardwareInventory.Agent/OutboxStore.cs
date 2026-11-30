@@ -11,15 +11,18 @@ public sealed class OutboxStore(IConfiguration configuration) {
  CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,payload TEXT NOT NULL,captured_at TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT NULL);
  CREATE INDEX IF NOT EXISTS ix_outbox_id ON outbox(id);
  """;q.ExecuteNonQuery();return c;}
+ private int MaximumQueuedSnapshots => Math.Clamp((configuration.GetSection("Inventory").Get<AgentOptions>()??new()).MaxQueuedSnapshots,100,100000);
+ public bool IsAtCapacity(){
+  using var c=Open();using var q=c.CreateCommand();q.CommandText="SELECT COUNT(*) FROM outbox";
+  return Convert.ToInt64(q.ExecuteScalar())>=MaximumQueuedSnapshots;
+ }
  public void Enqueue(string payload,string captured){
   var encrypted=Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(payload),Entropy,DataProtectionScope.LocalMachine));
-  var options=configuration.GetSection("Inventory").Get<AgentOptions>()??new();
-  var maximum=Math.Clamp(options.MaxQueuedSnapshots,100,100000);
   using var c=Open();
   using(var count=c.CreateCommand()){
    count.CommandText="SELECT COUNT(*) FROM outbox";
    var queued=Convert.ToInt64(count.ExecuteScalar());
-   if(queued>=maximum)throw new InvalidOperationException($"Offline inventory queue reached its safety limit ({maximum} snapshots); no queued data was deleted.");
+   if(queued>=MaximumQueuedSnapshots)throw new InvalidOperationException($"Offline inventory queue reached its safety limit ({MaximumQueuedSnapshots} snapshots); no queued data was deleted.");
   }
   using var q=c.CreateCommand();q.CommandText="INSERT INTO outbox(payload,captured_at) VALUES($p,$t)";q.Parameters.AddWithValue("$p",encrypted);q.Parameters.AddWithValue("$t",captured);q.ExecuteNonQuery();
  }
