@@ -48,7 +48,7 @@ function hwi_profile_auto_values(array $payload): array
     $gpus = is_array($payload['graphics_adapters'] ?? null) ? array_values($payload['graphics_adapters']) : [];
     $networks = is_array($payload['network_adapters'] ?? null) ? array_values($payload['network_adapters']) : [];
     $interfaces = is_array($payload['network_interfaces'] ?? null) ? array_values($payload['network_interfaces']) : [];
-    $monitors = is_array($payload['monitors'] ?? null) ? array_values($payload['monitors']) : [];
+    $monitors = is_array($payload['display_monitors'] ?? null) ? array_values($payload['display_monitors']) : (is_array($payload['monitors'] ?? null) ? array_values($payload['monitors']) : []);
     $printers = is_array($payload['printers'] ?? null) ? array_values($payload['printers']) : [];
     $pnp = is_array($payload['pnp_devices'] ?? null) ? array_values($payload['pnp_devices']) : [];
     $audio = is_array($payload['audio_devices'] ?? null) ? array_values($payload['audio_devices']) : [];
@@ -81,7 +81,7 @@ function hwi_profile_auto_values(array $payload): array
     $networkUp = false;
     foreach ($interfaces as $row) if (is_array($row) && strtolower((string) ($row['status'] ?? '')) === 'up') $networkUp = true;
     $monitorNames = [];
-    foreach ($monitors as $row) if (is_array($row)) $monitorNames[] = hwi_profile_text($row['UserFriendlyName'] ?? '') ?: hwi_profile_text($row['InstanceName'] ?? '');
+    foreach ($monitors as $row) if (is_array($row)) $monitorNames[] = hwi_profile_text($row['Name'] ?? $row['UserFriendlyName'] ?? '') ?: hwi_profile_text($row['MonitorType'] ?? $row['InstanceName'] ?? '');
     $printerNames = [];
     foreach ($printers as $row) if (is_array($row)) $printerNames[] = (string) ($row['Name'] ?? '');
     $gpuMemory = static function (mixed $v): string {
@@ -139,7 +139,7 @@ function hwi_profile_auto_values(array $payload): array
         'ad_last_logon' => $directory['last_logon'] ?? '',
         'ad_last_seen' => $directory['last_seen'] ?? '',
         'ad_scanned_at' => $directory['scanned_at'] ?? ($payload['captured_at'] ?? ''),
-        'ad_online' => !empty($directory['online']),
+        'ad_online' => array_key_exists('online', $directory) ? (bool) $directory['online'] : '',
         'ad_description' => $directory['description'] ?? '',
     ];
 }
