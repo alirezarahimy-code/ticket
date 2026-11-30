@@ -109,8 +109,17 @@ try {
     # Start the previous real Windows service and prove that its old DPAPI token is accepted over HTTPS.
     & sc.exe create $oldServiceName binPath= "`"$(Join-Path $installPath 'HardwareInventory.Agent.exe')`"" start= demand DisplayName= "Ticket Hardware Inventory Rollback Test" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create previous test service." }
-    Start-Service -Name $oldServiceName
-    (Get-Service -Name $oldServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
+    try {
+        Start-Service -Name $oldServiceName
+        (Get-Service -Name $oldServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
+    } catch {
+        $serviceQuery = (& sc.exe queryex $oldServiceName 2>&1 | Out-String)
+        $serviceConfig = (& sc.exe qc $oldServiceName 2>&1 | Out-String)
+        $recentEvents = Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'TicketHardwareInventory|HardwareInventory.Agent' } |
+            Select-Object -First 8 TimeCreated,ProviderName,Id,Message | Format-List | Out-String
+        throw "Previous Agent service failed to start: $($_.Exception.Message). SC query: $serviceQuery SC config: $serviceConfig Application events: $recentEvents"
+    }
     $initialAccepted = Wait-ForAcceptedRequest $serverLog 0 180
 
     # The replacement is deliberately not a Windows service. Its startup must fail after the old service is stopped and moved.
