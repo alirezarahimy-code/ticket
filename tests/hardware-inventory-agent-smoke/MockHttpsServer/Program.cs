@@ -19,13 +19,15 @@ var app = builder.Build();
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
 app.MapPost("/api/hardware-inventory.php", async (HttpContext context) =>
 {
-    await context.Request.Body.CopyToAsync(Stream.Null, context.RequestAborted);
+    using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);
+    var body = await reader.ReadToEndAsync(context.RequestAborted);
     var supplied = context.Request.Headers["X-Agent-Token"].ToString();
     var expectedBytes = Encoding.UTF8.GetBytes(expectedToken);
     var suppliedBytes = Encoding.UTF8.GetBytes(supplied);
     var accepted = expectedBytes.Length == suppliedBytes.Length
         && CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes);
-    File.AppendAllText(logPath, $"{DateTimeOffset.UtcNow:O} {(accepted ? "accepted" : "rejected")}\n");
+    var rollbackMarker = body.Contains("hwi-rollback-queue-preservation", StringComparison.Ordinal) ? " hwi-rollback-queue-preservation" : "";
+    File.AppendAllText(logPath, $"{DateTimeOffset.UtcNow:O} {(accepted ? "accepted" : "rejected")}{(accepted ? rollbackMarker : "")}\n");
     if (!accepted)
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
