@@ -108,8 +108,17 @@ function hardware_inventory_render_page(array $user): never
     $profileManual = [];
     $autoValues = [];
     $schemaReady = true;
+    $dashboard = ['total' => 0, 'enabled' => 0, 'disabled' => 0, 'stale' => 0, 'latest_snapshot_at' => null];
     $search = trim((string) ($_GET['q'] ?? ''));
     try {
+        $dashboardQuery = db()->query("SELECT
+            COUNT(*) AS total,
+            COALESCE(SUM(is_enabled = 1), 0) AS enabled,
+            COALESCE(SUM(is_enabled = 0), 0) AS disabled,
+            COALESCE(SUM(is_enabled = 1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL 48 HOUR)), 0) AS stale,
+            (SELECT MAX(captured_at) FROM hardware_inventory_snapshots) AS latest_snapshot_at
+            FROM hardware_inventory_agents");
+        $dashboard = $dashboardQuery->fetch(PDO::FETCH_ASSOC) ?: $dashboard;
         $sql = 'SELECT a.*, (SELECT COUNT(*) FROM hardware_inventory_snapshots s WHERE s.agent_id=a.id) AS snapshot_count,
                 (SELECT MAX(s.captured_at) FROM hardware_inventory_snapshots s WHERE s.agent_id=a.id) AS last_snapshot_at
                 FROM hardware_inventory_agents a';
@@ -171,9 +180,9 @@ function hardware_inventory_render_page(array $user): never
     if (!$schemaReady) {
         echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>پس از پشتیبان‌گیری، migrationهای 043، 044 و 045 را به‌ترتیب روی پایگاه‌داده اجرا کنید. این ماژول جداول مستقل دارد و جدول قدیمی assets را تغییر نمی‌دهد.</p></section>';
     } else {
-        $active = count(array_filter($agents, static fn(array $a): bool => (int) $a['is_enabled'] === 1));
-        $snapshots = array_sum(array_map(static fn(array $a): int => (int) $a['snapshot_count'], $agents));
-        echo '<section class="stats-grid"><article class="stat-card"><span>Agentهای منطبق</span><strong>' . count($agents) . '</strong></article><article class="stat-card"><span>Agent فعال</span><strong>' . $active . '</strong></article><article class="stat-card"><span>برداشت دریافت‌شده</span><strong>' . $snapshots . '</strong></article></section>';
+        $snapshotsQuery = db()->query('SELECT COUNT(*) FROM hardware_inventory_snapshots');
+        $snapshotTotal = (int) $snapshotsQuery->fetchColumn();
+        echo '<section class="stats-grid"><article class="stat-card"><span>کل دستگاه‌ها</span><strong>' . (int) ($dashboard['total'] ?? 0) . '</strong></article><article class="stat-card"><span>Agent فعال</span><strong>' . (int) ($dashboard['enabled'] ?? 0) . '</strong></article><article class="stat-card"><span>Agent غیرفعال</span><strong>' . (int) ($dashboard['disabled'] ?? 0) . '</strong></article><article class="stat-card"><span>نیازمند بررسی ارتباط (بیش از ۴۸ ساعت)</span><strong>' . (int) ($dashboard['stale'] ?? 0) . '</strong></article><article class="stat-card"><span>کل برداشت‌ها</span><strong>' . $snapshotTotal . '</strong><small>آخرین دریافت: ' . e((string) ($dashboard['latest_snapshot_at'] ?? 'ثبت نشده')) . '</small></article></section>';
         echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><div class="form-row"><input type="search" name="q" value="' . e($search) . '" placeholder="جستجو: نام، UUID، Asset Tag، شماره سریال، نرم‌افزار، برچسب یا یادداشت"><button class="btn btn-primary" type="submit">جستجو</button><a class="btn btn-secondary" href="index.php?page=hardware-inventory">پاک‌کردن</a></div></form>';
         echo '<section class="card ticket-table"><div class="table-header"><span>نام دستگاه</span><span>شناسه / برچسب</span><span>وضعیت</span><span>آخرین دریافت</span><span>برداشت‌ها</span></div>';
         foreach ($agents as $agent) {
