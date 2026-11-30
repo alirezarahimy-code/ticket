@@ -17,6 +17,12 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Any(arg => string.Equals(arg, "--dpapi-self-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            var success = WindowsDpapi.SelfTest();
+            Console.WriteLine(success ? "Windows DPAPI round-trip succeeded." : "Windows DPAPI round-trip failed.");
+            return success ? 0 : 1;
+        }
         if (args.Any(arg => string.Equals(arg, "--protect-token", StringComparison.OrdinalIgnoreCase)))
             return AgentConfiguration.ProtectTokenFromEnvironment();
         if (args.Any(arg => string.Equals(arg, "--service", StringComparison.OrdinalIgnoreCase)))
