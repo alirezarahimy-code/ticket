@@ -336,6 +336,30 @@ function hwi_ldap_domain_computers(int $limit = 0): array
     return $computers;
 }
 
+/** Restrict POSTed checkboxes to the exact AD rows rendered in this user's current session. */
+function hwi_domain_selected_from_discovery(array $postedHosts, array $discoveredComputers): array
+{
+    $available = [];
+    foreach ($discoveredComputers as $computer) {
+        if (!is_array($computer)) continue;
+        $host = trim((string) ($computer['hostname'] ?? ''));
+        if ($host !== '' && preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host)) {
+            $available[strtolower($host)] = $host;
+        }
+    }
+    $selected = [];
+    foreach ($postedHosts as $host) {
+        $key = strtolower(trim((string) $host));
+        if ($key === '') continue;
+        if (!isset($available[$key])) {
+            throw new RuntimeException('انتخاب ارسالی در فهرست دامنهٔ همین نشست وجود ندارد؛ فهرست را تازه‌سازی و دوباره انتخاب کنید.');
+        }
+        $selected[$key] = $available[$key];
+    }
+    if ($selected === []) throw new RuntimeException('ابتدا حداقل یک رایانه را تیک بزنید.');
+    return array_values($selected);
+}
+
 function hwi_domain_discover(int $limit = 1000): array
 {
     $limit = max(1, min(2000, $limit));
