@@ -3,7 +3,9 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $installer = Join-Path $repoRoot "modules/hardware-inventory/agent/install.ps1"
 $publishedAgent = Join-Path $repoRoot "artifacts/hardware-inventory/win-x64/HardwareInventory.Agent.exe"
 $mockProject = Join-Path $PSScriptRoot "MockHttpsServer/MockHttpsServer.csproj"
+$mockDll = Join-Path $PSScriptRoot "MockHttpsServer/bin/Release/net10.0/MockHttpsServer.dll"
 if (-not (Test-Path $publishedAgent)) { throw "Published Windows Agent executable is required for rollback integration test." }
+if (-not (Test-Path $mockDll)) { throw "Built Mock HTTPS server assembly is missing at $mockDll." }
 
 $tempRoot = Join-Path $env:TEMP ("hwi-installer-rollback-" + [Guid]::NewGuid().ToString("N"))
 $oldProgramData = $env:ProgramData
@@ -57,18 +59,25 @@ try {
     $env:HWI_MOCK_TOKEN = $oldTokenText
     $env:HWI_MOCK_LOG = $serverLog
     $env:HWI_MOCK_PORT = [string]$port
-    $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @("run","--project",$mockProject,"-c","Release","--no-build") -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
-    $healthDeadline = (Get-Date).AddSeconds(30)
+    # Launch the already-built server assembly directly. "dotnet run --no-build"
+    # adds an unnecessary project/MSBuild launch layer and can exit before Kestrel
+    # becomes reachable on hosted Windows runners.
+    $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @($mockDll) -WorkingDirectory (Split-Path -Parent $mockDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
+    $healthDeadline = (Get-Date).AddSeconds(45)
     $healthy = $false
+    $healthError = "health endpoint was not reached"
     do {
+        if ($serverProcess.HasExited) { break }
         try {
-            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2
+            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -NoProxy
             if ($health.ok -eq $true) { $healthy = $true; break }
-        } catch { Start-Sleep -Seconds 1 }
+        } catch { $healthError = $_.Exception.Message; Start-Sleep -Seconds 1 }
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
         $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
-        throw "Mock HTTPS server did not start: $serverError"
+        $serverOutput = if (Test-Path $serverStdout) { Get-Content $serverStdout -Raw } else { "no server stdout" }
+        $exitState = if ($serverProcess.HasExited) { "exit code $($serverProcess.ExitCode)" } else { "process still running" }
+        throw "Mock HTTPS server did not become healthy ($exitState). Health error: $healthError. stderr: $serverError. stdout: $serverOutput"
     }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $agentId)
