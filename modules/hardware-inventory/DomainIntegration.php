@@ -512,6 +512,12 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     foreach ((array) ($registration['errors'] ?? []) as $registrationError) {
         $results[] = ['hostname'=>(string)($registrationError['hostname'] ?? ''),'status'=>'failed','message'=>(string)($registrationError['message'] ?? 'Agent enrollment was blocked.')];
     }
+    $eventPdo = db();
+    foreach ((array) ($registration['errors'] ?? []) as $registrationError) {
+        if (!empty($registrationError['id'])) {
+            hwi_record_event($eventPdo, (int)$registrationError['id'], 'agent_remote_deployment_blocked', ['hostname'=>(string)($registrationError['hostname'] ?? ''),'reason'=>'agent_disabled'], (int)($user['id'] ?? 0) ?: null);
+        }
+    }
     if ($tokensByHost === []) return ['results'=>$results,'tokens'=>[],'online'=>count($onlineHosts),'offline'=>count($offline)];
     $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
     $powershell = rtrim($powershellRoot, '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
@@ -545,6 +551,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
             if ($process['timed_out']) $detail = 'مهلت چهار دقیقه‌ای نصب Agent تمام شد.';
             if ($detail === '') $detail = is_array($decoded) ? (string)($decoded['error'] ?? '') : 'نصب Agent موفق نبود؛ دسترسی SMB/مدیریتی و Task Scheduler مقصد را بررسی کنید.';
             $results[] = ['hostname'=>$tokenRow['hostname'],'status'=>'failed','message'=>function_exists('mb_substr')?mb_substr($detail,0,1200):substr($detail,0,1200)];
+            hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_failed', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>'smb-winrm','timed_out'=>(bool)$process['timed_out'],'error'=>$detail], (int)($user['id'] ?? 0) ?: null);
             $retryTokens[] = $tokenRow;
         }
     }
@@ -588,7 +595,7 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
             if ($existing) {
                 $id = (int) $existing['id'];
                 if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
-                    $errors[] = ['hostname'=>$hostname,'message'=>'Agent این رایانه غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، نصب رد شد.'];
+                    $errors[] = ['id'=>$id,'hostname'=>$hostname,'message'=>'Agent این رایانه غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، نصب رد شد.'];
                     continue;
                 }
                 if (!$rotateExisting) {
