@@ -146,8 +146,9 @@ try {
     }
     Move-Item -LiteralPath $stagePath -Destination $InstallPath
     $newInstallPlaced = $true
-    [IO.File]::WriteAllBytes($tokenPath, $protected)
+    # Mark before writing: a partial WriteAllBytes failure must also restore the old DPAPI file.
     $tokenReplaced = $true
+    [IO.File]::WriteAllBytes($tokenPath, $protected)
 
     $exe = Join-Path $InstallPath $exeName
     & sc.exe create $ServiceName binPath= "`"$exe`"" start= auto DisplayName= "Ticket Hardware Inventory Agent" | Out-Null
