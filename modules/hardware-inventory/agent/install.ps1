@@ -58,6 +58,7 @@ try {
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     & icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not secure the Agent data directory (icacls exit $LASTEXITCODE)." }
+    if ($previousTokenExists) { Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $AgentId)
     $clear = [Text.Encoding]::UTF8.GetBytes($Token)
@@ -91,6 +92,7 @@ try {
         $previousServiceDeleted = $true
         $previousService = $null
         for ($i = 0; $i -lt 30 -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+        if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { throw "Previous service is still pending deletion; refusing to replace the installation." }
     }
 
     if ($previousInstallExists) {
