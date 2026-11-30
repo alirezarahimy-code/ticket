@@ -68,6 +68,7 @@ function hardware_inventory_render_page(array $user): never
             $data = is_array($data) ? $data : [];
             $computer = is_array($data['computer'] ?? null) ? $data['computer'] : [];
             $os = is_array($data['operating_system'] ?? null) ? $data['operating_system'] : [];
+            $directory = is_array($data['directory'] ?? null) ? $data['directory'] : [];
             $cpuRows = is_array($data['processors'] ?? null) ? $data['processors'] : [];
             $ramRows = is_array($data['memory_modules'] ?? null) ? $data['memory_modules'] : [];
             $ramBytes = array_sum(array_map(static fn($r): int => is_array($r) ? (int) ($r['Capacity'] ?? 0) : 0, $ramRows));
@@ -76,7 +77,9 @@ function hardware_inventory_render_page(array $user): never
             echo '<section class="card" style="padding:20px;margin-top:18px"><h2>شناسنامه: ' . e((string) ($computer['hostname'] ?? $selected['hostname'] ?? $selected['agent_uuid'])) . '</h2><p>زمان برداشت: ' . e((string) ($snapshot['captured_at'] ?? 'بدون داده')) . ' · آخرین ارتباط: ' . e((string) ($selected['last_seen_at'] ?? 'نامشخص')) . '</p>';
             if ($snapshot) {
                 echo '<div class="stats-grid"><article class="stat-card"><span>سازنده / مدل</span><strong>' . e(trim((string) ($computer['manufacturer'] ?? '') . ' ' . (string) ($computer['model'] ?? '')) ?: 'نامشخص') . '</strong></article><article class="stat-card"><span>پردازنده</span><strong>' . e($cpuLabel) . '</strong></article><article class="stat-card"><span>حافظه RAM</span><strong>' . ($ramBytes > 0 ? number_format($ramBytes / 1073741824, 1) . ' GB' : 'نامشخص') . '</strong></article><article class="stat-card"><span>سیستم‌عامل</span><strong>' . e((string) ($os['Caption'] ?? 'نامشخص')) . '</strong><small>' . e((string) ($os['Version'] ?? '')) . '</small></article></div>';
-                echo '<p>دامنه: ' . e((string) ($computer['domain'] ?? '—')) . ' · کاربر جاری: ' . e((string) ($computer['current_user'] ?? '—')) . ' · Machine ID: <code>' . e((string) ($computer['machine_id'] ?? '—')) . '</code></p>';
+                echo '<p>دامنه: ' . e((string) ($computer['domain'] ?? '—')) . ' · OU: ' . e((string) ($directory['organizational_unit'] ?? 'ثبت‌نشده')) . ' · وضعیت AD: ' . e((string) ($directory['status'] ?? 'نامشخص')) . ' · کاربر جاری: ' . e((string) ($computer['current_user'] ?? '—')) . ' · Machine ID: <code>' . e((string) ($computer['machine_id'] ?? '—')) . '</code></p>';
+                $gpos = is_array($directory['applied_gpos'] ?? null) ? $directory['applied_gpos'] : [];
+                if ($gpos !== []) { echo '<h3>Group Policyهای اعمال‌شده</h3><ul>'; foreach ($gpos as $gpo) if (is_array($gpo)) echo '<li>' . e((string) ($gpo['name'] ?? $gpo['guid'] ?? 'GPO')) . '</li>'; echo '</ul>'; }
                 $sections = [
                     'motherboards' => ['برد اصلی', ['Manufacturer','Product','SerialNumber','Version']],
                     'memory_modules' => ['ماژول‌های RAM', ['Manufacturer','PartNumber','Capacity','Speed','SerialNumber']],
