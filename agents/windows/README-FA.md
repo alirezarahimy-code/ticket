@@ -56,7 +56,7 @@ PowerShell را با دسترسی مدیر باز کنید. برای اجرای 
 .\install-service.ps1
 ```
 
-برای محیط دامنه، gMSA گزینهٔ مناسب‌تری است. gMSA را در Active Directory بسازید و رایانه میزبان را در گروه مجاز به دریافت رمز مدیریت‌شده قرار دهید. نصب‌کننده `Test-ADServiceAccount` را بررسی می‌کند و در صورت نیاز حساب را روی میزبان نصب می‌کند:
+برای محیط دامنه، gMSA گزینهٔ مناسب‌تری است. gMSA را در Active Directory بسازید، رایانه میزبان را در گروه مجاز به دریافت رمز مدیریت‌شده قرار دهید و حق `Log on as a service` را برای حساب در سیاست امنیتی میزبان/GPO مجاز کنید. ماژول PowerShell مربوط به Active Directory باید روی میزبان نصب باشد. نصب‌کننده `Test-ADServiceAccount` را بررسی می‌کند و در صورت نیاز حساب را روی میزبان نصب می‌کند:
 
 ```powershell
 .\install-service.ps1 -ServiceAccount 'CORP\gmsaInventory$'
