@@ -13,8 +13,8 @@
 2. migration شماره 043 را روی محیط آزمایشی اجرا کنید.
 3. از ریشه سامانه اجرا کنید: php tools/create-hardware-inventory-agent.php --label="نام دستگاه".
 4. شناسه Agent و توکن چاپ‌شده را فقط در فرایند نصب امن Agent وارد کنید.
-5. Agent را با endpoint نهایی HTTPS تنظیم و به‌صورت Windows Service نصب کنید.
-6. دریافت را در جدول‌های hardware_inventory_agents و hardware_inventory_snapshots بررسی کنید.
+5. Agent را با endpoint نهایی HTTPS تنظیم و به‌صورت Windows Service نصب کنید.\n6. برای چرخش توکن: php tools/manage-hardware-inventory-agent.php --rotate=AGENT-UUID و برای ابطال: php tools/manage-hardware-inventory-agent.php --revoke=AGENT-UUID.\n7. برای نصب مجدد، نصب‌کننده Agent را اجرا کنید؛ توکن در prompt مخفی پرسیده می‌شود و با DPAPI محافظت می‌شود.
+8. دریافت را در جدول‌های hardware_inventory_agents و hardware_inventory_snapshots بررسی کنید.
 
 ## قرارداد داده
 هر برداشت یک JSON کامل و مستقل است. سرور بر اساس SHA-256 از payload تکرارهای یکسان را حذف می‌کند. Nonce یکتا، بازپخش درخواست HTTP را رد می‌کند. Agent تا دریافت پاسخ موفق، داده را در SQLite نگه می‌دارد. داده‌های این ماژول در جدول‌های مستقل ذخیره می‌شوند؛ هیچ ستون یا رکوردی از جدول قدیمی assets را تغییر نمی‌دهند.
