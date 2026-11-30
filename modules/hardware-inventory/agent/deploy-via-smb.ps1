@@ -49,18 +49,23 @@ try {
         Fail 'ADMIN_SHARE_FAILED' $message
     }
     $remoteRoot = Join-Path "$($drive.Name):\" $remoteRelative
-    $remotePublish = Join-Path $remoteRoot 'publish'
-    New-Item -ItemType Directory -Path $remotePublish -Force | Out-Null
-    Copy-Item -Path (Join-Path $publishPath '*') -Destination $remotePublish -Recurse -Force
+    $remoteRootPath = "C:\$remoteRelative"
+    $remotePublishShare = Join-Path $remoteRoot 'publish'
+    $remotePublishPath = Join-Path $remoteRootPath 'publish'
+    New-Item -ItemType Directory -Path $remotePublishShare -Force | Out-Null
+    Copy-Item -Path (Join-Path $publishPath '*') -Destination $remotePublishShare -Recurse -Force
     Copy-Item -LiteralPath $installerPath -Destination (Join-Path $remoteRoot 'install.ps1') -Force
 
-    $tokenFile = Join-Path $remoteRoot 'enrollment.token'
-    $configFile = Join-Path $remoteRoot 'deploy.json'
+    $tokenFileShare = Join-Path $remoteRoot 'enrollment.token'
+    $configFileShare = Join-Path $remoteRoot 'deploy.json'
     $bootstrapFile = Join-Path $remoteRoot 'bootstrap.ps1'
     $resultFile = Join-Path $remoteRoot 'result.json'
-    [IO.File]::WriteAllText($tokenFile,$token,$utf8)
-    $config = @{ AgentId=$AgentId; Endpoint=$Endpoint; TokenFile=$tokenFile; PublishPath=$remotePublish; InstallerPath=(Join-Path $remoteRoot 'install.ps1'); ResultFile=$resultFile }
-    [IO.File]::WriteAllText($configFile,($config | ConvertTo-Json -Compress),$utf8)
+    $tokenFilePath = Join-Path $remoteRootPath 'enrollment.token'
+    $configFilePath = Join-Path $remoteRootPath 'deploy.json'
+    $resultFilePath = Join-Path $remoteRootPath 'result.json'
+    [IO.File]::WriteAllText($tokenFileShare,$token,$utf8)
+    $config = @{ AgentId=$AgentId; Endpoint=$Endpoint; TokenFile=$tokenFilePath; PublishPath=$remotePublishPath; InstallerPath=(Join-Path $remoteRootPath 'install.ps1'); ResultFile=$resultFilePath }
+    [IO.File]::WriteAllText($configFileShare,($config | ConvertTo-Json -Compress),$utf8)
 
     $bootstrap = @'
 $ErrorActionPreference = "Stop"
@@ -82,7 +87,7 @@ try {
 }
 if (-not $result.ok) { exit 1 }
 '@
-    $bootstrap = $bootstrap.Replace('__CONFIG__',$configFile)
+    $bootstrap = $bootstrap.Replace('__CONFIG__',$configFilePath)
     [IO.File]::WriteAllText($bootstrapFile,$bootstrap,$utf8)
 
     $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
@@ -95,7 +100,7 @@ if (-not $result.ok) { exit 1 }
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl',$inherit,'None','Allow'))
     Set-Acl -LiteralPath $remoteRoot -AclObject $acl
 
-    $taskPath = "C:\$remoteRelative\bootstrap.ps1"
+    $taskPath = Join-Path $remoteRootPath 'bootstrap.ps1'
     $taskCommand = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $taskPath + '"'
     $taskPath = "C:\$remoteRelative\bootstrap.ps1"
     $taskSession = New-CimSession -ComputerName $ComputerName -Credential $credential -ErrorAction Stop
