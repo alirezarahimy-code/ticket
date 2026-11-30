@@ -80,6 +80,8 @@ function Seed-HwiRollbackQueue {
 function Assert-HwiRestrictedAcl([string]$Path) {
     $acl = Get-Acl -LiteralPath $Path
     if (-not $acl.AreAccessRulesProtected) { throw "ACL inheritance is still enabled for $Path." }
+    $ownerSid = (New-Object Security.Principal.NTAccount($acl.Owner)).Translate([Security.Principal.SecurityIdentifier]).Value
+    if ($ownerSid -ne "S-1-5-32-544") { throw "ACL owner is not BUILTIN\\Administrators for $Path ($ownerSid)." }
     $allowed = @("S-1-5-18","S-1-5-32-544")
     $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
     $seen = @{}
@@ -235,7 +237,8 @@ try {
     Assert-HwiRestrictedAcl $dataPath
     Assert-HwiRestrictedAcl $tokenPath
     if (Get-ChildItem -LiteralPath (Split-Path -Parent $installPath) -Directory -Filter "Ticket Hardware Inventory.backup.*") { throw "Unexpected leftover installation backup after successful rollback." }
-    Write-Host "Installer rollback integration passed: old files, appsettings, DPAPI token, running Windows service and authenticated HTTPS ACK were restored."
+    if (Get-ChildItem -LiteralPath $dataPath -File -Filter ".agent-token-*.bak") { throw "Temporary DPAPI token backup was not removed after successful rollback." }
+    Write-Host "Installer rollback integration passed: old files, appsettings, DPAPI token, protected SQLite queue ACK, SYSTEM/Administrators-only ACLs, running Windows service, TLS 1.2 and certificate rejection checks."
 }
 finally {
     $service = Get-Service -Name $oldServiceName -ErrorAction SilentlyContinue
