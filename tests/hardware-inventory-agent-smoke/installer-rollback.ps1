@@ -63,7 +63,7 @@ try {
     $healthy = $false
     do {
         try {
-            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2
+            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -SkipCertificateCheck
             if ($health.ok -eq $true) { $healthy = $true; break }
         } catch { Start-Sleep -Seconds 1 }
     } while ((Get-Date) -lt $healthDeadline)
