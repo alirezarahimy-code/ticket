@@ -69,6 +69,12 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:WarningsAsErrors=NU1903 -o artifacts/hardware-inventory/win-x64
+      - name: Include install and uninstall scripts in the Windows bundle
+        shell: pwsh
+        run: |
+          Copy-Item modules/hardware-inventory/agent/install.ps1 artifacts/hardware-inventory/win-x64/install.ps1
+          Copy-Item modules/hardware-inventory/agent/uninstall.ps1 artifacts/hardware-inventory/win-x64/uninstall.ps1
+          Copy-Item modules/hardware-inventory/agent/README-FA.md artifacts/hardware-inventory/win-x64/README-FA.md
       - uses: actions/upload-artifact@v4
         with:
           name: hardware-inventory-agent-win-x64
