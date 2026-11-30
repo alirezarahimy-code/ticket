@@ -64,7 +64,7 @@ try {
     $lastHealthError = "no health response received"
     do {
         try {
-            $healthJson = & curl.exe --noproxy "*" --insecure --tlsv1.2 --tls-max 1.2 --fail --silent --show-error --resolve "localhost:$port:127.0.0.1" "https://localhost:$port/health"
+            $healthJson = & curl.exe --noproxy "*" --insecure --tlsv1.2 --tls-max 1.2 --fail --silent --show-error "https://localhost:$port/health"
             if ($LASTEXITCODE -eq 0) {
                 $health = $healthJson | ConvertFrom-Json
                 if ($health.ok -eq $true) { $healthy = $true; break }
