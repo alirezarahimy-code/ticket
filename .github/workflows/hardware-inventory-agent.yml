@@ -45,6 +45,7 @@ jobs:
           Copy-Item agents/windows/uninstall-service.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/rotate-agent-token.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/README-FA.md artifacts/hardware-inventory-agent/
+          Copy-Item THIRD-PARTY-NOTICES.md artifacts/hardware-inventory-agent/
       - name: Validate PowerShell deployment scripts
         shell: pwsh
         run: |
