@@ -53,7 +53,7 @@ function hwi_profile_auto_values(array $payload): array
     $pnp = is_array($payload['pnp_devices'] ?? null) ? array_values($payload['pnp_devices']) : [];
     $audio = is_array($payload['audio_devices'] ?? null) ? array_values($payload['audio_devices']) : [];
     $antivirus = is_array($payload['antivirus_products'] ?? null) ? array_values($payload['antivirus_products']) : [];
-    $profiles = is_array($payload['user_profiles'] ?? null) ? $payload['user_profiles'] : [];
+    $profileCount = max(0, (int) ($payload['user_profile_count'] ?? 0));
     $sumRam = 0;
     foreach ($rams as $row) if (is_array($row)) $sumRam += (int) ($row['Capacity'] ?? 0);
     $first = static fn(array $rows, string $key): mixed => isset($rows[0]) && is_array($rows[0]) ? ($rows[0][$key] ?? null) : null;
@@ -99,7 +99,7 @@ function hwi_profile_auto_values(array $payload): array
         'windows_serial' => $os['SerialNumber'] ?? '',
         'os_version' => trim((string) ($os['Version'] ?? '') . ' ' . (string) ($os['BuildNumber'] ?? '')),
         'os_install_path' => $os['WindowsDirectory'] ?? '',
-        'user_count' => count($profiles),
+        'user_count' => $profileCount,
         'os_install_date' => $os['InstallDate'] ?? '',
         'disk1_model' => $first($disks, 'Model'),
         'disk1_capacity' => isset($disks[0]['Size']) ? number_format((float) $disks[0]['Size'] / 1073741824, 1) . ' GB' : '',
