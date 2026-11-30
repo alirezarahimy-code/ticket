@@ -16,7 +16,8 @@ def test_network_probe_receives_only_verified_checked_hosts():
     source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
     probe = source.split("function hwi_domain_probe_selected", 1)[1].split("function hwi_domain_register_selected", 1)[0]
     assert "hwi_ldap_domain_computers(2000)" in probe
-    assert "hwi_domain_ping_hosts(array_values($verified))" in probe
+    assert "hwi_domain_ping_hosts(array_values($verified), $fallbackIps)" in probe
+    assert "hwi_domain_last_known_ips" in source
     assert "count($selected) > 5000" in probe
 
 
