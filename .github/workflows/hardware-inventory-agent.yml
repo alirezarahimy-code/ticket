@@ -104,6 +104,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Validate PowerShell installer scripts
+        shell: pwsh
+        run: |
+          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/uninstall.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+          }
       - name: Publish self-contained Windows x64 agent
         shell: pwsh
         run: |
