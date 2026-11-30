@@ -205,7 +205,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1")) {
+          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
@@ -316,6 +316,7 @@ jobs:
             "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json"
             "modules/hardware-inventory/agent/README-FA.md"
             "modules/hardware-inventory/agent/install.ps1"
+            "modules/hardware-inventory/agent/deploy-via-smb.ps1"
             "modules/hardware-inventory/agent/publish-win-x64.ps1"
             "modules/hardware-inventory/agent/uninstall.ps1"
             "tools/create-hardware-inventory-agent.php"
@@ -355,7 +356,7 @@ jobs:
               "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
               "modules/hardware-inventory/agent/README-FA.md",
-              "modules/hardware-inventory/agent/install.ps1",
+              "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1",
               "modules/hardware-inventory/agent/publish-win-x64.ps1",
               "modules/hardware-inventory/agent/uninstall.ps1",
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
@@ -395,9 +396,15 @@ jobs:
         run: |
           set -euo pipefail
           delivery=artifacts/ticket-hardware-inventory-1.63.12-complete
-          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs"
+          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
           cp artifacts/ticket-hardware-inventory-1.63.12-update.zip "$delivery/01-ticket-update/"
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
+          cp -a artifacts/agent-win-x64/. "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64/"
+          cp modules/hardware-inventory/agent/install.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/install.ps1"
+          cp modules/hardware-inventory/agent/deploy-via-smb.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/deploy-via-smb.ps1"
+          cat > "$delivery/04-server-agent-payload/README-FA.txt" <<'EOF'
+          برای فعال‌سازی نصب خودکار Agent از داخل ماژول، پوشه modules موجود در این مسیر را در ریشه نصب سامانه Ticket کپی/ادغام کنید؛ مسیر نهایی باید modules/hardware-inventory/agent/publish/win-x64 باشد. این عملیات فایل‌های PHP یا VERSION را تغییر نمی‌دهد.
+          EOF
           cp docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md "$delivery/03-docs/"
           cp docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
           cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
