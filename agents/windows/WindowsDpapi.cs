@@ -83,7 +83,15 @@ internal static class WindowsDpapi
         }
         finally
         {
-            if (output.Data != IntPtr.Zero) LocalFree(output.Data);
+            if (output.Data != IntPtr.Zero)
+            {
+                if (!protect && output.Size > 0)
+                {
+                    for (var index = 0; index < output.Size; index++)
+                        Marshal.WriteByte(output.Data, index, 0);
+                }
+                LocalFree(output.Data);
+            }
         }
     }
 }
