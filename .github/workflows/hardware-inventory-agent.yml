@@ -155,6 +155,7 @@ jobs:
             modules/hardware-inventory
             migrations
             docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md
+            docs/HARDWARE-INVENTORY-1.63.15-INSTALL-GUIDE-FA.md
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
@@ -235,16 +236,49 @@ jobs:
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php"
             ],
-            "notes": "Install on a 1.63.14 system using the built-in update installer. No database migration is required. The Windows x64 Agent binary is provided as a separate workflow artifact."
+            "notes": "Install on a 1.63.14 system using the built-in update installer. The package includes and applies migrations 043, 044 and 045. The Windows x64 Agent is included in the companion complete delivery bundle."
           }
           JSON
           mkdir -p artifacts
           (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.15-update.zip" manifest.json migrations files)
           sha256sum artifacts/ticket-hardware-inventory-1.63.15-update.zip > artifacts/ticket-hardware-inventory-1.63.15-update.zip.sha256
+      - name: Download the published Windows Agent into the unified delivery
+        uses: actions/download-artifact@v4
+        with:
+          name: hardware-inventory-agent-win-x64
+          path: artifacts/agent-win-x64
+      - name: Assemble one complete delivery bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          delivery=artifacts/ticket-hardware-inventory-1.63.15-complete
+          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs"
+          cp artifacts/ticket-hardware-inventory-1.63.15-update.zip "$delivery/01-ticket-update/"
+          cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
+          cp docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md "$delivery/03-docs/"
+          cp docs/HARDWARE-INVENTORY-1.63.15-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
+          cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
+          cat > "$delivery/DELIVERY-MANIFEST.json" <<JSON
+          {
+            "product": "Ticket Hardware Inventory",
+            "version": "1.63.15",
+            "base_version": "1.63.14",
+            "branch": "${GITHUB_REF_NAME}",
+            "commit": "${GITHUB_SHA}",
+            "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
+            "database_migrations": ["043-hardware-inventory-core.sql", "044-hardware-inventory-notes-and-tags.sql", "045-hardware-inventory-profiles.sql"],
+            "agent": "Windows x64 self-contained; PowerShell installer",
+            "msi_signed": false,
+            "main_branch_modified": false
+          }
+          JSON
+          (cd "$delivery" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd artifacts && zip -qr ticket-hardware-inventory-1.63.15-complete.zip ticket-hardware-inventory-1.63.15-complete)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.15-complete.zip > artifacts/ticket-hardware-inventory-1.63.15-complete.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: ticket-hardware-inventory-1.63.15-update
+          name: ticket-hardware-inventory-1.63.15-complete
           path: |
-            artifacts/ticket-hardware-inventory-1.63.15-update.zip
-            artifacts/ticket-hardware-inventory-1.63.15-update.zip.sha256
+            artifacts/ticket-hardware-inventory-1.63.15-complete.zip
+            artifacts/ticket-hardware-inventory-1.63.15-complete.zip.sha256
           if-no-files-found: error
