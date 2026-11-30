@@ -33,6 +33,31 @@ $rootCertificate = $null
 $rootSigningCertificate = $null
 New-Item -ItemType Directory -Force -Path $installPath,$dataPath,$publishPath | Out-Null
 
+function Start-HwiTestService([string]$Name) {
+    $startedAt = Get-Date
+    try {
+        Start-Service -Name $Name
+        (Get-Service -Name $Name).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
+    }
+    catch {
+        $serviceQuery = (& sc.exe queryex $Name 2>&1 | Out-String).Trim()
+        $serviceConfig = (& sc.exe qc $Name 2>&1 | Out-String).Trim()
+        $events = @()
+        try {
+            $events = @(Get-WinEvent -FilterHashtable @{ LogName='Application'; StartTime=$startedAt } -MaxEvents 20 -ErrorAction Stop |
+                Where-Object { $_.ProviderName -in @('.NET Runtime','Application Error','Windows Error Reporting') } |
+                Select-Object -First 8 |
+                ForEach-Object {
+                    $message = [string]$_.Message
+                    $message = $message -replace '(?i)(token|password|secret|authorization)(\\s*[:=]\\s*)[^\\s;]+','$1$2[REDACTED]'
+                    "[$($_.TimeCreated.ToString('o'))] $($_.ProviderName) EventId=$($_.Id): $message"
+                })
+        } catch { $events = @("Application event log query unavailable: $($_.Exception.GetType().Name)") }
+        $eventText = if ($events.Count) { $events -join "`n" } else { "No matching application crash events." }
+        throw "Windows Agent service failed to reach Running state. Start error: $($_.Exception.Message). sc query: $serviceQuery. sc qc: $serviceConfig. Application diagnostics: $eventText"
+    }
+}
+
 function Get-AcceptedRequestCount([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return 0 }
     return @((Get-Content -LiteralPath $Path | Where-Object { $_ -match ' accepted$' })).Count
@@ -123,8 +148,7 @@ try {
     # Start the previous real Windows service and prove that its old DPAPI token is accepted over HTTPS.
     & sc.exe create $oldServiceName binPath= "`"$(Join-Path $installPath 'HardwareInventory.Agent.exe')`"" start= demand DisplayName= "Ticket Hardware Inventory Rollback Test" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create previous test service." }
-    Start-Service -Name $oldServiceName
-    (Get-Service -Name $oldServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
+    Start-HwiTestService $oldServiceName
     $initialAccepted = Wait-ForAcceptedRequest $serverLog 0 180
 
     # The replacement is deliberately not a Windows service. Its startup must fail after the old service is stopped and moved.
