@@ -25,8 +25,7 @@ $env:TICKET_INVENTORY_TOKEN = '<64-hex-agent-token>'
 .\bin\Release\net10.0-windows\win-x64\publish\Ticket.HardwareInventory.Agent.exe
 ```
 
-گزارش پیش از ارسال در صف محلی و به‌صورت اتمیک ذخیره می‌شود. مسیر صف:
-`%LOCALAPPDATA%\Ticket\HardwareInventory\outbox`
+گزارش پیش از ارسال در صف محلی و به‌صورت اتمیک ذخیره می‌شود. در اجرای دستی یا Task Scheduler مسیر صف `%LOCALAPPDATA%\Ticket\HardwareInventory\outbox` است؛ در Windows Service مسیر صف به `%ProgramData%\Ticket\HardwareInventory\service-data\outbox` منتقل می‌شود.
 
 صف تا ۱۰۰۰ گزارش یا ۱ گیگابایت ظرفیت دارد. در صورت پرشدن، فایل‌های قبلی حذف نمی‌شوند و اجرای جدید با خطا متوقف می‌شود. در اجرای بعدی، گزارش‌های قدیمی‌تر پیش از گزارش جدید ارسال می‌شوند. فایل‌های صف حاوی Snapshot سخت‌افزار هستند و باید مانند داده سازمانی محافظت شوند؛ پوشه از ACL پیش‌فرض پروفایل حساب اجراکننده استفاده می‌کند.
 
@@ -87,8 +86,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 اسکریپت حذف، صف‌های محلی را پاک نمی‌کند.
 
 ## همگام‌سازی Active Directory
-گزارش‌های AD صف آفلاین مستقل دارند:
-`%LOCALAPPDATA%\Ticket\HardwareInventory\directory-outbox`
+گزارش‌های AD صف آفلاین مستقل دارند. در اجرای دستی یا Task Scheduler مسیر `%LOCALAPPDATA%\Ticket\HardwareInventory\directory-outbox` است؛ در Windows Service مسیر `%ProgramData%\Ticket\HardwareInventory\service-data\directory-outbox` استفاده می‌شود.
 
 دسته‌ها با ترتیب زمانی ذخیره می‌شوند. در اجرای بعدی ابتدا صف قبلی ارسال می‌شود و تا وقتی حتی یک دسته باقی مانده باشد، جست‌وجوی جدید AD آغاز نمی‌شود. اگر جست‌وجوی LDAP در میانهٔ کار قطع شود، دستهٔ نهایی complete ساخته نمی‌شود؛ بنابراین رکوردهای قبلی stale نمی‌شوند. این صف نیز حاوی داده سازمانی است و باید با ACL حساب اجراکننده محافظت شود.
 
