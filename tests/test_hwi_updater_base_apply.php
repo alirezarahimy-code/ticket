@@ -60,7 +60,7 @@ function save_audit_required(...$args): void {}
 
 $db = db();
 $baseTableCheck = $db->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
-foreach (['settings','departments','users','tickets','role_permissions'] as $baseTable) {
+foreach (['settings','departments','users','tickets','role_permissions','user_access_groups','user_access_group_permissions'] as $baseTable) {
     $baseTableCheck->execute([$baseTable]);
     if ((int) $baseTableCheck->fetchColumn() !== 1) {
         throw new RuntimeException("The clean 1.63.11 schema snapshot is incomplete; missing base table {$baseTable}.");
@@ -69,6 +69,7 @@ foreach (['settings','departments','users','tickets','role_permissions'] as $bas
 $db->exec("CREATE TABLE IF NOT EXISTS users (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, username VARCHAR(190) NOT NULL UNIQUE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $db->exec("CREATE TABLE IF NOT EXISTS role_permissions (role VARCHAR(40) NOT NULL, permission VARCHAR(80) NOT NULL, PRIMARY KEY(role,permission)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $db->exec("CREATE TABLE IF NOT EXISTS user_access_group_permissions (group_id INT UNSIGNED NOT NULL, permission_code VARCHAR(100) NOT NULL, assigned_by INT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(group_id,permission_code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$db->exec("INSERT INTO user_access_groups(id,name) VALUES (1,'HWI base updater fixture') ON DUPLICATE KEY UPDATE name=VALUES(name)");
 $db->exec("INSERT IGNORE INTO role_permissions(role,permission) VALUES ('agent','assets.view'),('agent','asset.edit'),('agent','asset.extract')");
 $db->exec("INSERT IGNORE INTO user_access_group_permissions(group_id,permission_code) VALUES (1,'assets.view'),(1,'asset.edit'),(1,'asset.extract')");
 
