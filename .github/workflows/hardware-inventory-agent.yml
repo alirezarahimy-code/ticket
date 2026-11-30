@@ -12,10 +12,12 @@ on:
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
+      - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/hardware-inventory-agent-smoke/**'
       - 'docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md'
       - '.github/workflows/hardware-inventory-agent.yml'
   pull_request:
     paths:
@@ -59,6 +61,7 @@ jobs:
           php -l api/hardware-inventory.php
           php -l tools/create-hardware-inventory-agent.php
           php -l tools/manage-hardware-inventory-agent.php
+          php -l tools/maintain-hardware-inventory.php
           php -l modules/hardware-inventory/Page.php
           php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
@@ -149,9 +152,10 @@ jobs:
             index.php
             migrations/045-hardware-inventory-profiles.sql
             modules/hardware-inventory
-            docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md
+            docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
+            tools/maintain-hardware-inventory.php
             VERSION
           sparse-checkout-cone-mode: false
       - name: Assemble Ticket update package
@@ -185,6 +189,7 @@ jobs:
             "modules/hardware-inventory/agent/uninstall.ps1"
             "tools/create-hardware-inventory-agent.php"
             "tools/manage-hardware-inventory-agent.php"
+            "tools/maintain-hardware-inventory.php"
           )
           for file in "${files[@]}"; do
             mkdir -p "$stage/files/$(dirname "$file")"
@@ -194,11 +199,11 @@ jobs:
           cat > "$stage/manifest.json" <<'JSON'
           {
             "name": "ticket-hardware-inventory-profile",
-            "version": "1.63.14",
+            "version": "1.63.15",
             "date": "2026-11-30",
-            "title": "تکمیل شناسنامه ۷۶ فیلدی و مدیریت Agent",
-            "requires_version": "1.63.12",
-            "migrations": ["045-hardware-inventory-profiles.sql"],
+            "title": "تکمیل داشبورد، پایداری Agent و نگهداری اطلاعات",
+            "requires_version": "1.63.14",
+            "migrations": [],
             "files": [
               "VERSION", "index.php", "api/hardware-inventory.php",
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
@@ -220,11 +225,11 @@ jobs:
               "modules/hardware-inventory/agent/uninstall.ps1",
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Back up the database first. The Windows x64 Agent binary is provided as a separate workflow artifact."
+            "notes": "Install on a 1.63.14 system using the built-in update installer. No database migration is required. The Windows x64 Agent binary is provided as a separate workflow artifact."
           }
           JSON
           mkdir -p artifacts
-          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.14-update.zip" manifest.json migrations files)
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.15-update.zip" manifest.json migrations files)
           sha256sum artifacts/ticket-hardware-inventory-1.63.14-update.zip > artifacts/ticket-hardware-inventory-1.63.14-update.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
