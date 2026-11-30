@@ -73,7 +73,7 @@ try {
     do {
         if ($serverProcess.HasExited) { break }
         try {
-            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -NoProxy
+            $health = Invoke-RestMethod -Uri "https://localhost:$port/health" -TimeoutSec 2 -NoProxy -SkipCertificateCheck
             if ($health.ok -eq $true) { $healthy = $true; break }
         } catch { $exception = $_.Exception; $details = @(); while ($null -ne $exception) { $details += $exception.Message; $exception = $exception.InnerException }; $healthError = $details -join " --> "; Start-Sleep -Seconds 1 }
     } while ((Get-Date) -lt $healthDeadline)
