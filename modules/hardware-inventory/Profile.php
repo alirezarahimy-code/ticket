@@ -73,7 +73,7 @@ function hwi_profile_auto_values(array $payload): array
         $path = trim((string) ($userProfile['LocalPath'] ?? ''));
         $name = trim((string) ($userProfile['Name'] ?? ''));
         if ($name === '' && $path !== '') $name = basename(str_replace('\\', '/', $path));
-        if ($name === '' || preg_match('/\\$/', $name)
+        if ($name === '' || preg_match('/\$/', $name)
             || in_array(strtolower($name), ['public','default','default user','all users','defaultuser0','systemprofile','localservice','networkservice'], true)) continue;
         $sid = trim((string) ($userProfile['SID'] ?? ''));
         $profileKeys[$sid !== '' ? $sid : strtolower($name)] = true;
