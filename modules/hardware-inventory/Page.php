@@ -13,7 +13,23 @@ function hardware_inventory_render_page(array $user): never
         exit('این بخش فقط برای مدیران سامانه و کاربران مجاز حوزه IT قابل دسترسی است.');
     }
 
+    if (session_status() === PHP_SESSION_NONE) session_start();
     $selectedId = max(0, (int) ($_GET['id'] ?? 0));
+    if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId === 0) {
+        require_csrf();
+        if ((string) ($_POST['hwi_action'] ?? '') === 'create_agent') {
+            $label = trim((string) ($_POST['token_label'] ?? 'agent'));
+            $label = function_exists('mb_substr') ? mb_substr($label, 0, 120) : substr($label, 0, 120);
+            $uuid = sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383) | 32768, random_int(0,65535), random_int(0,65535), random_int(0,65535));
+            $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+            db()->prepare('INSERT INTO hardware_inventory_agents (agent_uuid,token_hash,token_label,is_enabled) VALUES (?,?,?,1)')
+                ->execute([$uuid, hash('sha256', $token), $label !== '' ? $label : 'agent']);
+            $_SESSION['hwi_agent_token_once'] = ['uuid' => $uuid, 'token' => $token, 'operation' => 'created'];
+            flash('success', 'Agent جدید ثبت شد. توکن فقط همین یک‌بار نمایش داده می‌شود.');
+        }
+        header('Location: index.php?page=hardware-inventory', true, 303);
+        exit;
+    }
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId > 0) {
         require_csrf();
         $action = (string) ($_POST['hwi_action'] ?? '');
@@ -65,6 +81,15 @@ function hardware_inventory_render_page(array $user): never
                         ->execute([$selectedId, $json, (int) ($viewer['id'] ?? 0) ?: null]);
                     flash('success', 'فیلدهای دستی شناسنامه ذخیره شد.');
                 }
+            } elseif ($action === 'rotate_agent_token') {
+                $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+                db()->prepare('UPDATE hardware_inventory_agents SET token_hash=?,is_enabled=1,last_seen_at=NULL WHERE id=?')
+                    ->execute([hash('sha256', $token), $selectedId]);
+                $_SESSION['hwi_agent_token_once'] = ['uuid' => (string) ($_POST['agent_uuid'] ?? ''), 'token' => $token, 'operation' => 'rotated'];
+                flash('success', 'توکن جدید صادر شد؛ توکن قبلی دیگر معتبر نیست.');
+            } elseif ($action === 'revoke_agent') {
+                db()->prepare('UPDATE hardware_inventory_agents SET is_enabled=0 WHERE id=?')->execute([$selectedId]);
+                flash('success', 'Agent غیرفعال شد و دیگر امکان ارسال اطلاعات ندارد.');
             } elseif ($action === 'remove_tag') {
                 db()->prepare('DELETE FROM hardware_inventory_tags WHERE id=? AND agent_id=?')
                     ->execute([max(0, (int) ($_POST['tag_id'] ?? 0)), $selectedId]);
@@ -135,6 +160,11 @@ function hardware_inventory_render_page(array $user): never
     }
 
     render_header('Inventory مستقل', $viewer);
+    $oneTimeToken = $_SESSION['hwi_agent_token_once'] ?? null;
+    unset($_SESSION['hwi_agent_token_once']);
+    if (is_array($oneTimeToken) && !empty($oneTimeToken['token'])) {
+        echo '<section class="card" style="padding:18px;margin:14px 0;border:1px solid var(--border,#ddd)"><h2>توکن Agent — فقط همین یک‌بار</h2><p>شناسه Agent: <code>' . e((string) ($oneTimeToken['uuid'] ?? '')) . '</code></p><p>توکن را در نصب Agent وارد و در محل امن نگهداری کنید؛ بعد از بستن این صفحه قابل بازیابی نیست.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="hwi-agent-token-once" type="text" readonly value="' . e((string) $oneTimeToken['token']) . '" style="min-width:min(100%,520px);flex:1"><button class="btn btn-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById(\'hwi-agent-token-once\').value)">کپی توکن</button></div></section>';
+    }
     echo '<section class="page-heading"><div><span class="eyebrow">HARDWARE INVENTORY</span><h1>شناسنامه سخت‌افزاری مستقل</h1><p>مدیریت Agentهای ویندوز، مشخصات سخت‌افزار و نرم‌افزار و تاریخچه برداشت آفلاین.</p></div></section>';
     if (!$schemaReady) {
         echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>پس از پشتیبان‌گیری، migrationهای 043 و 044 را روی پایگاه‌داده اجرا کنید. این ماژول جداول مستقل دارد و جدول قدیمی assets را تغییر نمی‌دهد.</p></section>';
@@ -236,6 +266,9 @@ function hardware_inventory_render_page(array $user): never
                 echo '</div>';
             }
             echo '<div style="margin-top:18px"><button class="btn btn-primary" type="submit">ذخیره اطلاعات دستی شناسنامه</button></div></form></section>';
+            echo '<section class="card" style="padding:18px;margin-top:18px"><h3>مدیریت Agent این دستگاه</h3><p>برای تعویض توکن، نسخه جدید را در نصب Agent جایگزین کنید. غیرفعال‌سازی، ارسال‌های بعدی را رد می‌کند.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="rotate_agent_token"><input type="hidden" name="agent_uuid" value="' . e((string) $selected['agent_uuid']) . '"><button class="btn btn-secondary" type="submit">صدور توکن جدید</button></form>';
+            if ((int) $selected['is_enabled'] === 1) echo '<form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="revoke_agent"><button class="btn btn-danger" type="submit" onclick="return confirm(\'Agent غیرفعال شود؟\')">غیرفعال‌سازی Agent</button></form>';
+            echo '</div></section>';
             echo '<section class="card" style="padding:20px;margin-top:18px"><h3>شناسه اموال</h3><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" class="form-row">' . csrf_field() . '<input type="hidden" name="hwi_action" value="set_asset_tag"><input type="text" name="asset_tag" maxlength="100" value="' . e((string) ($selected['asset_tag'] ?? '')) . '" placeholder="Asset Tag / شماره اموال"><button class="btn btn-secondary" type="submit">ذخیره شناسه</button></form><h3 style="margin-top:20px">برچسب‌ها و یادداشت‌های دستگاه</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
             foreach ($tags as $tagRow) {
                 echo '<span class="badge">' . e((string) $tagRow['tag']) . '</span><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" style="display:inline">' . csrf_field() . '<input type="hidden" name="hwi_action" value="remove_tag"><input type="hidden" name="tag_id" value="' . (int) $tagRow['id'] . '"><button class="btn btn-secondary" type="submit" aria-label="حذف برچسب">×</button></form>';
@@ -248,7 +281,7 @@ function hardware_inventory_render_page(array $user): never
             echo '</section>';
         }
     }
-    echo '<section class="card" style="padding:18px;margin-top:18px"><h2>ثبت Agent جدید</h2><p>از خط فرمان سرور و در ریشه سامانه اجرا کنید: <code>php tools/create-hardware-inventory-agent.php --label="نام دستگاه"</code>. توکن فقط یک بار چاپ می‌شود و در نصب‌کننده ویندوز به‌صورت مخفی دریافت خواهد شد.</p><p>برای چرخش یا ابطال توکن از ابزار manage-hardware-inventory-agent.php استفاده کنید.</p></section>';
+    echo '<section class="card" style="padding:18px;margin-top:18px"><h2>ثبت Agent جدید</h2><p>برای هر کامپیوتر یک Agent ثبت کنید. توکن پس از ایجاد فقط یک‌بار نمایش داده می‌شود.</p><form method="post" action="index.php?page=hardware-inventory" class="form-row">' . csrf_field() . '<input type="hidden" name="hwi_action" value="create_agent"><input type="text" name="token_label" maxlength="120" placeholder="عنوان Agent / نام دستگاه (اختیاری)"><button class="btn btn-primary" type="submit">ایجاد Agent و صدور توکن</button></form></section>';
     render_footer();
     exit;
 }
