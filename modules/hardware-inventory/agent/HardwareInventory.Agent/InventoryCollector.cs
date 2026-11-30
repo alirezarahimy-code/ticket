@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 namespace HardwareInventory.Agent;
-public sealed class InventoryCollector {
+public sealed class InventoryCollector(DirectoryCollector directory) {
  public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
   ct.ThrowIfCancellationRequested();
   var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem");
@@ -21,11 +21,12 @@ public sealed class InventoryCollector {
   var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer");
   var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0");
   var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
+  var directoryInfo=directory.Collect(computer);
   var host=Get(computer,"DNSHostName")??Get(computer,"Name");
   var payload=new {
    schema_version=1,captured_at=captured,
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
-   operating_system=os,bios,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,printers,pnp_devices=pnpDevices,
+   operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,printers,pnp_devices=pnpDevices,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
    installed_software=ReadInstalledSoftware()
   };
