@@ -100,16 +100,6 @@ foreach ($arraySections as $section) {
         }
     }
 }
-if (isset($payload['user_profiles'])) {
-    if (!is_array($payload['user_profiles']) || !array_is_list($payload['user_profiles'])) {
-        hwi_reply(422, ['ok'=>false,'error'=>'user_profiles_array_invalid']);
-    }
-    foreach ($payload['user_profiles'] as $row) {
-        if (!is_array($row) || array_is_list($row)) {
-            hwi_reply(422, ['ok'=>false,'error'=>'user_profiles_items_must_be_objects']);
-        }
-    }
-}
 if (!isset($payload['user_profile_count']) || !is_int($payload['user_profile_count']) || $payload['user_profile_count'] < 0) {
     hwi_reply(422, ['ok'=>false,'error'=>'user_profile_count_invalid']);
 }
