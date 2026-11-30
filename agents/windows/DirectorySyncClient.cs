@@ -51,6 +51,7 @@ internal static class DirectorySyncClient
         var syncId = Guid.NewGuid();
         var total = 0;
         var uploaded = 0;
+        var queued = 0;
         var invalidRecords = 0;
         var pending = new List<DirectoryComputer>(UploadBatchSize);
 
@@ -110,8 +111,9 @@ internal static class DirectorySyncClient
                     {
                         var batch = pending.Take(UploadBatchSize).ToList();
                         pending.RemoveRange(0, batch.Count);
-                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, queuedOnly, isFinal: false, isComplete: false);
-                        uploaded += batch.Count;
+                        var delivered = await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, queuedOnly, isFinal: false, isComplete: false);
+                        queuedOnly |= !delivered;
+                        if (delivered) uploaded += batch.Count; else queued += batch.Count;
                     }
                 }
                 else
@@ -127,20 +129,22 @@ internal static class DirectorySyncClient
                     if (pending.Count > 0 || total == 0 || invalidRecords > 0)
                     {
                         var finalBatch = pending.ToList();
-                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, queuedOnly, isFinal: true, isComplete: invalidRecords == 0 && total > 0, invalidRecordCount: invalidRecords, emptyResult: total == 0);
-                        uploaded += finalBatch.Count;
+                        var delivered = await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, queuedOnly, isFinal: true, isComplete: invalidRecords == 0 && total > 0, invalidRecordCount: invalidRecords, emptyResult: total == 0);
+                        queuedOnly |= !delivered;
+                        if (delivered) uploaded += finalBatch.Count; else queued += finalBatch.Count;
                         pending.Clear();
                     }
                     else
                     {
                         // All records were already sent in earlier pages; send a final marker only after
                         // the complete LDAP search has returned an empty paging cookie.
-                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, [], queuedOnly, isFinal: true, isComplete: true);
+                        var delivered = await UploadAsync(http, uri, syncId, domain, baseDn, started, [], queuedOnly, isFinal: true, isComplete: true);
+                        queuedOnly |= !delivered;
                     }
                 }
             } while (cookie.Length > 0);
 
-            Console.WriteLine($"AD sync finished. Domain={domain}; objects={total}; uploaded={uploaded}; invalid={invalidRecords}; complete={invalidRecords == 0}; sync={syncId:D}");
+            Console.WriteLine($"AD sync finished. Domain={domain}; objects={total}; uploaded={uploaded}; queued={queued}; invalid={invalidRecords}; complete={invalidRecords == 0 && total > 0 && !queuedOnly}; sync={syncId:D}");
             return invalidRecords == 0 ? 0 : 1;
         }
         catch (Exception ex)
