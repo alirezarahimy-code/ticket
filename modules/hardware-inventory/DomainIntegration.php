@@ -444,7 +444,7 @@ function hwi_domain_agent_endpoint(): string
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
     if (!$https) throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است.');
-    $script = str_replace('\\\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
     $base = rtrim(str_replace('\\\\', '/', dirname($script)), '/.');
     return 'https://' . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
 }
@@ -479,11 +479,11 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     $tokensByHost = [];
     foreach ($registration['tokens'] as $tokenRow) $tokensByHost[strtolower((string)$tokenRow['hostname'])] = $tokenRow;
     $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
-    $powershell = rtrim($powershellRoot, '\\\\/') . '\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe';
+    $powershell = rtrim($powershellRoot, '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
     if (!is_file($powershell)) $powershell = 'powershell.exe';
     $domain = trim((string) setting('domain_scan_domain', ''));
     $login = $username;
-    if (strpos($login, '\\\\') === false && strpos($login, '@') === false && $domain !== '') $login = $domain . '\\\\' . $login;
+    if (strpos($login, '\\') === false && strpos($login, '@') === false && $domain !== '') $login = $domain . '\\' . $login;
     $jobs = [];
     foreach ($tokensByHost as $key => $tokenRow) {
         $jobs[$key] = [
@@ -545,7 +545,7 @@ function hwi_domain_register_selected(array $selectedHosts, array $user): array
     try {
         foreach ($directory as $key => $pc) {
             $hostname = (string) $pc['hostname'];
-            $find = $pdo->prepare('SELECT id,agent_uuid FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
+            $find = $pdo->prepare('SELECT id,agent_uuid,token_hash,is_enabled FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
             $find->execute([$hostname]);
             $existing = $find->fetch(PDO::FETCH_ASSOC);
             $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
