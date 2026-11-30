@@ -9,6 +9,8 @@ The Agent uses the following NuGet packages. No source code from the listed inve
 | Microsoft.Extensions.Configuration.Binder 10.0.0 | MIT | https://github.com/dotnet/runtime |
 | Microsoft.Data.Sqlite 10.0.0 | MIT | https://github.com/dotnet/efcore |
 | SQLitePCLRaw.bundle_e_sqlite3 3.0.5 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
+| SQLitePCLRaw.config.e_sqlite3 3.0.5 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
+| SQLite 3.53.4 native package | Public Domain (SQLite) | https://www.sqlite.org/copyright.html |
 | System.Management 10.0.0 | MIT | https://github.com/dotnet/runtime |
 | System.Security.Cryptography.ProtectedData 10.0.0 | MIT | https://github.com/dotnet/runtime |
 
