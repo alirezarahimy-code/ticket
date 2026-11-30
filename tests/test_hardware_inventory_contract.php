@@ -145,7 +145,10 @@ $check('installer rollback is exercised against a real Windows service and secur
 $check('installer fail-closed integration test runs before prompting for token', strpos($installer, 'existing Agent installation has no appsettings.json') < strpos($installer, 'Read-Host "Agent token'));
 $check('installer fails closed when the previous protected token is missing', str_contains($installer, 'no protected token file'));
 $check('rollback token backup stays inside the ACL-protected ProgramData directory', str_contains($installer, '$tokenBackup = Join-Path $data') && !str_contains($installer, '$tokenBackup = Join-Path $env:TEMP'));
-$check('token rollback is armed immediately after writing the replacement credential, before ACL hardening can fail', strpos($installer, '[IO.File]::WriteAllBytes($tokenPath, $protected)') < strpos($installer, '$tokenReplaced = $true') && strpos($installer, '$tokenReplaced = $true') < strpos($installer, 'Protect-HwiCredentialFile $tokenPath'));
+$writeTokenPos = strpos($installer, '[IO.File]::WriteAllBytes($tokenPath, $protected)');
+$rollbackArmedPos = strpos($installer, '$tokenReplaced = $true');
+$tokenAclPos = strpos($installer, 'Protect-HwiCredentialFile $tokenPath');
+$check('token rollback is armed before credential write and ACL hardening can fail', $writeTokenPos !== false && $rollbackArmedPos !== false && $tokenAclPos !== false && $rollbackArmedPos < $writeTokenPos && $writeTokenPos < $tokenAclPos);
 $check('Agent credential and rollback files receive explicit SYSTEM/Administrators-only ACLs', str_contains($installer, 'function Protect-HwiCredentialFile') && substr_count($installer, 'Protect-HwiCredentialFile $tokenPath') >= 2 && str_contains($installer, 'Protect-HwiCredentialFile $tokenBackup') && str_contains($installer, '*S-1-5-18:F') && str_contains($installer, '*S-1-5-32-544:F'));
 $check('token rotation supports bounded rollback overlap', str_contains($page, 'hardware_inventory_previous_tokens') && str_contains($page, 'INTERVAL 7 DAY'));
 $check('workflow rebuilds when the Persian installation guide changes', str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'));
