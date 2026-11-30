@@ -20,13 +20,11 @@ $portProbe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $portProbe.Start()
 $port = ([Net.IPEndPoint]$portProbe.LocalEndpoint).Port
 $portProbe.Stop()
-$pfxPath = Join-Path $tempRoot "mock-server.pfx"
 $cerPath = Join-Path $tempRoot "mock-server.cer"
 $serverLog = Join-Path $tempRoot "mock-server.log"
 $serverStdout = Join-Path $tempRoot "mock-server.stdout.log"
 $serverStderr = Join-Path $tempRoot "mock-server.stderr.log"
 $serverProcess = $null
-$certificate = $null
 $rootCertificate = $null
 New-Item -ItemType Directory -Force -Path $installPath,$dataPath,$publishPath | Out-Null
 
@@ -47,18 +45,19 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
-    $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
-    $certificate = New-SelfSignedCertificate -Type SSLServerAuthentication -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(2)
-    $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $certificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
-    Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
-
-    $env:HWI_MOCK_CERT = $pfxPath
-    $env:HWI_MOCK_CERT_PASSWORD = "Hwi-Rollback-Test-Only!"
+    $env:HWI_MOCK_CERT_PUBLIC = $cerPath
     $env:HWI_MOCK_TOKEN = $oldTokenText
     $env:HWI_MOCK_LOG = $serverLog
     $env:HWI_MOCK_PORT = [string]$port
     if (-not (Test-Path -LiteralPath $mockDll -PathType Leaf)) { throw "Built HTTPS mock server assembly was not found at $mockDll" }
     $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @($mockDll) -WorkingDirectory (Split-Path -Parent $mockDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
+    $certificateDeadline = (Get-Date).AddSeconds(15)
+    while (-not (Test-Path -LiteralPath $cerPath -PathType Leaf) -and (Get-Date) -lt $certificateDeadline) { Start-Sleep -Milliseconds 250 }
+    if (-not (Test-Path -LiteralPath $cerPath -PathType Leaf)) {
+        $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
+        throw "Mock server did not export its public TLS certificate: $serverError"
+    }
+    $rootCertificate = Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\LocalMachine\Root"
     $healthDeadline = (Get-Date).AddSeconds(30)
     $healthy = $false
     $lastHealthError = "no health response received"
@@ -143,8 +142,7 @@ finally {
     }
     if ($serverProcess -and -not $serverProcess.HasExited) { Stop-Process -Id $serverProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($rootCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
-    if ($certificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $certificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     $env:ProgramData = $oldProgramData
-    foreach ($name in @("HWI_MOCK_CERT","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    foreach ($name in @("HWI_MOCK_CERT_PUBLIC","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
