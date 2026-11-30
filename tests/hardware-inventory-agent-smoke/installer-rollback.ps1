@@ -73,7 +73,7 @@ try {
     do {
         if ($serverProcess.HasExited) { break }
         try {
-            $healthJson = & curl.exe --noproxy "*" --insecure --silent --show-error --fail --resolve "localhost:$($port):127.0.0.1" "https://localhost:$port/health" 2>&1
+            $healthJson = & curl.exe --noproxy "*" --http1.1 --tlsv1.2 --tls-max 1.2 --insecure --verbose --fail --resolve "localhost:$($port):127.0.0.1" "https://localhost:$port/health" 2>&1
             if ($LASTEXITCODE -eq 0 -and ($healthJson | ConvertFrom-Json).ok -eq $true) { $healthy = $true; break }
             $healthError = "curl exit $LASTEXITCODE; $healthJson"
         } catch { $healthError = $_.Exception.Message }
