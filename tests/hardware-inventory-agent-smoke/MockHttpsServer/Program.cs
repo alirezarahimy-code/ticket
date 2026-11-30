@@ -10,6 +10,9 @@ var expectedToken = Environment.GetEnvironmentVariable("HWI_MOCK_TOKEN") ?? thro
 var logPath = Environment.GetEnvironmentVariable("HWI_MOCK_LOG") ?? throw new InvalidOperationException("HWI_MOCK_LOG is required.");
 var port = int.Parse(Environment.GetEnvironmentVariable("HWI_MOCK_PORT") ?? "44391");
 using var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath, certificatePassword, X509KeyStorageFlags.EphemeralKeySet);
+if (!certificate.HasPrivateKey) throw new InvalidOperationException("The mock TLS certificate does not contain its private key.");
+if (!certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(eku => eku.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value == "1.3.6.1.5.5.7.3.1")))
+    throw new InvalidOperationException("The mock TLS certificate is missing the Server Authentication EKU.");
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port, listen => { listen.UseHttps(certificate, https => https.SslProtocols = SslProtocols.Tls12); listen.Protocols = HttpProtocols.Http1; }));
