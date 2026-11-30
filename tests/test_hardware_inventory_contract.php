@@ -98,6 +98,8 @@ $check('Agent can be enrolled from the module UI with one-time token display', s
 $check('Agent token rotation and revocation are available in the module UI', str_contains($page, 'rotate_agent_token') && str_contains($page, 'revoke_agent'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
+$check('device snapshot history can select older captures', str_contains($page, 'snapshotHistory') && str_contains($page, 'snapshot=') && str_contains($page, 'LIMIT 50'));
+$check('Excel export maps automatic fields from the selected snapshot', str_contains($page, '$exportAutoValues = hwi_profile_auto_values($exportPayload)') && str_contains($page, '$exportAutoValues[$field[\'key\']]'));
 $check('dashboard uses organization-wide counts independent of search filter', str_contains($page, 'latest_snapshot_at') && str_contains($page, '48 HOUR') && str_contains($page, 'Agent غیرفعال'));
 $check('retention command is CLI-only and defaults to dry-run', str_contains($retention, "PHP_SAPI !== 'cli'") && str_contains($retention, 'DRY RUN ONLY') && str_contains($retention, '--execute'));
 $check('retention preserves latest snapshots per agent', str_contains($retention, 'ROW_NUMBER() OVER (PARTITION BY agent_id') && str_contains($retention, 'keep-latest'));
