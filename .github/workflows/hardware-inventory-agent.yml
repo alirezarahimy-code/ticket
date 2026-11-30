@@ -14,6 +14,7 @@ on:
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
+      - 'tests/hardware-inventory-agent-smoke/**'
       - '.github/workflows/hardware-inventory-agent.yml'
   pull_request:
     paths:
