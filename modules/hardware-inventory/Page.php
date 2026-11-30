@@ -11,7 +11,44 @@ function hardware_inventory_render_page(array $user): never
         exit('این بخش فقط برای مدیران سامانه و کاربران مجاز حوزه IT قابل دسترسی است.');
     }
 
+    $selectedId = max(0, (int) ($_GET['id'] ?? 0));
+    if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId > 0) {
+        require_csrf();
+        $action = (string) ($_POST['hwi_action'] ?? '');
+        $exists = db()->prepare('SELECT id FROM hardware_inventory_agents WHERE id=? LIMIT 1');
+        $exists->execute([$selectedId]);
+        if ($exists->fetchColumn()) {
+            if ($action === 'save_note') {
+                $note = trim((string) ($_POST['note'] ?? ''));
+                $category = (string) ($_POST['category'] ?? 'general');
+                $category = in_array($category, ['general','maintenance','purchase','warranty','incident'], true) ? $category : 'general';
+                $note = function_exists('mb_substr') ? mb_substr($note, 0, 8000) : substr($note, 0, 8000);
+                if ($note !== '') {
+                    db()->prepare('INSERT INTO hardware_inventory_notes (agent_id,category,note,created_by) VALUES (?,?,?,?)')
+                        ->execute([$selectedId, $category, $note, (int) ($viewer['id'] ?? 0) ?: null]);
+                    flash('success', 'یادداشت دستگاه ثبت شد.');
+                }
+            } elseif ($action === 'add_tag') {
+                $tag = trim((string) ($_POST['tag'] ?? ''));
+                $tag = function_exists('mb_substr') ? mb_substr($tag, 0, 100) : substr($tag, 0, 100);
+                if ($tag !== '') {
+                    db()->prepare('INSERT IGNORE INTO hardware_inventory_tags (agent_id,tag,created_by) VALUES (?,?,?)')
+                        ->execute([$selectedId, $tag, (int) ($viewer['id'] ?? 0) ?: null]);
+                    flash('success', 'برچسب دستگاه ثبت شد.');
+                }
+            } elseif ($action === 'remove_tag') {
+                db()->prepare('DELETE FROM hardware_inventory_tags WHERE id=? AND agent_id=?')
+                    ->execute([max(0, (int) ($_POST['tag_id'] ?? 0)), $selectedId]);
+                flash('success', 'برچسب حذف شد.');
+            }
+        }
+        header('Location: index.php?page=hardware-inventory&id=' . $selectedId, true, 303);
+        exit;
+    }
+
     $agents = [];
+    $notes = [];
+    $tags = [];
     $selected = null;
     $snapshot = null;
     $schemaReady = true;
@@ -31,7 +68,6 @@ function hardware_inventory_render_page(array $user): never
         $q->execute($params);
         $agents = $q->fetchAll(PDO::FETCH_ASSOC);
 
-        $selectedId = max(0, (int) ($_GET['id'] ?? 0));
         if ($selectedId > 0) {
             $q = db()->prepare('SELECT * FROM hardware_inventory_agents WHERE id=? LIMIT 1');
             $q->execute([$selectedId]);
@@ -40,6 +76,12 @@ function hardware_inventory_render_page(array $user): never
                 $s = db()->prepare('SELECT * FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1');
                 $s->execute([$selectedId]);
                 $snapshot = $s->fetch(PDO::FETCH_ASSOC) ?: null;
+                $n = db()->prepare('SELECT n.*, u.full_name AS author FROM hardware_inventory_notes n LEFT JOIN users u ON u.id=n.created_by WHERE n.agent_id=? ORDER BY n.created_at DESC LIMIT 100');
+                $n->execute([$selectedId]);
+                $notes = $n->fetchAll(PDO::FETCH_ASSOC);
+                $t = db()->prepare('SELECT id,tag,created_at FROM hardware_inventory_tags WHERE agent_id=? ORDER BY tag');
+                $t->execute([$selectedId]);
+                $tags = $t->fetchAll(PDO::FETCH_ASSOC);
             }
         }
     } catch (PDOException $e) {
@@ -118,6 +160,16 @@ function hardware_inventory_render_page(array $user): never
             } else {
                 echo '<p>هنوز هیچ برداشت سخت‌افزاری از این Agent دریافت نشده است.</p>';
             }
+            echo '</section>';
+            echo '<section class="card" style="padding:20px;margin-top:18px"><h3>برچسب‌ها و یادداشت‌های دستگاه</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
+            foreach ($tags as $tagRow) {
+                echo '<span class="badge">' . e((string) $tagRow['tag']) . '</span><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" style="display:inline">' . csrf_field() . '<input type="hidden" name="hwi_action" value="remove_tag"><input type="hidden" name="tag_id" value="' . (int) $tagRow['id'] . '"><button class="btn btn-secondary" type="submit" aria-label="حذف برچسب">×</button></form>';
+            }
+            echo '</div><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" class="form-row" style="margin-top:12px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="add_tag"><input type="text" name="tag" maxlength="100" placeholder="برچسب جدید"><button class="btn btn-secondary" type="submit">افزودن برچسب</button></form>';
+            echo '<form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" style="margin-top:18px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="save_note"><div class="form-row"><select name="category"><option value="general">عمومی</option><option value="maintenance">تعمیر و نگهداری</option><option value="purchase">خرید</option><option value="warranty">گارانتی</option><option value="incident">خرابی / رخداد</option></select></div><textarea name="note" rows="3" maxlength="8000" required placeholder="یادداشت یا توضیح مربوط به این دستگاه"></textarea><button class="btn btn-primary" type="submit">ثبت یادداشت</button></form>';
+            echo '<h4 style="margin-top:20px">سوابق یادداشت</h4>';
+            if ($notes === []) echo '<p class="muted">برای این دستگاه یادداشتی ثبت نشده است.</p>';
+            foreach ($notes as $noteRow) echo '<article class="card" style="padding:12px;margin:8px 0"><p>' . nl2br(e((string) $noteRow['note'])) . '</p><small>' . e((string) $noteRow['category']) . ' · ' . e((string) ($noteRow['author'] ?? 'کاربر غیرفعال')) . ' · ' . e((string) $noteRow['created_at']) . '</small></article>';
             echo '</section>';
         }
     }
