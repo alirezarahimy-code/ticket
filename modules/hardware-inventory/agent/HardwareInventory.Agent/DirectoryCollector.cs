@@ -18,6 +18,8 @@ public sealed class DirectoryCollector
             connection.AuthType = AuthType.Negotiate;
             connection.Timeout = TimeSpan.FromSeconds(8);
             connection.SessionOptions.ProtocolVersion = 3;
+            connection.SessionOptions.Signing = true;
+            connection.SessionOptions.Sealing = true;
             connection.SessionOptions.ReferralChasing = ReferralChasingOptions.All;
             connection.Bind();
 
