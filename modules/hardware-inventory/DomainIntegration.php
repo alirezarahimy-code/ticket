@@ -508,6 +508,11 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     $registration = hwi_domain_register_selected($onlineHosts, $user, true);
     $tokensByHost = [];
     foreach ($registration['tokens'] as $tokenRow) $tokensByHost[strtolower((string)$tokenRow['hostname'])] = $tokenRow;
+    $results = $offline;
+    foreach ((array) ($registration['errors'] ?? []) as $registrationError) {
+        $results[] = ['hostname'=>(string)($registrationError['hostname'] ?? ''),'status'=>'failed','message'=>(string)($registrationError['message'] ?? 'Agent enrollment was blocked.')];
+    }
+    if ($tokensByHost === []) return ['results'=>$results,'tokens'=>[],'online'=>count($onlineHosts),'offline'=>count($offline)];
     $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
     $powershell = rtrim($powershellRoot, '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
     if (!is_file($powershell)) $powershell = 'powershell.exe';
@@ -522,7 +527,6 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
         ];
     }
     $processResults = hwi_domain_run_processes($jobs, 3, 300);
-    $results = $offline;
     $retryTokens = [];
     foreach ($tokensByHost as $key => $tokenRow) {
         $process = $processResults[$key] ?? ['code'=>-1,'out'=>'','err'=>'Agent deployment process did not start.','timed_out'=>false];
@@ -571,6 +575,7 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
     $pdo = db();
     $created = [];
     $tokens = [];
+    $errors = [];
     $pdo->beginTransaction();
     try {
         foreach ($directory as $key => $pc) {
@@ -587,7 +592,8 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
                     continue;
                 }
                 if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
-                    throw new RuntimeException('Agent رایانه ' . $hostname . ' غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، استقرار خودکار متوقف شد.');
+                    $errors[] = ['hostname'=>$hostname,'message'=>'Agent این رایانه غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، نصب رد شد.'];
+                    continue;
                 }
                 $oldHash = (string) ($existing['token_hash'] ?? '');
                 if (preg_match('/^[a-f0-9]{64}$/i', $oldHash)) {
@@ -614,5 +620,5 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
-    return ['devices'=>$created,'tokens'=>$tokens];
+    return ['devices'=>$created,'tokens'=>$tokens,'errors'=>$errors];
 }
