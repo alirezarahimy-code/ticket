@@ -4,13 +4,14 @@
 
 ## اجزا
 - migrations/043-hardware-inventory-core.sql: جداول مستقل Agent، Snapshot، Event و Nonce.
+- migrations/044-hardware-inventory-notes-and-tags.sql: برچسب‌ها و یادداشت‌های دستی دستگاه.
 - api/hardware-inventory.php: دریافت امن و idempotent داده از Agent.
 - tools/create-hardware-inventory-agent.php: ساخت هویت و توکن یک Agent از CLI؛ توکن فقط یک بار چاپ می‌شود.
 - agent/HardwareInventory.Agent: Windows Service مبتنی بر .NET 10، جمع‌آوری WMI، صف SQLite آفلاین و ارسال مجدد.
 
 ## استقرار مرحله‌ای
 1. از پایگاه‌داده نسخه پشتیبان بگیرید.
-2. migration شماره 043 را روی محیط آزمایشی اجرا کنید.
+2. migrationهای 043 و 044 را روی محیط آزمایشی اجرا کنید.
 3. از ریشه سامانه اجرا کنید: php tools/create-hardware-inventory-agent.php --label="نام دستگاه".
 4. شناسه Agent و توکن چاپ‌شده را فقط در فرایند نصب امن Agent وارد کنید.
 5. Agent را با endpoint نهایی HTTPS تنظیم و به‌صورت Windows Service نصب کنید.
