@@ -11,6 +11,7 @@
     <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs" Link="OutboxStore.cs" />
     <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs" Link="DirectoryCollector.cs" />
     <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />
+    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs" Link="InventoryTransport.cs" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
     <PackageReference Include="System.Management" Version="10.0.0" />
     <PackageReference Include="System.DirectoryServices.Protocols" Version="10.0.0" />
