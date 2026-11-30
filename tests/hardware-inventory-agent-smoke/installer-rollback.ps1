@@ -30,6 +30,7 @@ $serverStderr = Join-Path $tempRoot "mock-server.stderr.log"
 $serverProcess = $null
 $certificate = $null
 $rootCertificate = $null
+$rootSigningCertificate = $null
 New-Item -ItemType Directory -Force -Path $installPath,$dataPath,$publishPath | Out-Null
 
 function Get-AcceptedRequestCount([string]$Path) {
@@ -52,8 +53,9 @@ try {
     $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
     # Use a real test CA + server-auth leaf certificate. Trusting a self-signed
     # leaf directly can still produce platform-specific TLS chain failures.
-    $rootCertificate = New-SelfSignedCertificate -Subject "CN=Ticket HWI Test Root" -CertStoreLocation "Cert:\LocalMachine\Root" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage CertSign,CRLSign,DigitalSignature -TextExtension @("2.5.29.19={critical}{text}ca=TRUE") -NotAfter (Get-Date).AddDays(3)
-    $certificate = New-SelfSignedCertificate -DnsName "localhost" -Signer $rootCertificate -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
+    $rootSigningCertificate = New-SelfSignedCertificate -Subject "CN=Ticket HWI Test Root" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage CertSign,CRLSign,DigitalSignature -TextExtension @("2.5.29.19={critical}{text}ca=TRUE") -NotAfter (Get-Date).AddDays(3)
+    $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $rootSigningCertificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
+    $certificate = New-SelfSignedCertificate -DnsName "localhost" -Signer $rootSigningCertificate -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
     Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
 
     $env:HWI_MOCK_CERT = $pfxPath
@@ -143,6 +145,7 @@ finally {
     }
     if ($serverProcess -and -not $serverProcess.HasExited) { Stop-Process -Id $serverProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($rootCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
+    if ($rootSigningCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $rootSigningCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     if ($certificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $certificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     $env:ProgramData = $oldProgramData
     foreach ($name in @("HWI_MOCK_CERT","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
