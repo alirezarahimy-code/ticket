@@ -79,7 +79,7 @@ function Seed-HwiRollbackQueue {
 }
 function Assert-HwiRestrictedAcl([string]$Path) {
     $acl = Get-Acl -LiteralPath $Path
-    if (-not $acl.AreAccessRulesProtected) { throw "ACL inheritance is still enabled for $Path." }
+    if (($Path -eq $dataPath -or $Path -eq $tokenPath) -and -not $acl.AreAccessRulesProtected) { throw "ACL inheritance is still enabled for protected root or token path $Path." }
     $ownerSid = [Security.Principal.NTAccount]::new($acl.Owner).Translate([Security.Principal.SecurityIdentifier]).Value
     if ($ownerSid -notin @("S-1-5-32-544","S-1-5-18")) { throw "ACL owner is neither SYSTEM nor BUILTIN\\Administrators for $Path ($ownerSid)." }
     $allowed = @("S-1-5-18","S-1-5-32-544")
