@@ -17,7 +17,7 @@ if (args.Length == 3 && args[0] == "--seed-outbox")
     };
     var seedConfiguration = new ConfigurationBuilder().AddInMemoryCollection(seedSettings).Build();
     var seedStore = new OutboxStore(seedConfiguration);
-    seedStore.Enqueue("{\\"schema_version\\":1,\\"rollback_probe\\":\\"hwi-rollback-queue-preservation\\"}", DateTimeOffset.UtcNow.ToString("O"));
+    seedStore.Enqueue("{\"schema_version\":1,\"rollback_probe\":\"hwi-rollback-queue-preservation\"}", DateTimeOffset.UtcNow.ToString("O"));
     Console.WriteLine("Seeded one DPAPI-protected SQLite rollback probe.");
     return;
 }
