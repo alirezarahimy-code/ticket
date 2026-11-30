@@ -18,9 +18,34 @@ if (-not $Endpoint.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase)
     throw "HTTPS endpoint is required."
 }
 
+function Set-HwiRestrictedAcl([string]$Path,[bool]$Directory) {
+    $acl = Get-Acl -LiteralPath $Path
+    $acl.SetAccessRuleProtection($true,$false)
+    foreach ($existingRule in @($acl.Access)) { $acl.RemoveAccessRuleAll($existingRule) }
+
+    $systemSid = [Security.Principal.SecurityIdentifier]::new("S-1-5-18")
+    $administratorsSid = [Security.Principal.SecurityIdentifier]::new("S-1-5-32-544")
+    $acl.SetOwner($administratorsSid)
+    $inheritance = [Security.AccessControl.InheritanceFlags]::None
+    if ($Directory) {
+        $inheritance = [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
+    }
+    $fullControl = [Security.AccessControl.FileSystemRights]::FullControl
+    $allow = [Security.AccessControl.AccessControlType]::Allow
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,$fullControl,$inheritance,[Security.AccessControl.PropagationFlags]::None,$allow))
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($administratorsSid,$fullControl,$inheritance,[Security.AccessControl.PropagationFlags]::None,$allow))
+    Set-Acl -LiteralPath $Path -AclObject $acl
+
+    $verified = Get-Acl -LiteralPath $Path
+    if (-not $verified.AreAccessRulesProtected) { throw "ACL inheritance remains enabled for $Path." }
+    foreach ($rule in @($verified.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))) {
+        if ($rule.IdentityReference.Value -notin @("S-1-5-18","S-1-5-32-544") -or $rule.AccessControlType -ne $allow) {
+            throw "Unexpected ACL principal or deny rule remains on $Path."
+        }
+    }
+}
 function Protect-HwiCredentialFile([string]$Path) {
-    & icacls $Path /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not restrict credential-file permissions at $Path (icacls exit $LASTEXITCODE)." }
+    Set-HwiRestrictedAcl -Path $Path -Directory $false
 }
 try { [void][Guid]::Parse($AgentId) } catch { throw "AgentId must be a valid UUID." }
 
@@ -106,8 +131,7 @@ try {
     if (-not (Test-Path (Join-Path $stagePath $exeName))) { throw "Staged Agent executable is missing." }
 
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    & icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not secure the Agent data directory (icacls exit $LASTEXITCODE)." }
+    Set-HwiRestrictedAcl -Path $data -Directory $true
     if ($previousTokenExists) {
         Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force
         Protect-HwiCredentialFile $tokenBackup
