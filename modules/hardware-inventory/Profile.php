@@ -122,6 +122,12 @@ function hwi_profile_auto_values(array $payload): array
 
     $computerModel = trim((string) ($computer['manufacturer'] ?? '') . ' ' . (string) ($computer['model'] ?? ''));
     $caseModel = trim((string) ($computer['case_manufacturer'] ?? '') . ' ' . (string) ($computer['case_model'] ?? ''));
+    if ($caseModel === '') $caseModel = trim((string) ($computer['model'] ?? ''));
+    $osName = trim((string) ($os['Caption'] ?? ''));
+    $givenComputerType = trim((string) ($computer['computer_type'] ?? ''));
+    $computerType = stripos($osName, 'windows') !== false
+        ? (stripos($osName, 'server') !== false ? 'Windows Server' : 'Windows client')
+        : ($givenComputerType !== '' ? $givenComputerType : $osName);
 
     $monitorNames = [];
     foreach ($rows('monitors') as $monitor) {
@@ -145,12 +151,48 @@ function hwi_profile_auto_values(array $payload): array
         }
     }
 
+    $printerRows = $rows('printers');
+    $printerKind = static function (array $printer): string {
+        $port = strtolower(trim((string) ($printer['PortName'] ?? '')));
+        $network = !empty($printer['Network'])
+            || str_starts_with($port, '\\\\')
+            || str_starts_with($port, 'ip_') || str_starts_with($port, 'tcp')
+            || str_starts_with($port, 'wsd') || str_starts_with($port, 'npi')
+            || preg_match('/^\\d{1,3}(\\.\\d{1,3}){3}/', $port);
+        return $network ? 'network' : 'local';
+    };
+    $printerIsVirtual = static function (array $printer) use ($printerKind): bool {
+        $name = strtolower(trim((string) ($printer['Name'] ?? '')));
+        $driver = strtolower(trim((string) ($printer['DriverName'] ?? '')));
+        $port = strtolower(trim((string) ($printer['PortName'] ?? '')));
+        foreach (['portprompt:', 'nul:', 'shrfa', 'file:', 'microsoft', 'pdf', 'xps', 'fax', 'virtual', 'redirected'] as $needle) {
+            if ($port !== '' && str_contains($port, $needle)) return true;
+        }
+        $physical = $port !== '' && (
+            str_starts_with($port, 'lpt') || str_starts_with($port, 'com')
+            || str_starts_with($port, 'usb') || str_starts_with($port, 'dot4')
+            || str_starts_with($port, 'wsd') || str_starts_with($port, 'ip_')
+            || str_starts_with($port, 'tcp') || str_starts_with($port, 'npi')
+            || str_starts_with($port, '\\\\')
+            || preg_match('/^\\d{1,3}(\\.\\d{1,3}){3}/', $port)
+        );
+        if ($physical) return false;
+        $haystack = trim($name . ' ' . $driver);
+        foreach (['onenote','evernote','print to','print-to','microsoft print','print to pdf','pdf','xps','fax','document writer','universal document','paperless','pdfcreator','cutepdf','adobe pdf','acrobat','foxit','nitro','pdf24','bullzip','dopdf','primopdf','novapdf','pdf-xchange','pdf995','pdfactory','snagit','amyuni','webex','skype','virtual','redirected','image writer','microsoft xps','microsoft shared fax','root document printer','notes writer'] as $needle) {
+            if ($haystack !== '' && str_contains($haystack, $needle)) return true;
+        }
+        return str_contains($driver, 'microsoft') || str_contains($name, 'microsoft');
+    };
+    $printerRows = array_values(array_filter($printerRows, static fn(array $printer): bool =>
+        trim((string) ($printer['Name'] ?? '')) !== '' && !$printerIsVirtual($printer)
+    ));
+    usort($printerRows, static fn(array $a, array $b): int =>
+        ($printerKind($a) === 'network' ? 1 : 0) <=> ($printerKind($b) === 'network' ? 1 : 0)
+    );
     $printerNames = [];
-    foreach ($rows('printers') as $printer) {
-        $name = trim((string) ($printer['Name'] ?? ''));
-        if ($name === '') continue;
-        $kind = !empty($printer['Network']) ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)';
-        $printerNames[] = $name . $kind;
+    if (isset($printerRows[0])) {
+        $printerNames[] = trim((string) $printerRows[0]['Name'])
+            . ($printerKind($printerRows[0]) === 'network' ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)');
     }
     $scannerNames = [];
     $keyboardNames = [];
@@ -179,7 +221,7 @@ function hwi_profile_auto_values(array $payload): array
     $currentUser = trim((string) preg_replace('/^.*\\\\/', '', $currentUser));
 
     return [
-        'computer_type' => $computer['computer_type'] ?? '',
+        'computer_type' => $computerType,
         'user_login' => $currentUser,
         'os_name' => $os['Caption'] ?? '',
         'hostname' => $computer['hostname'] ?? '',
