@@ -30,34 +30,61 @@ $env:TICKET_INVENTORY_TOKEN = '<64-hex-agent-token>'
 
 صف تا ۱۰۰۰ گزارش یا ۱ گیگابایت ظرفیت دارد. در صورت پرشدن، فایل‌های قبلی حذف نمی‌شوند و اجرای جدید با خطا متوقف می‌شود. در اجرای بعدی، گزارش‌های قدیمی‌تر پیش از گزارش جدید ارسال می‌شوند. فایل‌های صف حاوی Snapshot سخت‌افزار هستند و باید مانند داده سازمانی محافظت شوند؛ پوشه از ACL پیش‌فرض پروفایل حساب اجراکننده استفاده می‌کند.
 
-## زمان‌بندی اجرای خودکار
-پس از تنظیم متغیرهای محیطی در سطح User یا Machine و بازکردن PowerShell با همان حسابی که قرار است عامل را اجرا کند:
+## نصب به‌صورت Windows Service (روش پیشنهادی برای سرور)
+این روش بدون ورود کاربر اجرا می‌شود. ابتدا متغیرهای زیر را در سطح Machine تنظیم کنید؛ توکن را فقط در محیط امن و با دسترسی محدود نگه دارید:
+
+```powershell
+[Environment]::SetEnvironmentVariable('TICKET_INVENTORY_URL', 'https://ticket.example.org/api/hardware-inventory.php', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_INVENTORY_TOKEN', '<64-hex-agent-token>', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_INVENTORY_INTERVAL_MINUTES', '360', 'Machine')
+```
+
+اگر همگام‌سازی AD نیز لازم است، این متغیرها را هم در سطح Machine تنظیم کنید:
+
+```powershell
+[Environment]::SetEnvironmentVariable('TICKET_INVENTORY_DIRECTORY_URL', 'https://ticket.example.org/api/hardware-inventory-directory.php', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_AD_SERVER', 'dc01.example.local', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_AD_DOMAIN', 'example.local', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_AD_BASE_DN', 'OU=Computers,DC=example,DC=local', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_AD_LDAPS', 'true', 'Machine')
+[Environment]::SetEnvironmentVariable('TICKET_AD_PORT', '636', 'Machine')
+```
+
+PowerShell را با دسترسی مدیر باز کنید. برای اجرای سرویس با حساب LocalSystem:
+
+```powershell
+.\install-service.ps1
+```
+
+برای محیط دامنه، gMSA گزینهٔ مناسب‌تری است. gMSA را در Active Directory بسازید و رایانه میزبان را در گروه مجاز به دریافت رمز مدیریت‌شده قرار دهید. نصب‌کننده `Test-ADServiceAccount` را بررسی می‌کند و در صورت نیاز حساب را روی میزبان نصب می‌کند:
+
+```powershell
+.\install-service.ps1 -ServiceAccount 'CORP\gmsaInventory$'
+```
+
+سرویس با فاصلهٔ پیش‌فرض ۶ ساعت اجرا می‌شود؛ مقدار `TICKET_INVENTORY_INTERVAL_MINUTES` بین ۱۵ تا ۱۴۴۰ دقیقه قابل تنظیم است. گزارش‌های عملیاتی در Windows Application Event Log با منبع Ticket Hardware Inventory ثبت می‌شوند. اگر متغیرهای AD تنظیم شده باشند، هر چرخه پس از جمع‌آوری سخت‌افزار، همگام‌سازی AD را نیز اجرا می‌کند. برای حذف سرویس:
+
+```powershell
+.\uninstall-service.ps1
+```
+
+حذف سرویس صف‌های محلی سخت‌افزار و AD را پاک نمی‌کند.
+
+## زمان‌بندی جایگزین با Task Scheduler
+اگر نمی‌خواهید Windows Service نصب کنید، می‌توانید عامل را با حساب کاربر فعلی و فقط هنگام ورود همان کاربر اجرا کنید:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\install-task.ps1
+.\install-task.ps1 -IncludeDirectorySync
 ```
 
-نصب‌کننده Task Scheduler را برای اجرای هر ۶ ساعت ثبت می‌کند. وظایف از طریق `run-agent.ps1` اجرا می‌شوند؛ خروجی و خطاها در `%LOCALAPPDATA%\Ticket\HardwareInventory\logs` با نگهداری ۳۰ روزه ثبت می‌شوند. به‌صورت پیش‌فرض وظیفه با حساب کاربر فعلی و فقط هنگام ورود همان کاربر اجرا می‌شود. این نسخه Windows Service نیست و اجرای مستقل در زمان Logoff را تضمین نمی‌کند.
-
-### اجرای بدون نشست کاربر با gMSA
-برای اجرای بدون نشست تعاملی، نصب‌کننده از Group Managed Service Account دامنه پشتیبانی می‌کند:
-1. gMSA را در Active Directory ایجاد و رایانه میزبان را مجاز به دریافت رمز مدیریت‌شده کنید.
-2. به gMSA دسترسی Read به OU هدف و حق `Log on as a batch job` بدهید.
-3. متغیرهای `TICKET_*` را در سطح Machine تنظیم کنید؛ برای این حالت تنظیم User/Process کافی نیست.
-4. از PowerShell با دسترسی مدیر اجرا کنید:
-
-```powershell
-.\install-task.ps1 -IncludeDirectorySync -ServiceAccount 'CORP\gmsaInventory$'
-```
-
-در این حالت رمز عبور در اسکریپت یا Task Scheduler ذخیره نمی‌شود و وظایف با هویت gMSA اجرا می‌شوند. این روش همچنان Task Scheduler است، نه Windows Service. برای حذف وظایف:
+این وظایف هر ۶ ساعت اجرا می‌شوند و برای اجرای مستقل در زمان Logoff مناسب نیستند. برای حذف آن‌ها:
 
 ```powershell
 .\uninstall-task.ps1
 ```
 
-اسکریپت حذف، صف محلی گزارش‌ها را پاک نمی‌کند.
+اسکریپت حذف، صف‌های محلی را پاک نمی‌کند.
 
 ## همگام‌سازی Active Directory
 گزارش‌های AD صف آفلاین مستقل دارند:
