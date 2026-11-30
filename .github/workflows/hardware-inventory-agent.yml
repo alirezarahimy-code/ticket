@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'modules/hardware-inventory/**'
+      - 'modules/hardware-inventory/README-FA.md'
+      - 'modules/hardware-inventory/agent/README-FA.md'
       - 'api/hardware-inventory.php'
       - 'migrations/043-hardware-inventory-core.sql'
       - 'migrations/044-hardware-inventory-notes-and-tags.sql'
