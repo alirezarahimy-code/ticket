@@ -37,9 +37,33 @@ $nonce = [Guid]::NewGuid().ToString("N")
 $stagePath = "$InstallPath.stage.$nonce"
 $backupPath = "$InstallPath.backup.$nonce"
 $data = Join-Path $env:ProgramData "TicketHardwareInventory"
-$tokenPath = Join-Path $data "agent.token.dpapi"
-$tokenBackup = Join-Path $env:TEMP "TicketHardwareInventory-token-$nonce.bak"
+$credentialFile = "agent.token.dpapi"
 $previousInstallExists = Test-Path $InstallPath
+if ($previousInstallExists -and (Test-Path (Join-Path $InstallPath "appsettings.json"))) {
+    try {
+        $oldConfig = Get-Content -LiteralPath (Join-Path $InstallPath "appsettings.json") -Raw | ConvertFrom-Json
+        $oldInventory = $oldConfig.Inventory
+        $oldAgentId = [string]($oldInventory.AgentId)
+        if ($oldAgentId -and -not [string]::Equals($oldAgentId, $AgentId, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "AgentId mismatch. Refusing to move an offline queue to a different device identity."
+        }
+        $oldDataDirectory = [string]($oldInventory.DataDirectory)
+        if ($oldDataDirectory) {
+            if (-not [IO.Path]::IsPathRooted($oldDataDirectory)) { throw "Previous Agent DataDirectory is not an absolute path." }
+            $data = $oldDataDirectory
+        }
+        $oldCredentialFile = [string]($oldInventory.CredentialFile)
+        if ($oldCredentialFile) {
+            if ([IO.Path]::GetFileName($oldCredentialFile) -ne $oldCredentialFile) { throw "Previous credential filename is invalid." }
+            $credentialFile = $oldCredentialFile
+        }
+    }
+    catch {
+        throw "Cannot safely upgrade the existing Agent configuration: $($_.Exception.Message)"
+    }
+}
+$tokenPath = Join-Path $data $credentialFile
+$tokenBackup = Join-Path $env:TEMP "TicketHardwareInventory-token-$nonce.bak"
 $previousService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 $previousServiceExists = $null -ne $previousService
 $previousServiceStopped = $false
@@ -79,7 +103,7 @@ try {
             IntervalMinutes = 1440
             MaxQueuedSnapshots = 10000
             DataDirectory = $data
-            CredentialFile = "agent.token.dpapi"
+            CredentialFile = $credentialFile
         }
         Logging = @{ LogLevel = @{ Default = "Information"; "Microsoft.Hosting.Lifetime" = "Information" } }
     } | ConvertTo-Json -Depth 6
@@ -115,7 +139,7 @@ try {
     Start-Service -Name $ServiceName
     (Get-Service -Name $ServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(30))
 
-    if (Test-Path $backupPath) { Remove-Item -LiteralPath $backupPath -Recurse -Force }
+    if (Test-Path $backupPath) { Remove-Item -LiteralPath $backupPath -Recurse -Force -ErrorAction SilentlyContinue }
     if (Test-Path $tokenBackup) { Remove-Item -LiteralPath $tokenBackup -Force }
     Write-Host "Installed and running. Existing offline queue and data directory were preserved; token is protected with machine DPAPI."
 }
