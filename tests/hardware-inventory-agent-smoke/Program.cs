@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using HardwareInventory.Agent;
 
@@ -38,7 +39,21 @@ try
     store.Ack(retained.Id);
     if (store.Peek() is not null) throw new Exception("Outbox acknowledgement did not remove the item.");
 
-    Console.WriteLine("Agent smoke: DPAPI credential round-trip and SQLite offline queue retry/ack passed.");
+    // Exercise the real WMI/registry/AD collector on a Windows runner. The runner
+    // need not be domain joined; the directory collector must report that state safely.
+    var collector = new InventoryCollector(new DirectoryCollector());
+    var (inventoryJson, capturedAt) = await collector.CollectAsync(CancellationToken.None);
+    using var inventory = JsonDocument.Parse(inventoryJson);
+    var document = inventory.RootElement;
+    foreach (var required in new[] { "schema_version", "captured_at", "computer", "bios", "operating_system", "processors", "memory_modules", "physical_disks", "network_adapters", "installed_software", "directory" })
+    {
+        if (!document.TryGetProperty(required, out _))
+            throw new Exception($"Inventory snapshot is missing required section '{required}'.");
+    }
+    if (!DateTimeOffset.TryParse(capturedAt, out _))
+        throw new Exception("Collector returned an invalid capture timestamp.");
+
+    Console.WriteLine("Agent smoke: DPAPI credential round-trip, SQLite offline queue retry/ack, and Windows inventory collector schema passed.");
 }
 finally
 {
