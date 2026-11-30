@@ -38,11 +38,12 @@ jobs:
           Copy-Item agents/windows/run-agent.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/install-service.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/uninstall-service.ps1 artifacts/hardware-inventory-agent/
+          Copy-Item agents/windows/rotate-agent-token.ps1 artifacts/hardware-inventory-agent/
           Copy-Item agents/windows/README-FA.md artifacts/hardware-inventory-agent/
       - name: Validate PowerShell deployment scripts
         shell: pwsh
         run: |
-          foreach ($path in @('agents/windows/install-task.ps1', 'agents/windows/uninstall-task.ps1', 'agents/windows/run-agent.ps1', 'agents/windows/install-service.ps1', 'agents/windows/uninstall-service.ps1')) {
+          foreach ($path in @('agents/windows/install-task.ps1', 'agents/windows/uninstall-task.ps1', 'agents/windows/run-agent.ps1', 'agents/windows/install-service.ps1', 'agents/windows/uninstall-service.ps1', 'agents/windows/rotate-agent-token.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path), [ref]$tokens, [ref]$errors) | Out-Null
