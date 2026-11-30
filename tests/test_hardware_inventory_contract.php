@@ -16,6 +16,7 @@ $migration = $read('migrations/043-hardware-inventory-core.sql');
 $schema = $read('schema.sql');
 $api = $read('api/hardware-inventory.php');
 $agent = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs');
+$directory = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs');
 $outbox = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs');
 $transport = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 $installer = $read('modules/hardware-inventory/agent/install.ps1');
@@ -38,6 +39,8 @@ foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory
 $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
 $check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'ProtectedData.Protect') && str_contains($outbox, 'ProtectedData.Unprotect'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
+$check('AD collector queries LDAP computer objects', str_contains($directory, 'SearchRequest') && str_contains($directory, 'distinguishedName'));
+$check('AD collector includes RSOP GPO metadata', str_contains($directory, 'RSOP_GPO'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
