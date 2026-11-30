@@ -1,7 +1,6 @@
 using System.DirectoryServices.Protocols;
 using System.Management;
-using System.Net;
-using System.Text;
+using System.Net.Sockets;
 namespace HardwareInventory.Agent;
 
 public sealed class DirectoryCollector
