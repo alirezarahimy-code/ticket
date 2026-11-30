@@ -82,7 +82,7 @@ public sealed class DirectoryCollector
         var result = new List<object>();
         try
         {
-            using var scope = new ManagementScope(@"\\.\root\rsop\computer");
+            var scope = new ManagementScope(@"\\.\root\rsop\computer");
             scope.Connect();
             using var search = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT name,guid,id,fileSystemPath FROM RSOP_GPO"));
             using var rows = search.Get();
