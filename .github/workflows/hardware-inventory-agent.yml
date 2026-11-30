@@ -13,10 +13,12 @@ on:
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tools/maintain-hardware-inventory.php'
+      - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/hardware-inventory-agent-smoke/**'
       - 'docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md'
       - '.github/workflows/hardware-inventory-agent.yml'
   pull_request:
@@ -29,9 +31,11 @@ on:
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
+      - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md'
       - '.github/workflows/hardware-inventory-agent.yml'
   workflow_dispatch:
 permissions:
@@ -150,7 +154,6 @@ jobs:
           sparse-checkout: |
             api/hardware-inventory.php
             index.php
-            migrations/045-hardware-inventory-profiles.sql
             modules/hardware-inventory
             docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md
             tools/create-hardware-inventory-agent.php
@@ -171,7 +174,7 @@ jobs:
             "modules/hardware-inventory/Page.php"
             "modules/hardware-inventory/Profile.php"
             "modules/hardware-inventory/README-FA.md"
-            "docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md"
+            "docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md"
             "modules/hardware-inventory/THIRD-PARTY-NOTICES.md"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs"
@@ -195,7 +198,6 @@ jobs:
             mkdir -p "$stage/files/$(dirname "$file")"
             cp "$file" "$stage/files/$file"
           done
-          cp migrations/045-hardware-inventory-profiles.sql "$stage/migrations/"
           cat > "$stage/manifest.json" <<'JSON'
           {
             "name": "ticket-hardware-inventory-profile",
@@ -208,7 +210,7 @@ jobs:
               "VERSION", "index.php", "api/hardware-inventory.php",
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
-              "docs/HARDWARE-INVENTORY-1.63.14-ACCEPTANCE-FA.md",
+              "docs/HARDWARE-INVENTORY-1.63.15-RELEASE-FA.md",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
@@ -223,18 +225,19 @@ jobs:
               "modules/hardware-inventory/agent/install.ps1",
               "modules/hardware-inventory/agent/publish-win-x64.ps1",
               "modules/hardware-inventory/agent/uninstall.ps1",
-              "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php"
+              "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
+            "tools/maintain-hardware-inventory.php"
             ],
             "notes": "Install on a 1.63.14 system using the built-in update installer. No database migration is required. The Windows x64 Agent binary is provided as a separate workflow artifact."
           }
           JSON
           mkdir -p artifacts
           (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.15-update.zip" manifest.json migrations files)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.14-update.zip > artifacts/ticket-hardware-inventory-1.63.14-update.zip.sha256
+          sha256sum artifacts/ticket-hardware-inventory-1.63.15-update.zip > artifacts/ticket-hardware-inventory-1.63.15-update.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: ticket-hardware-inventory-1.63.14-update
+          name: ticket-hardware-inventory-1.63.15-update
           path: |
-            artifacts/ticket-hardware-inventory-1.63.14-update.zip
-            artifacts/ticket-hardware-inventory-1.63.14-update.zip.sha256
+            artifacts/ticket-hardware-inventory-1.63.15-update.zip
+            artifacts/ticket-hardware-inventory-1.63.15-update.zip.sha256
           if-no-files-found: error
