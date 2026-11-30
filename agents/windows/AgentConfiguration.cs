@@ -9,6 +9,41 @@ internal static class AgentConfiguration
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "Ticket", "HardwareInventory", "agent-token.dpapi");
 
+    public static int ProtectTokenFromEnvironment()
+    {
+        var token = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
+        if (string.IsNullOrWhiteSpace(token) || token.Length != 64 || !token.All(Uri.IsHexDigit))
+        {
+            Console.Error.WriteLine("Set TICKET_INVENTORY_TOKEN to a 64-character hexadecimal value before protecting it.");
+            return 2;
+        }
+
+        try
+        {
+            var directory = Path.GetDirectoryName(ProtectedTokenPath)!;
+            Directory.CreateDirectory(directory);
+            var clear = Encoding.UTF8.GetBytes(token);
+            try
+            {
+                var encrypted = ProtectedData.Protect(clear, optionalEntropy: null, DataProtectionScope.LocalMachine);
+                var temporaryPath = ProtectedTokenPath + ".tmp";
+                File.WriteAllBytes(temporaryPath, encrypted);
+                File.Move(temporaryPath, ProtectedTokenPath, overwrite: true);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(clear);
+            }
+            Console.WriteLine("Agent token protected with Windows DPAPI (LocalMachine).");
+            return 0;
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Unable to protect agent token: {ex.Message}");
+            return 1;
+        }
+    }
+
     public static string? ReadToken()
     {
         var environmentToken = Environment.GetEnvironmentVariable("TICKET_INVENTORY_TOKEN")?.Trim();
