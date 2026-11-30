@@ -26,6 +26,8 @@ $installer = $read('modules/hardware-inventory/agent/install.ps1');
 $uninstaller = $read('modules/hardware-inventory/agent/uninstall.ps1');
 $page = $read('modules/hardware-inventory/Page.php');
 $manage = $read('tools/manage-hardware-inventory-agent.php');
+$retention = $read('tools/maintain-hardware-inventory.php');
+$transportSource = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 require_once $root . '/modules/hardware-inventory/Profile.php';
 $profileSections = hwi_profile_sections();
 $profileFields = [];
@@ -96,6 +98,12 @@ $check('Agent can be enrolled from the module UI with one-time token display', s
 $check('Agent token rotation and revocation are available in the module UI', str_contains($page, 'rotate_agent_token') && str_contains($page, 'revoke_agent'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'token_hash=?'));
 $check('agent revocation is implemented', str_contains($manage, 'is_enabled=0'));
+$check('dashboard uses organization-wide counts independent of search filter', str_contains($page, 'latest_snapshot_at') && str_contains($page, '48 HOUR') && str_contains($page, 'Agent غیرفعال'));
+$check('retention command is CLI-only and defaults to dry-run', str_contains($retention, "PHP_SAPI !== 'cli'") && str_contains($retention, 'DRY RUN ONLY') && str_contains($retention, '--execute'));
+$check('retention preserves latest snapshots per agent', str_contains($retention, 'ROW_NUMBER() OVER (PARTITION BY agent_id') && str_contains($retention, 'keep-latest'));
+$check('retention never deletes operator notes, tags or manual profiles', str_contains($retention, 'Notes, tags, device records and manual profile fields are never deleted'));
+$check('offline queue has a configurable hard safety limit', str_contains($outbox, 'MaxQueuedSnapshots') && str_contains($outbox, 'no queued data was deleted'));
+$check('agent requires explicit API acknowledgement before deleting queued snapshot', str_contains($transportSource, 'acknowledged') && str_contains($transportSource, 'did not contain a valid acknowledgement'));
 $check('workspace is restricted to IT/global roles', str_contains($page, "require_permission('assets.view')") && str_contains($page, 'user_service_group'));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 
