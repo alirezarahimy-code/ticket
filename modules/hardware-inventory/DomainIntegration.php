@@ -349,6 +349,47 @@ function hwi_domain_discover(int $limit = 1000): array
     return $computers;
 }
 
+/** Reuse the module's last known device IP when AD DNS cannot resolve a selected host. */
+function hwi_domain_last_known_ips(array $hosts): array
+{
+    $clean = array_values(array_unique(array_filter(array_map(
+        static fn($host): string => strtolower(trim((string) $host)),
+        $hosts
+    ), static fn(string $host): bool => $host !== '')));
+    if ($clean === []) return [];
+    $pdo = db();
+    $placeholders = implode(',', array_fill(0, count($clean), '?'));
+    $sql = 'SELECT a.hostname, s.payload_json
+        FROM hardware_inventory_agents a
+        JOIN hardware_inventory_snapshots s ON s.id = (
+            SELECT s2.id FROM hardware_inventory_snapshots s2
+            WHERE s2.agent_id = a.id ORDER BY s2.captured_at DESC, s2.id DESC LIMIT 1
+        )
+        WHERE LOWER(a.hostname) IN (' . $placeholders . ')';
+    $query = $pdo->prepare($sql);
+    $query->execute($clean);
+    $fallback = [];
+    foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $payload = json_decode((string) ($row['payload_json'] ?? ''), true);
+        if (!is_array($payload)) continue;
+        $adapters = is_array($payload['network_adapters'] ?? null) ? $payload['network_adapters'] : [];
+        $candidates = [];
+        foreach ($adapters as $adapter) {
+            if (!is_array($adapter)) continue;
+            $ips = array_values(array_filter(array_map(
+                static fn($ip): string => trim((string) $ip),
+                (array) ($adapter['IPAddress'] ?? [])
+            ), static fn(string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                && strncmp($ip, '169.254.', 8) !== 0
+                && !str_starts_with($ip, '127.')));
+            foreach ($ips as $ip) $candidates[] = ['ip' => $ip, 'gateway' => !empty($adapter['DefaultIPGateway'])];
+        }
+        usort($candidates, static fn(array $a, array $b): int => (int) $b['gateway'] <=> (int) $a['gateway']);
+        if ($candidates !== []) $fallback[strtolower((string) $row['hostname'])] = $candidates[0]['ip'];
+    }
+    return $fallback;
+}
+
 /** Probe only checked AD computers, after revalidating them against the live directory. */
 function hwi_domain_probe_selected(array $selectedHosts): array
 {
@@ -376,7 +417,8 @@ function hwi_domain_probe_selected(array $selectedHosts): array
     }
 
     // Critical contract: only the verified checked hosts are passed to the network probe.
-    $reachability = hwi_domain_ping_hosts(array_values($verified));
+    $fallbackIps = hwi_domain_last_known_ips(array_values($verified));
+    $reachability = hwi_domain_ping_hosts(array_values($verified), $fallbackIps);
     $scannedAt = date('Y-m-d H:i:s');
     $results = [];
     foreach ($verified as $key => $hostname) {
