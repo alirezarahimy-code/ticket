@@ -55,8 +55,19 @@ internal static class DirectorySyncClient
         var pending = new List<DirectoryComputer>(UploadBatchSize);
 
 
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var queuedOnly = false;
+
         try
         {
+            var flushed = await DirectorySyncOutbox.FlushAsync(http, uri);
+            if (flushed.Remaining > 0)
+            {
+                Console.Error.WriteLine($"AD sync postponed: {flushed.Remaining} earlier report batch(es) remain in the local outbox.");
+                return 1;
+            }
+
             using var connection = new LdapConnection(new LdapDirectoryIdentifier(server, port))
             {
                 AuthType = AuthType.Negotiate,
@@ -69,8 +80,6 @@ internal static class DirectorySyncClient
     
             connection.Bind();
             byte[] cookie = [];
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             do
             {
@@ -101,7 +110,7 @@ internal static class DirectorySyncClient
                     {
                         var batch = pending.Take(UploadBatchSize).ToList();
                         pending.RemoveRange(0, batch.Count);
-                        await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, isFinal: false, isComplete: false);
+                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, queuedOnly, isFinal: false, isComplete: false);
                         uploaded += batch.Count;
                     }
                 }
@@ -111,14 +120,14 @@ internal static class DirectorySyncClient
                     {
                         var batch = pending.Take(UploadBatchSize).ToList();
                         pending.RemoveRange(0, batch.Count);
-                        await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, isFinal: false, isComplete: false);
+                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, batch, queuedOnly, isFinal: false, isComplete: false);
                         uploaded += batch.Count;
                     }
 
                     if (pending.Count > 0 || total == 0 || invalidRecords > 0)
                     {
                         var finalBatch = pending.ToList();
-                        await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, isFinal: true, isComplete: invalidRecords == 0 && total > 0, invalidRecordCount: invalidRecords, emptyResult: total == 0);
+                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, finalBatch, queuedOnly, isFinal: true, isComplete: invalidRecords == 0 && total > 0, invalidRecordCount: invalidRecords, emptyResult: total == 0);
                         uploaded += finalBatch.Count;
                         pending.Clear();
                     }
@@ -126,7 +135,7 @@ internal static class DirectorySyncClient
                     {
                         // All records were already sent in earlier pages; send a final marker only after
                         // the complete LDAP search has returned an empty paging cookie.
-                        await UploadAsync(http, uri, syncId, domain, baseDn, started, [], isFinal: true, isComplete: true);
+                        queuedOnly |= !await UploadAsync(http, uri, syncId, domain, baseDn, started, [], queuedOnly, isFinal: true, isComplete: true);
                     }
                 }
             } while (cookie.Length > 0);
@@ -173,9 +182,9 @@ internal static class DirectorySyncClient
         };
     }
 
-    private static async Task UploadAsync(HttpClient http, Uri endpoint, Guid syncId,
+    private static async Task<bool> UploadAsync(HttpClient http, Uri endpoint, Guid syncId,
         string domain, string baseDn, DateTimeOffset started, IReadOnlyList<DirectoryComputer> computers,
-        bool isFinal, bool isComplete, int invalidRecordCount = 0, bool emptyResult = false)
+        bool queueOnly, bool isFinal, bool isComplete, int invalidRecordCount = 0, bool emptyResult = false)
     {
         var report = new DirectoryBatch
         {
@@ -209,19 +218,45 @@ internal static class DirectorySyncClient
                     : []
         };
         var json = JsonSerializer.Serialize(report, JsonOptions);
+        if (queueOnly)
+        {
+            DirectorySyncOutbox.Enqueue(json, report.ReportId);
+            return false;
+        }
+
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var response = await http.PostAsync(endpoint, content);
-            var responseText = await response.Content.ReadAsStringAsync();
-            if (response.IsSuccessStatusCode) return;
-            var transient = response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
-            if (!transient || attempt == 4)
-                throw new InvalidOperationException($"Directory API returned HTTP {(int)response.StatusCode}: {responseText}");
-            var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
-            if (delay < TimeSpan.Zero) delay = TimeSpan.FromSeconds(2);
-            await Task.Delay(delay > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : delay);
+            try
+            {
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                using var response = await http.PostAsync(endpoint, content);
+                var responseText = await response.Content.ReadAsStringAsync();
+                if (response.IsSuccessStatusCode) return true;
+                var transient = response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
+                if (!transient)
+                    throw new InvalidOperationException($"Directory API returned HTTP {(int)response.StatusCode}: {responseText}");
+                if (attempt == 4)
+                {
+                    DirectorySyncOutbox.Enqueue(json, report.ReportId);
+                    Console.Error.WriteLine($"AD batch queued locally after HTTP {(int)response.StatusCode}.");
+                    return false;
+                }
+                var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
+                if (delay <= TimeSpan.Zero) delay = TimeSpan.FromSeconds(2);
+                await Task.Delay(delay > TimeSpan.FromSeconds(30) ? TimeSpan.FromSeconds(30) : delay);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+            {
+                if (attempt == 4)
+                {
+                    DirectorySyncOutbox.Enqueue(json, report.ReportId);
+                    Console.Error.WriteLine($"AD batch queued locally after transport failure: {ex.Message}");
+                    return false;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt + 1)));
+            }
         }
+        return false;
     }
 
     private static string? ReadString(SearchResultEntry entry, string name)
