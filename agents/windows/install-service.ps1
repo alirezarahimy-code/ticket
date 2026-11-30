@@ -37,10 +37,10 @@ $dataDirectory = Join-Path $env:ProgramData 'Ticket\HardwareInventory'
 New-Item -ItemType Directory -Path $dataDirectory -Force | Out-Null
 $directoryAcl = New-Object System.Security.AccessControl.DirectorySecurity
 $directoryAcl.SetAccessRuleProtection($true, $false)
-$directoryAcl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\Administrators'))
+$directoryAcl.SetOwner([System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
 $accessEntries = @(
-    [pscustomobject]@{ Identity = 'NT AUTHORITY\SYSTEM'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
-    [pscustomobject]@{ Identity = 'BUILTIN\Administrators'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
+    [pscustomobject]@{ Identity = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'); Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+    [pscustomobject]@{ Identity = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'); Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
 )
 if ($account -ne 'LocalSystem') {
     $accessEntries += [pscustomobject]@{ Identity = $account; Rights = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute }
@@ -61,7 +61,7 @@ $serviceDataDirectory = Join-Path $dataDirectory 'service-data'
 New-Item -ItemType Directory -Path $serviceDataDirectory -Force | Out-Null
 $serviceDataAcl = New-Object System.Security.AccessControl.DirectorySecurity
 $serviceDataAcl.SetAccessRuleProtection($true, $false)
-$serviceDataAcl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\Administrators'))
+$serviceDataAcl.SetOwner([System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
 $serviceDataEntries = @(
     [pscustomobject]@{ Identity = 'NT AUTHORITY\SYSTEM'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
     [pscustomobject]@{ Identity = 'BUILTIN\Administrators'; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
