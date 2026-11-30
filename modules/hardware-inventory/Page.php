@@ -12,6 +12,7 @@ function hwi_record_event(PDO $pdo, int $agentId, string $eventType, array $deta
         ->execute([$agentId, $uuid, $eventType, date('Y-m-d H:i:s'), is_string($json) ? $json : '{}']);
 }
 
+require_once __DIR__ . '/DomainIntegration.php';
 
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
 function hardware_inventory_render_page(array $user): never
@@ -29,6 +30,24 @@ function hardware_inventory_render_page(array $user): never
     $selectedId = max(0, (int) ($_GET['id'] ?? 0));
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId === 0) {
         require_csrf();
+        $hwiAction = (string) ($_POST['hwi_action'] ?? '');
+        if ($hwiAction === 'discover_domain') {
+            require_permission('hardware_inventory.manage');
+            $found = hwi_domain_discover(1000);
+            $_SESSION['hwi_domain_computers'] = $found;
+            flash('success', count($found) . ' رایانه از Active Directory دریافت و وضعیت شبکه آن‌ها بررسی شد.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'register_domain_selected') {
+            require_permission('hardware_inventory.manage');
+            $result = hwi_domain_register_selected((array)($_POST['domain_hosts'] ?? []), $viewer);
+            $_SESSION['hwi_agent_tokens_once'] = $result['tokens'];
+            $_SESSION['hwi_domain_registration_result'] = $result['devices'];
+            flash('success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت شد؛ برای موارد جدید، توکن نصب Agent فقط همین یک‌بار نمایش داده می‌شود.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
         if ((string) ($_POST['hwi_action'] ?? '') === 'create_agent') {
             require_permission('hardware_inventory.manage');
             $label = trim((string) ($_POST['token_label'] ?? 'agent'));
@@ -264,6 +283,31 @@ function hardware_inventory_render_page(array $user): never
     }
 
     render_header('Inventory مستقل', $viewer);
+    $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
+    unset($_SESSION['hwi_agent_tokens_once']);
+    if (is_array($domainTokens) && $domainTokens !== []) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
+        foreach ($domainTokens as $entry) {
+            echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" onclick="this.select()"></td></tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
+    $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+    if ($canManage) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>این بخش از سرویس LDAP و بررسی دسترسی شبکهٔ موجود در سامانه استفاده می‌کند؛ نتیجه مستقیماً در جداول مستقل Hardware Inventory ثبت می‌شود و جدول قدیمی assets را تغییر نمی‌دهد.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت فهرست دامنه و بررسی آنلاین‌بودن</button></form>';
+        if ($domainComputers !== []) {
+            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field() . '<input type="hidden" name="hwi_action" value="register_domain_selected"><div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('.hwi-domain-pc').forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
+            foreach ($domainComputers as $pc) {
+                if (!is_array($pc)) continue;
+                $host = (string)($pc['hostname'] ?? '');
+                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . (!empty($pc['online']) ? '<span class="badge success">آنلاین</span>' : '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>') . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
+            }
+            echo '</tbody></table></div><button class="btn btn-primary" type="submit" style="margin-top:12px">ثبت رایانه‌های انتخاب‌شده در ماژول مستقل و صدور توکن Agent</button></form>';
+        } else {
+            echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
+        }
+        echo '</section>';
+    }
     $oneTimeToken = $_SESSION['hwi_agent_token_once'] ?? null;
     unset($_SESSION['hwi_agent_token_once']);
     if (is_array($oneTimeToken) && !empty($oneTimeToken['token'])) {
