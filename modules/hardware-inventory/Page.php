@@ -72,7 +72,7 @@ function hardware_inventory_render_page(array $user): never
             $_SESSION['hwi_agent_tokens_once'] = $deployment['tokens'];
             $deployedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'deployed'));
             $failedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'failed'));
-            flash($failedCount > 0 ? 'warning' : 'success', $deployedCount . ' Agent نصب و استخراج اولیه آغاز شد؛ ' . $failedCount . ' مورد ناموفق و ' . $deployment['offline'] . ' مورد آفلاین بود.');
+            flash($failedCount > 0 ? 'warning' : 'success', $deployedCount . ' Agent نصب و سرویس آن راه‌اندازی شد؛ دریافت اولین شناسنامه در انتظار است. ' . $failedCount . ' مورد ناموفق و ' . $deployment['offline'] . ' مورد آفلاین بود.');
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
