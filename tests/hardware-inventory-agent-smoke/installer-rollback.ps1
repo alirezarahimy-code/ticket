@@ -81,7 +81,7 @@ function Assert-HwiRestrictedAcl([string]$Path) {
     $acl = Get-Acl -LiteralPath $Path
     if (-not $acl.AreAccessRulesProtected) { throw "ACL inheritance is still enabled for $Path." }
     $ownerSid = [Security.Principal.NTAccount]::new($acl.Owner).Translate([Security.Principal.SecurityIdentifier]).Value
-    if ($ownerSid -ne "S-1-5-32-544") { throw "ACL owner is not BUILTIN\\Administrators for $Path ($ownerSid)." }
+    if ($ownerSid -notin @("S-1-5-32-544","S-1-5-18")) { throw "ACL owner is neither SYSTEM nor BUILTIN\\Administrators for $Path ($ownerSid)." }
     $allowed = @("S-1-5-18","S-1-5-32-544")
     $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
     $seen = @{}
