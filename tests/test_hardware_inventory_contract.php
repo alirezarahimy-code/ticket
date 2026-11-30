@@ -203,6 +203,12 @@ $check('authorized IT users have a visible Hardware Inventory navigation entry',
 $check('fresh-install schema registers all five Inventory migrations as applied', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 
+
+$deployScript = $read('modules/hardware-inventory/agent/deploy-via-smb.ps1');
+$check('selected extraction action probes only checked hosts before Agent deployment', str_contains($page, 'deploy_domain_selected') && str_contains($domainIntegration, 'hwi_domain_probe_selected($selectedHosts)'));
+$check('remote Agent deployment uses authenticated CIM and runs installer as SYSTEM', str_contains($deployScript, 'New-CimSession -ComputerName $ComputerName -Credential $credential') && str_contains($deployScript, "New-ScheduledTaskPrincipal -UserId 'SYSTEM'") && str_contains($deployScript, 'TokenSecureString'));
+$check('remote Agent deployment does not put passwords in process command arguments', !str_contains($deployScript, 'schtasks.exe') && str_contains($deployScript, 'ITSM_SCAN_PASS'));
+$check('existing Agent token rotation retains seven-day rollback token', str_contains($domainIntegration, 'hardware_inventory_previous_tokens') && str_contains($domainIntegration, 'INTERVAL 7 DAY') && str_contains($domainIntegration, 'agent_token_rotated_from_ad'));
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
 exit($failures === [] ? 0 : 1);
