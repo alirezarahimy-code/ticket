@@ -94,6 +94,42 @@ try {
         throw new RuntimeException('Manual profile data did not persist.');
     }
 
+    // Exercise the same retention semantics used by the maintenance command:
+    // keep the newest two snapshots per agent even when they are older than cutoff.
+    foreach (['2020-01-01 00:00:00', '2021-01-01 00:00:00', '2022-01-01 00:00:00', '2023-01-01 00:00:00'] as $index => $capturedAt) {
+        $q = $pdo->prepare('INSERT INTO hardware_inventory_snapshots (agent_id, captured_at, payload_sha256, payload_json) VALUES (?, ?, ?, ?)');
+        $q->execute([$agentId, $capturedAt, hash('sha256', 'retention-' . $index), '{}']);
+    }
+    $retentionSql = "DELETE FROM hardware_inventory_snapshots
+        WHERE captured_at < '2025-01-01 00:00:00'
+          AND id NOT IN (
+            SELECT id FROM (
+              SELECT id FROM (
+                SELECT id, ROW_NUMBER() OVER (PARTITION BY agent_id ORDER BY captured_at DESC, id DESC) AS rn
+                FROM hardware_inventory_snapshots
+              ) ranked WHERE rn <= 2
+            ) retained
+          )
+        LIMIT 1000";
+    $pdo->exec($retentionSql);
+    $q = $pdo->prepare('SELECT COUNT(*) FROM hardware_inventory_snapshots WHERE agent_id = ?');
+    $q->execute([$agentId]);
+    if ((int) $q->fetchColumn() !== 2) {
+        throw new RuntimeException('Snapshot retention did not preserve exactly the two newest snapshots.');
+    }
+
+    $pdo->prepare('UPDATE hardware_inventory_events SET received_at = ? WHERE agent_id = ?')->execute(['2020-01-01 00:00:00', $agentId]);
+    $pdo->prepare('UPDATE hardware_inventory_nonces SET seen_at = ? WHERE agent_id = ?')->execute(['2020-01-01 00:00:00', $agentId]);
+    $pdo->exec("DELETE FROM hardware_inventory_events WHERE received_at < '2025-01-01 00:00:00' LIMIT 1000");
+    $pdo->exec("DELETE FROM hardware_inventory_nonces WHERE seen_at < '2025-01-01 00:00:00' LIMIT 1000");
+    foreach (['hardware_inventory_events', 'hardware_inventory_nonces'] as $retainedTable) {
+        $q = $pdo->prepare("SELECT COUNT(*) FROM {$retainedTable} WHERE agent_id = ?");
+        $q->execute([$agentId]);
+        if ((int) $q->fetchColumn() !== 0) {
+            throw new RuntimeException("Retention did not clear expired records from {$retainedTable}.");
+        }
+    }
+
     $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$userId]);
     $q = $pdo->prepare('SELECT created_by FROM hardware_inventory_notes WHERE agent_id = ?');
     $q->execute([$agentId]);
@@ -116,4 +152,4 @@ try {
     throw $e;
 }
 
-echo "Hardware Inventory MariaDB migrations: 7 tables, repeatability, CRUD, FK and cascade checks passed.\\n";
+echo "Hardware Inventory MariaDB: 7 tables, repeatability, CRUD, FK, cascade and retention checks passed.\\n";
