@@ -1630,7 +1630,7 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.3', '040-org-routing-departments.sql'),
     ('1.63.4', '041-food-monthly-prices-and-leftover-allocations.sql'),
     ('1.63.4', '042-food-invoice-finalization-state.sql'),
-    ('1.63.5', '043-hardware-inventory-core.sql');
+    ('1.63.11', '043-hardware-inventory-core.sql');
 
 
 
