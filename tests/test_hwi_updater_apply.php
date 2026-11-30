@@ -162,14 +162,14 @@ $rollbackManifest = [
     'files' => ['VERSION','aaa-new-file.txt','permissions.php','zz/fail/child.txt'],
 ];
 $zip->addFromString('manifest.json', json_encode($rollbackManifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-$zip->addFromString('files/VERSION', "1.63.13\\n");
-$zip->addFromString('files/aaa-new-file.txt', "must-be-removed-on-rollback\\n");
-$zip->addFromString('files/permissions.php', "replacement-permissions\\n");
-$zip->addFromString('files/zz/fail/child.txt', "this-file-must-not-be-copied\\n");
+$zip->addFromString('files/VERSION', "1.63.13\n");
+$zip->addFromString('files/aaa-new-file.txt', "must-be-removed-on-rollback\n");
+$zip->addFromString('files/permissions.php', "replacement-permissions\n");
+$zip->addFromString('files/zz/fail/child.txt', "this-file-must-not-be-copied\n");
 $zip->close();
-file_put_contents(APP_ROOT . '/VERSION', "1.63.12\\n");
-file_put_contents(APP_ROOT . '/permissions.php', "permissions-before-copy-failure\\n");
-file_put_contents(APP_ROOT . '/zz', "blocking-file-before-copy-failure\\n");
+file_put_contents(APP_ROOT . '/VERSION', "1.63.12\n");
+file_put_contents(APP_ROOT . '/permissions.php', "permissions-before-copy-failure\n");
+file_put_contents(APP_ROOT . '/zz', "blocking-file-before-copy-failure\n");
 $copyFailureUpload = ['error'=>UPLOAD_ERR_OK,'name'=>'intentional-file-copy-failure.zip','size'=>filesize($copyFailureZip),'tmp_name'=>$copyFailureZip];
 $copyFailedAsExpected = false;
 try { system_update_apply($copyFailureUpload, ['id'=>1]); }
@@ -181,4 +181,4 @@ if (is_file(APP_ROOT . '/aaa-new-file.txt')) throw new RuntimeException('A newly
 if (trim((string) file_get_contents(APP_ROOT . '/zz')) !== 'blocking-file-before-copy-failure') throw new RuntimeException('The pre-existing path that triggered rollback was modified.');
 if ($GLOBALS['hwiUpdaterBackupCount'] < 3) throw new RuntimeException('Updater did not create a backup before the file-copy rollback scenario.');
 
-echo "Hardware Inventory updater integration: official updater applied all five migrations and files; migration-failure safety and partial-file-copy rollback restored overwritten files, removed new files and preserved VERSION. Windows Agent rollback/ACK is covered by the separate Windows integration test.\\n";
+echo "Hardware Inventory updater integration: official updater applied all five migrations and files; migration-failure safety and partial-file-copy rollback restored overwritten files, removed new files and preserved VERSION. Windows Agent rollback/ACK is covered by the separate Windows integration test.\n";
