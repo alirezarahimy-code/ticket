@@ -21,6 +21,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True");
   var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController");
   var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
+  var displayMonitors=Query("SELECT Name,MonitorManufacturer,MonitorType,PNPDeviceID FROM Win32_DesktopMonitor");
   var logicalDisks=Query("SELECT DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType FROM Win32_LogicalDisk WHERE DriveType=3");
   var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer");
   var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0");
@@ -30,7 +31,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var payload=new {
    schema_version=1,captured_at=captured,
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
-   operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfiles.Count,
+   operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,display_monitors=displayMonitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfiles.Count,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
    installed_software=ReadInstalledSoftware()
   };
