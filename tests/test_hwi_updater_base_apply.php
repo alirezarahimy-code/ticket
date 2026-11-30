@@ -28,6 +28,7 @@ $GLOBALS['hwiBaseUpdaterPdo'] = new PDO(
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
 );
 $GLOBALS['hwiBaseUpdaterBackups'] = 0;
+$GLOBALS['hwiBaseUpdaterBackupPaths'] = [];
 function db(): PDO { return $GLOBALS['hwiBaseUpdaterPdo']; }
 function cfg(string $key, mixed $default = null): mixed {
     return match ($key) {
@@ -39,7 +40,13 @@ function cfg(string $key, mixed $default = null): mixed {
     };
 }
 function backup_mysql_binary(string $name): ?string { return '/usr/bin/mysql'; }
-function create_backup_bundle(): array { $GLOBALS['hwiBaseUpdaterBackups']++; return ['path'=>'','name'=>'base-updater-backup-'.$GLOBALS['hwiBaseUpdaterBackups']]; }
+function create_backup_bundle(): array {
+    $GLOBALS['hwiBaseUpdaterBackups']++;
+    $path = sys_get_temp_dir().'/hwi-base-updater-backup-'.bin2hex(random_bytes(5));
+    if (!mkdir($path,0700,true)) throw new RuntimeException('Cannot create base updater backup fixture.');
+    $GLOBALS['hwiBaseUpdaterBackupPaths'][] = $path;
+    return ['path'=>$path,'name'=>basename($path)];
+}
 function backup_run_process(string $binary, array $args, string $sqlFile): void {
     $sql = file_get_contents($sqlFile);
     if (!is_string($sql)) throw new RuntimeException('ERROR: cannot read migration.');
@@ -75,6 +82,16 @@ $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
 if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is_link($target)')) throw new RuntimeException('The package did not replace the legacy updater with the rollback-safe updater.');
 $applied=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.12'")->fetchColumn();
 if ($applied!==5) throw new RuntimeException('Base updater did not record all five migrations.');
+$firstSnapshot = $GLOBALS['hwiBaseUpdaterBackupPaths'][0] . '/system-files-before-update.zip';
+if (!is_file($firstSnapshot)) throw new RuntimeException('Base updater did not create its pre-update file snapshot.');
+$snapshotZip = new ZipArchive();
+if ($snapshotZip->open($firstSnapshot) !== true) throw new RuntimeException('Cannot open the base updater file snapshot.');
+try {
+    if ($snapshotZip->getFromName('index.php') !== 'base-index-sentinel\\n'
+        || $snapshotZip->getFromName('system-update.php') !== 'base-updater-sentinel\\n') {
+        throw new RuntimeException('Base updater file snapshot cannot restore the original application files.');
+    }
+} finally { $snapshotZip->close(); }
 
 /* Verify the base updater does not replace any application files when a later migration fails. */
 $badZip=$tempRoot.'/failing-package.zip';
