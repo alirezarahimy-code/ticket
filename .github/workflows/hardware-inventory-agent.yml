@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet list modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj package --vulnerable --include-transitive
-          dotnet publish modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/hardware-inventory/win-x64
+          dotnet publish modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:WarningsAsErrors=NU1903 -o artifacts/hardware-inventory/win-x64
       - uses: actions/upload-artifact@v4
         with:
           name: hardware-inventory-agent-win-x64
