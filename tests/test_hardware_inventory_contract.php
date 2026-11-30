@@ -153,6 +153,7 @@ $check('authorized IT users have a visible Hardware Inventory navigation entry',
 $check('fresh-install schema registers all five Inventory migrations as applied', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 $check('real PHP API integration covers HTTP schema, proxy, auth, replay, token grace, rate limits and revocation', str_contains($read('tests/test_hardware_inventory_api.php'), 'per-Agent rate limit returns 429') && str_contains($read('tests/test_hardware_inventory_api.php'), 'trusted reverse proxy HTTPS forwarding is accepted') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'tests/test_hardware_inventory_api.php'));
+$check('real PHP/MariaDB page smoke covers Inventory list, detail, snapshot history and audit rendering', str_contains($read('tests/test_hardware_inventory_page_smoke.php'), 'hardware_inventory_render_page') && str_contains($read('tests/test_hardware_inventory_page_smoke.php'), 'QC Test App') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'tests/test_hardware_inventory_page_smoke.php'));
 
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
