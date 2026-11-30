@@ -1,0 +1,12 @@
+# Third-party notices — Hardware Inventory Agent
+
+The Agent uses the following NuGet packages. No source code from the listed inventory products was copied into this module.
+
+| Package | License | Project |
+|---|---|---|
+| Microsoft.Extensions.Hosting.WindowsServices 10.0.0 | MIT | https://github.com/dotnet/runtime |
+| Microsoft.Data.Sqlite 10.0.0 | MIT | https://github.com/dotnet/efcore |
+| System.Management 10.0.0 | MIT | https://github.com/dotnet/runtime |
+| System.Security.Cryptography.ProtectedData 10.0.0 | MIT | https://github.com/dotnet/runtime |
+
+The referenced upstream inventory projects (Windows Inventory Lite, Marco, GLPI Agent, osquery, OCS Inventory and Wazuh) were used as architectural/field-coverage references only. Their implementation code is not vendored here. If a future change copies or links any third-party source or binary, its exact version, license text, copyright notice and source URL must be added before distribution.
