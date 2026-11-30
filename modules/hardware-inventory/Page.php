@@ -36,6 +36,11 @@ function hardware_inventory_render_page(array $user): never
                         ->execute([$selectedId, $tag, (int) ($viewer['id'] ?? 0) ?: null]);
                     flash('success', 'برچسب دستگاه ثبت شد.');
                 }
+            } elseif ($action === 'set_asset_tag') {
+                $assetTag = trim((string) ($_POST['asset_tag'] ?? ''));
+                $assetTag = function_exists('mb_substr') ? mb_substr($assetTag, 0, 100) : substr($assetTag, 0, 100);
+                db()->prepare('UPDATE hardware_inventory_agents SET asset_tag=NULLIF(?, \'\') WHERE id=?')->execute([$assetTag, $selectedId]);
+                flash('success', 'Asset Tag دستگاه به‌روزرسانی شد.');
             } elseif ($action === 'remove_tag') {
                 db()->prepare('DELETE FROM hardware_inventory_tags WHERE id=? AND agent_id=?')
                     ->execute([max(0, (int) ($_POST['tag_id'] ?? 0)), $selectedId]);
@@ -161,7 +166,7 @@ function hardware_inventory_render_page(array $user): never
                 echo '<p>هنوز هیچ برداشت سخت‌افزاری از این Agent دریافت نشده است.</p>';
             }
             echo '</section>';
-            echo '<section class="card" style="padding:20px;margin-top:18px"><h3>برچسب‌ها و یادداشت‌های دستگاه</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
+            echo '<section class="card" style="padding:20px;margin-top:18px"><h3>شناسه اموال</h3><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" class="form-row">' . csrf_field() . '<input type="hidden" name="hwi_action" value="set_asset_tag"><input type="text" name="asset_tag" maxlength="100" value="' . e((string) ($selected['asset_tag'] ?? '')) . '" placeholder="Asset Tag / شماره اموال"><button class="btn btn-secondary" type="submit">ذخیره شناسه</button></form><h3 style="margin-top:20px">برچسب‌ها و یادداشت‌های دستگاه</h3><div style="display:flex;gap:8px;flex-wrap:wrap">';
             foreach ($tags as $tagRow) {
                 echo '<span class="badge">' . e((string) $tagRow['tag']) . '</span><form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '" style="display:inline">' . csrf_field() . '<input type="hidden" name="hwi_action" value="remove_tag"><input type="hidden" name="tag_id" value="' . (int) $tagRow['id'] . '"><button class="btn btn-secondary" type="submit" aria-label="حذف برچسب">×</button></form>';
             }
