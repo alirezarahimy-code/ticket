@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Security.Authentication;
 using System.Text;
 
 var certificatePath = Environment.GetEnvironmentVariable("HWI_MOCK_CERT") ?? throw new InvalidOperationException("HWI_MOCK_CERT is required.");
@@ -13,7 +14,11 @@ if (!certificate.HasPrivateKey) throw new InvalidOperationException("Mock HTTPS 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddConsole();
 builder.Logging.SetMinimumLevel(LogLevel.Debug);
-builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port, listen => listen.UseHttps(certificate)));
+var tls12Only = Environment.GetEnvironmentVariable("HWI_MOCK_TLS12_ONLY") == "1";
+builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port, listen => listen.UseHttps(certificate, https =>
+{
+    if (tls12Only) https.SslProtocols = SslProtocols.Tls12;
+})));
 var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
