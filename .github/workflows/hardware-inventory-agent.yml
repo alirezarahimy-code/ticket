@@ -374,7 +374,14 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin arena/dacdd8a7-ticket --depth=1
+          git show FETCH_HEAD:VERSION > "$RUNNER_TEMP/base-VERSION"
+          grep -qx '1.63.11' "$RUNNER_TEMP/base-VERSION"
           git show FETCH_HEAD:system-update.php > "$RUNNER_TEMP/system-update-base.php"
+          git show FETCH_HEAD:schema.sql > "$RUNNER_TEMP/schema-1.63.11.sql"
+          export MYSQL_PWD="$HWI_DB_PASSWORD"
+          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" -e "CREATE DATABASE IF NOT EXISTS hwi_base_updater_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.11.sql"
+          unset MYSQL_PWD
           HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip "$RUNNER_TEMP/system-update-base.php"
       - name: Download the published Windows Agent into the unified delivery
         uses: actions/download-artifact@v4
