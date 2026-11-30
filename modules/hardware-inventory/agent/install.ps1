@@ -155,8 +155,9 @@ try {
     Move-Item -LiteralPath $stagePath -Destination $InstallPath
     $newInstallPlaced = $true
     [IO.File]::WriteAllBytes($tokenPath, $protected)
-    Protect-HwiCredentialFile $tokenPath
+    # Arm rollback before ACL hardening: an ACL failure must restore the previous credential.
     $tokenReplaced = $true
+    Protect-HwiCredentialFile $tokenPath
 
     $exe = Join-Path $InstallPath $exeName
     & sc.exe create $ServiceName binPath= "`"$exe`"" start= auto DisplayName= "Ticket Hardware Inventory Agent" | Out-Null
