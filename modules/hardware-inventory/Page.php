@@ -365,14 +365,16 @@ function hardware_inventory_render_page(array $user): never
             } else {
                 echo '<p class="muted">برای جلوگیری از ارسال رمز به‌صورت ناامن، فیلدهای نصب Agent فقط در اتصال HTTPS نمایش داده می‌شوند.</p>';
             }
-            echo '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
+            echo '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>حساب AD</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
             foreach ($domainComputers as $pc) {
                 if (!is_array($pc)) continue;
                 $host = (string)($pc['hostname'] ?? '');
                 $checked = in_array($host, (array) ($_SESSION['hwi_domain_selected'] ?? []), true);
                 $online = $pc['online'] ?? null;
+                $enabled = array_key_exists('enabled', $pc) ? (bool)$pc['enabled'] : null;
+                $adBadge = $enabled === true ? '<span class="badge success">فعال</span>' : ($enabled === false ? '<span class="badge">غیرفعال</span>' : '<span class="badge">نامشخص</span>');
                 $networkBadge = $online === true ? '<span class="badge success">آنلاین</span>' : ($online === false ? '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>' : '<span class="badge">بررسی‌نشده</span>');
-                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
+                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . $adBadge . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
             }
             echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button>';
             if ($hwiSecurePage) {
