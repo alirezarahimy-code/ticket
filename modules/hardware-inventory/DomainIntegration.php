@@ -454,6 +454,9 @@ function hwi_domain_agent_endpoint(): string
 /** Deploy and start the persistent Agent only on checked, verified, reachable hosts. */
 function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, array $user): array
 {
+    $secureRequest = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+    if (!$secureRequest) throw new RuntimeException('ورود رمز حساب نصب فقط از صفحهٔ HTTPS مجاز است.');
     if (count($selectedHosts) > 900) throw new RuntimeException('برای هر نوبت حداکثر ۹۰۰ رایانه را انتخاب کنید.');
     if (PHP_OS_FAMILY !== 'Windows') {
         throw new RuntimeException('استقرار خودکار SMB روی میزبان PHP ویندوزی اجرا می‌شود؛ روی Linux باید Agent با بستهٔ نصب ویندوزی روی مقصد نصب شود.');
