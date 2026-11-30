@@ -8,7 +8,7 @@ internal static class InventoryServiceHost
 {
     public static async Task<int> RunAsync(string[] args)
     {
-        using var host = Host.CreateDefaultBuilder(args)
+        using var host = Host.CreateDefaultBuilder(Array.Empty<string>())
             .UseWindowsService(options => options.ServiceName = "Ticket Hardware Inventory")
             .ConfigureLogging(logging =>
             {
