@@ -29,6 +29,7 @@ on:
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/test_hardware_inventory_api.php'
       - 'tests/test_hardware_inventory_page_smoke.php'
+      - 'tests/test_hardware_inventory_full_app_smoke.php'
       - 'tests/test_hwi_release_package.php'
       - 'tests/test_hwi_updater_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
@@ -60,6 +61,7 @@ on:
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/test_hardware_inventory_api.php'
       - 'tests/test_hardware_inventory_page_smoke.php'
+      - 'tests/test_hardware_inventory_full_app_smoke.php'
       - 'tests/test_hwi_release_package.php'
       - 'tests/test_hwi_updater_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
@@ -159,20 +161,48 @@ jobs:
         with:
           sparse-checkout: |
             api
+            bootstrap.php
+            index.php
+            lib
             migrations
-            modules/hardware-inventory
+            modules
+            permissions.php
+            schema.sql
+            session_bootstrap.php
             tests
+            user-access-groups.php
+            xlsx-writer.php
+            admin-layout-design.php
+            inventory.php
+            asset-profile.php
+            domain-scan.php
+            asset-names.php
+            asset-inventory-page.php
+            organization.php
+            global-search.php
+            backup.php
+            chatbot.php
+            system-update.php
+            cd-dvd.php
+            food-ticket.php
+            traffic-control.php
+            local-accounts.php
+            system-health.php
+            logging-dashboard.php
+            holiday-board.php
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_mysql
+          extensions: pdo_mysql, mysqli, mbstring, zip, curl, gd, fileinfo
       - name: Apply migrations twice and verify schema, data and foreign keys
         run: php tests/test_hardware_inventory_migrations.php
       - name: Exercise API schema validation, trusted proxy TLS, authentication, replay, token grace, rate limits and revocation
         run: php tests/test_hardware_inventory_api.php
       - name: Render the real Inventory list and detail pages through PHP and MariaDB
         run: php tests/test_hardware_inventory_page_smoke.php
+      - name: Boot the complete Ticket bootstrap and index.php Hardware Inventory route
+        run: php tests/test_hardware_inventory_full_app_smoke.php
 
 
   mysql57-compatibility:
