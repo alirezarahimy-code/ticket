@@ -144,7 +144,7 @@ internal static class DirectorySyncClient
                 }
             } while (cookie.Length > 0);
 
-            Console.WriteLine($"AD sync finished. Domain={domain}; objects={total}; uploaded={uploaded}; queued={queued}; invalid={invalidRecords}; complete={invalidRecords == 0 && total > 0 && !queuedOnly}; sync={syncId:D}");
+            Console.WriteLine($"AD sync finished. Domain={domain}; objects={total}; uploaded={uploaded}; queued={queued}; invalid={invalidRecords}; scan_complete={invalidRecords == 0 && total > 0}; all_batches_delivered={!queuedOnly}; sync={syncId:D}");
             return invalidRecords == 0 ? 0 : 1;
         }
         catch (Exception ex)
