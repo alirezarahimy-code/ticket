@@ -105,6 +105,7 @@ jobs:
           php -l tools/manage-hardware-inventory-agent.php
           php -l tools/maintain-hardware-inventory.php
           php -l modules/hardware-inventory/Page.php
+          php -l modules/hardware-inventory/DomainIntegration.php
           php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
 
@@ -297,6 +298,7 @@ jobs:
             "permissions.php"
             "api/hardware-inventory.php"
             "modules/hardware-inventory/Page.php"
+            "modules/hardware-inventory/DomainIntegration.php"
             "modules/hardware-inventory/Profile.php"
             "modules/hardware-inventory/README-FA.md"
             "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md"
@@ -339,7 +341,7 @@ jobs:
             ],
             "files": [
               "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
-              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
+              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
