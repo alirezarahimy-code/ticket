@@ -88,7 +88,7 @@ foreach ($objectSections as $section) {
 $arraySections = [
     'processors','motherboards','memory_modules','physical_disks','logical_disks',
     'network_adapters','graphics_adapters','monitors','display_monitors','printers',
-    'pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software','user_profiles',
+    'pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software',
 ];
 foreach ($arraySections as $section) {
     if (!isset($payload[$section]) || !is_array($payload[$section]) || !array_is_list($payload[$section])) {
@@ -97,6 +97,16 @@ foreach ($arraySections as $section) {
     foreach ($payload[$section] as $row) {
         if (!is_array($row) || array_is_list($row)) {
             hwi_reply(422, ['ok'=>false,'error'=>$section.'_items_must_be_objects']);
+        }
+    }
+}
+if (isset($payload['user_profiles'])) {
+    if (!is_array($payload['user_profiles']) || !array_is_list($payload['user_profiles'])) {
+        hwi_reply(422, ['ok'=>false,'error'=>'user_profiles_array_invalid']);
+    }
+    foreach ($payload['user_profiles'] as $row) {
+        if (!is_array($row) || array_is_list($row)) {
+            hwi_reply(422, ['ok'=>false,'error'=>'user_profiles_items_must_be_objects']);
         }
     }
 }
