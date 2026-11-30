@@ -28,63 +28,123 @@ if (-not (Test-Path $sourceExe)) { throw "Publish output not found at $PublishPa
 $secure = Read-Host "Agent token (input hidden)" -AsSecureString
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try { $Token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr); $secure.Dispose() }
 if ([string]::IsNullOrWhiteSpace($Token)) { throw "Agent token cannot be empty." }
 
-$service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-if ($service) {
-    if ($service.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force }
-    $service.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(30))
-    & sc.exe delete $ServiceName | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not remove the previous Windows service (sc.exe exit $LASTEXITCODE)." }
-    Start-Sleep -Seconds 2
-}
-
-New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
-Copy-Item -Path (Join-Path $PublishPath "*") -Destination $InstallPath -Recurse -Force
-$exe = Join-Path $InstallPath $exeName
+$installParent = Split-Path -Parent $InstallPath
+New-Item -ItemType Directory -Force -Path $installParent | Out-Null
+$nonce = [Guid]::NewGuid().ToString("N")
+$stagePath = "$InstallPath.stage.$nonce"
+$backupPath = "$InstallPath.backup.$nonce"
 $data = Join-Path $env:ProgramData "TicketHardwareInventory"
-New-Item -ItemType Directory -Force -Path $data | Out-Null
-& icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Could not secure the Agent data directory (icacls exit $LASTEXITCODE)." }
+$tokenPath = Join-Path $data "agent.token.dpapi"
+$tokenBackup = Join-Path $env:TEMP "TicketHardwareInventory-token-$nonce.bak"
+$previousInstallExists = Test-Path $InstallPath
+$previousService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+$previousServiceExists = $null -ne $previousService
+$previousServiceStopped = $false
+$previousServiceDeleted = $false
+$previousInstallMoved = $false
+$tokenReplaced = $false
+$previousTokenExists = Test-Path $tokenPath
+$newServiceCreated = $false
 
-$entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $AgentId)
-$clear = [Text.Encoding]::UTF8.GetBytes($Token)
 try {
-    $protected = [Security.Cryptography.ProtectedData]::Protect($clear, $entropy, [Security.Cryptography.DataProtectionScope]::LocalMachine)
-    [IO.File]::WriteAllBytes((Join-Path $data "agent.token.dpapi"), $protected)
-}
-finally {
-    [Array]::Clear($clear, 0, $clear.Length)
-    $Token = $null
-}
+    # Stage and validate all files before touching a running installation.
+    New-Item -ItemType Directory -Force -Path $stagePath | Out-Null
+    Copy-Item -Path (Join-Path $PublishPath "*") -Destination $stagePath -Recurse -Force
+    if (-not (Test-Path (Join-Path $stagePath $exeName))) { throw "Staged Agent executable is missing." }
 
-$config = @{
-    Inventory = @{
-        Endpoint = $Endpoint
-        AgentId = $AgentId
-        IntervalMinutes = 1440
-        MaxQueuedSnapshots = 10000
-        DataDirectory = $data
-        CredentialFile = "agent.token.dpapi"
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    & icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not secure the Agent data directory (icacls exit $LASTEXITCODE)." }
+
+    $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $AgentId)
+    $clear = [Text.Encoding]::UTF8.GetBytes($Token)
+    try {
+        $protected = [Security.Cryptography.ProtectedData]::Protect($clear, $entropy, [Security.Cryptography.DataProtectionScope]::LocalMachine)
     }
-    Logging = @{ LogLevel = @{ Default = "Information"; "Microsoft.Hosting.Lifetime" = "Information" } }
-} | ConvertTo-Json -Depth 6
-[IO.File]::WriteAllText((Join-Path $InstallPath "appsettings.json"), $config, [Text.UTF8Encoding]::new($false))
+    finally {
+        [Array]::Clear($clear, 0, $clear.Length)
+        $Token = $null
+    }
 
-& sc.exe create $ServiceName binPath= "`"$exe`"" start= auto DisplayName= "Ticket Hardware Inventory Agent" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Windows service creation failed (sc.exe exit $LASTEXITCODE)." }
-& sc.exe description $ServiceName "Collects hardware inventory and syncs via offline queue." | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    & sc.exe delete $ServiceName | Out-Null
-    throw "Could not set Windows service description."
-}
-try {
+    $config = @{
+        Inventory = @{
+            Endpoint = $Endpoint
+            AgentId = $AgentId
+            IntervalMinutes = 1440
+            MaxQueuedSnapshots = 10000
+            DataDirectory = $data
+            CredentialFile = "agent.token.dpapi"
+        }
+        Logging = @{ LogLevel = @{ Default = "Information"; "Microsoft.Hosting.Lifetime" = "Information" } }
+    } | ConvertTo-Json -Depth 6
+    [IO.File]::WriteAllText((Join-Path $stagePath "appsettings.json"), $config, [Text.UTF8Encoding]::new($false))
+
+    if ($previousServiceExists) {
+        if ($previousService.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force }
+        (Get-Service -Name $ServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(30))
+        $previousServiceStopped = $true
+        & sc.exe delete $ServiceName | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove the previous Windows service (sc.exe exit $LASTEXITCODE)." }
+        $previousServiceDeleted = $true
+        $previousService = $null
+        for ($i = 0; $i -lt 30 -and (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+    }
+
+    if ($previousInstallExists) {
+        Move-Item -LiteralPath $InstallPath -Destination $backupPath
+        $previousInstallMoved = $true
+    }
+    Move-Item -LiteralPath $stagePath -Destination $InstallPath
+    [IO.File]::WriteAllBytes($tokenPath, $protected)
+    $tokenReplaced = $true
+
+    $exe = Join-Path $InstallPath $exeName
+    & sc.exe create $ServiceName binPath= "`"$exe`"" start= auto DisplayName= "Ticket Hardware Inventory Agent" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Windows service creation failed (sc.exe exit $LASTEXITCODE)." }
+    $newServiceCreated = $true
+    & sc.exe description $ServiceName "Collects hardware inventory and syncs via offline queue." | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not set Windows service description." }
     Start-Service -Name $ServiceName
     (Get-Service -Name $ServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(30))
+
+    if (Test-Path $backupPath) { Remove-Item -LiteralPath $backupPath -Recurse -Force }
+    if (Test-Path $tokenBackup) { Remove-Item -LiteralPath $tokenBackup -Force }
+    Write-Host "Installed and running. Existing offline queue and data directory were preserved; token is protected with machine DPAPI."
 }
 catch {
-    & sc.exe delete $ServiceName | Out-Null
-    throw "Agent service did not start. Check Windows Event Log and configuration. $($_.Exception.Message)"
+    $installError = $_.Exception.Message
+    try {
+        if ($newServiceCreated) {
+            $newService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if ($newService -and $newService.Status -ne "Stopped") { Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue }
+            & sc.exe delete $ServiceName | Out-Null
+            Start-Sleep -Seconds 2
+        }
+        if ($previousInstallMoved -and (Test-Path $InstallPath)) { Remove-Item -LiteralPath $InstallPath -Recurse -Force }
+        if ($previousInstallMoved -and (Test-Path $backupPath)) { Move-Item -LiteralPath $backupPath -Destination $InstallPath }
+        if ($tokenReplaced) {
+            if ($previousTokenExists -and (Test-Path $tokenBackup)) { Copy-Item -LiteralPath $tokenBackup -Destination $tokenPath -Force }
+            elseif (-not $previousTokenExists -and (Test-Path $tokenPath)) { Remove-Item -LiteralPath $tokenPath -Force }
+        }
+        if ($previousServiceExists) {
+            if ($previousServiceDeleted) {
+                $oldExe = Join-Path $InstallPath $exeName
+                & sc.exe create $ServiceName binPath= "`"$oldExe`"" start= auto DisplayName= "Ticket Hardware Inventory Agent" | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "Could not restore the previous Windows service." }
+                & sc.exe description $ServiceName "Collects hardware inventory and syncs via offline queue." | Out-Null
+            }
+            if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { Start-Service -Name $ServiceName }
+        }
+    }
+    catch {
+        throw "Agent installation failed: $installError. Automatic rollback also failed: $($_.Exception.Message). Keep the backup folder $backupPath and inspect Windows Service Control Manager."
+    }
+    throw "Agent installation failed and the previous installation was restored: $installError"
 }
-Write-Host "Installed and running. Token protected with machine DPAPI; token is not stored in appsettings."
+finally {
+    if (Test-Path $stagePath) { Remove-Item -LiteralPath $stagePath -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $tokenBackup) { Remove-Item -LiteralPath $tokenBackup -Force -ErrorAction SilentlyContinue }
+}
