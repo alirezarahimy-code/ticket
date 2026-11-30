@@ -1,0 +1,60 @@
+using System.Management;
+using System.Net.NetworkInformation;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+namespace HardwareInventory.Agent;
+public sealed class InventoryCollector {
+ public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
+  ct.ThrowIfCancellationRequested();
+  var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem");
+  var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS");
+  var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime FROM Win32_OperatingSystem");
+  var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor");
+  var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard");
+  var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType FROM Win32_PhysicalMemory");
+  var disks=Query("SELECT Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive");
+  var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True");
+  var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController");
+  var monitors=Query("SELECT Name,MonitorManufacturer,MonitorType,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
+  var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
+  var host=Get(computer,"DNSHostName")??Get(computer,"Name");
+  var payload=new {
+   schema_version=1,captured_at=captured,
+   computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
+   operating_system=os,bios,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,network_adapters=network,graphics_adapters=gpu,monitors,
+   network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
+   installed_software=ReadInstalledSoftware()
+  };
+  return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
+ }
+ private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
+ private static List<Dictionary<string,object?>> Query(string q) {
+  var rows=new List<Dictionary<string,object?>>();
+  try { using var search=new ManagementObjectSearcher(q); using var result=search.Get();
+   foreach(ManagementObject item in result) using(item) {
+    var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+    foreach(PropertyData p in item.Properties) {
+     object? v=p.Value;
+     if(v is Array a) v=a.Cast<object?>().Select(x=>x?.ToString()).ToArray();
+     else if(v is not null && v is not string && v is not bool && v is not int && v is not long && v is not uint && v is not ulong) v=v.ToString();
+     row[p.Name]=v;
+    } rows.Add(row);
+   }
+  } catch(ManagementException) {} catch(UnauthorizedAccessException) {}
+  return rows;
+ }
+ private static object? Get(Dictionary<string,object?> d,string k)=>d.TryGetValue(k,out var v)?v:null;
+ private static string ReadMachineGuid(){try{return Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","")?.ToString()??"";}catch{return "";}}
+ private static string StableId(params object?[] values){var s=string.Join("|",values.Select(v=>v?.ToString()?.Trim()).Where(v=>!string.IsNullOrWhiteSpace(v)));return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();}
+ private static object[] ReadInstalledSoftware() {
+  var rows=new List<object>();
+  foreach(var hive in new[]{(Microsoft.Win32.RegistryHive.LocalMachine,Microsoft.Win32.RegistryView.Registry64),(Microsoft.Win32.RegistryHive.LocalMachine,Microsoft.Win32.RegistryView.Registry32),(Microsoft.Win32.RegistryHive.CurrentUser,Microsoft.Win32.RegistryView.Default)}) try {
+   using var root=Microsoft.Win32.RegistryKey.OpenBaseKey(hive.Item1,hive.Item2);
+   using var key=root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+   if(key is null) continue;
+   foreach(var name in key.GetSubKeyNames()) {using var app=key.OpenSubKey(name);var display=app?.GetValue("DisplayName")?.ToString();if(string.IsNullOrWhiteSpace(display))continue;rows.Add(new{name,version=app?.GetValue("DisplayVersion")?.ToString(),publisher=app?.GetValue("Publisher")?.ToString(),install_date=app?.GetValue("InstallDate")?.ToString()});}
+  } catch(System.Security.SecurityException) {}
+  return rows.ToArray();
+ }
+}

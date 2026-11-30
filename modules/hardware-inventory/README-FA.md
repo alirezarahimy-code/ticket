@@ -1,0 +1,26 @@
+# ماژول مستقل شناسنامه سخت‌افزاری
+
+این پوشه مالک پیاده‌سازی جدید Hardware Inventory است. کد قدیمی inventory.php و api/inventory.php فقط برای سازگاری تاریخی باقی می‌مانند و وابستگی اجرایی این ماژول نیستند.
+
+## اجزا
+- migrations/043-hardware-inventory-core.sql: جداول مستقل Agent، Snapshot، Event و Nonce.
+- api/hardware-inventory.php: دریافت امن و idempotent داده از Agent.
+- tools/create-hardware-inventory-agent.php: ساخت هویت و توکن یک Agent از CLI؛ توکن فقط یک بار چاپ می‌شود.
+- agent/HardwareInventory.Agent: Windows Service مبتنی بر .NET 10، جمع‌آوری WMI، صف SQLite آفلاین و ارسال مجدد.
+
+## استقرار مرحله‌ای
+1. از پایگاه‌داده نسخه پشتیبان بگیرید.
+2. migration شماره 043 را روی محیط آزمایشی اجرا کنید.
+3. از ریشه سامانه اجرا کنید: php tools/create-hardware-inventory-agent.php --label="نام دستگاه".
+4. شناسه Agent و توکن چاپ‌شده را فقط در فرایند نصب امن Agent وارد کنید.
+5. Agent را با endpoint نهایی HTTPS تنظیم و به‌صورت Windows Service نصب کنید.
+6. دریافت را در جدول‌های hardware_inventory_agents و hardware_inventory_snapshots بررسی کنید.
+
+## قرارداد داده
+هر برداشت یک JSON کامل و مستقل است. سرور بر اساس SHA-256 از payload تکرارهای یکسان را حذف می‌کند. Nonce یکتا، بازپخش درخواست HTTP را رد می‌کند. Agent تا دریافت پاسخ موفق، داده را در SQLite نگه می‌دارد. داده‌های این ماژول در جدول‌های مستقل ذخیره می‌شوند؛ هیچ ستون یا رکوردی از جدول قدیمی assets را تغییر نمی‌دهند.
+
+## منابع و مجوزها
+پیاده‌سازی این ماژول مستقل و تازه‌نویسی شده است. در طراحی و انتخاب فیلدها از الگوهای عمومی Windows Inventory Lite (MIT)، Marco (MIT)، GLPI Agent (GPL-2.0)، osquery (Apache-2.0/GPL-2.0)، OCS Inventory (GPL-2.0) و الگوی صف تغییرات Wazuh الهام گرفته شده؛ کد GPL در این ماژول کپی نشده است. در صورت افزودن کد یا کتابخانه ثالث، مجوز و اعلان آن باید جداگانه ثبت شود.
+
+## وضعیت فعلی
+این commit هسته دریافت و صف محلی Agent را اضافه می‌کند. صفحه مدیریتی/اتصال منوی سامانه، همگام‌سازی واقعی OU و GPO، تست روی Domain Controller واقعی و بسته MSI امضاشده هنوز تکمیل نشده‌اند؛ نباید این موارد را آماده بهره‌برداری اعلام کرد.
