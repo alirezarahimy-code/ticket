@@ -36,6 +36,7 @@ foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory
     $check("collector includes {$class}", str_contains($agent, $class));
 }
 $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
+$check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'ProtectedData.Protect') && str_contains($outbox, 'ProtectedData.Unprotect'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
 $check('agent token rotation is implemented', str_contains($manage, '--rotate=') && str_contains($manage, 'hash(\'sha256\',$token)'));
