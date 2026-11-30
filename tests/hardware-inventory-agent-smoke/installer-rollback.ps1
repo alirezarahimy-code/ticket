@@ -50,8 +50,10 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
     $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
-    $certificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
-    $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $certificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
+    # Use a real test CA + server-auth leaf certificate. Trusting a self-signed
+    # leaf directly can still produce platform-specific TLS chain failures.
+    $rootCertificate = New-SelfSignedCertificate -Subject "CN=Ticket HWI Test Root" -CertStoreLocation "Cert:\LocalMachine\Root" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage CertSign,CRLSign,DigitalSignature -TextExtension @("2.5.29.19={critical}{text}ca=TRUE") -NotAfter (Get-Date).AddDays(3)
+    $certificate = New-SelfSignedCertificate -DnsName "localhost" -Signer $rootCertificate -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
     Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
 
     $env:HWI_MOCK_CERT = $pfxPath
