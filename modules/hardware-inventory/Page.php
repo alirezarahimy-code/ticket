@@ -81,7 +81,9 @@ function hardware_inventory_render_page(array $user): never
             $result = hwi_domain_register_selected(hwi_domain_selected_from_discovery((array)($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])), $viewer);
             $_SESSION['hwi_agent_tokens_once'] = $result['tokens'];
             $_SESSION['hwi_domain_registration_result'] = $result['devices'];
-            flash('success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت شد؛ برای موارد جدید، توکن نصب Agent فقط همین یک‌بار نمایش داده می‌شود.');
+            $_SESSION['hwi_domain_registration_errors_once'] = $result['errors'] ?? [];
+            $registrationErrors = count((array) ($result['errors'] ?? []));
+            flash($registrationErrors > 0 ? 'warning' : 'success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت/شناسایی شد؛ ' . $registrationErrors . ' مورد به دلیل غیرفعال بودن Agent رد شد. توکن موارد جدید فقط همین یک‌بار نمایش داده می‌شود.');
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
@@ -324,6 +326,16 @@ function hardware_inventory_render_page(array $user): never
     unset($_SESSION['hwi_agent_tokens_once']);
     $deploymentResults = $_SESSION['hwi_deploy_results_once'] ?? [];
     unset($_SESSION['hwi_deploy_results_once']);
+    $registrationErrorsOnce = $_SESSION['hwi_domain_registration_errors_once'] ?? [];
+    unset($_SESSION['hwi_domain_registration_errors_once']);
+    if (is_array($registrationErrorsOnce) && $registrationErrorsOnce !== []) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>موارد ردشده در ثبت Agent</h2><ul>';
+        foreach ($registrationErrorsOnce as $registrationError) {
+            if (!is_array($registrationError)) continue;
+            echo '<li>' . e((string)($registrationError['hostname'] ?? '')) . ' — ' . e((string)($registrationError['message'] ?? '')) . '</li>';
+        }
+        echo '</ul></section>';
+    }
     if (is_array($deploymentResults) && $deploymentResults !== []) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>نتیجه نصب Agent و شروع استخراج</h2><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>وضعیت</th><th>جزئیات</th></tr></thead><tbody>';
         foreach ($deploymentResults as $resultRow) {
