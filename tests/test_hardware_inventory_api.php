@@ -153,12 +153,13 @@ $payload = static function (array $overrides = []): string {
 
 try {
     $deadline = microtime(true) + 15;
+    $serverReady = false;
     do {
         $socket = @fsockopen('127.0.0.1', $port, $e, $m, 0.25);
-        if (is_resource($socket)) { fclose($socket); break; }
+        if (is_resource($socket)) { fclose($socket); $serverReady = true; break; }
         usleep(100000);
     } while (microtime(true) < $deadline);
-    if (!isset($socket) || !is_resource($socket)) throw new RuntimeException('PHP API test server did not start: ' . (is_file($logPath) ? file_get_contents($logPath) : ''));
+    if (!$serverReady) throw new RuntimeException('PHP API test server did not start: ' . (is_file($logPath) ? file_get_contents($logPath) : ''));
 
     $agentUuid = '11111111-2222-4333-8444-555555555555';
     $token = 'hwi-test-' . str_repeat('a', 48);
