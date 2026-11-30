@@ -79,6 +79,8 @@ jobs:
         with:
           sparse-checkout: |
             api
+            README.md
+            VERSION
             index.php
             lib/render.php
             permissions.php
@@ -104,6 +106,9 @@ jobs:
           php -l modules/hardware-inventory/Page.php
           php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
+      - name: Verify README version matches VERSION
+        run: |
+          python3 -c 'import pathlib,re; v=pathlib.Path("VERSION").read_text(encoding="utf-8").strip(); r=pathlib.Path("README.md").read_text(encoding="utf-8"); m=re.search(r"نسخه تحویل فعلی:\\s*\\x60([^\\x60]+)\\x60",r); assert m and m.group(1).strip()==v, f"README version {m.group(1) if m else None} != VERSION {v}"; print(f"README and VERSION agree: {v}")'
 
   mariadb-migrations:
     runs-on: ubuntu-latest
