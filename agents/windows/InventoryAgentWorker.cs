@@ -21,7 +21,7 @@ internal sealed class InventoryAgentWorker(ILogger<InventoryAgentWorker> logger)
                 if (inventoryResult == 0)
                     logger.LogInformation("Hardware inventory cycle completed.");
                 else
-                    logger.LogWarning("Hardware inventory cycle returned exit code {ExitCode}. Pending reports remain queued when delivery failed.", inventoryResult);
+                    logger.LogWarning("Hardware inventory cycle returned exit code {ExitCode}. Review the local outbox and service configuration.", inventoryResult);
 
                 var adServer = Environment.GetEnvironmentVariable("TICKET_AD_SERVER");
                 var directoryUrl = Environment.GetEnvironmentVariable("TICKET_INVENTORY_DIRECTORY_URL");
@@ -31,7 +31,7 @@ internal sealed class InventoryAgentWorker(ILogger<InventoryAgentWorker> logger)
                     if (directoryResult == 0)
                         logger.LogInformation("Active Directory synchronization cycle completed.");
                     else
-                        logger.LogWarning("Active Directory synchronization returned exit code {ExitCode}.", directoryResult);
+                        logger.LogWarning("Active Directory synchronization returned exit code {ExitCode}; inspect the directory outbox and service configuration.", directoryResult);
                 }
             }
             catch (Exception ex)
