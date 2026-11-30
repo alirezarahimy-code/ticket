@@ -13,7 +13,15 @@ public sealed class OutboxStore(IConfiguration configuration) {
  """;q.ExecuteNonQuery();return c;}
  public void Enqueue(string payload,string captured){
   var encrypted=Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(payload),Entropy,DataProtectionScope.LocalMachine));
-  using var c=Open();using var q=c.CreateCommand();q.CommandText="INSERT INTO outbox(payload,captured_at) VALUES($p,$t)";q.Parameters.AddWithValue("$p",encrypted);q.Parameters.AddWithValue("$t",captured);q.ExecuteNonQuery();
+  var options=configuration.GetSection("Inventory").Get<AgentOptions>()??new();
+  var maximum=Math.Clamp(options.MaxQueuedSnapshots,100,100000);
+  using var c=Open();
+  using(var count=c.CreateCommand()){
+   count.CommandText="SELECT COUNT(*) FROM outbox";
+   var queued=Convert.ToInt64(count.ExecuteScalar());
+   if(queued>=maximum)throw new InvalidOperationException($"Offline inventory queue reached its safety limit ({maximum} snapshots); no queued data was deleted.");
+  }
+  using var q=c.CreateCommand();q.CommandText="INSERT INTO outbox(payload,captured_at) VALUES($p,$t)";q.Parameters.AddWithValue("$p",encrypted);q.Parameters.AddWithValue("$t",captured);q.ExecuteNonQuery();
  }
  public (long Id,string Payload)? Peek(){
   using var c=Open();using var q=c.CreateCommand();q.CommandText="SELECT id,payload FROM outbox ORDER BY id LIMIT 1";using var r=q.ExecuteReader();
