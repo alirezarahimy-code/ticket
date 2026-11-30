@@ -37,6 +37,7 @@ foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory
     $check("collector includes {$class}", str_contains($agent, $class));
 }
 $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
+$check('SQLite native provider is initialized', str_contains($read('modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs'), 'Batteries_V2.Init'));
 $check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'ProtectedData.Protect') && str_contains($outbox, 'ProtectedData.Unprotect'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('AD collector queries LDAP computer objects', str_contains($directory, 'SearchRequest') && str_contains($directory, 'distinguishedName'));
