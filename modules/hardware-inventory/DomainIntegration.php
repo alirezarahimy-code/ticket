@@ -445,7 +445,7 @@ function hwi_domain_agent_endpoint(): string
         || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
     if (!$https) throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است.');
     $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
-    $base = rtrim(str_replace('\\\\', '/', dirname($script)), '/.');
+    $base = rtrim(str_replace('\\', '/', dirname($script)), '/.');
     return 'https://' . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
 }
 
