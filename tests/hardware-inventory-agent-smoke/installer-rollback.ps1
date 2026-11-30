@@ -73,9 +73,12 @@ try {
     do {
         if ($serverProcess.HasExited) { break }
         try {
-            $healthJson = & curl.exe --noproxy "*" --http1.1 --tlsv1.2 --tls-max 1.2 --insecure --verbose --fail --resolve "localhost:$($port):127.0.0.1" "https://localhost:$port/health" 2>&1
-            if ($LASTEXITCODE -eq 0 -and ($healthJson | ConvertFrom-Json).ok -eq $true) { $healthy = $true; break }
-            $healthError = "curl exit $LASTEXITCODE; $healthJson"
+            # Use the same .NET TLS stack as the Windows Agent and keep normal
+            # certificate-chain validation enabled. The test CA is installed in
+            # LocalMachine\Root above; no insecure certificate bypass is used.
+            $healthResponse = Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5
+            if ($healthResponse.ok -eq $true) { $healthy = $true; break }
+            $healthError = "HTTPS health endpoint returned an unexpected response: $($healthResponse | ConvertTo-Json -Compress)"
         } catch { $healthError = $_.Exception.Message }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $healthDeadline)
