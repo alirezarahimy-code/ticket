@@ -63,7 +63,7 @@ $baseTableCheck = $db->prepare('SELECT COUNT(*) FROM information_schema.tables W
 foreach (['settings','departments','users','tickets','role_permissions','user_access_groups','user_access_group_permissions'] as $baseTable) {
     $baseTableCheck->execute([$baseTable]);
     if ((int) $baseTableCheck->fetchColumn() !== 1) {
-        throw new RuntimeException("The clean 1.63.13 schema snapshot is incomplete; missing base table {$baseTable}.");
+        throw new RuntimeException("The clean 1.63.12 schema snapshot is incomplete; missing base table {$baseTable}.");
     }
 }
 $db->exec("CREATE TABLE IF NOT EXISTS users (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, username VARCHAR(190) NOT NULL UNIQUE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -75,23 +75,23 @@ $db->exec("INSERT IGNORE INTO user_access_group_permissions(group_id,permission_
 
 $tempRoot = sys_get_temp_dir().'/hwi-base-updater-'.bin2hex(random_bytes(6));
 if (!mkdir($tempRoot,0700,true)) throw new RuntimeException('Cannot create base updater fixture.');
-file_put_contents($tempRoot.'/VERSION',"1.63.13\n");
+file_put_contents($tempRoot.'/VERSION',"1.63.12\n");
 file_put_contents($tempRoot.'/system-update.php',"base-updater-sentinel\n");
 file_put_contents($tempRoot.'/index.php',"base-index-sentinel\n");
 define('APP_ROOT',$tempRoot);
 require $baseUpdaterPath;
 
-$upload=['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.14-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
+$upload=['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $result=system_update_apply($upload,['id'=>1]);
-if (($result['from']??null)!=='1.63.13'||($result['version']??null)!=='1.63.14') throw new RuntimeException('The 1.63.13 base updater did not apply the 1.63.14 candidate package.');
-if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.14') throw new RuntimeException('Base updater did not write target VERSION.');
+if (($result['from']??null)!=='1.63.12'||($result['version']??null)!=='1.63.13') throw new RuntimeException('The 1.63.12 base updater did not apply the 1.63.13 candidate package.');
+if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.13') throw new RuntimeException('Base updater did not write target VERSION.');
 if (trim((string)file_get_contents(APP_ROOT.'/index.php'))==='base-index-sentinel') throw new RuntimeException('Base updater did not replace application files.');
 $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
 if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is_link($target)')) throw new RuntimeException('The package did not replace the legacy updater with the rollback-safe updater.');
 $baseMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.12' AND migration IN ('043-hardware-inventory-core.sql','044-hardware-inventory-notes-and-tags.sql','045-hardware-inventory-profiles.sql','046-hardware-inventory-security-hardening.sql','047-hardware-inventory-independent-permissions.sql')")->fetchColumn();
 $permissionMigration=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration='048-hardware-inventory-view-permission-dependency.sql'")->fetchColumn();
-$newMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.14' AND migration LIKE '%hardware-inventory%'")->fetchColumn();
-if ($baseMigrations!==5 || $permissionMigration!==1 || $newMigrations!==0) throw new RuntimeException('The 1.63.14 package must preserve the 1.63.13 migration baseline without reapplying migrations 043-048.');
+$newMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration IN ('048-hardware-inventory-view-permission-dependency.sql','049-hardware-inventory-deployment-queue.sql')")->fetchColumn();
+if ($baseMigrations!==5 || $permissionMigration!==1 || $newMigrations!==2) throw new RuntimeException('The 1.63.13 package must preserve migrations 043-047 from 1.63.12 and apply only migrations 048-049.');
 $firstSnapshot = $GLOBALS['hwiBaseUpdaterBackupPaths'][0] . '/system-files-before-update.zip';
 if (!is_file($firstSnapshot)) throw new RuntimeException('Base updater did not create its pre-update file snapshot.');
 $snapshotZip = new ZipArchive();
@@ -109,15 +109,15 @@ $source=new ZipArchive();$target=new ZipArchive();
 if($source->open($zipPath)!==true||$target->open($badZip,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('Cannot create failure package.');
 try {
     $manifest=json_decode((string)$source->getFromName('manifest.json'),true,64,JSON_THROW_ON_ERROR);
-    $manifest['version']='1.63.14';$manifest['requires_version']='1.63.13';$manifest['migrations'][]='049-base-updater-failure.sql';
+    $manifest['version']='1.63.13';$manifest['requires_version']='1.63.12';$manifest['migrations'][]='050-base-updater-failure.sql';
     for($i=0;$i<$source->numFiles;$i++){
         $entry=(string)$source->getNameIndex($i);
         if($entry===''||str_ends_with($entry,'/')) continue;
         if($entry==='manifest.json') $target->addFromString($entry,json_encode($manifest,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
-        elseif($entry==='files/VERSION') $target->addFromString($entry,"1.63.14\n");
+        elseif($entry==='files/VERSION') $target->addFromString($entry,"1.63.13\n");
         else $target->addFromString($entry,(string)$source->getFromIndex($i));
     }
-    $target->addFromString('migrations/049-base-updater-failure.sql',"THIS IS INTENTIONALLY INVALID SQL;\n");
+    $target->addFromString('migrations/050-base-updater-failure.sql',"THIS IS INTENTIONALLY INVALID SQL;\n");
 } finally {$source->close();$target->close();}
 file_put_contents(APP_ROOT.'/VERSION',"1.63.13\n");
 file_put_contents(APP_ROOT.'/index.php',"index-before-failed-update\n");
