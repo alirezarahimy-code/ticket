@@ -52,6 +52,8 @@ on:
       - 'migrations/046-hardware-inventory-security-hardening.sql'
       - 'migrations/047-hardware-inventory-independent-permissions.sql'
       - 'permissions.php'
+      - 'asset-profile.php'
+      - 'asset-names.php'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
