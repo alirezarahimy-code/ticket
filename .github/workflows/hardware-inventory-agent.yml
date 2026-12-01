@@ -278,7 +278,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("tools/hardware-inventory/Register-Deployment-WorkerTask.ps1", "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1", "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
+          foreach ($script in @("tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1", "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1", "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1", "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
@@ -431,7 +431,7 @@ jobs:
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
               "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
               "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
-              "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1",
+              "tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1", "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
@@ -499,6 +499,7 @@ jobs:
           cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
           cp docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md "$delivery/03-docs/"
           cp tools/hardware-inventory/Sign-Agent.ps1 "$delivery/03-docs/"
+          cp tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1 "$delivery/03-docs/"
           cp tools/hardware-inventory/Test-NetworkAcceptance.ps1 "$delivery/03-docs/"
           cp tools/hardware-inventory/Initialize-InternalCodeSigning.ps1 "$delivery/03-docs/"
           cp tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1 "$delivery/03-docs/"
