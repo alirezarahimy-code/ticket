@@ -61,6 +61,8 @@ foreach ([
     $db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.12',$migration]);
 }
 
+$db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','048-hardware-inventory-view-permission-dependency.sql']);
+
 $tempRoot = sys_get_temp_dir() . '/hwi-updater-rollback-' . bin2hex(random_bytes(6));
 if (!mkdir($tempRoot,0700,true)) throw new RuntimeException('Cannot create rollback integration root.');
 mkdir($tempRoot . '/modules/hardware-inventory',0700,true);
