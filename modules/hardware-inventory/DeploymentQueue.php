@@ -224,6 +224,13 @@ function hwi_deployment_run_one(PDO $pdo, string $workerId): bool
     if (!empty($job['cancelled'])) return true;
     try {
         $secret = hwi_deployment_decrypt((string)$job['secret_ciphertext']);
+        $guard = $pdo->prepare('SELECT b.cancel_requested,a.is_enabled FROM hardware_inventory_deployment_batches b INNER JOIN hardware_inventory_agents a ON a.id=? WHERE b.id=? LIMIT 1');
+        $guard->execute([(int)$job['agent_id'],(int)$job['batch_id']]);
+        $guardRow = $guard->fetch(PDO::FETCH_ASSOC) ?: [];
+        if ((int)($guardRow['cancel_requested'] ?? 0) === 1 || (int)($guardRow['is_enabled'] ?? 0) !== 1) {
+            hwi_deployment_finish($pdo,$job,'cancelled',(int)($guardRow['is_enabled'] ?? 0) !== 1 ? 'Agent در سامانه غیرفعال شده است؛ نصب متوقف شد.' : 'عملیات پیش از شروع نصب لغو شد.');
+            return true;
+        }
         $host = (string)$job['hostname'];
         $probe = hwi_domain_ping_hosts([$host]);
         $key = strtolower($host);
