@@ -175,12 +175,13 @@ try {
     $agentIds[] = $agentId;
 
     [$status, $body] = $send($agentUuid, $token, $payload(), null, ['X-HWI-Test-TLS: off']);
+    $assert('plain HTTP is rejected', $status === 400 && ($body['error'] ?? '') === 'https_required');
+
     [$status, $body] = $send($agentUuid, $token, $payload(), null, [], null, null, false);
     $assert('missing HMAC signature is rejected', $status === 401 && ($body['error'] ?? '') === 'agent_credentials_missing');
 
     [$status, $body] = $send($agentUuid, $token, $payload(), null, [], null, str_repeat('0', 64));
     $assert('invalid HMAC signature is rejected', $status === 401 && ($body['error'] ?? '') === 'agent_signature_invalid');
-    $assert('plain HTTP is rejected', $status === 400 && ($body['error'] ?? '') === 'https_required');
 
     [$status, $body] = $send($agentUuid, $token, $payload(), null, [
         'X-HWI-Test-TLS: off',
