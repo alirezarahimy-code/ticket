@@ -1796,3 +1796,52 @@ SELECT group_id, 'hardware_inventory.view', MAX(assigned_by)
 FROM user_access_group_permissions
 WHERE permission_code IN ('hardware_inventory.manage', 'hardware_inventory.export')
 GROUP BY group_id;
+
+
+-- Hardware Inventory 1.63.13 durable remote deployment queue.
+-- Durable, resumable per-device Agent deployment queue for Hardware Inventory 1.63.13.
+CREATE TABLE IF NOT EXISTS hardware_inventory_deployment_batches (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    batch_uuid CHAR(36) NOT NULL,
+    created_by INT UNSIGNED NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'queued',
+    cancel_requested TINYINT(1) NOT NULL DEFAULT 0,
+    total_jobs INT UNSIGNED NOT NULL DEFAULT 0,
+    succeeded_jobs INT UNSIGNED NOT NULL DEFAULT 0,
+    failed_jobs INT UNSIGNED NOT NULL DEFAULT 0,
+    offline_jobs INT UNSIGNED NOT NULL DEFAULT 0,
+    cancelled_jobs INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at DATETIME NULL,
+    completed_at DATETIME NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_hwi_deploy_batch_uuid (batch_uuid),
+    KEY idx_hwi_deploy_batch_status (status, created_at),
+    KEY idx_hwi_deploy_batch_actor (created_by, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hardware_inventory_deployment_jobs (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    batch_id BIGINT UNSIGNED NOT NULL,
+    agent_id BIGINT UNSIGNED NOT NULL,
+    hostname VARCHAR(190) NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'queued',
+    attempt_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    max_attempts SMALLINT UNSIGNED NOT NULL DEFAULT 5,
+    next_attempt_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    lease_token CHAR(36) NULL,
+    lease_until DATETIME NULL,
+    secret_ciphertext MEDIUMTEXT NULL,
+    last_error TEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at DATETIME NULL,
+    completed_at DATETIME NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_hwi_deploy_batch_agent (batch_id, agent_id),
+    KEY idx_hwi_deploy_job_claim (status, next_attempt_at, lease_until, id),
+    KEY idx_hwi_deploy_job_batch_status (batch_id, status, id),
+    CONSTRAINT fk_hwi_deploy_job_batch FOREIGN KEY (batch_id) REFERENCES hardware_inventory_deployment_batches(id) ON DELETE CASCADE,
+    CONSTRAINT fk_hwi_deploy_job_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
