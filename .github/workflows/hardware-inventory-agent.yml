@@ -71,6 +71,9 @@ on:
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tools/maintain-hardware-inventory.php'
+      - 'tools/run-hardware-inventory-deployment-worker.php'
+      - 'tools/hardware-inventory/Register-Deployment-WorkerTask.ps1'
+      - 'tests/test_hwi_deployment_queue.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/test_hwi_release_package.php'
@@ -272,7 +275,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
+          foreach ($script in @("tools/hardware-inventory/Register-Deployment-WorkerTask.ps1", "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
@@ -420,7 +423,7 @@ jobs:
             ],
             "files": [
               "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
-              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/Profile.php",
+              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/DeploymentQueue.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
               "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
@@ -442,9 +445,10 @@ jobs:
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php",
               "tools/run-hardware-inventory-deployment-worker.php",
-              "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
+              "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1",
+              "modules/hardware-inventory/DeploymentQueue.php"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. The package preserves and verifies the existing migration baseline 043-048 and introduces no database migration. The Windows x64 Agent is included in the companion complete delivery bundle. Remote deployment requires an organization-signed Agent and HWI_AGENT_SIGNER_THUMBPRINT."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-048 are retained as the existing baseline and migration 049 adds the durable per-device deployment queue. The Windows x64 Agent and Task Scheduler worker registration script are included in the complete delivery bundle. Remote deployment requires an organization-signed Agent, HWI_AGENT_SIGNER_THUMBPRINT and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
