@@ -324,6 +324,7 @@ jobs:
             migrations
             docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
             docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md
+            docs/hardware-inventory
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
@@ -363,6 +364,9 @@ jobs:
             "modules/hardware-inventory/README-FA.md"
             "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md"
             "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md"
+            "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md"
+            "tools/hardware-inventory/Sign-Agent.ps1"
+            "tools/hardware-inventory/Test-NetworkAcceptance.ps1"
             "modules/hardware-inventory/THIRD-PARTY-NOTICES.md"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs"
@@ -406,6 +410,8 @@ jobs:
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
+              "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+              "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
