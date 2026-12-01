@@ -330,7 +330,7 @@ if ($page === 'ticket') {
         if ($cancelStaleClosed) {
             echo '<form class="card cancellation-decision" method="post">' . csrf_field() . '<input type="hidden" name="action" value="decide_ticket_cancellation"><input type="hidden" name="ticket_id" value="' . (int) $ticket['id'] . '"><h3>پاک‌سازی درخواست لغو قدیمی</h3><p class="muted">درخواست قبلاً ' . e(request_center_status_label((string) $ticket['status'])) . ' شده است؛ این درخواست قدیمی باید با ذکر دلیل پاک‌سازی شود.</p><label>یادداشت پاک‌سازی (الزامی)<textarea name="decision_note" required maxlength="1000" rows="2" placeholder="مثلاً: درخواست پیش از بسته‌شدن ثبت شده بود؛ بایگانی شد."></textarea></label><div class="actions"><button class="button secondary" type="submit" name="decision" value="reject">پاک‌سازی درخواست قدیمی</button></div></form>';
         } else {
-            echo '<form class="card cancellation-decision" method="post">' . csrf_field() . '<input type="hidden" name="action" value="decide_ticket_cancellation"><input type="hidden" name="ticket_id" value="' . (int) $ticket['id'] . '"><h3>تصمیم مسئول رسیدگی دربارهٔ لغو</h3><label>یادداشت تصمیم (برای رد، نوشتن دلیل الزامی است)<textarea name="decision_note" maxlength="1000" rows="2" placeholder="در صورت رد، توضیح دهید رسیدگی چگونه ادامه می‌یابد."></textarea></label><div class="actions"><button class="button danger-button" type="submit" name="decision" value="approve" data-confirm="درخواست لغو را تأیید کنید؟ با این کار درخواست از صف فعال خارج می‌شود و سابقه حفظ می‌ماند.">تأیید لغو</button><button class="button secondary" type="submit" name="decision" value="reject">رد و ادامهٔ رسیدگی</button></div></form>';
+            echo '<form class="card cancellation-decision" method="post">' . csrf_field() . '<input type="hidden" name="action" value="decide_ticket_cancellation"><input type="hidden" name="ticket_id" value="' . (int) $ticket['id'] . '"><h3>تصمیم مسئول رسیدگی دربارهٔ لغو</h3><label>یادداشت تصمیم (الزامی — دلیل تأیید یا رد را بنویسید)<textarea name="decision_note" required maxlength="1000" rows="2" placeholder="برای مثال: لغو به دلیل ثبت اشتباه یا دلیل رد لغو را بنویسید…"></textarea></label><div class="actions"><button class="button danger-button" type="submit" name="decision" value="approve" data-confirm="درخواست لغو را تأیید کنید؟ با این کار درخواست از صف فعال خارج می‌شود و سابقه حفظ می‌ماند.">تأیید لغو</button><button class="button secondary" type="submit" name="decision" value="reject">رد و ادامهٔ رسیدگی</button></div></form>';
         }
     }
     if ($requiresRating && !user_can($user, 'ticket.rate')) {
@@ -378,14 +378,14 @@ if ($page === 'ticket') {
     if ($guidanceActions !== []) {
         echo '<ul>' . implode('', array_map(static fn ($action): string => '<li>' . e((string) $action) . '</li>', $guidanceActions)) . '</ul>';
     }
-    echo '</div><div class="card detail-card"><h3>اطلاعات درخواست</h3><dl><dt>ثبت‌کننده</dt><dd>' . e($ticket['requester_name']) . '</dd><dt>حوزه</dt><dd>' . (($ticket['service_group'] ?? 'it') === 'support' ? 'پشتیبانی' : 'IT') . '</dd><dt>نوع</dt><dd>' . e(ticket_type_label((string) $ticket['ticket_type'])) . '</dd><dt>خدمت</dt><dd>' . e($ticket['service_name'] ?: 'بدون خدمت') . '</dd><dt>واحد رسیدگی</dt><dd>' . e(($ticket['service_group'] ?? 'it') === 'support' ? 'واحد پشتیبانی' : 'واحد فناوری اطلاعات') . '</dd><dt>معاونت سازمانی</dt><dd>' . e($ticket['requesting_unit_name'] ?: ($ticket['department_name'] ?: 'بدون معاونت')) . '</dd><dt>دسته‌بندی</dt><dd>' . e($ticket['category_name'] ?: 'بدون دسته‌بندی') . '</dd><dt>کارشناس</dt><dd>' . e($ticket['assignee_name'] ?: 'تخصیص داده نشده') . '</dd>' . (($ticket['service_group'] ?? 'it') === 'support' ? '<dt>محل خدمت</dt><dd>' . e($ticket['support_location'] ?: 'ثبت نشده') . '</dd><dt>تجهیز / مورد</dt><dd>' . e($ticket['support_equipment'] ?: 'ثبت نشده') . '</dd>' : '<dt>سیستم</dt><dd>' . e($ticket['hostname'] ? asset_name_or($ticket['hostname']) . (asset_is_auto_domain_tag($ticket['asset_tag']) ? '' : ' (' . $ticket['asset_tag'] . ')') : 'بدون سیستم مرتبط') . '</dd>') . '<dt>مهلت SLA</dt><dd>' . e($ticket['due_at'] ? persian_date($ticket['due_at']) : 'ثبت نشده') . '</dd><dt>مهلت پاسخ OLA</dt><dd>' . e($ticket['ola_response_due_at'] ? persian_date($ticket['ola_response_due_at']) : 'ثبت نشده') . '</dd><dt>مهلت حل OLA</dt><dd>' . e($ticket['ola_due_at'] ? persian_date($ticket['ola_due_at']) : 'ثبت نشده') . '</dd>' . (ticket_rating_is_current($ticket) ? '<dt>رضایت کاربر</dt><dd>' . e((string) $ticket['rating_score']) . ' از ۵</dd>' : '') . '</dl></div>';
+    echo '</div><div class="card detail-card"><h3>اطلاعات درخواست</h3><dl><dt>ثبت‌کننده</dt><dd>' . e($ticket['requester_name']) . '</dd><dt>حوزه</dt><dd>' . (($ticket['service_group'] ?? 'it') === 'support' ? 'پشتیبانی' : 'IT') . '</dd><dt>نوع</dt><dd>' . e(ticket_type_label((string) $ticket['ticket_type'])) . '</dd><dt>خدمت</dt><dd>' . e($ticket['service_name'] ?: 'بدون خدمت') . '</dd><dt>واحد رسیدگی</dt><dd>' . e(($ticket['service_group'] ?? 'it') === 'support' ? 'واحد پشتیبانی' : 'واحد فناوری اطلاعات') . '</dd><dt>بخش سازمانی</dt><dd>' . e($ticket['requesting_unit_name'] ?: ($ticket['department_name'] ?: 'بدون جایگاه')) . '</dd><dt>دسته‌بندی</dt><dd>' . e($ticket['category_name'] ?: 'بدون دسته‌بندی') . '</dd><dt>کارشناس</dt><dd>' . e($ticket['assignee_name'] ?: 'تخصیص داده نشده') . '</dd>' . (($ticket['service_group'] ?? 'it') === 'support' ? '<dt>محل خدمت</dt><dd>' . e($ticket['support_location'] ?: 'ثبت نشده') . '</dd><dt>تجهیز / مورد</dt><dd>' . e($ticket['support_equipment'] ?: 'ثبت نشده') . '</dd>' : '<dt>سیستم</dt><dd>' . e($ticket['hostname'] ? asset_name_or($ticket['hostname']) . (asset_is_auto_domain_tag($ticket['asset_tag']) ? '' : ' (' . $ticket['asset_tag'] . ')') : 'بدون سیستم مرتبط') . '</dd>') . '<dt>مهلت SLA</dt><dd>' . e($ticket['due_at'] ? persian_date($ticket['due_at']) : 'ثبت نشده') . '</dd><dt>مهلت پاسخ OLA</dt><dd>' . e($ticket['ola_response_due_at'] ? persian_date($ticket['ola_response_due_at']) : 'ثبت نشده') . '</dd><dt>مهلت حل OLA</dt><dd>' . e($ticket['ola_due_at'] ? persian_date($ticket['ola_due_at']) : 'ثبت نشده') . '</dd>' . (ticket_rating_is_current($ticket) ? '<dt>رضایت کاربر</dt><dd>' . e((string) $ticket['rating_score']) . ' از ۵</dd>' : '') . '</dl></div>';
     if ($staff && !$soleUnitHead && empty($ticket['assigned_to']) && in_array($ticket['status'], ['new', 'manager_review'], true) && ticket_assignee_is_eligible($ticket, $user, 'ticket_notification_user_can') && !$cancelHasRequest) {
         echo '<div class="card detail-card"><h3>برداشتن درخواست</h3><p class="muted">این درخواست هنوز کارشناس مسئول ندارد.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="claim_ticket"><input type="hidden" name="ticket_id" value="' . (int) $ticket['id'] . '"><button class="button wide" type="submit">برداشتن و شروع رسیدگی</button></form></div>';
     }
     if ($canSupervisorAssign) {
         $currentAssigneeId = (int) ($ticket['assigned_to'] ?? 0);
         $eligibleAssigneeIds = array_map('intval', array_column($agents ?? [], 'id'));
-        echo '<div class="card detail-card supervisor-assignment-card"><h3>تخصیص و بازتخصیص</h3><p class="muted">سوپروایزر می‌تواند مسئول رسیدگی را در همین حوزه و معاونت تعیین یا تغییر دهد. این عملیات در زمان درخواست لغو غیرفعال است.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="supervisor_assign_ticket"><input type="hidden" name="ticket_id" value="' . (int) $ticket['id'] . '"><label>کارشناس مسئول<select name="assigned_to"><option value=""' . ($currentAssigneeId === 0 ? ' selected' : '') . '>بدون مسئول (بازگشت به صف)</option>';
+        echo '<div class="card detail-card supervisor-assignment-card"><h3>تخصیص و بازتخصیص</h3><p class="muted">سوپروایزر می‌تواند مسئول رسیدگی را در همین حوزه و بخش سازمانی تعیین یا تغییر دهد. این عملیات در زمان درخواست لغو غیرفعال است.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="supervisor_assign_ticket"><input type="hidden" name="ticket_id" value="' . (int) $ticket['id'] . '"><label>کارشناس مسئول<select name="assigned_to"><option value=""' . ($currentAssigneeId === 0 ? ' selected' : '') . '>بدون مسئول (بازگشت به صف)</option>';
         if ($currentAssigneeId > 0 && !in_array($currentAssigneeId, $eligibleAssigneeIds, true)) {
             echo '<option value="' . $currentAssigneeId . '" selected>' . e((string) ($ticket['assignee_name'] ?: 'مسئول فعلی')) . ' (مسئول فعلی)</option>';
         }
@@ -607,6 +607,10 @@ if ($page === 'ticket') {
     echo '<script id="rc-ticket-detail-interactions" nonce="' . e(csp_nonce()) . '">
 (function(){
  document.querySelectorAll(".cancel-ticket-card,.cancellation-decision,.rating-card,.reply-box").forEach(function(form){
+  // «تصمیم مسئول رسیدگی دربارهٔ لغو» دکمهٔ نام‌دار دارد (decision=approve|reject). این هندلر همیشه تازه است
+  // (داخل خودِ HTML)، پس تصمیم باید از این‌جا تضمین شود — نه از اسکریپت خارجی که ممکن است از کش قدیمی بیاید:
+  // data-rc-no-busy می‌گوید «ماشین ارسالِ اسکریپت خارجی دکمه‌های این فرم را غیرفعال نکند».
+  if(form.classList.contains("cancellation-decision")){form.setAttribute("data-rc-no-busy","1");}
   var textareas=Array.prototype.slice.call(form.querySelectorAll("textarea"));
    var attachment=form.querySelector("[name=attachment]"),attachmentFeedback=form.querySelector("[data-reply-attachment-feedback]");
    if(attachment){attachment.addEventListener("change",function(){var file=attachment.files&&attachment.files[0];if(!file){attachment.setCustomValidity("");if(attachmentFeedback)attachmentFeedback.textContent="حداکثر ۸ مگابایت";return;}if(file.size>8*1024*1024){attachment.value="";attachment.setCustomValidity("حجم فایل پیوست نباید بیشتر از ۸ مگابایت باشد.");if(attachmentFeedback)attachmentFeedback.textContent="فایل انتخاب‌شده بیش از ۸ مگابایت است.";attachment.reportValidity();return;}attachment.setCustomValidity("");if(attachmentFeedback)attachmentFeedback.textContent=file.name+" · "+(file.size/1024/1024).toFixed(2)+" مگابایت";});}
@@ -617,18 +621,25 @@ if ($page === 'ticket') {
    area.insertAdjacentElement("afterend",counter);area.addEventListener("input",update);update();
   });
   form.addEventListener("submit",function(event){
+   if(event.defaultPrevented){return;}
    var submitter=event.submitter,confirmText=submitter&&submitter.dataset.confirm?submitter.dataset.confirm:form.dataset.confirm;
+   form.dataset.confirmHandled="1";
    if(confirmText&&!window.confirm(confirmText)){event.preventDefault();return;}
    var requiredText=Array.prototype.slice.call(form.querySelectorAll("textarea[required],input[required]"));
    for(var i=0;i<requiredText.length;i++){if(!requiredText[i].value.trim()){event.preventDefault();requiredText[i].focus();return;}}
    if(form.classList.contains("rating-card")&&!form.querySelector("[name=score]:checked")){event.preventDefault();var first=form.querySelector("[name=score]");if(first)first.focus();return;}
    if(form.dataset.submitting==="1"){event.preventDefault();return;}
    form.dataset.submitting="1";
-   form.querySelectorAll("button[type=\"submit\"],input[type=\"submit\"]").forEach(function(button){
-    button.disabled=true;
-    if(button.tagName==="BUTTON"){button.dataset.originalText=button.textContent;button.textContent="در حال ثبت…";}
-    else{button.dataset.originalValue=button.value;button.value="در حال ثبت…";}
-   });
+   // حامل نام/مقدارِ همان دکمهٔ فشرده‌شده (مثل decision=approve): پاک‌سازی حامل‌های قدیمیِ همین فرم و تزریق یک نسخه؛
+   // چون دکمه ممکن است به‌واسطهٔ کش قدیمی غیرفعال شود، حامل تضمین می‌کند مقدار تصمیم به سرور می‌رسد.
+   var staleCarriers=form.querySelectorAll("input[data-rc-submit-carrier]");
+   for(var s=0;s<staleCarriers.length;s+=1){if(staleCarriers[s].parentNode){staleCarriers[s].parentNode.removeChild(staleCarriers[s]);}}
+   if(submitter&&submitter.form===form&&submitter.name){
+    var carrier=document.createElement("input");
+    carrier.type="hidden";carrier.name=submitter.name;carrier.value=submitter.value;carrier.setAttribute("data-rc-submit-carrier","1");
+    form.appendChild(carrier);
+   }
+   form.setAttribute("aria-busy","true");
   });
  });
  document.querySelectorAll(".rating-options input[type=radio]").forEach(function(input){

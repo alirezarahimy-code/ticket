@@ -129,17 +129,32 @@ if (!defined('APP_ROOT')) {
             if (!is_global_ticket_role($user['role']) && !is_it_agent($user)) {
                 $departmentId = (int) ($user['department_id'] ?? 0) ?: null;
             }
-            // معاونت سازمانی درخواست‌کننده از چارت سازمانی (org_units) جدا از مسیر رسیدگی
-            // در ستون مستقل ذخیره می‌شود و درخواست به همان معاونت مسیردهی می‌شود.
-            $requestingUnitId = (int) ($_POST['requesting_unit_id'] ?? 0) ?: null;
-            if ($requestingUnitId !== null && function_exists('org_unit_by_id')) {
-                $requestingUnit = org_unit_by_id($requestingUnitId);
-                if (!$requestingUnit || (string) ($requestingUnit['unit_type'] ?? '') !== 'deputy' || (int) ($requestingUnit['is_active'] ?? 0) !== 1) {
-                    throw new RuntimeException('معاونت سازمانی انتخاب‌شده معتبر نیست؛ از فهرست معاونت‌ها یک گزینه فعال انتخاب کنید.');
+            // بخش سازمانی درخواست‌کننده از چارت سازمانی (org_units) جدا از مسیر رسیدگی
+            // در ستون مستقل ذخیره می‌شود و درخواست به همان بخش مسیردهی می‌شود.
+            // فقط نقش‌های ثبت به‌جای دیگران (کارشناس/سوپروایزر/مدیر پشتیبانی/ادمین اصلی)
+            // می‌توانند بخش را دستی انتخاب کنند؛ بقیه — حتی مدیر — مقدار از چارت خوانده می‌شود.
+            $sectionOverride = function_exists('org_section_override_allowed')
+                ? org_section_override_allowed((string) ($user['role'] ?? ''))
+                : in_array((string) ($user['role'] ?? ''), ['agent', 'supervisor', 'support_manager', 'primary_admin'], true);
+            if ($sectionOverride) {
+                $requestingUnitId = (int) ($_POST['requesting_unit_id'] ?? 0) ?: null;
+                if ($requestingUnitId !== null && function_exists('org_unit_by_id')) {
+                    $requestingUnit = org_unit_by_id($requestingUnitId);
+                    $allowedTypes = function_exists('org_root_types') ? org_root_types() : ['deputy'];
+                    if (!$requestingUnit || !in_array((string) ($requestingUnit['unit_type'] ?? ''), $allowedTypes, true) || (int) ($requestingUnit['is_active'] ?? 0) !== 1) {
+                        throw new RuntimeException('بخش سازمانی انتخاب‌شده معتبر نیست؛ از فهرست بخش‌های سازمانی یک گزینهٔ فعال انتخاب کنید.');
+                    }
                 }
-            }
-            if ($requestingUnitId === null && function_exists('org_deputy_units') && org_deputy_units() !== []) {
-                throw new RuntimeException('انتخاب «معاونت سازمانی درخواست‌کننده» الزامی است.');
+                $requestCenterRoots = function_exists('org_root_units') ? org_root_units() : [];
+                if ($requestingUnitId === null && ($requestCenterRoots !== [] || (function_exists('org_deputy_units') && org_deputy_units() !== []))) {
+                    throw new RuntimeException('انتخاب «بخش سازمانی درخواست‌کننده» الزامی است.');
+                }
+            } else {
+                $myOrgUnitId = function_exists('user_org_unit_id') ? user_org_unit_id($user) : (int) ($user['org_unit_id'] ?? 0);
+                $requestingUnitId = ($myOrgUnitId > 0 && function_exists('org_nearest_root_id'))
+                    ? (org_nearest_root_id($myOrgUnitId, true) ?: null)
+                    : null;
+                // کاربر بدون جایگاه فعال: درخواست با «بدون جایگاه» ثبت می‌شود (نه خطا).
             }
             if ($requestingUnitId !== null && function_exists('org_unit_routing_department_id')) {
                 $routingDepartmentId = org_unit_routing_department_id($requestingUnitId);
@@ -374,10 +389,14 @@ if (!defined('APP_ROOT')) {
             if (!in_array((string) $ticket['status'], ticket_cancellation_decision_statuses(), true)) {
                 throw new RuntimeException('درخواست لغوِ درانتظاری برای این درخواست وجود ندارد.');
             }
-            $decision = valid_choice(post_value('decision'), ['approve', 'reject'], 'reject');
+            $rawDecision = post_value('decision');
+            if (!in_array($rawDecision, ['approve', 'reject'], true)) {
+                throw new RuntimeException('تصمیم دربارهٔ درخواست لغو معتبر نیست؛ دوباره تلاش کنید.');
+            }
+            $decision = $rawDecision;
             $note = post_value('decision_note');
-            if ($decision === 'reject' && $note === '') {
-                throw new RuntimeException('برای رد درخواست لغو، دلیل تصمیم را بنویسید.');
+            if ($note === '') {
+                throw new RuntimeException('برای تصمیم دربارهٔ درخواست لغو، دلیل تصمیم را بنویسید.');
             }
             if (in_array((string) $ticket['status'], ['closed', 'cancelled'], true) && $decision === 'approve') {
                 throw new RuntimeException('درخواست قبلاً بسته/لغو شده است؛ برای پاک‌سازی درخواست قدیمی، «رد و ادامهٔ رسیدگی» را بزنید.');
@@ -482,7 +501,7 @@ if (!defined('APP_ROOT')) {
                 throw new RuntimeException('مدیر واحد نمی‌تواند درخواست را به‌عنوان کارشناس برداشت کند؛ درخواست را به کارشناس ارجاع دهید.');
             }
             if (!ticket_assignee_is_eligible($ticket, $claimUser, 'ticket_notification_user_can')) {
-                throw new RuntimeException('برداشتن درخواست فقط برای مسئول فعال و دارای دسترسی رسیدگی در همین حوزه و معاونت مجاز است.');
+                throw new RuntimeException('برداشتن درخواست فقط برای مسئول فعال و دارای دسترسی رسیدگی در همین حوزه و بخش سازمانی مجاز است.');
             }
             $claimTicketGroup = (string) ($ticket['service_group'] ?? '');
             if (($claimUser['role'] ?? '') === 'support_manager' && $claimTicketGroup !== 'support') {

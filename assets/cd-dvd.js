@@ -40,6 +40,7 @@ document.addEventListener('click', function (event) {
     const userOptions = userPicker ? userPicker.querySelector('.cd-dvd-user-options') : null;
     const nextSerial = window.CD_DVD_NEXT || {};
     let lastSelectedMedia = media ? media.value : ((document.querySelector('input[name="media"]:checked') || {}).value || 'CD');
+    let serialFormInitialized = false;
 
     function normalize(value) {
         return String(value || '').toLocaleLowerCase('fa').trim();
@@ -231,6 +232,15 @@ document.addEventListener('click', function (event) {
         return value === 'DVD' ? { min: 1001, max: 2000, label: 'DVD: P86-1001 تا P86-2000' } : { min: 1, max: 1000, label: 'CD: P86-0001 تا P86-1000' };
     }
 
+    function normalizeDigits(value) {
+        const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+        const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+        return String(value || '').replace(/[۰-۹٠-٩]/g, function (digit) {
+            const persianIndex = persianDigits.indexOf(digit);
+            return String(persianIndex >= 0 ? persianIndex : arabicDigits.indexOf(digit));
+        });
+    }
+
     function updateForm() {
         const isIncoming = direction && direction.value === 'IN';
         const selectedMedia = getSelectedMedia();
@@ -269,8 +279,15 @@ document.addEventListener('click', function (event) {
         if (serialOutWrap) {
             serialOutWrap.hidden = isIncoming;
         }
+        if (serial) {
+            // The visible outgoing control is the submitted value (not the mirror field).
+            // Disable it only when the incoming manual field is active.
+            serial.disabled = Boolean(serialManual && isIncoming);
+            serial.required = serialManual ? !isIncoming : true;
+        }
         if (serialManual) {
             serialManual.hidden = !isIncoming;
+            serialManual.disabled = !isIncoming;
             serialManual.required = isIncoming;
         }
         if (serialHelp) {
@@ -280,10 +297,7 @@ document.addEventListener('click', function (event) {
         }
 
         if (isIncoming) {
-            // شماره ورودی دستی است؛ مقدار خودکار P86 نباید وارد شود.
-            if (serial && !serialManual.hidden) {
-                serial.required = false;
-            }
+            // شماره ورودی از فیلد دستی ارسال می‌شود؛ فیلد خروجی غیرفعال است.
             if (serialManual && serialManual.value.trim() === '' && serial && serial.value.trim() !== '' && mediaChanged) {
                 serial.value = '';
             }
@@ -291,24 +305,22 @@ document.addEventListener('click', function (event) {
                 serialFull.value = serialManual ? serialManual.value.trim() : '';
             }
         } else if (serial) {
-            serial.required = false;
-            const numeric = String(serial.value || '').replace(/[^0-9]/g, '').slice(-4);
             const next = String(nextSerial[selectedMedia] || String(bounds.min).padStart(4, '0')).replace(/^P86-/, '');
-            const rangeIsValid = numeric !== '' && Number(numeric) >= bounds.min && Number(numeric) <= bounds.max;
-            serial.min = String(bounds.min);
-            serial.max = String(bounds.max);
-            serial.placeholder = String(bounds.min).padStart(4, '0');
-            if ((mediaChanged || !numeric || !rangeIsValid) && next) {
+            // پیشنهاد فقط هنگام ورود اولیه یا تعویض نوع رسانه اعمال می‌شود. هنگام
+            // تایپ، حتی مقدارهای موقت مثل «0» حفظ می‌شوند تا پیشنهاد با هر کلید
+            // جایگزین نشده و کاربر بتواند شمارهٔ برگشتی را دستی وارد کند.
+            if ((mediaChanged || (!serialFormInitialized && String(serial.value || '').trim() === '')) && next) {
                 serial.value = next;
-            } else {
-                serial.value = numeric;
             }
+            serial.placeholder = String(bounds.min).padStart(4, '0');
+            const normalizedSerial = normalizeDigits(serial.value).trim();
+            const numeric = /^\d{1,4}$/.test(normalizedSerial) ? normalizedSerial : '';
+            const rangeIsValid = numeric !== '' && Number(numeric) >= bounds.min && Number(numeric) <= bounds.max;
             if (serialFull) {
-                const finalNumeric = String(serial.value || '').replace(/[^0-9]/g, '').slice(-4);
-                const finalValid = finalNumeric !== '' && Number(finalNumeric) >= bounds.min && Number(finalNumeric) <= bounds.max;
-                serialFull.value = finalValid ? 'P86-' + finalNumeric.padStart(4, '0') : '';
+                serialFull.value = rangeIsValid ? 'P86-' + numeric.padStart(4, '0') : '';
             }
         }
+        serialFormInitialized = true;
         lastSelectedMedia = selectedMedia;
     }
 
@@ -320,16 +332,35 @@ document.addEventListener('click', function (event) {
     if (form) {
         form.noValidate = true;
         form.addEventListener('submit', function (event) {
+            // Rebuild the canonical hidden serial from the final visible value at submit time.
+            updateForm();
             const emptyField = Array.from(form.querySelectorAll('[required]')).find(function (field) {
                 return !field.disabled && !field.closest('[hidden]') && String(field.value || '').trim() === '';
             });
-            if (!emptyField) {
+            if (emptyField) {
+                event.preventDefault();
+                const label = emptyField.dataset.requiredLabel || 'نامشخص';
+                window.alert('فیلد «' + label + '» خالی است و باید پر شود.');
+                emptyField.focus();
                 return;
             }
-            event.preventDefault();
-            const label = emptyField.dataset.requiredLabel || 'نامشخص';
-            window.alert('فیلد «' + label + '» خالی است و باید پر شود.');
-            emptyField.focus();
+            // An outgoing number must resolve to the CD/DVD range before submit.
+            // Keep the user's field active and focus it rather than sending a blank mirror.
+            if (serialManual && direction && direction.value !== 'IN' && serial
+                && String(serial.value || '').trim() !== '') {
+                const submittedDigits = normalizeDigits(serial.value).trim();
+                const submittedNumber = /^\d{1,4}$/.test(submittedDigits) ? Number(submittedDigits) : NaN;
+                const submittedBounds = mediaBounds(getSelectedMedia());
+                if (!Number.isFinite(submittedNumber) || submittedNumber < submittedBounds.min || submittedNumber > submittedBounds.max) {
+                    event.preventDefault();
+                    window.alert('شماره CD/DVD با بازهٔ نوع رسانه سازگار نیست؛ شماره را بررسی کنید.');
+                    serial.focus();
+                    return;
+                }
+                if (serialFull) {
+                    serialFull.value = 'P86-' + String(submittedNumber).padStart(4, '0');
+                }
+            }
         });
         form.addEventListener('change', function (event) {
             if (event.target.matches('input[name="media"], #cd-dvd-media')) {

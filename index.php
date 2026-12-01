@@ -640,7 +640,8 @@ if (($_GET['action'] ?? '') === 'export_view_xlsx') {
         exit('روش درخواست مجاز نیست.');
     }
     require_csrf();
-    $payload = json_decode((string) file_get_contents('php://input', false, null, 0, 2_000_000), true);
+    $rawExport = (string) file_get_contents('php://input', false, null, 0, 2_000_000);
+    $payload = json_decode(function_exists('fa_digits_normalize_digits') ? fa_digits_normalize_digits($rawExport) : $rawExport, true);
     if (!is_array($payload) || !is_array($payload['headers'] ?? null) || !is_array($payload['rows'] ?? null)) {
         http_response_code(400);
         exit('داده‌های خروجی معتبر نیست.');
@@ -951,7 +952,7 @@ if ($page === 'traffic-control-print') {
 if ($page === 'help') {
     $helpUser = require_login();
     // تب‌های راهنما (تصمیم مالک ۲۰۲۶-۱۱-۱۶): «راهنمای کامل» و «تغییرات نسخه‌ها».
-    // تغییرات نسخه‌ها اینجا دائمی است — پاپ‌آپ داشبورد فقط دو بار باز می‌شود.
+    // تغییرات نسخه‌ها اینجا دائمی است — پاپ‌آپ داشبورد فقط یک‌بار پس از نصب هر بسته باز می‌شود.
     $helpTab = (string) ($_GET['tab'] ?? '');
     if ($helpTab === 'releases') {
         render_header('تغییرات نسخه‌ها', $helpUser);
@@ -2051,6 +2052,33 @@ if ($page === 'settings') {
         }
         echo '<div class="card form-card" id="activity-log-settings"><h2>گزارش فعالیت کاربران</h2><p class="muted">تمام عملیات کاربران ثبت می‌شود. رکوردهای قدیمی‌تر از بازهٔ نگهداری به‌صورت خودکار با کران پاک می‌شوند. رکوردهای فعلی: ' . number_format($activityCount) . '</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="prune_activity_logs"><label>بازهٔ نگهداری (روز)<input type="number" name="retention_days" min="30" max="3650" value="' . (int) $activityRetention . '"></label><small>حداقل ۳۰ روز برای فعالیت‌های عادی؛ امنیت، حسابرسی و عملیات حساس حداقل ۱۸۳ روز نگهداری می‌شوند.</small><button class="button secondary" type="submit">ذخیره و پاک‌سازی لاگ‌های قدیمی</button></form></div>';
     }
+    // ۱.۶۳.۱-r19 — کارت «ریست شناسنامه‌ها» (درخواست کاربر).
+    //
+    // فقط مدیر اصلی می‌بیند. کلمهٔ تأیید «ریست» باید عیناً تایپ شود تا یک
+    // کلیک اشتباهی کل شناسنامه‌ها را پاک نکند. متن صریح می‌گوید چه چیزی پاک
+    // می‌شود و چه چیزی می‌ماند، و مسیر بازگردانی را هم نشان می‌دهد.
+    if (user_is_primary_admin($user)) {
+        $assetCountNow = 0;
+        try { $assetCountNow = (int) db()->query('SELECT COUNT(*) FROM assets')->fetchColumn(); } catch (Throwable $ignored) {}
+        $resetBackups = @glob(APP_ROOT . '/storage/asset-reset/*.json') ?: [];
+        usort($resetBackups, static fn(string $a, string $b): int => filemtime($b) <=> filemtime($a));
+        echo '<div class="card form-card asset-reset-card" id="asset-reset"><h2>ریست شناسنامه‌ها</h2>';
+        echo '<p class="muted">این ابزار برای شرایط اضطراری است: همهٔ شناسنامه‌ها را پاک می‌کند تا ثبت از نو شروع شود. مثلاً وقتی شمارِ شناسنامه با تعداد واقعی سیستم‌های شبکه نمی‌خواند.</p>';
+        echo '<p>شناسنامه‌های فعلی: <strong>' . (int) $assetCountNow . '</strong> رکورد</p>';
+        echo '<div class="alert warning" style="margin:12px 0"><strong>چه چیزی پاک می‌شود:</strong> شناسنامه‌ها، پروفایل‌ها، تاریخچهٔ استخراج، ماژول‌های حافظه، دیسک‌ها، کارت گرافیک، لوازم جانبی و نرم‌افزارهای ثبت‌شده.<br><strong>چه چیزی می‌ماند:</strong> کاربران، درخواست‌ها، گروه‌های غذایی، تنظیمات سامانه و بکاپ‌ها.</div>';
+        echo '<div class="alert info" style="margin:12px 0">پیش از حذف، یک بکاپ کامل JSON در <code dir="ltr">storage/asset-reset/</code> ساخته می‌شود. اگر بکاپ نوشته نشود، هیچ رکوردی حذف نمی‌شود.</div>';
+        if ($resetBackups) {
+            echo '<p class="muted">آخرین بکاپ‌ها:</p><ul class="compact-list">';
+            foreach (array_slice($resetBackups, 0, 3) as $bk) {
+                echo '<li><code dir="ltr">' . e(basename($bk)) . '</code> — ' . number_format((int) filesize($bk) / 1024, 1) . ' کیلوبایت</li>';
+            }
+            echo '</ul><p class="muted">بازگردانی از خط فرمان: <code dir="ltr">php tools/asset_reset_restore.php &lt;نام-فایل&gt; --apply</code></p>';
+        }
+        echo '<form method="post" onsubmit="return confirm(\'همهٔ شناسنامه‌ها پاک می‌شوند. بکاپ گرفته می‌شود ولی این کار برگشت‌ناپذیر است. مطمئنید؟\');">' . csrf_field();
+        echo '<input type="hidden" name="action" value="reset_assets">';
+        echo '<label>برای تأیید، عبارت <b>ریست</b> را بنویسید<input name="reset_confirm" required autocomplete="off" placeholder="ریست" dir="auto"></label>';
+        echo '<button class="button danger" type="submit">پاک‌کردن همهٔ شناسنامه‌ها</button></form></div>';
+    }
     echo '</div>';
     }
 
@@ -2118,39 +2146,11 @@ if ($page === 'settings') {
     echo '<div class="card form-card settings-panel-full" id="ldap-role-map"><h2>نقش‌دهی گروه‌های AD</h2><p class="muted">هر خط یک JSON معتبر برای نقش باشد؛ مثال: {"agent":["CN=IT-Helpdesk,OU=Groups,DC=example,DC=local"]}. کاربران جدید دامینی بر اساس عضویت گروه نقش می‌گیرند و نقش کاربران فعلی دستی حفظ می‌شود.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save_settings"><input type="hidden" name="settings_section" value="ldap"><input type="hidden" name="app_name" value="' . e($appName) . '"><label>تنظیم JSON نگاشت گروه به نقش<textarea name="ldap_group_map" rows="2" class="compact-textarea" placeholder="{&quot;agent&quot;:[&quot;CN=IT-Helpdesk,...&quot;]}">' . e(setting('ldap_group_map', '{}')) . '</textarea></label><button class="button secondary" type="submit">ذخیره نگاشت گروه‌ها</button></form></div>';
     echo '</div>';
     }
-    // ۱.۶۳.۱-r19 — کارت «ریست شناسنامه‌ها» (درخواست کاربر).
-    //
-    // فقط مدیر اصلی می‌بیند. کلمهٔ تأیید «ریست» باید عیناً تایپ شود تا یک
-    // کلیک اشتباهی کل شناسنامه‌ها را پاک نکند. متن صریح می‌گوید چه چیزی پاک
-    // می‌شود و چه چیزی می‌ماند، و مسیر بازگردانی را هم نشان می‌دهد.
-    if (user_is_primary_admin($user)) {
-        $assetCountNow = 0;
-        try { $assetCountNow = (int) db()->query('SELECT COUNT(*) FROM assets')->fetchColumn(); } catch (Throwable $ignored) {}
-        $resetBackups = @glob(APP_ROOT . '/storage/asset-reset/*.json') ?: [];
-        usort($resetBackups, static fn(string $a, string $b): int => filemtime($b) <=> filemtime($a));
-        echo '<div class="card form-card asset-reset-card" id="asset-reset"><h2>ریست شناسنامه‌ها</h2>';
-        echo '<p class="muted">این ابزار برای شرایط اضطراری است: همهٔ شناسنامه‌ها را پاک می‌کند تا ثبت از نو شروع شود. مثلاً وقتی شمارِ شناسنامه با تعداد واقعی سیستم‌های شبکه نمی‌خواند.</p>';
-        echo '<p>شناسنامه‌های فعلی: <strong>' . (int) $assetCountNow . '</strong> رکورد</p>';
-        echo '<div class="alert warning" style="margin:12px 0"><strong>چه چیزی پاک می‌شود:</strong> شناسنامه‌ها، پروفایل‌ها، تاریخچهٔ استخراج، ماژول‌های حافظه، دیسک‌ها، کارت گرافیک، لوازم جانبی و نرم‌افزارهای ثبت‌شده.<br><strong>چه چیزی می‌ماند:</strong> کاربران، درخواست‌ها، گروه‌های غذایی، تنظیمات سامانه و بکاپ‌ها.</div>';
-        echo '<div class="alert info" style="margin:12px 0">پیش از حذف، یک بکاپ کامل JSON در <code dir="ltr">storage/asset-reset/</code> ساخته می‌شود. اگر بکاپ نوشته نشود، هیچ رکوردی حذف نمی‌شود.</div>';
-        if ($resetBackups) {
-            echo '<p class="muted">آخرین بکاپ‌ها:</p><ul class="compact-list">';
-            foreach (array_slice($resetBackups, 0, 3) as $bk) {
-                echo '<li><code dir="ltr">' . e(basename($bk)) . '</code> — ' . number_format((int) filesize($bk) / 1024, 1) . ' کیلوبایت</li>';
-            }
-            echo '</ul><p class="muted">بازگردانی از خط فرمان: <code dir="ltr">php tools/asset_reset_restore.php &lt;نام-فایل&gt; --apply</code></p>';
-        }
-        echo '<form method="post" onsubmit="return confirm(\'همهٔ شناسنامه‌ها پاک می‌شوند. بکاپ گرفته می‌شود ولی این کار برگشت‌ناپذیر است. مطمئنید؟\');">' . csrf_field();
-        echo '<input type="hidden" name="action" value="reset_assets">';
-        echo '<label>برای تأیید، عبارت <b>ریست</b> را بنویسید<input name="reset_confirm" required autocomplete="off" placeholder="ریست" dir="auto"></label>';
-        echo '<button class="button danger" type="submit">پاک‌کردن همهٔ شناسنامه‌ها</button></form></div>';
-    }
-
     if ($canSettingsUsers) {
     echo '<div class="card form-card settings-panel" id="users"' . ($canSettingsUsersEdit ? '' : ' inert') . '><h2>کاربران</h2>' . (user_is_primary_admin($user) ? '<p><a class="button secondary" href="index.php?page=local-accounts">کاربران محلی (پرسنل غذا) و انتخاب بازرسی</a></p>' : '') . '<p class="muted">شرکت هر کاربر از جایگاه فعال او در درخت سازمانی به دست می‌آید؛ تا پیش از معرفی در یکی از درخت‌ها، وضعیت او «بدون شرکت» است. این تفکیک فقط برای نمایش فهرست کارکنان است و نقش‌ها را تغییر نمی‌دهد.</p>';
     if (user_is_primary_admin($user)) {
         $displayCompanies = org_companies_all();
-        echo '<section class="company-settings card"><h3>نام نمایشی شرکت‌ها</h3><p class="muted">این نام فقط در انتخاب‌گر شرکت و کارت ریشهٔ نمودار نمایش داده می‌شود؛ هیچ نقش، مجوز یا عضویت کاربر را تغییر نمی‌دهد.</p><form method="post" class="company-name-form">' . csrf_field() . '<input type="hidden" name="action" value="save_org_company_names">';
+        echo '<section class="company-settings card"><h3>نام نمایشی شرکت‌ها</h3><p class="muted">این نام در همهٔ بخش‌های برنامه (انتخاب‌گر شرکت، فهرست «بخش‌های سازمانی» در ثبت درخواست/CD-DVD/گزارش‌ها و گزارش غذای مهمان) نمایش داده می‌شود؛ هیچ نقش، مجوز یا عضویت کاربر را تغییر نمی‌دهد.</p><form method="post" class="company-name-form">' . csrf_field() . '<input type="hidden" name="action" value="save_org_company_names">';
         foreach ($displayCompanies as $displayCompany) echo '<label>' . e((string) $displayCompany['code'] === 'own' ? 'نام نمایشی شرکت اصلی' : 'نام نمایشی شرکت همکار') . '<input name="company_names[' . (int) $displayCompany['id'] . ']" value="' . e((string) $displayCompany['name']) . '" maxlength="190" required></label>';
         echo '<button class="button" type="submit">ذخیره نام نمایشی</button></form></section>';
     }
@@ -2355,7 +2355,7 @@ if ($page === 'settings') {
     if ($canManageSettingsUsers) {
         echo '<div class="settings-panel" id="org-admin-repair"><h2>ترمیم نقش‌ها و تشخیص ارجاع سازمانی</h2><p class="muted">ابزارهای بازبینی و اصلاح نقش‌های مدیران سازمانی و تشخیص مقصد ارجاع خودکار درخواست‌ها.</p>';
     if ($canManageSettingsUsers) {
-        $repairRows = db()->query('SELECT DISTINCT u.id, u.username, u.full_name, u.role, ou.name AS unit_name FROM users u JOIN org_units ou ON (ou.manager_user_id = u.id OR EXISTS (SELECT 1 FROM org_unit_managers oum WHERE oum.unit_id = ou.id AND oum.user_id = u.id)) WHERE u.is_active = 1 AND (u.role = "primary_admin" OR (u.role = "admin" AND u.is_primary_admin = 1)) AND ou.is_active = 1 ORDER BY u.full_name, ou.name')->fetchAll();
+        $repairRows = db()->query('SELECT DISTINCT u.id, u.username, u.full_name, u.role, ou.name AS unit_name, ou.unit_type AS unit_type, ou.company_id AS unit_company_id FROM users u JOIN org_units ou ON (ou.manager_user_id = u.id OR EXISTS (SELECT 1 FROM org_unit_managers oum WHERE oum.unit_id = ou.id AND oum.user_id = u.id)) WHERE u.is_active = 1 AND (u.role = "primary_admin" OR (u.role = "admin" AND u.is_primary_admin = 1)) AND ou.is_active = 1 ORDER BY u.full_name, ou.name')->fetchAll();
         $repairCandidates = [];
         foreach ($repairRows as $repairRow) {
             $repairId = (int) $repairRow['id'];
@@ -2363,7 +2363,7 @@ if ($page === 'settings') {
                 $repairCandidates[$repairId] = $repairRow;
                 $repairCandidates[$repairId]['unit_names'] = [];
             }
-            $repairCandidates[$repairId]['unit_names'][] = (string) $repairRow['unit_name'];
+            $repairCandidates[$repairId]['unit_names'][] = function_exists('org_unit_display_name') ? org_unit_display_name((string) $repairRow['unit_name'], (string) ($repairRow['unit_type'] ?? ''), (int) ($repairRow['unit_company_id'] ?? 0)) : (string) $repairRow['unit_name'];
         }
         echo '<section class="card form-card" id="repair-org-admin-roles"><h2>اصلاح مدیران سازمانی که ادمین اصلی شده‌اند</h2><p class="muted">این فهرست، ادمین‌های اصلیِ منصوب‌شده به معاونت/اداره را نشان می‌دهد. فقط افرادی را تیک بزنید که ادمین اصلی سامانه نیستند و اشتباهاً با انتساب سازمانی ادمین شده‌اند؛ نقش آن‌ها به «مدیر» برمی‌گردد و چارت و ارجاع‌های سازمانی حفظ می‌شود. دست‌کم یک ادمین اصلی واقعی باید باقی بماند.</p>';
         if ($repairCandidates === []) {
@@ -2379,7 +2379,7 @@ if ($page === 'settings') {
         echo '</section>';
 
         // ۱.۶۲.۶ — ترمیم مدیران سازمانی که نقش «مدیر پشتیبانی» دارند (مقصد اشتباه ارجاع خودکار پشتیبانی).
-        $supportRepairRows = db()->query('SELECT DISTINCT u.id, u.username, u.full_name, ou.name AS unit_name FROM users u JOIN org_units ou ON (ou.manager_user_id = u.id OR EXISTS (SELECT 1 FROM org_unit_managers oum WHERE oum.unit_id = ou.id AND oum.user_id = u.id)) WHERE u.is_active = 1 AND u.role = "support_manager" AND ou.is_active = 1 ORDER BY u.full_name, ou.name')->fetchAll();
+        $supportRepairRows = db()->query('SELECT DISTINCT u.id, u.username, u.full_name, ou.name AS unit_name, ou.unit_type AS unit_type, ou.company_id AS unit_company_id FROM users u JOIN org_units ou ON (ou.manager_user_id = u.id OR EXISTS (SELECT 1 FROM org_unit_managers oum WHERE oum.unit_id = ou.id AND oum.user_id = u.id)) WHERE u.is_active = 1 AND u.role = "support_manager" AND ou.is_active = 1 ORDER BY u.full_name, ou.name')->fetchAll();
         $supportRepairCandidates = [];
         foreach ($supportRepairRows as $supportRepairRow) {
             $supportRepairId = (int) $supportRepairRow['id'];
@@ -2387,7 +2387,7 @@ if ($page === 'settings') {
                 $supportRepairCandidates[$supportRepairId] = $supportRepairRow;
                 $supportRepairCandidates[$supportRepairId]['unit_names'] = [];
             }
-            $supportRepairCandidates[$supportRepairId]['unit_names'][] = (string) $supportRepairRow['unit_name'];
+            $supportRepairCandidates[$supportRepairId]['unit_names'][] = function_exists('org_unit_display_name') ? org_unit_display_name((string) $supportRepairRow['unit_name'], (string) ($supportRepairRow['unit_type'] ?? ''), (int) ($supportRepairRow['unit_company_id'] ?? 0)) : (string) $supportRepairRow['unit_name'];
         }
         echo '<section class="card form-card" id="repair-org-support-roles"><h2>اصلاح مدیران سازمانی که «مدیر پشتیبانی» شده‌اند</h2><p class="muted">درخواست‌های پشتیبانی به‌صورت خودکار به «مدیر پشتیبانی» ارجاع می‌شوند. اگر معاون یا مدیر اداره‌ای به‌اشتباه این نقش را داشته باشد، مسئول درخواست‌های پشتیبانی می‌شود. فقط افرادی را تیک بزنید که واقعاً مدیر واحد پشتیبانی نیستند؛ نقش آن‌ها به «مدیر» برمی‌گردد و چارت سازمانی حفظ می‌شود.</p>';
         if ($supportRepairCandidates === []) {

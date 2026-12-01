@@ -59,11 +59,15 @@
     reconciliationFrom: '',
     reconciliationTo: '',
     reconciliationMonth: '',
+    reconciliationTab: 'daily',
     reconciliationMealType: 'all',
     reconciliationForm: { food_date: '', meal_type: 'lunch', portion_quantity: '', note: '', edit_reason: '' },
     leftoverModal: null,
-    invoiceDraft: { invoice_month: '', invoice_date: '', supplier_name: '', invoice_number: '', portion_count: '', amount_toman: '' },
+    guestActualModal: null,
+    invoiceDraft: { invoice_month: '', invoice_date: '', supplier_name: '', invoice_number: '', portion_count: '', amount_irr: '' },
     invoiceUploading: false,
+    invoicePriceModal: null,
+    invoicePending: null,
     monthData: null,
     catalog: [],
     orders: [],
@@ -626,8 +630,8 @@
     }).join('');
   }
   /**
-   * ۱.۶۳.۴ — غذای تحویلی به‌صورت گروه‌بندی‌شده بر اساس معاونت.
-   * سرگروه فقط سرشاخهٔ سازمانی است و همهٔ افراد آن معاونت زیرش می‌آیند.
+   * ۱.۶۳.۴ — غذای تحویلی به‌صورت گروه‌بندی‌شده بر اساس معاونت / بخش.
+   * سرگروه فقط سرشاخهٔ سازمانی است و همهٔ افراد آن بخش زیرش می‌آیند.
    */
   var deliveredReportByOrgHtml = function (rows) {
     var org = global.FoodOrgGroups;
@@ -679,16 +683,17 @@
       var checked = state.deliveredReportFields.indexOf(column.key) >= 0 ? ' checked' : '';
       return '<label class="fm-report-field"><input type="checkbox" data-fm-delivery-field="' + column.key + '"' + checked + '><span>' + esc(column.label) + '</span></label>';
     }).join('');
-    var viewBar = '<div class="fm-view-switch"><button class="btn ' + (state.deliveredReportView === 'list' ? 'primary' : 'secondary') + '" type="button" data-fm-action="delivered-report-view" data-delivery-view="list">فهرست یکجا</button><button class="btn ' + (state.deliveredReportView === 'menu' ? 'primary' : 'secondary') + '" type="button" data-fm-action="delivered-report-view" data-delivery-view="menu">نمایش بر اساس منو</button><button class="btn ' + (state.deliveredReportView === 'org' ? 'primary' : 'secondary') + '" type="button" data-fm-action="delivered-report-view" data-delivery-view="org">نمایش بر اساس معاونت</button></div>';
+    var viewBar = '<div class="fm-view-switch"><button class="btn ' + (state.deliveredReportView === 'list' ? 'primary' : 'secondary') + '" type="button" data-fm-action="delivered-report-view" data-delivery-view="list">فهرست یکجا</button><button class="btn ' + (state.deliveredReportView === 'menu' ? 'primary' : 'secondary') + '" type="button" data-fm-action="delivered-report-view" data-delivery-view="menu">نمایش بر اساس منو</button><button class="btn ' + (state.deliveredReportView === 'org' ? 'primary' : 'secondary') + '" type="button" data-fm-action="delivered-report-view" data-delivery-view="org">نمایش بر اساس معاونت / بخش</button></div>';
     var singleDate = state.deliveredReportDate || state.statisticsFrom || state.selectedDate || (state.status && state.status.today) || localTodayIso();
     var singleDateLabel = jalaliFromIso(singleDate) || '';
-    var dateForm = '<form id="fm-delivery-date" class="fm-order-date"><label class="fm-field">تاریخ گزارش<input type="text" name="date" data-jalali inputmode="numeric" autocomplete="off" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(singleDateLabel)) + '" required></label><button class="btn primary" type="submit">نمایش گزارش</button><button class="btn secondary" type="button" data-fm-action="delivery-today">امروز</button></form>';
+    var deliveryActionsEnabled = state.deliveredReportLoaded && !state.deliveredReportLoading;
+    var dateForm = '<form id="fm-delivery-date" class="fm-order-date"><label class="fm-field">تاریخ گزارش<input type="text" name="date" data-jalali inputmode="numeric" autocomplete="off" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(singleDateLabel)) + '" required></label><button class="btn primary" type="submit">نمایش گزارش</button><button class="btn secondary" type="button" data-fm-action="delivery-today">امروز</button><button class="btn secondary" type="button" data-fm-action="delivered-report-export"' + (deliveryActionsEnabled ? '' : ' disabled') + '>استخراج Excel</button><button class="btn secondary" type="button" data-fm-action="delivered-report-print"' + (deliveryActionsEnabled ? '' : ' disabled') + '>چاپ</button></form>';
     var results = state.deliveredReportLoading
       ? '<div class="fm-spinner">در حال دریافت فهرست فیش‌های تحویل‌شده…</div>'
       : '<div class="fm-delivery-counts"><div><span>پرسنل تحویل‌شده</span><strong>' + faDigits(state.deliveredReportEmployeeCount) + '</strong></div><div><span>فیش مهمان</span><strong>' + faDigits(state.deliveredReportGuestCount) + '</strong></div><div><span>ناهار (پرسنل / مهمان)</span><strong>' + faDigits(state.deliveredReportMealCounts.lunch.employee_count) + ' / ' + faDigits(state.deliveredReportMealCounts.lunch.guest_count) + '</strong></div><div><span>شام (پرسنل / مهمان)</span><strong>' + faDigits(state.deliveredReportMealCounts.dinner.employee_count) + ' / ' + faDigits(state.deliveredReportMealCounts.dinner.guest_count) + '</strong></div></div><div class="fm-small fm-auto-receipt-note">ثبت خودکارِ بدون چاپ فیزیکی (ردیف‌های آن‌ها با برچسب «چاپ خودکار» در فهرست هم آمده‌اند): ناهار پرسنل ' + faDigits(state.deliveredReportAutoCounts.lunch.staff) + '، شام پرسنل ' + faDigits(state.deliveredReportAutoCounts.dinner.staff) + '، ناهار مهمان ' + faDigits(state.deliveredReportAutoCounts.lunch.guest) + '، شام مهمان ' + faDigits(state.deliveredReportAutoCounts.dinner.guest) + '.</div>'
         + viewBar + '<div class="fm-table-wrap fm-delivery-report-results">' + (state.deliveredReportView === 'menu' ? deliveredReportByMenuHtml(state.deliveredReport) : (state.deliveredReportView === 'org' ? deliveredReportByOrgHtml(state.deliveredReport) : deliveredReportTableHtml(state.deliveredReport))) + '</div>';
     var actionsEnabled = state.deliveredReportLoaded && !state.deliveredReportLoading;
-    return '<section class="fm-card fm-daily-orders fm-printed-delivery-report"><div class="fm-toolbar"><div><h3>فیش‌های چاپ‌شده و غذای تحویل‌شده</h3><span class="fm-small">تاریخ: ' + esc(faDigits(singleDateLabel || '—')) + ' — فهرست شامل فیش‌های تحویل ثبت‌شده است؛ ردیف‌های «چاپ خودکار» به‌صورت سیستمی و بدون چاپ فیزیکی برای وعده‌های سلف‌بسته (شام و ناهارِ روزهای تعطیل) ثبت می‌شوند. وضعیت تحویل، وضعیت ثبت‌شده در سامانه است و تأیید مستقل دریافت غذا نیست.</span></div><div class="fm-actions"><button class="btn secondary" type="button" data-fm-action="delivered-report-export"' + (actionsEnabled ? '' : ' disabled') + '>استخراج Excel</button><button class="btn secondary" type="button" data-fm-action="delivered-report-print"' + (actionsEnabled ? '' : ' disabled') + '>چاپ</button></div></div>'
+    return '<section class="fm-card fm-daily-orders fm-printed-delivery-report"><div class="fm-toolbar"><div><h3>فیش‌های چاپ‌شده و غذای تحویل‌شده</h3><span class="fm-small">تاریخ: ' + esc(faDigits(singleDateLabel || '—')) + ' — فهرست شامل فیش‌های تحویل ثبت‌شده است؛ ردیف‌های «چاپ خودکار» به‌صورت سیستمی و بدون چاپ فیزیکی برای وعده‌های سلف‌بسته (شام و ناهارِ روزهای تعطیل) ثبت می‌شوند. وضعیت تحویل، وضعیت ثبت‌شده در سامانه است و تأیید مستقل دریافت غذا نیست.</span></div></div>'
       + dateForm
       + '<div class="fm-report-fields"><strong>فیلدهای گزارش</strong>' + fields + '</div>'
       + (state.deliveredReportLoaded || state.deliveredReportLoading ? results : '<div class="fm-empty">تاریخ موردنظر را انتخاب کنید و «نمایش گزارش» بزنید.</div>')
@@ -809,7 +814,7 @@
     var viewButton = function (view, label) {
       return '<button class="btn ' + (state.ordersView === view ? 'primary' : 'secondary') + '" type="button" data-fm-action="orders-view" data-orders-view="' + view + '">' + label + '</button>';
     };
-    var viewBar = '<div class="fm-view-switch">' + viewButton('list', 'فهرست یکجا') + viewButton('menu', 'نمایش بر اساس منو') + viewButton('org', 'نمایش بر اساس معاونت') + '</div>';
+    var viewBar = '<div class="fm-view-switch">' + viewButton('list', 'فهرست یکجا') + viewButton('menu', 'نمایش بر اساس منو') + viewButton('org', 'نمایش بر اساس معاونت / بخش') + '</div>';
     var body = state.ordersView === 'menu' ? orderByMenuHtml(rows) : (state.ordersView === 'org' ? ordersByOrgHtml(rows) : orderTableHtml(rows));
     var fieldChecks = ORDER_COLUMNS.map(function (col) {
       var checked = state.orderReportFields.indexOf(col.key) >= 0 ? ' checked' : '';
@@ -825,7 +830,7 @@
   }
 
   /**
-   * ۱.۶۳.۴ — سفارش‌های امروز گروه‌بندی‌شده بر اساس معاونت.
+   * ۱.۶۳.۴ — سفارش‌های امروز گروه‌بندی‌شده بر اساس معاونت / بخش.
    */
   function ordersByOrgHtml(rows) {
     var org = global.FoodOrgGroups;
@@ -1004,7 +1009,7 @@
       picker = '<div class="fm-selected-employee-picker"><label class="fm-field">جست‌وجوی زندهٔ نام یا شمارهٔ پرسنلی<input type="search" data-stat-employee-search autocomplete="off" placeholder="نام یا شمارهٔ پرسنلی را وارد کنید" value="' + esc(state.reportEmployeeQuery || '') + '"></label>' + matchList
         + '<div class="fm-selected-employee-tags">' + (tags || '<span class="fm-small">هنوز پرسنلی انتخاب نشده است.</span>') + '</div><small class="fm-small">برای انتخاب یا برداشتن هر نفر، تیک کنار نام را بزنید؛ فهرست اولیه تا ۵۰۰ نفر است؛ از جست‌وجو برای یافتن سریع استفاده کنید. حداکثر ۱۰۰ نفر قابل انتخاب است.</small></div>';
     }
-    return '<section class="fm-card fm-statistics"><div class="fm-toolbar"><div><h3>' + modeTitle + '</h3><span class="fm-small">بازه: ' + esc(rangeText) + '</span></div></div><form id="fm-statistics-date" class="fm-statistics-form"><div class="fm-stats-modes" role="radiogroup" aria-label="نوع گزارش"><label class="fm-stats-mode"><input type="radio" name="statistics_mode" value="food"' + (mode === 'food' ? ' checked' : '') + ' required><span>آمار نوع غذا</span></label><label class="fm-stats-mode"><input type="radio" name="statistics_mode" value="employee"' + (mode === 'employee' ? ' checked' : '') + ' required><span>آمار سفارش نفرات</span></label><label class="fm-stats-mode"><input type="radio" name="statistics_mode" value="selected"' + (mode === 'selected' ? ' checked' : '') + ' required><span>جزئیات سفارش پرسنل انتخابی</span></label></div><div class="fm-order-date"><label class="fm-field">از تاریخ شمسی<input type="text" name="from" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(from)) + '" required></label><label class="fm-field">تا تاریخ شمسی<input type="text" name="to" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۳۰" value="' + esc(faDigits(to)) + '" required></label><button class="btn primary" type="submit">مشاهده</button><button class="btn secondary" type="button" data-fm-action="statistics-export"' + (actionsEnabled ? '' : ' disabled') + '>خروجی اکسل</button><button class="btn secondary" type="button" data-fm-action="statistics-print"' + (actionsEnabled ? '' : ' disabled') + '>پرینت</button></div>' + picker + '</form><div class="fm-statistics-content">' + (state.statisticsLoaded ? summaryHtml(state.statisticsSummary, state.statisticsMode === 'selected' ? (state.statistics || []).length + Number(state.statisticsSummary?.cancelled || 0) : null) : '') + result + '</div></section>';
+    return '<section class="fm-card fm-statistics"><div class="fm-toolbar"><div><h3>' + modeTitle + '</h3><span class="fm-small">بازه: ' + esc(rangeText) + '</span></div></div><form id="fm-statistics-date" class="fm-statistics-form"><div class="fm-order-date"><label class="fm-field">از تاریخ شمسی<input type="text" name="from" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(from)) + '" required></label><label class="fm-field">تا تاریخ شمسی<input type="text" name="to" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۳۰" value="' + esc(faDigits(to)) + '" required></label><button class="btn primary" type="submit">مشاهده</button><button class="btn secondary" type="button" data-fm-action="statistics-export"' + (actionsEnabled ? '' : ' disabled') + '>خروجی اکسل</button><button class="btn secondary" type="button" data-fm-action="statistics-print"' + (actionsEnabled ? '' : ' disabled') + '>پرینت</button><div class="fm-stats-modes fm-stats-modes-inline" role="radiogroup" aria-label="نوع گزارش"><label class="fm-stats-mode"><input type="radio" name="statistics_mode" value="food"' + (mode === 'food' ? ' checked' : '') + ' required><span>نوع غذا</span></label><label class="fm-stats-mode"><input type="radio" name="statistics_mode" value="employee"' + (mode === 'employee' ? ' checked' : '') + ' required><span>سفارش نفرات</span></label><label class="fm-stats-mode"><input type="radio" name="statistics_mode" value="selected"' + (mode === 'selected' ? ' checked' : '') + ' required><span>سفارش پرسنل انتخابی</span></label></div></div>' + picker + '</form><div class="fm-statistics-content">' + (state.statisticsLoaded ? summaryHtml(state.statisticsSummary, state.statisticsMode === 'selected' ? (state.statistics || []).length + Number(state.statisticsSummary?.cancelled || 0) : null) : '') + result + '</div></section>';
   }
 
   function normalizeJalaliMonth(value) {
@@ -1037,9 +1042,10 @@
 
   function reconciliationLeftoverCell(item) {
     var summary = item.leftover_disposition_summary;
-    if (!summary) return '<td>—</td>';
+    var people=(item.leftover_allocations||[]).map(function(a){return String(a.employee_name||'')+' × '+faDigits(a.quantity||0);}).join('، ');
+    if (!summary && !people) return '<td>—</td>';
     var title = item.leftover_other_note ? ' title="' + esc(item.leftover_other_note) + '"' : '';
-    return '<td' + title + '>' + esc(summary) + '</td>';
+    return '<td' + title + '>' + (summary?esc(summary):'—') + (people?'<br><small class="fm-small">دریافت‌کنندگان: '+esc(people)+'</small>':'') + '</td>';
   }
 
   function reconciliationNumber(value) {
@@ -1068,7 +1074,7 @@
     var invoiceDateIso = normalizeIsoDate(invoiceDraft.invoice_date || '');
     var invoiceDateInput = invoiceDateIso ? jalaliFromIso(invoiceDateIso) : String(invoiceDraft.invoice_date || '');
     var invoiceMonthValue = invoiceDraft.invoice_month || month;
-    var invoiceRows = Array.isArray(report.invoices) ? report.invoices : [];
+    var invoiceRows = Array.isArray(report.invoice_history) ? report.invoice_history : (Array.isArray(report.invoices) ? report.invoices : []);
     var dailyRows = Array.isArray(report.items) ? report.items : [];
     var difference = monthSummary.invoice_difference;
     var differenceLabel = difference == null
@@ -1076,10 +1082,12 @@
       : ('اختلاف فاکتور − تحویل: ' + reconciliationNumber(difference) + ' پرس');
     var differenceClass = difference == null ? 'fm-small' : (Number(difference) === 0 ? 'fm-alert good' : 'fm-alert error');
     var invoiceSummary = '<div class="fm-reconciliation-cards">'
-      + '<div class="fm-card fm-reconciliation-stat"><span>پرس طبق فاکتور ماه ' + esc(faDigits(month.replace('/', '/'))) + '</span><strong>' + reconciliationNumber(monthSummary.invoice_portions || 0) + '</strong><small>' + faDigits(monthSummary.invoice_count || 0) + ' فاکتور · ' + reconciliationAmount(monthSummary.invoice_amount_toman || 0) + ' تومان</small></div>'
+      + '<div class="fm-card fm-reconciliation-stat"><span>پرس طبق فاکتور ماه ' + esc(faDigits(month.replace('/', '/'))) + '</span><strong>' + reconciliationNumber(monthSummary.invoice_portions || 0) + '</strong><small>' + faDigits(monthSummary.invoice_count || 0) + ' فاکتور · ' + reconciliationAmount(monthSummary.invoice_amount_irr || 0) + ' ریال</small></div>'
       + '<div class="fm-card fm-reconciliation-stat"><span>جمع تحویل واقعی روزانه در ماه</span><strong>' + reconciliationNumber(monthSummary.daily_received_portions || 0) + '</strong><small>' + faDigits(monthSummary.daily_received_recorded_rows || 0) + ' ردیف تحویل ثبت‌شده · ' + faDigits(monthSummary.daily_received_missing_rows || 0) + ' ردیف نیازمند ثبت تحویل</small></div>'
       + '<div class="fm-card fm-reconciliation-stat"><span>مقایسهٔ مستقل (جمع نمی‌شوند)</span><strong>' + (difference == null ? '—' : reconciliationNumber(Math.abs(Number(difference)))) + '</strong><small class="' + differenceClass + '">' + esc(differenceLabel) + '</small></div>'
       + '</div>';
+    var priceFoods=Array.isArray(report.price_foods)?report.price_foods:[];
+    var monthlyPriceTable='<section class="fm-section-gap"><h3>قیمت‌های غذا در ماه '+esc(faDigits(month))+'</h3>'+(priceFoods.length?'<div class="fm-table-wrap"><table class="fm-rows"><thead><tr><th>غذا</th><th>قیمت هر پرس (ریال)</th><th>وضعیت</th></tr></thead><tbody>'+priceFoods.map(function(food){var st=food.price_status==='final'?'قطعی این ماه':(food.price_status==='draft'?'ثبت‌شده، فاکتور نهایی‌نشده':(food.price_status==='estimated'?'برآوردی از ماه قبل':'قیمت ثبت نشده'));return '<tr><td>'+esc(food.food_name||'—')+'</td><td>'+reconciliationAmount(food.price_irr)+'</td><td>'+esc(st)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="fm-empty">در این ماه غذای سفارشی برای نمایش قیمت ثبت نشده است.</div>')+'</section>';
     var dailyTable = dailyRows.length ? '<div class="fm-table-wrap"><table class="fm-rows fm-reconciliation-table"><thead><tr>'
       + '<th>تاریخ</th><th>وعده</th><th>کل سفارشات پرسنل</th><th>تقاضای فعال پرسنل</th><th>لغوشدهٔ پرسنل</th><th>درخواست مهمان (نفرات)</th><th>پرس سفارش/تحویل پیمانکار</th><th>توزیع پرسنل</th><th>مهمان توزیع‌شده</th><th>کل توزیع</th><th>پرس باقیمانده</th><th>کسری/اضافهٔ سفارش</th><th>غایبین</th><th>سرنوشت باقیمانده</th><th>وضعیت</th><th>ثبت/ویرایش</th></tr></thead><tbody>'
       + dailyRows.map(function (item) {
@@ -1090,83 +1098,217 @@
           + '<td>' + reconciliationNumber(item.total_employee_orders) + '</td><td>' + reconciliationNumber(item.active_employee_orders) + '</td><td>' + reconciliationNumber(item.cancelled_employee_orders) + '</td>'
           + '<td>' + reconciliationNumber(item.active_guest_meals) + '</td>'
           + '<td><b>' + reconciliationNumber(item.received_quantity != null ? item.received_quantity : item.supplier_order_quantity) + '</b></td>'
-          + '<td>' + reconciliationNumber(item.employee_served_quantity) + '</td><td>' + reconciliationNumber(item.guest_served_quantity) + '</td><td>' + reconciliationNumber(item.served_total) + '</td>'
+          + '<td>' + reconciliationNumber(item.employee_served_quantity) + '</td><td>' + reconciliationNumber(item.guest_served_quantity) + (item.guest_actuals_summary ? '<br><small class="fm-small" title="' + esc(item.guest_actuals_summary) + '">واقعی: ' + faDigits(item.guest_actuals_total || 0) + '</small>' : '') + '</td><td>' + reconciliationNumber(item.served_total) + '</td>'
           + reconciliationRemainingCell(item) + reconciliationGapCell(item) + '<td>' + reconciliationNumber(item.absentees) + '</td>'
           + reconciliationLeftoverCell(item)
           + '<td><span class="fm-status ' + statusClass + '">' + status + '</span></td>'
-          + '<td>' + (canMenuEdit ? '<button type="button" class="btn secondary" data-fm-action="reconciliation-select" data-date="' + esc(item.date) + '" data-meal="' + esc(item.meal_type) + '">ثبت/ویرایش</button>' : 'فقط‌خواندنی') + '</td></tr>';
+          + '<td>' + (state.reconciliation && state.reconciliation.invoice_finalized ? '<span class="fm-status good">فاکتور نهایی · قفل</span>' : (canMenuEdit ? '<button type="button" class="btn secondary" data-fm-action="reconciliation-select" data-date="' + esc(item.date) + '" data-meal="' + esc(item.meal_type) + '">ثبت/ویرایش</button>' : 'فقط‌خواندنی')) + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="fm-empty">برای این بازه سفارش یا درخواست مهمان و ثبت تطبیقی پیدا نشد.</div>';
+    var formClosedRow = null;
+    for (var ci = 0; ci < dailyRows.length; ci++) {
+      if (String(dailyRows[ci].date) === String(formDateIso) && String(dailyRows[ci].meal_type) === String(formMeal) && dailyRows[ci].status === 'closed' && state.reconciliation && state.reconciliation.invoice_finalized) { formClosedRow = dailyRows[ci]; break; }
+    }
     var dailyForm = canMenuEdit
-      ? '<section class="fm-card fm-reconciliation-editor"><div class="fm-toolbar"><div><h3>ثبت سفارش و تطبیق روزانه</h3><span class="fm-small">یک عدد واحد «پرس سفارش/تحویل واقعی» وارد کنید: قبل از تحویل با دکمهٔ «ثبت سفارش پیمانکار» و پس از تحویل با «ثبت تحویل و بستن روز» همان عدد را تأیید/اصلاح کنید. توزیع پرسنل و مهمان توزیع‌شده خودکار از فیش‌ها محاسبه می‌شود و لغوشده‌ها در تقاضای کل نیستند.</span></div></div>'
-        + '<form id="fm-reconciliation-form" class="fm-reconciliation-form"><label class="fm-field">تاریخ غذا (شمسی)<input type="text" name="food_date" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(formDateInput)) + '" required></label>'
+      ? (formClosedRow
+          ? '<section class="fm-card fm-reconciliation-editor"><div class="fm-toolbar"><div><h3>ثبت سفارش و تطبیق روزانه</h3></div></div><div class="fm-alert error" style="margin:0 0 12px">🔒 این روز بسته شده است؛ هرگونه تغییر در روز/وعدهٔ بسته‌شده مسدود است و هیچ‌گونه اصلاحی (حتی با دلیل) پذیرفته نمی‌شود.</div></section>'
+          : '<section class="fm-card fm-reconciliation-editor"><div class="fm-toolbar"><div><h3>ثبت سفارش و تطبیق روزانه</h3><span class="fm-small">یک عدد واحد «پرس سفارش/تحویل واقعی» وارد کنید: قبل از تحویل با دکمهٔ «ثبت سفارش پیمانکار» و پس از تحویل با «ثبت تحویل و بستن روز» همان عدد را تأیید/اصلاح کنید. توزیع پرسنل و مهمان توزیع‌شده خودکار از فیش‌ها محاسبه می‌شود و لغوشده‌ها در تقاضای کل نیستند.</span></div></div>'
+            + '<form id="fm-reconciliation-form" class="fm-reconciliation-form"><label class="fm-field">تاریخ غذا (شمسی)<input type="text" name="food_date" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(formDateInput)) + '" required></label>'
         + '<label class="fm-field">وعده<select name="meal_type"><option value="lunch"' + (formMeal === 'lunch' ? ' selected' : '') + '>ناهار</option><option value="dinner"' + (formMeal === 'dinner' ? ' selected' : '') + '>شام</option></select></label>'
         + '<label class="fm-field">پرس سفارش/تحویل واقعی از پیمانکار<input type="number" min="0" step="1" name="portion_quantity" value="' + esc(selectedForm.portion_quantity ?? '') + '" inputmode="numeric"></label>'
         + '<p class="fm-small fm-reconciliation-auto-hint">«توزیع پرسنل» و «مهمان توزیع‌شده» به‌طور خودکار از فیش‌های تحویل ثبت‌شده (printed+delivered) محاسبه می‌شود؛ واقعهٔ مهمان = مهمان/چاپ خودکار مهمان. «پرس باقیمانده»، «کسری/اضافهٔ سفارش» و «غایبین» نیز خودکار هستند.</p>'
         + '<label class="fm-field fm-field-wide">یادداشت<textarea name="note" rows="2" maxlength="1000">' + esc(selectedForm.note || '') + '</textarea></label>'
-        + '<label class="fm-field fm-field-wide">دلیل اصلاح (برای روز بسته‌شده الزامی است)<input type="text" name="edit_reason" maxlength="500" value="' + esc(selectedForm.edit_reason || '') + '"></label>'
-        + '<div class="fm-form-actions"><button class="btn primary" type="submit" data-reconciliation-action="order"' + (state.reconciliationSaving ? ' disabled' : '') + '>ثبت سفارش پیمانکار</button><button class="btn secondary" type="submit" data-reconciliation-action="close"' + (state.reconciliationSaving ? ' disabled' : '') + '>ثبت تحویل و بستن روز</button></div></form></section>'
+        + '<label class="fm-field fm-field-wide">دلیل اصلاح<input type="text" name="edit_reason" maxlength="500" value="' + esc(selectedForm.edit_reason || '') + '"></label>'
+        + '<div class="fm-form-actions"><button class="btn primary" type="submit" data-reconciliation-action="order"' + (state.reconciliationSaving ? ' disabled' : '') + '>ثبت سفارش پیمانکار</button><button class="btn secondary" type="submit" data-reconciliation-action="close"' + (state.reconciliationSaving ? ' disabled' : '') + '>ثبت تحویل و بستن روز</button></div></form></section>')
       : '<div class="fm-alert">برای ثبت یا اصلاح خرید و توزیع، مجوز ویرایش برنامهٔ غذایی لازم است.</div>';
     var invoiceForm = canMenuEdit
       ? '<section class="fm-card fm-monthly-invoice"><div class="fm-toolbar"><div><h3>ثبت فاکتور ماهانهٔ غذا</h3><span class="fm-small">پرس فاکتور فقط با جمع تحویل واقعی روزانه مقایسه می‌شود و به آن اضافه نمی‌شود. PDF، JPG/PNG یا Excel، حداکثر ۸ مگابایت.</span></div></div>'
         + '<form id="fm-invoice-form" class="fm-reconciliation-form" enctype="multipart/form-data"><label class="fm-field">ماه شمسی فاکتور<input type="text" name="invoice_month" data-jalali-month inputmode="numeric" placeholder="۱۴۰۵/۰۷" value="' + esc(faDigits(invoiceMonthValue)) + '" required></label>'
         + '<label class="fm-field">تاریخ فاکتور (شمسی)<input type="text" name="invoice_date" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۳۰" value="' + esc(faDigits(invoiceDateInput)) + '" required></label>'
         + '<label class="fm-field">پیمانکار<input type="text" name="supplier_name" maxlength="190" value="' + esc(invoiceDraft.supplier_name || '') + '" required></label><label class="fm-field">شمارهٔ فاکتور<input type="text" name="invoice_number" maxlength="100" value="' + esc(invoiceDraft.invoice_number || '') + '" required></label>'
-        + '<label class="fm-field">تعداد پرس فاکتور<input type="number" name="portion_count" min="1" max="1000000" step="1" inputmode="numeric" value="' + esc(invoiceDraft.portion_count || '') + '" required></label><label class="fm-field">مبلغ (تومان، اختیاری)<input type="text" name="amount_toman" inputmode="numeric" value="' + esc(faDigits(invoiceDraft.amount_toman || '')) + '"></label>'
+        + '<label class="fm-field">تعداد پرس فاکتور<input type="number" name="portion_count" min="1" max="1000000" step="1" inputmode="numeric" value="' + esc(invoiceDraft.portion_count || '') + '" required></label><label class="fm-field">مبلغ کل فاکتور با احتساب مالیات (ریال)<input type="text" name="amount_irr" inputmode="numeric" required value="' + esc(faDigits(invoiceDraft.amount_irr || '')) + '"></label>'
         + '<label class="fm-field fm-field-wide">فایل فاکتور<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.xls,.xlsx,application/pdf,image/jpeg,image/png" required></label>'
         + '<div class="fm-form-actions"><button class="btn primary" type="submit"' + (state.invoiceUploading ? ' disabled' : '') + '>ثبت فاکتور و بارگذاری امن</button></div></form></section>'
       : '';
-    var invoiceTable = invoiceRows.length ? '<div class="fm-table-wrap"><table class="fm-rows"><thead><tr><th>ماه</th><th>تاریخ</th><th>پیمانکار</th><th>شمارهٔ فاکتور</th><th>پرس</th><th>مبلغ (تومان)</th><th>فایل</th></tr></thead><tbody>'
+    var invoiceTable = invoiceRows.length ? '<div class="fm-table-wrap"><table class="fm-rows"><thead><tr><th>ماه</th><th>تاریخ</th><th>پیمانکار</th><th>شمارهٔ فاکتور</th><th>پرس</th><th>مبلغ (ریال)</th><th>وضعیت</th><th>فایل</th></tr></thead><tbody>'
       + invoiceRows.map(function (invoice) {
-        return '<tr><td>' + esc(faDigits(month)) + '</td><td>' + esc(faDigits(jalaliFromIso(invoice.invoice_date) || invoice.invoice_date || '—')) + '</td><td>' + esc(invoice.supplier_name || '—') + '</td><td>' + esc(invoice.invoice_number || '—') + '</td><td>' + reconciliationNumber(invoice.portion_count) + '</td><td>' + reconciliationAmount(invoice.amount_toman) + '</td><td><a class="btn secondary" href="' + esc(buildUrl('food-menu/invoice-file', { id: invoice.id })) + '" target="_blank" rel="noopener">دریافت امن · ' + esc(invoice.original_name || 'فاکتور') + '</a></td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div class="fm-empty">برای این ماه فاکتوری ثبت نشده است.</div>';
+        return '<tr><td>' + esc(faDigits((jalaliFromIso(invoice.invoice_month) || invoice.invoice_month || month).slice(0, 7))) + '</td><td>' + esc(faDigits(jalaliFromIso(invoice.invoice_date) || invoice.invoice_date || '—')) + '</td><td>' + esc(invoice.supplier_name || '—') + '</td><td>' + esc(invoice.invoice_number || '—') + '</td><td>' + reconciliationNumber(invoice.portion_count) + '</td><td>' + reconciliationAmount(invoice.amount_irr) + '</td><td>' + (invoice.is_finalized ? 'نهایی‌شده' : 'قدیمی · نهایی‌نشده') + '</td><td><a class="btn secondary" href="' + esc(buildUrl('food-menu/invoice-file', { id: invoice.id })) + '" target="_blank" rel="noopener">دریافت امن · ' + esc(invoice.original_name || 'فاکتور') + '</a></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="fm-empty">هیچ فاکتوری ثبت نشده است.</div>';
     var loading = state.reconciliationLoading ? '<div class="fm-spinner">در حال دریافت گزارش تطبیق…</div>' : '';
     var errors = !state.reconciliationLoaded && !state.reconciliationLoading ? '<div class="fm-empty">برای دریافت گزارش، بازهٔ تاریخ و ماه را انتخاب کنید.</div>' : '';
+    var invoiceTab = state.reconciliationTab === 'invoice';
+    var tabs = '<div class="fm-reconciliation-tabs" role="tablist" aria-label="بخش‌های تطبیق خرید و توزیع">'
+      + '<button type="button" role="tab" aria-selected="' + (!invoiceTab) + '" class="fm-reconciliation-tab' + (!invoiceTab ? ' active' : '') + '" data-fm-action="reconciliation-tab" data-tab="daily">تطبیق روزانه</button>'
+      + '<button type="button" role="tab" aria-selected="' + invoiceTab + '" class="fm-reconciliation-tab' + (invoiceTab ? ' active' : '') + '" data-fm-action="reconciliation-tab" data-tab="invoice">مبلغ و فاکتور</button></div>';
+    var dailyFilter = !invoiceTab ? '<form id="fm-reconciliation-filter" class="fm-order-date"><label class="fm-field">از تاریخ شمسی<input type="text" name="from" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(from)) + '" required></label><label class="fm-field">تا تاریخ شمسی<input type="text" name="to" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۳۰" value="' + esc(faDigits(to)) + '" required></label><label class="fm-field">وعده<select name="meal_type"><option value="all"' + (state.reconciliationMealType === 'all' ? ' selected' : '') + '>همه</option><option value="lunch"' + (state.reconciliationMealType === 'lunch' ? ' selected' : '') + '>ناهار</option><option value="dinner"' + (state.reconciliationMealType === 'dinner' ? ' selected' : '') + '>شام</option></select></label><button class="btn primary" type="submit">نمایش گزارش</button></form>' : '';
+    var invoiceFilter = invoiceTab ? '<form id="fm-reconciliation-invoice-filter" class="fm-order-date"><label class="fm-field">ماه فاکتور (شمسی)<input type="text" name="month" data-jalali-month inputmode="numeric" placeholder="۱۴۰۵/۰۷" value="' + esc(faDigits(month)) + '" required></label><button class="btn primary" type="submit">نمایش مبلغ و فاکتور</button></form>' : '';
+    var dailyContent = '<section class="fm-section-gap"><h3>تطبیق روزانه</h3>' + dailyTable + '</section>' + dailyForm + renderGuestActualModal() + renderLeftoverModal();
+    var invoiceContent = '<section class="fm-section-gap"><h3>خلاصهٔ مبلغ و فاکتور ماه ' + esc(faDigits(month)) + '</h3>' + invoiceSummary + invoiceForm + '<div class="fm-alert">«پرس فاکتور ماهانه» و «جمع تحویل روزانه» دو عدد مستقل‌اند؛ فقط اختلافشان گزارش می‌شود و هرگز با هم جمع نمی‌شوند.</div>' + monthlyPriceTable + '</section><section class="fm-section-gap"><h3>فاکتورهای ثبت‌شدهٔ ماه‌های قبل و ماه جاری</h3>' + invoiceTable + '</section>';
     return '<section class="fm-card fm-reconciliation-report"><div class="fm-toolbar"><div><h3>تطبیق سفارش، خرید و توزیع غذا</h3><span class="fm-small">تقاضای کل = سفارش فعال پرسنل + درخواست فعال مهمان (نفرات)؛ لغوشده‌ها جدا هستند و وارد این جمع نمی‌شوند. کسری/اضافهٔ سفارش روی همین تقاضای کل است.</span></div><button class="btn secondary" type="button" data-fm-action="reconciliation-export"' + (!state.reconciliationLoaded || state.reconciliationLoading ? ' disabled' : '') + '>خروجی Excel</button></div>'
-      + '<form id="fm-reconciliation-filter" class="fm-order-date"><label class="fm-field">از تاریخ شمسی<input type="text" name="from" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۰۱" value="' + esc(faDigits(from)) + '" required></label><label class="fm-field">تا تاریخ شمسی<input type="text" name="to" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۳۰" value="' + esc(faDigits(to)) + '" required></label><label class="fm-field">ماه فاکتور (شمسی)<input type="text" name="month" data-jalali-month inputmode="numeric" placeholder="۱۴۰۵/۰۷" value="' + esc(faDigits(month)) + '" required></label><label class="fm-field">وعده<select name="meal_type"><option value="all"' + (state.reconciliationMealType === 'all' ? ' selected' : '') + '>همه</option><option value="lunch"' + (state.reconciliationMealType === 'lunch' ? ' selected' : '') + '>ناهار</option><option value="dinner"' + (state.reconciliationMealType === 'dinner' ? ' selected' : '') + '>شام</option></select></label><button class="btn primary" type="submit">نمایش گزارش</button></form>'
-      + loading + errors + (state.reconciliationLoaded ? invoiceSummary + '<div class="fm-alert">«پرس فاکتور ماهانه» و «جمع تحویل روزانه» دو عدد مستقل‌اند؛ فقط اختلافشان گزارش می‌شود و هرگز با هم جمع نمی‌شوند. «پرس سفارش/تحویل پیمانکار» در این جدول یک عدد واحد است (در ۹۹٫۹٪ موارد سفارش و تحویل برابرند).</div><section class="fm-section-gap"><h3>تطبیق روزانه</h3>' + dailyTable + '</section>' + dailyForm + '<section class="fm-section-gap"><h3>فاکتورهای ماه ' + esc(faDigits(month)) + '</h3>' + invoiceTable + '</section>' + invoiceForm + renderLeftoverModal() : '') + '</section>';
+      + tabs + dailyFilter + invoiceFilter + loading + errors + (state.reconciliationLoaded ? (invoiceTab ? invoiceContent : dailyContent) : '') + renderInvoicePriceModal() + '</section>';
   }
 
-  function renderLeftoverModal() {
-    var m = state.leftoverModal;
+  function renderInvoicePriceModal() {
+    var m=state.invoicePriceModal; if(!m) return '';
+    var rows=(m.foods||[]).map(function(food){
+      var prior=(state.invoicePending&&state.invoicePending.prices||[]).find(function(x){return Number(x.food_id)===Number(food.food_id);}); var value=prior?String(prior.price_irr):(food.price_irr==null?'':String(food.price_irr));
+      var status=food.price_status==='final'?'قیمت قطعی همین ماه':(food.price_status==='draft'?'قیمت ثبت‌شدهٔ غیرقطعی':(food.price_status==='estimated'?'پیش‌فرض موقت از ماه قبل':'بدون سابقهٔ قیمت؛ ورود الزامی'));
+      return '<div class="fm-price-row"><strong class="fm-price-food-name">'+esc(food.food_name)+'</strong><input class="fm-price-input" type="text" inputmode="numeric" maxlength="12" size="12" name="price_'+Number(food.food_id)+'" value="'+esc(value)+'" aria-label="قیمت ریالی '+esc(food.food_name)+'" required><span class="fm-price-currency">ریال</span><small class="fm-price-state">'+esc(status)+(food.price_status==='estimated'?' · تا نهایی‌شدن فاکتور برآوردی است':'')+'</small></div>';
+    }).join('');
+    return '<div class="fm-leftover-backdrop" popover="manual" data-fm-action="invoice-price-backdrop"><section class="fm-leftover-modal fm-price-modal" role="dialog" aria-modal="true" aria-labelledby="fm-price-title"><header><h3 id="fm-price-title">قیمت قطعی غذاهای ماه '+esc(faDigits(m.monthLabel))+'</h3><p>هر غذا یک نرخ دارد و برای ناهار و شام یکسان است. مبالغ به ریال‌اند؛ قیمت‌های ماه قبل فقط تا نهایی‌شدن این فاکتور برآوردی هستند.</p></header><form id="fm-invoice-prices-form" class="fm-leftover-modal-body"><div class="fm-reconciliation-form">'+(rows||'<p class="fm-empty">برای این ماه غذای ثبت‌شده‌ای در برنامه وجود ندارد.</p>')+'</div><footer><button type="button" class="btn secondary" data-fm-action="invoice-price-cancel">انصراف</button><button type="submit" class="btn primary">نهایی‌کردن فاکتور و قیمت‌ها</button></footer></form></section></div>';
+  }
+
+  function renderGuestActualModal() {
+    var m = state.guestActualModal;
     if (!m) return '';
-    var remaining = Math.max(0, Number(m.remaining || 0));
     var dateJalali = faDigits(jalaliFromIso(m.food_date) || m.food_date || '—');
     var mealLabel = m.meal_type === 'dinner' ? 'شام' : 'ناهار';
-    function row(key, title) {
-      return '<div class="fm-leftover-row"><label class="fm-leftover-check"><input type="checkbox" name="opt_' + key + '" data-leftover-opt="' + key + '"><b>' + esc(title) + '</b></label>'
-        + '<input type="number" class="fm-leftover-count" data-leftover-count="' + key + '" min="1" step="1" inputmode="numeric" placeholder="تعداد" disabled></div>';
-    }
-    return '<div class="fm-leftover-backdrop" data-fm-action="leftover-backdrop">'
-      + '<section class="fm-leftover-modal" role="dialog" aria-modal="true" aria-labelledby="fm-leftover-title">'
-      + '<header><h3 id="fm-leftover-title">تعیین تکلیف غذای باقیمانده</h3><p>امروز برابر با «' + faDigits(remaining) + '» عدد غذا باقیمانده · ' + esc(dateJalali) + ' · ' + esc(mealLabel) + '</p></header>'
-      + '<div class="fm-leftover-modal-body" id="fm-leftover-form">'
-      + '<p class="fm-leftover-hint">سرنوشت غذاهای باقیمانده را مشخص کنید؛ می‌توانید چند گزینه را هم‌زمان انتخاب کنید. مجموع تعدادها نباید از «' + faDigits(remaining) + '» پرس بیشتر شود.</p>'
-      + row('staff', 'توزیع بین پرسنل همین شرکت')
-      + row('waste', 'دورریز (ضایعات)')
-      + row('keep', 'نگه‌داری برای وعدهٔ بعد')
-      + row('other', 'سایر')
-      + '<label class="fm-leftover-note">یادداشت سایر (اختیاری)<textarea name="leftover_other_note" rows="2" maxlength="500" placeholder="مثلاً: به خیرآباد اهدا شد"></textarea></label>'
-      + '<div class="fm-leftover-error" id="fm-leftover-error" role="alert"></div>'
+    var printed = Number(m.printed || 0);
+    var hasNoneRow = (m.sections || []).some(function (s) { return String(s.unit_type || '') === 'none' || Number(s.id) === 0; });
+    var rows = (m.sections || []).map(function (section) {
+      var requested = Number(section.requested || 0);
+      var actual = section.actual === null || section.actual === undefined ? '' : Number(section.actual);
+      var isNone = String(section.unit_type || '') === 'none' || Number(section.id) === 0;
+      // C7: ردیف «بدون جایگاه» دادهٔ تاریخیِ بدون انتساب چارت است و هرگز بازنویسی نمی‌شود؛ پس سبک هشدار جدا دارد.
+      var noneMark = isNone ? '<span class="fm-ga-none-mark" role="img" aria-label="هشدار نادقتی چارت" title="این ردیف مربوط به درخواست‌های تاریخیِ بدون بخش در چارت است؛ چارت فعلی انتسابی برایشان ندارد و هرگز بازنویسی نمی‌شود.">⚠</span> ' : '';
+      return '<div class="fm-ga-row' + (isNone ? ' fm-ga-row-none' : '') + '">'
+        + '<span class="fm-ga-name">' + noneMark + esc(section.name || '—') + '</span>'
+        + '<span class="fm-ga-requested">' + (requested > 0 ? faDigits(requested) : '—') + '</span>'
+        + '<input type="number" class="fm-ga-input" data-guest-actual-input="' + esc(String(section.id)) + '" min="0" step="1" inputmode="numeric" value="' + esc(actual === '' ? '' : String(actual)) + '" placeholder="۰" aria-label="واقعیِ ' + esc(section.name || '') + '">'
+        + '</div>';
+    }).join('');
+    return '<div class="fm-leftover-backdrop" popover="manual" data-fm-action="guest-actual-backdrop">'
+      + '<section class="fm-leftover-modal fm-ga-modal" role="dialog" aria-modal="true" aria-labelledby="fm-ga-title">'
+      + '<header><h3 id="fm-ga-title">انتساب مهمان به بخش‌های سازمانی</h3><p>فیش‌های مهمان چاپ‌شدهٔ امروز: <b>' + faDigits(printed) + '</b> · ' + esc(dateJalali) + ' · ' + esc(mealLabel) + '</p></header>'
+      + '<div class="fm-leftover-modal-body" id="fm-guest-actual-form">'
+      + '<p class="fm-leftover-hint">برای هر بخش، تعداد <b>واقعیِ</b> مهمانان آن را وارد کنید. مجموع باید <b>دقیقاً برابر</b> «' + faDigits(printed) + '» فیش چاپ‌شده باشد — نه بیشتر، نه کمتر. ستون «درخواست‌شده» فقط خواندنی است و از چارت فعلی خوانده می‌شود؛ ردیف «بدون جایگاه» فقط برای درخواست‌های تاریخیِ بدون بخش نمایش داده می‌شود.</p>'
+      + '<div class="fm-ga-head"><span>معاونت / بخش</span><span>درخواست‌شده</span><span>واقعی</span></div>'
+      + rows
+      + (hasNoneRow ? '<div class="fm-ga-none-note">⚠ ردیف «بدون جایگاه» ناشی از داده‌های تاریخیِ بدون انتساب چارت است؛ چارت فعلی نمی‌تواند آن‌ها را به هیچ بخشی وصل کند و این انتساب هرگز بازنویسی نمی‌شود. برای تقسیم این مهمان‌ها بین بخش‌ها از مدیریت تصمیم بگیرید.</div>' : '')
+      + '<div class="fm-ga-sum">مجموع واقعی: <b><span id="fm-ga-sum">۰</span></b> از <b>' + faDigits(printed) + '</b></div>'
+      + '<div class="fm-leftover-error" id="fm-ga-error" role="alert"></div>'
       + '</div>'
-      + '<footer><button type="button" class="btn secondary" data-fm-action="leftover-cancel">انصراف</button><button type="button" class="btn primary" data-fm-action="leftover-confirm">ثبت نهایی</button></footer>'
+      + '<footer><button type="button" class="btn secondary" data-fm-action="guest-actual-cancel">انصراف</button><button type="button" class="btn primary" data-fm-action="guest-actual-confirm">ثبت و ادامه</button></footer>'
       + '</section></div>';
   }
 
-  function leftoverPreviewFor(foodDate, meal, receivedValue) {
-    var items = (state.reconciliation && state.reconciliation.items) || [];
-    for (var i = 0; i < items.length; i++) {
-      if (String(items[i].date) === String(foodDate) && String(items[i].meal_type) === String(meal)) {
-        var served = Number(items[i].served_total || 0);
-        if (receivedValue !== null && receivedValue !== '' && receivedValue !== undefined && isFinite(Number(receivedValue))) {
-          return Number(receivedValue) - served;
-        }
-        return items[i].remaining_quantity === null || items[i].remaining_quantity === undefined ? null : Number(items[i].remaining_quantity);
+  function guestActualInlineError(message) {
+    var box = root && root.querySelector('#fm-ga-error');
+    if (box) { box.textContent = message; box.classList.add('show'); }
+    else { state.error = message; }
+  }
+
+  function guestActualSumFromDom() {
+    var form = root && root.querySelector('#fm-guest-actual-form');
+    var inputs = form ? form.querySelectorAll('[data-guest-actual-input]') : [];
+    var sum = 0;
+    for (var i = 0; i < inputs.length; i++) {
+      var raw = asciiDigits(String(inputs[i].value || '').trim());
+      var value = raw === '' ? 0 : Number(raw);
+      if (isFinite(value) && value > 0) sum += value;
+    }
+    return sum;
+  }
+
+  function guestActualLiveSumListener(event) {
+    var target = event.target;
+    if (!target || !target.matches || !target.matches('[data-guest-actual-input]')) return;
+    var sumEl = root && root.querySelector('#fm-ga-sum');
+    if (sumEl) sumEl.textContent = faDigits(guestActualSumFromDom());
+    var box = root && root.querySelector('#fm-ga-error');
+    if (box) { box.textContent = ''; box.classList.remove('show'); }
+  }
+
+  async function proceedToLeftover(body, foodDate, meal, portionQuantity) {
+    var fresh = null;
+    try {
+      fresh = await request('food-menu/reconciliation-remainder', { date: foodDate, meal_type: meal });
+    } catch (freshError) {
+      state.guestActualModal = null;
+      state.error = 'شمارش تازهٔ باقیمانده از سرور دریافت نشد؛ بستن روز امکان‌پذیر نیست. دوباره تلاش کنید.';
+      render();
+      return;
+    }
+    if (fresh && fresh.month_finalized) {
+      state.guestActualModal = null;
+      state.error = 'این روز بسته شده است؛ هرگونه تغییر در روز/وعدهٔ بسته‌شده مسدود است.';
+      render();
+      return;
+    }
+    var servedTotal = Number((fresh && fresh.served_total) || 0);
+    var remaining = Number(portionQuantity) - servedTotal;
+    if (isFinite(remaining) && remaining >= 1) {
+      state.leftoverModal = { food_date: foodDate, meal_type: meal, remaining: remaining, body: body, people: [], peopleLoading: false, peopleLoaded: false, staffEnabled: false, selectedEmployees: {}, peopleQuery: '' };
+      render();
+      return;
+    }
+    await postReconciliation(body);
+  }
+
+  async function confirmGuestActualModal() {
+    var m = state.guestActualModal;
+    if (!m || state.reconciliationSaving) return;
+    var form = root && root.querySelector('#fm-guest-actual-form');
+    var inputs = form ? form.querySelectorAll('[data-guest-actual-input]') : [];
+    var actuals = [];
+    var sum = 0;
+    for (var i = 0; i < inputs.length; i++) {
+      var raw = String(inputs[i].value || '').trim();
+      var id = Number(inputs[i].getAttribute('data-guest-actual-input') || 0);
+      var value = raw === '' ? 0 : Number(asciiDigits(raw));
+      if (!isFinite(value) || value < 0 || Math.floor(value) !== value) {
+        guestActualInlineError('تعداد واقعی هر بخش باید عددی صحیح و نامنفی باشد.');
+        return;
       }
+      actuals.push({ root_unit_id: id, actual_count: value });
+      sum += value;
     }
-    if (receivedValue !== null && receivedValue !== '' && receivedValue !== undefined && isFinite(Number(receivedValue))) {
-      return Number(receivedValue);
+    if (sum !== Number(m.printed || 0)) {
+      guestActualInlineError('مجموع واقعی‌ها (' + faDigits(sum) + ' پرس) باید دقیقاً برابر فیش‌های مهمان چاپ‌شده (' + faDigits(Number(m.printed || 0)) + ' پرس) باشد.');
+      return;
     }
-    return null;
+    state.reconciliationSaving = true;
+    try {
+      await request('food-menu/guest-actuals', null, { method: 'POST', body: JSON.stringify({ food_date: m.food_date, meal_type: m.meal_type, actuals: actuals }) });
+    } catch (gaError) {
+      state.reconciliationSaving = false;
+      guestActualInlineError((gaError && gaError.message) ? gaError.message : 'ثبت انتساب مهمان انجام نشد؛ دوباره تلاش کنید.');
+      return;
+    }
+    state.reconciliationSaving = false;
+    var body = m.body;
+    var foodDate = m.food_date;
+    var meal = m.meal_type;
+    var portionQuantity = String(body.portion_quantity || '');
+    state.guestActualModal = null;
+    await proceedToLeftover(body, foodDate, meal, portionQuantity);
+  }
+
+  function leftoverSelectedTotal(selected) {
+    return Object.keys(selected||{}).reduce(function(sum,id){var q=Number(asciiDigits(selected[id]));return sum+(Number.isFinite(q)&&q>0?q:0);},0);
+  }
+
+  function renderLeftoverModal() {
+    var m=state.leftoverModal; if(!m)return '';
+    var remaining=Math.max(0,Number(m.remaining||0));
+    var dateJalali=faDigits(jalaliFromIso(m.food_date)||m.food_date||'—');
+    var mealLabel=m.meal_type==='dinner'?'شام':'ناهار';
+    var selected=m.selectedEmployees||{}; var staffEnabled=!!m.staffEnabled; var otherCounts=m.otherCounts||{};
+    function row(key,title){var saved=otherCounts[key]||{};return '<div class="fm-leftover-row"><label class="fm-leftover-check"><input type="checkbox" name="opt_'+key+'" data-leftover-opt="'+key+'"'+(saved.checked?' checked':'')+'><b>'+esc(title)+'</b></label><input type="number" class="fm-leftover-count" data-leftover-count="'+key+'" min="1" step="1" inputmode="numeric" placeholder="تعداد" value="'+esc(saved.value||'')+'"'+(saved.checked?'':' disabled')+'></div>';}
+    var peopleContent='';
+    if(staffEnabled){
+      if(m.peopleLoading) peopleContent='<div class="fm-small">در حال دریافت فهرست پرسنل…</div>';
+      else if(m.peopleLoaded&&m.people&&m.people.length) peopleContent=m.people.map(function(person){var id=Number(person.id),checked=Object.prototype.hasOwnProperty.call(selected,String(id)),employeeNumber=String(person.employee_number||'').trim(),personLabel=String(person.name||'').trim()||('کاربر '+id),identityLabel=employeeNumber?'کد پرسنلی '+faDigits(employeeNumber):'شناسه حساب '+faDigits(id);return '<div class="fm-leftover-person" data-leftover-person-row><label><input type="checkbox" data-leftover-person-id="'+id+'"'+(checked?' checked':'')+'><span class="fm-leftover-person-label">'+esc(personLabel)+' <small>· '+esc(identityLabel)+'</small></span></label><input type="number" min="1" step="1" inputmode="numeric" value="'+esc(checked?asciiDigits(selected[String(id)]):'1')+'" data-leftover-person-qty="'+id+'"'+(checked?'':' disabled')+'></div>';}).join('');
+      else peopleContent='<div class="fm-empty">فهرست پرسنل در دسترس نیست.</div>';
+    }
+    return '<div class="fm-leftover-backdrop" popover="manual" data-fm-action="leftover-backdrop"><section class="fm-leftover-modal" role="dialog" aria-modal="true" aria-labelledby="fm-leftover-title"><header><h3 id="fm-leftover-title">تعیین تکلیف غذای باقیمانده</h3><p>مانده: <b>'+faDigits(remaining)+'</b> پرس · '+esc(dateJalali)+' · '+esc(mealLabel)+'</p></header><div class="fm-leftover-modal-body" id="fm-leftover-form"><p class="fm-leftover-hint">مجموع تعدادهای تخصیص‌یافته باید دقیقاً برابر مانده باشد.</p><div class="fm-leftover-row fm-leftover-staff"><label class="fm-leftover-check"><input type="checkbox" name="opt_staff" data-leftover-opt="staff"'+(staffEnabled?' checked':'')+'><b>توزیع بین پرسنل</b></label><strong>تعداد انتخاب‌شده: <span data-leftover-staff-total>'+faDigits(leftoverSelectedTotal(selected))+'</span></strong></div><div class="fm-leftover-people"'+(staffEnabled?'':' hidden')+'><label class="fm-field">جستجوی پرسنل<input type="search" data-leftover-people-search placeholder="نام یا کد پرسنلی" autocomplete="off" value="'+esc(m.peopleQuery||'')+'"></label><div class="fm-leftover-people-list">'+peopleContent+'</div></div>'+row('waste','دورریز (ضایعات)')+row('keep','نگه‌داری برای وعدهٔ بعد')+row('other','سایر')+'<label class="fm-leftover-note">یادداشت سایر (اختیاری)<textarea name="leftover_other_note" rows="2" maxlength="500">'+esc(m.otherNote||'')+'</textarea></label><div class="fm-leftover-error" id="fm-leftover-error" role="alert"></div></div><footer><button type="button" class="btn secondary" data-fm-action="leftover-cancel">انصراف</button><button type="button" class="btn primary" data-fm-action="leftover-confirm">ثبت نهایی</button></footer></section></div>';
+  }
+
+  function leftoverLiveInput(event) {
+    var target=event.target;if(!target||!target.matches)return;
+    var m=state.leftoverModal;if(!m)return;
+    if(target.matches('[data-leftover-person-qty]')){var id=String(target.getAttribute('data-leftover-person-qty'));if(m.selectedEmployees&&Object.prototype.hasOwnProperty.call(m.selectedEmployees,id))m.selectedEmployees[id]=String(asciiDigits(target.value||''));var total=root.querySelector('[data-leftover-staff-total]');if(total)total.textContent=faDigits(leftoverSelectedTotal(m.selectedEmployees));}
+    if(target.matches('[data-leftover-count]')){m.otherCounts=m.otherCounts||{};var key=target.getAttribute('data-leftover-count');m.otherCounts[key]=m.otherCounts[key]||{};m.otherCounts[key].value=String(target.value||'');}
+    if(target.matches('[data-leftover-people-search]')){m.peopleQuery=String(target.value||'');var q=m.peopleQuery.toLocaleLowerCase().trim();root.querySelectorAll('[data-leftover-person-row]').forEach(function(row){row.hidden=!!q&&row.textContent.toLocaleLowerCase().indexOf(q)<0;});}
   }
 
   function leftoverInlineError(message) {
@@ -1175,11 +1317,61 @@
     else { state.error = message; }
   }
 
-  function confirmLeftoverModal() {
+  function loadLeftoverPeople() {
+    var m=state.leftoverModal;if(!m||m.peopleLoading||m.peopleLoaded)return;
+    m.peopleLoading=true;render();
+    request('food-menu/reconciliation-employees',{}).then(function(result){if(state.leftoverModal!==m)return;m.people=result.items||[];m.peopleLoaded=true;m.peopleLoading=false;render();}).catch(function(){if(state.leftoverModal!==m)return;m.people=[];m.peopleLoaded=true;m.peopleLoading=false;render();});
+  }
+
+  function saveLeftoverDraftFromDom(form) {
+    var m=state.leftoverModal;if(!m||!form)return [];
+    m.selectedEmployees={};
+    form.querySelectorAll('[data-leftover-person-id]:checked').forEach(function(check){var id=String(check.getAttribute('data-leftover-person-id'));var qty=form.querySelector('[data-leftover-person-qty="'+id+'"]');m.selectedEmployees[id]=String(asciiDigits(qty&&qty.value||'1'));});
+    var note=form.querySelector('[name="leftover_other_note"]');m.otherNote=String(note&&note.value||'');
+    m.otherCounts={};['waste','keep','other'].forEach(function(key){var opt=form.querySelector('[data-leftover-opt="'+key+'"]'),count=form.querySelector('[data-leftover-count="'+key+'"]');m.otherCounts[key]={checked:!!(opt&&opt.checked),value:String(count&&count.value||'')};});
+    return Object.keys(m.selectedEmployees).map(function(id){return {employee_id:Number(id),quantity:Number(asciiDigits(m.selectedEmployees[id]))};});
+  }
+
+  async function confirmLeftoverModal() {
     var m = state.leftoverModal;
     if (!m || state.reconciliationSaving) return;
+    var fresh = null;
+    try {
+      fresh = await request('food-menu/reconciliation-remainder', { date: m.food_date, meal_type: m.meal_type });
+    } catch (freshError) {
+      var box = root && root.querySelector('#fm-leftover-error');
+      if (box) { box.textContent = 'شمارش تازهٔ باقیمانده از سرور دریافت نشد؛ بستن روز امکان‌پذیر نیست.'; box.classList.add('show'); }
+      else { state.error = 'شمارش تازهٔ باقیمانده از سرور دریافت نشد.'; }
+      return;
+    }
+    if (fresh && fresh.month_finalized) {
+      state.leftoverModal = null;
+      state.error = 'این روز بسته شده است؛ هرگونه تغییر در روز/وعدهٔ بسته‌شده مسدود است.';
+      render();
+      return;
+    }
+    var servedNow = Number((fresh && fresh.served_total) || 0);
+    var portionNow = Number((m.body && m.body.portion_quantity));
+    var liveRemaining = isFinite(portionNow) ? portionNow - servedNow : (fresh && fresh.remaining_quantity !== null && fresh.remaining_quantity !== undefined ? Number(fresh.remaining_quantity) : NaN);
+    if (!isFinite(liveRemaining)) {
+      var box2 = root && root.querySelector('#fm-leftover-error');
+      if (box2) { box2.textContent = 'شمارش باقیمانده از سرور در دسترس نیست؛ بستن روز امکان‌پذیر نیست.'; box2.classList.add('show'); }
+      return;
+    }
+    if (Math.round(liveRemaining) !== Math.round(Number(m.remaining || 0))) {
+      saveLeftoverDraftFromDom(root && root.querySelector('#fm-leftover-form'));
+      m.remaining = liveRemaining;
+      render();
+      var box3 = root && root.querySelector('#fm-leftover-error');
+      var msg = 'شمارش تغییر کرد؛ باقیماندهٔ تازه: ' + faDigits(liveRemaining) + ' پرس. لطفاً دوباره بررسی و تأیید کنید.';
+      if (box3) { box3.textContent = msg; box3.classList.add('show'); }
+      else { state.error = msg; }
+      return;
+    }
     var form = root && root.querySelector('#fm-leftover-form');
     if (!form) { leftoverInlineError('فرم تعیین تکلیف پیدا نشد؛ روز را دوباره بارگذاری کنید.'); return; }
+    var allocationsDraft=saveLeftoverDraftFromDom(form);
+    m.staffEnabled=!!(form.querySelector('[data-leftover-opt="staff"]')&&form.querySelector('[data-leftover-opt="staff"]').checked);
     var remaining = Math.max(0, Number(m.remaining || 0));
     var labels = { staff: 'توزیع بین پرسنل همین شرکت', waste: 'دورریز (ضایعات)', keep: 'نگه‌داری برای وعدهٔ بعد', other: 'سایر' };
     var counts = { staff: 0, waste: 0, keep: 0, other: 0 };
@@ -1187,17 +1379,23 @@
     for (var key in labels) {
       var box = form.querySelector('[data-leftover-opt="' + key + '"]');
       if (!box || !box.checked) continue;
+      if (key === 'staff') {
+        var selectedTotal=leftoverSelectedTotal(m.selectedEmployees);
+        var invalidStaff=Object.keys(m.selectedEmployees||{}).some(function(id){var v=Number(asciiDigits(m.selectedEmployees[id]));return !Number.isInteger(v)||v<1;});
+        if(invalidStaff){leftoverInlineError('تعداد هر پرسنل باید عدد صحیح و حداقل ۱ باشد.');return;}
+        if(selectedTotal<1){leftoverInlineError('برای توزیع بین پرسنل، دست‌کم یک نفر را انتخاب کنید.');return;}
+        counts.staff=selectedTotal; sum+=selectedTotal; continue;
+      }
       var input = form.querySelector('[data-leftover-count="' + key + '"]');
       var raw = asciiDigits(input && input.value ? input.value : '').replace(/[,٬، ]/g, '').trim();
-      if (raw === '' || !/^\d+$/.test(raw) || Number(raw) < 1) {
-        leftoverInlineError('برای «' + labels[key] + '» تعداد معتبر (حداقل ۱) وارد کنید.');
-        return;
-      }
-      counts[key] = Number(raw);
-      sum += counts[key];
+      if (raw === '' || !/^\d+$/.test(raw) || Number(raw) < 1) { leftoverInlineError('برای «' + labels[key] + '» تعداد معتبر (حداقل ۱) وارد کنید.'); return; }
+      counts[key] = Number(raw); sum += counts[key];
     }
     if (sum === 0) { leftoverInlineError('حداقل یک گزینه را تیک بزنید و تعداد را وارد کنید.'); return; }
-    if (sum > remaining) { leftoverInlineError('مجموع تعیین تکلیف (' + faDigits(sum) + ' پرس) از ماندهٔ امروز (' + faDigits(remaining) + ' پرس) بیشتر است.'); return; }
+    if (sum !== remaining) { leftoverInlineError('مجموع تعیین تکلیف (' + faDigits(sum) + ' پرس) باید دقیقاً برابر با ماندهٔ امروز (' + faDigits(remaining) + ' پرس) باشد.'); return; }
+    var allocations=allocationsDraft; var allocationTotal=leftoverSelectedTotal(m.selectedEmployees);
+    if(counts.staff>0 && allocationTotal!==counts.staff){leftoverInlineError('مجموع تعداد افراد انتخاب‌شده ('+faDigits(allocationTotal)+') باید برابر مقدار توزیع بین پرسنل باشد.');return;}
+    if(counts.staff===0 && allocationTotal>0){leftoverInlineError('برای تخصیص پرسنل، گزینهٔ توزیع بین پرسنل را انتخاب کنید.');return;}
     var otherNote = String((form.querySelector('[name="leftover_other_note"]') || {}).value || '').trim();
     var merged = {
       food_date: m.body.food_date, meal_type: m.body.meal_type, action: m.body.action,
@@ -1206,6 +1404,7 @@
       leftover_staff_quantity: counts.staff, leftover_waste_quantity: counts.waste,
       leftover_keep_quantity: counts.keep, leftover_other_quantity: counts.other,
       leftover_other_note: otherNote,
+      leftover_allocations: allocations,
     };
     var confirmButton = root.querySelector('[data-fm-action="leftover-confirm"]');
     if (confirmButton) { confirmButton.disabled = true; confirmButton.textContent = 'در حال ثبت…'; }
@@ -1332,32 +1531,70 @@
     };
     state.error = ''; state.notice = '';
     if (action === 'close') {
-      var remaining = leftoverPreviewFor(foodDate, meal, portionQuantity);
-      if (remaining !== null && remaining >= 1) {
-        state.leftoverModal = { food_date: foodDate, meal_type: meal, remaining: remaining, body: body };
+      var guestsReport = null;
+      try {
+        guestsReport = await request('food-menu/guest-actuals', { date: foodDate, meal_type: meal });
+      } catch (gaError) {
+        state.error = 'انتساب مهمان از سرور دریافت نشد؛ بستن روز امکان‌پذیر نیست. دوباره تلاش کنید.';
         render();
         return;
       }
+      if (guestsReport && guestsReport.month_finalized) {
+        state.error = 'این روز بسته شده است؛ هرگونه تغییر در روز/وعدهٔ بسته‌شده مسدود است.';
+        render();
+        return;
+      }
+      if (guestsReport && Number(guestsReport.printed || 0) > 0) {
+        state.guestActualModal = {
+          food_date: foodDate,
+          meal_type: meal,
+          printed: Number(guestsReport.printed || 0),
+          sections: guestsReport.sections || [],
+          body: body,
+        };
+        render();
+        return;
+      }
+      await proceedToLeftover(body, foodDate, meal, portionQuantity);
+      return;
     }
     await postReconciliation(body);
   }
 
-  async function uploadReconciliationInvoice(form) {
+  async function uploadReconciliationInvoice(form, priceList) {
     if (!canMenuEdit || state.invoiceUploading) return;
+    if (!priceList) {
+      var initial = new FormData(form);
+      var selectedFile = form.elements.file && form.elements.file.files && form.elements.file.files[0];
+      var invoiceMonth = normalizeJalaliMonth(initial.get('invoice_month'));
+      if (!invoiceMonth) { state.error='ماه شمسی فاکتور را به‌شکل سال/ماه وارد کنید.'; render(); return; }
+      if (!selectedFile) { state.error='فایل فاکتور را انتخاب کنید.'; render(); return; }
+      if (!String(initial.get('amount_irr')||'').trim() || !String(initial.get('supplier_name')||'').trim() || !String(initial.get('invoice_number')||'').trim() || !String(initial.get('portion_count')||'').trim() || !normalizeIsoDate(initial.get('invoice_date'))) { state.error='همهٔ فیلدهای فاکتور را کامل و معتبر کنید.'; return; }
+      state.invoicePending={month:invoiceMonth, form:{invoice_month:invoiceMonth,invoice_date:String(initial.get('invoice_date')||''),supplier_name:String(initial.get('supplier_name')||''),invoice_number:String(initial.get('invoice_number')||''),portion_count:String(initial.get('portion_count')||''),amount_irr:String(initial.get('amount_irr')||'')},file:selectedFile};
+      state.invoiceDraft=state.invoicePending.form;
+      if(normalizeJalaliMonth(state.reconciliation&&state.reconciliation.month)!==invoiceMonth){
+        state.error=''; await loadReconciliation(state.reconciliationFrom,state.reconciliationTo,state.reconciliationMealType,invoiceMonth);
+        if(!state.reconciliationLoaded){state.error='فهرست غذاهای ماه فاکتور دریافت نشد؛ گزارش ماه را بررسی و دوباره تلاش کنید.';safeReportRender();return;}
+      }
+      var foods=(state.reconciliation&&state.reconciliation.price_foods)||[];
+      state.invoicePriceModal={monthLabel:invoiceMonth,foods:foods}; state.error=''; render(); return;
+    }
     var data = new FormData(form);
-    var invoiceMonthRaw = String(data.get('invoice_month') || '');
+    var invoiceMonthRaw = String(data.get('invoice_month') || (state.invoicePending&&state.invoicePending.month) || '');
+    if(state.invoicePending){ Object.keys(state.invoicePending.form).forEach(function(k){data.set(k,state.invoicePending.form[k]);}); data.set('file',state.invoicePending.file); }
+    data.set('prices_json',JSON.stringify(priceList));
     var invoiceDateRaw = String(data.get('invoice_date') || '');
     var month = normalizeJalaliMonth(invoiceMonthRaw);
     var invoiceDate = normalizeIsoDate(invoiceDateRaw);
     state.invoiceDraft = {
       invoice_month: invoiceMonthRaw, invoice_date: invoiceDateRaw,
       supplier_name: String(data.get('supplier_name') || ''), invoice_number: String(data.get('invoice_number') || ''),
-      portion_count: String(data.get('portion_count') || ''), amount_toman: String(data.get('amount_toman') || ''),
+      portion_count: String(data.get('portion_count') || ''), amount_irr: String(data.get('amount_irr') || ''),
     };
     if (!month) { state.error = 'ماه شمسی فاکتور را به‌شکل سال/ماه وارد کنید.'; render(); return; }
     state.reconciliationMonth = month;
     if (!invoiceDate) { state.error = 'تاریخ فاکتور را به‌درستی انتخاب کنید.'; render(); return; }
-    if (!form.elements.file || !form.elements.file.files || !form.elements.file.files.length) { state.error = 'فایل فاکتور را انتخاب کنید.'; render(); return; }
+    if ((!form.elements.file || !form.elements.file.files || !form.elements.file.files.length) && !(state.invoicePending && state.invoicePending.file)) { state.error = 'فایل فاکتور را انتخاب کنید.'; render(); return; }
     data.set('invoice_month', month);
     data.set('invoice_date', invoiceDate);
     state.invoiceUploading = true;
@@ -1368,10 +1605,12 @@
       var result = await request('food-menu/invoice-upload', null, { method: 'POST', body: data });
       state.notice = result.message || 'فاکتور ماهانه ثبت شد.';
       state.reconciliationMonth = month;
-      state.invoiceDraft = { invoice_month: month, invoice_date: '', supplier_name: '', invoice_number: '', portion_count: '', amount_toman: '' };
+      state.invoiceDraft = { invoice_month: month, invoice_date: '', supplier_name: '', invoice_number: '', portion_count: '', amount_irr: '' };
+      state.invoicePending=null; state.invoicePriceModal=null;
       form.reset();
       await loadReconciliation(state.reconciliationFrom, state.reconciliationTo, state.reconciliationMealType, month);
     } catch (error) {
+      if(state.invoicePending){state.invoicePending.prices=priceList;state.invoicePriceModal={monthLabel:state.invoicePending.month,foods:(state.reconciliation&&state.reconciliation.price_foods)||[]};}
       state.error = error.message || 'بارگذاری فاکتور انجام نشد.';
     } finally {
       state.invoiceUploading = false;
@@ -1714,9 +1953,19 @@
     var panel = state.embeddedMode ? embeddedPanel() : (state.tab === 'calendar' && (canMenu || canClose) ? renderCalendar() : state.tab === 'catalog' && canMenu ? renderCatalog() : state.tab === 'orders' && canReports ? renderOrders() : state.tab === 'cancel-requests' && canMenu ? renderCancelRequests() : state.tab === 'statistics' && canReports ? renderStatistics() : state.tab === 'bulk' && canMenu ? renderBulkOperations() : '<div class="fm-card fm-empty">این بخش با مجوزهای فعلی در دسترس نیست.</div>');
     var notices = (state.error ? '<div class="fm-alert error">' + esc(state.error) + '</div>' : '') + (state.notice && !state.error ? '<div class="fm-alert good">' + esc(state.notice) + '</div>' : '');
     var renderFocusSnap = captureRenderFocus();
-    root.innerHTML = state.embeddedMode ? ('<div class="fm-embedded-report">' + notices + panel + '</div>') : ('<div class="fm-intro"><div><h2>برنامه غذایی</h2></div></div>' + notices + navTabs() + mealTypeSwitch() + panel);
+    root.innerHTML = state.embeddedMode ? ('<div class="fm-embedded-report' + (state.embeddedMode === 'reconciliation' ? ' fm-embedded-reconciliation' : '') + '">' + notices + panel + '</div>') : ('<div class="fm-intro"><div><h2>برنامه غذایی</h2></div></div>' + notices + navTabs() + mealTypeSwitch() + panel);
+    showFoodModals();
     if (global.ItsmJalali && typeof global.ItsmJalali.enhanceAll === 'function') global.ItsmJalali.enhanceAll(root);
     restoreRenderFocus(renderFocusSnap);
+  }
+
+  function showFoodModals() {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.fm-leftover-backdrop[popover="manual"]').forEach(function (modal) {
+      try {
+        if (typeof modal.showPopover === 'function' && !modal.matches(':popover-open')) modal.showPopover();
+      } catch (e) { /* z-index fallback remains for browsers without top-layer popover support */ }
+    });
   }
 
   async function loadStatus() {
@@ -1958,7 +2207,7 @@
       var status = item.status === 'cancelled' ? 'لغوشده' : 'فعال';
       return '<tr><td>' + esc(faDigits(item.request_jalali || '—')) + '</td><td>' + (item.meal_type === 'dinner' ? 'شام' : 'ناهار') + '</td><td>' + esc(item.deputy_name || '—') + '</td><td>' + esc(item.organization || '—') + '</td><td>' + esc(faDigits(item.guest_count || 0)) + '</td><td>' + esc(item.requester_name || '—') + '</td><td>' + esc(item.created_by_name || '—') + '</td><td>' + status + '</td><td>' + (actions.join(' ') || '<span class="fm-small">—</span>') + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="fm-empty">' + (state.guestRequests.length ? 'با این جست‌وجو درخواستی پیدا نشد.' : 'درخواستی برای نمایش وجود ندارد.') + '</td></tr>';
-    return '<section class="fm-card fm-guest-request-manager"><div class="fm-toolbar"><div><h3>مدیریت درخواست‌های غذای مهمان</h3><span class="fm-small">همهٔ درخواست‌ها، شامل سوابق گذشته؛ ویرایش/لغو طبق مهلت، حذف سوابق گذشته برای مدیر مجاز.</span></div><button class="btn secondary" type="button" data-fm-action="guest-reload"' + (state.loadingGuestRequests ? ' disabled' : '') + '>به‌روزرسانی</button></div>' + editForm + guestRequestSummary + '</div><div class="fm-bulk-tools"><input type="search" data-guest-request-search placeholder="جست‌وجوی تاریخ، سازمان، مدیر یا درخواست‌دهنده" value="' + esc(state.guestRequestSearch || '') + '"><span class="fm-small">' + faDigits(rows.length) + ' از ' + faDigits((state.guestRequests || []).length) + ' درخواست</span></div><div class="fm-table-wrap"><table class="fm-rows"><thead><tr><th>تاریخ</th><th>وعده</th><th>معاونت</th><th>سازمان / شرکت</th><th>تعداد</th><th>درخواست‌دهنده</th><th>مدیر ثبت‌کننده</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>' + tableRows + '</tbody></table></div></section>';
+    return '<section class="fm-card fm-guest-request-manager"><div class="fm-toolbar"><div><h3>مدیریت درخواست‌های غذای مهمان</h3><span class="fm-small">همهٔ درخواست‌ها، شامل سوابق گذشته؛ ویرایش/لغو طبق مهلت، حذف سوابق گذشته برای مدیر مجاز.</span></div><button class="btn secondary" type="button" data-fm-action="guest-reload"' + (state.loadingGuestRequests ? ' disabled' : '') + '>به‌روزرسانی</button></div>' + editForm + guestRequestSummary + '</div><div class="fm-bulk-tools"><input type="search" data-guest-request-search placeholder="جست‌وجوی تاریخ، سازمان، مدیر یا درخواست‌دهنده" value="' + esc(state.guestRequestSearch || '') + '"><span class="fm-small">' + faDigits(rows.length) + ' از ' + faDigits((state.guestRequests || []).length) + ' درخواست</span></div><div class="fm-table-wrap"><table class="fm-rows"><thead><tr><th>تاریخ</th><th>وعده</th><th>معاونت / بخش</th><th>سازمان / شرکت</th><th>تعداد</th><th>درخواست‌دهنده</th><th>مدیر ثبت‌کننده</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>' + tableRows + '</tbody></table></div></section>';
   }
 
   async function decideCancelRequest(id, decision) {
@@ -2349,6 +2598,8 @@
     em.orders = payload.items || [];
   }
   function daySearchInput(event) {
+    var leftoverSearch=event.target.closest&&event.target.closest('[data-leftover-people-search]');
+    if(leftoverSearch){var query=String(leftoverSearch.value||'').toLowerCase();(root.querySelectorAll('[data-leftover-person-row]')||[]).forEach(function(row){row.hidden=row.textContent.toLowerCase().indexOf(query)<0;});return;}
     var reportEmployeeSearch = event.target.closest && event.target.closest('[data-stat-employee-search]');
     if (reportEmployeeSearch) {
       state.reportEmployeeQuery = String(reportEmployeeSearch.value || '');
@@ -2568,8 +2819,12 @@
       }
       if (act === 'delivered-report-export') exportPrintedDeliveryReport();
       if (act === 'delivered-report-print') printPrintedDeliveryReport();
-      if (act === 'leftover-cancel' || act === 'leftover-backdrop') { if (act === 'leftover-backdrop' && event.target !== action) return; state.leftoverModal = null; state.error = ''; render(); return; }
+      if (act === 'invoice-price-cancel' || act === 'invoice-price-backdrop') { if(act==='invoice-price-backdrop'&&event.target!==action)return; state.invoicePriceModal=null; state.invoicePending=null; state.error=''; render(); return; }
+            if (act === 'leftover-cancel' || act === 'leftover-backdrop') { if (act === 'leftover-backdrop' && event.target !== action) return; state.leftoverModal = null; state.error = ''; render(); return; }
+      if (act === 'guest-actual-cancel' || act === 'guest-actual-backdrop') { if (act === 'guest-actual-backdrop' && event.target !== action) return; state.guestActualModal = null; state.error = ''; render(); return; }
+      if (act === 'guest-actual-confirm') { confirmGuestActualModal(); return; }
       if (act === 'leftover-confirm') { confirmLeftoverModal(); return; }
+      if (act === 'reconciliation-tab') { state.reconciliationTab = action.dataset.tab === 'invoice' ? 'invoice' : 'daily'; state.error = ''; render(); return; }
       if (act === 'reconciliation-export') downloadReconciliation();
       if (act === 'reconciliation-select') selectReconciliationRow(action.dataset.date || '', action.dataset.meal || 'lunch');
       if (act === 'reconciliation-reset') {
@@ -2617,8 +2872,18 @@
 
   function eventChange(event) {
     var input = event.target;
+    if(input&&input.matches&&input.matches('[data-leftover-person-id]')){
+      var m=state.leftoverModal,eid=String(input.getAttribute('data-leftover-person-id')),qty=root.querySelector('[data-leftover-person-qty="'+eid+'"]');
+      if(m){m.selectedEmployees=m.selectedEmployees||{};m.staffEnabled=true;if(input.checked)m.selectedEmployees[eid]=String(qty&&qty.value||'1');else delete m.selectedEmployees[eid];}
+      if(qty)qty.disabled=!input.checked;
+      var staffOpt=root.querySelector('[data-leftover-opt="staff"]');if(staffOpt)staffOpt.checked=!!(m&&m.staffEnabled);
+      var peopleBox=root.querySelector('.fm-leftover-people');if(peopleBox)peopleBox.hidden=!(m&&m.staffEnabled);
+      var total=root.querySelector('[data-leftover-staff-total]');if(total)total.textContent=faDigits(leftoverSelectedTotal(m&&m.selectedEmployees));
+      return;
+    }
     if (input && input.matches && input.matches('[data-leftover-opt]')) {
       var leftoverKey = input.dataset.leftoverOpt || '';
+      if(leftoverKey==='staff'){var lm=state.leftoverModal;if(lm){lm.staffEnabled=input.checked;if(!input.checked){lm.selectedEmployees={};root.querySelectorAll('[data-leftover-person-id]').forEach(function(personCheck){personCheck.checked=false;var qty=root.querySelector('[data-leftover-person-qty="'+personCheck.getAttribute('data-leftover-person-id')+'"]');if(qty)qty.disabled=true;});}if(input.checked&&!lm.peopleLoaded&&!lm.peopleLoading){saveLeftoverDraftFromDom(root.querySelector('#fm-leftover-form'));loadLeftoverPeople();}}var peopleBox=root.querySelector('.fm-leftover-people');if(peopleBox)peopleBox.hidden=!input.checked;var total=root.querySelector('[data-leftover-staff-total]');if(total)total.textContent=faDigits(leftoverSelectedTotal(lm&&lm.selectedEmployees));return;}
       var leftoverTarget = root && root.querySelector('[data-leftover-count="' + leftoverKey + '"]');
       if (leftoverTarget) {
         leftoverTarget.disabled = !input.checked;
@@ -2717,22 +2982,37 @@
       var recFilter = new FormData(form);
       var recFrom = normalizeIsoDate(recFilter.get('from'));
       var recTo = normalizeIsoDate(recFilter.get('to'));
-      var recMonth = normalizeJalaliMonth(recFilter.get('month'));
       var recMeal = String(recFilter.get('meal_type') || 'all');
-      if (!recFrom || !recTo || !recMonth) { state.error = 'بازهٔ تاریخ و ماه شمسی را به‌درستی وارد کنید.'; render(); return; }
+      if (!recFrom || !recTo) { state.error = 'بازهٔ تاریخ شمسی را به‌درستی وارد کنید.'; render(); return; }
       if (recFrom > recTo) { state.error = 'تاریخ پایان باید برابر یا پس از شروع باشد.'; render(); return; }
-      state.reconciliationFrom = recFrom; state.reconciliationTo = recTo; state.reconciliationMonth = recMonth;
+      state.reconciliationFrom = recFrom; state.reconciliationTo = recTo;
       state.reconciliationMealType = ['all', 'lunch', 'dinner'].includes(recMeal) ? recMeal : 'all';
-      loadReconciliation(recFrom, recTo, state.reconciliationMealType, recMonth); return;
+      state.reconciliationTab = 'daily';
+      loadReconciliation(recFrom, recTo, state.reconciliationMealType, state.reconciliationMonth); return;
+    }
+    if (form.id === 'fm-reconciliation-invoice-filter') {
+      event.preventDefault();
+      var invoiceMonth = normalizeJalaliMonth(new FormData(form).get('month'));
+      if (!invoiceMonth) { state.error = 'ماه شمسی را به‌شکل سال/ماه وارد کنید.'; render(); return; }
+      state.reconciliationMonth = invoiceMonth; state.reconciliationTab = 'invoice';
+      loadReconciliation(state.reconciliationFrom, state.reconciliationTo, state.reconciliationMealType, invoiceMonth); return;
     }
     if (form.id === 'fm-reconciliation-form') {
       event.preventDefault();
       var recAction = event.submitter && event.submitter.dataset.reconciliationAction === 'close' ? 'close' : 'order';
       saveReconciliationForm(form, recAction); return;
     }
-    if (form.id === 'fm-invoice-form') {
-      event.preventDefault(); uploadReconciliationInvoice(form); return;
+    if (form.id === 'fm-invoice-prices-form') {
+      event.preventDefault();
+      var entries=[]; var foods=(state.invoicePriceModal&&state.invoicePriceModal.foods)||[]; var missing=false;
+      foods.forEach(function(food){var input=form.elements['price_'+Number(food.food_id)],digits=asciiDigits(input&&input.value||'').replace(/\D/g,''); if(!input||!/^\d+$/.test(digits)||Number(digits)<=0||digits.length>12){missing=true;return;} entries.push({food_id:Number(food.food_id),price_irr:digits});});
+      if(missing){state.error='قیمت ریالی همهٔ غذاها را وارد کنید؛ غذای بدون سابقهٔ قیمت نمی‌تواند صفر بماند.';safeReportRender();return;}
+      var pending=state.invoicePending; if(pending)pending.prices=entries; state.invoicePriceModal=null; render();
+      var invoiceForm=root.querySelector('#fm-invoice-form');
+      if(pending&&invoiceForm) uploadReconciliationInvoice(invoiceForm,entries);
+      return;
     }
+    if (form.id === 'fm-invoice-form') { event.preventDefault(); uploadReconciliationInvoice(form); return; }
     if (form.id === 'fm-delivery-date') {
       event.preventDefault();
       var picked = normalizeIsoDate(new FormData(form).get('date'));
@@ -2792,6 +3072,8 @@
     root.addEventListener('click', emergencyClick);
     root.addEventListener('click', eventClick);
     root.addEventListener('change', eventChange);
+    root.addEventListener('input', guestActualLiveSumListener);
+    root.addEventListener('input', leftoverLiveInput);
     root.addEventListener('input', daySearchInput);
     root.addEventListener('input', function(e){if(e.target && e.target.closest('#fm-orders-date,#fm-group-orders-form,#fm-statistics-date,#fm-delivery-date,#fm-reconciliation-filter,#fm-reconciliation-form,#fm-invoice-form')) reportDraft=true;});
     root.addEventListener('focusout', function(){setTimeout(function(){if(reportRenderPending&&!reportDraft&&!reportInputFocused()){reportRenderPending=false;render();}},0);});

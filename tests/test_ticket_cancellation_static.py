@@ -56,6 +56,18 @@ check("decide_ticket_cancellation" in index
       and "'cancellation_approved'" in ticket_actions
       and "'cancel_requested_at' => $requestAt" in ticket_actions,
       "only the scoped handler/manager (not the requester) can decide, with locked snapshot and compare-and-set protection")
+check("'decision_note'" in ticket_actions
+      and "if ($note === '')" in ticket_actions
+      and "name=\"decision_note\" required" in (ROOT / "modules/request-center/Pages/detail.php").read_text(encoding="utf-8")
+      and 'name="decision" value="approve" data-confirm' in (ROOT / "modules/request-center/Pages/detail.php").read_text(encoding="utf-8")
+      and 'name="decision" value="reject"' in (ROOT / "modules/request-center/Pages/detail.php").read_text(encoding="utf-8"),
+      "the cancellation decision note is required for both approve and reject, and confirm is only wired to the approve button")
+check('form.dataset.confirmHandled="1";' in (ROOT / "modules/request-center/Pages/detail.php").read_text(encoding="utf-8")
+      and 'aria-busy' in (ROOT / "modules/request-center/Pages/detail.php").read_text(encoding="utf-8")
+      and "if (!form || form.dataset.confirmHandled === '1') return;" in app_js
+      and 'disabled=true' not in app_js,
+      "the global confirm listener is idempotent and submit buttons stay enabled so decision name/value is posted")
+
 check("$workflow->transition($ticketId, $oldStatus, 'cancelled'" in ticket_actions
       and "'requester_cancel'" in ticket_actions
       and "'cancellation_approved'" in ticket_actions
@@ -171,5 +183,26 @@ check("save_setting('login_announcements'" in index
       "login announcements support multiple rotating messages with adjustable speed, font size and legacy fallback")
 check("data-announcements" in app_js and "setInterval" in app_js,
       "the browser rotates login messages one full scroll pass at a time")
+
+detail_php = (ROOT / "modules/request-center/Pages/detail.php").read_text(encoding="utf-8")
+check('id="rc-ticket-detail-interactions"' in detail_php
+      and 'form.setAttribute("data-rc-no-busy","1")' in detail_php
+      and 'data-rc-submit-carrier' in detail_php
+      and "event.submitter" in detail_php
+      and "event.defaultPrevented" in detail_php
+      and detail_php.index("event.defaultPrevented") < detail_php.index("data-rc-submit-carrier"),
+      "the inline detail-page handler (always fresh HTML) itself marks the decision form data-rc-no-busy and injects the pressed button's name/value carrier, so a stale external request-center.js cannot drop the decision")
+
+rc_js = (ROOT / "modules/request-center/Assets/request-center.js").read_text(encoding="utf-8")
+carrier_index = rc_js.find("data-rc-submit-carrier")
+disable_index = rc_js.find("button.disabled = true")
+check("addEventListener('submit'" in rc_js
+      and "}, false);" in rc_js
+      and "event.defaultPrevented" in rc_js
+      and "data-rc-submit-carrier" in rc_js
+      and "carrier.name = button.name" in rc_js
+      and "carrier.value = button.value" in rc_js
+      and carrier_index != -1 and disable_index != -1 and carrier_index < disable_index,
+      "named submit buttons keep their name/value via a hidden carrier before being disabled, and a pre-canceled submit leaves the form untouched")
 
 print("Ticket workflow static checks passed.")

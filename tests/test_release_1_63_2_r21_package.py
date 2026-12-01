@@ -5,12 +5,43 @@ import json
 from pathlib import Path
 from zipfile import ZipFile
 
-from download_page_helpers import check_download_page_lists_only_latest_package
+from download_page_helpers import check_download_page_lists_only_latest_package, latest_package_name
 
 ROOT = Path(__file__).resolve().parents[1]
 DOWNLOADS = ROOT / "downloads"
 NAME = "ticket-update-1.63-to-1.63.2-r21-assets-tenter-20261106.zip"
 PACKAGE = DOWNLOADS / NAME
+# کار بند ۱۷ روی همین شاخه (بستۀ ۱.۶۳.۳ ساخته‌شده ولی نصب‌نشده)؛ همان‌که ۱.۶۲.۷۳ از
+# POST_RELEASE_WORKTREE_CHANGES استفاده می‌کند. این فایل‌ها عمداً از بستهٔ ۱.۶۳.۲-r21 جدا شدند؛
+# بقیهٔ فایل‌های بسته باید با مخزن بایت‌به‌بایت یکی بمانند.
+POST_RELEASE_WORKTREE_CHANGES = {
+    # این فایل‌ها در کارهای نهایی ۱٫۶۳٫۳ (بازسازی‌های دوم/سوم/چهارم، ۲۰۲۶-۱۱-۲۰) تغییراتی دارند که به
+    # بستهٔ ۱٫۶۳٫۳ افزوده شدند؛ بنابراین عمداً با بستهٔ ۱٫۶۳٫۲-r21 یکی نیستند.
+    "api/inventory.php",  # بازسازی چهارم: نرمال‌سازی ارقام بدنهٔ JSON
+    "lib/fa-digits.php",  # بازسازی چهارم: فارسی‌شدن نمایش کد تیکت/textarea + نرمال‌سازی ورودی
+    "assets/style.css",
+    "lib/release-notes.php",
+    "tools/test_release_notes_offline.php",
+    "assets/food-menu.css",
+    "assets/food-menu.js",
+    "assets/food-org-groups.js",
+    "cd-dvd.php",
+    "food-order.php",
+    "index.php",
+    "food-ticket-groups.php",
+    "food-ticket-runtime.php",
+    "food-ticket-web/assets/food-menu.css",
+    "food-ticket-web/assets/food-menu.js",
+    "food-ticket-web/assets/food-org-groups.js",
+    "food-ticket-web/index.html",
+    "food-ticket.php",
+    "lib/org-grouping.php",
+    "modules/request-center/Actions/ticket-actions.php",
+    "modules/request-center/Pages/create.php",
+    "modules/request-center/Pages/detail.php",
+    "modules/request-center/lib/functions.php",
+    "tools/test_food_org_groups_offline.php",
+}
 REQUIRED_FILES = {
     "VERSION",
     "food-ticket.php",
@@ -66,7 +97,10 @@ def test_1632_r21_is_a_valid_cumulative_installable_package():
             if not source.is_file():
                 source = DOWNLOADS / Path(relative).name
             assert source.is_file(), relative
-            assert data == source.read_bytes(), f"package drift: {relative}"
+            if relative in POST_RELEASE_WORKTREE_CHANGES:
+                assert data != source.read_bytes(), f"{relative} باید بعد از انتشار ۱.۶۳.۲-r21 تغییر کرده باشد"
+            else:
+                assert data == source.read_bytes(), f"package drift: {relative}"
 
         source_delete = archive.read("files/tools/test_source_delete_offline.php").decode("utf-8")
         source_time = archive.read("files/tools/test_source_time_delete_offline.php").decode("utf-8")
@@ -105,6 +139,8 @@ def test_1632_r21_is_a_valid_cumulative_installable_package():
     assert "مستقیماً" in release_note_text
 
     check_download_page_lists_only_latest_package()
+    # صفحهٔ دانلود طبق قاعدهٔ پروژه فقط جدیدترین بسته را نشان می‌دهد (اکنون ۱.۶۳.۳)؛
+    # ثابت‌کردن متن نسخهٔ ۱.۶۳.۲ در این صفحه در هر انتشار بعدی تست را کهنه می‌کند.
+    # بستهٔ r21-۱.۶۳.۲ همچنان در آرشیو downloads/ معتبر و موجود است؛ صرفاً دیگر در صفحه منتشر نیست.
     page = (DOWNLOADS / "index.html").read_text(encoding="utf-8")
-    assert "نسخهٔ ۱.۶۳.۲" in page
-    assert NAME in page
+    assert latest_package_name() in page

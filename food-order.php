@@ -1011,10 +1011,14 @@ function food_order_org_map(): array
     $index = function_exists('org_group_unit_index') ? org_group_unit_index() : [];
     foreach ($index as $unit) {
         $type = (string) ($unit['unit_type'] ?? '');
-        if (in_array($type, ['deputy', 'management', 'liaison'], true)) {
+        if (in_array($type, ['deputy', 'management', 'liaison', 'office', 'ceo'], true)) {
+            $label = (string) ($unit['name'] ?? '');
+            if (function_exists('org_unit_display_name')) {
+                $label = org_unit_display_name($label, $type, (int) ($unit['company_id'] ?? 0));
+            }
             $groups['unit-' . (int) $unit['id']] = [
                 'key'   => 'unit-' . (int) $unit['id'],
-                'label' => (string) ($unit['name'] ?? ''),
+                'label' => $label,
                 'type'  => $type,
             ];
         }
@@ -1022,7 +1026,7 @@ function food_order_org_map(): array
     foreach (function_exists('org_group_company_roots') ? org_group_company_roots() : [] as $root) {
         $groups[(string) $root['key']] = ['key' => (string) $root['key'], 'label' => (string) $root['label'], 'type' => 'company'];
     }
-    $groups['none'] = ['key' => 'none', 'label' => 'بدون معاونت سازمانی', 'type' => 'none'];
+    $groups['none'] = ['key' => 'none', 'label' => 'بدون جایگاه', 'type' => 'none'];
 
     // فهرست همهٔ کاربران فعال با کد ملی/پرسنلی — یک کوئری، بدون N+1.
     $people = [];
@@ -1508,6 +1512,9 @@ function food_order_ensure_orderable_day(PDO $pdo, string $isoDate, string $meal
     if (!$calendar) {
         throw new RuntimeException('برای این تاریخ هنوز برنامهٔ غذایی ثبت نشده است.');
     }
+    if (function_exists('food_meal_closed_guard')) {
+        food_meal_closed_guard($isoDate, $mealType, 'سفارش/تغییر سفارش');
+    }
     $today = food_order_today();
     $dateObj = new DateTimeImmutable($isoDate, new DateTimeZone('UTC'));
     $todayObj = new DateTimeImmutable($today, new DateTimeZone('UTC'));
@@ -1539,6 +1546,9 @@ function food_order_lock_cancellable_day(PDO $pdo, string $isoDate, string $meal
     $calendar = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$calendar) {
         throw new RuntimeException('برای این تاریخ برنامهٔ غذایی پیدا نشد.');
+    }
+    if (function_exists('food_meal_closed_guard')) {
+        food_meal_closed_guard($isoDate, $mealType, 'لغو سفارش');
     }
     $dateObj = new DateTimeImmutable($isoDate, new DateTimeZone('UTC'));
     $todayObj = new DateTimeImmutable(food_order_today(), new DateTimeZone('UTC'));
@@ -2273,6 +2283,9 @@ function food_order_save_day(array $body, array $user): array
     if ($iso === null) {
         throw new RuntimeException('تاریخ برنامه معتبر نیست.');
     }
+    if (function_exists('food_meal_closed_guard')) {
+        food_meal_closed_guard($iso, $mealType, 'تغییر برنامهٔ غذا');
+    }
     $foodIds = array_values(array_unique(array_filter(array_map(static fn ($x): int => max(0, (int) $x), (array) ($body['food_ids'] ?? []))))) ;
     if (count($foodIds) > 3) {
         throw new RuntimeException('برای هر روز حداکثر سه گزینهٔ غذا می‌توان ثبت کرد.');
@@ -2419,6 +2432,7 @@ function food_order_status_summary(): array
 function food_order_api_body(): array
 {
     $raw = file_get_contents('php://input');
+    $raw = function_exists('fa_digits_normalize_digits') ? fa_digits_normalize_digits((string) $raw) : $raw;
     if (!is_string($raw) || trim($raw) === '') {
         return is_array($_POST ?? null) ? $_POST : [];
     }
@@ -2607,15 +2621,15 @@ function food_guest_request_roles(): array
     return ['primary_admin', 'supervisor', 'support_manager', 'manager', 'inspector'];
 }
 
-/** فقط کسانی که جایگاه مدیریتی در چارت دارند (مدیر واحدی که زیر یک معاونت است)؛ نقش سامانه ملاک نیست. */
+/**
+ * «بازبین جهانی» مهمان = ادمین اصلی و مدیر پشتیبانی (همان معیار food_order_user_is_cancel_reviewer).
+ * مدیران چارت —حتی پس از ارتقای خودکار نقش به manager— بازبین جهانی نیستند؛ پهنهٔ آن‌ها چترِ معاونت/بخش
+ * است (food_guest_visible_root_ids). تصمیم کاربر (۲۰۲۶-۱۱-۲۰): مدیر ادارهٔ مهمان ثبت‌کننده نباید همهٔ
+ * گزارش‌ها را ببیند؛ مهم این است گزارش «از کدام معاونت» داده شده.
+ */
 function food_guest_request_is_reviewer(array $user): bool
 {
-    if (function_exists('food_order_user_is_cancel_reviewer') && food_order_user_is_cancel_reviewer($user)) {
-        return true;
-    }
-    return (string) ($user['role'] ?? '') === 'manager'
-        && function_exists('user_service_group')
-        && user_service_group($user) === 'support';
+    return function_exists('food_order_user_is_cancel_reviewer') && food_order_user_is_cancel_reviewer($user);
 }
 
 function food_guest_request_allowed(array $user): bool
@@ -2753,23 +2767,170 @@ function food_guest_schema_ensure(): void
     }
 }
 
-/** معاونت‌های فعال چارت سازمانی (فهرست انتخاب در فرم و گزارش). */
-function food_guest_deputies(): array
+/** بخش‌های سازمانی فعال (۶ بخش: مدیرعامل، مستقل‌ها، معاونت‌ها، مدیریت مستقل، دفتر، شرکت همکار) — فهرست انتخاب در فرم و گزارش. */
+function org_root_units_compat(): array
 {
-    if (!function_exists('org_deputy_units')) {
+    if (function_exists('org_root_units')) {
+        return org_root_units();
+    }
+    // CLI/توزیع پیش‌نویس بدون organization.php: همان ۶ نوع را مستقیماً از چارت بخوانیم.
+    try {
+        $types = function_exists('org_root_types')
+            ? org_root_types()
+            : ['ceo', 'liaison', 'deputy', 'management', 'office', 'company_manager'];
+        $in = implode(',', array_fill(0, count($types), '?'));
+        $stmt = db()->prepare("SELECT id, name, unit_type FROM org_units WHERE unit_type IN ($in) AND is_active = 1 ORDER BY unit_type, sort_order, name");
+        $stmt->execute($types);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
         return [];
     }
+}
+
+function food_guest_deputies(): array
+{
     return array_map(
         static fn (array $u): array => ['id' => (int) $u['id'], 'name' => (string) $u['name']],
-        org_deputy_units()
+        org_root_units_compat()
     );
 }
 
+/** واحدهای ریشهٔ ۶ بخشی که «انتساب مهمان و مسیر درخواست» را تعریف می‌کنند. */
+function food_guest_root_types(): array
+{
+    return function_exists('org_root_types')
+        ? org_root_types()
+        : ['ceo', 'liaison', 'deputy', 'management', 'office', 'company_manager'];
+}
+
+/** نزدیک‌ترین سرشاخهٔ ۶ بخشی از یک واحد؛ با function_exists روی سازمان تا CLI بدون سازمان هم کار کند. */
+function food_guest_nearest_root_id(int $startUnitId, bool $activeOnly = true): int
+{
+    if ($startUnitId <= 0) {
+        return 0;
+    }
+    if (function_exists('org_nearest_root_id')) {
+        return org_nearest_root_id($startUnitId, $activeOnly);
+    }
+    $types = food_guest_root_types();
+    try {
+        $stmt = db()->prepare('SELECT id, parent_id, unit_type, is_active FROM org_units WHERE id = ? LIMIT 1');
+        $current = $startUnitId;
+        for ($depth = 0; $depth < 12 && $current > 0; $depth++) {
+            $stmt->execute([$current]);
+            $unit = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$unit) {
+                return 0;
+            }
+            if (in_array((string) $unit['unit_type'], $types, true)
+                && (!$activeOnly || (int) ($unit['is_active'] ?? 0) === 1)) {
+                return (int) $unit['id'];
+            }
+            $current = (int) ($unit['parent_id'] ?? 0);
+        }
+    } catch (Throwable $e) {
+        return 0;
+    }
+    return 0;
+}
+
+/** نزدیک‌ترین «معاونت» بالای یک واحد (شامل خود واحد)؛ 0 یعنی زیر هیچ معاونتی نیست. */
+function food_guest_nearest_deputy_id(int $startUnitId, bool $activeOnly = true): int
+{
+    if ($startUnitId <= 0) {
+        return 0;
+    }
+    try {
+        $stmt = db()->prepare('SELECT id, parent_id, unit_type, is_active FROM org_units WHERE id = ? LIMIT 1');
+        $current = $startUnitId;
+        for ($depth = 0; $depth < 12 && $current > 0; $depth++) {
+            $stmt->execute([$current]);
+            $unit = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$unit) {
+                return 0;
+            }
+            if ((string) $unit['unit_type'] === 'deputy'
+                && (!$activeOnly || (int) ($unit['is_active'] ?? 0) === 1)) {
+                return (int) $unit['id'];
+            }
+            $current = (int) ($unit['parent_id'] ?? 0);
+        }
+    } catch (Throwable $e) {
+        return 0;
+    }
+    return 0;
+}
+
 /**
- * معاونتِ کاربر از چارت سازمانی: از واحد خود کاربر (users.org_unit_id) و واحدهایی که مدیرشان است
- * شروع می‌کند و در سلسلهٔ والدها بالا می‌رود تا به واحد نوع deputy برسد. 0 یعنی پیدا نشد.
+ * چترِ «معاونت» برای یک واحد مدیریت‌شده: نزدیک‌ترین معاونت بالادست؛ اگر زیر هیچ معاونتی نیست،
+ * نزدیک‌ترین سرشاخهٔ ۶ بخشی (درخت مدیرعامل / واحد مستقل / شرکت همکار) جایگزین می‌شود.
+ * 0 یعنی هیچ‌کدام پیدا نشد.
  */
-function food_guest_user_deputy_id(array $user, bool $managedOnly = false): int
+function food_guest_umbrella_id(int $startUnitId): int
+{
+    $deputy = food_guest_nearest_deputy_id($startUnitId, false);
+    if ($deputy > 0) {
+        return $deputy;
+    }
+    return food_guest_nearest_root_id($startUnitId, false);
+}
+
+/** همهٔ سرشاخه‌های ۶ بخشی داخل یک چتر (شامل خود چتر)؛ نقشهٔ فرزندان در سطح درخواست کش می‌شود. */
+function food_guest_umbrella_root_ids(int $umbrellaId): array
+{
+    static $childrenMap = null;
+    if ($umbrellaId <= 0) {
+        return [];
+    }
+    if ($childrenMap === null) {
+        $childrenMap = [];
+        try {
+            foreach (db()->query('SELECT id, parent_id FROM org_units')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $childrenMap[(int) ($row['parent_id'] ?? 0)][] = (int) $row['id'];
+            }
+        } catch (Throwable $e) {
+            $childrenMap = [];
+        }
+    }
+    $rootTypes = array_fill_keys(food_guest_root_types(), true);
+    $typeMap = [];
+    static $unitTypes = null;
+    if ($unitTypes === null) {
+        try {
+            foreach (db()->query('SELECT id, unit_type FROM org_units')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $unitTypes[(int) $row['id']] = (string) $row['unit_type'];
+            }
+        } catch (Throwable $e) {
+            $unitTypes = [];
+        }
+    }
+    $found = [];
+    $stack = [$umbrellaId];
+    $seen = [];
+    while ($stack) {
+        $current = array_pop($stack);
+        if (isset($seen[$current])) {
+            continue;
+        }
+        $seen[$current] = true;
+        if (isset($rootTypes[$unitTypes[$current] ?? ''])) {
+            $found[] = $current;
+        }
+        foreach ($childrenMap[$current] ?? [] as $child) {
+            if (!isset($seen[$child])) {
+                $stack[] = $child;
+            }
+        }
+    }
+    return array_values(array_unique($found));
+}
+
+/**
+ * انتساب سازمانیِ کاربر از چارت: از واحد خود کاربر و واحدهایی که مدیرشان است شروع می‌کند
+ * و در سلسلهٔ والدها بالا می‌رود تا نزدیک‌ترین سرشاخهٔ ۶ بخشی (مدیرعامل، واحد مستقل، معاونت،
+ * مدیریت مستقل، دفتر مدیرعامل، شرکت همکار) پیدا شود. 0 یعنی جایگاه/سرشاخه‌ای ندارد.
+ */
+function food_guest_user_root_id(array $user, bool $managedOnly = false): int
 {
     $uid = (int) ($user['id'] ?? 0);
     if ($uid <= 0) {
@@ -2798,22 +2959,105 @@ function food_guest_user_deputy_id(array $user, bool $managedOnly = false): int
     } catch (Throwable $e) {
         // جدول‌های چارت سازمانی در دسترس نیستند.
     }
-    $unitStmt = db()->prepare('SELECT id, parent_id, unit_type, is_active FROM org_units WHERE id = ?');
     foreach (array_values(array_unique(array_filter($starts))) as $start) {
-        $current = (int) $start;
-        for ($depth = 0; $depth < 10 && $current > 0; $depth++) {
-            $unitStmt->execute([$current]);
-            $unit = $unitStmt->fetch(PDO::FETCH_ASSOC);
-            if (!$unit) {
-                break;
-            }
-            if ((string) $unit['unit_type'] === 'deputy' && (int) $unit['is_active'] === 1) {
-                return (int) $unit['id'];
-            }
-            $current = (int) ($unit['parent_id'] ?? 0);
+        $root = food_guest_nearest_root_id((int) $start, true);
+        if ($root > 0) {
+            return $root;
         }
     }
     return 0;
+}
+
+/**
+ * سابقهٔ سازگار: انتساب کاربر به نزدیک‌ترین سرشاخهٔ ۶ بخشی (قبلاً فقط «معاونت» بود).
+ * 0 یعنی پیدا نشد.
+ */
+/** واحدهایی که خود کاربر مستقیماً مدیریتشان می‌کند (نقاط شروع پهنهٔ مدیریتی؛ بدون فرزندان). */
+function food_guest_managed_unit_ids(array $user): array
+{
+    static $cache = [];
+    $uid = (int) ($user['id'] ?? 0);
+    if ($uid <= 0) {
+        return [];
+    }
+    if (isset($cache[$uid])) {
+        return $cache[$uid];
+    }
+    $ids = [];
+    try {
+        $stmt = db()->prepare('SELECT ou.id FROM org_units ou JOIN org_companies company ON company.id = ou.company_id AND company.is_active = 1 WHERE ou.manager_user_id = ? AND ou.is_active = 1 UNION SELECT m.unit_id FROM org_unit_managers m JOIN org_units ou ON ou.id = m.unit_id JOIN org_companies company ON company.id = ou.company_id AND company.is_active = 1 WHERE m.user_id = ? AND ou.is_active = 1');
+        $stmt->execute([$uid, $uid]);
+        $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) {
+        return $cache[$uid] = [];
+    }
+    return $cache[$uid] = array_values(array_unique(array_filter($ids)));
+}
+
+/**
+ * پهنهٔ «دیده‌شدن» درخواست‌های مهمان برای مدیر واحد/سرشاخه:
+ * - مدیران جهانی (ادمین اصلی، ساپورت منیجر و... — همان معیار «بازبین») ← null یعنی همه‌چیز.
+ * - بقیهٔ مدیران چارت ← برای هر واحدِ مدیریت‌شده، چترِ معاونت (نزدیک‌ترین معاونت بالادست؛ اگر معاونت
+ *   نداشت: نزدیک‌ترین سرشاخهٔ ۶ بخشی) و همهٔ سرشاخه‌های ۶ بخشیِ داخل همان چتر. مثلاً مدیرِ «ادارهٔ
+ *   اداری» زیر «معاونت اداری» کلِ معاونت اداری را می‌بیند، چون انتساب مهمان در سطح سرشاخه ثبت می‌شود
+ *   و اداره برای ما موضوعیت ندارد (تصمیم کاربر، ۲۰۲۶-۱۱-۲۰).
+ * - بدون جایگاه مدیریتی ← آرایهٔ خالی (فقط درخواست‌های خودش، مثل قبل).
+ */
+function food_guest_visible_root_ids(array $user): ?array
+{
+    static $cache = [];
+    if (function_exists('food_guest_request_is_reviewer') && food_guest_request_is_reviewer($user)) {
+        return null;
+    }
+    $uid = (int) ($user['id'] ?? 0);
+    if ($uid <= 0) {
+        return [];
+    }
+    if (isset($cache[$uid])) {
+        return $cache[$uid];
+    }
+    $managed = food_guest_managed_unit_ids($user);
+    if (!$managed) {
+        return $cache[$uid] = [];
+    }
+    // تصمیم کاربر (۲۰۲۶-۱۱-۲۰): برای مدیر اداره، اداره موضوعیت ندارد؛ این درخواست «از کدام معاونت»
+    // داده شده مهم است. پس چتر = نزدیک‌ترین معاونت بالای هر واحد مدیریت‌شده (اگر زیر هیچ معاونتی نبود:
+    // نزدیک‌ترین سرشاخهٔ ۶ بخشی — درخت مدیرعامل / واحد مستقل / شرکت همکار) و پهنه = خودِ چتر به‌همراه
+    // همهٔ سرشاخه‌های ۶ بخشیِ داخل همان چتر (مثلاً همان معاونت + مدیریت‌ها/ادارات/دفاترش).
+    $visible = [];
+    foreach ($managed as $unit) {
+        $umbrella = food_guest_umbrella_id((int) $unit);
+        if ($umbrella <= 0) {
+            continue;
+        }
+        foreach (food_guest_umbrella_root_ids($umbrella) as $rootId) {
+            $visible[] = $rootId;
+        }
+    }
+    $visible = array_values(array_unique($visible));
+    sort($visible);
+    return $cache[$uid] = $visible;
+}
+
+/** نرمال‌سازی (با کش) یک شناسهٔ ذخیره‌شده به سرشاخهٔ ۶ بخشی؛ 0 یعنی بی‌جایگاه. */
+function food_guest_stored_root_cached($storedId): int
+{
+    static $cache = [];
+    $id = (int) ($storedId ?? 0);
+    if ($id <= 0) {
+        return 0;
+    }
+    if (!isset($cache[$id])) {
+        $cache[$id] = function_exists('org_stored_attribution_root_id')
+            ? org_stored_attribution_root_id($id)
+            : food_guest_nearest_root_id($id, false);
+    }
+    return $cache[$id];
+}
+
+function food_guest_user_deputy_id(array $user, bool $managedOnly = false): int
+{
+    return food_guest_user_root_id($user, $managedOnly);
 }
 
 function food_guest_request_list(array $user, bool $includePast = false, bool $allRequests = false): array
@@ -2822,10 +3066,16 @@ function food_guest_request_list(array $user, bool $includePast = false, bool $a
     $now = food_order_now();
     $today = $now->format('Y-m-d');
     $uid = (int) ($user['id'] ?? 0);
-    if ($uid <= 0 || ($allRequests && !food_guest_request_is_reviewer($user))) {
+    if ($uid <= 0) {
+        throw new RuntimeException('دسترسی به فهرست درخواست‌ها مجاز نیست.');
+    }
+    if ($allRequests && !food_guest_request_is_reviewer($user) && food_guest_visible_root_ids($user) === []) {
+        // نه بازبین است نه مدیرِ هیچ زیردرختی از چارت — همان رفتار قبلی (جلوگیری از دسترسی).
         throw new RuntimeException('دسترسی به فهرست درخواست‌ها مجاز نیست.');
     }
     $isReviewer = $allRequests && food_guest_request_is_reviewer($user);
+    $visibleRoots = $allRequests && !$isReviewer ? food_guest_visible_root_ids($user) : null;
+    $isScopedViewer = !$isReviewer && $visibleRoots !== null && $visibleRoots !== [];
     $myDeputyId = food_guest_user_deputy_id($user, true);
     $canCreateRequest = food_guest_request_allowed($user);
     // فیلتر مالک در SQL و پیش از LIMIT اجرا می‌شود، حتی برای ادمین در پنجرهٔ شخصی.
@@ -2846,6 +3096,7 @@ function food_guest_request_list(array $user, bool $includePast = false, bool $a
     $stmt = db()->prepare(
         "SELECT r.id, r.request_date, r.meal_type, r.organization, r.guest_count, r.requester_name, r.note, r.status,
                 r.created_by, r.created_at, r.food_id, c.food_name, r.deputy_unit_id, ou.name AS deputy_name,
+                ou.unit_type AS deputy_type, ou.company_id AS deputy_company_id,
                 TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))) AS created_by_name
            FROM food_guest_requests r
            LEFT JOIN food_catalog c ON c.id = r.food_id
@@ -2858,6 +3109,13 @@ function food_guest_request_list(array $user, bool $includePast = false, bool $a
     $stmt->execute($params);
     $items = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if ($isScopedViewer && !$isReviewer) {
+            $rootId = food_guest_stored_root_cached($r['deputy_unit_id'] ?? 0);
+            if ($rootId <= 0 || !in_array($rootId, $visibleRoots, true)) {
+                // مدیرِ زیردرخت فقط رکوردهای منتسب به سرشاخهٔ زیردرخت خودش را می‌بیند.
+                continue;
+            }
+        }
         $canManage = $isReviewer || ($uid > 0 && (int) ($r['created_by'] ?? 0) === $uid);
         $date = (string) $r['request_date'];
         $active = (string) $r['status'] === 'active';
@@ -2879,7 +3137,9 @@ function food_guest_request_list(array $user, bool $includePast = false, bool $a
             'food_id' => $r['food_id'] === null ? null : (int) $r['food_id'],
             'food_name' => $r['food_name'] === null ? '' : (string) $r['food_name'],
             'deputy_unit_id' => $r['deputy_unit_id'] === null ? null : (int) $r['deputy_unit_id'],
-            'deputy_name' => (string) ($r['deputy_name'] ?? ''),
+            'deputy_name' => function_exists('org_unit_display_name')
+                ? org_unit_display_name((string) ($r['deputy_name'] ?? ''), (string) ($r['deputy_type'] ?? ''), (int) ($r['deputy_company_id'] ?? 0))
+                : (string) ($r['deputy_name'] ?? ''),
             'requester_name' => (string) $r['requester_name'],
             'note' => (string) ($r['note'] ?? ''),
             'status' => (string) $r['status'],
@@ -2921,6 +3181,9 @@ function food_guest_request_create(array $user, array $body): array
         throw new RuntimeException('تاریخ شمسی معتبر نیست.');
     }
     $mealType = food_order_meal_type($body['meal_type'] ?? 'lunch');
+    if (function_exists('food_meal_closed_guard')) {
+        food_meal_closed_guard($date, $mealType, 'ثبت درخواست مهمان');
+    }
     $dateError = food_guest_request_date_error($date);
     if ($dateError !== null) {
         throw new RuntimeException($dateError);
@@ -2935,16 +3198,25 @@ function food_guest_request_create(array $user, array $body): array
     }
     // نوع غذا حذف شده است؛ غذای مهمان را سلف طبق تشخیص مدیر تعیین می‌کند.
     $foodId = null;
-    // معاونتِ جایگاه مدیریتی فقط برای گزارش اختیاری ثبت می‌شود؛ مقدار ارسالی فرم قابل جعل نیست.
-    // کاربران دارای نقش مجاز بدون وابستگی به چارت هم می‌توانند درخواست مرکزی ثبت کنند.
+    // انتساب فقط از چارت می‌آید؛ بی‌جایگاهان (حتی نقش‌های مجاز ثابت) طبق سیاست «عضو نبودن در چارت = عضو نبودن در سازمان» حق ثبت مهمان ندارند.
     if (!food_guest_request_allowed($user)) {
         throw new RuntimeException('نقش شما مجاز به ثبت درخواست غذای مهمان نیست.');
     }
     $deputyId = food_guest_user_deputy_id($user, true);
-    $deputyId = $deputyId > 0 ? $deputyId : null;
-    $requester = trim((string) preg_replace('/\s+/u', ' ', (string) ($body['requester_name'] ?? '')));
+    if ($deputyId <= 0) {
+        throw new RuntimeException('این حساب هنوز در چارت سازمانی جایگاه فعالی ندارد؛ ثبت درخواست غذای مهمان برای آن ممکن نیست. ابتدا جایگاه حساب خود را در چارت سازمانی مشخص کنید.');
+    }
+    // نام ثبت‌کننده فقط از حساب نشست خوانده می‌شود (همان نام نمایشی صفحه)؛ مقدار ارسالی کلاینت پذیرفته نمی‌شود.
+    $profileRow = function_exists('food_order_user_row') ? (food_order_user_row((int) ($user['id'] ?? 0)) ?? $user) : $user;
+    $requester = function_exists('food_order_full_name')
+        ? trim(food_order_full_name($profileRow))
+        : trim((string) preg_replace('/\s+/u', ' ', (string) ($profileRow['full_name'] ?? '')));
+    $requester = trim((string) preg_replace('/\s+/u', ' ', $requester));
+    if (mb_strlen($requester) < 2) {
+        $requester = trim((string) ($user['username'] ?? ''));
+    }
     if (mb_strlen($requester) < 2 || mb_strlen($requester) > 150) {
-        throw new RuntimeException('نام درخواست‌دهنده باید بین ۲ تا ۱۵۰ نویسه باشد.');
+        throw new RuntimeException('نام حساب شما در سامانه معتبر نیست؛ با پشتیبانی تماس بگیرید.');
     }
     $note = trim((string) ($body['note'] ?? ''));
     if (mb_strlen($note) > 500) {
@@ -2973,6 +3245,9 @@ function food_guest_request_cancel(array $user, int $id, bool $ownerOnly = true)
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw new RuntimeException('درخواست پیدا نشد.');
+        }
+        if (function_exists('food_meal_closed_guard')) {
+            food_meal_closed_guard((string) ($row['request_date'] ?? ''), food_order_meal_type($row['meal_type'] ?? 'lunch'), 'لغو درخواست مهمان');
         }
         if (!food_guest_request_can_manage($user, $row)
             || (int) ($user['id'] ?? 0) <= 0
@@ -3005,6 +3280,9 @@ function food_guest_request_update(array $user, int $id, array $body, bool $owne
         throw new RuntimeException('تاریخ شمسی معتبر نیست.');
     }
     $mealType = food_order_meal_type($body['meal_type'] ?? 'lunch');
+    if (function_exists('food_meal_closed_guard')) {
+        food_meal_closed_guard($date, $mealType, 'ویرایش درخواست مهمان');
+    }
     $dateError = food_guest_request_date_error($date);
     if ($dateError !== null) {
         throw new RuntimeException($dateError);
@@ -3017,10 +3295,7 @@ function food_guest_request_update(array $user, int $id, array $body, bool $owne
     if ($count === false) {
         throw new RuntimeException('تعداد مهمان باید عددی بین ۱ تا ۵۰۰ باشد.');
     }
-    $requester = trim((string) preg_replace('/\s+/u', ' ', (string) ($body['requester_name'] ?? '')));
-    if (mb_strlen($requester) < 2 || mb_strlen($requester) > 150) {
-        throw new RuntimeException('نام درخواست‌دهنده باید بین ۲ تا ۱۵۰ نویسه باشد.');
-    }
+    // نام ثبت‌کننده از رکورد قبلی حفظ می‌شود؛ مقدار ارسالی کلاینت در ویرایش نادیده گرفته می‌شود.
     $note = trim((string) ($body['note'] ?? ''));
     if (mb_strlen($note) > 500) {
         throw new RuntimeException('یادداشت نباید بیش از ۵۰۰ نویسه باشد.');
@@ -3034,11 +3309,18 @@ function food_guest_request_update(array $user, int $id, array $body, bool $owne
         if (!$row) {
             throw new RuntimeException('درخواست پیدا نشد.');
         }
+        if (function_exists('food_meal_closed_guard')) {
+            food_meal_closed_guard((string) ($row['request_date'] ?? ''), food_order_meal_type($row['meal_type'] ?? 'lunch'), 'ویرایش درخواست مهمان');
+        }
         if (!food_guest_request_can_manage($user, $row)
             || (int) ($user['id'] ?? 0) <= 0
             || ($ownerOnly && (int) ($row['created_by'] ?? 0) !== (int) $user['id'])
             || (!$ownerOnly && !food_guest_request_is_reviewer($user))) {
             throw new RuntimeException('فقط مدیر ثبت‌کننده یا مدیر پشتیبانی می‌تواند این درخواست را ویرایش کند.');
+        }
+        // سیاست «عضو نبودن در چارت = عضو نبودن در سازمان»: مالک بدون جایگاه فعال در چارت، حتی ویرایشِ درخواست خودش را نمی‌تواند ثبت کند (مسیر پشتیبانی/ادمین باز می‌ماند تا اصلاح رکورد ممکن باشد).
+        if ($ownerOnly && food_guest_user_deputy_id($user, true) <= 0) {
+            throw new RuntimeException('این حساب هنوز در چارت سازمانی جایگاه فعالی ندارد؛ ویرایش درخواست غذای مهمان برای آن ممکن نیست. ابتدا جایگاه حساب خود را در چارت سازمانی مشخص کنید.');
         }
         if ((string) ($row['status'] ?? '') !== 'active') {
             throw new RuntimeException('درخواست لغوشده قابل ویرایش نیست.');
@@ -3047,8 +3329,8 @@ function food_guest_request_update(array $user, int $id, array $body, bool $owne
             throw new RuntimeException('مهلت ویرایش این درخواست گذشته است.');
         }
         db()->prepare(
-            'UPDATE food_guest_requests SET request_date = ?, meal_type = ?, organization = ?, guest_count = ?, requester_name = ?, note = ? WHERE id = ?'
-        )->execute([$date, $mealType, $organization, $count, $requester, $note === '' ? null : $note, $id]);
+            'UPDATE food_guest_requests SET request_date = ?, meal_type = ?, organization = ?, guest_count = ?, note = ? WHERE id = ?'
+        )->execute([$date, $mealType, $organization, $count, $note === '' ? null : $note, $id]);
         db()->commit();
     } catch (Throwable $e) {
         if (db()->inTransaction()) {
@@ -3056,7 +3338,7 @@ function food_guest_request_update(array $user, int $id, array $body, bool $owne
         }
         throw $e;
     }
-    $newValue = ['request_date' => $date, 'meal_type' => $mealType, 'organization' => $organization, 'guest_count' => (int) $count, 'requester_name' => $requester, 'note' => $note];
+    $newValue = ['request_date' => $date, 'meal_type' => $mealType, 'organization' => $organization, 'guest_count' => (int) $count, 'requester_name' => (string) ($row['requester_name'] ?? ''), 'note' => $note];
     food_order_audit('food_guest_request_update', $user, 'food_guest_request', $id, $row, $newValue);
     return ['ok' => true, 'message' => 'درخواست غذای مهمان ویرایش شد.'];
 }
@@ -3072,6 +3354,9 @@ function food_guest_request_delete(array $user, int $id, bool $ownerOnly = true)
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$row) {
             throw new RuntimeException('درخواست پیدا نشد.');
+        }
+        if (function_exists('food_meal_closed_guard')) {
+            food_meal_closed_guard((string) ($row['request_date'] ?? ''), food_order_meal_type($row['meal_type'] ?? 'lunch'), 'حذف درخواست مهمان');
         }
         if (!food_guest_request_can_manage($user, $row)
             || (int) ($user['id'] ?? 0) <= 0
@@ -3600,9 +3885,31 @@ function food_order_menu_api_handle(string $route, array $user): never
         food_order_require_permission($user, 'food.menu_edit');
         food_order_send_json(food_order_save_cancel_request_cutoff($user, food_order_api_body()));
     }
+    // Handle this route before the broader reconciliation module dispatch so even
+    // older module/dispatcher combinations cannot fall through to the generic 404.
+    if ($method === 'GET' && $route === 'food-menu/reconciliation-employees') {
+        if (!food_order_user_can($user, 'food.menu') && !food_order_user_can($user, 'food.menu_edit')) {
+            food_order_send_json(['error' => 'دسترسی به فهرست پرسنل مجاز نیست.'], 403);
+        }
+        $companyId = max(1, (int) ($user['company_id'] ?? 1));
+        // Include every active account in this company, including the current editor;
+        // do not silently omit elevated roles or truncate large-company results.
+        $stmt = db()->prepare("SELECT id, full_name, employee_number FROM users
+            WHERE company_id = ? AND is_active = 1
+            ORDER BY full_name, employee_number, id");
+        $stmt->execute([$companyId]);
+        $items = array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'name' => (string) ($row['full_name'] ?? ''),
+            'employee_number' => (string) ($row['employee_number'] ?? ''),
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+        food_order_send_json(['items' => $items]);
+    }
     try {
         if (in_array($route, [
             'food-menu/reconciliation', 'food-menu/reconciliation-save',
+            'food-menu/reconciliation-remainder',
+            'food-menu/guest-actuals',
             'food-menu/reconciliation-export', 'food-menu/invoice-upload', 'food-menu/invoice-file',
         ], true)) {
             if (!function_exists('food_reconciliation_api_handle')) {
@@ -3613,7 +3920,15 @@ function food_order_menu_api_handle(string $route, array $user): never
         if (in_array($route, ['food-menu/guest-requests', 'food-menu/guest-request-update', 'food-menu/guest-request-cancel', 'food-menu/guest-request-delete'], true)) {
             food_order_require_permission($user, $method === 'GET' ? 'food.menu' : 'food.menu_edit');
             if (!food_guest_request_is_reviewer($user)) {
-                throw new RuntimeException('دسترسی به مدیریت درخواست‌های مهمان مجاز نیست.');
+                // C10 — دیده‌بان‌های زیردرخت: مدیران چارت (غیربازبین) که مجوز food.menu/food.menu_edit
+                // صریحاً به آن‌ها اعطا شده، فقط فهرست «خواندن» زیردرخت خودشان را می‌بینند.
+                // عملیات نوشتن (ویرایش/لغو/حذفِ دیگران) همچنان بازبین‌محور می‌ماند.
+                $scopedRoots = $method === 'GET' && $route === 'food-menu/guest-requests'
+                    ? food_guest_visible_root_ids($user)
+                    : [];
+                if (!is_array($scopedRoots) || $scopedRoots === []) {
+                    throw new RuntimeException('دسترسی به مدیریت درخواست‌های مهمان مجاز نیست.');
+                }
             }
             if ($method === 'GET' && $route === 'food-menu/guest-requests') {
                 food_order_send_json(food_guest_request_list($user, true, true) + ['allowed' => true]);
@@ -3849,7 +4164,7 @@ function food_order_render_page(array $user): never
     if (food_guest_request_allowed($user) && food_guest_schema_ready()) {
         echo '<div hidden id="food-guest-app" data-api="index.php?page=food-order&amp;food_api=" data-csrf="' . e(csrf_token()) . '" data-self-name="' . e(food_order_full_name($profile)) . '"></div>';
     }
-    echo '<script defer src="assets/food-order-calendar.js?v=1"></script><script defer src="assets/food-order.js?v=25"></script><script defer src="assets/food-order-guest.js?v=8"></script>';
+    echo '<script defer src="assets/food-order-calendar.js?v=1"></script><script defer src="assets/food-order.js?v=25"></script><script defer src="assets/food-order-guest.js?v=1.63.3"></script>';
     render_footer();
     exit;
 }

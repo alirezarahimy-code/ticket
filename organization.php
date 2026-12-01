@@ -126,11 +126,76 @@ function org_company_display_name(array $company): string
 
 function org_company_user_label(int $companyId): string
 {
-    return match ($companyId) {
-        1 => 'شرکت اصلی',
-        2 => 'شرکت همکار',
-        default => 'بدون شرکت',
-    };
+    if ($companyId <= 0 || !org_has_company_schema()) {
+        return 'بدون شرکت';
+    }
+    $display = org_company_display_name_for_id($companyId);
+    return $display !== '' ? $display : 'بدون شرکت';
+}
+
+/** نام نمایشی شرکت شریک از جدول org_companies (با کش static). */
+function org_partner_company_display_name(): string
+{
+    static $partner = null;
+    if ($partner === null) {
+        $partner = '';
+        foreach (org_companies_all() as $company) {
+            if ((string) ($company['company_type'] ?? '') === 'partner') {
+                $partner = trim((string) $company['name']);
+                break;
+            }
+        }
+    }
+    return $partner;
+}
+
+/** نام نمایشی یک شرکت بر اساس شناسهٔ آن؛ '' اگر شرکت فعال یافت نشد. */
+function org_company_display_name_for_id(int $companyId): string
+{
+    if ($companyId <= 0) {
+        return '';
+    }
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        foreach (org_companies_all() as $company) {
+            $cache[(int) $company['id']] = trim((string) $company['name']);
+        }
+    }
+    return $cache[$companyId] ?? '';
+}
+
+/**
+ * نام نمایشی هر واحد چارت برای نمایش در همهٔ فهرست‌ها/گزارش‌ها:
+ *  - «مدیر شرکت همکار» (company_manager) همیشه با نام تنظیماتی شرکت همکار دیده می‌شود؛
+ *  - «واحد مستقل (نمایندگی)» پسوند «(مستقل)» می‌گیرد؛
+ *  - هر واحدِ شرکت همکار (به‌جز سرشاخهٔ شرکت) با پیشوند «نام شرکت همکار.» دیده می‌شود
+ *    (مثل «آریا ۲.اداری») تا معاونت/ادارهٔ هم‌نامِ شرکت اصلی و شرکت همکار در همه‌جا
+ *    قابل تشخیص باشند؛ نام شرکت اصلی بدون تغییر می‌ماند.
+ */
+function org_unit_display_name(string $name, string $type, int $companyId): string
+{
+    $label = trim($name);
+    $type = trim($type);
+    $suffix = '';
+    if ($type === 'liaison') {
+        $label = $label === '' ? 'واحد مستقل' : $label;
+        $suffix = ' (مستقل)';
+    } elseif ($label === '') {
+        $label = $type === 'company_manager' ? 'شرکت همکار' : 'بخش سازمانی';
+    }
+    $companyType = $companyId > 0 ? org_company_type_for_id($companyId) : '';
+    $companyName = $companyId > 0 ? org_company_display_name_for_id($companyId) : '';
+    if ($companyName === '' && $companyType === 'partner') {
+        $companyName = org_partner_company_display_name();
+    }
+    if ($type === 'company_manager') {
+        return $companyName !== '' ? $companyName : $label;
+    }
+    if ($companyType === 'partner' && $companyName !== '') {
+        return $companyName . '.' . $label . $suffix;
+    }
+    return $label . $suffix;
 }
 
 function org_company_by_id(int $companyId): ?array
@@ -298,9 +363,194 @@ function org_liaison_units(?int $companyId = null): array
     return $result;
 }
 
+/** نوع‌های سرشاخهٔ «بخش‌های سازمان» (۶ بخش): مدیرعامل، واحدهای مستقل، معاونت‌ها، مدیریت مستقل، دفتر مدیرعامل، شرکت همکار. */
+function org_root_types(): array
+{
+    return ['ceo', 'liaison', 'deputy', 'management', 'office', 'company_manager'];
+}
+
+/** نام نمایشی سرشاخهٔ ۶ بخشی (همان منطق org_unit_display_name برای هر دو شرکت). */
+function org_root_display_name(array $unit): string
+{
+    return org_unit_display_name((string) ($unit['name'] ?? ''), (string) ($unit['unit_type'] ?? ''), (int) ($unit['company_id'] ?? 0));
+}
+
+/** فهرست سرشاخه‌های فعال هر دو درخت (۶ بخش) برای فهرست‌های یک‌دست «بخش سازمانی». ترتیب: مدیرعامل، مستقل‌ها، معاونت‌ها، مدیریت مستقل، دفتر، شرکت همکار. */
+function org_root_units(): array
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    org_ensure_schema();
+    $types = org_root_types();
+    $in = implode(',', array_fill(0, count($types), '?'));
+    try {
+        $query = db()->prepare('SELECT ou.id, ou.name, ou.unit_type, ou.parent_id, ou.company_id, ou.chart_side FROM org_units ou WHERE ou.is_active = 1 AND ou.unit_type IN (' . $in . ') ORDER BY FIELD(ou.unit_type, "ceo","liaison","deputy","management","office","company_manager"), ou.chart_side, ou.name');
+        $query->execute($types);
+        $rows = [];
+        foreach ($query->fetchAll() as $unit) {
+            $rows[] = [
+                'id' => (int) $unit['id'],
+                'name' => org_root_display_name($unit),
+                'unit_type' => (string) $unit['unit_type'],
+                'company_id' => (int) ($unit['company_id'] ?? 0),
+                'chart_side' => (string) ($unit['chart_side'] ?? ''),
+            ];
+        }
+        return $cache = $rows;
+    } catch (Throwable $e) {
+        if (function_exists('app_error_log')) {
+            app_error_log('[org] root units failed: ' . $e->getMessage());
+        }
+        return $cache = [];
+    }
+}
+
+/** نقش‌هایی که می‌توانند «بخش سازمانی / معاونت / بخش» را دستی انتخاب کنند (ثبت به‌جای دیگران): کارشناس (agent)، سوپروایزر، مدیر پشتیبانی و ادمین اصلی. بقیهٔ نقش‌ها — حتی مدیر — مقدار را از چارت می‌گیرند. */
+function org_section_override_allowed(?string $role): bool
+{
+    return in_array((string) $role, ['agent', 'supervisor', 'support_manager', 'primary_admin'], true);
+}
+
+/** ریشهٔ ۶ بخشیِ کاربر از چارت؛ 0 یعنی جایگاه فعال ندارد (بدون جایگاه). */
+function user_org_root_id(array $user): int
+{
+    $unitId = user_org_unit_id($user);
+    if ($unitId <= 0) {
+        return 0;
+    }
+    return org_nearest_root_id($unitId, true);
+}
+
+/** نزدیک‌ترین سرشاخهٔ ۶ بخشی از یک واحد (بالا رفتن سلسلهٔ والدها). 0 یعنی جایگاه یا سرشاخه‌ای ندارد. */
+function org_nearest_root_id(int $startUnitId, bool $activeOnly = true): int
+{
+    if ($startUnitId <= 0) {
+        return 0;
+    }
+    org_ensure_schema();
+    $types = org_root_types();
+    $stmt = db()->prepare('SELECT id, parent_id, unit_type, is_active FROM org_units WHERE id = ? LIMIT 1');
+    $current = $startUnitId;
+    for ($depth = 0; $depth < 12 && $current > 0; $depth++) {
+        try {
+            $stmt->execute([$current]);
+            $unit = $stmt->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            return 0;
+        }
+        if (!$unit) {
+            return 0;
+        }
+        if (in_array((string) $unit['unit_type'], $types, true)
+            && (!$activeOnly || (int) ($unit['is_active'] ?? 0) === 1)) {
+            return (int) $unit['id'];
+        }
+        $current = (int) ($unit['parent_id'] ?? 0);
+    }
+    return 0;
+}
+
+/** نرمال‌سازی شناسهٔ ذخیره‌شدهٔ انتساب (هر سطحی از چارت، حتی قدیمی) به نزدیک‌ترین سرشاخهٔ ۶ بخشی؛ برای داده‌های تاریخی بازنویسی نمی‌شود، فقط برای گزارش محاسبه می‌شود. 0 یعنی بی‌جایگاه. */
+function org_stored_attribution_root_id($storedId): int
+{
+    $id = (int) ($storedId ?? 0);
+    if ($id <= 0) {
+        return 0;
+    }
+    return org_nearest_root_id($id, false);
+}
+
+/** نوع شرکت بر اساس شناسه (own|partner|'') با کش یک‌باره از org_companies. */
+function org_company_type_for_id(int $companyId): string
+{
+    if ($companyId <= 0) {
+        return '';
+    }
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        try {
+            foreach (db()->query('SELECT id, company_type FROM org_companies WHERE is_active = 1')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $map[(int) $row['id']] = (string) ($row['company_type'] ?? '');
+            }
+        } catch (Throwable $ignored) {
+            $map = [];
+        }
+    }
+    return $map[$companyId] ?? '';
+}
+
+/** نوع شرکتِ یک واحد چارت (own|partner|'') */
+function org_unit_company_type(array $unit): string
+{
+    return org_company_type_for_id((int) ($unit['company_id'] ?? 0));
+}
+
+/**
+ * نام ردیف رسیدگی (departments) برای یک سرشاخهٔ سازمانی.
+ * شرکت اصلی: همان نام چارت (بدون تغییر). شرکت همکار: «نام شرکت همکار.نام سرشاخه»
+ * (مثل «آریا ۲.اداری») تا با معاونت هم‌نامِ شرکت اصلی تداخل نکند؛ سرشاخهٔ company_manager
+ * خودِ شرکت است و همان نام پیکربندی‌شده را می‌گیرد. اگر نام شرکت همکار ثبت نشده باشد، نام چارت برگردانده می‌شود.
+ */
+function org_routing_department_name(array $unit): string
+{
+    $rawName = trim((string) ($unit['name'] ?? ''));
+    $rawType = trim((string) ($unit['unit_type'] ?? ''));
+    $display = $rawName;
+    if ($rawType === 'liaison' && $display === '') {
+        $display = 'واحد مستقل';
+    }
+    if ($rawType === 'liaison') {
+        $display .= ' (مستقل)';
+    }
+    if ($display === '') {
+        $display = function_exists('org_root_display_name') ? org_root_display_name($unit) : '';
+    }
+    if ((string) ($unit['unit_type'] ?? '') === '') {
+        return $display;
+    }
+    if (org_unit_company_type($unit) !== 'partner') {
+        return $display;
+    }
+    $companyId = (int) ($unit['company_id'] ?? 0);
+    $companyName = $companyId > 0 ? org_company_display_name_for_id($companyId) : '';
+    if ($companyName === '') {
+        $companyName = org_partner_company_display_name();
+    }
+    if ($companyName === '') {
+        return $display;
+    }
+    if ((string) ($unit['unit_type'] ?? '') === 'company_manager') {
+        return $companyName;
+    }
+    return $companyName . '.' . $display;
+}
+
+/** آیا ستون نگاشت org_root_unit_id روی جدول departments وجود دارد؟ (idempotent) */
+function org_routing_map_available(): bool
+{
+    static $available = null;
+    if ($available !== null) {
+        return $available;
+    }
+    try {
+        db()->query('SELECT org_root_unit_id FROM departments LIMIT 1');
+        $available = true;
+    } catch (Throwable $ignored) {
+        $available = false;
+    }
+    return $available;
+}
+
 /**
  * تبدیل معاونت سازمانی انتخاب‌شده به معاونتِ مسیر رسیدگی (departments).
- * اگر department هم‌نام وجود داشته باشد همان برگردانده می‌شود، در غیر این صورت ساخته می‌شود.
+ * پایداری: ردیف رسیدگی با شناسهٔ واحد چارت (org_root_unit_id) شناسایی می‌شود؛ تغییر نام چارت یا شرکت
+ * دیگر «ردیف رسیدگی جدید» نمی‌سازد. ردیف‌های قبلی (هم‌نام) در اولین فراخوانی «ادعا» (claim) می‌شوند:
+ * شرکت اصلی → ردیف هم‌نام را نگه می‌دارد؛ شرکت همکار (غیر از سرشاخهٔ شرکت) → ردیف هم‌نام شرکت همکار
+ * به ردیف «نام شرکت.نام سرشاخه» تغییرنام می‌یابد؛ سرشاخهٔ شرکت همکار ردیف قدیمی «شرکت همکار» را ادعا و
+ * با نام پیکربندی‌شدهٔ فعلی جایگزین می‌کند. هیچ ارجاعی (tickets/cd_dvd/OLA/کاربران) چون با id است نمی‌شکند.
  */
 function org_unit_routing_department_id(int $unitId): int
 {
@@ -308,28 +558,86 @@ function org_unit_routing_department_id(int $unitId): int
         return 0;
     }
     $unit = org_unit_by_id($unitId);
-    if ($unit === null || (string) ($unit['unit_type'] ?? '') !== 'deputy') {
+    if ($unit === null || !in_array((string) ($unit['unit_type'] ?? ''), org_root_types(), true)) {
         return 0;
     }
-    $name = trim((string) $unit['name']);
-    if ($name === '') {
+    $routingName = org_routing_department_name($unit);
+    if ($routingName === '') {
+        $routingName = trim((string) ($unit['name'] ?? ''));
+    }
+    if ($routingName === '') {
         return 0;
     }
-    $find = db()->prepare('SELECT id FROM departments WHERE name = ? LIMIT 1');
-    $find->execute([$name]);
-    $found = $find->fetchColumn();
-    if ($found !== false) {
-        return (int) $found;
+    $mapReady = org_routing_map_available();
+
+    // ۱) شناسایی با نگاشت پایدار — تغییر نام چارت/شرکت دیگر اثر نمی‌گذارد
+    if ($mapReady) {
+        $query = db()->prepare('SELECT id FROM departments WHERE org_root_unit_id = ? LIMIT 1');
+        $query->execute([$unitId]);
+        $hit = (int) ($query->fetchColumn() ?: 0);
+        if ($hit > 0) {
+            return $hit;
+        }
     }
+
+    // ۲) ادعای ردیف‌های موجود (هم‌نام) — تعیین ترتیب کاندیدها بر اساس نوع سرشاخه
+    $isPartner = org_unit_company_type($unit) === 'partner';
+    $isCompanyManager = (string) ($unit['unit_type'] ?? '') === 'company_manager';
+    $candidates = $isPartner
+        ? ($isCompanyManager ? [$routingName, 'شرکت همکار'] : [$routingName])
+        : [$routingName];
+    foreach ($candidates as $candidate) {
+        if ($candidate === '') {
+            continue;
+        }
+        $find = db()->prepare('SELECT id FROM departments WHERE name = ? LIMIT 1');
+        $find->execute([$candidate]);
+        $foundId = (int) ($find->fetchColumn() ?: 0);
+        if ($foundId <= 0) {
+            continue;
+        }
+        if ($mapReady) {
+            $claim = db()->prepare('UPDATE departments SET org_root_unit_id = ? WHERE id = ? AND org_root_unit_id IS NULL');
+            $claim->execute([$unitId, $foundId]);
+            if ($claim->rowCount() === 0) {
+                // ردیف از قبل به واحد دیگری نگاشت شده است؛ این سرشاخه مسیری تازه می‌سازد
+                $owner = db()->prepare('SELECT org_root_unit_id FROM departments WHERE id = ? LIMIT 1');
+                $owner->execute([$foundId]);
+                if ((int) ($owner->fetchColumn() ?: 0) !== $unitId) {
+                    continue;
+                }
+            } elseif ($candidate !== $routingName) {
+                // نمایش یکدست با نام پیکربندی‌شده (مثلاً «شرکت همکار» → «آریا ۲») — بهترین تلاش؛ ناموفق بودن مانع پایداری نمی‌شود
+                try {
+                    $rename = db()->prepare('UPDATE departments SET name = ? WHERE id = ? AND name = ?');
+                    $rename->execute([$routingName, $foundId, $candidate]);
+                } catch (Throwable $ignored) {
+                    // تداخل نام: ردیف با همان نام قبلی و Map درست باقی می‌ماند
+                }
+            }
+        }
+        return $foundId;
+    }
+
+    // ۳) ساخت ردیف تازه
     $code = trim((string) ($unit['code'] ?? ''));
     try {
-        $insert = db()->prepare('INSERT INTO departments (name, code, is_active) VALUES (?, ?, 1)');
-        $insert->execute([$name, $code !== '' ? $code : null]);
+        if ($mapReady) {
+            $insert = db()->prepare('INSERT INTO departments (name, code, is_active, org_root_unit_id) VALUES (?, ?, 1, ?)');
+            $insert->execute([$routingName, $code !== '' ? $code : null, $unitId]);
+        } else {
+            $insert = db()->prepare('INSERT INTO departments (name, code, is_active) VALUES (?, ?, 1)');
+            $insert->execute([$routingName, $code !== '' ? $code : null]);
+        }
         return (int) db()->lastInsertId();
     } catch (Throwable $exception) {
-        $retry = db()->prepare('SELECT id FROM departments WHERE name = ? LIMIT 1');
-        $retry->execute([$name]);
-        return (int) ($retry->fetchColumn() ?: 0);
+        $retry = db()->prepare('SELECT id FROM departments WHERE name = ? AND org_root_unit_id = ? LIMIT 1');
+        $retry->execute([$routingName, $unitId]);
+        $deptId = (int) ($retry->fetchColumn() ?: 0);
+        if ($deptId > 0) {
+            return $deptId;
+        }
+        return 0;
     }
 }
 
@@ -685,7 +993,8 @@ function org_restore_snapshot(array $target, array $expected, ?int $companyId = 
  */
 function org_position_unit_types(): array
 {
-    return ['ceo', 'company_manager', 'deputy', 'management', 'office', 'department'];
+    // liaison (واحدهای مستقل) هم نقش خودکار manager می‌گیرد تا مدیران آنها بتوانند مهمان درخواست کنند و به باشگاه مدیرعامل/همکار اضافه شوند.
+    return ['ceo', 'company_manager', 'deputy', 'management', 'office', 'department', 'liaison'];
 }
 
 function org_exempt_roles(): array

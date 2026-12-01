@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS departments (
     manager_user_id INT UNSIGNED NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_departments_manager (manager_user_id)
+    org_root_unit_id INT UNSIGNED NULL,
+    INDEX idx_departments_manager (manager_user_id),
+    INDEX idx_departments_org_root_unit_id (org_root_unit_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS org_companies (
@@ -1386,6 +1388,23 @@ CREATE TABLE IF NOT EXISTS food_meal_reconciliations (
     INDEX idx_food_meal_reconciliation_month_meal (food_date, meal_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS food_guest_actuals (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    food_date DATE NOT NULL,
+    meal_type ENUM('lunch','dinner') NOT NULL DEFAULT 'lunch',
+    root_unit_id INT UNSIGNED NOT NULL DEFAULT 0,
+    root_name VARCHAR(190) NOT NULL DEFAULT '',
+    root_type VARCHAR(32) NOT NULL DEFAULT '',
+    requested_count INT UNSIGNED NOT NULL DEFAULT 0,
+    actual_count INT UNSIGNED NOT NULL DEFAULT 0,
+    created_by INT UNSIGNED NULL,
+    updated_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_food_guest_actuals_day (food_date, meal_type, root_unit_id),
+    KEY idx_food_guest_actuals_root (root_unit_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS food_monthly_invoices (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     invoice_month DATE NOT NULL,
@@ -1394,6 +1413,8 @@ CREATE TABLE IF NOT EXISTS food_monthly_invoices (
     invoice_number VARCHAR(100) NOT NULL,
     portion_count INT UNSIGNED NOT NULL,
     amount_toman BIGINT UNSIGNED NULL,
+    amount_irr BIGINT UNSIGNED NULL,
+    finalized_at DATETIME NULL,
     original_name VARCHAR(255) NOT NULL,
     stored_name VARCHAR(96) NOT NULL,
     mime_type VARCHAR(120) NOT NULL,
@@ -1404,6 +1425,7 @@ CREATE TABLE IF NOT EXISTS food_monthly_invoices (
     UNIQUE KEY uq_food_monthly_invoice_number (invoice_month, supplier_name, invoice_number),
     UNIQUE KEY uq_food_monthly_invoice_stored_name (stored_name),
     INDEX idx_food_monthly_invoice_month (invoice_month, invoice_date),
+    INDEX idx_food_monthly_invoice_finalized (invoice_month, finalized_at),
     INDEX idx_food_monthly_invoice_uploaded_by (uploaded_by, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1600,5 +1622,56 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.62.95', '037-food-auto-receipts-delivered.sql'),
     -- ۰۳۵: جدولش را همین اسکیما چند خط بالاتر می‌سازد؛ بدون این ردیف، نصب تازه
     -- هشدار کاذب «۰۳۵ اجرا نشده» می‌داد. فایل مهاجرت هم idempotent است.
-    ('1.63', '035-request-center-appointments.sql');
+    ('1.63', '035-request-center-appointments.sql'),
+    -- ۰۳۸ و ۰۳۹ نیز در این اسکیما اعمال/idempotent هستند؛ بدون این ردیف‌ها نصب تازه هشدار کاذب «اجرا نشده» می‌داد.
+    ('1.63.2', '038-food-guest-actuals.sql'),
+    ('1.63.2', '039-liaison-manager-role-sync.sql'),
+    -- ۰۴۰ نیز idempotent است و در این اسکیما اعمال می‌شود (نگاشت پایدار ردیف رسیدگی به واحد چارت).
+    ('1.63.3', '040-org-routing-departments.sql'),
+    ('1.63.4', '041-food-monthly-prices-and-leftover-allocations.sql'),
+    ('1.63.4', '042-food-invoice-finalization-state.sql');
 
+
+
+-- Tables added in 1.63.4
+-- 041 — قیمت قطعی ماهانه، تخصیص مستقل مانده و مبلغ فاکتور به ریال.
+
+CREATE TABLE IF NOT EXISTS food_monthly_prices (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_month DATE NOT NULL,
+    food_id INT UNSIGNED NOT NULL,
+    price_irr BIGINT UNSIGNED NOT NULL,
+    invoice_id BIGINT UNSIGNED NOT NULL,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_food_month_price (invoice_month, food_id),
+    INDEX idx_food_month_price_food_month (food_id, invoice_month),
+    CONSTRAINT fk_food_month_price_food FOREIGN KEY (food_id) REFERENCES food_catalog(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_food_month_price_invoice FOREIGN KEY (invoice_id) REFERENCES food_monthly_invoices(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS food_leftover_allocations (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reconciliation_id BIGINT UNSIGNED NOT NULL,
+    employee_id INT UNSIGNED NOT NULL,
+    quantity INT UNSIGNED NOT NULL,
+    is_current TINYINT(1) NOT NULL DEFAULT 1,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_food_leftover_reconciliation (reconciliation_id),
+    INDEX idx_food_leftover_employee (employee_id, created_at),
+    CONSTRAINT fk_food_leftover_reconciliation FOREIGN KEY (reconciliation_id) REFERENCES food_meal_reconciliations(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS food_reconciliation_change_audit (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reconciliation_id BIGINT UNSIGNED NOT NULL,
+    action VARCHAR(80) NOT NULL,
+    changed_by INT UNSIGNED NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reason VARCHAR(500) NULL,
+    old_value LONGTEXT NULL,
+    new_value LONGTEXT NULL,
+    INDEX idx_food_recon_audit_target (reconciliation_id, changed_at),
+    INDEX idx_food_recon_audit_user (changed_by, changed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

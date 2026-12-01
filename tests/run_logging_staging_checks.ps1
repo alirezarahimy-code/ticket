@@ -7,6 +7,13 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Php = if ($env:PHP_EXE) { $env:PHP_EXE } else { (Get-Command php.exe -ErrorAction Stop).Source }
 $Python = if ($env:PYTHON_EXE) { $env:PYTHON_EXE } else { (Get-Command python.exe -ErrorAction Stop).Source }
 
+function Write-GitHubFailureAnnotation {
+    param([Parameter(Mandatory=$true)][string]$Title, [Parameter(Mandatory=$true)][string]$Message)
+    if (-not $env:GITHUB_ACTIONS) { return }
+    $safe = $Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+    Write-Host "::error title=$Title::$safe"
+}
+
 function Invoke-PhpTest {
     param([Parameter(Mandatory=$true)][string]$Path, [string[]]$Arguments = @(), [switch]$RequireExecution)
     $output = @(& $Php $Path @Arguments 2>&1)
@@ -18,7 +25,11 @@ function Invoke-PhpTest {
         Write-Warning "SKIP (not counted as PASS): $([System.IO.Path]::GetFileName($Path))"
         return 'SKIP'
     }
-    if ($exitCode -ne 0) { throw "PHP test failed (exit $exitCode): $Path" }
+    if ($exitCode -ne 0) {
+        $detail = ($output | ForEach-Object { [string]$_ }) -join "`n"
+        Write-GitHubFailureAnnotation -Title 'PHP acceptance test failed' -Message ("{0} (exit {1})`n{2}" -f $Path, $exitCode, $detail)
+        throw "PHP test failed (exit $exitCode): $Path"
+    }
     return 'PASS'
 }
 
@@ -68,8 +79,14 @@ $PythonTestFiles = @(
     Get-Item (Join-Path $Root 'tests/test_migration_registry_seed.py')
     Get-Item (Join-Path $Root 'tests/test_backup_restore_static.py')
 ) | Sort-Object FullName -Unique
-& $Python -m pytest -q @($PythonTestFiles.FullName)
-if ($LASTEXITCODE -ne 0) { throw 'Python Logging/static contract tests failed.' }
+$pytestOutput = @(& $Python -m pytest -q @($PythonTestFiles.FullName) 2>&1)
+$pytestExitCode = $LASTEXITCODE
+$pytestOutput | ForEach-Object { Write-Host $_ }
+if ($pytestExitCode -ne 0) {
+    $detail = ($pytestOutput | ForEach-Object { [string]$_ }) -join "`n"
+    Write-GitHubFailureAnnotation -Title 'Python Logging/static contracts failed' -Message $detail
+    throw 'Python Logging/static contract tests failed.'
+}
 
 if ($RunOperational) {
     if ([string]::IsNullOrWhiteSpace($env:ITSM_TEST_DSN) -or $env:ITSM_TEST_ALLOW_DESTRUCTIVE -ne 'YES') {

@@ -58,7 +58,7 @@ if (is_file(__DIR__ . '/food-ticket-import.php')) {
 
 /** نسخهٔ پنل (food-ticket-web/index.html). پنل همان عدد را دارد و اگر مرورگر
  *  نسخهٔ کش‌شدهٔ قدیمی را نشان دهد، خودش هشدار می‌دهد. */
-const FOOD_TICKET_PANEL_VERSION = '1.37.53';
+const FOOD_TICKET_PANEL_VERSION = '1.37.62';
 
 function food_ticket_panel_version(): string
 {
@@ -75,8 +75,90 @@ function food_ticket_is_support_manager(array $user): bool
     return in_array((string) ($user['role'] ?? ''), ['manager', 'support_manager'], true) && user_service_group($user) === 'support';
 }
 
+/**
+ * تعیین دسترسی غایبین ناهار فقط از انتساب مدیرِ نشست‌دار در چارت فعلی.
+ * مدیران واحدهای غیرمعاونت، حتی با food.reports، از این مسیر مجوز نمی‌گیرند.
+ * خروجی unit_ids و unit_labels صرفاً از DB سمت سرور ساخته می‌شود.
+ */
+function food_ticket_absent_lunch_scope(array $user): array
+{
+    if (food_ticket_is_primary_admin($user) || food_ticket_is_support_manager($user)) {
+        return ['allowed' => true, 'global' => true, 'unit_ids' => null, 'unit_labels' => []];
+    }
+    if ((int) ($user['id'] ?? 0) <= 0
+        || !function_exists('user_can')
+        || !user_can($user, 'food.absent.own_deputy')
+        || !function_exists('db')
+        || !function_exists('org_ensure_schema')) {
+        return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+    }
+
+    try {
+        org_ensure_schema();
+        $managerId = (int) $user['id'];
+        $rootsQuery = db()->prepare(
+            "SELECT DISTINCT ou.id, ou.company_id, ou.name
+               FROM org_units ou
+               LEFT JOIN org_unit_managers oum ON oum.unit_id = ou.id AND oum.user_id = ?
+              WHERE ou.is_active = 1 AND ou.unit_type = 'deputy'
+                AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)"
+        );
+        $rootsQuery->execute([$managerId, $managerId]);
+        $roots = $rootsQuery->fetchAll(PDO::FETCH_ASSOC);
+        if (!$roots) {
+            return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+        }
+
+        $unitRows = db()->query('SELECT id, parent_id, company_id, name FROM org_units WHERE is_active = 1')->fetchAll(PDO::FETCH_ASSOC);
+        $children = [];
+        $byId = [];
+        foreach ($unitRows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $parentId = (int) ($row['parent_id'] ?? 0);
+            if ($id <= 0) continue;
+            $byId[$id] = $row;
+            $children[$parentId][] = $id;
+        }
+
+        $unitIds = [];
+        $unitLabels = [];
+        foreach ($roots as $root) {
+            $rootId = (int) ($root['id'] ?? 0);
+            $companyId = (int) ($root['company_id'] ?? 0);
+            if ($rootId <= 0 || !isset($byId[$rootId])) continue;
+            $rootName = trim((string) ($root['name'] ?? ''));
+            $stack = [$rootId];
+            $visited = [];
+            while ($stack) {
+                $unitId = (int) array_pop($stack);
+                if ($unitId <= 0 || isset($visited[$unitId]) || !isset($byId[$unitId])) continue;
+                if ((int) ($byId[$unitId]['company_id'] ?? 0) !== $companyId) continue;
+                $visited[$unitId] = true;
+                $unitIds[$unitId] = $unitId;
+                $unitLabels[$unitId] = $rootName;
+                foreach ($children[$unitId] ?? [] as $childId) $stack[] = (int) $childId;
+            }
+        }
+        if (!$unitIds) {
+            return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+        }
+        return ['allowed' => true, 'global' => false, 'unit_ids' => array_values($unitIds), 'unit_labels' => $unitLabels];
+    } catch (Throwable $error) {
+        app_error_log('[food-absent-scope] fail-closed: ' . $error->getMessage());
+        return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+    }
+}
+
+function food_ticket_can_view_absent_lunch(array $user): bool
+{
+    return !empty(food_ticket_absent_lunch_scope($user)['allowed']);
+}
+
 function food_ticket_is_allowed(array $user): bool
 {
+    if (food_ticket_can_view_absent_lunch($user)) {
+        return true;
+    }
     if (function_exists('user_can')) {
         return user_can_any($user, ['food.dashboard', 'food.monitor', 'food.reports', 'food.employees', 'food.guest', 'food.groups', 'food.db', 'food.printer', 'food.design', 'food.health', 'food.menu', 'food.manual_attendance', 'food.emergency_window']);
     }
@@ -155,15 +237,25 @@ function food_ticket_route_allowed(array $user, string $route): bool
             'food-menu/cancel-request-cutoff',
             'food-menu/guest-request-update', 'food-menu/guest-request-cancel', 'food-menu/guest-request-delete',
             'food-menu/reconciliation-save', 'food-menu/invoice-upload',
+            'food-menu/guest-actuals',
         ];
         $reportRoutes = [
             'food-menu/orders', 'food-menu/orders-export', 'food-menu/statistics', 'food-menu/export',
             'food-menu/printed-delivery', 'food-menu/printed-delivery-export', 'food-menu/employee-search',
             'food-menu/group-orders', 'food-menu/groups', 'food-menu/reconciliation',
             'food-menu/invoice-file', 'food-menu/reconciliation-export',
+            'food-menu/reconciliation-remainder',
+            'food-menu/guest-actuals',
             // ۱.۶۳.۴ — نگاشت سازمانی برای «نمایش بر اساس معاونت» در گزارش‌های غذا.
             'food-menu/org-map',
         ];
+        // This endpoint backs the editable leftover-allocation modal. The read-menu
+        // route gate must mirror the endpoint's authorization or menu editors are
+        // rejected before food_reconciliation_api_handle() can run.
+        if ($route === 'food-menu/reconciliation-employees') {
+            return $method === 'GET'
+                && (user_can($user, 'food.menu') || user_can($user, 'food.menu_edit'));
+        }
         if ($route === 'food-menu/emergency-window-state') {
             return $method === 'GET' && user_can($user, 'food.emergency_window');
         }
@@ -177,16 +269,23 @@ function food_ticket_route_allowed(array $user, string $route): bool
         if ($route === 'food-menu/emergency/lookup') {
             return $method === 'POST' && user_can($user, 'food.menu');
         }
-        if (in_array($route, $reportRoutes, true)) {
-            return $method === 'GET' && user_can($user, 'food.reports');
-        }
+        // نکته: «food-menu/guest-actuals» هم در فهرست خواندنی‌ها (گزارش، GET با food.reports) و هم
+        // نوشتنی‌ها (پاپ‌آپ بستن روز، POST با food.menu_edit) است؛ اول نوشتنی چک می‌شود تا POST
+        // در شاخهٔ گزارش گیر نکند و ۴۰۳ نشود (باگ واقعی سامانهٔ تست، ۲۰۲۶-۱۱-۲۰).
         if (in_array($route, $writeMenu, true) && $method !== 'GET') {
             return user_can($user, 'food.menu_edit');
+        }
+        if (in_array($route, $reportRoutes, true)) {
+            return $method === 'GET' && user_can($user, 'food.reports');
         }
         if (in_array($route, $readMenu, true) && $method === 'GET') {
             return user_can($user, 'food.menu');
         }
         return false;
+    }
+    if ($route === 'absent') {
+        return strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET'
+            && food_ticket_can_view_absent_lunch($user);
     }
     if (food_ticket_is_primary_admin($user)) {
         return true;
@@ -2548,6 +2647,15 @@ function food_ticket_print_event(int $id, array $config, int $maxAttempts = 3): 
     if (!$event) {
         throw new RuntimeException('رکورد فیش پیدا نشد.');
     }
+    if (function_exists('food_meal_closed_guard')) {
+        $eventMeal = function_exists('food_order_meal_type')
+            ? food_order_meal_type($event['meal_type'] ?? 'lunch')
+            : ((string) ($event['meal_type'] ?? '') === 'dinner' ? 'dinner' : 'lunch');
+        $eventDate = trim((string) ($event['punch_date'] ?? ''));
+        if ($eventDate !== '') {
+            food_meal_closed_guard($eventDate, $eventMeal, 'چاپ فیش');
+        }
+    }
     $attempts = (int) ($event['print_attempts'] ?? 0);
     if ($attempts >= $maxAttempts && in_array((string) ($event['print_status'] ?? ''), ['print_error', 'printing'], true)) {
         throw new RuntimeException('سقف تلاش چاپ برای این فیش تمام شده است.');
@@ -3217,6 +3325,7 @@ function food_ticket_api_json(array $payload, int $status = 200): never
 function food_ticket_api_body(): array
 {
     $raw = file_get_contents('php://input');
+    $raw = function_exists('fa_digits_normalize_digits') ? fa_digits_normalize_digits((string) $raw) : $raw;
     if (!is_string($raw) || trim($raw) === '') {
         return [];
     }
@@ -3411,28 +3520,73 @@ function food_ticket_api_config(array $user = []): array
  * @return list<array{nat:string,pc:string,first:string,last:string,food:string,foodDate:string,status:string}>
  */
 /**
- * گزارش سفارش مهمان: فقط درخواست‌های فعال بازه؛ deputy = 'all' یا شناسهٔ معاونت.
- * فهرست معاونت‌ها هم برای ساخت لیست کشویی برگردانده می‌شود.
+ * گزارش سفارش مهمان: درخواست‌های بازه (فعال/لغوشده)؛ deputy = 'all' یا شناسهٔ سرشاخهٔ ۶ بخشی.
+ * فهرست بخش‌های سازمانی (۶ بخش) هم برای ساخت لیست کشویی برگردانده می‌شود.
+ * در فیلتر «بخش»، داده‌های تاریخیِ منتسب به واحدِ زیرِ سرشاخه هم دیده می‌شوند (زیردرخت کامل).
  */
-function food_ticket_api_guest_requests_report(string $from, string $to, string $deputy): array
+function food_ticket_api_guest_requests_report(string $from, string $to, string $deputy, array $user = []): array
 {
+    // پهنهٔ چارت برای مدیران غیرباربین (مثل فهرست درخواست‌های مهمان): مدیرِ زیردرخت فقط همان بخش خودش را می‌بیند؛
+    // بازبین‌های جهانی همه‌چیز را می‌بینند؛ مدیری که هیج سرشاخهٔ ۶ بخشی زیردستش نیست هیچ ردیفی نمی‌بیند.
+    $scope = 'all';
+    $visibleRoots = null;
+    if ($user !== [] && function_exists('food_guest_request_is_reviewer') && function_exists('food_guest_visible_root_ids')) {
+        if (!food_guest_request_is_reviewer($user)) {
+            $visibleRoots = food_guest_visible_root_ids($user) ?? [];
+            $scope = $visibleRoots === [] ? 'none' : 'subtree';
+        }
+    }
     $deputies = [];
-    if (function_exists('org_deputy_units')) {
+    if (function_exists('org_root_units')) {
         $deputies = array_map(
             static fn (array $u): array => ['id' => (int) $u['id'], 'name' => (string) $u['name']],
-            org_deputy_units()
+            org_root_units()
         );
+        if ($visibleRoots !== null) {
+            $deputies = array_values(array_filter($deputies, static fn (array $d): bool => in_array((int) $d['id'], $visibleRoots, true)));
+        }
     }
     $sql = "SELECT r.id, r.request_date, r.meal_type, r.organization, r.guest_count, r.requester_name,
-                   r.status, r.deputy_unit_id, ou.name AS deputy_name, c.food_name
+                   r.status, r.deputy_unit_id, ou.name AS deputy_name, ou.unit_type AS deputy_type, ou.company_id AS deputy_company_id, c.food_name
               FROM food_guest_requests r
               LEFT JOIN org_units ou ON ou.id = r.deputy_unit_id
               LEFT JOIN food_catalog c ON c.id = r.food_id
              WHERE r.created_by IS NOT NULL AND r.request_date BETWEEN ? AND ?";
     $params = [$from, $to];
-    if ($deputy !== 'all') {
-        $sql .= ' AND r.deputy_unit_id = ?';
-        $params[] = (int) $deputy;
+    if ($deputy !== 'all' && $visibleRoots !== null && !in_array((int) $deputy, $visibleRoots, true)) {
+        // سرشاخهٔ خارج از زیردرخت خودت: هیچ ردیفی منطبق نیست (نه خطا، نه دور زدن فیلتر).
+        $sql .= ' AND 1 = 0';
+    } elseif ($deputy !== 'all') {
+        // شناسهٔ انتخابی سرشاخه است؛ ولی دادهٔ تاریخی ممکن است «واحد داخلیِ زیرِ سرشاخه» ذخیره شده باشد.
+        // پس تطبیق را روی خود سرشاخه + همهٔ زیرشاخه‌های فعال می‌کنیم تا ردیفی گم نشود.
+        $rootId = (int) $deputy;
+        $matchIds = [$rootId];
+        try {
+            $descendants = [];
+            $stmtDesc = db()->query('SELECT id, parent_id FROM org_units WHERE is_active = 1');
+            $children = [];
+            foreach ($stmtDesc->fetchAll(PDO::FETCH_ASSOC) as $unit) {
+                $children[(int) ($unit['parent_id'] ?? 0)][] = (int) $unit['id'];
+            }
+            $stack = [$rootId];
+            while ($stack) {
+                $current = array_pop($stack);
+                foreach ($children[$current] ?? [] as $child) {
+                    if (!in_array($child, $descendants, true)) {
+                        $descendants[] = $child;
+                        $stack[] = $child;
+                    }
+                }
+            }
+            $matchIds = array_values(array_unique(array_merge($matchIds, $descendants)));
+        } catch (Throwable $scopeError) {
+            if (function_exists('app_error_log')) {
+                app_error_log('[guest-requests-report] descendant expand failed: ' . $scopeError->getMessage());
+            }
+        }
+        $marks = implode(',', array_fill(0, count($matchIds), '?'));
+        $sql .= ' AND r.deputy_unit_id IN (' . $marks . ')';
+        $params = array_merge($params, $matchIds);
     }
     $sql .= ' ORDER BY ou.name, r.request_date, r.id';
     $stmt = db()->prepare($sql);
@@ -3447,6 +3601,15 @@ function food_ticket_api_guest_requests_report(string $from, string $to, string 
         ],
     ];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if ($visibleRoots !== null) {
+            // همان قاعدهٔ فهرست درخواست‌های مهمان: انتساب ردیف به نزدیک‌ترین سرشاخهٔ ۶ بخشی باید در زیردرخت مدیریتی باشد.
+            $rowRoot = function_exists('food_guest_stored_root_cached')
+                ? food_guest_stored_root_cached($r['deputy_unit_id'] ?? 0)
+                : 0;
+            if ($rowRoot <= 0 || !in_array($rowRoot, $visibleRoots, true)) {
+                continue;
+            }
+        }
         $status = (string) ($r['status'] ?? 'active');
         if (!in_array($status, ['active', 'cancelled'], true)) {
             continue;
@@ -3470,10 +3633,12 @@ function food_ticket_api_guest_requests_report(string $from, string $to, string 
             'requester_name' => (string) $r['requester_name'],
             'status' => $status,
             'deputy_unit_id' => $r['deputy_unit_id'] === null ? null : (int) $r['deputy_unit_id'],
-            'deputy_name' => (string) ($r['deputy_name'] ?? ''),
+            'deputy_name' => function_exists('org_unit_display_name')
+                ? org_unit_display_name((string) ($r['deputy_name'] ?? ''), (string) ($r['deputy_type'] ?? ''), (int) ($r['deputy_company_id'] ?? 0))
+                : (string) ($r['deputy_name'] ?? ''),
         ];
     }
-    return ['items' => $items, 'summary' => $summary, 'deputies' => $deputies, 'from' => $from, 'to' => $to, 'deputy_id' => $deputy];
+    return ['items' => $items, 'summary' => $summary, 'deputies' => $deputies, 'from' => $from, 'to' => $to, 'deputy_id' => $deputy, 'scope' => $scope];
 }
 
 /**
@@ -3658,7 +3823,7 @@ function food_ticket_aggregate_diagnostics(string $fromDate, string $toDate, arr
     ];
 }
 
-function food_ticket_api_aggregate_report(string $fromDate, string $toDate): array
+function food_ticket_api_aggregate_report(string $fromDate, string $toDate, array $user = []): array
 {
     $from = food_ticket_parse_date($fromDate);
     $to = food_ticket_parse_date($toDate);
@@ -3783,8 +3948,13 @@ function food_ticket_api_aggregate_report(string $fromDate, string $toDate): arr
 
     // غایبین (سفارش ناهار دارند ولی فیش ناهار نگرفته‌اند).
     $absentPeople = [];
+    $absentRangeTotals = [];
+    $canSeeAbsent = $user === [] || food_ticket_can_view_absent_lunch($user);
     try {
-        foreach (food_ticket_api_absent($from, $to) as $row) {
+        $scopedAbsentRows = $canSeeAbsent
+            ? food_ticket_api_absent($from, $to, $absentRangeTotals, $user)
+            : [];
+        foreach ($scopedAbsentRows as $row) {
             $absFirst = trim((string) ($row['first'] ?? ''));
             $absLast = trim((string) ($row['last'] ?? ''));
             if ($absFirst === '' && $absLast === '') {
@@ -3810,31 +3980,71 @@ function food_ticket_api_aggregate_report(string $fromDate, string $toDate): arr
         throw new RuntimeException('منابع گزارش تجمیعی در دسترس نیستند؛ آمار قابل محاسبه نیست.', 0, $e);
     }
 
-    $counts['absent'] = count($absentPeople);
-    // فیش و غیبت شام جدا گزارش می‌شوند و در تفریق غایبین ناهار وارد نمی‌شوند.
-    $expected = $counts['lunch_orders'] - $counts['printed_final'];
-    $counts['expected_absent'] = $expected;
-    $counts['has_mismatch'] = ($expected !== $counts['absent']);
-    $counts['difference'] = $expected - $counts['absent'];
+    if ($canSeeAbsent) {
+        $counts['absent'] = count($absentPeople);
+        if ($user !== [] && empty(food_ticket_absent_lunch_scope($user)['global'])) {
+            // شاخص‌های تطبیق هم از همان کوئریِ محدودشده به معاونت فعلی ساخته شوند.
+            $counts['lunch_orders'] = (int) ($absentRangeTotals['total_ordered_portions'] ?? 0);
+            $counts['order_rows'] = $counts['lunch_orders'];
+            $counts['printed_final'] = (int) ($absentRangeTotals['printed_ordered_portions'] ?? 0);
+            $expected = (int) ($absentRangeTotals['expected_absent'] ?? 0);
+        } else {
+            // فیش و غیبت شام جدا گزارش می‌شوند و در تفریق غایبین ناهار وارد نمی‌شوند.
+            $expected = $counts['lunch_orders'] - $counts['printed_final'];
+        }
+        $counts['expected_absent'] = $expected;
+        $counts['has_mismatch'] = ($expected !== $counts['absent']);
+        $counts['difference'] = $expected - $counts['absent'];
+    }
 
     food_ticket_aggregate_sort_people($printedPeople);
     food_ticket_aggregate_sort_people($absentPeople);
-    $diagnostics = food_ticket_aggregate_diagnostics($from, $to, $printedPeople, $counts, $sourceNotes);
+    $reportScope = $user !== [] ? food_ticket_absent_lunch_scope($user) : ['global' => true];
+    $isDeputyScoped = $user !== [] && !empty($canSeeAbsent) && empty($reportScope['global']);
+    $diagnostics = ($user === [] || !empty($reportScope['global']))
+        ? food_ticket_aggregate_diagnostics($from, $to, $printedPeople, $counts, $sourceNotes)
+        : [];
+    if ($isDeputyScoped) {
+        // گزارش تجمیعی برای مدیر معاونت نباید در خلاصه/چاپ/Excel آمار یا فهرست کل سازمان را نشت دهد.
+        $scopedCounts = array_fill_keys(array_keys($counts), 0);
+        $scopedCounts['lunch_orders'] = (int) ($absentRangeTotals['total_ordered_portions'] ?? 0);
+        $scopedCounts['order_rows'] = $scopedCounts['lunch_orders'];
+        $scopedCounts['printed_final'] = (int) ($absentRangeTotals['printed_ordered_portions'] ?? 0);
+        $scopedCounts['absent'] = count($absentPeople);
+        $scopedCounts['expected_absent'] = (int) ($absentRangeTotals['expected_absent'] ?? 0);
+        $scopedCounts['has_mismatch'] = ($scopedCounts['expected_absent'] !== $scopedCounts['absent']);
+        $scopedCounts['difference'] = $scopedCounts['expected_absent'] - $scopedCounts['absent'];
+        $counts = $scopedCounts;
+        $printedPeople = [];
+        $sourceNotes = [];
+        $diagnostics = [];
+    }
     $publicPrintedPeople = $printedPeople;
     foreach ($publicPrintedPeople as &$person) {
         // شناسه و کد ملی فقط برای تطبیق سمت سرور است و به مرورگر گزارش نمی‌شود.
         unset($person['nat'], $person['event_id'], $person['legacy_printed']);
     }
     unset($person);
-    return [
+    $result = [
         'from' => $from,
         'to' => $to,
         'counts' => $counts,
         'printed_people' => $publicPrintedPeople,
-        'absent_people' => $absentPeople,
         'diagnostics' => $diagnostics,
         'source_notes' => $sourceNotes,
     ];
+    if ($canSeeAbsent) {
+        $result['absent_people'] = $absentPeople;
+    } else {
+        // مجوز عمومی food.reports به‌تنهایی نباید شمار یا ردیف‌های غایبین را افشا کند.
+        unset($result['counts']['absent'], $result['counts']['expected_absent'], $result['counts']['has_mismatch'], $result['counts']['difference']);
+        unset($result['diagnostics']);
+    }
+    if ($user !== [] && !empty($canSeeAbsent) && empty(food_ticket_absent_lunch_scope($user)['global'])) {
+        // داده‌های عیب‌یابیِ مبتنی بر کل سازمان را در پاسخ مدیر معاونت قرار نده.
+        $result['diagnostics'] = [];
+    }
+    return $result;
 }
 
 /** ستونهای قابلانتخاب گزارش تجمیعی (برای نمایش، استخراج و چاپ). */
@@ -3855,9 +4065,9 @@ function food_ticket_aggregate_columns(): array
 }
 
 /** خروجی XLSX گزارش تجمیعی — فقط ستونهای انتخابشده. */
-function food_ticket_aggregate_export(string $fromDate, string $toDate, string $fieldsRaw): never
+function food_ticket_aggregate_export(string $fromDate, string $toDate, string $fieldsRaw, array $user = []): never
 {
-    $report = food_ticket_api_aggregate_report($fromDate, $toDate);
+    $report = food_ticket_api_aggregate_report($fromDate, $toDate, $user);
     $all = food_ticket_aggregate_columns();
     $keys = array_values(array_unique(array_filter(array_map('trim', explode(',', $fieldsRaw)))));
     $selected = array_values(array_filter($all, static fn (array $c): bool => in_array($c['key'], $keys, true)));
@@ -3881,10 +4091,14 @@ function food_ticket_aggregate_export(string $fromDate, string $toDate, string $
     $rows[] = ['فیش مهمان ثبت‌شدهٔ ناهار', $c['guest_printed_lunch'], 'فیش مهمان ثبت‌شدهٔ شام', $c['guest_printed_dinner']];
     $rows[] = ['چاپ فیزیکی مهمان ناهار', $c['physical_guest_printed_lunch'], 'چاپ فیزیکی مهمان شام', $c['physical_guest_printed_dinner']];
     $rows[] = ['فیش خودکار مهمان ناهار', $c['auto_guest_printed_lunch'], 'فیش خودکار مهمان شام', $c['auto_guest_printed_dinner']];
-    $rows[] = ['تعداد غایبین', $c['absent'], 'تفریق تخمینی، نه تطبیق فردی', $c['expected_absent'] ?? 0];
+    if (array_key_exists('absent_people', $report)) {
+        $rows[] = ['تعداد غایبین', $c['absent'] ?? 0, 'تفریق تخمینی، نه تطبیق فردی', $c['expected_absent'] ?? 0];
+    }
     $rows[] = ['فیش چاپی به‌تنهایی تأیید مستقل تحویل فیزیکی غذا نیست.'];
     $rows[] = ['فیش‌های قدیمی نوع print', $c['legacy_printed'], 'باقیماندهٔ مغایرت', $c['difference'] ?? 0];
-    $rows[] = ['مغایرت ناهار', $c['has_mismatch'] ? 'دارد' : 'ندارد', 'اختلاف', $c['difference'] ?? 0];
+    if (array_key_exists('absent_people', $report)) {
+        $rows[] = ['مغایرت ناهار', !empty($c['has_mismatch']) ? 'دارد' : 'ندارد', 'اختلاف', $c['difference'] ?? 0];
+    }
     $rows[] = [];
     $rows[] = ['فهرست نفراتی که فیش چاپشده دارند'];
     $rows[] = $headers;
@@ -3893,13 +4107,15 @@ function food_ticket_aggregate_export(string $fromDate, string $toDate, string $
         $i++;
         $rows[] = food_ticket_aggregate_row($selected, $person + ['row' => $i, 'status' => 'چاپشده']);
     }
-    $rows[] = [];
-    $rows[] = ['فهرست غایبین'];
-    $rows[] = $headers;
-    $i = 0;
-    foreach ($report['absent_people'] as $person) {
-        $i++;
-        $rows[] = food_ticket_aggregate_row($selected, $person + ['row' => $i, 'time' => '', 'kind' => '—']);
+    if (array_key_exists('absent_people', $report)) {
+        $rows[] = [];
+        $rows[] = ['فهرست غایبین'];
+        $rows[] = $headers;
+        $i = 0;
+        foreach ($report['absent_people'] as $person) {
+            $i++;
+            $rows[] = food_ticket_aggregate_row($selected, $person + ['row' => $i, 'time' => '', 'kind' => '—']);
+        }
     }
     $token = preg_replace('/[^0-9A-Za-z_-]/', '', $report['from'] . '_' . $report['to']) ?: date('Y-m-d');
     require_once __DIR__ . '/xlsx-writer.php';
@@ -3936,7 +4152,7 @@ function food_ticket_aggregate_row(array $selected, array $person): array
     return $out;
 }
 
-function food_ticket_api_absent(string $fromDate, ?string $toDate = null): array
+function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array &$rangeTotals = null, array $user = []): array
 {
     $fromDate = food_ticket_parse_date($fromDate) ?: trim($fromDate);
     $toDate = food_ticket_parse_date($toDate ?? $fromDate) ?: trim((string) ($toDate ?? $fromDate));
@@ -3947,41 +4163,95 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null): array
         throw new RuntimeException('گزارش غایبین در دسترس نیست.');
     }
 
-    // سفارش‌های بازه فقط از منبع داخلی خوانده می‌شوند؛ خطای MySQL نباید به «بدون سفارش» تبدیل شود.
+    // مجوز و دامنه از حساب نشست‌دار و چارت فعلی گرفته می‌شود؛ ورودی مرورگر در این تصمیم نقشی ندارد.
+    $scope = $user !== []
+        ? food_ticket_absent_lunch_scope($user)
+        : ['allowed' => true, 'global' => true, 'unit_ids' => null, 'unit_labels' => []];
+    if (empty($scope['allowed'])) {
+        throw new RuntimeException('دسترسی گزارش غایبین ناهار برای این حساب مجاز نیست.');
+    }
+    $scopeUnitIds = !empty($scope['global']) ? null : (array) ($scope['unit_ids'] ?? []);
+
+    // سفارش‌های بازه فقط از منبع داخلی خوانده می‌شوند؛ در دامنهٔ محدود، SQL هم فقط کارکنان فعالِ زیردرخت را می‌خواند.
     $orders = [];
+    $scopeEmployeeIds = [];
+    $scopeNationalCodes = [];
+    $scopePersonnelCodes = [];
     try {
-        $items = food_ticket_api_orders($fromDate, '', $toDate);
+        $items = food_ticket_api_orders($fromDate, '', $toDate, $scopeUnitIds);
+        $personRefs = [];
         foreach ($items as $it) {
             $nat = food_ticket_digits((string) ($it['nat'] ?? ''));
-            if ($nat === '') {
-                continue;
+            $pc = trim((string) ($it['pc'] ?? ''));
+            if ($nat === '' && $pc === '') {
+                continue; // بدون کد ملی و پرسنلی هیچ تطبیق امنی ممکن نیست.
             }
             $day = (string) ($it['foodDate'] ?? $fromDate);
-            $orders[$day][$nat] = [
+            $identityKey = $nat !== '' ? 'nat:' . $nat : 'pc:' . $pc;
+            if (!isset($personRefs[$identityKey])) {
+                $personRefs[$identityKey] = 'person-' . (count($personRefs) + 1);
+            }
+            $orderRow = [
                 'nat' => $nat,
-                'pc' => (string) ($it['pc'] ?? ''),
+                'pc' => $pc,
+                'person_ref' => $personRefs[$identityKey],
                 'first' => (string) ($it['first'] ?? ''),
                 'last' => (string) ($it['last'] ?? ''),
                 'food' => (string) ($it['food'] ?? ''),
+                'foodId' => (int) ($it['foodId'] ?? 0),
                 'foodDate' => $day,
             ];
+            if ($scopeUnitIds !== null) {
+                $unitId = (int) ($it['org_unit_id'] ?? 0);
+                if ((int) ($it['user_id'] ?? 0) > 0) $scopeEmployeeIds[(int) $it['user_id']] = true;
+                if ($nat !== '') {
+                    $scopeNationalCodes[$nat] = true;
+                    $rawNationalCode = trim((string) ($it['national_code'] ?? ''));
+                    if ($rawNationalCode !== '') $scopeNationalCodes[$rawNationalCode] = true;
+                    $unpadNationalCode = ltrim($nat, '0');
+                    if ($unpadNationalCode !== '') $scopeNationalCodes[$unpadNationalCode] = true;
+                }
+                if ($pc !== '') $scopePersonnelCodes[$pc] = true;
+                $orderRow['org_unit_id'] = $unitId;
+                $orderRow['user_id'] = (int) ($it['user_id'] ?? 0);
+                $orderRow['deputy_name'] = (string) (($scope['unit_labels'][$unitId] ?? ''));
+            }
+            $orders[$day][$identityKey] = $orderRow;
         }
     } catch (Throwable $e) {
         app_error_log('[absent] internal orders query failed: ' . $e->getMessage());
         throw $e;
     }
 
+    $totalOrderers = [];
+    $totalOrderPortions = 0;
+    foreach ($orders as $dayOrders) {
+        $totalOrderPortions += count($dayOrders);
+        foreach (array_keys($dayOrders) as $identityKey) $totalOrderers[(string)$identityKey] = true;
+    }
     // کسانی که فیش چاپ‌شده دارند از لیست غایب خارج می‌شوند
     $printed = [];
     try {
+        $eventParams = [$fromDate, $toDate];
+        $scopeEventWhere = '';
+        if ($scopeUnitIds !== null) {
+            $scopeEventClauses = [];
+            foreach ([['user_id', array_keys($scopeEmployeeIds)], ['national_code', array_keys($scopeNationalCodes)], ['personnel_code', array_keys($scopePersonnelCodes)]] as [$column, $values]) {
+                $values = array_values(array_unique(array_filter($values, static fn ($value): bool => (string) $value !== '')));
+                if (!$values) continue;
+                $scopeEventClauses[] = $column . ' IN (' . implode(',', array_fill(0, count($values), '?')) . ')';
+                array_push($eventParams, ...$values);
+            }
+            $scopeEventWhere = $scopeEventClauses ? ' AND (' . implode(' OR ', $scopeEventClauses) . ')' : ' AND 1 = 0';
+        }
         $q = db()->prepare(
             "SELECT punch_date, national_code, personnel_code FROM food_ticket_events
              WHERE punch_date BETWEEN ? AND ?
                AND print_status = 'printed'
                AND COALESCE(meal_type, 'lunch') = 'lunch'
-               AND event_type IN ('printed','print','auto_printed')"
+               AND event_type IN ('printed','print','auto_printed')" . $scopeEventWhere
         );
-        $q->execute([$fromDate, $toDate]);
+        $q->execute($eventParams);
         foreach ($q->fetchAll() as $row) {
             $day = (string) ($row['punch_date'] ?? '');
             $nat = food_ticket_digits((string) ($row['national_code'] ?? ''));
@@ -3998,6 +4268,24 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null): array
         throw new RuntimeException('وضعیت چاپ برای محاسبهٔ فیش‌های دریافت‌نشده در دسترس نیست.', 0, $e);
     }
 
+    $printedOrderPortions = 0;
+    foreach ($orders as $day => $dayOrders) {
+        foreach ($dayOrders as $row) {
+            $nat = food_ticket_digits((string) ($row['nat'] ?? ''));
+            $pc = trim((string) ($row['pc'] ?? ''));
+            if (($nat !== '' && !empty($printed[$day]['nat:' . $nat]))
+                || ($pc !== '' && !empty($printed[$day]['pc:' . $pc]))) {
+                $printedOrderPortions++;
+            }
+        }
+    }
+    $rangeTotals = [
+        'total_ordered_people' => count($totalOrderers),
+        'total_ordered_portions' => $totalOrderPortions,
+        'printed_ordered_portions' => $printedOrderPortions,
+        'expected_absent' => max(0, $totalOrderPortions - $printedOrderPortions),
+    ];
+
     // «غایب اعلام‌شده»: کسانی که برای همان تاریخ در فرم گروه، غایب ثبت شده‌اند
     // (آمار بازرسی گروه‌های بیرون از ساختمان) — این‌ها با برچسب جداگانه نمایش داده می‌شوند.
     $declaredByDay = [];
@@ -4013,25 +4301,42 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null): array
         }
     }
     $userIdsByNational = [];
+    $userIdsByPersonnel = [];
     $absent = [];
     foreach ($orders as $day => $dayOrders) {
-        foreach ($dayOrders as $nat => $row) {
+        foreach ($dayOrders as $row) {
+            $nat = food_ticket_digits((string) ($row['nat'] ?? ''));
             $pc = trim((string) ($row['pc'] ?? ''));
-            if (!empty($printed[$day]['nat:' . $nat]) || ($pc !== '' && !empty($printed[$day]['pc:' . $pc]))) {
+            if (($nat !== '' && !empty($printed[$day]['nat:' . $nat]))
+                || ($pc !== '' && !empty($printed[$day]['pc:' . $pc]))) {
                 continue;
             }
             $row['full_name'] = trim(($row['first'] ?? '') . ' ' . ($row['last'] ?? ''));
+            $foodId=(int)($row['foodId']??0); $dayMonth=substr((string)$day,0,7).'-01';
+            $priceStmt=db()->prepare('SELECT p.price_irr,p.invoice_month FROM food_monthly_prices p WHERE p.food_id=? AND p.invoice_month<=? AND (p.invoice_month<? OR EXISTS (SELECT 1 FROM food_monthly_invoices i WHERE i.invoice_month=p.invoice_month AND i.finalized_at IS NOT NULL)) ORDER BY p.invoice_month DESC LIMIT 1');
+            $priceStmt->execute([$foodId,$dayMonth,$dayMonth]); $priceRow=$priceStmt->fetch(PDO::FETCH_ASSOC)?:null;
+            $row['price_irr']=$priceRow?(int)$priceRow['price_irr']:null;
+            $row['price_status']=$priceRow&&$priceRow['invoice_month']===$dayMonth?'final':($priceRow?'estimated':'missing');
+            $row['amount_irr']=$row['price_irr'];
             $declared = false;
             try {
-                if ($nat !== '') {
+                $uid = (int) ($row['user_id'] ?? 0);
+                if ($uid <= 0 && $nat !== '') {
                     if (!isset($userIdsByNational[$nat])) {
                         $uq = db()->prepare('SELECT id FROM users WHERE national_code = ? OR national_code = ? LIMIT 1');
                         $uq->execute([$nat, ltrim($nat, '0') ?: '0']);
                         $userIdsByNational[$nat] = (int) ($uq->fetchColumn() ?: 0);
                     }
                     $uid = (int) $userIdsByNational[$nat];
-                    $declared = $uid > 0 && !empty($declaredByDay[(string) $day][$uid]);
+                } elseif ($uid <= 0 && $nat === '' && $pc !== '') {
+                    if (!isset($userIdsByPersonnel[$pc])) {
+                        $uq = db()->prepare('SELECT id FROM users WHERE employee_number = ? LIMIT 1');
+                        $uq->execute([$pc]);
+                        $userIdsByPersonnel[$pc] = (int) ($uq->fetchColumn() ?: 0);
+                    }
+                    $uid = (int) $userIdsByPersonnel[$pc];
                 }
+                $declared = $uid > 0 && !empty($declaredByDay[(string) $day][$uid]);
             } catch (Throwable $e) {
                 app_error_log('[absent] user lookup: ' . $e->getMessage());
             }
@@ -4039,11 +4344,24 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null): array
             $row['status'] = $declared
                 ? 'غایب اعلام‌شده — فیش چاپ نشده'
                 : 'غایب — سفارش دارد، فیش چاپ نشده';
+            if ($scopeUnitIds !== null) {
+                $row['dep'] = (string) ($row['deputy_name'] ?? '');
+                unset($row['org_unit_id'], $row['user_id'], $row['deputy_name']);
+            }
+            $row['person_ref'] = (string) ($row['person_ref'] ?? '');
+            unset($row['nat']);
             $absent[] = $row;
         }
     }
     return $absent;
 }
+
+/**
+ * پایش رویدادها.
+ * پیش‌فرض (بدون بازه) = فقط «امروزِ کاری سامانه» (به وقت تهران)؛ اگر امروز رویدادی نباشد،
+ * خروجی خالی است — نه ۲۰۰ رکورد آخرِ همهٔ تاریخ‌ها. بازهٔ گذشته را باید گزارش‌ها بخواهند
+ * (from/to). داده‌های قبلی حذف نمی‌شوند.
+ */
 
 /**
  * پایش رویدادها.
@@ -4200,7 +4518,7 @@ function food_ticket_order_date_key(mixed $value): string
     return '';
 }
 
-function food_ticket_api_orders(string $foodDate, string $jalaliHint = '', ?string $toDate = null): array
+function food_ticket_api_orders(string $foodDate, string $jalaliHint = '', ?string $toDate = null, ?array $orgUnitIds = null): array
 {
     if (!function_exists('food_order_internal_items')) {
         throw new RuntimeException('ماژول سفارش‌ها در دسترس نیست.');
@@ -4211,7 +4529,7 @@ function food_ticket_api_orders(string $foodDate, string $jalaliHint = '', ?stri
     if ($from === null || $to === null) {
         throw new RuntimeException('تاریخ سفارش معتبر نیست.');
     }
-    return food_order_internal_items($from, $to);
+    return food_order_internal_items($from, $to, $orgUnitIds);
 }
 
 /**
@@ -5127,7 +5445,7 @@ function food_ticket_api_handle(string $route, array $user): never
             if ($aggFrom === null || $aggTo === null || $aggFrom > $aggTo) {
                 food_ticket_api_json(['error' => 'بازهٔ تاریخ گزارش تجمیعی معتبر نیست.'], 400);
             }
-            food_ticket_api_json(['ok' => true] + food_ticket_api_aggregate_report($aggFrom, $aggTo)
+            food_ticket_api_json(['ok' => true] + food_ticket_api_aggregate_report($aggFrom, $aggTo, is_array($user) ? $user : [])
                 + ['columns' => food_ticket_aggregate_columns()]);
         }
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $route === 'aggregate-report-export') {
@@ -5136,9 +5454,14 @@ function food_ticket_api_handle(string $route, array $user): never
             if ($aggFrom === null || $aggTo === null || $aggFrom > $aggTo) {
                 food_ticket_api_json(['error' => 'بازهٔ تاریخ گزارش تجمیعی معتبر نیست.'], 400);
             }
-            food_ticket_aggregate_export($aggFrom, $aggTo, (string) ($_GET['fields'] ?? ''));
+            food_ticket_aggregate_export($aggFrom, $aggTo, (string) ($_GET['fields'] ?? ''), is_array($user) ? $user : []);
         }
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $route === 'absent') {
+            // این گزارش عمداً فقط ناهار را پوشش می‌دهد؛ درخواست صریح برای وعدهٔ دیگر باید روشن رد شود، نه نادیده.
+            $absentMeal = strtolower(trim((string) ($_GET['meal_type'] ?? '')));
+            if ($absentMeal !== '' && $absentMeal !== 'lunch') {
+                food_ticket_api_json(['error' => 'گزارش غایبین فقط برای ناهار (lunch) پشتیبانی می‌شود.'], 400);
+            }
             $legacyDate = (string) ($_GET['date'] ?? $_GET['food_date'] ?? '');
             $fromRaw = isset($_GET['from']) ? (string) $_GET['from'] : ($legacyDate !== '' ? $legacyDate : date('Y-m-d'));
             $toRaw = isset($_GET['to']) ? (string) $_GET['to'] : ($legacyDate !== '' ? $legacyDate : $fromRaw);
@@ -5147,7 +5470,9 @@ function food_ticket_api_handle(string $route, array $user): never
             if ($from === null || $to === null || $from > $to) {
                 food_ticket_api_json(['error' => 'بازهٔ تاریخ گزارش معتبر نیست.'], 400);
             }
-            food_ticket_api_json(['items' => food_ticket_api_absent($from, $to), 'from' => $from, 'to' => $to]);
+            $rangeTotals = [];
+            $absentItems = food_ticket_api_absent($from, $to, $rangeTotals, is_array($user) ? $user : []);
+            food_ticket_api_json(['items' => $absentItems, 'totals' => $rangeTotals, 'from' => $from, 'to' => $to]);
         }
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $route === 'guest-requests-report') {
             // گزارش درخواست‌های غذای مهمان مدیران؛ فیلتر معاونت: all یا شناسهٔ معاونت
@@ -5160,7 +5485,7 @@ function food_ticket_api_handle(string $route, array $user): never
             if ($deputyRaw !== 'all' && !ctype_digit($deputyRaw)) {
                 food_ticket_api_json(['error' => 'فیلتر معاونت معتبر نیست.'], 400);
             }
-            food_ticket_api_json(food_ticket_api_guest_requests_report($from, $to, $deputyRaw));
+            food_ticket_api_json(food_ticket_api_guest_requests_report($from, $to, $deputyRaw, is_array($user) ? $user : []));
         }
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $route === 'employees') {
             food_ticket_api_json(['items' => food_ticket_api_employees()]);
@@ -5732,6 +6057,7 @@ function food_ticket_api_handle(string $route, array $user): never
         // idempotent است (کلید یکتای sha256)، پس اجرای دوباره بی‌خطر است.
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && $route === 'backfill-auto-receipts') {
             $raw = (string) file_get_contents('php://input');
+            $raw = function_exists('fa_digits_normalize_digits') ? fa_digits_normalize_digits($raw) : $raw;
             $body = json_decode($raw, true);
             if (!is_array($body)) {
                 $body = $_POST;
@@ -5889,6 +6215,9 @@ function food_ticket_render_page(array $user): void
     // دسترسی هر بخش پنل از روی کدهای food.* (ادمین اصلی همه‌چیز). سرور هم هر درخواست را جداگانه کنترل می‌کند.
     $fpIsPrimary = food_ticket_is_primary_admin($user);
     $fpCan = static fn (string $code): bool => $fpIsPrimary || (function_exists('user_can') && user_can($user, $code));
+    $fpCanAbsentLunch = food_ticket_can_view_absent_lunch($user);
+    $fpAbsentScope = $fpCanAbsentLunch ? food_ticket_absent_lunch_scope($user) : ['global' => false];
+    $fpCanGeneralReports = $fpCan('food.reports');
     $fpCanManageGuestRequests = function_exists('food_guest_request_is_reviewer') && food_guest_request_is_reviewer($user);
     $fpViews = [
         'dashboard' => $fpCan('food.dashboard'),
@@ -5896,7 +6225,7 @@ function food_ticket_render_page(array $user): void
         'employees' => $fpCan('food.employees'),
         'food-menu' => $fpCan('food.menu') || $fpCan('food.menu_edit'),
         'food-groups' => $fpCan('food.groups'),
-        'reports' => $fpCan('food.reports'),
+        'reports' => $fpCanGeneralReports || $fpCanAbsentLunch,
         'settings' => $fpCan('food.db') || $fpCan('food.printer') || $fpCan('food.guest') || $fpCan('food.design') || $fpCan('food.health') || $fpCan('food.manual_attendance') || $fpCan('food.emergency_window'),
     ];
     $fpSections = [
@@ -5933,6 +6262,9 @@ function food_ticket_render_page(array $user): void
         . ';window.FOOD_TICKET_CAN_ORDER_CLOSE=' . ($canOrderClose ? 'true' : 'false')
         . ';window.FOOD_TICKET_CAN_EMERGENCY=' . ($canMenuEdit ? 'true' : 'false')
         . ';window.FOOD_TICKET_CAN_GUEST_REQUEST_MANAGE=' . ($canMenuEdit ? 'true' : 'false')
+        . ';window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT=' . ($fpCanAbsentLunch ? 'true' : 'false')
+        . ';window.FOOD_TICKET_ABSENT_LUNCH_ONLY=' . ($fpCanAbsentLunch && !$fpCanGeneralReports ? 'true' : 'false')
+        . ';window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE=' . ($fpCanAbsentLunch && empty($fpAbsentScope['global']) ? 'true' : 'false')
         . ';window.FOOD_TICKET_IS_PRIMARY_ADMIN=' . (food_ticket_is_primary_admin($user) ? 'true' : 'false')
         . ';window.FOOD_TICKET_USER_ID=' . (int) ($user['id'] ?? 0) . ';</script>';
     // برچسب‌های قدیمی (نام‌های نسخه‌های پیشین) در متن نمایش داده نشوند:
