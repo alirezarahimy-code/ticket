@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r1-cumulative-non-hwi-20261119.zip"
+
+
+class Release16312CumulativeNonHwiTests(unittest.TestCase):
+    def test_package_manifest_version_base_and_scope(self):
+        self.assertTrue(PACKAGE.is_file(), f"release ZIP missing: {PACKAGE.name}")
+        with zipfile.ZipFile(PACKAGE) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertEqual(manifest["version"], "1.63.12")
+            self.assertEqual(manifest["requires_version"], "1.63.7")
+            self.assertEqual(manifest["migrations"], ["042-food-invoice-finalization-state.sql"])
+            self.assertIn("migrations/042-food-invoice-finalization-state.sql", archive.namelist())
+            self.assertEqual(manifest["release_status"], "RELEASE")
+            self.assertFalse(any("hardware-inventory" in name.lower() for name in manifest["files"]))
+            self.assertFalse(any("hardware-inventory" in name.lower() for name in archive.namelist()))
+            self.assertEqual(archive.read("files/VERSION").decode().strip(), "1.63.12")
+            for name, expected in manifest["sha256"].items():
+                self.assertEqual(hashlib.sha256(archive.read(f"files/{name}")).hexdigest(), expected, name)
+
+    def test_update_payload_matches_release_source_and_keeps_leftover_fix(self):
+        with zipfile.ZipFile(PACKAGE) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            for name in manifest["files"]:
+                relative = Path(name)
+                source = ROOT / relative
+                if not source.is_file() and relative.parts and relative.parts[0] == "downloads":
+                    source = ROOT / "downloads" / relative.name
+                self.assertTrue(source.is_file(), f"source file missing: {name}")
+                if name != "VERSION":
+                    self.assertEqual(archive.read(f"files/{name}"), source.read_bytes(), name)
+
+    def test_042_is_listed_for_execution_and_uses_portable_idempotency_guards(self):
+        migration_path = ROOT / "migrations/042-food-invoice-finalization-state.sql"
+        with zipfile.ZipFile(PACKAGE) as archive:
+            self.assertEqual(archive.read("migrations/042-food-invoice-finalization-state.sql"), migration_path.read_bytes())
+        migration = migration_path.read_text(encoding="utf-8")
+        self.assertIn("information_schema.columns", migration)
+        self.assertIn("information_schema.statistics", migration)
+        self.assertIn("PREPARE ticket_042_stmt", migration)
+        self.assertIn("DEALLOCATE PREPARE ticket_042_stmt", migration)
+        self.assertNotIn("ADD INDEX IF NOT EXISTS", migration.upper())
+
+    def test_sha256_sidecar_matches_zip(self):
+        sidecar = PACKAGE.with_suffix(PACKAGE.suffix + ".sha256")
+        self.assertTrue(sidecar.is_file(), f"SHA-256 sidecar missing: {sidecar.name}")
+        expected = sidecar.read_text(encoding="ascii").split()[0]
+        self.assertEqual(hashlib.sha256(PACKAGE.read_bytes()).hexdigest(), expected)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
