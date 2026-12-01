@@ -60,6 +60,12 @@ function hwi_profile_auto_values(array $payload): array
     });
     $gpus = $rows('graphics_adapters');
     usort($gpus, static fn(array $a, array $b): int => strcasecmp((string) ($a['Name'] ?? ''), (string) ($b['Name'] ?? '')));
+    // Win32_VideoController.AdapterRAM is uint32; 0xFFFFFFFF is a common overflow sentinel for GPUs above 4 GiB.
+    $gpuBytes = static function (mixed $value) use ($bytes): string {
+        if (!is_numeric($value) || (float) $value >= 4294967295.0) return '';
+        return $bytes($value);
+    };
+    $cpuCoreCount = array_sum(array_map(static fn(array $row): int => max(0, (int) ($row['NumberOfCores'] ?? 0)), $rows('processors')));
     $networks = $rows('network_adapters');
     $interfaces = $rows('network_interfaces');
     $pnp = $rows('pnp_devices');
@@ -231,15 +237,15 @@ function hwi_profile_auto_values(array $payload): array
         'motherboard_serial' => $first($rows('motherboards'), 'SerialNumber'),
         'cpu_model' => $first($rows('processors'), 'Name'),
         'cpu_serial' => $first($rows('processors'), 'ProcessorId'),
-        'cpu_cores' => $first($rows('processors'), 'NumberOfCores'),
+        'cpu_cores' => $cpuCoreCount > 0 ? (string) $cpuCoreCount : '',
         'ram1' => isset($rams[0]) ? trim((string) ($rams[0]['Manufacturer'] ?? '') . ' ' . (string) ($rams[0]['PartNumber'] ?? '') . ' ' . $bytes($rams[0]['Capacity'] ?? 0)) : '',
         'ram2' => isset($rams[1]) ? trim((string) ($rams[1]['Manufacturer'] ?? '') . ' ' . (string) ($rams[1]['PartNumber'] ?? '') . ' ' . $bytes($rams[1]['Capacity'] ?? 0)) : '',
         'ram_total' => array_sum(array_map(static fn(array $r): int => (int) ($r['Capacity'] ?? 0), $rams)) > 0
             ? $bytes(array_sum(array_map(static fn(array $r): int => (int) ($r['Capacity'] ?? 0), $rams))) : '',
         'gpu1_model' => $gpus[0]['Name'] ?? '',
-        'gpu1_memory' => isset($gpus[0]['AdapterRAM']) ? $bytes($gpus[0]['AdapterRAM']) : '',
+        'gpu1_memory' => isset($gpus[0]['AdapterRAM']) ? $gpuBytes($gpus[0]['AdapterRAM']) : '',
         'gpu2_model' => $gpus[1]['Name'] ?? '',
-        'gpu2_memory' => isset($gpus[1]['AdapterRAM']) ? $bytes($gpus[1]['AdapterRAM']) : '',
+        'gpu2_memory' => isset($gpus[1]['AdapterRAM']) ? $gpuBytes($gpus[1]['AdapterRAM']) : '',
         'audio' => implode('، ', array_values(array_unique(array_filter(array_map(static fn(array $r): string => (string) ($r['Name'] ?? ''), $audio))))),
         'ip_address' => $ip,
         'mac_address' => $mac,
