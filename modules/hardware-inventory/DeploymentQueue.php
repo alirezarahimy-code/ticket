@@ -148,12 +148,17 @@ function hwi_deployment_cancel_batch(int $batchId, int $actorId): void
         $q->execute([$batchId]);
         if (!$q->fetchColumn()) throw new RuntimeException('دسته نصب پیدا نشد.');
         $pdo->prepare("UPDATE hardware_inventory_deployment_batches SET cancel_requested=1,status='cancelling' WHERE id=? AND status IN ('queued','running','cancelling')")->execute([$batchId]);
+        $agents = $pdo->prepare('SELECT agent_id,hostname FROM hardware_inventory_deployment_jobs WHERE batch_id=?');
+        $agents->execute([$batchId]);
+        foreach ($agents->fetchAll(PDO::FETCH_ASSOC) as $agentRow) {
+            hwi_deployment_audit($pdo,(int)$agentRow['agent_id'],'agent_remote_deployment_cancel_requested',['hostname'=>(string)$agentRow['hostname'],'batch_id'=>$batchId],$actorId ?: null);
+        }
         $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='cancelled',secret_ciphertext=NULL,completed_at=NOW(),lease_token=NULL,lease_until=NULL WHERE batch_id=? AND status='queued'")->execute([$batchId]);
         $counts = $pdo->prepare("SELECT SUM(status IN ('queued','running')) AS pending,SUM(status='succeeded') AS succeeded,SUM(status='failed') AS failed,SUM(status='offline') AS offline,SUM(status='cancelled') AS cancelled FROM hardware_inventory_deployment_jobs WHERE batch_id=?");
         $counts->execute([$batchId]);
         $c = $counts->fetch(PDO::FETCH_ASSOC) ?: [];
         if ((int)($c['pending'] ?? 0) === 0) {
-            $final = (int)($c['succeeded'] ?? 0) > 0 ? 'completed_with_errors' : 'cancelled';
+            $final = 'cancelled';
             $pdo->prepare("UPDATE hardware_inventory_deployment_batches SET status=?,succeeded_jobs=?,failed_jobs=?,offline_jobs=?,cancelled_jobs=?,completed_at=NOW() WHERE id=?")
                 ->execute([$final,(int)($c['succeeded']??0),(int)($c['failed']??0),(int)($c['offline']??0),(int)($c['cancelled']??0),$batchId]);
         }
@@ -212,7 +217,10 @@ function hwi_deployment_finish(PDO $pdo, array $job, string $status, string $mes
     $counts->execute([$batchId]);
     $c = $counts->fetch(PDO::FETCH_ASSOC) ?: [];
     $pending = (int)($c['pending'] ?? 0);
-    $finalStatus = $pending > 0 ? 'running' : (((int)($c['succeeded'] ?? 0) > 0 && ((int)($c['failed'] ?? 0) + (int)($c['offline'] ?? 0)) > 0) ? 'completed_with_errors' : (((int)($c['succeeded'] ?? 0) === 0 && ((int)($c['failed'] ?? 0) + (int)($c['offline'] ?? 0)) > 0) ? 'failed' : (((int)($c['cancelled'] ?? 0) > 0) ? 'cancelled' : 'completed')));
+    $cancelCheck = $pdo->prepare('SELECT cancel_requested FROM hardware_inventory_deployment_batches WHERE id=?');
+    $cancelCheck->execute([$batchId]);
+    $cancelRequested = (int)$cancelCheck->fetchColumn() === 1;
+    $finalStatus = $pending > 0 ? 'running' : ($cancelRequested ? 'cancelled' : (((int)($c['succeeded'] ?? 0) > 0 && ((int)($c['failed'] ?? 0) + (int)($c['offline'] ?? 0)) > 0) ? 'completed_with_errors' : (((int)($c['succeeded'] ?? 0) === 0 && ((int)($c['failed'] ?? 0) + (int)($c['offline'] ?? 0)) > 0) ? 'failed' : (((int)($c['cancelled'] ?? 0) > 0) ? 'cancelled' : 'completed'))));
     $pdo->prepare('UPDATE hardware_inventory_deployment_batches SET status=?,succeeded_jobs=?,failed_jobs=?,offline_jobs=?,cancelled_jobs=?,completed_at=IF(? IN (\'completed\',\'completed_with_errors\',\'failed\',\'cancelled\'),NOW(),NULL) WHERE id=?')
         ->execute([$finalStatus,(int)($c['succeeded']??0),(int)($c['failed']??0),(int)($c['offline']??0),(int)($c['cancelled']??0),$finalStatus,$batchId]);
 }
