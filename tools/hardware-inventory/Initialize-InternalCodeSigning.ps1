@@ -18,7 +18,10 @@ if (-not [string]::IsNullOrWhiteSpace($Thumbprint)) {
 }
 if (-not $cert.HasPrivateKey) { throw 'The LocalMachine certificate has no private key.' }
 if ($cert.NotAfter -le (Get-Date).AddDays(30)) { throw 'The code-signing certificate expires in less than 30 days.' }
-if (@($cert.EnhancedKeyUsageList | Where-Object { $_.ObjectId.Value -eq '1.3.6.1.5.5.7.3.3' }).Count -eq 0) { throw 'Certificate does not contain the Code Signing EKU.' }
+ $ekuExtension = $cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | Select-Object -First 1
+if (-not $ekuExtension) { throw 'Certificate does not contain an Enhanced Key Usage extension.' }
+$eku = New-Object System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension($ekuExtension,$false)
+if (@($eku.EnhancedKeyUsages | Where-Object { $_.Value -eq '1.3.6.1.5.5.7.3.3' }).Count -eq 0) { throw 'Certificate does not contain the Code Signing EKU.' }
 $parent = Split-Path -Parent $PublicCertificatePath
 if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
 Export-Certificate -Cert $cert -FilePath $PublicCertificatePath -Force | Out-Null
