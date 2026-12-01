@@ -133,7 +133,7 @@ if(trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.12'
 }
 
 /* Simulate a late copy failure with the legacy updater, then restore its pre-update file snapshot. */
-file_put_contents(APP_ROOT.'/VERSION',"1.63.13\n");
+file_put_contents(APP_ROOT.'/VERSION',"1.63.12\n");
 file_put_contents(APP_ROOT.'/index.php',"index-before-copy-failure\n");
 file_put_contents(APP_ROOT.'/system-update.php',"updater-before-copy-failure\n");
 file_put_contents(APP_ROOT.'/permissions.php',"permissions-before-copy-failure\n");
