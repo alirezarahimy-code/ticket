@@ -1,0 +1,250 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/DomainIntegration.php';
+
+/**
+ * Deployment credentials and per-agent tokens are encrypted at rest with a
+ * server-side 32-byte key. The key must be supplied through the process
+ * environment and must never be committed to the repository or database.
+ */
+function hwi_deployment_key(): string
+{
+    $encoded = (string) (getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY') ?: '');
+    $key = base64_decode($encoded, true);
+    if (!is_string($key) || strlen($key) !== 32) {
+        throw new RuntimeException('کلید رمزنگاری صف نصب تنظیم نشده است. متغیر HWI_DEPLOYMENT_ENCRYPTION_KEY باید Base64 یک کلید تصادفی ۳۲ بایتی باشد.');
+    }
+    return $key;
+}
+
+function hwi_deployment_encrypt(array $payload): string
+{
+    $iv = random_bytes(12);
+    $tag = '';
+    $plain = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($plain)) throw new RuntimeException('ساخت داده امن صف نصب ناموفق بود.');
+    $cipher = openssl_encrypt($plain, 'aes-256-gcm', hwi_deployment_key(), OPENSSL_RAW_DATA, $iv, $tag, 'ticket-hwi-deployment-v1', 16);
+    if (!is_string($cipher) || strlen($tag) !== 16) throw new RuntimeException('رمزنگاری اطلاعات صف نصب ناموفق بود.');
+    return base64_encode($iv . $tag . $cipher);
+}
+
+function hwi_deployment_decrypt(string $encoded): array
+{
+    $raw = base64_decode($encoded, true);
+    if (!is_string($raw) || strlen($raw) < 29) throw new RuntimeException('داده رمز‌شده صف نصب خراب است.');
+    $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', hwi_deployment_key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16), 'ticket-hwi-deployment-v1');
+    $data = is_string($plain) ? json_decode($plain, true) : null;
+    if (!is_array($data)) throw new RuntimeException('رمزگشایی اطلاعات صف نصب ناموفق بود؛ کلید سرور را بررسی کنید.');
+    return $data;
+}
+
+function hwi_deployment_uuid(): string
+{
+    return sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383) | 32768, random_int(0,65535), random_int(0,65535), random_int(0,65535));
+}
+
+function hwi_deployment_audit(PDO $pdo, int $agentId, string $type, array $details = [], ?int $actorId = null): void
+{
+    $json = json_encode(['actor_id'=>$actorId, 'details'=>$details], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
+        ->execute([$agentId, hwi_deployment_uuid(), $type, date('Y-m-d H:i:s'), is_string($json) ? $json : '{}']);
+}
+
+/** Queue one durable job per selected AD computer; no remote process runs in the web request. */
+function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, array $user): array
+{
+    $secureRequest = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+    if (!$secureRequest) throw new RuntimeException('ارسال رمز حساب نصب فقط از صفحه HTTPS مجاز است.');
+    if ($selectedHosts === [] || count($selectedHosts) > 5000) throw new RuntimeException('تعداد رایانه‌های انتخاب‌شده معتبر نیست؛ حداکثر ۵۰۰۰ رایانه مجاز است.');
+    if (PHP_OS_FAMILY !== 'Windows') throw new RuntimeException('Worker نصب راه دور باید روی سرور ویندوزی سامانه اجرا شود.');
+    $username = trim((string) ($credentials['username'] ?? ''));
+    $password = (string) ($credentials['password'] ?? '');
+    if ($username === '' || $password === '') throw new RuntimeException('حساب دامنه و رمز دارای دسترسی Administrator مقصدها الزامی است.');
+    hwi_deployment_key(); // Fail before registering/rotating any Agent token.
+    $script = __DIR__ . '/agent/deploy-via-smb.ps1';
+    $publish = __DIR__ . '/agent/publish/win-x64';
+    if (!is_file($script) || !is_file($publish . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe')) {
+        throw new RuntimeException('بسته Agent ویندوز x64 در مسیر modules/hardware-inventory/agent/publish/win-x64 نصب نشده است.');
+    }
+    $endpoint = hwi_domain_agent_endpoint();
+    if (!preg_match('#^https://#i', $endpoint)) throw new RuntimeException('نشانی API Agent باید HTTPS باشد.');
+    $thumbprint = strtoupper(preg_replace('/\s+/', '', (string) (getenv('HWI_AGENT_SIGNER_THUMBPRINT') ?: '')));
+    if (!preg_match('/^[A-F0-9]{40}$/', $thumbprint)) throw new RuntimeException('اثر انگشت ۴۰ رقمی گواهی Code Signing سازمان در HWI_AGENT_SIGNER_THUMBPRINT تنظیم نشده است.');
+
+    $registration = hwi_domain_register_selected($selectedHosts, $user, true);
+    $tokens = (array) ($registration['tokens'] ?? []);
+    if ($tokens === []) {
+        return ['batch_id'=>0, 'batch_uuid'=>'', 'queued'=>0, 'errors'=>(array)($registration['errors'] ?? [])];
+    }
+    $domain = trim((string) ldap_cfg('domain_suffix', ''));
+    if (strpos($username, '\\') === false && strpos($username, '@') === false && $domain !== '') $username = $domain . '\\' . $username;
+
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $batchUuid = hwi_deployment_uuid();
+        $pdo->prepare("INSERT INTO hardware_inventory_deployment_batches (batch_uuid,created_by,status,total_jobs) VALUES (?,?, 'queued', ?)")
+            ->execute([$batchUuid, (int)($user['id'] ?? 0) ?: null, count($tokens)]);
+        $batchId = (int) $pdo->lastInsertId();
+        $insert = $pdo->prepare("INSERT INTO hardware_inventory_deployment_jobs (batch_id,agent_id,hostname,status,secret_ciphertext) VALUES (?,?,?,'queued',?)");
+        foreach ($tokens as $row) {
+            $secret = hwi_deployment_encrypt([
+                'username'=>$username, 'password'=>$password, 'token'=>(string)$row['token'],
+                'agent_uuid'=>(string)$row['uuid'], 'endpoint'=>$endpoint, 'thumbprint'=>$thumbprint,
+            ]);
+            $insert->execute([$batchId, (int)$row['id'], (string)$row['hostname'], $secret]);
+            hwi_deployment_audit($pdo, (int)$row['id'], 'agent_remote_deployment_queued', ['hostname'=>(string)$row['hostname'],'batch_uuid'=>$batchUuid], (int)($user['id'] ?? 0) ?: null);
+        }
+        foreach ((array)($registration['errors'] ?? []) as $error) {
+            if (!empty($error['id'])) hwi_deployment_audit($pdo, (int)$error['id'], 'agent_remote_deployment_blocked', ['hostname'=>(string)($error['hostname'] ?? ''),'reason'=>(string)($error['message'] ?? 'registration_blocked')], (int)($user['id'] ?? 0) ?: null);
+        }
+        $pdo->commit();
+        return ['batch_id'=>$batchId, 'batch_uuid'=>$batchUuid, 'queued'=>count($tokens), 'errors'=>(array)($registration['errors'] ?? [])];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function hwi_deployment_cancel_batch(int $batchId, int $actorId): void
+{
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT id FROM hardware_inventory_deployment_batches WHERE id=? FOR UPDATE');
+        $q->execute([$batchId]);
+        if (!$q->fetchColumn()) throw new RuntimeException('دسته نصب پیدا نشد.');
+        $pdo->prepare("UPDATE hardware_inventory_deployment_batches SET cancel_requested=1,status='cancelling' WHERE id=? AND status IN ('queued','running','cancelling')")->execute([$batchId]);
+        $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='cancelled',secret_ciphertext=NULL,completed_at=NOW(),lease_token=NULL,lease_until=NULL WHERE batch_id=? AND status='queued'")->execute([$batchId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/** Claim one job atomically. Multiple Windows Task Scheduler workers can run concurrently. */
+function hwi_deployment_claim(PDO $pdo, string $workerId): ?array
+{
+    $pdo->beginTransaction();
+    try {
+        $sql = "SELECT j.*,b.cancel_requested FROM hardware_inventory_deployment_jobs j
+                INNER JOIN hardware_inventory_deployment_batches b ON b.id=j.batch_id
+                WHERE ((j.status='queued' AND j.next_attempt_at<=NOW()) OR (j.status='running' AND j.lease_until<NOW()))
+                ORDER BY j.id ASC LIMIT 1 FOR UPDATE";
+        $row = $pdo->query($sql)->fetch(PDO::FETCH_ASSOC);
+        if (!$row) { $pdo->commit(); return null; }
+        if ((int)$row['cancel_requested'] === 1) {
+            $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='cancelled',secret_ciphertext=NULL,completed_at=NOW(),lease_token=NULL,lease_until=NULL WHERE id=?")->execute([(int)$row['id']]);
+            $pdo->commit();
+            return ['cancelled'=>true, 'batch_id'=>(int)$row['batch_id']];
+        }
+        $lease = hwi_deployment_uuid();
+        $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='running',attempt_count=attempt_count+1,lease_token=?,lease_until=DATE_ADD(NOW(),INTERVAL 10 MINUTE),started_at=COALESCE(started_at,NOW()) WHERE id=?")
+            ->execute([$lease, (int)$row['id']]);
+        $pdo->prepare("UPDATE hardware_inventory_deployment_batches SET status='running',started_at=COALESCE(started_at,NOW()) WHERE id=?")->execute([(int)$row['batch_id']]);
+        $row['lease_token']=$lease;
+        $row['attempt_count']=(int)$row['attempt_count']+1;
+        $pdo->commit();
+        return $row;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function hwi_deployment_finish(PDO $pdo, array $job, string $status, string $message = '', int $retryAfter = 0): void
+{
+    $terminal = in_array($status, ['succeeded','failed','offline','cancelled'], true);
+    $secretSql = $terminal ? ',secret_ciphertext=NULL' : '';
+    $completedSql = $terminal ? ',completed_at=NOW()' : ',next_attempt_at=DATE_ADD(NOW(),INTERVAL ' . max(1,$retryAfter) . ' SECOND)';
+    $q = $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status=?,last_error=?,lease_token=NULL,lease_until=NULL{$secretSql}{$completedSql} WHERE id=? AND lease_token=?");
+    $q->execute([$status, $message !== '' ? substr($message,0,4000) : null, (int)$job['id'], (string)$job['lease_token']]);
+    $batchId = (int)$job['batch_id'];
+    $counts = $pdo->prepare("SELECT
+        SUM(status IN ('queued','running')) AS pending,
+        SUM(status='succeeded') AS succeeded,
+        SUM(status='failed') AS failed,
+        SUM(status='offline') AS offline,
+        SUM(status='cancelled') AS cancelled
+        FROM hardware_inventory_deployment_jobs WHERE batch_id=?");
+    $counts->execute([$batchId]);
+    $c = $counts->fetch(PDO::FETCH_ASSOC) ?: [];
+    $pending = (int)($c['pending'] ?? 0);
+    $finalStatus = $pending > 0 ? 'running' : (((int)($c['succeeded'] ?? 0) > 0 && ((int)($c['failed'] ?? 0) + (int)($c['offline'] ?? 0)) > 0) ? 'completed_with_errors' : (((int)($c['succeeded'] ?? 0) === 0 && ((int)($c['failed'] ?? 0) + (int)($c['offline'] ?? 0)) > 0) ? 'failed' : (((int)($c['cancelled'] ?? 0) > 0) ? 'cancelled' : 'completed')));
+    $pdo->prepare('UPDATE hardware_inventory_deployment_batches SET status=?,succeeded_jobs=?,failed_jobs=?,offline_jobs=?,cancelled_jobs=?,completed_at=IF(? IN (\'completed\',\'completed_with_errors\',\'failed\',\'cancelled\'),NOW(),NULL) WHERE id=?')
+        ->execute([$finalStatus,(int)($c['succeeded']??0),(int)($c['failed']??0),(int)($c['offline']??0),(int)($c['cancelled']??0),$finalStatus,$batchId]);
+}
+
+function hwi_deployment_run_one(PDO $pdo, string $workerId): bool
+{
+    $job = hwi_deployment_claim($pdo, $workerId);
+    if (!$job) return false;
+    if (!empty($job['cancelled'])) return true;
+    try {
+        $secret = hwi_deployment_decrypt((string)$job['secret_ciphertext']);
+        $host = (string)$job['hostname'];
+        $probe = hwi_domain_probe_selected([$host]);
+        $key = strtolower($host);
+        if (empty($probe[$key]['online'])) {
+            $attempt = (int)$job['attempt_count'];
+            $final = $attempt >= (int)$job['max_attempts'];
+            hwi_deployment_finish($pdo,$job,$final?'offline':'queued','رایانه در حال حاضر از شبکه قابل دسترسی نیست؛ تلاش مجدد زمان‌بندی شد.',min(3600,60*(2 ** max(0,$attempt-1))));
+            return true;
+        }
+        $script = __DIR__ . '/agent/deploy-via-smb.ps1';
+        $root = (string)(getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
+        $powershell = rtrim($root,'\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+        if (!is_file($powershell)) $powershell='powershell.exe';
+        $cmd = [$powershell,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,
+            '-ComputerName',$host,'-AgentId',(string)$secret['agent_uuid'],'-Endpoint',(string)$secret['endpoint'],
+            '-ExpectedSignerThumbprint',(string)$secret['thumbprint']];
+        $result = hwi_domain_run_processes(['job'=>['cmd'=>$cmd,'env'=>[
+            'ITSM_SCAN_USER'=>(string)$secret['username'],'ITSM_SCAN_PASS'=>(string)$secret['password'],'ITSM_HWI_TOKEN'=>(string)$secret['token']
+        ]]],1,300)['job'] ?? ['code'=>-1,'out'=>'','err'=>'Worker process did not start.','timed_out'=>false];
+        $output = preg_replace('/^\xEF\xBB\xBF/','',trim((string)$result['out'])) ?? '';
+        $start = strpos($output,'{'); $end = strrpos($output,'}');
+        $decoded = ($start!==false && $end!==false && $end >= $start) ? json_decode(substr($output,$start,$end-$start+1),true) : null;
+        $ok = empty($result['timed_out']) && (int)$result['code']===0 && is_array($decoded) && !empty($decoded['ok']);
+        if ($ok) {
+            hwi_deployment_finish($pdo,$job,'succeeded','');
+            hwi_deployment_audit($pdo,(int)$job['agent_id'],'agent_remote_deployment_succeeded',['hostname'=>$host,'transport'=>'smb-winrm','batch_id'=>(int)$job['batch_id']]);
+            return true;
+        }
+        $detail = trim((string)($result['err'] ?? ''));
+        if (!empty($result['timed_out'])) $detail='مهلت نصب Agent به پایان رسید.';
+        if ($detail==='' && is_array($decoded)) $detail=(string)($decoded['error'] ?? 'نصب Agent موفق نبود.');
+        if ($detail==='') $detail='نصب Agent موفق نبود؛ SMB، WinRM و مجوز Administrator مقصد را بررسی کنید.';
+        $permanent = preg_match('/signature|thumbprint|not signed|certificate|امضا|گواهی/i',$detail)===1;
+        $attempt=(int)$job['attempt_count'];
+        $final = $permanent || $attempt >= (int)$job['max_attempts'];
+        $delay = min(3600,60*(2 ** max(0,$attempt-1)));
+        hwi_deployment_finish($pdo,$job,$final?'failed':'queued',$detail,$delay);
+        hwi_deployment_audit($pdo,(int)$job['agent_id'],'agent_remote_deployment_failed',['hostname'=>$host,'batch_id'=>(int)$job['batch_id'],'attempt'=>$attempt,'retry_scheduled'=>!$final,'error'=>$detail]);
+        return true;
+    } catch (Throwable $e) {
+        $attempt=(int)$job['attempt_count'];
+        $final=$attempt >= (int)$job['max_attempts'];
+        hwi_deployment_finish($pdo,$job,$final?'failed':'queued',$e->getMessage(),min(3600,60*(2 ** max(0,$attempt-1))));
+        hwi_deployment_audit($pdo,(int)$job['agent_id'],'agent_remote_deployment_failed',['hostname'=>(string)$job['hostname'],'batch_id'=>(int)$job['batch_id'],'attempt'=>$attempt,'error'=>$e->getMessage()]);
+        return true;
+    }
+}
+
+function hwi_deployment_worker_run(int $maxJobs = 10, int $idleSeconds = 2): int
+{
+    if (PHP_SAPI !== 'cli') throw new RuntimeException('Deployment worker is CLI-only.');
+    if (PHP_OS_FAMILY !== 'Windows') throw new RuntimeException('Deployment worker requires a Windows server with SMB/WinRM tooling.');
+    hwi_deployment_key();
+    $pdo = db();
+    $workerId = gethostname() . ':' . getmypid();
+    $processed=0;
+    for($i=0;$i<max(1,$maxJobs);$i++) {
+        if (!hwi_deployment_run_one($pdo,$workerId)) break;
+        $processed++;
+        if ($idleSeconds>0) usleep(min(10,$idleSeconds)*1000000);
+    }
+    return $processed;
+}
