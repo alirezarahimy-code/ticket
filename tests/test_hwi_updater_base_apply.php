@@ -119,14 +119,14 @@ try {
     }
     $target->addFromString('migrations/050-base-updater-failure.sql',"THIS IS INTENTIONALLY INVALID SQL;\n");
 } finally {$source->close();$target->close();}
-file_put_contents(APP_ROOT.'/VERSION',"1.63.13\n");
+file_put_contents(APP_ROOT.'/VERSION',"1.63.12\n");
 file_put_contents(APP_ROOT.'/index.php',"index-before-failed-update\n");
 file_put_contents(APP_ROOT.'/system-update.php',"updater-before-failed-update\n");
 $failed=false;
 try {system_update_apply(['error'=>UPLOAD_ERR_OK,'name'=>'failing.zip','size'=>filesize($badZip),'tmp_name'=>$badZip],['id'=>1]);}
-catch(RuntimeException $e){$failed=str_contains($e->getMessage(),'049-base-updater-failure.sql');}
+catch(RuntimeException $e){$failed=str_contains($e->getMessage(),'050-base-updater-failure.sql');}
 if(!$failed) throw new RuntimeException('Base updater did not stop on the intentionally failing migration.');
-if(trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.13'
+if(trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.12'
     ||trim((string)file_get_contents(APP_ROOT.'/index.php'))!=='index-before-failed-update'
     ||trim((string)file_get_contents(APP_ROOT.'/system-update.php'))!=='updater-before-failed-update'){
     throw new RuntimeException('Base updater replaced application files or VERSION after migration failure.');
@@ -154,7 +154,7 @@ try {
     if(!$restoreZip->extractTo(APP_ROOT)) throw new RuntimeException('Cannot restore legacy updater file snapshot.');
 } finally { $restoreZip->close(); }
 foreach ([
-    'VERSION'=>'1.63.13',
+    'VERSION'=>'1.63.12',
     'index.php'=>'index-before-copy-failure',
     'system-update.php'=>'updater-before-copy-failure',
     'permissions.php'=>'permissions-before-copy-failure',
@@ -166,4 +166,4 @@ foreach ([
 }
 if($GLOBALS['hwiBaseUpdaterBackups']<3) throw new RuntimeException('Legacy updater did not create a backup before the late copy failure.');
 
-echo "Base-updater integration passed: the actual 1.63.13 updater installed the 1.63.14 ZIP, all existing migrations 043-048 preserved without reapplication, and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
+echo "Base-updater integration passed: the actual 1.63.12 updater installed the 1.63.13 ZIP, migrations 043-047 preserved and 048-049 applied, and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
