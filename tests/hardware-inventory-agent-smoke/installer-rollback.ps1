@@ -2,8 +2,11 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $installer = Join-Path $repoRoot "modules/hardware-inventory/agent/install.ps1"
 $publishedAgent = Join-Path $repoRoot "artifacts/hardware-inventory/win-x64/HardwareInventory.Agent.exe"
+$mockProject = Join-Path $PSScriptRoot "MockHttpsServer/MockHttpsServer.csproj"
+$smokeProject = Join-Path $PSScriptRoot "Hwi.Agent.Smoke.csproj"
 $mockDll = Join-Path $PSScriptRoot "MockHttpsServer/bin/Release/net10.0/MockHttpsServer.dll"
 if (-not (Test-Path $publishedAgent)) { throw "Published Windows Agent executable is required for rollback integration test." }
+if (-not (Test-Path $mockDll)) { throw "Built Mock HTTPS server assembly is missing at $mockDll." }
 
 $tempRoot = Join-Path $env:TEMP ("hwi-installer-rollback-" + [Guid]::NewGuid().ToString("N"))
 $oldProgramData = $env:ProgramData
@@ -20,17 +23,80 @@ $portProbe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $portProbe.Start()
 $port = ([Net.IPEndPoint]$portProbe.LocalEndpoint).Port
 $portProbe.Stop()
-$cerPath = Join-Path $tempRoot "mock-server.cer"
 $pfxPath = Join-Path $tempRoot "mock-server.pfx"
-$pfxPasswordText = [Guid]::NewGuid().ToString("N")
-$pfxPassword = ConvertTo-SecureString $pfxPasswordText -AsPlainText -Force
-$serverCertificate = $null
+$cerPath = Join-Path $tempRoot "mock-server.cer"
 $serverLog = Join-Path $tempRoot "mock-server.log"
 $serverStdout = Join-Path $tempRoot "mock-server.stdout.log"
 $serverStderr = Join-Path $tempRoot "mock-server.stderr.log"
 $serverProcess = $null
+$certificate = $null
 $rootCertificate = $null
+$rootSigningCertificate = $null
 New-Item -ItemType Directory -Force -Path $installPath,$dataPath,$publishPath | Out-Null
+
+function Start-HwiTestService([string]$Name) {
+    $startedAt = Get-Date
+    try {
+        Start-Service -Name $Name
+        (Get-Service -Name $Name).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
+    }
+    catch {
+        $serviceQuery = (& sc.exe queryex $Name 2>&1 | Out-String).Trim()
+        $serviceConfig = (& sc.exe qc $Name 2>&1 | Out-String).Trim()
+        $events = @()
+        try {
+            $events = @(Get-WinEvent -FilterHashtable @{ LogName='Application'; StartTime=$startedAt } -MaxEvents 20 -ErrorAction Stop |
+                Where-Object { $_.ProviderName -in @('.NET Runtime','Application Error','Windows Error Reporting') } |
+                Select-Object -First 8 |
+                ForEach-Object {
+                    $message = [string]$_.Message
+                    $message = $message -replace '(?i)(token|password|secret|authorization)(\s*[:=]\s*)[^\s;]+','$1$2[REDACTED]'
+                    "[$($_.TimeCreated.ToString('o'))] $($_.ProviderName) EventId=$($_.Id): $message"
+                })
+        } catch { $events = @("Application event log query unavailable: $($_.Exception.GetType().Name)") }
+        $eventText = if ($events.Count) { $events -join "`n" } else { "No matching application crash events." }
+        throw "Windows Agent service failed to reach Running state. Start error: $($_.Exception.Message). sc query: $serviceQuery. sc qc: $serviceConfig. Application diagnostics: $eventText"
+    }
+}
+
+function Get-AcceptedMarkerCount([string]$Path,[string]$Marker) {
+    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    return @((Get-Content -LiteralPath $Path | Where-Object { $_ -match (" accepted " + [regex]::Escape($Marker) + "$") })).Count
+}
+function Wait-ForAcceptedMarker([string]$Path,[string]$Marker,[int]$PreviousCount,[int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $count = Get-AcceptedMarkerCount $Path $Marker
+        if ($count -gt $PreviousCount) { return $count }
+        Start-Sleep -Seconds 2
+    } while ((Get-Date) -lt $deadline)
+    $tail = if (Test-Path $Path) { (Get-Content $Path -Tail 10) -join '; ' } else { 'no requests logged' }
+    throw "Agent did not ACK the preserved offline rollback probe. Last server log: $tail"
+}
+function Seed-HwiRollbackQueue {
+    & dotnet run --project $smokeProject -c Release --no-build -- --seed-outbox $dataPath $agentId
+    if ($LASTEXITCODE -ne 0) { throw "Could not seed the DPAPI-protected SQLite rollback probe (dotnet exit $LASTEXITCODE)." }
+}
+function Assert-HwiRestrictedAcl([string]$Path) {
+    $acl = Get-Acl -LiteralPath $Path
+    if (($Path -eq $dataPath -or $Path -eq $tokenPath) -and -not $acl.AreAccessRulesProtected) { throw "ACL inheritance is still enabled for protected root or token path $Path." }
+    $ownerSid = [Security.Principal.NTAccount]::new($acl.Owner).Translate([Security.Principal.SecurityIdentifier]).Value
+    if ($ownerSid -notin @("S-1-5-32-544","S-1-5-18")) { throw "ACL owner is neither SYSTEM nor BUILTIN\\Administrators for $Path ($ownerSid)." }
+    $allowed = @("S-1-5-18","S-1-5-32-544")
+    $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+    $seen = @{}
+    foreach ($rule in $rules) {
+        $sid = $rule.IdentityReference.Value
+        if ($sid -notin $allowed -or $rule.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) {
+            throw "Unexpected ACL principal or deny rule on $Path ($sid)."
+        }
+        if (($rule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::FullControl) -ne [Security.AccessControl.FileSystemRights]::FullControl) {
+            throw "SYSTEM/Administrators do not have FullControl on $Path."
+        }
+        $seen[$sid] = $true
+    }
+    foreach ($sid in $allowed) { if (-not $seen.ContainsKey($sid)) { throw "Required ACL principal $sid is missing from $Path." } }
+}
 
 function Get-AcceptedRequestCount([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return 0 }
@@ -49,40 +115,71 @@ function Wait-ForAcceptedRequest([string]$Path,[int]$PreviousCount,[int]$Timeout
 
 try {
     $env:ProgramData = Join-Path $tempRoot "ProgramData"
-    $serverCertificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -Type SSLServerAuthentication -NotAfter (Get-Date).AddDays(2)
-    Export-PfxCertificate -Cert $serverCertificate -FilePath $pfxPath -Password $pfxPassword | Out-Null
-    Export-Certificate -Cert $serverCertificate -FilePath $cerPath | Out-Null
-    $env:HWI_MOCK_CERT_PFX = $pfxPath
-    $env:HWI_MOCK_CERT_PASSWORD = $pfxPasswordText
+    $certPassword = ConvertTo-SecureString "Hwi-Rollback-Test-Only!" -AsPlainText -Force
+    # Create a localhost server-auth certificate and explicitly trust that
+    # exact certificate in LocalMachine\\Root for this isolated test process.
+    # This avoids ambiguous CA basic-constraints/chain-building behavior on
+    # hosted Windows images while preserving normal TLS validation.
+    $certificate = New-SelfSignedCertificate -DnsName "localhost" -CertStoreLocation "Cert:\LocalMachine\My" -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -NotAfter (Get-Date).AddDays(2)
+    $rootCertificate = Import-Certificate -FilePath (Export-Certificate -Cert $certificate -FilePath $cerPath -Force).FullName -CertStoreLocation "Cert:\LocalMachine\Root"
+    Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $certPassword | Out-Null
+    if (-not $certificate.HasPrivateKey) { throw "Mock HTTPS certificate does not have its private key." }
+    $chainCheck = [Security.Cryptography.X509Certificates.X509Chain]::new()
+    try {
+        if (-not $chainCheck.Build($certificate)) {
+            $chainErrors = ($chainCheck.ChainStatus | ForEach-Object { "$($_.Status): $($_.StatusInformation.Trim())" }) -join "; "
+            throw "Mock HTTPS certificate chain is not trusted: $chainErrors"
+        }
+    } finally { $chainCheck.Dispose() }
+
+    $env:HWI_MOCK_CERT = $pfxPath
+    $env:HWI_MOCK_CERT_PASSWORD = "Hwi-Rollback-Test-Only!"
     $env:HWI_MOCK_TOKEN = $oldTokenText
     $env:HWI_MOCK_LOG = $serverLog
     $env:HWI_MOCK_PORT = [string]$port
-    if (-not (Test-Path -LiteralPath $mockDll -PathType Leaf)) { throw "Built HTTPS mock server assembly was not found at $mockDll" }
+    $env:HWI_MOCK_TLS12_ONLY = "1"
+    # Launch the already-built server assembly directly. "dotnet run --no-build"
+    # adds an unnecessary project/MSBuild launch layer and can exit before Kestrel
+    # becomes reachable on hosted Windows runners.
     $serverProcess = Start-Process -FilePath "dotnet" -ArgumentList @($mockDll) -WorkingDirectory (Split-Path -Parent $mockDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput $serverStdout -RedirectStandardError $serverStderr
-    $certificateDeadline = (Get-Date).AddSeconds(15)
-    while (-not (Test-Path -LiteralPath $cerPath -PathType Leaf) -and (Get-Date) -lt $certificateDeadline) { Start-Sleep -Milliseconds 250 }
-    if (-not (Test-Path -LiteralPath $cerPath -PathType Leaf)) {
-        $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
-        throw "Mock server did not export its public TLS certificate: $serverError"
-    }
-    $rootCertificate = Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\LocalMachine\Root"
-    $healthDeadline = (Get-Date).AddSeconds(30)
+    $healthDeadline = (Get-Date).AddSeconds(45)
     $healthy = $false
-    $lastHealthError = "no health response received"
+    $healthError = "health endpoint was not reached"
     do {
+        if ($serverProcess.HasExited) { break }
         try {
-            $healthResponse = Invoke-RestMethod -Uri "https://localhost:$port/health" -Method Get -SkipCertificateCheck -TimeoutSec 5
+            # Use the same .NET TLS stack as the Windows Agent and keep normal
+            # certificate-chain validation enabled. The test CA is installed in
+            # LocalMachine\Root above; no insecure certificate bypass is used.
+            $healthResponse = Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5
             if ($healthResponse.ok -eq $true) { $healthy = $true; break }
-            $lastHealthError = "health endpoint returned an unexpected response: " + ($healthResponse | ConvertTo-Json -Compress)
-        } catch { $lastHealthError = $_.Exception.ToString() }
+            $healthError = "HTTPS health endpoint returned an unexpected response: $($healthResponse | ConvertTo-Json -Compress)"
+        } catch { $healthError = $_.Exception.ToString() }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $healthDeadline)
     if (-not $healthy) {
         $serverError = if (Test-Path $serverStderr) { Get-Content $serverStderr -Raw } else { "no server stderr" }
         $serverOutput = if (Test-Path $serverStdout) { Get-Content $serverStdout -Raw } else { "no server stdout" }
-        $processState = if ($serverProcess.HasExited) { "process exited with code $($serverProcess.ExitCode)" } else { "process is still running" }
-        throw "Mock HTTPS server health probe failed ($processState). Last probe: $lastHealthError. stderr: $serverError stdout: $serverOutput"
+        $exitState = if ($serverProcess.HasExited) { "exit code $($serverProcess.ExitCode)" } else { "process still running" }
+        throw "Mock HTTPS server did not become healthy ($exitState). Health error: $healthError. stderr: $serverError. stdout: $serverOutput"
     }
+
+    # The client uses normal Windows/.NET TLS defaults. The endpoint is TLS 1.2-only,
+    # so a successful handshake proves TLS 1.2 negotiation without a client-side override.
+    $wrongHostRejected = $false
+    try { Invoke-RestMethod -Method Get -Uri "https://127.0.0.1:$port/health" -TimeoutSec 5 | Out-Null }
+    catch { $wrongHostRejected = $true }
+    if (-not $wrongHostRejected) { throw "TLS accepted a certificate whose SAN does not match the requested IP address." }
+
+    $rootThumbprint = $rootCertificate.Thumbprint
+    Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootThumbprint) -Force
+    $untrustedCertificateRejected = $false
+    try { Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5 | Out-Null }
+    catch { $untrustedCertificateRejected = $true }
+    finally { $rootCertificate = Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\LocalMachine\Root" }
+    if (-not $untrustedCertificateRejected) { throw "TLS accepted a server certificate after its trust anchor was removed." }
+    $restoredHealth = Invoke-RestMethod -Method Get -Uri "https://localhost:$port/health" -TimeoutSec 5
+    if ($restoredHealth.ok -ne $true) { throw "TLS did not recover after restoring the trusted test certificate." }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $agentId)
     $clear = [Text.Encoding]::UTF8.GetBytes($oldTokenText)
@@ -106,21 +203,16 @@ try {
     $oldConfigHash = (Get-FileHash $oldConfigPath -Algorithm SHA256).Hash
     $oldTokenHash = (Get-FileHash $tokenPath -Algorithm SHA256).Hash
 
-    # Start the previous real Windows service and prove that its old DPAPI token is accepted over HTTPS.
+    # Seed an encrypted offline snapshot before starting the previous real Windows service.
+    Seed-HwiRollbackQueue
+    # Start the previous real Windows service and prove its old DPAPI token is accepted by the token-validating HTTPS endpoint while draining the protected queue.
     & sc.exe create $oldServiceName binPath= "`"$(Join-Path $installPath 'HardwareInventory.Agent.exe')`"" start= demand DisplayName= "Ticket Hardware Inventory Rollback Test" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create previous test service." }
-    try {
-        Start-Service -Name $oldServiceName
-        (Get-Service -Name $oldServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
-    } catch {
-        $serviceQuery = (& sc.exe queryex $oldServiceName 2>&1 | Out-String)
-        $serviceConfig = (& sc.exe qc $oldServiceName 2>&1 | Out-String)
-        $recentEvents = Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -match 'TicketHardwareInventory|HardwareInventory.Agent' } |
-            Select-Object -First 8 TimeCreated,ProviderName,Id,Message | Format-List | Out-String
-        throw "Previous Agent service failed to start: $($_.Exception.Message). SC query: $serviceQuery SC config: $serviceConfig Application events: $recentEvents"
-    }
-    $initialAccepted = Wait-ForAcceptedRequest $serverLog 0 180
+    Start-HwiTestService $oldServiceName
+    $initialMarkerCount = Wait-ForAcceptedMarker $serverLog "hwi-rollback-queue-preservation" 0 60
+    Stop-Service -Name $oldServiceName -Force
+    (Get-Service -Name $oldServiceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped,[TimeSpan]::FromSeconds(30))
+    Seed-HwiRollbackQueue
 
     # The replacement is deliberately not a Windows service. Its startup must fail after the old service is stopped and moved.
     Set-Content -LiteralPath (Join-Path $publishPath "HardwareInventory.Agent.exe") -Value "not-a-windows-service"
@@ -140,10 +232,14 @@ try {
     if ((Get-FileHash $tokenPath -Algorithm SHA256).Hash -ne $oldTokenHash) { throw "Previous DPAPI token file was not restored." }
     $restored = Get-Service -Name $oldServiceName -ErrorAction Stop
     $restored.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(30))
-    $afterRollbackAccepted = Wait-ForAcceptedRequest $serverLog $initialAccepted 180
-    if ($afterRollbackAccepted -le $initialAccepted) { throw "The restored Agent did not complete an authenticated HTTPS ACK after rollback." }
+    $afterRollbackMarkerCount = Wait-ForAcceptedMarker $serverLog "hwi-rollback-queue-preservation" $initialMarkerCount 60
+    if ($afterRollbackMarkerCount -le $initialMarkerCount) { throw "The restored Agent did not ACK the SQLite queue item that was present during rollback." }
+    Assert-HwiRestrictedAcl $dataPath
+    foreach ($dataItem in @(Get-ChildItem -LiteralPath $dataPath -Force -Recurse)) { Assert-HwiRestrictedAcl $dataItem.FullName }
+    Assert-HwiRestrictedAcl $tokenPath
     if (Get-ChildItem -LiteralPath (Split-Path -Parent $installPath) -Directory -Filter "Ticket Hardware Inventory.backup.*") { throw "Unexpected leftover installation backup after successful rollback." }
-    Write-Host "Installer rollback integration passed: old files, appsettings, DPAPI token, running Windows service and authenticated HTTPS ACK were restored."
+    if (Get-ChildItem -LiteralPath $dataPath -File -Filter ".agent-token-*.bak") { throw "Temporary DPAPI token backup was not removed after successful rollback." }
+    Write-Host "Installer rollback integration passed: old files, appsettings, DPAPI token, protected SQLite queue ACK, SYSTEM/Administrators-only ACLs, running Windows service, TLS 1.2 and certificate rejection checks."
 }
 finally {
     $service = Get-Service -Name $oldServiceName -ErrorAction SilentlyContinue
@@ -154,7 +250,9 @@ finally {
     }
     if ($serverProcess -and -not $serverProcess.HasExited) { Stop-Process -Id $serverProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($rootCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
+    if ($rootSigningCertificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $rootSigningCertificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
+    if ($certificate) { Remove-Item -LiteralPath ("Cert:\LocalMachine\My\" + $certificate.Thumbprint) -Force -ErrorAction SilentlyContinue }
     $env:ProgramData = $oldProgramData
-    foreach ($name in @("HWI_MOCK_CERT_PUBLIC","HWI_MOCK_CERT_PFX","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    foreach ($name in @("HWI_MOCK_CERT","HWI_MOCK_CERT_PASSWORD","HWI_MOCK_TOKEN","HWI_MOCK_LOG","HWI_MOCK_PORT","HWI_MOCK_TLS12_ONLY")) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
