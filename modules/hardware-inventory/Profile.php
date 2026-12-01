@@ -60,11 +60,6 @@ function hwi_profile_auto_values(array $payload): array
     });
     $gpus = $rows('graphics_adapters');
     usort($gpus, static fn(array $a, array $b): int => strcasecmp((string) ($a['Name'] ?? ''), (string) ($b['Name'] ?? '')));
-    // Win32_VideoController.AdapterRAM is uint32; 0xFFFFFFFF is a common overflow sentinel for GPUs above 4 GiB.
-    $gpuBytes = static function (mixed $value) use ($bytes): string {
-        if (!is_numeric($value) || (float) $value >= 4294967295.0) return '';
-        return $bytes($value);
-    };
     $cpuCoreCount = array_sum(array_map(static fn(array $row): int => max(0, (int) ($row['NumberOfCores'] ?? 0)), $rows('processors')));
     $networks = $rows('network_adapters');
     $interfaces = $rows('network_interfaces');
@@ -87,6 +82,12 @@ function hwi_profile_auto_values(array $payload): array
         $units = ['B', 'KB', 'MB', 'GB', 'TB'];
         $power = min((int) floor(log($size, 1024)), count($units) - 1);
         return number_format($size / (1024 ** $power), 1) . ' ' . $units[$power];
+    };
+
+    // Win32_VideoController.AdapterRAM is uint32; 0xFFFFFFFF is a common overflow sentinel for GPUs above 4 GiB.
+    $gpuBytes = static function (mixed $value) use ($bytes): string {
+        if (!is_numeric($value) || (float) $value >= 4294967295.0) return '';
+        return $bytes($value);
     };
     $usableIp = static function (mixed $candidate): string {
         $ip = trim((string) $candidate);
