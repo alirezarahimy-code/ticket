@@ -178,7 +178,8 @@ if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
     || !preg_match('/^\d{10}$/', $timestamp)
     || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)
     || !preg_match('/^[0-9a-f]{64}$/', $signature)) {
-    hwi_security_log('agent_credentials_rejected', $agentUuid);\n    hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
+    hwi_security_log('agent_credentials_rejected', $agentUuid);
+    hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
 }
 if (abs(time() - (int) $timestamp) > 300) { hwi_security_log('agent_request_expired', $agentUuid); hwi_reply(401, ['ok'=>false,'error'=>'request_expired']); }
 
