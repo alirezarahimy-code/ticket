@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using System.Text;
 using System.Text.Json;
 using System.Security.Cryptography;
+using System.Globalization;
 namespace HardwareInventory.Agent;
 public sealed class InventoryTransport(HttpClient http,IConfiguration configuration,CredentialStore credentials) {
  public async Task SendAsync(string payload,CancellationToken ct) {
@@ -9,7 +10,7 @@ public sealed class InventoryTransport(HttpClient http,IConfiguration configurat
   if(!Uri.TryCreate(o.Endpoint,UriKind.Absolute,out var uri)||uri.Scheme!=Uri.UriSchemeHttps)throw new InvalidOperationException("Inventory.Endpoint must use HTTPS.");
   using var request=new HttpRequestMessage(HttpMethod.Post,uri){Content=new StringContent(payload,Encoding.UTF8,"application/json")};
   var token=credentials.ReadToken();
-  var timestamp=DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+  var timestamp=DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
   var nonce=Guid.NewGuid().ToString();
   var signedMessage=Encoding.UTF8.GetBytes(timestamp+"\n"+nonce+"\n"+payload);
   using var hmac=new HMACSHA256(Encoding.UTF8.GetBytes(token));
