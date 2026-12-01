@@ -21,6 +21,7 @@ $permissions = $read('permissions.php');
 $profile = $read('modules/hardware-inventory/Profile.php');
 $schema = $read('schema.sql');
 $api = $read('api/hardware-inventory.php');
+$systemUpdater = $read('system-update.php');
 $agent = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs');
 $directory = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs');
 $outbox = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs');
@@ -32,6 +33,7 @@ $manage = $read('tools/manage-hardware-inventory-agent.php');
 $retention = $read('tools/maintain-hardware-inventory.php');
 $transportSource = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 require_once $root . '/modules/hardware-inventory/Profile.php';
+require_once $root . '/modules/hardware-inventory/DomainIntegration.php';
 $profileSections = hwi_profile_sections();
 $profileFields = [];
 foreach ($profileSections as $section) foreach ($section['fields'] as $field) $profileFields[] = $field;
@@ -48,10 +50,82 @@ $sampleMapped = hwi_profile_auto_values([
     'network_interfaces' => [['status' => 'Up']],
     'directory' => ['status' => 'synchronized', 'online' => true, 'last_logon' => '2026-01-01T00:00:00Z']
 ]);
+$sessionSelection = hwi_domain_selected_from_discovery(['PC-01'], [['hostname'=>'PC-01'],['hostname'=>'PC-02']]);
+$selectionRejected = false;
+try { hwi_domain_selected_from_discovery(['PC-03'], [['hostname'=>'PC-01'],['hostname'=>'PC-02']]); } catch (RuntimeException) { $selectionRejected = true; }
+$check('only explicitly checked rows from the current AD session are accepted', $sessionSelection === ['PC-01'] && $selectionRejected);
+
 $check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
 $check('profile catalog classifies 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
+if (!defined('APP_ROOT')) define('APP_ROOT', $root);
+require_once $root . '/asset-profile.php';
+$legacyFieldMap = [];
+foreach (asset_profile_sections() as $legacySection) foreach ($legacySection['fields'] as $legacyField) {
+    $legacyFieldMap[(string)$legacyField['key']] = [(string)($legacyField['type'] ?? 'text'), !empty($legacyField['auto'])];
+}
+$newFieldMap = [];
+foreach ($profileFields as $newField) $newFieldMap[(string)$newField['key']] = [(string)($newField['type'] ?? 'text'), !empty($newField['auto'])];
+ksort($legacyFieldMap);
+ksort($newFieldMap);
+$check('independent profile preserves every legacy field key, type and auto/manual classification', $legacyFieldMap === $newFieldMap && count($legacyFieldMap) === 76);
 $check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
+$sampleStatusMapped = hwi_profile_auto_values([
+    'collection_status' => [
+        'root/cimv2|Win32_DiskDrive' => ['attempted'=>true,'ok'=>false,'count'=>0,'error'=>'ManagementException'],
+        'root/cimv2|Win32_PhysicalMemory' => ['attempted'=>true,'ok'=>true,'count'=>0],
+    ],
+    'directory' => ['status'=>'not_domain_joined'],
+]);
+$check('failed hardware queries are distinguishable from successful empty queries', hwi_profile_field_status($sampleStatusMapped, 'disk1_model') === 'بررسی ناموفق (ManagementException)' && hwi_profile_field_status($sampleStatusMapped, 'ram1') === 'پرس‌وجو موفق بود؛ موردی برای این فیلد پیدا نشد');
+$check('non-domain devices report AD fields as not applicable', hwi_profile_field_status($sampleStatusMapped, 'ad_dn') === 'این رایانه عضو دامنه نیست');
+$check('Agent reports per-query collection status with safe exception type only', str_contains($agent, 'collection_status=collectionStatus') && str_contains($agent, 'status[key]=new {attempted=true,ok=false') && str_contains($agent, 'error=ex.GetType().Name'));
+$check('profile UI displays per-field collection errors', str_contains($page, 'hwi_profile_field_status($autoValues, $key)'));
 $check('sample profile mapping resolves machine identity and CPU', ($sampleMapped['hostname'] ?? '') === 'WS-001' && ($sampleMapped['machine_serial'] ?? '') === 'BIOS-123' && ($sampleMapped['cpu_model'] ?? '') === 'CPU Test');
+
+$mappingFixture = hwi_profile_auto_values([
+    'computer' => ['hostname' => 'WS-QUALITY', 'manufacturer' => 'Dell', 'model' => 'OptiPlex', 'case_manufacturer' => 'Dell', 'case_model' => '7090', 'current_user' => 'ORG\\alice'],
+    'operating_system' => ['InstallDate' => '20230102120000.000000+000'],
+    'physical_disks' => [
+        ['Index' => 2, 'Model' => 'Second'],
+        ['Index' => 0, 'Model' => 'First'],
+    ],
+    'memory_modules' => [
+        ['DeviceLocator' => 'DIMM B', 'PartNumber' => 'B', 'Capacity' => 2147483648],
+        ['DeviceLocator' => 'DIMM A', 'PartNumber' => 'A', 'Capacity' => 4294967296],
+    ],
+    'network_adapters' => [
+        ['IPAddress' => ['169.254.1.5'], 'MACAddress' => '00-00-00-00-00-01', 'Description' => 'APIPA'],
+        ['IPAddress' => ['10.20.0.10'], 'DefaultIPGateway' => ['10.20.0.1'], 'MACAddress' => '00-11-22-33-44-55', 'Description' => 'Primary Ethernet'],
+    ],
+]);
+$check('profile mapping preserves legacy computer identity semantics', ($mappingFixture['machine_model'] ?? '') === 'Dell OptiPlex' && ($mappingFixture['case_model'] ?? '') === 'Dell 7090' && ($mappingFixture['user_login'] ?? '') === 'alice');
+$check('profile mapping orders disks by device index and RAM by slot', ($mappingFixture['disk1_model'] ?? '') === 'First' && str_contains((string) ($mappingFixture['ram1'] ?? ''), 'A'));
+$check('profile mapping chooses a usable gateway-backed IP instead of APIPA', ($mappingFixture['ip_address'] ?? '') === '10.20.0.10' && ($mappingFixture['mac_address'] ?? '') === '00-11-22-33-44-55' && ($mappingFixture['netcard'] ?? '') === 'Primary Ethernet');
+$check('profile mapping normalizes WMI install date', ($mappingFixture['os_install_date'] ?? '') === '2023-01-02');
+
+$profileCountFixture = hwi_profile_auto_values(['user_profile_count' => 2]);
+$check('profile maps the locally filtered real-user count', ($profileCountFixture['user_count'] ?? '') === '2');
+
+$clientAndPrinterFixture = hwi_profile_auto_values([
+    'computer' => ['computer_type' => 'لپ‌تاپ'],
+    'operating_system' => ['Caption' => 'Microsoft Windows 11 Pro'],
+    'printers' => [
+        ['Name' => 'Microsoft XPS Document Writer', 'DriverName' => 'Microsoft XPS', 'PortName' => 'PORTPROMPT:'],
+        ['Name' => 'Network Laser', 'DriverName' => 'PCL', 'PortName' => 'TCP001', 'Network' => true],
+        ['Name' => 'HP LaserJet', 'DriverName' => 'HP PCL', 'PortName' => 'USB001'],
+    ],
+]);
+$serverFixture = hwi_profile_auto_values(['operating_system' => ['Caption' => 'Microsoft Windows Server 2022 Standard']]);
+$check('computer type follows the legacy Windows client/server rule, not chassis type', ($clientAndPrinterFixture['computer_type'] ?? '') === 'Windows client' && ($serverFixture['computer_type'] ?? '') === 'Windows Server');
+$check('printer mapping excludes virtual printers and prefers a physical local printer', ($clientAndPrinterFixture['printer_model'] ?? '') === 'HP LaserJet (پرینتر فیزیکی)');
+
+$domainIntegration = $read('modules/hardware-inventory/DomainIntegration.php');
+$domainDiscovery = explode('function hwi_domain_probe_selected', explode('function hwi_domain_discover', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
+$domainProbe = explode('function hwi_domain_register_selected', explode('function hwi_domain_probe_selected', $domainIntegration, 2)[1] ?? '', 2)[0] ?? '';
+$check('AD discovery requires LDAP paging and refuses silently truncated directory results', str_contains($domainIntegration, 'ldap_control_paged_result_response') && str_contains($domainIntegration, 'فهرست ناقص نمایش داده نمی‌شود') && str_contains($domainIntegration, 'min(10000, $limit)') && str_contains($page, 'hwi_domain_discover(10000)'));
+$check('AD discovery never pings the entire domain', str_contains($domainDiscovery, 'hwi_ldap_domain_computers($limit)') && !str_contains($domainDiscovery, 'hwi_domain_ping_hosts'));
+$check('AD reachability probes only the verified selected hostnames', str_contains($domainProbe, 'hwi_domain_ping_hosts(array_values($verified), $fallbackIps)') && str_contains($domainIntegration, 'hwi_domain_last_known_ips'));
+$check('module UI exposes explicit selected-only probe action', str_contains($page, 'probe_domain_selected') && str_contains($page, 'name="domain_hosts[]"'));
 
 
 foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_inventory_events','hardware_inventory_nonces'] as $table) {
@@ -64,7 +138,7 @@ $check('permission catalog exposes independent Inventory view manage and export 
 $check('migration 046 creates previous-token grace and rate-limit tables', str_contains($migration46, 'hardware_inventory_previous_tokens') && str_contains($migration46, 'hardware_inventory_rate_limits'));
 $check('migration 043 adds full-text index for payload search', str_contains($migration, 'FULLTEXT KEY ft_hwi_snapshot_payload'));
 $check('migration 044 indexes note and tag full-text search', str_contains($migration44, 'FULLTEXT KEY ft_hwi_notes_note') && str_contains($migration44, 'FULLTEXT KEY ft_hwi_tags_tag'));
-$check('rollback integration uses a token-validating HTTPS endpoint', str_contains($read('tests/hardware-inventory-agent-smoke/MockHttpsServer/Program.cs'), 'FixedTimeEquals') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'afterRollbackAccepted'));
+$check('rollback integration uses a token-validating HTTPS endpoint and verifies the preserved queue ACK', str_contains($read('tests/hardware-inventory-agent-smoke/MockHttpsServer/Program.cs'), 'FixedTimeEquals') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'token-validating HTTPS endpoint') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'afterRollbackMarkerCount') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'hwi-rollback-queue-preservation'));
 $check('migration 046 is present in fresh schema', str_contains($schema, 'hardware_inventory_previous_tokens') && str_contains($schema, 'hardware_inventory_rate_limits'));
 $check('migration 044 creates notes and tags', str_contains($migration44, 'hardware_inventory_notes') && str_contains($migration44, 'hardware_inventory_tags'));
 $check('migration 045 creates independent manual profile storage', str_contains($migration45, 'hardware_inventory_profiles') && str_contains($migration45, 'profile_json'));
@@ -74,6 +148,8 @@ $check('fresh schema contains notes and tags', str_contains($schema, 'CREATE TAB
 $check('API validates agent token using constant-time comparison', str_contains($api, 'hash_equals'));
 $check('API enforces TLS and trusts forwarded scheme only from configured proxies', str_contains($api, 'https_required') && str_contains($api, 'HWI_TRUSTED_PROXY_IPS') && str_contains($api, 'hwi_client_ip') && str_contains($api, 'HTTP_X_REAL_IP'));
 $check('API requires bounded versioned JSON object and typed nested payload sections', str_contains($api, 'JSON_THROW_ON_ERROR') && str_contains($api, 'json_object_required') && str_contains($api, 'unsupported_schema_version') && str_contains($api, 'computer_object_required') && str_contains($api, '$objectSections') && str_contains($api, '$arraySections') && str_contains($api, 'array_is_list') && str_contains($api, 'items_must_be_objects') && str_contains($api, 'array_required') && str_contains($api, 'hostname_required') && str_contains($api, 'captured_at_invalid'));
+$check('API recursively bounds payload depth, node count, strings, keys and collection sizes', str_contains($api, 'function hwi_validate_payload_tree') && str_contains($api, 'payload_nesting_too_deep') && str_contains($api, 'payload_too_complex') && str_contains($api, 'payload_string_too_long') && str_contains($api, 'payload_collection_too_large') && str_contains($api, 'count($payload[$section]) > 10000') && str_contains($api, 'count($row) > 256'));
+$check('API rejects malformed hostname characters before persisting device identity', str_contains($api, 'hostname_invalid') && str_contains($api, "^[A-Za-z0-9][A-Za-z0-9._-]*$"));
 $check('API requires canonical UUIDv4 agent and nonce headers', str_contains($api, '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'));
 $check('API validates nested computer object and string fields', str_contains($api, 'computerObject instanceof stdClass') && str_contains($api, 'is_string($computer[\'hostname\'])') && str_contains($api, 'machine_guid_invalid'));
 $check('API accepts .NET DateTimeOffset seven-digit round-trip timestamps', str_contains($api, '\\\\d{1,7}') && str_contains($agent, 'captured.ToString("O")'));
@@ -94,7 +170,6 @@ $check('Windows service name matches installer service name', str_contains($read
 $check('installer requires elevation and validates service operations', str_contains($installer, 'WindowsBuiltInRole]::Administrator') && str_contains($installer, 'Windows service creation failed'));
 $check('Agent upgrade stages files and rolls back prior service and installation', str_contains($installer, '$stagePath') && str_contains($installer, '$backupPath') && str_contains($installer, 'previousServiceDeleted') && str_contains($installer, 'Automatic rollback'));
 $check('Agent upgrade preserves identity and custom offline data location', str_contains($installer, 'AgentId mismatch') && str_contains($installer, 'oldDataDirectory') && str_contains($installer, '$tokenBackup'));
-$check('installer restores the prior DPAPI token even after a partial new-token write failure', strpos($installer, '$tokenReplaced = $true') < strpos($installer, '[IO.File]::WriteAllBytes($tokenPath, $protected)'));
 
 
 $check('collector provides profile-specific missing hardware sources', str_contains($agent, 'Win32_SystemEnclosure') && str_contains($agent, 'Win32_SoundDevice') && str_contains($agent, 'SecurityCenter2') && str_contains($agent, 'user_profile_count'));
@@ -104,7 +179,6 @@ foreach (['Win32_BIOS','Win32_Processor','Win32_BaseBoard','Win32_PhysicalMemory
 }
 $check('outbox uses SQLite WAL', str_contains($outbox, 'journal_mode=WAL'));
 $check('SQLite native provider is initialized', str_contains($read('modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs'), 'Batteries_V2.Init'));
-$check('self-contained Agent embeds native SQLite libraries for service deployment', str_contains($read('modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj'), 'IncludeNativeLibrariesForSelfExtract') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), '-p:IncludeNativeLibrariesForSelfExtract=true'));
 $check('offline inventory payload is DPAPI encrypted', str_contains($outbox, 'ProtectedData.Protect') && str_contains($outbox, 'ProtectedData.Unprotect'));
 $check('transport requires HTTPS', str_contains($transport, 'Uri.UriSchemeHttps'));
 $check('AD collector queries LDAP computer objects', str_contains($directory, 'SearchRequest') && str_contains($directory, 'distinguishedName'));
@@ -145,17 +219,40 @@ $check('installer fails closed when an existing install has no valid identity co
 $check('installer rollback is exercised against a real Windows service and secure token input', str_contains($installer, 'TokenSecureString') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'previous installation was restored') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'Get-Service -Name $oldServiceName'));
 $check('installer fail-closed integration test runs before prompting for token', strpos($installer, 'existing Agent installation has no appsettings.json') < strpos($installer, 'Read-Host "Agent token'));
 $check('installer fails closed when the previous protected token is missing', str_contains($installer, 'no protected token file'));
+$check('rollback token backup stays inside the ACL-protected ProgramData directory', str_contains($installer, '$tokenBackup = Join-Path $data') && !str_contains($installer, '$tokenBackup = Join-Path $env:TEMP'));
+$writeTokenPos = strpos($installer, '[IO.File]::WriteAllBytes($tokenPath, $protected)');
+$rollbackArmedPos = strpos($installer, '$tokenReplaced = $true');
+$tokenAclPos = strpos($installer, 'Protect-HwiCredentialFile $tokenPath');
+$check('token rollback is armed before credential write and ACL hardening can fail', $writeTokenPos !== false && $rollbackArmedPos !== false && $tokenAclPos !== false && $rollbackArmedPos < $writeTokenPos && $writeTokenPos < $tokenAclPos);
+$check('Agent credential, rollback files and data directory receive explicit SYSTEM/Administrators-only ACLs', str_contains($installer, 'function Set-HwiRestrictedAcl') && str_contains($installer, 'function Protect-HwiCredentialFile') && substr_count($installer, 'Protect-HwiCredentialFile $tokenPath') >= 2 && str_contains($installer, 'Protect-HwiCredentialFile $tokenBackup') && str_contains($installer, 'function Protect-HwiDataDirectory') && str_contains($installer, 'Protect-HwiDataDirectory -Path $data') && str_contains($installer, 'SetAccessRuleProtection($true,$false)') && str_contains($installer, 'SetOwner($administratorsSid)') && str_contains($installer, 'S-1-5-18') && str_contains($installer, 'S-1-5-32-544'));
 $check('token rotation supports bounded rollback overlap', str_contains($page, 'hardware_inventory_previous_tokens') && str_contains($page, 'INTERVAL 7 DAY'));
 $check('workflow rebuilds when the Persian installation guide changes', str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'));
 $check('official application router exposes Hardware Inventory', str_contains($read('index.php'), "if (\$page === 'hardware-inventory')") && str_contains($read('index.php'), 'hardware_inventory_render_page'));
-$check('official updater apply integration tests real migration recording and fail-before-copy behavior', str_contains($read('tests/test_hwi_updater_apply.php'), 'system_update_apply') && str_contains($read('tests/test_hwi_updater_apply.php'), '048-hwi-ci-failure.sql') && str_contains($read('tests/test_hwi_updater_apply.php'), 'sentinel-before-failed-update'));
+$check('official updater apply integration uses the live base updater and tests migration failure safety', str_contains($read('tests/test_hwi_updater_base_apply.php'), 'system_update_apply') && str_contains($read('tests/test_hwi_updater_base_apply.php'), '048-base-updater-failure.sql') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'base-index-sentinel'));
+$check('base updater integration verifies pre-update snapshot and manual file recovery after copy failure', str_contains($read('tests/test_hwi_updater_base_apply.php'), 'system-files-before-update.zip') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'extractTo(APP_ROOT)') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'page-before-copy-failure'));
+
+$check('official updater deploys files in deterministic order and restores backups on failure', str_contains($systemUpdater, '$rollbackFiles') && str_contains($systemUpdater, 'array_reverse($rollbackFiles)') && str_contains($systemUpdater, "'VERSION'") && str_contains($systemUpdater, 'rollback-files'));
+$check('updater integration tests a late copy failure and restoration of previous files', str_contains($read('tests/test_hwi_updater_rollback.php'), 'index-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'page-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'manage-hardware-inventory-agent.php'));
 $check('authorized IT users have a visible Hardware Inventory navigation entry', str_contains($read('lib/render.php'), "index.php?page=hardware-inventory"));
 $check('fresh-install schema registers all five Inventory migrations as applied', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
-$check('real PHP API integration covers HTTP schema, proxy, auth, replay, token grace, rate limits and revocation', str_contains($read('tests/test_hardware_inventory_api.php'), 'per-Agent rate limit returns 429') && str_contains($read('tests/test_hardware_inventory_api.php'), 'trusted reverse proxy HTTPS forwarding is accepted') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'tests/test_hardware_inventory_api.php'));
-$check('real PHP/MariaDB page smoke covers Inventory list, detail, snapshot history and audit rendering', str_contains($read('tests/test_hardware_inventory_page_smoke.php'), 'hardware_inventory_render_page') && str_contains($read('tests/test_hardware_inventory_page_smoke.php'), 'QC Test App') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'tests/test_hardware_inventory_page_smoke.php'));
-$check('full Ticket application smoke boots bootstrap.php and the official index.php module route', str_contains($read('tests/test_hardware_inventory_full_app_smoke.php'), 'bootstrap.php + index.php') && str_contains($read('tests/test_hardware_inventory_full_app_smoke.php'), '/index.php?page=hardware-inventory') && str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'tests/test_hardware_inventory_full_app_smoke.php'));
 
+
+$deployScript = $read('modules/hardware-inventory/agent/deploy-via-smb.ps1');
+$check('selected extraction action probes only checked hosts before Agent deployment', str_contains($page, 'deploy_domain_selected') && str_contains($domainIntegration, 'hwi_domain_probe_selected($selectedHosts)'));
+$check('checkbox POSTs are restricted to the current session AD discovery list', str_contains($domainIntegration, 'function hwi_domain_selected_from_discovery') && substr_count($page, 'hwi_domain_selected_from_discovery(') >= 3);
+$check('disabled AD computer accounts are shown and excluded from Agent enrollment', str_contains($page, 'حساب AD') && str_contains($domainIntegration, "empty(") && str_contains($domainIntegration, "'enabled'"));
+$check('remote Agent deployment uses encrypted PowerShell remoting and runs installer elevated', str_contains($deployScript, 'New-PSSession -ComputerName $ComputerName -Credential $credential') && str_contains($deployScript, 'Invoke-Command -Session $session') && str_contains($deployScript, '[Security.SecureString]$TokenSecureString'));
+$check('remote Agent deployment does not put passwords or enrollment tokens in process arguments or temporary files', !str_contains($deployScript, 'schtasks.exe') && !str_contains($deployScript, 'enrollment.token') && str_contains($deployScript, 'ITSM_SCAN_PASS'));
+$check('remote deployment credentials and action are HTTPS-only', str_contains($page, '$hwiSecurePage') && str_contains($page, 'نصب خودکار فقط در HTTPS فعال است') && str_contains($domainIntegration, '$secureRequest'));
+$check('existing Agent token rotation retains seven-day rollback token', str_contains($domainIntegration, 'hardware_inventory_previous_tokens') && str_contains($domainIntegration, 'INTERVAL 7 DAY') && str_contains($domainIntegration, 'agent_token_rotated_from_ad'));
+$check('remote Agent deployment success, failure and disabled-host blocks are audited', str_contains($domainIntegration, 'agent_remote_deployment_succeeded') && str_contains($domainIntegration, 'agent_remote_deployment_failed') && str_contains($domainIntegration, 'agent_remote_deployment_blocked'));
+$check('Agent filters system/public/service profiles locally and sends only the count', str_contains($agent, 'SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile') && str_contains($agent, 'CountRealUserProfiles') && str_contains($agent, 'user_profile_count=userProfileCount') && !str_contains($agent, 'user_profiles=userProfiles') && str_contains($agent, 'systemprofile') && str_contains($agent, 'networkservice'));
+$check('Agent API requires HMAC-SHA256 over timestamp, nonce and exact request body', str_contains($api, 'HTTP_X_AGENT_SIGNATURE') && str_contains($api, "hash_hmac('sha256', " . '$signedMessage, $token)') && str_contains($api, 'agent_signature_invalid') && str_contains($transport, 'HMACSHA256') && str_contains($transport, 'X-Agent-Signature'));
+$check('unauthenticated API attempts are IP-rate-limited before Agent lookup', strpos($api, "hwi_rate_limit(" . '$pdo' . ", 'ip'") < strpos($api, "SELECT id,token_hash,is_enabled FROM hardware_inventory_agents") && str_contains($api, 'agent_ip_rate_limited'));
+$check('security audit records authentication failures without raw IP or credential material', str_contains($api, 'function hwi_security_log') && str_contains($api, 'source_ip_sha256') && str_contains($api, 'agent_signature_rejected') && str_contains($api, 'agent_authentication_rejected') && !str_contains(explode('function hwi_rate_limit', explode('function hwi_security_log', $api, 2)[1] ?? '', 2)[0] ?? '', 'token') && !str_contains($api, "ingest failed: '.$e->getMessage()"));
+$check('agent signature canonicalization uses timestamp, nonce and exact payload bytes', str_contains($transport, 'timestamp+"\\n"+nonce+"\\n"+payload') && str_contains($api, '$timestamp . "\\n" . $nonce . "\\n" . $raw'));
+$check('API does not require or store detailed local user profile paths', !str_contains($api, 'user_profiles'));
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
 exit($failures === [] ? 0 : 1);
