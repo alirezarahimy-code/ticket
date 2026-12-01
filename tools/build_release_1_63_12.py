@@ -12,6 +12,7 @@ VERSION = "1.63.12"
 REQUIRES = "1.63.7"
 DATE = (2026, 11, 19, 12, 0, 0)
 SLUG = "r1-cumulative-non-hwi"
+MIGRATIONS = ("042-food-invoice-finalization-state.sql",)
 BASE_PACKAGE = ROOT / "downloads/ticket-update-1.63.11-r1-leftover-people-completeness-20261119.zip"
 REPORT = "downloads/CHANGE-REPORT-FA-1.63.12-r1-cumulative-non-hwi.md"
 TEST = "tests/test_release_1_63_12_cumulative_non_hwi.py"
@@ -58,6 +59,7 @@ def main() -> None:
             raise SystemExit(f"Required release file missing: {name}")
         files[name] = path.read_bytes()
     files["VERSION"] = f"{VERSION}\n".encode("ascii")
+    migrations = {name: (ROOT / "migrations" / name).read_bytes() for name in MIGRATIONS}
     forbidden = [name for name in files if "hardware-inventory" in name.lower()]
     if forbidden:
         raise SystemExit("Standalone Hardware Inventory files must not ship in this release: " + ", ".join(forbidden))
@@ -68,14 +70,15 @@ def main() -> None:
         "requires_version": REQUIRES,
         "date": "2026-11-19",
         "title": "انتشار تجمیعی رسمی ۱٫۶۳٫۱۲ بدون ماژول مستقل شناسنامه‌های فنی",
-        "migrations": [],
+        "migrations": list(MIGRATIONS),
         "release_status": "RELEASE",
         "files": sorted(files),
         "sha256": {name: digest(files[name]) for name in sorted(files)},
-        "description": "Cumulative non-HWI release. Carries the verified 1.63.11 payload, including all active-account leftover-food distribution fixes and prior cumulative corrections, under the official 1.63.12 version marker. No Hardware Inventory module and no database migration are included.",
+        "description": "Cumulative non-HWI release. Carries the verified 1.63.11 payload, including all active-account leftover-food distribution fixes and prior cumulative corrections, under the official 1.63.12 version marker. Re-applies migration 042 idempotently to ensure the food invoice finalization column and index; no Hardware Inventory module is included.",
     }
     entries = {"manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
     entries.update({f"files/{name}": value for name, value in files.items()})
+    entries.update({f"migrations/{name}": value for name, value in migrations.items()})
     output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-20261119.zip"
     sha = write_zip(output, entries)
     print(f"UPDATE {output.name} files={len(files)} bytes={output.stat().st_size} sha256={sha}")

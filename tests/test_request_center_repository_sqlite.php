@@ -28,7 +28,12 @@ $pdo->exec('CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT)');
 $pdo->exec('CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT)');
 $pdo->exec('CREATE TABLE service_catalog (id INTEGER PRIMARY KEY, name TEXT)');
 $pdo->exec('CREATE TABLE assets (id INTEGER PRIMARY KEY, hostname TEXT, asset_tag TEXT)');
-$pdo->exec('CREATE TABLE org_units (id INTEGER PRIMARY KEY, name TEXT)');
+$pdo->exec('CREATE TABLE org_units (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    unit_type TEXT,
+    company_id INTEGER
+)');
 $pdo->exec('CREATE TABLE tickets (
     id INTEGER PRIMARY KEY, ticket_no TEXT, subject TEXT, status TEXT, priority TEXT,
     service_group TEXT, ticket_type TEXT, created_at TEXT, updated_at TEXT, due_at TEXT,
@@ -49,7 +54,7 @@ $pdo->exec("INSERT INTO departments VALUES (10, 'IT')");
 $pdo->exec("INSERT INTO categories VALUES (20, 'Hardware')");
 $pdo->exec("INSERT INTO service_catalog VALUES (30, 'Computer support')");
 $pdo->exec("INSERT INTO assets VALUES (40, 'PC-01', 'ASSET-01')");
-$pdo->exec("INSERT INTO org_units VALUES (50, 'Deputy')");
+$pdo->exec("INSERT INTO org_units (id, name, unit_type, company_id) VALUES (50, 'Deputy', 'department', NULL)");
 $pdo->exec("INSERT INTO tickets VALUES
     (101, 'IT-00101', 'Visible request', 'assigned', 'normal', 'it', 'incident', '2026-11-01', '2026-11-02', '2026-11-05', 1, 3, 10, 20, 30, 40, 50),
     (202, 'IT-00202', 'Private request', 'assigned', 'urgent', 'it', 'incident', '2026-11-01', '2026-11-02', '2026-11-04', 2, 3, 10, 20, 30, 40, 50)");

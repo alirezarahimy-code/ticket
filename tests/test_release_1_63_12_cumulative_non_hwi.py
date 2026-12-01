@@ -17,7 +17,8 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual(manifest["version"], "1.63.12")
             self.assertEqual(manifest["requires_version"], "1.63.7")
-            self.assertEqual(manifest["migrations"], [])
+            self.assertEqual(manifest["migrations"], ["042-food-invoice-finalization-state.sql"])
+            self.assertIn("migrations/042-food-invoice-finalization-state.sql", archive.namelist())
             self.assertEqual(manifest["release_status"], "RELEASE")
             self.assertFalse(any("hardware-inventory" in name.lower() for name in manifest["files"]))
             self.assertFalse(any("hardware-inventory" in name.lower() for name in archive.namelist()))
@@ -37,8 +38,11 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
                 if name != "VERSION":
                     self.assertEqual(archive.read(f"files/{name}"), source.read_bytes(), name)
 
-    def test_included_042_migration_is_repeatable_on_mysql57_and_mariadb(self):
-        migration = (ROOT / "migrations/042-food-invoice-finalization-state.sql").read_text(encoding="utf-8")
+    def test_042_is_listed_for_execution_and_uses_portable_idempotency_guards(self):
+        migration_path = ROOT / "migrations/042-food-invoice-finalization-state.sql"
+        with zipfile.ZipFile(PACKAGE) as archive:
+            self.assertEqual(archive.read("migrations/042-food-invoice-finalization-state.sql"), migration_path.read_bytes())
+        migration = migration_path.read_text(encoding="utf-8")
         self.assertIn("information_schema.columns", migration)
         self.assertIn("information_schema.statistics", migration)
         self.assertIn("PREPARE ticket_042_stmt", migration)
