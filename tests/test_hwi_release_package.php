@@ -11,13 +11,13 @@ if (!class_exists('ZipArchive')) throw new RuntimeException('ZipArchive is requi
 
 $tempRoot = sys_get_temp_dir() . '/hwi-updater-package-' . bin2hex(random_bytes(6));
 if (!mkdir($tempRoot, 0700, true)) throw new RuntimeException('Cannot create updater integration root.');
-file_put_contents($tempRoot . '/VERSION', "1.63.11\n");
+file_put_contents($tempRoot . '/VERSION', "1.63.13\n");
 define('APP_ROOT', $tempRoot);
 require $repoRoot . '/system-update.php';
 
 $package = system_update_read_package($zipPath);
-if ($package['current'] !== '1.63.11' || $package['version'] !== '1.63.12' || $package['mode'] !== 'upgrade') {
-    throw new RuntimeException('Official updater did not recognize the expected 1.63.11 -> 1.63.12 upgrade.');
+if ($package['current'] !== '1.63.13' || $package['version'] !== '1.63.13' || $package['mode'] !== 'upgrade') {
+    throw new RuntimeException('Official updater did not recognize the expected 1.63.13 -> 1.63.13 upgrade.');
 }
 $expectedMigrations = [
     '043-hardware-inventory-core.sql',
@@ -36,7 +36,7 @@ foreach ($expectedMigrations as $migration) {
 foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','system-update.php','api/hardware-inventory.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/agent/deploy-via-smb.ps1'] as $relative) {
     if (!is_file($stage . '/files/' . $relative)) throw new RuntimeException('Updater stage is missing application file ' . $relative);
 }
-if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.12') {
+if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.13') {
     throw new RuntimeException('Staged VERSION does not match package manifest.');
 }
 
@@ -45,7 +45,7 @@ file_put_contents($tempRoot . '/VERSION', "1.63.10\n");
 $prerequisiteRejected = false;
 try { system_update_read_package($zipPath); } catch (RuntimeException) { $prerequisiteRejected = true; }
 if (!$prerequisiteRejected) throw new RuntimeException('Official updater did not reject an unsupported base version.');
-file_put_contents($tempRoot . '/VERSION', "1.63.11\n");
+file_put_contents($tempRoot . '/VERSION', "1.63.13\n");
 
 $missingMigrationZip = $tempRoot . '/missing-migration.zip';
 if (!copy($zipPath, $missingMigrationZip)) throw new RuntimeException('Cannot create negative-test ZIP.');
