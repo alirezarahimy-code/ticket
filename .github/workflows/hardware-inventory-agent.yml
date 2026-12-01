@@ -362,7 +362,7 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/hardware-inventory-update"
           mkdir -p "$stage/files" "$stage/migrations"
-          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql 046-hardware-inventory-security-hardening.sql 047-hardware-inventory-independent-permissions.sql 048-hardware-inventory-view-permission-dependency.sql; do
+          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql 046-hardware-inventory-security-hardening.sql 047-hardware-inventory-independent-permissions.sql 048-hardware-inventory-view-permission-dependency.sql 049-hardware-inventory-deployment-queue.sql; do
             test -s "migrations/$migration"
             cp "migrations/$migration" "$stage/migrations/$migration"
           done
@@ -450,7 +450,7 @@ jobs:
               "tools/run-hardware-inventory-deployment-worker.php",
               "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-048 are retained as the existing baseline and migration 049 adds the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-047 are retained from base 1.63.12; migrations 048-049 are applied by 1.63.13, with 049 adding the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
