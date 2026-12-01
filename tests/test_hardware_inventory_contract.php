@@ -17,6 +17,7 @@ $migration44 = $read('migrations/044-hardware-inventory-notes-and-tags.sql');
 $migration45 = $read('migrations/045-hardware-inventory-profiles.sql');
 $migration46 = $read('migrations/046-hardware-inventory-security-hardening.sql');
 $migration47 = $read('migrations/047-hardware-inventory-independent-permissions.sql');
+$migration48 = $read('migrations/048-hardware-inventory-view-permission-dependency.sql');
 $permissions = $read('permissions.php');
 $profile = $read('modules/hardware-inventory/Profile.php');
 $schema = $read('schema.sql');
@@ -147,6 +148,7 @@ foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_i
 }
 $check('fresh schema records migration 043', str_contains($schema, "043-hardware-inventory-core.sql"));
 $check('migration 047 migrates legacy role and access-group grants to independent Inventory permissions', str_contains($migration47, 'hardware_inventory.view') && str_contains($migration47, 'hardware_inventory.manage') && str_contains($migration47, 'hardware_inventory.export') && str_contains($migration47, 'INSERT IGNORE'));
+$check('migration 048 grants view to roles and groups that already manage or export inventory', str_contains($migration48, 'hardware_inventory.manage') && str_contains($migration48, 'hardware_inventory.export') && str_contains($migration48, 'hardware_inventory.view') && str_contains($migration48, 'GROUP BY group_id'));
 $check('permission catalog exposes independent Inventory view manage and export grants', str_contains($permissions, "'hardware_inventory.view'") && str_contains($permissions, "'hardware_inventory.manage'") && str_contains($permissions, "'hardware_inventory.export'"));
 $check('migration 046 creates previous-token grace and rate-limit tables', str_contains($migration46, 'hardware_inventory_previous_tokens') && str_contains($migration46, 'hardware_inventory_rate_limits'));
 $check('migration 043 adds full-text index for payload search', str_contains($migration, 'FULLTEXT KEY ft_hwi_snapshot_payload'));
@@ -247,7 +249,7 @@ $check('base updater integration verifies pre-update snapshot and manual file re
 $check('official updater deploys files in deterministic order and restores backups on failure', str_contains($systemUpdater, '$rollbackFiles') && str_contains($systemUpdater, 'array_reverse($rollbackFiles)') && str_contains($systemUpdater, "'VERSION'") && str_contains($systemUpdater, 'rollback-files'));
 $check('updater integration tests a late copy failure and restoration of previous files', str_contains($read('tests/test_hwi_updater_rollback.php'), 'index-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'page-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'manage-hardware-inventory-agent.php'));
 $check('authorized IT users have a visible Hardware Inventory navigation entry', str_contains($read('lib/render.php'), "index.php?page=hardware-inventory"));
-$check('fresh-install schema registers all five Inventory migrations as applied', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')"));
+$check('fresh-install schema records 043-047 as base migrations and 048 as the 1.63.13 addition', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 
 
