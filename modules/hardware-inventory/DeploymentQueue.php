@@ -8,10 +8,19 @@ require_once __DIR__ . '/DomainIntegration.php';
  * server-side 32-byte key. The key must be supplied through the process
  * environment and must never be committed to the repository or database.
  */
+function hwi_deployment_env(string $name, string $default = ''): string
+{
+    $value = getenv($name);
+    if (is_string($value) && trim($value) !== '') return trim($value);
+    if (isset($_ENV[$name]) && trim((string)$_ENV[$name]) !== '') return trim((string)$_ENV[$name]);
+    if (isset($_SERVER[$name]) && trim((string)$_SERVER[$name]) !== '') return trim((string)$_SERVER[$name]);
+    return $default;
+}
+
 function hwi_deployment_key(): string
 {
     $encoded = '';
-    $keyFile = trim((string)(getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE') ?: ''));
+    $keyFile = hwi_deployment_env('HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE');
     if ($keyFile !== '') {
         if (!is_file($keyFile) || !is_readable($keyFile)) throw new RuntimeException('فایل کلید رمزنگاری صف نصب در دسترس Worker/PHP نیست.');
         $encoded = trim((string)file_get_contents($keyFile));
@@ -24,10 +33,10 @@ function hwi_deployment_key(): string
             }
         }
     } else {
-        if (strtolower((string)(getenv('APP_ENV') ?: 'production')) === 'production') {
+        if (strtolower(hwi_deployment_env('APP_ENV','production')) === 'production') {
             throw new RuntimeException('در محیط Production فقط فایل کلید ACL-protected با HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE مجاز است.');
         }
-        $encoded = (string) (getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY') ?: '');
+        $encoded = hwi_deployment_env('HWI_DEPLOYMENT_ENCRYPTION_KEY');
     }
     if (!function_exists('openssl_encrypt') || !function_exists('openssl_decrypt')) {
         throw new RuntimeException('افزونه OpenSSL برای صف نصب رمز‌شده فعال نیست.');
@@ -91,7 +100,7 @@ function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, a
     }
     $endpoint = hwi_domain_agent_endpoint();
     if (!preg_match('#^https://#i', $endpoint)) throw new RuntimeException('نشانی API Agent باید HTTPS باشد.');
-    $thumbprint = strtoupper(preg_replace('/\s+/', '', (string) (getenv('HWI_AGENT_SIGNER_THUMBPRINT') ?: '')));
+    $thumbprint = strtoupper(preg_replace('/\s+/', '', hwi_deployment_env('HWI_AGENT_SIGNER_THUMBPRINT')));
     if (!preg_match('/^[A-F0-9]{40}$/', $thumbprint)) throw new RuntimeException('اثر انگشت ۴۰ رقمی گواهی Code Signing سازمان در HWI_AGENT_SIGNER_THUMBPRINT تنظیم نشده است.');
 
     // Do not rotate credentials or enqueue duplicate installs while a prior job for
