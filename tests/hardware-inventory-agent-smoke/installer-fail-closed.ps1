@@ -5,7 +5,11 @@ $tempRoot = Join-Path $env:TEMP ("hwi-installer-failclosed-" + [Guid]::NewGuid()
 $publish = Join-Path $tempRoot "publish"
 $existing = Join-Path $tempRoot "existing-install"
 New-Item -ItemType Directory -Force -Path $publish, $existing | Out-Null
-Set-Content -LiteralPath (Join-Path $publish "HardwareInventory.Agent.exe") -Value "test stub"
+$trustedWindowsBinary = Join-Path $env:SystemRoot "System32\whoami.exe"
+if (-not (Test-Path -LiteralPath $trustedWindowsBinary -PathType Leaf)) { throw "Windows test runner does not provide the signed whoami.exe fixture." }
+Copy-Item -LiteralPath $trustedWindowsBinary -Destination (Join-Path $publish "HardwareInventory.Agent.exe") -Force
+$fixtureSignature = Get-AuthenticodeSignature -FilePath (Join-Path $publish "HardwareInventory.Agent.exe")
+if ($fixtureSignature.Status -ne "Valid") { throw "The signed Windows fixture is not Authenticode-valid: $($fixtureSignature.Status)" }
 try {
     try {
         & $installer -AgentId "11111111-2222-4333-8444-555555555555" -Endpoint "https://localhost/api/hardware-inventory.php" -PublishPath $publish -InstallPath $existing -ServiceName "HwiInstallerFailClosedTest"
