@@ -52,6 +52,29 @@ function hwi_rate_limit(PDO $pdo, string $scope, string $key, int $limit): int
     return $count > $limit ? 0 : $count;
 }
 
+/** Bound the decoded JSON tree independently of the HTTP body-size limit. */
+function hwi_validate_payload_tree(mixed $value, int $depth, int &$nodes): ?string
+{
+    if ($depth > 32) return 'payload_nesting_too_deep';
+    $nodes++;
+    if ($nodes > 50000) return 'payload_too_complex';
+    if (is_string($value)) {
+        if (strlen($value) > 65536) return 'payload_string_too_long';
+        if (str_contains($value, "\\0")) return 'payload_string_contains_nul';
+        return null;
+    }
+    if (is_float($value) && !is_finite($value)) return 'payload_number_invalid';
+    if (is_array($value)) {
+        if (count($value) > 10000) return 'payload_collection_too_large';
+        foreach ($value as $key => $child) {
+            if (is_string($key) && (strlen($key) > 128 || preg_match('/[\\x00-\\x1f\\x7f]/', $key))) return 'payload_key_invalid';
+            $error = hwi_validate_payload_tree($child, $depth + 1, $nodes);
+            if ($error !== null) return $error;
+        }
+    }
+    return null;
+}
+
 if (!hwi_request_is_https()) hwi_reply(400, ['ok'=>false,'error'=>'https_required']);
 if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
     header('Allow: POST');
@@ -74,6 +97,9 @@ try {
 if (!$document instanceof stdClass || !is_array($payload)) {
     hwi_reply(400, ['ok'=>false,'error'=>'json_object_required']);
 }
+$payloadNodes = 0;
+$payloadTreeError = hwi_validate_payload_tree($payload, 0, $payloadNodes);
+if ($payloadTreeError !== null) hwi_reply(422, ['ok'=>false,'error'=>$payloadTreeError]);
 if (!isset($payload['schema_version']) || !is_int($payload['schema_version']) || $payload['schema_version'] !== 1) {
     hwi_reply(422, ['ok'=>false,'error'=>'unsupported_schema_version']);
 }
@@ -94,8 +120,9 @@ foreach ($arraySections as $section) {
     if (!isset($payload[$section]) || !is_array($payload[$section]) || !array_is_list($payload[$section])) {
         hwi_reply(422, ['ok'=>false,'error'=>$section.'_array_required']);
     }
+    if (count($payload[$section]) > 10000) hwi_reply(422, ['ok'=>false,'error'=>$section.'_too_many_items']);
     foreach ($payload[$section] as $row) {
-        if (!is_array($row) || array_is_list($row)) {
+        if (!is_array($row) || array_is_list($row) || count($row) > 256) {
             hwi_reply(422, ['ok'=>false,'error'=>$section.'_items_must_be_objects']);
         }
     }
@@ -104,7 +131,7 @@ if (!isset($payload['user_profile_count']) || !is_int($payload['user_profile_cou
     hwi_reply(422, ['ok'=>false,'error'=>'user_profile_count_invalid']);
 }
 $hostname = trim($computer['hostname']);
-if ($hostname === '' || strlen($hostname) > 190) hwi_reply(422, ['ok'=>false,'error'=>'hostname_required']);
+if ($hostname === '' || strlen($hostname) > 190 || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $hostname) !== 1) hwi_reply(422, ['ok'=>false,'error'=>'hostname_invalid']);
 $capturedRaw = $payload['captured_at'] ?? null;
 if (!is_string($capturedRaw) || $capturedRaw === '') hwi_reply(422, ['ok'=>false,'error'=>'captured_at_required']);
 if (!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,7})?(Z|[+-](?:(?:0\\d|1[0-3]):[0-5]\\d|14:00))$/D', $capturedRaw, $timeParts)
