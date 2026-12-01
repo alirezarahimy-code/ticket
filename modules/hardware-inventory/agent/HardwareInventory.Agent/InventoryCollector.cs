@@ -7,25 +7,26 @@ namespace HardwareInventory.Agent;
 public sealed class InventoryCollector(DirectoryCollector directory) {
  public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
   ct.ThrowIfCancellationRequested();
-  var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem");
-  var enclosure=First("SELECT Manufacturer,Model,ChassisTypes FROM Win32_SystemEnclosure");
-  var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS");
-  var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime,WindowsDirectory FROM Win32_OperatingSystem");
-  var userProfiles=Query("SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile");
+  var collectionStatus=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+  var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem",collectionStatus,"root/cimv2|Win32_ComputerSystem");
+  var enclosure=First("SELECT Manufacturer,Model,ChassisTypes FROM Win32_SystemEnclosure",collectionStatus,"root/cimv2|Win32_SystemEnclosure");
+  var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS",collectionStatus,"root/cimv2|Win32_BIOS");
+  var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime,WindowsDirectory FROM Win32_OperatingSystem",collectionStatus,"root/cimv2|Win32_OperatingSystem");
+  var userProfiles=Query("SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile",collectionStatus,"root/cimv2|Win32_UserProfile");
   var userProfileCount=CountRealUserProfiles(userProfiles);
-  var audio=Query("SELECT Name,Manufacturer,ProductName,Status FROM Win32_SoundDevice");
-  var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct");
-  var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor");
-  var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard");
-  var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType,DeviceLocator,BankLabel FROM Win32_PhysicalMemory");
-  var disks=Query("SELECT Index,Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive");
-  var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True");
-  var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController");
-  var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID");
-  var displayMonitors=Query("SELECT Name,MonitorManufacturer,MonitorType,PNPDeviceID FROM Win32_DesktopMonitor");
-  var logicalDisks=Query("SELECT DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType FROM Win32_LogicalDisk WHERE DriveType=3");
-  var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer");
-  var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0");
+  var audio=Query("SELECT Name,Manufacturer,ProductName,Status FROM Win32_SoundDevice",collectionStatus,"root/cimv2|Win32_SoundDevice");
+  var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct",collectionStatus,"root/SecurityCenter2|AntiVirusProduct");
+  var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor",collectionStatus,"root/cimv2|Win32_Processor");
+  var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard",collectionStatus,"root/cimv2|Win32_BaseBoard");
+  var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType,DeviceLocator,BankLabel FROM Win32_PhysicalMemory",collectionStatus,"root/cimv2|Win32_PhysicalMemory");
+  var disks=Query("SELECT Index,Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive",collectionStatus,"root/cimv2|Win32_DiskDrive");
+  var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",collectionStatus,"root/cimv2|Win32_NetworkAdapterConfiguration");
+  var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController",collectionStatus,"root/cimv2|Win32_VideoController");
+  var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID",collectionStatus,"root/wmi|WmiMonitorID");
+  var displayMonitors=Query("SELECT Name,MonitorManufacturer,MonitorType,PNPDeviceID FROM Win32_DesktopMonitor",collectionStatus,"root/cimv2|Win32_DesktopMonitor");
+  var logicalDisks=Query("SELECT DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType FROM Win32_LogicalDisk WHERE DriveType=3",collectionStatus,"root/cimv2|Win32_LogicalDisk");
+  var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer",collectionStatus,"root/cimv2|Win32_Printer");
+  var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0",collectionStatus,"root/cimv2|Win32_PnPEntity");
   var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
   var directoryInfo=directory.Collect(computer);
   var host=(Get(computer,"DNSHostName")??Get(computer,"Name"))?.ToString()?.Trim().TrimEnd('.')??"";
@@ -40,7 +41,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),case_manufacturer=Get(enclosure,"Manufacturer"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
    operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,display_monitors=displayMonitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfileCount,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
-   installed_software=ReadInstalledSoftware()
+   installed_software=ReadInstalledSoftware(),collection_status=collectionStatus
   };
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
  }
@@ -59,7 +60,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   }
   return seen.Count;
  }
- private static Dictionary<string,object?> First(string q)=>Query(q).FirstOrDefault()??new();
+ private static Dictionary<string,object?> First(string q,IDictionary<string,object?> status,string key)=>Query(q,status,key).FirstOrDefault()??new();
  private static System.Management.EnumerationOptions QueryOptions()=>new System.Management.EnumerationOptions(){Timeout=TimeSpan.FromSeconds(20),ReturnImmediately=true,Rewindable=false};
  private static string ComputerType(Dictionary<string,object?> enclosure) {
   if(enclosure.TryGetValue("ChassisTypes",out var raw)&&raw is Array values) {
@@ -71,6 +72,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  }
  private static List<Dictionary<string,object?>> QuerySecurityCenter(string q) {
   var rows=new List<Dictionary<string,object?>>();
+  var attemptedAt=DateTimeOffset.UtcNow.ToString("O");
   try {
    var scope=new ManagementScope(@"\\.\root\SecurityCenter2"); scope.Connect();
    using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions()); using var result=search.Get();
@@ -79,22 +81,32 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
     foreach(PropertyData p in item.Properties) row[p.Name]=p.Value?.ToString();
     rows.Add(row);
    }
-  } catch(ManagementException) {} catch(UnauthorizedAccessException) {}
+  } catch(Exception ex) {
+   status[key]=new {attempted=true,ok=false,count=0,last_attempt_at=attemptedAt,last_success_at=(string?)null,error=ex.GetType().Name};
+   return rows;
+  }
+  status[key]=new {attempted=true,ok=true,count=rows.Count,last_attempt_at=attemptedAt,last_success_at=DateTimeOffset.UtcNow.ToString("O"),error=(string?)null};
   return rows;
  }
  private static List<Dictionary<string,object?>> QueryWmi(string q) {
   var rows=new List<Dictionary<string,object?>>();
+  var attemptedAt=DateTimeOffset.UtcNow.ToString("O");
   try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions());using var result=search.Get();
    foreach(ManagementObject item in result) using(item) {
     var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
     foreach(PropertyData p in item.Properties){object? v=p.Value;if(v is Array a)v=a.Cast<object?>().Select(x=>x?.ToString()).ToArray();else if(v is not null&&v is not string&&v is not bool&&v is not int&&v is not long&&v is not uint&&v is not ulong)v=v.ToString();row[p.Name]=v;}
     rows.Add(row);
    }
-  } catch(ManagementException){} catch(UnauthorizedAccessException){}
+  } catch(Exception ex) {
+   status[key]=new {attempted=true,ok=false,count=0,last_attempt_at=attemptedAt,last_success_at=(string?)null,error=ex.GetType().Name};
+   return rows;
+  }
+  status[key]=new {attempted=true,ok=true,count=rows.Count,last_attempt_at=attemptedAt,last_success_at=DateTimeOffset.UtcNow.ToString("O"),error=(string?)null};
   return rows;
  }
  private static List<Dictionary<string,object?>> Query(string q) {
   var rows=new List<Dictionary<string,object?>>();
+  var attemptedAt=DateTimeOffset.UtcNow.ToString("O");
   try { var scope=new ManagementScope(@"\\.\root\cimv2"); scope.Connect();
    using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions()); using var result=search.Get();
    foreach(ManagementObject item in result) using(item) {
@@ -106,7 +118,11 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
      row[p.Name]=v;
     } rows.Add(row);
    }
-  } catch(ManagementException) {} catch(UnauthorizedAccessException) {}
+  } catch(Exception ex) {
+   status[key]=new {attempted=true,ok=false,count=0,last_attempt_at=attemptedAt,last_success_at=(string?)null,error=ex.GetType().Name};
+   return rows;
+  }
+  status[key]=new {attempted=true,ok=true,count=rows.Count,last_attempt_at=attemptedAt,last_success_at=DateTimeOffset.UtcNow.ToString("O"),error=(string?)null};
   return rows;
  }
  private static object? Get(Dictionary<string,object?> d,string k)=>d.TryGetValue(k,out var v)?v:null;
