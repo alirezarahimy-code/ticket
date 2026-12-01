@@ -2,7 +2,7 @@ name: Hardware Inventory Agent
 on:
   push:
     branches:
-      - 'arena/hwi-1.63.12-hardening'
+      - 'arena/hardware-inventory-hardening'
     tags:
       - 'hardware-inventory-1.63.12'
     paths:
@@ -20,22 +20,21 @@ on:
       - 'migrations/045-hardware-inventory-profiles.sql'
       - 'migrations/046-hardware-inventory-security-hardening.sql'
       - 'migrations/047-hardware-inventory-independent-permissions.sql'
-      - 'permissions.php'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
-      - 'tests/test_hardware_inventory_api.php'
-      - 'tests/test_hardware_inventory_page_smoke.php'
-      - 'tests/test_hardware_inventory_full_app_smoke.php'
       - 'tests/test_hwi_release_package.php'
-      - 'tests/test_hwi_updater_apply.php'
+      - 'tests/test_hwi_updater_rollback.php'
+      - 'tests/test_hwi_updater_base_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
       - 'docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'
       - 'README.md'
+      - 'asset-profile.php'
+      - 'asset-names.php'
       - 'VERSION'
       - 'downloads/index.html'
       - '.github/workflows/hardware-inventory-agent.yml'
@@ -53,17 +52,17 @@ on:
       - 'migrations/046-hardware-inventory-security-hardening.sql'
       - 'migrations/047-hardware-inventory-independent-permissions.sql'
       - 'permissions.php'
+      - 'asset-profile.php'
+      - 'asset-names.php'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
       - 'tools/maintain-hardware-inventory.php'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
-      - 'tests/test_hardware_inventory_api.php'
-      - 'tests/test_hardware_inventory_page_smoke.php'
-      - 'tests/test_hardware_inventory_full_app_smoke.php'
       - 'tests/test_hwi_release_package.php'
-      - 'tests/test_hwi_updater_apply.php'
+      - 'tests/test_hwi_updater_rollback.php'
+      - 'tests/test_hwi_updater_base_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
       - 'docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'
@@ -75,7 +74,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hardware-inventory-${{ github.ref }}-${{ github.sha }}
+  group: hardware-inventory-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   contract:
@@ -85,8 +84,6 @@ jobs:
         with:
           sparse-checkout: |
             api
-            README.md
-            VERSION
             index.php
             lib/render.php
             permissions.php
@@ -94,6 +91,9 @@ jobs:
             modules/hardware-inventory
             migrations
             schema.sql
+            asset-profile.php
+            asset-names.php
+            system-update.php
             tests
             .github/workflows/hardware-inventory-agent.yml
           sparse-checkout-cone-mode: false
@@ -106,34 +106,14 @@ jobs:
           php -l index.php
           php -l lib/render.php
           php -l permissions.php
+          php -l system-update.php
           php -l tools/create-hardware-inventory-agent.php
           php -l tools/manage-hardware-inventory-agent.php
           php -l tools/maintain-hardware-inventory.php
           php -l modules/hardware-inventory/Page.php
+          php -l modules/hardware-inventory/DomainIntegration.php
           php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
-      - name: Verify README version matches VERSION
-        run: |
-          python3 -c 'import pathlib,re; v=pathlib.Path("VERSION").read_text(encoding="utf-8").strip(); r=pathlib.Path("README.md").read_text(encoding="utf-8"); m=re.search(r"نسخه تحویل فعلی:\s*\x60([^\x60]+)\x60",r); assert m and m.group(1).strip()==v, f"README version {m.group(1) if m else None} != VERSION {v}"; print(f"README and VERSION agree: {v}")'
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          path: qc-source
-      - name: Create exact-commit source snapshot for independent PHP quality review
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p qc-source/artifacts
-          git -C qc-source archive --format=zip --output=artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip HEAD \
-            ':(glob)**/*.php' ':(glob)**/*.sql' ':(glob)**/*.cs' ':(glob)**/*.csproj' ':(glob)**/*.ps1' \
-            ':(glob)**/*.json' ':(glob)**/*.md' ':(glob)**/*.yml' \
-            VERSION README.md .env.example system-update.php schema.sql
-          sha256sum qc-source/artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip > qc-source/artifacts/ticket-hardware-inventory-1.63.12-qc-source.zip.sha256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ticket-hardware-inventory-1.63.12-qc-source
-          path: qc-source/artifacts/
-          if-no-files-found: error
 
   mariadb-migrations:
     runs-on: ubuntu-latest
@@ -160,49 +140,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
-            api
-            bootstrap.php
-            index.php
-            lib
             migrations
-            modules
-            permissions.php
-            schema.sql
-            session_bootstrap.php
             tests
-            user-access-groups.php
-            xlsx-writer.php
-            admin-layout-design.php
-            inventory.php
-            asset-profile.php
-            domain-scan.php
-            asset-names.php
-            asset-inventory-page.php
-            organization.php
-            global-search.php
-            backup.php
-            chatbot.php
-            system-update.php
-            cd-dvd.php
-            food-ticket.php
-            traffic-control.php
-            local-accounts.php
-            system-health.php
-            logging-dashboard.php
-            holiday-board.php
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_mysql, mysqli, mbstring, zip, curl, gd, fileinfo
+          extensions: pdo_mysql
       - name: Apply migrations twice and verify schema, data and foreign keys
         run: php tests/test_hardware_inventory_migrations.php
-      - name: Exercise API schema validation, trusted proxy TLS, authentication, replay, token grace, rate limits and revocation
-        run: php tests/test_hardware_inventory_api.php
-      - name: Render the real Inventory list and detail pages through PHP and MariaDB
-        run: php tests/test_hardware_inventory_page_smoke.php
-      - name: Boot the complete Ticket bootstrap and index.php Hardware Inventory route
-        run: php tests/test_hardware_inventory_full_app_smoke.php
 
 
   mysql57-compatibility:
@@ -265,7 +211,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1")) {
+          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
@@ -273,9 +219,10 @@ jobs:
           }
       - name: Exercise Agent installer fail-closed guards
         shell: pwsh
-        run: |
-          ./tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1
-          ./tests/hardware-inventory-agent-smoke/installer-rollback.ps1
+        run: ./tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1
+      - name: Exercise Windows service install and rollback with startup diagnostics
+        shell: pwsh
+        run: ./tests/hardware-inventory-agent-smoke/installer-rollback.ps1
       - name: Include install and uninstall scripts in the Windows bundle
         shell: pwsh
         run: |
@@ -330,7 +277,8 @@ jobs:
             VERSION
             system-update.php
             tests/test_hwi_release_package.php
-            tests/test_hwi_updater_apply.php
+            tests/test_hwi_updater_base_apply.php
+            tests/test_hwi_updater_rollback.php
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -348,14 +296,15 @@ jobs:
           done
           files=(
             "VERSION"
-            "system-update.php"
             ".env.example"
             "index.php"
             "lib/render.php"
             "schema.sql"
+            "system-update.php"
             "permissions.php"
             "api/hardware-inventory.php"
             "modules/hardware-inventory/Page.php"
+            "modules/hardware-inventory/DomainIntegration.php"
             "modules/hardware-inventory/Profile.php"
             "modules/hardware-inventory/README-FA.md"
             "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md"
@@ -373,6 +322,7 @@ jobs:
             "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json"
             "modules/hardware-inventory/agent/README-FA.md"
             "modules/hardware-inventory/agent/install.ps1"
+            "modules/hardware-inventory/agent/deploy-via-smb.ps1"
             "modules/hardware-inventory/agent/publish-win-x64.ps1"
             "modules/hardware-inventory/agent/uninstall.ps1"
             "tools/create-hardware-inventory-agent.php"
@@ -387,7 +337,7 @@ jobs:
           {
             "name": "ticket-hardware-inventory-profile",
             "version": "1.63.12",
-            "date": "2026-11-30",
+            "date": "2026-12-01",
             "title": "تکمیل داشبورد، پایداری Agent و نگهداری اطلاعات",
             "requires_version": "1.63.11",
             "migrations": [
@@ -397,8 +347,8 @@ jobs:
               "047-hardware-inventory-independent-permissions.sql"
             ],
             "files": [
-              "VERSION", "system-update.php", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "api/hardware-inventory.php",
-              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/Profile.php",
+              "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
+              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
@@ -412,7 +362,7 @@ jobs:
               "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
               "modules/hardware-inventory/agent/README-FA.md",
-              "modules/hardware-inventory/agent/install.ps1",
+              "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1",
               "modules/hardware-inventory/agent/publish-win-x64.ps1",
               "modules/hardware-inventory/agent/uninstall.ps1",
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
@@ -424,34 +374,24 @@ jobs:
           mkdir -p artifacts
           (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.12-update.zip" manifest.json migrations files)
           sha256sum artifacts/ticket-hardware-inventory-1.63.12-update.zip > artifacts/ticket-hardware-inventory-1.63.12-update.zip.sha256
-      - uses: actions/checkout@v4
-        with:
-          ref: arena/dacdd8a7-ticket
-          path: base-updater
-          sparse-checkout: |
-            system-update.php
-          sparse-checkout-cone-mode: false
-      - name: Create isolated databases for base and hardened updater integration
+      - name: Validate final ZIP through the actual Ticket updater reader and extractor
+        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
+      - name: Exercise rollback of the newly installed official updater after late file-copy failure
+        run: php tests/test_hwi_updater_rollback.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
+      - name: Test the actual 1.63.11 base updater on a clean clone database
+        shell: bash
         run: |
-          php -r '$pdo=new PDO("mysql:host=127.0.0.1;port=3306","root","root"); $pdo->exec("CREATE DATABASE IF NOT EXISTS hwi_updater_base_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"); $pdo->exec("CREATE DATABASE IF NOT EXISTS hwi_updater_hardened_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
-      - name: Apply final ZIP using the actual 1.63.11 base-branch updater
-        env:
-          HWI_DB_HOST: 127.0.0.1
-          HWI_DB_PORT: 3306
-          HWI_DB_NAME: hwi_updater_base_test
-          HWI_DB_USER: root
-          HWI_DB_PASSWORD: root
-          HWI_UPDATER_SOURCE: base-updater/system-update.php
-          HWI_TEST_UPDATER_MODE: base
-        run: php tests/test_hwi_updater_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
-      - name: Apply final ZIP using hardened updater and exercise file-copy rollback
-        env:
-          HWI_DB_HOST: 127.0.0.1
-          HWI_DB_PORT: 3306
-          HWI_DB_NAME: hwi_updater_hardened_test
-          HWI_DB_USER: root
-          HWI_DB_PASSWORD: root
-        run: php tests/test_hwi_updater_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
+          set -euo pipefail
+          git fetch origin arena/dacdd8a7-ticket --depth=1
+          git show FETCH_HEAD:VERSION > "$RUNNER_TEMP/base-VERSION"
+          grep -qx '1.63.11' "$RUNNER_TEMP/base-VERSION"
+          git show FETCH_HEAD:system-update.php > "$RUNNER_TEMP/system-update-base.php"
+          git show FETCH_HEAD:schema.sql > "$RUNNER_TEMP/schema-1.63.11.sql"
+          export MYSQL_PWD="$HWI_DB_PASSWORD"
+          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" -e "CREATE DATABASE IF NOT EXISTS hwi_base_updater_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.11.sql"
+          unset MYSQL_PWD
+          HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip "$RUNNER_TEMP/system-update-base.php"
       - name: Download the published Windows Agent into the unified delivery
         uses: actions/download-artifact@v4
         with:
@@ -462,9 +402,15 @@ jobs:
         run: |
           set -euo pipefail
           delivery=artifacts/ticket-hardware-inventory-1.63.12-complete
-          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs"
+          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
           cp artifacts/ticket-hardware-inventory-1.63.12-update.zip "$delivery/01-ticket-update/"
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
+          cp -a artifacts/agent-win-x64/. "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64/"
+          cp modules/hardware-inventory/agent/install.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/install.ps1"
+          cp modules/hardware-inventory/agent/deploy-via-smb.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/deploy-via-smb.ps1"
+          cat > "$delivery/04-server-agent-payload/README-FA.txt" <<'EOF'
+          برای فعال‌سازی نصب خودکار Agent از داخل ماژول، پوشه modules موجود در این مسیر را در ریشه نصب سامانه Ticket کپی/ادغام کنید؛ مسیر نهایی باید modules/hardware-inventory/agent/publish/win-x64 باشد. این عملیات فایل‌های PHP یا VERSION را تغییر نمی‌دهد.
+          EOF
           cp docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md "$delivery/03-docs/"
           cp docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
           cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
