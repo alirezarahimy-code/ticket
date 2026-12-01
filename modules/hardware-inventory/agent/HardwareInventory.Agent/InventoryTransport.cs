@@ -11,7 +11,7 @@ public sealed class InventoryTransport(HttpClient http,IConfiguration configurat
   var token=credentials.ReadToken();
   var timestamp=DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
   var nonce=Guid.NewGuid().ToString();
-  var signedMessage=Encoding.UTF8.GetBytes(timestamp+"\\n"+nonce+"\\n"+payload);
+  var signedMessage=Encoding.UTF8.GetBytes(timestamp+"\n"+nonce+"\n"+payload);
   using var hmac=new HMACSHA256(Encoding.UTF8.GetBytes(token));
   var signature=Convert.ToHexString(hmac.ComputeHash(signedMessage)).ToLowerInvariant();
   request.Headers.Add("X-Agent-Id",o.AgentId);request.Headers.Add("X-Agent-Token",token);
