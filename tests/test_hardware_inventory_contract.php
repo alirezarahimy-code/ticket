@@ -57,6 +57,17 @@ $check('only explicitly checked rows from the current AD session are accepted', 
 
 $check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
 $check('profile catalog classifies 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
+if (!defined('APP_ROOT')) define('APP_ROOT', $root);
+require_once $root . '/asset-profile.php';
+$legacyFieldMap = [];
+foreach (asset_profile_sections() as $legacySection) foreach ($legacySection['fields'] as $legacyField) {
+    $legacyFieldMap[(string)$legacyField['key']] = [(string)($legacyField['type'] ?? 'text'), !empty($legacyField['auto'])];
+}
+$newFieldMap = [];
+foreach ($profileFields as $newField) $newFieldMap[(string)$newField['key']] = [(string)($newField['type'] ?? 'text'), !empty($newField['auto'])];
+ksort($legacyFieldMap);
+ksort($newFieldMap);
+$check('independent profile preserves every legacy field key, type and auto/manual classification', $legacyFieldMap === $newFieldMap && count($legacyFieldMap) === 76);
 $check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
 $sampleStatusMapped = hwi_profile_auto_values([
     'collection_status' => [
