@@ -75,7 +75,7 @@ if (!mkdir($lateTarget,0700,true)) throw new RuntimeException('Cannot prepare la
 define('APP_ROOT',$tempRoot);
 require dirname(__DIR__) . '/system-update.php';
 
-$upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.12-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
+$upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $failed = false;
 try { system_update_apply($upload,['id'=>1]); }
 catch (RuntimeException $e) {
