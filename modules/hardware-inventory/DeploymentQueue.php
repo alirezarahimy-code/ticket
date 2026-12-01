@@ -15,8 +15,22 @@ function hwi_deployment_key(): string
     if ($keyFile !== '') {
         if (!is_file($keyFile) || !is_readable($keyFile)) throw new RuntimeException('فایل کلید رمزنگاری صف نصب در دسترس Worker/PHP نیست.');
         $encoded = trim((string)file_get_contents($keyFile));
+        $realKeyPath = realpath($keyFile);
+        $appRoot = defined('APP_ROOT') ? realpath((string)APP_ROOT) : false;
+        if ($appRoot && $realKeyPath) {
+            $rootPrefix = rtrim($appRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+            if (strncasecmp($realKeyPath, $rootPrefix, strlen($rootPrefix)) === 0) {
+                throw new RuntimeException('فایل کلید صف نصب باید خارج از ریشه وب سامانه نگهداری شود.');
+            }
+        }
     } else {
+        if (strtolower((string)(getenv('APP_ENV') ?: 'production')) === 'production') {
+            throw new RuntimeException('در محیط Production فقط فایل کلید ACL-protected با HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE مجاز است.');
+        }
         $encoded = (string) (getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY') ?: '');
+    }
+    if (!function_exists('openssl_encrypt') || !function_exists('openssl_decrypt')) {
+        throw new RuntimeException('افزونه OpenSSL برای صف نصب رمز‌شده فعال نیست.');
     }
     $key = base64_decode($encoded, true);
     if (!is_string($key) || strlen($key) !== 32) {
