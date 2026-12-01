@@ -359,6 +359,8 @@ function hardware_inventory_render_page(array $user): never
                 $countJobs = db()->prepare('SELECT COUNT(*) FROM hardware_inventory_deployment_jobs WHERE batch_id=?');
                 $countJobs->execute([$selectedBatchId]);
                 $jobTotal = (int)$countJobs->fetchColumn();
+                $maxJobPage = max(0,(int)ceil($jobTotal / $jobPageSize) - 1);
+                $jobPage = min($jobPage,$maxJobPage);
                 $jobQuery = db()->prepare("SELECT j.hostname,j.status,j.attempt_count,j.last_error,j.updated_at,b.batch_uuid FROM hardware_inventory_deployment_jobs j INNER JOIN hardware_inventory_deployment_batches b ON b.id=j.batch_id WHERE j.batch_id=? ORDER BY j.id ASC LIMIT {$jobPageSize} OFFSET " . ($jobPage * $jobPageSize));
                 $jobQuery->execute([$selectedBatchId]);
                 $jobs = $jobQuery->fetchAll(PDO::FETCH_ASSOC);
