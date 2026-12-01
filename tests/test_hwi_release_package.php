@@ -46,7 +46,7 @@ file_put_contents($tempRoot . '/VERSION', "1.63.10\n");
 $prerequisiteRejected = false;
 try { system_update_read_package($zipPath); } catch (RuntimeException) { $prerequisiteRejected = true; }
 if (!$prerequisiteRejected) throw new RuntimeException('Official updater did not reject an unsupported base version.');
-file_put_contents($tempRoot . '/VERSION', "1.63.14\n");
+file_put_contents($tempRoot . '/VERSION', "1.63.13\n");
 
 $missingMigrationZip = $tempRoot . '/missing-migration.zip';
 if (!copy($zipPath, $missingMigrationZip)) throw new RuntimeException('Cannot create negative-test ZIP.');
