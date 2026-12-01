@@ -346,25 +346,49 @@ function hardware_inventory_render_page(array $user): never
     if ($canManage && $schemaReady) {
         try {
             $batches = db()->query("SELECT id,batch_uuid,status,total_jobs,succeeded_jobs,failed_jobs,offline_jobs,cancelled_jobs,created_at FROM hardware_inventory_deployment_batches ORDER BY id DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
-            $jobs = db()->query("SELECT j.hostname,j.status,j.attempt_count,j.last_error,j.updated_at,b.batch_uuid FROM hardware_inventory_deployment_jobs j INNER JOIN hardware_inventory_deployment_batches b ON b.id=j.batch_id ORDER BY j.id DESC LIMIT 40")->fetchAll(PDO::FETCH_ASSOC);
+            $jobs = [];
+            $selectedBatchId = $batches !== [] ? (int)$batches[0]['id'] : 0;
+            $requestedBatchId = max(0,(int)($_GET['deployment_batch_id'] ?? 0));
+            foreach ($batches as $candidateBatch) {
+                if ((int)$candidateBatch['id'] === $requestedBatchId) { $selectedBatchId = $requestedBatchId; break; }
+            }
+            $jobPage = max(0,(int)($_GET['deployment_page'] ?? 0));
+            $jobPageSize = 100;
+            $jobTotal = 0;
+            if ($selectedBatchId > 0) {
+                $countJobs = db()->prepare('SELECT COUNT(*) FROM hardware_inventory_deployment_jobs WHERE batch_id=?');
+                $countJobs->execute([$selectedBatchId]);
+                $jobTotal = (int)$countJobs->fetchColumn();
+                $jobQuery = db()->prepare("SELECT j.hostname,j.status,j.attempt_count,j.last_error,j.updated_at,b.batch_uuid FROM hardware_inventory_deployment_jobs j INNER JOIN hardware_inventory_deployment_batches b ON b.id=j.batch_id WHERE j.batch_id=? ORDER BY j.id ASC LIMIT {$jobPageSize} OFFSET " . ($jobPage * $jobPageSize));
+                $jobQuery->execute([$selectedBatchId]);
+                $jobs = $jobQuery->fetchAll(PDO::FETCH_ASSOC);
+            }
             if ($batches !== []) {
                 echo '<section class="card" style="padding:18px;margin:14px 0"><h2>صف پایدار نصب Agent</h2><p>نصب‌ها مستقل از درخواست مرورگر اجرا می‌شوند. هر رایانه وضعیت، شمار تلاش و نتیجه مستقل دارد؛ پس از قطع Worker، کارهای منقضی‌شده دوباره قابل دریافت‌اند.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>شناسه عملیات</th><th>وضعیت</th><th>کل</th><th>موفق</th><th>ناموفق</th><th>آفلاین</th><th>لغوشده</th><th>ایجاد</th><th>عملیات</th></tr></thead><tbody>';
                 foreach ($batches as $batch) {
                     $statusLabels = ['queued'=>'در صف','running'=>'در حال اجرا','cancelling'=>'در حال لغو','completed'=>'تکمیل‌شده','completed_with_errors'=>'تکمیل با خطا','failed'=>'ناموفق','cancelled'=>'لغوشده'];
                     echo '<tr><td><code>' . e((string)$batch['batch_uuid']) . '</code></td><td>' . e($statusLabels[(string)$batch['status']] ?? (string)$batch['status']) . '</td><td>' . (int)$batch['total_jobs'] . '</td><td>' . (int)$batch['succeeded_jobs'] . '</td><td>' . (int)$batch['failed_jobs'] . '</td><td>' . (int)$batch['offline_jobs'] . '</td><td>' . (int)$batch['cancelled_jobs'] . '</td><td>' . e((string)$batch['created_at']) . '</td><td>';
+                    echo '<a href="index.php?page=hardware-inventory&deployment_batch_id=' . (int)$batch['id'] . '">نمایش رایانه‌ها</a> ';
                     if (in_array((string)$batch['status'], ['queued','running','cancelling'], true)) {
                         echo '<form method="post" action="index.php?page=hardware-inventory" onsubmit="return confirm(\'کارهای در صف این عملیات لغو شوند؟\')">' . csrf_field() . '<input type="hidden" name="hwi_action" value="cancel_deployment_batch"><input type="hidden" name="batch_id" value="' . (int)$batch['id'] . '"><button class="btn btn-secondary" type="submit">لغو کارهای در صف</button></form>';
-                    } else { echo '—'; }
+                    }
                     echo '</td></tr>';
                 }
                 echo '</tbody></table></div>';
                 if ($jobs !== []) {
-                    echo '<h3 style="margin-top:18px">آخرین وضعیت رایانه‌ها</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>شناسه عملیات</th><th>وضعیت</th><th>تلاش</th><th>جزئیات آخرین خطا</th><th>آخرین تغییر</th></tr></thead><tbody>';
+                    echo '<h3 style="margin-top:18px">وضعیت رایانه‌های عملیات انتخاب‌شده</h3><p>نمایش ' . ($jobTotal === 0 ? 0 : ($jobPage * $jobPageSize + 1)) . ' تا ' . min($jobTotal,($jobPage + 1) * $jobPageSize) . ' از ' . $jobTotal . ' رایانه</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>شناسه عملیات</th><th>وضعیت</th><th>تلاش</th><th>جزئیات آخرین خطا</th><th>آخرین تغییر</th></tr></thead><tbody>';
                     $jobLabels = ['queued'=>'در صف','running'=>'در حال نصب','succeeded'=>'موفق','failed'=>'ناموفق','offline'=>'آفلاین','cancelled'=>'لغوشده'];
                     foreach ($jobs as $job) {
                         echo '<tr><td>' . e((string)$job['hostname']) . '</td><td><code>' . e((string)$job['batch_uuid']) . '</code></td><td>' . e($jobLabels[(string)$job['status']] ?? (string)$job['status']) . '</td><td>' . (int)$job['attempt_count'] . '</td><td>' . e((string)($job['last_error'] ?? '')) . '</td><td>' . e((string)$job['updated_at']) . '</td></tr>';
                     }
                     echo '</tbody></table></div>';
+                    if ($jobTotal > $jobPageSize) {
+                        $pageBase = 'index.php?page=hardware-inventory&deployment_batch_id=' . $selectedBatchId . '&deployment_page=';
+                        echo '<nav style="display:flex;gap:12px;margin-top:12px">';
+                        if ($jobPage > 0) echo '<a href="' . e($pageBase . ($jobPage - 1)) . '">صفحه قبل</a>';
+                        if (($jobPage + 1) * $jobPageSize < $jobTotal) echo '<a href="' . e($pageBase . ($jobPage + 1)) . '">صفحه بعد</a>';
+                        echo '</nav>';
+                    }
                 }
                 echo '</section>';
             }
