@@ -549,7 +549,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
             hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_succeeded', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>'smb-winrm','service_status'=>(string)($decoded['service_status'] ?? 'Running')], (int)($user['id'] ?? 0) ?: null);
         } else {
             $detail = trim((string)($process['err'] ?? ''));
-            if ($process['timed_out']) $detail = 'مهلت چهار دقیقه‌ای نصب Agent تمام شد.';
+            if ($process['timed_out']) $detail = 'مهلت پنج دقیقه‌ای نصب Agent تمام شد.';
             if ($detail === '') $detail = is_array($decoded) ? (string)($decoded['error'] ?? '') : 'نصب Agent موفق نبود؛ دسترسی SMB، WinRM و عضویت حساب در Administrators محلی مقصد را بررسی کنید.';
             $results[] = ['hostname'=>$tokenRow['hostname'],'status'=>'failed','message'=>function_exists('mb_substr')?mb_substr($detail,0,1200):substr($detail,0,1200)];
             hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_failed', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>'smb-winrm','timed_out'=>(bool)$process['timed_out'],'error'=>$detail], (int)($user['id'] ?? 0) ?: null);
