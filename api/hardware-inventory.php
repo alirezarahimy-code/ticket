@@ -219,6 +219,7 @@ try {
     }
     if (!$tokenValid) {
         $pdo->rollBack();
+        hwi_security_log('agent_authentication_rejected', $agentUuid);
         hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
     }
 
@@ -226,7 +227,8 @@ try {
     $expectedSignature = hash_hmac('sha256', $signedMessage, $token);
     if (!hash_equals($expectedSignature, $signature)) {
         $pdo->rollBack();
-        hwi_security_log('agent_signature_rejected', $agentUuid);\n        hwi_reply(401, ['ok'=>false,'error'=>'agent_signature_invalid']);
+        hwi_security_log('agent_signature_rejected', $agentUuid);
+        hwi_reply(401, ['ok'=>false,'error'=>'agent_signature_invalid']);
     }
 
     $agentId = (int) $agent['id'];
@@ -257,6 +259,7 @@ try {
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
     if ($e instanceof PDOException && (string) $e->getCode() === '23000') hwi_reply(409, ['ok'=>false,'error'=>'nonce_replayed']);
-    hwi_security_log('agent_ingest_failed');\n    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed (' . get_class($e) . ').');
+    hwi_security_log('agent_ingest_failed');
+    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed (' . get_class($e) . ').');
     hwi_reply(500, ['ok'=>false,'error'=>'ingest_failed']);
 }
