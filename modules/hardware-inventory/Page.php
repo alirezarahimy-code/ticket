@@ -502,6 +502,8 @@ function hardware_inventory_render_page(array $user): never
                     echo '<div class="form-group" style="min-width:0"><label for="hwi-profile-' . e($key) . '">' . e($label) . (!empty($field['auto']) ? ' <small class="muted">(خودکار)</small>' : ' <small class="muted">(دستی)</small>') . '</label>';
                     if (!empty($field['auto'])) {
                         echo '<div id="hwi-profile-' . e($key) . '" class="form-control" style="min-height:38px;background:var(--surface-2,#f5f5f5);padding:9px 11px;border-radius:8px;overflow-wrap:anywhere">' . e($value !== '' ? $value : 'در برداشت موجود نیست') . '</div>';
+                        $fieldStatus = hwi_profile_field_status($autoValues, $key);
+                        if ($fieldStatus !== '') echo '<small class="muted" style="display:block;margin-top:5px">' . e($fieldStatus) . '</small>';
                     } elseif (!$canManage) {
                         echo '<div class="form-control" style="min-height:38px;padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere">' . e($value !== '' ? $value : 'ثبت نشده') . '</div>';
                     } elseif (($field['type'] ?? '') === 'textarea') {
