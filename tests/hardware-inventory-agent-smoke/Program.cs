@@ -5,6 +5,22 @@ using Microsoft.Extensions.Configuration;
 using HardwareInventory.Agent;
 
 SQLitePCL.Batteries_V2.Init();
+
+if (args.Length == 3 && args[0] == "--seed-outbox")
+{
+    var seedSettings = new Dictionary<string, string?>
+    {
+        ["Inventory:AgentId"] = args[2],
+        ["Inventory:DataDirectory"] = Path.GetFullPath(args[1]),
+        ["Inventory:CredentialFile"] = "agent.token.dpapi",
+        ["Inventory:MaxQueuedSnapshots"] = "100"
+    };
+    var seedConfiguration = new ConfigurationBuilder().AddInMemoryCollection(seedSettings).Build();
+    var seedStore = new OutboxStore(seedConfiguration);
+    seedStore.Enqueue("{\"schema_version\":1,\"rollback_probe\":\"hwi-rollback-queue-preservation\"}", DateTimeOffset.UtcNow.ToString("O"));
+    Console.WriteLine("Seeded one DPAPI-protected SQLite rollback probe.");
+    return;
+}
 var root = Path.Combine(Path.GetTempPath(), "hwi-agent-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 try
