@@ -63,7 +63,7 @@ $baseTableCheck = $db->prepare('SELECT COUNT(*) FROM information_schema.tables W
 foreach (['settings','departments','users','tickets','role_permissions','user_access_groups','user_access_group_permissions'] as $baseTable) {
     $baseTableCheck->execute([$baseTable]);
     if ((int) $baseTableCheck->fetchColumn() !== 1) {
-        throw new RuntimeException("The clean 1.63.11 schema snapshot is incomplete; missing base table {$baseTable}.");
+        throw new RuntimeException("The clean 1.63.12 schema snapshot is incomplete; missing base table {$baseTable}.");
     }
 }
 $db->exec("CREATE TABLE IF NOT EXISTS users (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, username VARCHAR(190) NOT NULL UNIQUE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -75,16 +75,16 @@ $db->exec("INSERT IGNORE INTO user_access_group_permissions(group_id,permission_
 
 $tempRoot = sys_get_temp_dir().'/hwi-base-updater-'.bin2hex(random_bytes(6));
 if (!mkdir($tempRoot,0700,true)) throw new RuntimeException('Cannot create base updater fixture.');
-file_put_contents($tempRoot.'/VERSION',"1.63.11\n");
+file_put_contents($tempRoot.'/VERSION',"1.63.12\n");
 file_put_contents($tempRoot.'/system-update.php',"base-updater-sentinel\n");
 file_put_contents($tempRoot.'/index.php',"base-index-sentinel\n");
 define('APP_ROOT',$tempRoot);
 require $baseUpdaterPath;
 
-$upload=['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.12-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
+$upload=['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $result=system_update_apply($upload,['id'=>1]);
-if (($result['from']??null)!=='1.63.11'||($result['version']??null)!=='1.63.12') throw new RuntimeException('The 1.63.11 base updater did not apply the candidate package.');
-if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.12') throw new RuntimeException('Base updater did not write target VERSION.');
+if (($result['from']??null)!=='1.63.11'||($result['version']??null)!=='1.63.12') throw new RuntimeException('The 1.63.12 base updater did not apply the candidate package.');
+if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.13') throw new RuntimeException('Base updater did not write target VERSION.');
 if (trim((string)file_get_contents(APP_ROOT.'/index.php'))==='base-index-sentinel') throw new RuntimeException('Base updater did not replace application files.');
 $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
 if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is_link($target)')) throw new RuntimeException('The package did not replace the legacy updater with the rollback-safe updater.');
@@ -164,4 +164,4 @@ foreach ([
 }
 if($GLOBALS['hwiBaseUpdaterBackups']<3) throw new RuntimeException('Legacy updater did not create a backup before the late copy failure.');
 
-echo "Base-updater integration passed: the actual 1.63.11 updater installed the ZIP, all five migrations and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
+echo "Base-updater integration passed: the actual 1.63.12 updater installed the ZIP, all five migrations and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
