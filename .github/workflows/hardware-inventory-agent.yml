@@ -346,6 +346,7 @@ jobs:
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
+            tools/run-hardware-inventory-deployment-worker.php
             VERSION
             system-update.php
             tests/test_hwi_release_package.php
