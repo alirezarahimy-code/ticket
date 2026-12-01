@@ -10,7 +10,14 @@ require_once __DIR__ . '/DomainIntegration.php';
  */
 function hwi_deployment_key(): string
 {
-    $encoded = (string) (getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY') ?: '');
+    $encoded = '';
+    $keyFile = trim((string)(getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE') ?: ''));
+    if ($keyFile !== '') {
+        if (!is_file($keyFile) || !is_readable($keyFile)) throw new RuntimeException('فایل کلید رمزنگاری صف نصب در دسترس Worker/PHP نیست.');
+        $encoded = trim((string)file_get_contents($keyFile));
+    } else {
+        $encoded = (string) (getenv('HWI_DEPLOYMENT_ENCRYPTION_KEY') ?: '');
+    }
     $key = base64_decode($encoded, true);
     if (!is_string($key) || strlen($key) !== 32) {
         throw new RuntimeException('کلید رمزنگاری صف نصب تنظیم نشده است. متغیر HWI_DEPLOYMENT_ENCRYPTION_KEY باید Base64 یک کلید تصادفی ۳۲ بایتی باشد.');
