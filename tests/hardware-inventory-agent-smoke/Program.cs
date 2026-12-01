@@ -59,7 +59,7 @@ try
 
     // Permanent payload rejection is quarantined with encrypted evidence and
     // must not block a newer valid snapshot.
-    store.Enqueue("{\\"schema_version\\":1,\\"poison\\":true}", captured);
+    store.Enqueue("""{"schema_version":1,"poison":true}""", captured);
     var poison = store.Peek() ?? throw new Exception("Poison snapshot was not queued.");
     store.Quarantine(poison.Id, "smoke-test permanent rejection");
     if (store.DeadLetterCount != 1) throw new Exception("Dead-letter evidence was not retained.");
@@ -94,7 +94,7 @@ try
         catch (HttpRequestException) { rejected = true; }
         if (!rejected) throw new Exception("Transport accepted a success response without acknowledged=true.");
     }
-    using (var rejectedHttp = new HttpClient(new StatusHandler(System.Net.HttpStatusCode.UnprocessableEntity, "{\\"ok\\":false}")))
+    using (var rejectedHttp = new HttpClient(new StatusHandler(System.Net.HttpStatusCode.UnprocessableEntity, """{"ok":false}""")))
     {
         var transport = new InventoryTransport(rejectedHttp, configuration, credentials);
         var rejected = false;
