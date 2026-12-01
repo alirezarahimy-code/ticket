@@ -139,3 +139,5 @@ php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --pro
 برای ساخت امن کلید صف، اسکریپت tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1 را با دسترسی Administrator اجرا کنید. پارامتر WebServiceIdentity باید حساب واقعی اجرای Apache/IIS باشد؛ در نصب XAMPP که Apache به‌صورت LocalSystem اجرا می‌شود مقدار پیش‌فرض مناسب است. اسکریپت کلید تصادفی ۳۲ بایتی را زیر ProgramData می‌سازد، ACL پوشه و فایل را محدود می‌کند و متغیر Machine را تنظیم می‌کند. پس از آن سرویس وب را Restart کنید.
 
 ثبت Worker با پیش‌فرض سه پردازشگر مستقل انجام می‌شود؛ در صورت نیاز تعداد را با پارامتر WorkerCount از ۱ تا ۸ تغییر دهید. هر Worker حداکثر ۱۰ Job را در هر نوبت اجرا می‌کند و Lease دیتابیس مانع اجرای تکراری یک Job می‌شود.
+
+اگر تنظیمات محیطی سامانه از فایل .env خوانده می‌شود، فقط مسیر فایل کلید را در HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE نیز در .env قرار دهید؛ محتوای کلید Base64 را هرگز در .env، Git یا دیتابیس قرار ندهید. مقدار HWI_AGENT_SIGNER_THUMBPRINT نیز باید در محیط PHP و Task Scheduler یکسان باشد.
