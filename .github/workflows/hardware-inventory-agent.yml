@@ -429,6 +429,7 @@ jobs:
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
               "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
               "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
+              "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
@@ -448,7 +449,7 @@ jobs:
               "tools/run-hardware-inventory-deployment-worker.php",
               "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-048 are retained as the existing baseline and migration 049 adds the durable per-device deployment queue. The Windows x64 Agent and Task Scheduler worker registration script are included in the complete delivery bundle. Remote deployment requires an organization-signed Agent, HWI_AGENT_SIGNER_THUMBPRINT and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-048 are retained as the existing baseline and migration 049 adds the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
@@ -497,6 +498,9 @@ jobs:
           cp docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md "$delivery/03-docs/"
           cp tools/hardware-inventory/Sign-Agent.ps1 "$delivery/03-docs/"
           cp tools/hardware-inventory/Test-NetworkAcceptance.ps1 "$delivery/03-docs/"
+          cp tools/hardware-inventory/Initialize-InternalCodeSigning.ps1 "$delivery/03-docs/"
+          cp tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1 "$delivery/03-docs/"
+          cp tools/hardware-inventory/Register-Deployment-WorkerTask.ps1 "$delivery/03-docs/"
           cat > "$delivery/DELIVERY-MANIFEST.json" <<JSON
           {
             "product": "Ticket Hardware Inventory",
