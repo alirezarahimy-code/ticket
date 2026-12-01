@@ -60,7 +60,7 @@ function hwi_validate_payload_tree(mixed $value, int $depth, int &$nodes): ?stri
     if ($nodes > 50000) return 'payload_too_complex';
     if (is_string($value)) {
         if (strlen($value) > 65536) return 'payload_string_too_long';
-        if (str_contains($value, "\\0")) return 'payload_string_contains_nul';
+        if (str_contains($value, "\0")) return 'payload_string_contains_nul';
         return null;
     }
     if (is_float($value) && !is_finite($value)) return 'payload_number_invalid';
