@@ -33,6 +33,8 @@ on:
       - 'docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'
       - 'README.md'
+      - 'asset-profile.php'
+      - 'asset-names.php'
       - 'VERSION'
       - 'downloads/index.html'
       - '.github/workflows/hardware-inventory-agent.yml'
@@ -87,6 +89,8 @@ jobs:
             modules/hardware-inventory
             migrations
             schema.sql
+            asset-profile.php
+            asset-names.php
             system-update.php
             tests
             .github/workflows/hardware-inventory-agent.yml
