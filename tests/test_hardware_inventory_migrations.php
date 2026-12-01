@@ -123,32 +123,6 @@ try {
         throw new RuntimeException('Durable per-device deployment job did not persist.');
     }
 
-    require_once $root . '/modules/hardware-inventory/DeploymentQueue.php';
-    $claimed = hwi_deployment_claim($pdo, 'ci-worker-1');
-    if (!$claimed || (int)$claimed['attempt_count'] !== 1 || empty($claimed['lease_token'])) {
-        throw new RuntimeException('Deployment worker did not claim a leased per-device job.');
-    }
-    hwi_deployment_finish($pdo,$claimed,'queued','temporary network failure',60);
-    $pdo->prepare('UPDATE hardware_inventory_deployment_jobs SET next_attempt_at=NOW() WHERE id=?')->execute([(int)$claimed['id']]);
-    $claimedAgain = hwi_deployment_claim($pdo, 'ci-worker-2');
-    if (!$claimedAgain || (int)$claimedAgain['attempt_count'] !== 2) {
-        throw new RuntimeException('Expired/retryable deployment job was not safely claimable again.');
-    }
-    hwi_deployment_finish($pdo,$claimedAgain,'succeeded','');
-    $q = $pdo->prepare('SELECT status,secret_ciphertext FROM hardware_inventory_deployment_jobs WHERE id=?');
-    $q->execute([(int)$claimedAgain['id']]);
-    $finishedJob = $q->fetch(PDO::FETCH_ASSOC);
-    if (!$finishedJob || $finishedJob['status'] !== 'succeeded' || $finishedJob['secret_ciphertext'] !== null) {
-        throw new RuntimeException('Terminal deployment job did not clear its encrypted credential payload.');
-    }
-    $q = $pdo->prepare('SELECT status,succeeded_jobs FROM hardware_inventory_deployment_batches WHERE id=?');
-    $q->execute([$batchId]);
-    $finishedBatch = $q->fetch(PDO::FETCH_ASSOC);
-    if (!$finishedBatch || $finishedBatch['status'] !== 'completed' || (int)$finishedBatch['succeeded_jobs'] !== 1) {
-        throw new RuntimeException('Deployment batch counters/status were not finalized after success.');
-    }
-
-
     $q = $pdo->prepare("INSERT INTO hardware_inventory_snapshots (agent_id, captured_at, payload_sha256, payload_json) VALUES (?, NOW(), ?, ?)");
     $q->execute([$agentId, str_repeat('b', 64), '{"computer":{"hostname":"CI-WS"}}']);
     $q = $pdo->prepare("INSERT INTO hardware_inventory_events (agent_id, event_uuid, event_type, occurred_at, payload_json) VALUES (?, ?, 'ci_test', NOW(), '{}')");
@@ -242,5 +216,33 @@ try {
     }
     throw $e;
 }
+
+require_once $root . '/modules/hardware-inventory/DeploymentQueue.php';
+$queueAgentUuid = '22222222-3333-4444-8555-666666666666';
+$pdo->prepare("INSERT INTO hardware_inventory_agents (agent_uuid,token_hash,token_label) VALUES (?,?,?)")
+    ->execute([$queueAgentUuid,str_repeat('e',64),'Queue CI agent']);
+$queueAgentId = (int)$pdo->lastInsertId();
+$pdo->prepare("INSERT INTO hardware_inventory_deployment_batches (batch_uuid,status,total_jobs) VALUES (?,'queued',1)")
+    ->execute(['dddddddd-eeee-4fff-8000-000000000002']);
+$queueBatchId = (int)$pdo->lastInsertId();
+$pdo->prepare("INSERT INTO hardware_inventory_deployment_jobs (batch_id,agent_id,hostname,status,secret_ciphertext) VALUES (?,?,'QUEUE-CI','queued',?)")
+    ->execute([$queueBatchId,$queueAgentId,base64_encode(random_bytes(64))]);
+$claimed = hwi_deployment_claim($pdo,'ci-worker-1');
+if (!$claimed || (int)$claimed['attempt_count'] !== 1 || empty($claimed['lease_token'])) throw new RuntimeException('Deployment worker did not claim a leased per-device job.');
+hwi_deployment_finish($pdo,$claimed,'queued','temporary network failure',60);
+$pdo->prepare('UPDATE hardware_inventory_deployment_jobs SET next_attempt_at=NOW() WHERE id=?')->execute([(int)$claimed['id']]);
+$claimedAgain = hwi_deployment_claim($pdo,'ci-worker-2');
+if (!$claimedAgain || (int)$claimedAgain['attempt_count'] !== 2) throw new RuntimeException('Retryable deployment job was not safely claimable again.');
+hwi_deployment_finish($pdo,$claimedAgain,'succeeded','');
+$q = $pdo->prepare('SELECT status,secret_ciphertext FROM hardware_inventory_deployment_jobs WHERE id=?');
+$q->execute([(int)$claimedAgain['id']]);
+$finishedJob = $q->fetch(PDO::FETCH_ASSOC);
+if (!$finishedJob || $finishedJob['status'] !== 'succeeded' || $finishedJob['secret_ciphertext'] !== null) throw new RuntimeException('Terminal deployment job did not clear its encrypted credential payload.');
+$q = $pdo->prepare('SELECT status,succeeded_jobs FROM hardware_inventory_deployment_batches WHERE id=?');
+$q->execute([$queueBatchId]);
+$finishedBatch = $q->fetch(PDO::FETCH_ASSOC);
+if (!$finishedBatch || $finishedBatch['status'] !== 'completed' || (int)$finishedBatch['succeeded_jobs'] !== 1) throw new RuntimeException('Deployment batch counters/status were not finalized after success.');
+$pdo->prepare('DELETE FROM hardware_inventory_deployment_batches WHERE id=?')->execute([$queueBatchId]);
+$pdo->prepare('DELETE FROM hardware_inventory_agents WHERE id=?')->execute([$queueAgentId]);
 
 echo "Hardware Inventory DB: 9 tables, repeatability, CRUD, FK, cascade, retention and independent permission migration checks passed.\\n";
