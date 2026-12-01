@@ -83,7 +83,7 @@ require $baseUpdaterPath;
 
 $upload=['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $result=system_update_apply($upload,['id'=>1]);
-if (($result['from']??null)!=='1.63.11'||($result['version']??null)!=='1.63.12') throw new RuntimeException('The 1.63.12 base updater did not apply the candidate package.');
+if (($result['from']??null)!=='1.63.12'||($result['version']??null)!=='1.63.13') throw new RuntimeException('The 1.63.12 base updater did not apply the 1.63.13 candidate package.');
 if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.13') throw new RuntimeException('Base updater did not write target VERSION.');
 if (trim((string)file_get_contents(APP_ROOT.'/index.php'))==='base-index-sentinel') throw new RuntimeException('Base updater did not replace application files.');
 $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
@@ -164,4 +164,4 @@ foreach ([
 }
 if($GLOBALS['hwiBaseUpdaterBackups']<3) throw new RuntimeException('Legacy updater did not create a backup before the late copy failure.');
 
-echo "Base-updater integration passed: the actual 1.63.12 updater installed the ZIP, all five migrations and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
+echo "Base-updater integration passed: the actual 1.63.12 updater installed the 1.63.13 ZIP, all five migrations and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
