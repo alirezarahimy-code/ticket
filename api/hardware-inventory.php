@@ -38,6 +38,20 @@ function hwi_client_ip(): string
     return $remote !== '' ? $remote : 'unknown';
 }
 
+function hwi_security_log(string $event, string $agentUuid = ''): void
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $entry = [
+        'event' => $event,
+        'agent' => preg_match('/^[0-9a-f-]{36}$/i', $agentUuid) ? strtolower($agentUuid) : null,
+        'source_ip_sha256' => hash('sha256', $ip),
+        'occurred_at' => gmdate('c'),
+    ];
+    $line = '[hardware-inventory-security] ' . json_encode($entry, JSON_UNESCAPED_SLASHES);
+    if (function_exists('app_error_log')) app_error_log($line);
+    else error_log($line);
+}
+
 function hwi_rate_limit(PDO $pdo, string $scope, string $key, int $limit): int
 {
     $sql = "INSERT INTO hardware_inventory_rate_limits (scope_type,scope_key,window_started_at,request_count)
@@ -164,13 +178,21 @@ if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
     || !preg_match('/^\d{10}$/', $timestamp)
     || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)
     || !preg_match('/^[0-9a-f]{64}$/', $signature)) {
-    hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
+    hwi_security_log('agent_credentials_rejected', $agentUuid);\n    hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
 }
-if (abs(time() - (int) $timestamp) > 300) hwi_reply(401, ['ok'=>false,'error'=>'request_expired']);
+if (abs(time() - (int) $timestamp) > 300) { hwi_security_log('agent_request_expired', $agentUuid); hwi_reply(401, ['ok'=>false,'error'=>'request_expired']); }
 
 try {
     $pdo = db();
     $pdo->beginTransaction();
+
+    /* Apply an IP-level limit before credential lookup to bound unauthenticated attempts. */
+    $ip = hwi_client_ip();
+    if (hwi_rate_limit($pdo, 'ip', hash('sha256', $ip), 300) === 0) {
+        $pdo->commit();
+        hwi_security_log('agent_ip_rate_limited', $agentUuid);
+        hwi_reply(429, ['ok'=>false,'error'=>'rate_limit_exceeded']);
+    }
 
     /* Lock the Agent row in the same transaction as ingest so revoke cannot race a request. */
     $find = $pdo->prepare('SELECT id,token_hash,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
@@ -202,16 +224,14 @@ try {
     $expectedSignature = hash_hmac('sha256', $signedMessage, $token);
     if (!hash_equals($expectedSignature, $signature)) {
         $pdo->rollBack();
-        hwi_reply(401, ['ok'=>false,'error'=>'agent_signature_invalid']);
+        hwi_security_log('agent_signature_rejected', $agentUuid);\n        hwi_reply(401, ['ok'=>false,'error'=>'agent_signature_invalid']);
     }
 
     $agentId = (int) $agent['id'];
-    /* Fixed-window limits: 120 requests/minute per Agent and 300/minute per source IP.
-       IP addresses are hashed before persistence; no raw client address is stored. */
-    $ip = hwi_client_ip();
-    if (hwi_rate_limit($pdo, 'agent', (string) $agentId, 120) === 0
-        || hwi_rate_limit($pdo, 'ip', hash('sha256', $ip), 300) === 0) {
+    /* Authenticated per-Agent limit; IP limit was already enforced before credential lookup. */
+    if (hwi_rate_limit($pdo, 'agent', (string) $agentId, 120) === 0) {
         $pdo->commit();
+        hwi_security_log('agent_rate_limited', $agentUuid);
         hwi_reply(429, ['ok'=>false,'error'=>'rate_limit_exceeded']);
     }
 
@@ -235,6 +255,6 @@ try {
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
     if ($e instanceof PDOException && (string) $e->getCode() === '23000') hwi_reply(409, ['ok'=>false,'error'=>'nonce_replayed']);
-    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed: '.$e->getMessage());
+    hwi_security_log('agent_ingest_failed');\n    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed (' . get_class($e) . ').');
     hwi_reply(500, ['ok'=>false,'error'=>'ingest_failed']);
 }
