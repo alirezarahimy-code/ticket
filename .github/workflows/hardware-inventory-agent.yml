@@ -27,6 +27,12 @@ on:
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/test_hardware_inventory_api.php'
+      - 'tests/test_hardware_inventory_page_smoke.php'
+      - 'tests/test_hardware_inventory_full_app_smoke.php'
+      - 'tests/test_hwi_domain_integration_static.py'
+      - 'tests/test_hardware_inventory_page_smoke.php'
+      - 'tests/test_hardware_inventory_full_app_smoke.php'
+      - 'tests/test_hwi_domain_integration_static.py'
       - 'tests/test_hwi_release_package.php'
       - 'tests/test_hwi_updater_rollback.php'
       - 'tests/test_hwi_updater_base_apply.php'
@@ -118,6 +124,14 @@ jobs:
           php -l modules/hardware-inventory/Profile.php
           php tests/test_hardware_inventory_contract.php
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify AD/domain integration constraints
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/test_hwi_domain_integration_static.py
+
   mariadb-migrations:
     runs-on: ubuntu-latest
     services:
@@ -155,6 +169,8 @@ jobs:
         run: php tests/test_hardware_inventory_migrations.php
       - name: Exercise authenticated HTTPS API, HMAC, replay, rate limits and revocation
         run: php tests/test_hardware_inventory_api.php
+      - name: Render real module list and detail pages against MariaDB
+        run: php tests/test_hardware_inventory_page_smoke.php
 
 
   mysql57-compatibility:
@@ -191,6 +207,34 @@ jobs:
           extensions: pdo_mysql
       - name: Verify migrations and retention SQL on MySQL 5.7
         run: php tests/test_hardware_inventory_migrations.php
+
+  full-app-smoke:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      HWI_DB_HOST: 127.0.0.1
+      HWI_DB_PORT: 3306
+      HWI_DB_USER: root
+      HWI_DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli,pdo_mysql,mbstring,zip
+      - name: Exercise the real Ticket bootstrap and index.php Hardware Inventory route
+        run: php tests/test_hardware_inventory_full_app_smoke.php
 
   windows-agent:
     runs-on: windows-latest
