@@ -89,6 +89,8 @@ if (trim((string)file_get_contents(APP_ROOT.'/index.php'))==='base-index-sentine
 $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
 if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is_link($target)')) throw new RuntimeException('The package did not replace the legacy updater with the rollback-safe updater.');
 $applied=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.12'")->fetchColumn();
+$newPermissionMigration=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration='048-hardware-inventory-view-permission-dependency.sql'")->fetchColumn();
+if($newPermissionMigration!==1) throw new RuntimeException('The 1.63.13 permission dependency migration was not applied exactly once.');
 if ($applied!==5) throw new RuntimeException('Base updater did not record all five migrations.');
 $firstSnapshot = $GLOBALS['hwiBaseUpdaterBackupPaths'][0] . '/system-files-before-update.zip';
 if (!is_file($firstSnapshot)) throw new RuntimeException('Base updater did not create its pre-update file snapshot.');
