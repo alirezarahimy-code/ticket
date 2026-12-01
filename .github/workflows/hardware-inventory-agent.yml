@@ -378,6 +378,7 @@ jobs:
             "api/hardware-inventory.php"
             "modules/hardware-inventory/Page.php"
             "modules/hardware-inventory/DomainIntegration.php"
+            "modules/hardware-inventory/DeploymentQueue.php"
             "modules/hardware-inventory/Profile.php"
             "modules/hardware-inventory/README-FA.md"
             "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md"
@@ -385,6 +386,10 @@ jobs:
             "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md"
             "tools/hardware-inventory/Sign-Agent.ps1"
             "tools/hardware-inventory/Test-NetworkAcceptance.ps1"
+            "tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1"
+            "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1"
+            "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1"
+            "tools/hardware-inventory/Measure-AgentPerformance.ps1"
             "modules/hardware-inventory/THIRD-PARTY-NOTICES.md"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs"
@@ -404,6 +409,8 @@ jobs:
             "tools/create-hardware-inventory-agent.php"
             "tools/manage-hardware-inventory-agent.php"
             "tools/maintain-hardware-inventory.php"
+            "tools/run-hardware-inventory-deployment-worker.php"
+            "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
           )
           for file in "${files[@]}"; do
             mkdir -p "$stage/files/$(dirname "$file")"
