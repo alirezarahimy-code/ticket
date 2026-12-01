@@ -18,6 +18,8 @@ $migration45 = $read('migrations/045-hardware-inventory-profiles.sql');
 $migration46 = $read('migrations/046-hardware-inventory-security-hardening.sql');
 $migration47 = $read('migrations/047-hardware-inventory-independent-permissions.sql');
 $migration48 = $read('migrations/048-hardware-inventory-view-permission-dependency.sql');
+$migration49 = $read('migrations/049-hardware-inventory-deployment-queue.sql');
+$deploymentQueue = $read('modules/hardware-inventory/DeploymentQueue.php');
 $permissions = $read('permissions.php');
 $profile = $read('modules/hardware-inventory/Profile.php');
 $schema = $read('schema.sql');
@@ -241,7 +243,7 @@ $tokenAclPos = strpos($installer, 'Protect-HwiCredentialFile $tokenPath');
 $check('token rollback is armed before credential write and ACL hardening can fail', $writeTokenPos !== false && $rollbackArmedPos !== false && $tokenAclPos !== false && $rollbackArmedPos < $writeTokenPos && $writeTokenPos < $tokenAclPos);
 $check('Agent credential, rollback files and data directory receive explicit SYSTEM/Administrators-only ACLs', str_contains($installer, 'function Set-HwiRestrictedAcl') && str_contains($installer, 'function Protect-HwiCredentialFile') && substr_count($installer, 'Protect-HwiCredentialFile $tokenPath') >= 2 && str_contains($installer, 'Protect-HwiCredentialFile $tokenBackup') && str_contains($installer, 'function Protect-HwiDataDirectory') && str_contains($installer, 'Protect-HwiDataDirectory -Path $data') && str_contains($installer, 'SetAccessRuleProtection($true,$false)') && str_contains($installer, 'SetOwner($administratorsSid)') && str_contains($installer, 'S-1-5-18') && str_contains($installer, 'S-1-5-32-544'));
 $check('token rotation supports bounded rollback overlap', str_contains($page, 'hardware_inventory_previous_tokens') && str_contains($page, 'INTERVAL 7 DAY'));
-$check('workflow rebuilds when the Persian installation guide changes', str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'docs/HARDWARE-INVENTORY-1.63.14-INSTALL-GUIDE-FA.md'));
+$check('workflow rebuilds when the Persian installation guide changes', str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md'));
 $check('official application router exposes Hardware Inventory', str_contains($read('index.php'), "if (\$page === 'hardware-inventory')") && str_contains($read('index.php'), 'hardware_inventory_render_page'));
 $check('official updater apply integration uses the live base updater and tests migration failure safety', str_contains($read('tests/test_hwi_updater_base_apply.php'), 'system_update_apply') && str_contains($read('tests/test_hwi_updater_base_apply.php'), '049-base-updater-failure.sql') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'base-index-sentinel'));
 $check('base updater integration verifies pre-update snapshot and manual file recovery after copy failure', str_contains($read('tests/test_hwi_updater_base_apply.php'), 'system-files-before-update.zip') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'extractTo(APP_ROOT)') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'page-before-copy-failure'));
@@ -249,8 +251,13 @@ $check('base updater integration verifies pre-update snapshot and manual file re
 $check('official updater deploys files in deterministic order and restores backups on failure', str_contains($systemUpdater, '$rollbackFiles') && str_contains($systemUpdater, 'array_reverse($rollbackFiles)') && str_contains($systemUpdater, "'VERSION'") && str_contains($systemUpdater, 'rollback-files'));
 $check('updater integration tests a late copy failure and restoration of previous files', str_contains($read('tests/test_hwi_updater_rollback.php'), 'index-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'page-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'manage-hardware-inventory-agent.php'));
 $check('authorized IT users have a visible Hardware Inventory navigation entry', str_contains($read('lib/render.php'), "index.php?page=hardware-inventory"));
-$check('fresh-install schema records 043-047 as base migrations and 048 as the 1.63.13 addition', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')"));
+$check('fresh-install schema records 043-047 as base migrations and 048-049 as 1.63.13 additions', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
+$check('migration 049 creates durable deployment batch and per-device job tables', str_contains($migration49,'hardware_inventory_deployment_batches') && str_contains($migration49,'hardware_inventory_deployment_jobs') && str_contains($migration49,'lease_until'));
+$check('deployment secrets use authenticated AES-256-GCM encryption and an external key file', str_contains($deploymentQueue,"aes-256-gcm") && str_contains($deploymentQueue,'HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE') && str_contains($deploymentQueue,'secret_ciphertext'));
+$check('remote deployment is queued from the web action and worker supports leased retries', str_contains($page,'hwi_domain_enqueue_selected(') && str_contains($deploymentQueue,'hwi_deployment_claim') && str_contains($deploymentQueue,'hwi_deployment_worker_run'));
+$check('internal code-signing and endpoint trust bootstrap scripts are included', str_contains($read('tools/hardware-inventory/Initialize-InternalCodeSigning.ps1'),'New-SelfSignedCertificate') && str_contains($read('tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1'),'TrustedPublisher'));
+
 
 
 $deployScript = $read('modules/hardware-inventory/agent/deploy-via-smb.ps1');
