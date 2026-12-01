@@ -433,7 +433,7 @@ jobs:
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php"
             ],
-            "notes": "Install on a 1.63.13 system using the built-in update installer. The package skips already-applied migrations 043-047 from 1.63.13 and applies additive permission migration 048. The Windows x64 Agent is included in the companion complete delivery bundle."
+            "notes": "Install on a 1.63.13 system using the built-in update installer. The package preserves and verifies the existing migration baseline 043-048 and introduces no database migration. The Windows x64 Agent is included in the companion complete delivery bundle. Remote deployment requires an organization-signed Agent and HWI_AGENT_SIGNER_THUMBPRINT."
           }
           JSON
           mkdir -p artifacts
