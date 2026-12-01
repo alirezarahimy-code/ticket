@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$ComputerName,
     [Parameter(Mandatory=$true)][string]$AgentId,
-    [Parameter(Mandatory=$true)][string]$Endpoint
+    [Parameter(Mandatory=$true)][string]$Endpoint,
+    [Parameter(Mandatory=$true)][ValidatePattern("^[A-Fa-f0-9]{40}$")][string]$ExpectedSignerThumbprint
 )
 $ErrorActionPreference = "Stop"
 $utf8 = [Text.UTF8Encoding]::new($false)
@@ -88,7 +89,8 @@ try {
             [string]$AgentId,
             [string]$Endpoint,
             [string]$PublishPath,
-            [Security.SecureString]$TokenSecureString
+            [Security.SecureString]$TokenSecureString,
+            [string]$ExpectedSignerThumbprint
         )
         $ErrorActionPreference = 'Stop'
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -96,11 +98,11 @@ try {
         if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
             throw 'Remote PowerShell session is not elevated as a local Administrator.'
         }
-        $null = & $InstallerPath -AgentId $AgentId -Endpoint $Endpoint -PublishPath $PublishPath -TokenSecureString $TokenSecureString
+        $null = & $InstallerPath -AgentId $AgentId -Endpoint $Endpoint -PublishPath $PublishPath -TokenSecureString $TokenSecureString -RequireSignedAgent -ExpectedSignerThumbprint $ExpectedSignerThumbprint
         $service = Get-Service -Name 'TicketHardwareInventory' -ErrorAction Stop
         if ($service.Status -ne 'Running') { throw 'Agent service did not reach Running state.' }
         [pscustomobject]@{ HwiDeployOk=$true; ServiceStatus=$service.Status.ToString() }
-    } -ArgumentList @($remoteInstallerPath,$AgentId,$Endpoint,$remotePublishPath,$secureToken)
+    } -ArgumentList @($remoteInstallerPath,$AgentId,$Endpoint,$remotePublishPath,$secureToken,$ExpectedSignerThumbprint)
 
     $marker = @($remoteResult | Where-Object { $_.PSObject.Properties['HwiDeployOk'] -and $_.HwiDeployOk }) | Select-Object -Last 1
     if ($null -eq $marker) { Fail 'INSTALL_FAILED' 'Remote installer did not confirm that the Agent service is running.' }
