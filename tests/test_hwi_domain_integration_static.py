@@ -56,3 +56,11 @@ def test_selected_deployment_is_module_owned_and_uses_secure_powershell_remoting
     assert "schtasks.exe" not in deploy
 
     assert "enrollment.token" not in deploy
+
+def test_tcp_probe_batches_sockets_below_windows_select_limit():
+    source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
+    probe = source.split("function hwi_domain_tcp_probe", 1)[1].split("function hwi_domain_ping_hosts", 1)[0]
+    assert "array_chunk($targets, 12, true)" in probe
+    assert "20.0 / count($hostBatches)" in probe
+    assert "stream_select" in probe
+    assert "foreach ($pending as $row)" in probe

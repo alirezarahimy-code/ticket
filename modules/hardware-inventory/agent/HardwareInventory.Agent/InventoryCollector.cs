@@ -8,26 +8,45 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
  public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
   ct.ThrowIfCancellationRequested();
   var collectionStatus=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+  ct.ThrowIfCancellationRequested();
   var computer=First("SELECT Name,Domain,Manufacturer,Model,UserName,PartOfDomain,DNSHostName FROM Win32_ComputerSystem",collectionStatus,"root/cimv2|Win32_ComputerSystem");
+  ct.ThrowIfCancellationRequested();
   var enclosure=First("SELECT Manufacturer,Model,ChassisTypes FROM Win32_SystemEnclosure",collectionStatus,"root/cimv2|Win32_SystemEnclosure");
+  ct.ThrowIfCancellationRequested();
   var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS",collectionStatus,"root/cimv2|Win32_BIOS");
+  ct.ThrowIfCancellationRequested();
   var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime,WindowsDirectory FROM Win32_OperatingSystem",collectionStatus,"root/cimv2|Win32_OperatingSystem");
+  ct.ThrowIfCancellationRequested();
   var userProfiles=Query("SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile",collectionStatus,"root/cimv2|Win32_UserProfile");
   var userProfileCount=CountRealUserProfiles(userProfiles);
+  ct.ThrowIfCancellationRequested();
   var audio=Query("SELECT Name,Manufacturer,ProductName,Status FROM Win32_SoundDevice",collectionStatus,"root/cimv2|Win32_SoundDevice");
+  ct.ThrowIfCancellationRequested();
   var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct",collectionStatus,"root/SecurityCenter2|AntiVirusProduct");
+  ct.ThrowIfCancellationRequested();
   var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor",collectionStatus,"root/cimv2|Win32_Processor");
+  ct.ThrowIfCancellationRequested();
   var boards=Query("SELECT Manufacturer,Product,SerialNumber,Version FROM Win32_BaseBoard",collectionStatus,"root/cimv2|Win32_BaseBoard");
+  ct.ThrowIfCancellationRequested();
   var memory=Query("SELECT Capacity,Manufacturer,PartNumber,SerialNumber,Speed,SMBIOSMemoryType,DeviceLocator,BankLabel FROM Win32_PhysicalMemory",collectionStatus,"root/cimv2|Win32_PhysicalMemory");
+  ct.ThrowIfCancellationRequested();
   var disks=Query("SELECT Index,Model,SerialNumber,InterfaceType,MediaType,Size,FirmwareRevision FROM Win32_DiskDrive",collectionStatus,"root/cimv2|Win32_DiskDrive");
+  ct.ThrowIfCancellationRequested();
   var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",collectionStatus,"root/cimv2|Win32_NetworkAdapterConfiguration");
+  ct.ThrowIfCancellationRequested();
   var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController",collectionStatus,"root/cimv2|Win32_VideoController");
+  ct.ThrowIfCancellationRequested();
   var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID",collectionStatus,"root/wmi|WmiMonitorID");
+  ct.ThrowIfCancellationRequested();
   var displayMonitors=Query("SELECT Name,MonitorManufacturer,MonitorType,PNPDeviceID FROM Win32_DesktopMonitor",collectionStatus,"root/cimv2|Win32_DesktopMonitor");
+  ct.ThrowIfCancellationRequested();
   var logicalDisks=Query("SELECT DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType FROM Win32_LogicalDisk WHERE DriveType=3",collectionStatus,"root/cimv2|Win32_LogicalDisk");
+  ct.ThrowIfCancellationRequested();
   var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer",collectionStatus,"root/cimv2|Win32_Printer");
+  ct.ThrowIfCancellationRequested();
   var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0",collectionStatus,"root/cimv2|Win32_PnPEntity");
   var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
+  ct.ThrowIfCancellationRequested();
   var directoryInfo=directory.Collect(computer);
   var host=(Get(computer,"DNSHostName")??Get(computer,"Name"))?.ToString()?.Trim().TrimEnd('.')??"";
   var domainName=Get(computer,"Domain")?.ToString()?.Trim().Trim('.')??"";
@@ -41,6 +60,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),case_manufacturer=Get(enclosure,"Manufacturer"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
    operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,display_monitors=displayMonitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfileCount,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
+  ct.ThrowIfCancellationRequested();
    installed_software=ReadInstalledSoftware(),collection_status=collectionStatus
   };
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));

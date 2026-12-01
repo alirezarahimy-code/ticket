@@ -118,68 +118,82 @@ function hwi_domain_icmp_round(array $targets, int $timeoutMs): array
 function hwi_domain_tcp_probe(array $targets, array $ports, int $timeoutMs): array
 {
     $up = [];
-    $pending = [];
-    $seq = 0;
-    try {
-        foreach ($targets as $key => $ip) {
-            foreach ($ports as $port) {
-                $errno = 0;
-                $error = '';
-                $socket = @stream_socket_client('tcp://' . $ip . ':' . $port, $errno, $error, 0, STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT);
-                if ($socket) {
-                    stream_set_blocking($socket, false);
-                    $pending[$seq++] = ['key' => $key, 'socket' => $socket];
+    // Windows select() commonly has a 64-socket FD_SET limit. Four ports per
+    // host therefore means at most 12 hosts (48 sockets) per select batch.
+    // The old implementation opened every socket for every selected computer
+    // at once, which could make stream_select fail and mark healthy hosts offline.
+    $hostBatches = array_chunk($targets, 12, true);
+    if ($hostBatches === []) return $up;
+    $perBatchSeconds = max(0.10, min($timeoutMs / 1000, 20.0 / count($hostBatches)));
+
+    foreach ($hostBatches as $batch) {
+        $pending = [];
+        $seq = 0;
+        try {
+            foreach ($batch as $key => $ip) {
+                foreach ($ports as $port) {
+                    $errno = 0;
+                    $error = '';
+                    $socket = @stream_socket_client(
+                        'tcp://' . $ip . ':' . (int) $port,
+                        $errno,
+                        $error,
+                        0,
+                        STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT
+                    );
+                    if ($socket) {
+                        stream_set_blocking($socket, false);
+                        $pending[$seq++] = ['key' => $key, 'socket' => $socket];
+                    }
                 }
             }
-        }
-        $deadline = microtime(true) + max(0.3, $timeoutMs / 1000);
-        while ($pending !== [] && microtime(true) < $deadline) {
-            $read = null;
-            $write = [];
-            $except = [];
-            foreach ($pending as $id => $row) {
-                if (isset($up[$row['key']])) {
-                    fclose($row['socket']);
+
+            $deadline = microtime(true) + $perBatchSeconds;
+            while ($pending !== [] && microtime(true) < $deadline) {
+                $read = null;
+                $write = [];
+                $except = [];
+                foreach ($pending as $id => $row) {
+                    if (isset($up[$row['key']])) {
+                        fclose($row['socket']);
+                        unset($pending[$id]);
+                        continue;
+                    }
+                    $write[$id] = $row['socket'];
+                    $except[$id] = $row['socket'];
+                }
+                if ($write === []) break;
+
+                $left = max(0.0, $deadline - microtime(true));
+                $ready = @stream_select($read, $write, $except, 0, (int) min(100000, $left * 1000000));
+                if ($ready === false) {
+                    // A failed select must not poison the whole device batch.
+                    // Close this small batch and let ICMP/other ports decide.
+                    break;
+                }
+                foreach ($except as $id => $_socket) {
+                    if (isset($pending[$id])) {
+                        fclose($pending[$id]['socket']);
+                        unset($pending[$id]);
+                    }
+                }
+                foreach ($write as $id => $socket) {
+                    if (!isset($pending[$id])) continue;
+                    $peer = @stream_socket_get_name($socket, true);
+                    if ($peer !== false && $peer !== '') $up[$pending[$id]['key']] = true;
+                    fclose($socket);
                     unset($pending[$id]);
-                    continue;
-                }
-                $write[$id] = $row['socket'];
-                $except[$id] = $row['socket'];
-            }
-            if ($write === []) {
-                break;
-            }
-            $left = max(0.0, $deadline - microtime(true));
-            $ready = @stream_select($read, $write, $except, 0, (int) min(200000, $left * 1000000));
-            if ($ready === false) {
-                break;
-            }
-            foreach ($except as $id => $_socket) {
-                if (isset($pending[$id])) {
-                    fclose($pending[$id]['socket']);
-                    unset($pending[$id]);
                 }
             }
-            foreach ($write as $id => $socket) {
-                if (!isset($pending[$id])) {
-                    continue;
-                }
-                $name = @stream_socket_get_name($socket, true);
-                if ($name !== false && $name !== '') {
-                    $up[$pending[$id]['key']] = true;
-                }
-                fclose($socket);
-                unset($pending[$id]);
-            }
+        } catch (Throwable $exception) {
+            app_error_log('[domain-scan] tcp probe batch: ' . $exception->getMessage());
         }
-    } catch (Throwable $exception) {
-        app_error_log('[domain-scan] tcp probe: ' . $exception->getMessage());
-    }
-    foreach ($pending as $row) {
-        if (is_resource($row['socket'])) {
-            @fclose($row['socket']);
+
+        foreach ($pending as $row) {
+            if (is_resource($row['socket'])) @fclose($row['socket']);
         }
     }
+
     return $up;
 }
 

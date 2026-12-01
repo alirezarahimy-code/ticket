@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory=$true)][string]$Endpoint,
     [string]$ServiceName="TicketHardwareInventory",
     [string]$InstallPath="$env:ProgramFiles\TicketHardwareInventory",
-    [Security.SecureString]$TokenSecureString=$null
+    [Security.SecureString]$TokenSecureString=$null,
+    [string]$ExpectedSignerThumbprint,
+    [switch]$RequireSignedAgent
 )
 $ErrorActionPreference = "Stop"
 
@@ -65,6 +67,20 @@ if (-not (Test-Path (Join-Path $PublishPath $exeName)) -and (Test-Path (Join-Pat
 }
 $sourceExe = Join-Path $PublishPath $exeName
 if (-not (Test-Path $sourceExe)) { throw "Publish output not found at $PublishPath" }
+# Verify Authenticode before touching an existing service, token or installation.
+$signature = Get-AuthenticodeSignature -FilePath $sourceExe
+if ($signature.Status -notin @("Valid", "NotSigned")) {
+    throw "Agent executable has an invalid or untrusted Authenticode signature: $($signature.Status)."
+}
+if ($RequireSignedAgent -and $signature.Status -ne "Valid") {
+    throw "A valid Authenticode signature is required by installation policy."
+}
+if (-not [string]::IsNullOrWhiteSpace($ExpectedSignerThumbprint)) {
+    $expected = ($ExpectedSignerThumbprint -replace '\s','').ToUpperInvariant()
+    if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expected) {
+        throw "Agent signer thumbprint does not match the configured trusted publisher."
+    }
+}
 
 $installParent = Split-Path -Parent $InstallPath
 New-Item -ItemType Directory -Force -Path $installParent | Out-Null

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'arena/hardware-inventory-1.63.13'
+      - 'arena/hardware-inventory-1.63.14-hardening'
     tags:
       - 'hardware-inventory-1.63.13'
     paths:
@@ -263,7 +264,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
+          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
@@ -272,6 +273,9 @@ jobs:
       - name: Exercise Agent installer fail-closed guards
         shell: pwsh
         run: ./tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1
+      - name: Verify uninstall preserves and purges the configured custom data directory correctly
+        shell: pwsh
+        run: ./tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1
       - name: Exercise Windows service install and rollback with startup diagnostics
         shell: pwsh
         run: ./tests/hardware-inventory-agent-smoke/installer-rollback.ps1
