@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-require dirname(__DIR__, 2) . '/bootstrap.php';
+require dirname(__DIR__) . '/bootstrap.php';
 require_once dirname(__DIR__, 2) . '/modules/hardware-inventory/DeploymentQueue.php';
 
 $maxJobs = 10;
