@@ -5,12 +5,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $fullPath = [IO.Path]::GetFullPath($KeyPath)
-$programData = [IO.Path]::GetFullPath($env:ProgramData)
+$programData = [IO.Path]::GetFullPath($env:ProgramData).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
 if (-not $fullPath.StartsWith($programData,[StringComparison]::OrdinalIgnoreCase)) {
     throw 'The deployment key must be stored below ProgramData and outside the Ticket web root.'
 }
 $directory = Split-Path -Parent $fullPath
 New-Item -ItemType Directory -Path $directory -Force | Out-Null
+$webDirectoryGrant = "$($WebServiceIdentity):(OI)(CI)(RX)"
+& icacls.exe $directory /inheritance:r /grant:r 'NT AUTHORITY\SYSTEM:(OI)(CI)(F)' 'BUILTIN\Administrators:(OI)(CI)(F)' $webDirectoryGrant | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not apply the restricted secrets-directory ACL.' }
 if (Test-Path -LiteralPath $fullPath) {
     throw "Key file already exists; refusing to replace it: $fullPath"
 }
