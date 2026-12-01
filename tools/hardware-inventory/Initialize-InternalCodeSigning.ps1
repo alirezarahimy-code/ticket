@@ -19,6 +19,11 @@ if (-not [string]::IsNullOrWhiteSpace($Thumbprint)) {
 if (-not $cert.HasPrivateKey) { throw 'The LocalMachine certificate has no private key.' }
 if ($cert.NotAfter -le (Get-Date).AddDays(30)) { throw 'The code-signing certificate expires in less than 30 days.' }
 if (@($cert.EnhancedKeyUsageList | Where-Object { $_.ObjectId.Value -eq '1.3.6.1.5.5.7.3.3' }).Count -eq 0) { throw 'Certificate does not contain the Code Signing EKU.' }
+$parent = Split-Path -Parent $PublicCertificatePath
+if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+Export-Certificate -Cert $cert -FilePath $PublicCertificatePath -Force | Out-Null
+Import-Certificate -FilePath $PublicCertificatePath -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
+Import-Certificate -FilePath $PublicCertificatePath -CertStoreLocation 'Cert:\LocalMachine\TrustedPublisher' | Out-Null
 if (-not $NoTimestamp) {
     $uri = $null
     if (-not [Uri]::TryCreate($TimestampServer,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -ne 'https') { throw 'TimestampServer must be an HTTPS RFC3161 endpoint.' }
@@ -28,9 +33,6 @@ if (-not $NoTimestamp) {
     $signature = Set-AuthenticodeSignature -FilePath $AgentExe -Certificate $cert -HashAlgorithm SHA256
 }
 if ($signature.Status -ne 'Valid') { throw "Agent signature validation failed: $($signature.Status) $($signature.StatusMessage)" }
-$parent = Split-Path -Parent $PublicCertificatePath
-if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-Export-Certificate -Cert $cert -FilePath $PublicCertificatePath -Force | Out-Null
 [Environment]::SetEnvironmentVariable('HWI_AGENT_SIGNER_THUMBPRINT',$cert.Thumbprint,'Machine')
 Write-Host "Agent signed and verified."
 Write-Host "Thumbprint: $($cert.Thumbprint)"
