@@ -291,11 +291,16 @@ function hwi_ldap_domain_computers(int $limit = 0): array
     }
     $filter = '(&(objectCategory=computer)(objectClass=computer))';
     $attributes = ['dNSHostName', 'name', 'operatingSystem', 'operatingSystemVersion', 'distinguishedName', 'description', 'lastLogonTimestamp', 'userAccountControl'];
+    if (!function_exists('ldap_control_paged_result') || !function_exists('ldap_control_paged_result_response')) {
+        ldap_unbind($connection);
+        throw new RuntimeException('نسخهٔ PHP/LDAP از صفحه‌بندی استاندارد Active Directory پشتیبانی نمی‌کند؛ برای جلوگیری از نمایش فهرست ناقص، دریافت متوقف شد.');
+    }
     $computers = [];
     $cookie = '';
     do {
-        if (function_exists('ldap_control_paged_result')) {
-            @ldap_control_paged_result($connection, 500, false, $cookie);
+        if (!@ldap_control_paged_result($connection, 500, false, $cookie)) {
+            ldap_unbind($connection);
+            throw new RuntimeException('درخواست صفحه‌بندی Active Directory ناموفق بود؛ فهرست ناقص نمایش داده نمی‌شود.');
         }
         $search = @ldap_search($connection, $baseDn, $filter, $attributes);
         if (!$search) {
@@ -325,11 +330,10 @@ function hwi_ldap_domain_computers(int $limit = 0): array
                 break 2;
             }
         }
-        if (function_exists('ldap_control_paged_result_response')) {
-            $estimated = 0;
-            @ldap_control_paged_result_response($connection, $search, $cookie, $estimated);
-        } else {
-            $cookie = '';
+        $estimated = 0;
+        if (!@ldap_control_paged_result_response($connection, $search, $cookie, $estimated)) {
+            ldap_unbind($connection);
+            throw new RuntimeException('دریافت صفحهٔ بعدی Active Directory ناموفق بود؛ فهرست ناقص نمایش داده نمی‌شود.');
         }
     } while ($cookie !== '');
     usort($computers, static fn (array $a, array $b): int => strcasecmp($a['hostname'], $b['hostname']));
@@ -360,9 +364,9 @@ function hwi_domain_selected_from_discovery(array $postedHosts, array $discovere
     return array_values($selected);
 }
 
-function hwi_domain_discover(int $limit = 1000): array
+function hwi_domain_discover(int $limit = 10000): array
 {
-    $limit = max(1, min(2000, $limit));
+    $limit = max(1, min(10000, $limit));
     $computers = hwi_ldap_domain_computers($limit);
     // Discovery is LDAP-only. Network probes must never run for every AD computer;
     // they are dispatched explicitly for the user's checked selection.
