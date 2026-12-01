@@ -235,6 +235,14 @@ try {
     $departmentInsert = $pdo->prepare("INSERT INTO departments (name, code, is_active) VALUES ('Smoke Support Department', 'smoke-sup', 1)");
     $departmentInsert->execute();
     $smokeDepartmentId = (int) $pdo->lastInsertId();
+    $orgRootInsert = $pdo->prepare(
+        "INSERT INTO org_units (company_id, name, code, parent_id, unit_type, is_active)
+         VALUES (1, 'Smoke Support Org Unit', CONCAT('smoke-org-', REPLACE(UUID(), '-', '')), NULL, 'deputy', 1)"
+    );
+    $orgRootInsert->execute();
+    $smokeOrgRootId = (int) $pdo->lastInsertId();
+    $mapRoot = $pdo->prepare('UPDATE departments SET org_root_unit_id = ? WHERE id = ?');
+    $mapRoot->execute([$smokeOrgRootId, $smokeDepartmentId]);
     $categoryInsert = $pdo->prepare("INSERT INTO categories (name, code, service_group, is_active) VALUES ('Smoke Support Category', CONCAT('smoke-cat-', REPLACE(UUID(), '-', '')), 'support', 1)");
     $categoryInsert->execute();
     $smokeCategoryId = (int) $pdo->lastInsertId();
@@ -244,7 +252,7 @@ try {
     );
     $serviceInsert->execute([$smokeDepartmentId, $smokeCategoryId, $supportHandlingUnitId]);
     $supportServiceId = (int) $pdo->lastInsertId();
-    echo 'smoke fixtures: handling_unit=' . $supportHandlingUnitId . ' department=' . $smokeDepartmentId . ' category=' . $smokeCategoryId . ' service=' . $supportServiceId . PHP_EOL;
+    echo 'smoke fixtures: handling_unit=' . $supportHandlingUnitId . ' department=' . $smokeDepartmentId . ' org_root=' . $smokeOrgRootId . ' category=' . $smokeCategoryId . ' service=' . $supportServiceId . PHP_EOL;
 
     $seedUser = $pdo->prepare(
         "INSERT INTO users (username, password_hash, full_name, is_primary_admin, role, is_active)
@@ -351,6 +359,7 @@ try {
         'priority' => 'normal',
         'support_location' => 'smoke-lab',
         'department_id' => $smokeDepartmentId,
+        'requesting_unit_id' => $smokeOrgRootId,
         'csrf' => $csrf,
         'request_token' => $requestToken,
     ], 'attachment', $uploadPath, 'rc-phase3-attachment.png', 'image/png', ['Cookie: ' . $cookie]);
