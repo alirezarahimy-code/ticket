@@ -17,6 +17,46 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 if (-not $Endpoint.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase)) {
     throw "HTTPS endpoint is required."
 }
+
+function Set-HwiRestrictedAcl([string]$Path,[bool]$Directory) {
+    $acl = Get-Acl -LiteralPath $Path
+    $acl.SetAccessRuleProtection($true,$false)
+    foreach ($existingRule in @($acl.Access)) { $acl.RemoveAccessRuleAll($existingRule) }
+
+    $systemSid = [Security.Principal.SecurityIdentifier]::new("S-1-5-18")
+    $administratorsSid = [Security.Principal.SecurityIdentifier]::new("S-1-5-32-544")
+    $acl.SetOwner($administratorsSid)
+    $inheritance = [Security.AccessControl.InheritanceFlags]::None
+    if ($Directory) {
+        $inheritance = [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
+    }
+    $fullControl = [Security.AccessControl.FileSystemRights]::FullControl
+    $allow = [Security.AccessControl.AccessControlType]::Allow
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,$fullControl,$inheritance,[Security.AccessControl.PropagationFlags]::None,$allow))
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($administratorsSid,$fullControl,$inheritance,[Security.AccessControl.PropagationFlags]::None,$allow))
+    Set-Acl -LiteralPath $Path -AclObject $acl
+
+    $verified = Get-Acl -LiteralPath $Path
+    if (-not $verified.AreAccessRulesProtected) { throw "ACL inheritance remains enabled for $Path." }
+    foreach ($rule in @($verified.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))) {
+        if ($rule.IdentityReference.Value -notin @("S-1-5-18","S-1-5-32-544") -or $rule.AccessControlType -ne $allow) {
+            throw "Unexpected ACL principal or deny rule remains on $Path."
+        }
+    }
+}
+function Protect-HwiCredentialFile([string]$Path) {
+    Set-HwiRestrictedAcl -Path $Path -Directory $false
+}
+function Protect-HwiDataDirectory([string]$Path) {
+    Set-HwiRestrictedAcl -Path $Path -Directory $true
+    $children = @(Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop | Sort-Object { $_.FullName.Length })
+    foreach ($item in $children) {
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Reparse points are not allowed inside the Agent data directory ($($item.FullName))."
+        }
+        Set-HwiRestrictedAcl -Path $item.FullName -Directory ([bool]$item.PSIsContainer)
+    }
+}
 try { [void][Guid]::Parse($AgentId) } catch { throw "AgentId must be a valid UUID." }
 
 $exeName = "HardwareInventory.Agent.exe"
@@ -37,7 +77,7 @@ $previousInstallExists = Test-Path $InstallPath
 if ($previousInstallExists) {
     $oldConfigPath = Join-Path $InstallPath "appsettings.json"
     if (-not (Test-Path -LiteralPath $oldConfigPath -PathType Leaf)) {
-        throw "An existing Agent installation has no appsettings.json. Refusing upgrade because the offline queue identity cannot be verified. Restore the original appsettings.json and protected token from the same Agent installation; do not delete or reuse the existing ProgramData queue under a new AgentId."
+        throw "An existing Agent installation has no appsettings.json. Refusing upgrade because the offline queue identity cannot be verified. Restore the original config or perform an explicitly documented clean reinstall after exporting the queue."
     }
     try {
         $oldConfig = Get-Content -LiteralPath $oldConfigPath -Raw | ConvertFrom-Json
@@ -82,7 +122,7 @@ finally {
 }
 if ([string]::IsNullOrWhiteSpace($Token)) { throw "Agent token cannot be empty." }
 
-$tokenBackup = Join-Path $env:TEMP "TicketHardwareInventory-token-$nonce.bak"
+$tokenBackup = Join-Path $data ".agent-token-$nonce.bak" # Keep rollback credentials inside the ACL-protected ProgramData directory.
 $previousService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 $previousServiceExists = $null -ne $previousService
 $previousServiceStopped = $false
@@ -101,9 +141,11 @@ try {
     if (-not (Test-Path (Join-Path $stagePath $exeName))) { throw "Staged Agent executable is missing." }
 
     New-Item -ItemType Directory -Force -Path $data | Out-Null
-    & icacls $data /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not secure the Agent data directory (icacls exit $LASTEXITCODE)." }
-    if ($previousTokenExists) { Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force }
+    Protect-HwiDataDirectory -Path $data
+    if ($previousTokenExists) {
+        Copy-Item -LiteralPath $tokenPath -Destination $tokenBackup -Force
+        Protect-HwiCredentialFile $tokenBackup
+    }
 
     $entropy = [Text.Encoding]::UTF8.GetBytes("Ticket-Hardware-Inventory:" + $AgentId)
     $clear = [Text.Encoding]::UTF8.GetBytes($Token)
@@ -146,9 +188,10 @@ try {
     }
     Move-Item -LiteralPath $stagePath -Destination $InstallPath
     $newInstallPlaced = $true
-    # Mark before writing: a partial WriteAllBytes failure must also restore the old DPAPI file.
+    # Arm rollback before writing: even a partial write or subsequent ACL failure must restore the prior credential.
     $tokenReplaced = $true
     [IO.File]::WriteAllBytes($tokenPath, $protected)
+    Protect-HwiCredentialFile $tokenPath
 
     $exe = Join-Path $InstallPath $exeName
     & sc.exe create $ServiceName binPath= "`"$exe`"" start= auto DisplayName= "Ticket Hardware Inventory Agent" | Out-Null
@@ -176,7 +219,10 @@ catch {
         if ($newInstallPlaced -and (Test-Path $InstallPath)) { Remove-Item -LiteralPath $InstallPath -Recurse -Force }
         if ($previousInstallMoved -and (Test-Path $backupPath)) { Move-Item -LiteralPath $backupPath -Destination $InstallPath }
         if ($tokenReplaced) {
-            if ($previousTokenExists -and (Test-Path $tokenBackup)) { Copy-Item -LiteralPath $tokenBackup -Destination $tokenPath -Force }
+            if ($previousTokenExists -and (Test-Path $tokenBackup)) {
+                Copy-Item -LiteralPath $tokenBackup -Destination $tokenPath -Force
+                Protect-HwiCredentialFile $tokenPath
+            }
             elseif (-not $previousTokenExists -and (Test-Path $tokenPath)) { Remove-Item -LiteralPath $tokenPath -Force }
         }
         if ($previousServiceExists) {
