@@ -33,7 +33,7 @@ function hardware_inventory_render_page(array $user): never
         $hwiAction = (string) ($_POST['hwi_action'] ?? '');
         if ($hwiAction === 'discover_domain') {
             require_permission('hardware_inventory.manage');
-            $found = hwi_domain_discover(1000);
+            $found = hwi_domain_discover(10000);
             $_SESSION['hwi_domain_computers'] = $found;
             $_SESSION['hwi_domain_selected'] = [];
             flash('success', count($found) . ' رایانه از Active Directory دریافت شد. هنوز هیچ بررسی شبکه‌ای اجرا نشده است.');
