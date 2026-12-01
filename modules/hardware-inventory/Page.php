@@ -13,6 +13,7 @@ function hwi_record_event(PDO $pdo, int $agentId, string $eventType, array $deta
 }
 
 require_once __DIR__ . '/DomainIntegration.php';
+require_once __DIR__ . '/DeploymentQueue.php';
 
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
 function hardware_inventory_render_page(array $user): never
@@ -62,17 +63,24 @@ function hardware_inventory_render_page(array $user): never
         }
         if ($hwiAction === 'deploy_domain_selected') {
             require_permission('hardware_inventory.manage');
-            $deployment = hwi_domain_deploy_selected(
+            $deployment = hwi_domain_enqueue_selected(
                 hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])),
                 ['username'=>(string)($_POST['domain_username'] ?? ''),'password'=>(string)($_POST['domain_password'] ?? '')],
                 $viewer
             );
-            $_SESSION['hwi_domain_selected'] = array_values(array_map(static fn(array $r): string => (string)$r['hostname'], array_filter($deployment['results'], static fn(array $r): bool => in_array($r['status'], ['deployed','failed','offline'], true))));
-            $_SESSION['hwi_deploy_results_once'] = $deployment['results'];
-            $_SESSION['hwi_agent_tokens_once'] = $deployment['tokens'];
-            $deployedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'deployed'));
-            $failedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'failed'));
-            flash($failedCount > 0 ? 'warning' : 'success', $deployedCount . ' Agent نصب و سرویس آن راه‌اندازی شد؛ دریافت اولین شناسنامه در انتظار است. ' . $failedCount . ' مورد ناموفق و ' . $deployment['offline'] . ' مورد آفلاین بود.');
+            $_SESSION['hwi_domain_registration_errors_once'] = $deployment['errors'] ?? [];
+            if ((int)($deployment['queued'] ?? 0) > 0) {
+                flash('success', (int)$deployment['queued'] . ' رایانه در صف پایدار نصب Agent ثبت شد. می‌توانید صفحه را ببندید؛ Worker نصب را در پس‌زمینه ادامه می‌دهد. شناسه عملیات: ' . (string)$deployment['batch_uuid']);
+            } else {
+                flash('warning', 'هیچ رایانه‌ای وارد صف نصب نشد؛ موارد ردشده را بررسی کنید.');
+            }
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'cancel_deployment_batch') {
+            require_permission('hardware_inventory.manage');
+            hwi_deployment_cancel_batch(max(0,(int)($_POST['batch_id'] ?? 0)), (int)($viewer['id'] ?? 0));
+            flash('warning', 'درخواست لغو ثبت شد؛ کارهای در صف متوقف می‌شوند و نصب‌هایی که همین حالا در حال اجرا هستند اجازه دارند ایمن تمام شوند.');
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
@@ -325,8 +333,6 @@ function hardware_inventory_render_page(array $user): never
     render_header('Inventory مستقل', $viewer);
     $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
     unset($_SESSION['hwi_agent_tokens_once']);
-    $deploymentResults = $_SESSION['hwi_deploy_results_once'] ?? [];
-    unset($_SESSION['hwi_deploy_results_once']);
     $registrationErrorsOnce = $_SESSION['hwi_domain_registration_errors_once'] ?? [];
     unset($_SESSION['hwi_domain_registration_errors_once']);
     if (is_array($registrationErrorsOnce) && $registrationErrorsOnce !== []) {
@@ -337,15 +343,34 @@ function hardware_inventory_render_page(array $user): never
         }
         echo '</ul></section>';
     }
-    if (is_array($deploymentResults) && $deploymentResults !== []) {
-        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>نتیجه نصب Agent و شروع استخراج</h2><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>وضعیت</th><th>جزئیات</th></tr></thead><tbody>';
-        foreach ($deploymentResults as $resultRow) {
-            if (!is_array($resultRow)) continue;
-            $status = (string)($resultRow['status'] ?? '');
-            $label = $status === 'deployed' ? 'Agent نصب شد؛ ارسال شناسنامه در حال آغاز است' : ($status === 'offline' ? 'آفلاین؛ رد شد' : 'ناموفق');
-            echo '<tr><td>' . e((string)($resultRow['hostname'] ?? '')) . '</td><td>' . e($label) . '</td><td>' . e((string)($resultRow['message'] ?? '')) . '</td></tr>';
+    if ($canManage && $schemaReady) {
+        try {
+            $batches = db()->query("SELECT id,batch_uuid,status,total_jobs,succeeded_jobs,failed_jobs,offline_jobs,cancelled_jobs,created_at FROM hardware_inventory_deployment_batches ORDER BY id DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+            $jobs = db()->query("SELECT j.hostname,j.status,j.attempt_count,j.last_error,j.updated_at,b.batch_uuid FROM hardware_inventory_deployment_jobs j INNER JOIN hardware_inventory_deployment_batches b ON b.id=j.batch_id ORDER BY j.id DESC LIMIT 40")->fetchAll(PDO::FETCH_ASSOC);
+            if ($batches !== []) {
+                echo '<section class="card" style="padding:18px;margin:14px 0"><h2>صف پایدار نصب Agent</h2><p>نصب‌ها مستقل از درخواست مرورگر اجرا می‌شوند. هر رایانه وضعیت، شمار تلاش و نتیجه مستقل دارد؛ پس از قطع Worker، کارهای منقضی‌شده دوباره قابل دریافت‌اند.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>شناسه عملیات</th><th>وضعیت</th><th>کل</th><th>موفق</th><th>ناموفق</th><th>آفلاین</th><th>لغوشده</th><th>ایجاد</th><th>عملیات</th></tr></thead><tbody>';
+                foreach ($batches as $batch) {
+                    $statusLabels = ['queued'=>'در صف','running'=>'در حال اجرا','cancelling'=>'در حال لغو','completed'=>'تکمیل‌شده','completed_with_errors'=>'تکمیل با خطا','failed'=>'ناموفق','cancelled'=>'لغوشده'];
+                    echo '<tr><td><code>' . e((string)$batch['batch_uuid']) . '</code></td><td>' . e($statusLabels[(string)$batch['status']] ?? (string)$batch['status']) . '</td><td>' . (int)$batch['total_jobs'] . '</td><td>' . (int)$batch['succeeded_jobs'] . '</td><td>' . (int)$batch['failed_jobs'] . '</td><td>' . (int)$batch['offline_jobs'] . '</td><td>' . (int)$batch['cancelled_jobs'] . '</td><td>' . e((string)$batch['created_at']) . '</td><td>';
+                    if (in_array((string)$batch['status'], ['queued','running','cancelling'], true)) {
+                        echo '<form method="post" action="index.php?page=hardware-inventory" onsubmit="return confirm(\'کارهای در صف این عملیات لغو شوند؟\')">' . csrf_field() . '<input type="hidden" name="hwi_action" value="cancel_deployment_batch"><input type="hidden" name="batch_id" value="' . (int)$batch['id'] . '"><button class="btn btn-secondary" type="submit">لغو کارهای در صف</button></form>';
+                    } else { echo '—'; }
+                    echo '</td></tr>';
+                }
+                echo '</tbody></table></div>';
+                if ($jobs !== []) {
+                    echo '<h3 style="margin-top:18px">آخرین وضعیت رایانه‌ها</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>شناسه عملیات</th><th>وضعیت</th><th>تلاش</th><th>جزئیات آخرین خطا</th><th>آخرین تغییر</th></tr></thead><tbody>';
+                    $jobLabels = ['queued'=>'در صف','running'=>'در حال نصب','succeeded'=>'موفق','failed'=>'ناموفق','offline'=>'آفلاین','cancelled'=>'لغوشده'];
+                    foreach ($jobs as $job) {
+                        echo '<tr><td>' . e((string)$job['hostname']) . '</td><td><code>' . e((string)$job['batch_uuid']) . '</code></td><td>' . e($jobLabels[(string)$job['status']] ?? (string)$job['status']) . '</td><td>' . (int)$job['attempt_count'] . '</td><td>' . e((string)($job['last_error'] ?? '')) . '</td><td>' . e((string)$job['updated_at']) . '</td></tr>';
+                    }
+                    echo '</tbody></table></div>';
+                }
+                echo '</section>';
+            }
+        } catch (Throwable $queueError) {
+            echo '<section class="card" style="padding:14px;margin:14px 0"><p>صف نصب هنوز آماده نیست؛ migration 049 و تنظیم کلید رمزنگاری سرور را بررسی کنید.</p></section>';
         }
-        echo '</tbody></table></div></section>';
     }
     if (is_array($domainTokens) && $domainTokens !== []) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
@@ -362,7 +387,7 @@ function hardware_inventory_render_page(array $user): never
                 || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
             echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field();
             if ($hwiSecurePage) {
-                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent <input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label><label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>';
+                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent <input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label><label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="به‌صورت رمز‌شده تا پایان صف نگهداری می‌شود"></label></div>';
             } else {
                 echo '<p class="muted">برای جلوگیری از ارسال رمز به‌صورت ناامن، فیلدهای نصب Agent فقط در اتصال HTTPS نمایش داده می‌شوند.</p>';
             }
@@ -383,7 +408,7 @@ function hardware_inventory_render_page(array $user): never
             } else {
                 echo '<button class="btn btn-primary" type="button" disabled>نصب خودکار فقط در HTTPS فعال است</button>';
             }
-            echo '<button class="btn btn-secondary" type="submit" name="hwi_action" value="register_domain_selected">فقط ثبت هویت Agent</button></div><p class="muted">نصب خودکار از طریق SMB و PowerShell Remoting با اعتبارنامه مدیر محلی انجام می‌شود؛ سرویس Agent پس از نصب با هویت SYSTEM اجرا خواهد شد. فقط میزبان‌های تیک‌خورده و آنلاین پردازش می‌شوند؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p></form>';
+            echo '<button class="btn btn-secondary" type="submit" name="hwi_action" value="register_domain_selected">فقط ثبت هویت Agent</button></div><p class="muted">نصب خودکار از طریق SMB و PowerShell Remoting با اعتبارنامه مدیر محلی انجام می‌شود؛ سرویس Agent پس از نصب با هویت SYSTEM اجرا خواهد شد. فقط میزبان‌های تیک‌خورده و آنلاین پردازش می‌شوند؛ رمز و توکن فقط به‌صورت رمز‌شده در صف پایدار نگهداری می‌شوند و در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p></form>';
         } else {
             echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
         }
