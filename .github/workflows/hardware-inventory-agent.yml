@@ -339,7 +339,7 @@ jobs:
             "version": "1.63.13",
             "date": "2026-12-01",
             "title": "تکمیل داشبورد، پایداری Agent و نگهداری اطلاعات",
-            "requires_version": "1.63.13",
+            "requires_version": "1.63.12",
             "migrations": [
               "043-hardware-inventory-core.sql",
               "044-hardware-inventory-notes-and-tags.sql",
@@ -378,7 +378,7 @@ jobs:
         run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
       - name: Exercise rollback of the newly installed official updater after late file-copy failure
         run: php tests/test_hwi_updater_rollback.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
-      - name: Test the actual 1.63.13 base updater on a clean clone database
+      - name: Test the actual 1.63.12 base updater on a clean clone database
         shell: bash
         run: |
           set -euo pipefail
@@ -389,7 +389,7 @@ jobs:
           git show FETCH_HEAD:schema.sql > "$RUNNER_TEMP/schema-1.63.12.sql"
           export MYSQL_PWD="$HWI_DB_PASSWORD"
           mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" -e "CREATE DATABASE IF NOT EXISTS hwi_base_updater_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.13.sql"
+          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.12.sql"
           unset MYSQL_PWD
           HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.13-update.zip "$RUNNER_TEMP/system-update-base.php"
       - name: Download the published Windows Agent into the unified delivery
