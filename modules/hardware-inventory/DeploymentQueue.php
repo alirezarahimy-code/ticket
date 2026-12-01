@@ -181,8 +181,11 @@ function hwi_deployment_claim(PDO $pdo, string $workerId): ?array
         $row = $pdo->query($sql)->fetch(PDO::FETCH_ASSOC);
         if (!$row) { $pdo->commit(); return null; }
         if ((int)$row['cancel_requested'] === 1) {
-            $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='cancelled',secret_ciphertext=NULL,completed_at=NOW(),lease_token=NULL,lease_until=NULL WHERE id=?")->execute([(int)$row['id']]);
+            $lease = hwi_deployment_uuid();
+            $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='running',lease_token=?,lease_until=DATE_ADD(NOW(),INTERVAL 1 MINUTE) WHERE id=?")->execute([$lease,(int)$row['id']]);
+            $row['lease_token']=$lease;
             $pdo->commit();
+            hwi_deployment_finish($pdo,$row,'cancelled','عملیات دسته‌ای لغو شده بود؛ نصب اجرا نشد.');
             return ['cancelled'=>true, 'batch_id'=>(int)$row['batch_id']];
         }
         $lease = hwi_deployment_uuid();
