@@ -58,6 +58,17 @@ $check('only explicitly checked rows from the current AD session are accepted', 
 $check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
 $check('profile catalog classifies 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
 $check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
+$sampleStatusMapped = hwi_profile_auto_values([
+    'collection_status' => [
+        'root/cimv2|Win32_DiskDrive' => ['attempted'=>true,'ok'=>false,'count'=>0,'error'=>'ManagementException'],
+        'root/cimv2|Win32_PhysicalMemory' => ['attempted'=>true,'ok'=>true,'count'=>0],
+    ],
+    'directory' => ['status'=>'not_domain_joined'],
+]);
+$check('failed hardware queries are distinguishable from successful empty queries', hwi_profile_field_status($sampleStatusMapped, 'disk1_model') === 'بررسی ناموفق (ManagementException)' && hwi_profile_field_status($sampleStatusMapped, 'ram1') === 'پرس‌وجو موفق بود؛ موردی برای این فیلد پیدا نشد');
+$check('non-domain devices report AD fields as not applicable', hwi_profile_field_status($sampleStatusMapped, 'ad_dn') === 'این رایانه عضو دامنه نیست');
+$check('Agent reports per-query collection status with safe exception type only', str_contains($agent, 'collection_status=collectionStatus') && str_contains($agent, 'status[key]=new {attempted=true,ok=false') && str_contains($agent, 'error=ex.GetType().Name'));
+$check('profile UI displays per-field collection errors', str_contains($page, 'hwi_profile_field_status($autoValues, $key)'));
 $check('sample profile mapping resolves machine identity and CPU', ($sampleMapped['hostname'] ?? '') === 'WS-001' && ($sampleMapped['machine_serial'] ?? '') === 'BIOS-123' && ($sampleMapped['cpu_model'] ?? '') === 'CPU Test');
 
 $mappingFixture = hwi_profile_auto_values([
