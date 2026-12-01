@@ -70,7 +70,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   }
   return "نامشخص";
  }
- private static List<Dictionary<string,object?>> QuerySecurityCenter(string q) {
+ private static List<Dictionary<string,object?>> QuerySecurityCenter(string q,IDictionary<string,object?> status,string key) {
   var rows=new List<Dictionary<string,object?>>();
   var attemptedAt=DateTimeOffset.UtcNow.ToString("O");
   try {
@@ -88,7 +88,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   status[key]=new {attempted=true,ok=true,count=rows.Count,last_attempt_at=attemptedAt,last_success_at=DateTimeOffset.UtcNow.ToString("O"),error=(string?)null};
   return rows;
  }
- private static List<Dictionary<string,object?>> QueryWmi(string q) {
+ private static List<Dictionary<string,object?>> QueryWmi(string q,IDictionary<string,object?> status,string key) {
   var rows=new List<Dictionary<string,object?>>();
   var attemptedAt=DateTimeOffset.UtcNow.ToString("O");
   try { var scope=new ManagementScope(@"\\.\root\wmi");scope.Connect();using var search=new ManagementObjectSearcher(scope,new ObjectQuery(q),QueryOptions());using var result=search.Get();
@@ -104,7 +104,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   status[key]=new {attempted=true,ok=true,count=rows.Count,last_attempt_at=attemptedAt,last_success_at=DateTimeOffset.UtcNow.ToString("O"),error=(string?)null};
   return rows;
  }
- private static List<Dictionary<string,object?>> Query(string q) {
+ private static List<Dictionary<string,object?>> Query(string q,IDictionary<string,object?> status,string key) {
   var rows=new List<Dictionary<string,object?>>();
   var attemptedAt=DateTimeOffset.UtcNow.ToString("O");
   try { var scope=new ManagementScope(@"\\.\root\cimv2"); scope.Connect();
