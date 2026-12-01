@@ -38,6 +38,7 @@ on:
       - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md'
       - 'docs/hardware-inventory/**'
+      - 'tools/hardware-inventory/**'
       - 'README.md'
       - 'asset-profile.php'
       - 'asset-names.php'
@@ -73,6 +74,7 @@ on:
       - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md'
       - 'docs/hardware-inventory/**'
+      - 'tools/hardware-inventory/**'
       - 'README.md'
       - 'VERSION'
       - 'downloads/index.html'
@@ -243,6 +245,7 @@ jobs:
           sparse-checkout: |
             modules/hardware-inventory/agent
             tests/hardware-inventory-agent-smoke
+            tools/hardware-inventory
           sparse-checkout-cone-mode: false
       - uses: actions/setup-dotnet@v4
         with:
@@ -260,7 +263,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1")) {
+          foreach ($script in @("modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
@@ -329,6 +332,7 @@ jobs:
             tests/test_hwi_release_package.php
             tests/test_hwi_updater_base_apply.php
             tests/test_hwi_updater_rollback.php
+            tools/hardware-inventory
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -465,6 +469,9 @@ jobs:
           cp docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md "$delivery/03-docs/"
           cp docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
           cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
+          cp docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md "$delivery/03-docs/"
+          cp tools/hardware-inventory/Sign-Agent.ps1 "$delivery/03-docs/"
+          cp tools/hardware-inventory/Test-NetworkAcceptance.ps1 "$delivery/03-docs/"
           cat > "$delivery/DELIVERY-MANIFEST.json" <<JSON
           {
             "product": "Ticket Hardware Inventory",
