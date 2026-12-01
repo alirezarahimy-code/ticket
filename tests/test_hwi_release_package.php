@@ -33,7 +33,7 @@ system_update_extract_package($zipPath, $stage, $package['manifest']);
 foreach ($expectedMigrations as $migration) {
     if (!is_file($stage . '/migrations/' . $migration)) throw new RuntimeException('Updater stage is missing migration ' . $migration);
 }
-foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','api/hardware-inventory.php','modules/hardware-inventory/Page.php'] as $relative) {
+foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','system-update.php','api/hardware-inventory.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/agent/deploy-via-smb.ps1'] as $relative) {
     if (!is_file($stage . '/files/' . $relative)) throw new RuntimeException('Updater stage is missing application file ' . $relative);
 }
 if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.12') {
