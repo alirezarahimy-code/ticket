@@ -40,8 +40,6 @@ while ((Get-Date) -lt $deadline) {
             PrivateMemoryMB = [Math]::Round($process.PrivateMemorySize64 / 1MB,2)
             Handles = $process.HandleCount
             Threads = $process.Threads.Count
-            ReadMB = [Math]::Round($process.IOReadBytes / 1MB,2)
-            WriteMB = [Math]::Round($process.IOWriteBytes / 1MB,2)
         })
         $previousCpu = $cpu
         $previousTime = $now
@@ -49,7 +47,7 @@ while ((Get-Date) -lt $deadline) {
         $previousCpu = $null
         $previousTime = $null
         $previousPid = 0
-        $samples.Add([pscustomobject]@{Timestamp=(Get-Date).ToString('o');ProcessId=0;CpuPercent=$null;WorkingSetMB=$null;PrivateMemoryMB=$null;Handles=$null;Threads=$null;ReadMB=$null;WriteMB=$null})
+        $samples.Add([pscustomobject]@{Timestamp=(Get-Date).ToString('o');ProcessId=0;CpuPercent=$null;WorkingSetMB=$null;PrivateMemoryMB=$null;Handles=$null;Threads=$null})
     }
     Start-Sleep -Seconds $SampleIntervalSeconds
 }
