@@ -97,10 +97,13 @@ $send = static function (
     string $body,
     ?string $nonce = null,
     array $extraHeaders = [],
-    ?int $timestampOffset = null
+    ?int $timestampOffset = null,
+    ?string $signatureOverride = null,
+    bool $includeSignature = true
 ) use ($port, $uuid): array {
     $nonce ??= $uuid();
     $timestamp = (string)(time() + ($timestampOffset ?? 0));
+    $signature = $signatureOverride ?? hash_hmac('sha256', $timestamp . "\\n" . $nonce . "\\n" . $body, $token);
     $headers = [
         'Content-Type: application/json',
         'X-Agent-Id: ' . $agentUuid,
@@ -108,6 +111,7 @@ $send = static function (
         'X-Agent-Timestamp: ' . $timestamp,
         'X-Agent-Nonce: ' . $nonce,
     ];
+    if ($includeSignature) $headers[] = 'X-Agent-Signature: ' . $signature;
     foreach ($extraHeaders as $header) $headers[] = $header;
     $context = stream_context_create(['http' => [
         'method' => 'POST',
@@ -171,6 +175,11 @@ try {
     $agentIds[] = $agentId;
 
     [$status, $body] = $send($agentUuid, $token, $payload(), null, ['X-HWI-Test-TLS: off']);
+    [$status, $body] = $send($agentUuid, $token, $payload(), null, [], null, null, false);
+    $assert('missing HMAC signature is rejected', $status === 401 && ($body['error'] ?? '') === 'agent_credentials_missing');
+
+    [$status, $body] = $send($agentUuid, $token, $payload(), null, [], null, str_repeat('0', 64));
+    $assert('invalid HMAC signature is rejected', $status === 401 && ($body['error'] ?? '') === 'agent_signature_invalid');
     $assert('plain HTTP is rejected', $status === 400 && ($body['error'] ?? '') === 'https_required');
 
     [$status, $body] = $send($agentUuid, $token, $payload(), null, [
