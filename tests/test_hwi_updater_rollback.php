@@ -62,12 +62,13 @@ foreach ([
 }
 
 $db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','048-hardware-inventory-view-permission-dependency.sql']);
+$db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','049-hardware-inventory-deployment-queue.sql']);
 
 $tempRoot = sys_get_temp_dir() . '/hwi-updater-rollback-' . bin2hex(random_bytes(6));
 if (!mkdir($tempRoot,0700,true)) throw new RuntimeException('Cannot create rollback integration root.');
 mkdir($tempRoot . '/modules/hardware-inventory',0700,true);
 mkdir($tempRoot . '/tools',0700,true);
-file_put_contents($tempRoot . '/VERSION',"1.63.13\n");
+file_put_contents($tempRoot . '/VERSION',"1.63.12\n");
 file_put_contents($tempRoot . '/index.php',"index-sentinel\n");
 file_put_contents($tempRoot . '/permissions.php',"permissions-sentinel\n");
 file_put_contents($tempRoot . '/system-update.php',"updater-sentinel\n");
@@ -77,7 +78,7 @@ if (!mkdir($lateTarget,0700,true)) throw new RuntimeException('Cannot prepare la
 define('APP_ROOT',$tempRoot);
 require dirname(__DIR__) . '/system-update.php';
 
-$upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.14-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
+$upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $failed = false;
 try { system_update_apply($upload,['id'=>1]); }
 catch (RuntimeException $e) {
@@ -86,7 +87,7 @@ catch (RuntimeException $e) {
 }
 if (!$failed) throw new RuntimeException('Updated official updater did not report the simulated late copy failure and successful restoration.');
 foreach ([
-    'VERSION'=>'1.63.13',
+    'VERSION'=>'1.63.12',
     'index.php'=>'index-sentinel',
     'permissions.php'=>'permissions-sentinel',
     'system-update.php'=>'updater-sentinel',
