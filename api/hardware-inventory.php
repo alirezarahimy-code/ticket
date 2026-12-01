@@ -158,10 +158,12 @@ $agentUuid = trim((string) ($_SERVER['HTTP_X_AGENT_ID'] ?? ''));
 $token = trim((string) ($_SERVER['HTTP_X_AGENT_TOKEN'] ?? ''));
 $timestamp = trim((string) ($_SERVER['HTTP_X_AGENT_TIMESTAMP'] ?? ''));
 $nonce = trim((string) ($_SERVER['HTTP_X_AGENT_NONCE'] ?? ''));
+$signature = strtolower(trim((string) ($_SERVER['HTTP_X_AGENT_SIGNATURE'] ?? '')));
 if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $agentUuid)
     || !preg_match('/^[A-Za-z0-9_-]{32,160}$/', $token)
     || !preg_match('/^\d{10}$/', $timestamp)
-    || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)) {
+    || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)
+    || !preg_match('/^[0-9a-f]{64}$/', $signature)) {
     hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
 }
 if (abs(time() - (int) $timestamp) > 300) hwi_reply(401, ['ok'=>false,'error'=>'request_expired']);
@@ -194,6 +196,13 @@ try {
     if (!$tokenValid) {
         $pdo->rollBack();
         hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
+    }
+
+    $signedMessage = $timestamp . "\n" . $nonce . "\n" . $raw;
+    $expectedSignature = hash_hmac('sha256', $signedMessage, $token);
+    if (!hash_equals($expectedSignature, $signature)) {
+        $pdo->rollBack();
+        hwi_reply(401, ['ok'=>false,'error'=>'agent_signature_invalid']);
     }
 
     $agentId = (int) $agent['id'];
