@@ -3,13 +3,15 @@ param(
     [Parameter(Mandatory=$true)][string]$PfxPath,
     [Parameter(Mandatory=$true)][securestring]$PfxPassword,
     [string]$SignTool = "signtool.exe",
-    [string]$TimestampUrl = "http://timestamp.digicert.com",
+    [string]$TimestampUrl = "https://timestamp.digicert.com",
     [string]$ExpectedSubject
 )
 $ErrorActionPreference = "Stop"
 if(-not (Test-Path -LiteralPath $AgentExe)) { throw "Agent path not found: $AgentExe" }
 if(-not (Test-Path -LiteralPath $PfxPath -PathType Leaf)) { throw "PFX file not found: $PfxPath" }
 if(-not (Get-Command $SignTool -ErrorAction SilentlyContinue)) { throw "signtool.exe not found. Install Windows SDK SignTool." }
+$timestampUri = $null
+if(-not [Uri]::TryCreate($TimestampUrl,[UriKind]::Absolute,[ref]$timestampUri) -or $timestampUri.Scheme -ne "https") { throw "An HTTPS RFC3161 timestamp URL is required." }
 
 $targets = @()
 if(Test-Path -LiteralPath $AgentExe -PathType Container) {
