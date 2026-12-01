@@ -34,7 +34,7 @@ system_update_extract_package($zipPath, $stage, $package['manifest']);
 foreach ($expectedMigrations as $migration) {
     if (!is_file($stage . '/migrations/' . $migration)) throw new RuntimeException('Updater stage is missing migration ' . $migration);
 }
-foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','system-update.php','api/hardware-inventory.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/agent/deploy-via-smb.ps1'] as $relative) {
+foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','api/hardware-inventory.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/agent/deploy-via-smb.ps1','docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md','tools/hardware-inventory/Sign-Agent.ps1','tools/hardware-inventory/Test-NetworkAcceptance.ps1'] as $relative) {
     if (!is_file($stage . '/files/' . $relative)) throw new RuntimeException('Updater stage is missing application file ' . $relative);
 }
 if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.13') {
@@ -58,4 +58,4 @@ $rejected = false;
 try { system_update_read_package($missingMigrationZip); } catch (RuntimeException) { $rejected = true; }
 if (!$rejected) throw new RuntimeException('Official updater accepted a package with a missing declared migration.');
 
-echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, six-migration order, file manifest and missing-migration rejection.\n";
+echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, six-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
