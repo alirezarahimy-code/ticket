@@ -108,7 +108,21 @@ try {
     $agentUuid = '11111111-2222-4333-8444-555555555555';
     $q = $pdo->prepare("INSERT INTO hardware_inventory_agents (agent_uuid, token_hash, token_label) VALUES (?, ?, ?)");
     $q->execute([$agentUuid, str_repeat('a', 64), 'CI test agent']);
+
     $agentId = (int) $pdo->lastInsertId();
+
+    $q = $pdo->prepare("INSERT INTO hardware_inventory_deployment_batches (batch_uuid,created_by,status,total_jobs) VALUES (?,?,'queued',1)");
+    $q->execute(['cccccccc-dddd-4eee-8fff-000000000001',$userId]);
+    $batchId = (int)$pdo->lastInsertId();
+    $q = $pdo->prepare("INSERT INTO hardware_inventory_deployment_jobs (batch_id,agent_id,hostname,status,secret_ciphertext) VALUES (?,?,'CI-WS','queued',?)");
+    $q->execute([$batchId,$agentId,base64_encode(random_bytes(64))]);
+    $q = $pdo->prepare("SELECT status,hostname FROM hardware_inventory_deployment_jobs WHERE batch_id=?");
+    $q->execute([$batchId]);
+    $deploymentJob = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$deploymentJob || $deploymentJob['status'] !== 'queued' || $deploymentJob['hostname'] !== 'CI-WS') {
+        throw new RuntimeException('Durable per-device deployment job did not persist.');
+    }
+
 
     $q = $pdo->prepare("INSERT INTO hardware_inventory_snapshots (agent_id, captured_at, payload_sha256, payload_json) VALUES (?, NOW(), ?, ?)");
     $q->execute([$agentId, str_repeat('b', 64), '{"computer":{"hostname":"CI-WS"}}']);
