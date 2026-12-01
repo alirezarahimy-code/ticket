@@ -30,6 +30,7 @@ $migrations = [
     'migrations/045-hardware-inventory-profiles.sql',
     'migrations/046-hardware-inventory-security-hardening.sql',
     'migrations/047-hardware-inventory-independent-permissions.sql',
+    'migrations/048-hardware-inventory-view-permission-dependency.sql',
 ];
 
 foreach ($migrations as $path) {
