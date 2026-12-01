@@ -418,7 +418,7 @@ jobs:
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. The package includes and applies migrations 043, 044, 045, 046 and 047. The Windows x64 Agent is included in the companion complete delivery bundle."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. The package skips already-applied migrations 043-047 from 1.63.12 and applies additive permission migration 048. The Windows x64 Agent is included in the companion complete delivery bundle."
           }
           JSON
           mkdir -p artifacts
