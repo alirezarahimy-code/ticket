@@ -36,7 +36,7 @@ app.MapPost("/api/hardware-inventory.php", async (HttpContext context) =>
         && CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes);
     var timestampAccepted = long.TryParse(timestamp, out var timestampValue)
         && Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - timestampValue) <= 300;
-    var nonceAccepted = Guid.TryParseExact(nonce, "D", out _);
+    var nonceAccepted = Guid.TryParseExact(nonce, "N", out _);
     var signedMessage = Encoding.UTF8.GetBytes(timestamp + "\n" + nonce + "\n" + body);
     var expectedSignature = Convert.ToHexString(HMACSHA256.HashData(expectedBytes, signedMessage)).ToLowerInvariant();
     var expectedSignatureBytes = Encoding.ASCII.GetBytes(expectedSignature);
