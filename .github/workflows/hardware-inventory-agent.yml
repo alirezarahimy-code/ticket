@@ -136,7 +136,6 @@ jobs:
           php -l tools/run-hardware-inventory-deployment-worker.php
           php tests/test_hwi_deployment_queue.php
           php -l modules/hardware-inventory/Profile.php
-          php tests/test_hwi_deployment_queue.php
           php tests/test_hardware_inventory_contract.php
 
       - uses: actions/setup-python@v5
