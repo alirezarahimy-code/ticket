@@ -32,6 +32,7 @@ on:
       - 'tests/hardware-inventory-agent-smoke/**'
       - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md'
+      - 'docs/hardware-inventory/**'
       - 'README.md'
       - 'asset-profile.php'
       - 'asset-names.php'
@@ -142,6 +143,7 @@ jobs:
           sparse-checkout: |
             migrations
             tests
+            api
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -149,6 +151,8 @@ jobs:
           extensions: pdo_mysql
       - name: Apply migrations twice and verify schema, data and foreign keys
         run: php tests/test_hardware_inventory_migrations.php
+      - name: Exercise authenticated HTTPS API, HMAC, replay, rate limits and revocation
+        run: php tests/test_hardware_inventory_api.php
 
 
   mysql57-compatibility:
