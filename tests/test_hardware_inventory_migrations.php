@@ -245,4 +245,36 @@ if (!$finishedBatch || $finishedBatch['status'] !== 'completed' || (int)$finishe
 $pdo->prepare('DELETE FROM hardware_inventory_deployment_batches WHERE id=?')->execute([$queueBatchId]);
 $pdo->prepare('DELETE FROM hardware_inventory_agents WHERE id=?')->execute([$queueAgentId]);
 
+// Scale contract: enqueue and claim 600 independent devices, cycling three worker identities.
+$scaleBatchUuid = 'eeeeeeee-ffff-4000-8000-000000000003';
+$pdo->prepare("INSERT INTO hardware_inventory_deployment_batches (batch_uuid,status,total_jobs) VALUES (?,'queued',600)")
+    ->execute([$scaleBatchUuid]);
+$scaleBatchId = (int)$pdo->lastInsertId();
+$insertAgent = $pdo->prepare("INSERT INTO hardware_inventory_agents (agent_uuid,token_hash,token_label) VALUES (?,?,?)");
+$insertJob = $pdo->prepare("INSERT INTO hardware_inventory_deployment_jobs (batch_id,agent_id,hostname,status,secret_ciphertext) VALUES (?,?,?,'queued',?)");
+for ($i=1; $i<=600; $i++) {
+    $uuid = sprintf('33333333-4444-4555-8666-%012d',$i);
+    $insertAgent->execute([$uuid,hash('sha256','queue-scale-'.$i),'Queue scale CI']);
+    $agentId = (int)$pdo->lastInsertId();
+    $insertJob->execute([$scaleBatchId,$agentId,sprintf('QUEUE-%04d',$i),base64_encode(random_bytes(64))]);
+}
+$claimedIds = [];
+for ($i=0; $i<600; $i++) {
+    $job = hwi_deployment_claim($pdo,'scale-worker-'.($i%3));
+    if (!$job || (int)$job['batch_id'] !== $scaleBatchId) throw new RuntimeException('600-device queue lost a job or claimed a job from another batch.');
+    $jobId = (int)$job['id'];
+    if (isset($claimedIds[$jobId])) throw new RuntimeException('A deployment job was claimed more than once.');
+    $claimedIds[$jobId] = true;
+    hwi_deployment_finish($pdo,$job,'succeeded','');
+}
+$q = $pdo->prepare('SELECT status,total_jobs,succeeded_jobs FROM hardware_inventory_deployment_batches WHERE id=?');
+$q->execute([$scaleBatchId]);
+$scaleBatch = $q->fetch(PDO::FETCH_ASSOC);
+if (!$scaleBatch || $scaleBatch['status'] !== 'completed' || (int)$scaleBatch['total_jobs'] !== 600 || (int)$scaleBatch['succeeded_jobs'] !== 600 || count($claimedIds)!==600) {
+    throw new RuntimeException('600-device queue scale contract did not complete exactly once per device.');
+}
+$pdo->prepare('DELETE FROM hardware_inventory_deployment_batches WHERE id=?')->execute([$scaleBatchId]);
+$pdo->exec("DELETE FROM hardware_inventory_agents WHERE agent_uuid LIKE '33333333-4444-4555-8666-%'");
+
+
 echo "Hardware Inventory DB: 9 tables, repeatability, CRUD, FK, cascade, retention and independent permission migration checks passed.\\n";
