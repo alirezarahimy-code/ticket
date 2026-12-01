@@ -82,6 +82,19 @@ $check('Agent reports per-query collection status with safe exception type only'
 $check('profile UI displays per-field collection errors', str_contains($page, 'hwi_profile_field_status($autoValues, $key)'));
 $check('sample profile mapping resolves machine identity and CPU', ($sampleMapped['hostname'] ?? '') === 'WS-001' && ($sampleMapped['machine_serial'] ?? '') === 'BIOS-123' && ($sampleMapped['cpu_model'] ?? '') === 'CPU Test');
 
+$multiComponentFixture = hwi_profile_auto_values([
+    'processors' => [
+        ['Name' => 'Socket 1', 'NumberOfCores' => 8],
+        ['Name' => 'Socket 2', 'NumberOfCores' => 12],
+    ],
+    'graphics_adapters' => [
+        ['Name' => 'GPU A high-memory', 'AdapterRAM' => 4294967295],
+        ['Name' => 'GPU B 2GB', 'AdapterRAM' => 2147483648],
+    ],
+]);
+$check('CPU core field totals all physical processor sockets', ($multiComponentFixture['cpu_cores'] ?? '') === '20');
+$check('GPU AdapterRAM overflow sentinel is not misreported as 4 GiB', ($multiComponentFixture['gpu1_memory'] ?? '') === '' && ($multiComponentFixture['gpu2_memory'] ?? '') === '2.0 GB');
+
 $mappingFixture = hwi_profile_auto_values([
     'computer' => ['hostname' => 'WS-QUALITY', 'manufacturer' => 'Dell', 'model' => 'OptiPlex', 'case_manufacturer' => 'Dell', 'case_model' => '7090', 'current_user' => 'ORG\\alice'],
     'operating_system' => ['InstallDate' => '20230102120000.000000+000'],
