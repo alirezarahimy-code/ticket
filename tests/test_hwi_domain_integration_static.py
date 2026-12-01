@@ -44,17 +44,23 @@ def test_page_exposes_selected_only_probe_and_registration_actions():
     assert "بررسی‌نشده" in source
 
 
-def test_selected_deployment_is_module_owned_and_uses_secure_powershell_remoting():
+def test_selected_deployment_is_durable_and_uses_secure_powershell_remoting():
     source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
     page = (ROOT / "modules/hardware-inventory/Page.php").read_text(encoding="utf-8")
+    queue = (ROOT / "modules/hardware-inventory/DeploymentQueue.php").read_text(encoding="utf-8")
+    worker = (ROOT / "tools/run-hardware-inventory-deployment-worker.php").read_text(encoding="utf-8")
     deploy = (ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1").read_text(encoding="utf-8")
     assert "deploy_domain_selected" in page
-    assert "hwi_domain_probe_selected($selectedHosts)" in source
+    assert "hwi_domain_enqueue_selected(" in page
+    assert "hwi_domain_ping_hosts([$host])" in queue
+    assert "hwi_deployment_claim" in queue and "lease_until" in queue
+    assert "aes-256-gcm" in queue and "secret_ciphertext" in queue
+    assert "hwi_deployment_worker_run" in worker
     assert "New-PSSession -ComputerName $ComputerName -Credential $credential" in deploy
     assert "Invoke-Command -Session $session" in deploy
     assert "[Security.SecureString]$TokenSecureString" in deploy
     assert "schtasks.exe" not in deploy
-
+    assert "hwi_domain_deploy_selected" not in source
     assert "enrollment.token" not in deploy
 
 def test_tcp_probe_batches_sockets_below_windows_select_limit():
