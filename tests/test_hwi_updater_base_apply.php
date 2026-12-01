@@ -88,10 +88,10 @@ if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.14') throw new 
 if (trim((string)file_get_contents(APP_ROOT.'/index.php'))==='base-index-sentinel') throw new RuntimeException('Base updater did not replace application files.');
 $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
 if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is_link($target)')) throw new RuntimeException('The package did not replace the legacy updater with the rollback-safe updater.');
-$applied=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.14'")->fetchColumn();
-$newPermissionMigration=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.14' AND migration='048-hardware-inventory-view-permission-dependency.sql'")->fetchColumn();
-if($newPermissionMigration!==1) throw new RuntimeException('The 1.63.14 permission dependency migration was not applied exactly once.');
-if ($applied!==5) throw new RuntimeException('Base updater did not record all five migrations.');
+$baseMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.12' AND migration IN ('043-hardware-inventory-core.sql','044-hardware-inventory-notes-and-tags.sql','045-hardware-inventory-profiles.sql','046-hardware-inventory-security-hardening.sql','047-hardware-inventory-independent-permissions.sql')")->fetchColumn();
+$permissionMigration=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration='048-hardware-inventory-view-permission-dependency.sql'")->fetchColumn();
+$newMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.14' AND migration LIKE '%hardware-inventory%'")->fetchColumn();
+if ($baseMigrations!==5 || $permissionMigration!==1 || $newMigrations!==0) throw new RuntimeException('The 1.63.14 package must preserve the 1.63.13 migration baseline without reapplying migrations 043-048.');
 $firstSnapshot = $GLOBALS['hwiBaseUpdaterBackupPaths'][0] . '/system-files-before-update.zip';
 if (!is_file($firstSnapshot)) throw new RuntimeException('Base updater did not create its pre-update file snapshot.');
 $snapshotZip = new ZipArchive();
@@ -126,14 +126,14 @@ $failed=false;
 try {system_update_apply(['error'=>UPLOAD_ERR_OK,'name'=>'failing.zip','size'=>filesize($badZip),'tmp_name'=>$badZip],['id'=>1]);}
 catch(RuntimeException $e){$failed=str_contains($e->getMessage(),'049-base-updater-failure.sql');}
 if(!$failed) throw new RuntimeException('Base updater did not stop on the intentionally failing migration.');
-if(trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.14'
+if(trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.13'
     ||trim((string)file_get_contents(APP_ROOT.'/index.php'))!=='index-before-failed-update'
     ||trim((string)file_get_contents(APP_ROOT.'/system-update.php'))!=='updater-before-failed-update'){
     throw new RuntimeException('Base updater replaced application files or VERSION after migration failure.');
 }
 
 /* Simulate a late copy failure with the legacy updater, then restore its pre-update file snapshot. */
-file_put_contents(APP_ROOT.'/VERSION',"1.63.14\n");
+file_put_contents(APP_ROOT.'/VERSION',"1.63.13\n");
 file_put_contents(APP_ROOT.'/index.php',"index-before-copy-failure\n");
 file_put_contents(APP_ROOT.'/system-update.php',"updater-before-copy-failure\n");
 file_put_contents(APP_ROOT.'/permissions.php',"permissions-before-copy-failure\n");
@@ -154,7 +154,7 @@ try {
     if(!$restoreZip->extractTo(APP_ROOT)) throw new RuntimeException('Cannot restore legacy updater file snapshot.');
 } finally { $restoreZip->close(); }
 foreach ([
-    'VERSION'=>'1.63.14',
+    'VERSION'=>'1.63.13',
     'index.php'=>'index-before-copy-failure',
     'system-update.php'=>'updater-before-copy-failure',
     'permissions.php'=>'permissions-before-copy-failure',
@@ -166,4 +166,4 @@ foreach ([
 }
 if($GLOBALS['hwiBaseUpdaterBackups']<3) throw new RuntimeException('Legacy updater did not create a backup before the late copy failure.');
 
-echo "Base-updater integration passed: the actual 1.63.13 updater installed the 1.63.14 ZIP, base migrations 043-047 skipped, migration 048 applied, and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
+echo "Base-updater integration passed: the actual 1.63.13 updater installed the 1.63.14 ZIP, all existing migrations 043-048 preserved without reapplication, and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
