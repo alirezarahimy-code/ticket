@@ -34,7 +34,7 @@ function hwi_deployment_key(): string
     }
     $key = base64_decode($encoded, true);
     if (!is_string($key) || strlen($key) !== 32) {
-        throw new RuntimeException('کلید رمزنگاری صف نصب تنظیم نشده است. متغیر HWI_DEPLOYMENT_ENCRYPTION_KEY باید Base64 یک کلید تصادفی ۳۲ بایتی باشد.');
+        throw new RuntimeException('کلید رمزنگاری صف نصب تنظیم نشده است. متغیر HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE باید به فایل Base64 حاوی کلید تصادفی ۳۲ بایتی اشاره کند.');
     }
     return $key;
 }
