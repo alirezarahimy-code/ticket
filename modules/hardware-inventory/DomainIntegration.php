@@ -451,7 +451,7 @@ function hwi_domain_probe_selected(array $selectedHosts): array
     }
 
     $verified = [];
-    foreach (hwi_ldap_domain_computers(2000) as $pc) {
+    foreach (hwi_ldap_domain_computers(10000) as $pc) {
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $verified[$key] = (string) $pc['hostname'];
     }
@@ -506,7 +506,7 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
     if ($selected === []) throw new RuntimeException('حداقل یک رایانه معتبر انتخاب کنید.');
 
     $directory = [];
-    foreach (hwi_ldap_domain_computers(2000) as $pc) {
+    foreach (hwi_ldap_domain_computers(10000) as $pc) {
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $directory[$key] = $pc;
     }
