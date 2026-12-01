@@ -215,6 +215,7 @@ jobs:
           sparse-checkout: |
             migrations
             tests
+            modules/hardware-inventory
           sparse-checkout-cone-mode: false
       - uses: shivammathur/setup-php@v2
         with:
