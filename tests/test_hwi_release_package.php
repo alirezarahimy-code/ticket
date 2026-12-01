@@ -11,13 +11,13 @@ if (!class_exists('ZipArchive')) throw new RuntimeException('ZipArchive is requi
 
 $tempRoot = sys_get_temp_dir() . '/hwi-updater-package-' . bin2hex(random_bytes(6));
 if (!mkdir($tempRoot, 0700, true)) throw new RuntimeException('Cannot create updater integration root.');
-file_put_contents($tempRoot . '/VERSION', "1.63.13\n");
+file_put_contents($tempRoot . '/VERSION', "1.63.12\n");
 define('APP_ROOT', $tempRoot);
 require $repoRoot . '/system-update.php';
 
 $package = system_update_read_package($zipPath);
-if ($package['current'] !== '1.63.13' || $package['version'] !== '1.63.13' || $package['mode'] !== 'upgrade') {
-    throw new RuntimeException('Official updater did not recognize the expected 1.63.13 -> 1.63.13 upgrade.');
+if ($package['current'] !== '1.63.12' || $package['version'] !== '1.63.13' || $package['mode'] !== 'upgrade') {
+    throw new RuntimeException('Official updater did not recognize the expected 1.63.12 -> 1.63.13 upgrade.');
 }
 $expectedMigrations = [
     '043-hardware-inventory-core.sql',
@@ -45,7 +45,7 @@ file_put_contents($tempRoot . '/VERSION', "1.63.10\n");
 $prerequisiteRejected = false;
 try { system_update_read_package($zipPath); } catch (RuntimeException) { $prerequisiteRejected = true; }
 if (!$prerequisiteRejected) throw new RuntimeException('Official updater did not reject an unsupported base version.');
-file_put_contents($tempRoot . '/VERSION', "1.63.13\n");
+file_put_contents($tempRoot . '/VERSION', "1.63.12\n");
 
 $missingMigrationZip = $tempRoot . '/missing-migration.zip';
 if (!copy($zipPath, $missingMigrationZip)) throw new RuntimeException('Cannot create negative-test ZIP.');
