@@ -19,6 +19,7 @@ $cores = [Environment]::ProcessorCount
 $samples = [System.Collections.Generic.List[object]]::new()
 $previousCpu = $null
 $previousTime = $null
+$previousPid = 0
 while ((Get-Date) -lt $deadline) {
     $serviceInfo = Get-CimInstance Win32_Service -Filter ("Name='{0}'" -f $ServiceName)
     $process = if ($serviceInfo -and [int]$serviceInfo.ProcessId -gt 0) { Get-Process -Id ([int]$serviceInfo.ProcessId) -ErrorAction SilentlyContinue } else { $null }
@@ -26,6 +27,7 @@ while ((Get-Date) -lt $deadline) {
         $now = Get-Date
         $cpu = $process.TotalProcessorTime.TotalSeconds
         $cpuPercent = $null
+        if ($previousPid -ne $process.Id) { $previousCpu = $null; $previousTime = $null; $previousPid = $process.Id }
         if ($null -ne $previousCpu -and $null -ne $previousTime) {
             $elapsed = ($now - $previousTime).TotalSeconds
             if ($elapsed -gt 0) { $cpuPercent = [Math]::Round((($cpu - $previousCpu) / $elapsed / $cores) * 100,2) }
@@ -46,6 +48,7 @@ while ((Get-Date) -lt $deadline) {
     } else {
         $previousCpu = $null
         $previousTime = $null
+        $previousPid = 0
         $samples.Add([pscustomobject]@{Timestamp=(Get-Date).ToString('o');ProcessId=0;CpuPercent=$null;WorkingSetMB=$null;PrivateMemoryMB=$null;Handles=$null;Threads=$null;ReadMB=$null;WriteMB=$null})
     }
     Start-Sleep -Seconds $SampleIntervalSeconds
