@@ -394,25 +394,35 @@ function system_update_apply(array $upload, array $actor, bool $allowDowngrade =
     try {
         if (is_dir($filesDir)) {
             $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($filesDir, FilesystemIterator::SKIP_DOTS));
+            $entries = [];
             foreach ($iterator as $file) {
                 if (!$file->isFile()) {
                     continue;
                 }
                 $relative = ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($filesDir))), '/');
-                if ($relative === 'VERSION') {
+                if ($relative === 'VERSION' || in_array(explode('/', $relative)[0], SYSTEM_UPDATE_PROTECTED, true)) {
                     continue;
                 }
-                $top = explode('/', $relative)[0];
-                if (in_array($top, SYSTEM_UPDATE_PROTECTED, true)) {
-                    continue;
-                }
+                $entries[] = ['source' => $file->getPathname(), 'relative' => $relative];
+            }
+            usort($entries, static fn(array $a, array $b): int => strcmp($a['relative'], $b['relative']));
+            $appRootReal = realpath(APP_ROOT);
+            if (!is_string($appRootReal)) {
+                throw new RuntimeException('مسیر ریشهٔ سامانه قابل اعتبارسنجی نیست.');
+            }
 
+            foreach ($entries as $entry) {
+                $relative = $entry['relative'];
                 $target = APP_ROOT . '/' . $relative;
-                if (file_exists($target) && !is_file($target)) {
-                    throw new RuntimeException('مسیر مقصد فایل نیست و به‌روزرسانی متوقف شد: ' . $relative);
+                if (is_link($target) || (file_exists($target) && !is_file($target))) {
+                    throw new RuntimeException('مسیر مقصد فایل عادی نیست و به‌روزرسانی متوقف شد: ' . $relative);
                 }
                 if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0775, true) && !is_dir(dirname($target))) {
                     throw new RuntimeException('ساخت پوشه برای ' . $relative . ' ممکن نیست.');
+                }
+                $parentReal = realpath(dirname($target));
+                if (!is_string($parentReal) || ($parentReal !== $appRootReal && !str_starts_with($parentReal, $appRootReal . DIRECTORY_SEPARATOR))) {
+                    throw new RuntimeException('مسیر مقصد از ریشهٔ سامانه خارج می‌شود: ' . $relative);
                 }
 
                 $rollbackPath = null;
@@ -427,7 +437,7 @@ function system_update_apply(array $upload, array $actor, bool $allowDowngrade =
                 }
                 $rollbackFiles[] = ['target' => $target, 'backup' => $rollbackPath];
 
-                if (!copy($file->getPathname(), $target)) {
+                if (!copy($entry['source'], $target)) {
                     throw new RuntimeException('کپی فایل ' . $relative . ' ممکن نیست.');
                 }
                 $copied++;
@@ -435,7 +445,7 @@ function system_update_apply(array $upload, array $actor, bool $allowDowngrade =
         }
 
         $versionTarget = APP_ROOT . '/VERSION';
-        if (file_exists($versionTarget) && !is_file($versionTarget)) {
+        if (is_link($versionTarget) || (file_exists($versionTarget) && !is_file($versionTarget))) {
             throw new RuntimeException('مسیر VERSION مقصد فایل نیست.');
         }
         $versionBackup = null;
