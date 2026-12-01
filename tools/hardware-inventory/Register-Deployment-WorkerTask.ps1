@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$TicketRoot,
     [Parameter(Mandatory=$true)][string]$PhpPath,
-    [string]$TaskName = 'Ticket-HardwareInventory-DeploymentWorker'
+    [string]$TaskName = 'Ticket-HardwareInventory-DeploymentWorker',
+    [ValidateRange(1,8)][int]$WorkerCount = 3
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $TicketRoot).Path
@@ -26,7 +27,10 @@ $action = New-ScheduledTaskAction -Execute $php -Argument ('"{0}" --max-jobs=10 
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Resumable background deployment of Ticket Hardware Inventory Windows Agents' -Force | Out-Null
-Write-Host "Registered scheduled task: $TaskName"
-Write-Host "It runs as SYSTEM every minute and processes up to 10 queued device jobs per invocation."
+for ($i=1; $i -le $WorkerCount; $i++) {
+    $name = if ($WorkerCount -eq 1) { $TaskName } else { '{0}-{1:D2}' -f $TaskName,$i }
+    Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Resumable background deployment of Ticket Hardware Inventory Windows Agents' -Force | Out-Null
+    Write-Host "Registered scheduled task: $name"
+}
+Write-Host "Registered $WorkerCount independent workers. Each runs as SYSTEM and processes up to 10 queued device jobs per invocation."
 Write-Host "Ensure the key file ACL grants read access only to SYSTEM and the Ticket web-server service identity."
