@@ -12,6 +12,7 @@ function hwi_record_event(PDO $pdo, int $agentId, string $eventType, array $deta
         ->execute([$agentId, $uuid, $eventType, date('Y-m-d H:i:s'), is_string($json) ? $json : '{}']);
 }
 
+require_once __DIR__ . '/DomainIntegration.php';
 
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
 function hardware_inventory_render_page(array $user): never
@@ -29,6 +30,63 @@ function hardware_inventory_render_page(array $user): never
     $selectedId = max(0, (int) ($_GET['id'] ?? 0));
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId === 0) {
         require_csrf();
+        $hwiAction = (string) ($_POST['hwi_action'] ?? '');
+        if ($hwiAction === 'discover_domain') {
+            require_permission('hardware_inventory.manage');
+            $found = hwi_domain_discover(10000);
+            $_SESSION['hwi_domain_computers'] = $found;
+            $_SESSION['hwi_domain_selected'] = [];
+            flash('success', count($found) . ' رایانه از Active Directory دریافت شد. هنوز هیچ بررسی شبکه‌ای اجرا نشده است.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'probe_domain_selected') {
+            require_permission('hardware_inventory.manage');
+            $selectedHosts = hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? []));
+            $probeResults = hwi_domain_probe_selected($selectedHosts);
+            $computers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+            $_SESSION['hwi_domain_selected'] = array_values(array_map(static fn(array $r): string => $r['hostname'], $probeResults));
+            foreach ($computers as &$pc) {
+                $key = strtolower((string) ($pc['hostname'] ?? ''));
+                if (isset($probeResults[$key])) {
+                    $pc['online'] = $probeResults[$key]['online'];
+                    $pc['scanned_at'] = $probeResults[$key]['scanned_at'];
+                }
+            }
+            unset($pc);
+            $_SESSION['hwi_domain_computers'] = $computers;
+            $onlineCount = count(array_filter($probeResults, static fn(array $r): bool => $r['online']));
+            flash('success', count($probeResults) . ' رایانه انتخاب‌شده بررسی شد؛ ' . $onlineCount . ' آنلاین و ' . (count($probeResults) - $onlineCount) . ' آفلاین/غیرقابل‌دسترسی.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'deploy_domain_selected') {
+            require_permission('hardware_inventory.manage');
+            $deployment = hwi_domain_deploy_selected(
+                hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])),
+                ['username'=>(string)($_POST['domain_username'] ?? ''),'password'=>(string)($_POST['domain_password'] ?? '')],
+                $viewer
+            );
+            $_SESSION['hwi_domain_selected'] = array_values(array_map(static fn(array $r): string => (string)$r['hostname'], array_filter($deployment['results'], static fn(array $r): bool => in_array($r['status'], ['deployed','failed','offline'], true))));
+            $_SESSION['hwi_deploy_results_once'] = $deployment['results'];
+            $_SESSION['hwi_agent_tokens_once'] = $deployment['tokens'];
+            $deployedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'deployed'));
+            $failedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'failed'));
+            flash($failedCount > 0 ? 'warning' : 'success', $deployedCount . ' Agent نصب و سرویس آن راه‌اندازی شد؛ دریافت اولین شناسنامه در انتظار است. ' . $failedCount . ' مورد ناموفق و ' . $deployment['offline'] . ' مورد آفلاین بود.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'register_domain_selected') {
+            require_permission('hardware_inventory.manage');
+            $result = hwi_domain_register_selected(hwi_domain_selected_from_discovery((array)($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])), $viewer);
+            $_SESSION['hwi_agent_tokens_once'] = $result['tokens'];
+            $_SESSION['hwi_domain_registration_result'] = $result['devices'];
+            $_SESSION['hwi_domain_registration_errors_once'] = $result['errors'] ?? [];
+            $registrationErrors = count((array) ($result['errors'] ?? []));
+            flash($registrationErrors > 0 ? 'warning' : 'success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت/شناسایی شد؛ ' . $registrationErrors . ' مورد به دلیل غیرفعال بودن Agent رد شد. توکن موارد جدید فقط همین یک‌بار نمایش داده می‌شود.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
         if ((string) ($_POST['hwi_action'] ?? '') === 'create_agent') {
             require_permission('hardware_inventory.manage');
             $label = trim((string) ($_POST['token_label'] ?? 'agent'));
@@ -257,13 +315,80 @@ function hardware_inventory_render_page(array $user): never
         foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
             $isAuto = !empty($field['auto']);
             $value = $isAuto ? ($exportAutoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? '');
-            $exportRows[] = [(string) $section['title'], (string) $field['label'], hwi_profile_text($value), $isAuto ? 'خودکار' : 'دستی'];
+            $fieldStatus = $isAuto ? hwi_profile_field_status($exportAutoValues, (string) $field['key']) : '';
+            $exportRows[] = [(string) $section['title'], (string) $field['label'], hwi_profile_text($value), $isAuto ? 'خودکار' : 'دستی', $fieldStatus];
         }
         hwi_record_event(db(), $selectedId, 'profile_exported', ['snapshot_id'=>(int) ($snapshot['id'] ?? 0)], (int) ($viewer['id'] ?? 0) ?: null);
-        excel_download('hardware-profile-' . $selectedId . '.xlsx', 'شناسنامه سخت‌افزاری', ['بخش', 'عنوان فیلد', 'مقدار', 'روش تکمیل'], $exportRows);
+        excel_download('hardware-profile-' . $selectedId . '.xlsx', 'شناسنامه سخت‌افزاری', ['بخش', 'عنوان فیلد', 'مقدار', 'روش تکمیل', 'وضعیت برداشت'], $exportRows);
     }
 
     render_header('Inventory مستقل', $viewer);
+    $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
+    unset($_SESSION['hwi_agent_tokens_once']);
+    $deploymentResults = $_SESSION['hwi_deploy_results_once'] ?? [];
+    unset($_SESSION['hwi_deploy_results_once']);
+    $registrationErrorsOnce = $_SESSION['hwi_domain_registration_errors_once'] ?? [];
+    unset($_SESSION['hwi_domain_registration_errors_once']);
+    if (is_array($registrationErrorsOnce) && $registrationErrorsOnce !== []) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>موارد ردشده در ثبت Agent</h2><ul>';
+        foreach ($registrationErrorsOnce as $registrationError) {
+            if (!is_array($registrationError)) continue;
+            echo '<li>' . e((string)($registrationError['hostname'] ?? '')) . ' — ' . e((string)($registrationError['message'] ?? '')) . '</li>';
+        }
+        echo '</ul></section>';
+    }
+    if (is_array($deploymentResults) && $deploymentResults !== []) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>نتیجه نصب Agent و شروع استخراج</h2><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>وضعیت</th><th>جزئیات</th></tr></thead><tbody>';
+        foreach ($deploymentResults as $resultRow) {
+            if (!is_array($resultRow)) continue;
+            $status = (string)($resultRow['status'] ?? '');
+            $label = $status === 'deployed' ? 'Agent نصب شد؛ ارسال شناسنامه در حال آغاز است' : ($status === 'offline' ? 'آفلاین؛ رد شد' : 'ناموفق');
+            echo '<tr><td>' . e((string)($resultRow['hostname'] ?? '')) . '</td><td>' . e($label) . '</td><td>' . e((string)($resultRow['message'] ?? '')) . '</td></tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
+    if (is_array($domainTokens) && $domainTokens !== []) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
+        foreach ($domainTokens as $entry) {
+            echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" onclick="this.select()"></td></tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
+    $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+    if ($canManage) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>فهرست فقط از LDAP دریافت می‌شود. بررسی آنلاین‌بودن و هر عملیات بعدی صرفاً روی رایانه‌هایی اجرا می‌شود که تیک آن‌ها را انتخاب کرده‌اید.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form>';
+        if ($domainComputers !== []) {
+            $hwiSecurePage = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+                || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+            echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field();
+            if ($hwiSecurePage) {
+                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent <input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label><label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>';
+            } else {
+                echo '<p class="muted">برای جلوگیری از ارسال رمز به‌صورت ناامن، فیلدهای نصب Agent فقط در اتصال HTTPS نمایش داده می‌شوند.</p>';
+            }
+            echo '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>حساب AD</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
+            foreach ($domainComputers as $pc) {
+                if (!is_array($pc)) continue;
+                $host = (string)($pc['hostname'] ?? '');
+                $checked = in_array($host, (array) ($_SESSION['hwi_domain_selected'] ?? []), true);
+                $online = $pc['online'] ?? null;
+                $enabled = array_key_exists('enabled', $pc) ? (bool)$pc['enabled'] : null;
+                $adBadge = $enabled === true ? '<span class="badge success">فعال</span>' : ($enabled === false ? '<span class="badge">غیرفعال</span>' : '<span class="badge">نامشخص</span>');
+                $networkBadge = $online === true ? '<span class="badge success">آنلاین</span>' : ($online === false ? '<span class="badge">آفلاین / غیرقابل‌دسترسی</span>' : '<span class="badge">بررسی‌نشده</span>');
+                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td><td>' . e($host) . '</td><td>' . e((string)($pc['os'] ?? '')) . ' ' . e((string)($pc['os_version'] ?? '')) . '</td><td>' . $adBadge . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string)($pc['dn'] ?? '')) . '</td></tr>';
+            }
+            echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button>';
+            if ($hwiSecurePage) {
+                echo '<button class="btn btn-primary" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent و استخراج فقط رایانه‌های انتخاب‌شده</button>';
+            } else {
+                echo '<button class="btn btn-primary" type="button" disabled>نصب خودکار فقط در HTTPS فعال است</button>';
+            }
+            echo '<button class="btn btn-secondary" type="submit" name="hwi_action" value="register_domain_selected">فقط ثبت هویت Agent</button></div><p class="muted">نصب خودکار از طریق SMB و PowerShell Remoting با اعتبارنامه مدیر محلی انجام می‌شود؛ سرویس Agent پس از نصب با هویت SYSTEM اجرا خواهد شد. فقط میزبان‌های تیک‌خورده و آنلاین پردازش می‌شوند؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p></form>';
+        } else {
+            echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
+        }
+        echo '</section>';
+    }
     $oneTimeToken = $_SESSION['hwi_agent_token_once'] ?? null;
     unset($_SESSION['hwi_agent_token_once']);
     if (is_array($oneTimeToken) && !empty($oneTimeToken['token'])) {
@@ -378,6 +503,8 @@ function hardware_inventory_render_page(array $user): never
                     echo '<div class="form-group" style="min-width:0"><label for="hwi-profile-' . e($key) . '">' . e($label) . (!empty($field['auto']) ? ' <small class="muted">(خودکار)</small>' : ' <small class="muted">(دستی)</small>') . '</label>';
                     if (!empty($field['auto'])) {
                         echo '<div id="hwi-profile-' . e($key) . '" class="form-control" style="min-height:38px;background:var(--surface-2,#f5f5f5);padding:9px 11px;border-radius:8px;overflow-wrap:anywhere">' . e($value !== '' ? $value : 'در برداشت موجود نیست') . '</div>';
+                        $fieldStatus = hwi_profile_field_status($autoValues, $key);
+                        if ($fieldStatus !== '') echo '<small class="muted" style="display:block;margin-top:5px">' . e($fieldStatus) . '</small>';
                     } elseif (!$canManage) {
                         echo '<div class="form-control" style="min-height:38px;padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere">' . e($value !== '' ? $value : 'ثبت نشده') . '</div>';
                     } elseif (($field['type'] ?? '') === 'textarea') {
