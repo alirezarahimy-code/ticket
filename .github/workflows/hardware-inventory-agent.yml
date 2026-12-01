@@ -398,7 +398,7 @@ jobs:
               "048-hardware-inventory-view-permission-dependency.sql"
             ],
             "files": [
-              "VERSION", "README.md", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
+              "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
