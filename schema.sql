@@ -1634,7 +1634,8 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.12', '044-hardware-inventory-notes-and-tags.sql'),
     ('1.63.12', '045-hardware-inventory-profiles.sql'),
     ('1.63.12', '046-hardware-inventory-security-hardening.sql'),
-    ('1.63.12', '047-hardware-inventory-independent-permissions.sql');
+    ('1.63.12', '047-hardware-inventory-independent-permissions.sql'),
+    ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql');
 
 
 
@@ -1682,7 +1683,7 @@ CREATE TABLE IF NOT EXISTS food_reconciliation_change_audit (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
--- Hardware Inventory fresh-install baseline (migrations 043-hardware-inventory-core.sql through 046-hardware-inventory-security-hardening.sql).
+-- Hardware Inventory fresh-install baseline (migrations 043 through 048).
 -- Hardware Inventory مستقل؛ مالک داده: ماژول hardware-inventory
 -- فقط جداول جدید؛ هیچ تغییری در assets یا tickets انجام نمی‌شود.
 CREATE TABLE IF NOT EXISTS hardware_inventory_agents (
@@ -1782,3 +1783,16 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_rate_limits (
     PRIMARY KEY (scope_type,scope_key),
     KEY idx_hwi_rate_window (window_started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 1.63.13: principals that can manage or export Inventory must also be able to view it.
+INSERT IGNORE INTO role_permissions (role, permission)
+SELECT DISTINCT role, 'hardware_inventory.view'
+FROM role_permissions
+WHERE permission IN ('hardware_inventory.manage', 'hardware_inventory.export');
+
+INSERT IGNORE INTO user_access_group_permissions (group_id, permission_code, assigned_by)
+SELECT group_id, 'hardware_inventory.view', MAX(assigned_by)
+FROM user_access_group_permissions
+WHERE permission_code IN ('hardware_inventory.manage', 'hardware_inventory.export')
+GROUP BY group_id;
