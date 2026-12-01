@@ -261,7 +261,7 @@ $check('internal code-signing and endpoint trust bootstrap scripts are included'
 
 
 $deployScript = $read('modules/hardware-inventory/agent/deploy-via-smb.ps1');
-$check('selected extraction action probes only checked hosts before Agent deployment', str_contains($page, 'deploy_domain_selected') && str_contains($domainIntegration, 'hwi_domain_probe_selected($selectedHosts)'));
+$check('selected deployment is queued from the page and the worker probes only its selected host', str_contains($page, 'hwi_domain_enqueue_selected(') && str_contains($deploymentQueue, 'hwi_domain_ping_hosts([$host])'));
 $check('checkbox POSTs are restricted to the current session AD discovery list', str_contains($domainIntegration, 'function hwi_domain_selected_from_discovery') && substr_count($page, 'hwi_domain_selected_from_discovery(') >= 3);
 $check('disabled AD computer accounts are shown and excluded from Agent enrollment', str_contains($page, 'حساب AD') && str_contains($domainIntegration, "empty(") && str_contains($domainIntegration, "'enabled'"));
 $check('remote Agent deployment uses encrypted PowerShell remoting and runs installer elevated', str_contains($deployScript, 'New-PSSession -ComputerName $ComputerName -Credential $credential') && str_contains($deployScript, 'Invoke-Command -Session $session') && str_contains($deployScript, '[Security.SecureString]$TokenSecureString'));
