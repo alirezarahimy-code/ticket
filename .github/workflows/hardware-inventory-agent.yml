@@ -64,6 +64,8 @@ on:
       - 'migrations/045-hardware-inventory-profiles.sql'
       - 'migrations/046-hardware-inventory-security-hardening.sql'
       - 'migrations/047-hardware-inventory-independent-permissions.sql'
+      - 'migrations/048-hardware-inventory-view-permission-dependency.sql'
+      - 'migrations/049-hardware-inventory-deployment-queue.sql'
       - 'permissions.php'
       - 'asset-profile.php'
       - 'asset-names.php'
@@ -276,7 +278,7 @@ jobs:
       - name: Validate PowerShell installer scripts
         shell: pwsh
         run: |
-          foreach ($script in @("tools/hardware-inventory/Register-Deployment-WorkerTask.ps1", "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
+          foreach ($script in @("tools/hardware-inventory/Register-Deployment-WorkerTask.ps1", "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1", "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1", "modules/hardware-inventory/agent/uninstall.ps1", "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1", "tests/hardware-inventory-agent-smoke/installer-rollback.ps1", "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1", "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
