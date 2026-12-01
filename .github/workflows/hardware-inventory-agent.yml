@@ -20,6 +20,7 @@ on:
       - 'migrations/045-hardware-inventory-profiles.sql'
       - 'migrations/046-hardware-inventory-security-hardening.sql'
       - 'migrations/047-hardware-inventory-independent-permissions.sql'
+      - 'migrations/048-hardware-inventory-view-permission-dependency.sql'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
@@ -338,7 +339,7 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/hardware-inventory-update"
           mkdir -p "$stage/files" "$stage/migrations"
-          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql 046-hardware-inventory-security-hardening.sql 047-hardware-inventory-independent-permissions.sql; do
+          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql 046-hardware-inventory-security-hardening.sql 047-hardware-inventory-independent-permissions.sql 048-hardware-inventory-view-permission-dependency.sql; do
             test -s "migrations/$migration"
             cp "migrations/$migration" "$stage/migrations/$migration"
           done
@@ -392,7 +393,8 @@ jobs:
               "043-hardware-inventory-core.sql",
               "044-hardware-inventory-notes-and-tags.sql",
               "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql",
-              "047-hardware-inventory-independent-permissions.sql"
+              "047-hardware-inventory-independent-permissions.sql",
+              "048-hardware-inventory-view-permission-dependency.sql"
             ],
             "files": [
               "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
@@ -470,7 +472,7 @@ jobs:
             "branch": "${GITHUB_REF_NAME}",
             "commit": "${GITHUB_SHA}",
             "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
-            "database_migrations": ["043-hardware-inventory-core.sql", "044-hardware-inventory-notes-and-tags.sql", "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql", "047-hardware-inventory-independent-permissions.sql"],
+            "database_migrations": ["043-hardware-inventory-core.sql", "044-hardware-inventory-notes-and-tags.sql", "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql", "047-hardware-inventory-independent-permissions.sql", "048-hardware-inventory-view-permission-dependency.sql"],
             "agent": "Windows x64 self-contained; PowerShell installer",
             "msi_signed": false,
             "main_branch_modified": false
