@@ -135,3 +135,7 @@ php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --pro
 اسکریپت tools/hardware-inventory/Register-Deployment-WorkerTask.ps1 یک Task در Windows Task Scheduler ثبت می‌کند که با حساب SYSTEM هر دقیقه Worker را اجرا می‌کند. پارامترهای آن TicketRoot و PhpPath هستند؛ برای نمونه در محیط XAMPP مسیر ریشه C:\xampp\htdocs\ticket و PHP برابر C:\xampp\php\php.exe است. Worker در هر اجرا حداکثر ۱۰ Job را پردازش می‌کند. برای ظرفیت بیشتر می‌توان چند Task با نام‌های متفاوت ثبت کرد؛ Lease دیتابیس از اجرای هم‌زمان یک Job توسط دو Worker جلوگیری می‌کند.
 
 لغو عملیات، کارهای در صف را متوقف می‌کند؛ Jobی که نصبش شروع شده برای جلوگیری از قطع ناایمن اجازه دارد تمام شود. وضعیت هر رایانه، تعداد تلاش و آخرین خطا در صفحه Inventory نمایش داده می‌شود. آزمون واقعی Padvish، SMB/WinRM و کلاینت‌های سازمانی همچنان نیازمند پایلوت در شبکه مقصد است.
+
+برای ساخت امن کلید صف، اسکریپت tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1 را با دسترسی Administrator اجرا کنید. پارامتر WebServiceIdentity باید حساب واقعی اجرای Apache/IIS باشد؛ در نصب XAMPP که Apache به‌صورت LocalSystem اجرا می‌شود مقدار پیش‌فرض مناسب است. اسکریپت کلید تصادفی ۳۲ بایتی را زیر ProgramData می‌سازد، ACL پوشه و فایل را محدود می‌کند و متغیر Machine را تنظیم می‌کند. پس از آن سرویس وب را Restart کنید.
+
+ثبت Worker با پیش‌فرض سه پردازشگر مستقل انجام می‌شود؛ در صورت نیاز تعداد را با پارامتر WorkerCount از ۱ تا ۸ تغییر دهید. هر Worker حداکثر ۱۰ Job را در هر نوبت اجرا می‌کند و Lease دیتابیس مانع اجرای تکراری یک Job می‌شود.
