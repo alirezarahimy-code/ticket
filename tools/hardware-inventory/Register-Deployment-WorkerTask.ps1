@@ -11,7 +11,7 @@ $php = (Resolve-Path -LiteralPath $PhpPath).Path
 $worker = Join-Path $root 'tools\run-hardware-inventory-deployment-worker.php'
 if (-not (Test-Path -LiteralPath $worker -PathType Leaf)) { throw "Worker script not found: $worker" }
 $keyFile = [Environment]::GetEnvironmentVariable('HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE','Machine')
-$thumb = [Environment]::GetEnvironmentVariable('HWI_AGENT_SIGNER_THUMBPRINT','Machine')
+$thumb = ([Environment]::GetEnvironmentVariable('HWI_AGENT_SIGNER_THUMBPRINT','Machine') -replace '\s','').ToUpperInvariant()
 if ([string]::IsNullOrWhiteSpace($keyFile) -or -not (Test-Path -LiteralPath $keyFile -PathType Leaf)) {
     throw 'Set machine environment variable HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE to an ACL-protected Base64 key file before registering the task.'
 }
