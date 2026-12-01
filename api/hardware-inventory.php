@@ -200,6 +200,7 @@ try {
     $agent = $find->fetch(PDO::FETCH_ASSOC);
     if (!$agent || (int) $agent['is_enabled'] !== 1) {
         $pdo->rollBack();
+        hwi_security_log('agent_authentication_rejected', $agentUuid);
         hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
     }
 
