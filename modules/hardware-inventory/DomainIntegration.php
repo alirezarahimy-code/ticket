@@ -513,6 +513,10 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     }
     $endpoint = hwi_domain_agent_endpoint();
     if (!preg_match('#^https://#i', $endpoint)) throw new RuntimeException('نشانی API برای Agent باید HTTPS باشد.');
+    $signerThumbprint = strtoupper(preg_replace('/\\s+/', '', (string) (getenv('HWI_AGENT_SIGNER_THUMBPRINT') ?: '')));
+    if (!preg_match('/^[A-F0-9]{40}$/', $signerThumbprint)) {
+        throw new RuntimeException('برای استقرار خودکار، اثرانگشت ۴۰ رقمی گواهی Code Signing را در HWI_AGENT_SIGNER_THUMBPRINT تنظیم کنید؛ Agent بدون امضای ناشر مورد اعتماد از راه دور نصب نمی‌شود.');
+    }
 
     $probe = hwi_domain_probe_selected($selectedHosts);
     $onlineHosts = [];
@@ -546,7 +550,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     $jobs = [];
     foreach ($tokensByHost as $key => $tokenRow) {
         $jobs[$key] = [
-            'cmd'=>[$powershell,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-ComputerName',(string)$tokenRow['hostname'],'-AgentId',(string)$tokenRow['uuid'],'-Endpoint',$endpoint],
+            'cmd'=>[$powershell,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-ComputerName',(string)$tokenRow['hostname'],'-AgentId',(string)$tokenRow['uuid'],'-Endpoint',$endpoint,'-ExpectedSignerThumbprint',$signerThumbprint],
             'env'=>['ITSM_SCAN_USER'=>$login,'ITSM_SCAN_PASS'=>$password,'ITSM_HWI_TOKEN'=>(string)$tokenRow['token']],
         ];
     }
