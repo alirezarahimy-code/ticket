@@ -73,15 +73,39 @@ function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, a
     $thumbprint = strtoupper(preg_replace('/\s+/', '', (string) (getenv('HWI_AGENT_SIGNER_THUMBPRINT') ?: '')));
     if (!preg_match('/^[A-F0-9]{40}$/', $thumbprint)) throw new RuntimeException('اثر انگشت ۴۰ رقمی گواهی Code Signing سازمان در HWI_AGENT_SIGNER_THUMBPRINT تنظیم نشده است.');
 
-    $registration = hwi_domain_register_selected($selectedHosts, $user, true);
+    // Do not rotate credentials or enqueue duplicate installs while a prior job for
+    // the same endpoint is queued/running in another batch.
+    $pdo = db();
+    $cleanHosts = [];
+    foreach ($selectedHosts as $host) {
+        $host = trim((string)$host);
+        if ($host !== '' && preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host)) $cleanHosts[strtolower($host)] = $host;
+    }
+    if ($cleanHosts === []) throw new RuntimeException('هیچ نام رایانه معتبری برای صف نصب وجود ندارد.');
+    $active = [];
+    $hostList = array_values($cleanHosts);
+    foreach (array_chunk($hostList, 400) as $chunk) {
+        $marks = implode(',', array_fill(0, count($chunk), '?'));
+        $q = $pdo->prepare("SELECT DISTINCT LOWER(hostname) FROM hardware_inventory_deployment_jobs WHERE status IN ('queued','running') AND hostname IN ({$marks})");
+        $q->execute($chunk);
+        foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $name) $active[(string)$name] = true;
+    }
+    $eligible = [];
+    $preErrors = [];
+    foreach ($cleanHosts as $key=>$host) {
+        if (isset($active[$key])) $preErrors[] = ['hostname'=>$host,'message'=>'برای این رایانه یک عملیات نصب در صف یا در حال اجرا وجود دارد؛ ابتدا همان عملیات را تکمیل یا لغو کنید.'];
+        else $eligible[] = $host;
+    }
+    if ($eligible === []) return ['batch_id'=>0,'batch_uuid'=>'','queued'=>0,'errors'=>$preErrors];
+    $registration = hwi_domain_register_selected($eligible, $user, true);
     $tokens = (array) ($registration['tokens'] ?? []);
+    $registrationErrors = array_merge($preErrors, (array)($registration['errors'] ?? []));
     if ($tokens === []) {
-        return ['batch_id'=>0, 'batch_uuid'=>'', 'queued'=>0, 'errors'=>(array)($registration['errors'] ?? [])];
+        return ['batch_id'=>0, 'batch_uuid'=>'', 'queued'=>0, 'errors'=>$registrationErrors];
     }
     $domain = trim((string) ldap_cfg('domain_suffix', ''));
     if (strpos($username, '\\') === false && strpos($username, '@') === false && $domain !== '') $username = $domain . '\\' . $username;
 
-    $pdo = db();
     $pdo->beginTransaction();
     try {
         $batchUuid = hwi_deployment_uuid();
@@ -97,11 +121,11 @@ function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, a
             $insert->execute([$batchId, (int)$row['id'], (string)$row['hostname'], $secret]);
             hwi_deployment_audit($pdo, (int)$row['id'], 'agent_remote_deployment_queued', ['hostname'=>(string)$row['hostname'],'batch_uuid'=>$batchUuid], (int)($user['id'] ?? 0) ?: null);
         }
-        foreach ((array)($registration['errors'] ?? []) as $error) {
+        foreach ($registrationErrors as $error) {
             if (!empty($error['id'])) hwi_deployment_audit($pdo, (int)$error['id'], 'agent_remote_deployment_blocked', ['hostname'=>(string)($error['hostname'] ?? ''),'reason'=>(string)($error['message'] ?? 'registration_blocked')], (int)($user['id'] ?? 0) ?: null);
         }
         $pdo->commit();
-        return ['batch_id'=>$batchId, 'batch_uuid'=>$batchUuid, 'queued'=>count($tokens), 'errors'=>(array)($registration['errors'] ?? [])];
+        return ['batch_id'=>$batchId, 'batch_uuid'=>$batchUuid, 'queued'=>count($tokens), 'errors'=>$registrationErrors];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -118,6 +142,14 @@ function hwi_deployment_cancel_batch(int $batchId, int $actorId): void
         if (!$q->fetchColumn()) throw new RuntimeException('دسته نصب پیدا نشد.');
         $pdo->prepare("UPDATE hardware_inventory_deployment_batches SET cancel_requested=1,status='cancelling' WHERE id=? AND status IN ('queued','running','cancelling')")->execute([$batchId]);
         $pdo->prepare("UPDATE hardware_inventory_deployment_jobs SET status='cancelled',secret_ciphertext=NULL,completed_at=NOW(),lease_token=NULL,lease_until=NULL WHERE batch_id=? AND status='queued'")->execute([$batchId]);
+        $counts = $pdo->prepare("SELECT SUM(status IN ('queued','running')) AS pending,SUM(status='succeeded') AS succeeded,SUM(status='failed') AS failed,SUM(status='offline') AS offline,SUM(status='cancelled') AS cancelled FROM hardware_inventory_deployment_jobs WHERE batch_id=?");
+        $counts->execute([$batchId]);
+        $c = $counts->fetch(PDO::FETCH_ASSOC) ?: [];
+        if ((int)($c['pending'] ?? 0) === 0) {
+            $final = (int)($c['succeeded'] ?? 0) > 0 ? 'completed_with_errors' : 'cancelled';
+            $pdo->prepare("UPDATE hardware_inventory_deployment_batches SET status=?,succeeded_jobs=?,failed_jobs=?,offline_jobs=?,cancelled_jobs=?,completed_at=NOW() WHERE id=?")
+                ->execute([$final,(int)($c['succeeded']??0),(int)($c['failed']??0),(int)($c['offline']??0),(int)($c['cancelled']??0),$batchId]);
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -186,9 +218,9 @@ function hwi_deployment_run_one(PDO $pdo, string $workerId): bool
     try {
         $secret = hwi_deployment_decrypt((string)$job['secret_ciphertext']);
         $host = (string)$job['hostname'];
-        $probe = hwi_domain_probe_selected([$host]);
+        $probe = hwi_domain_ping_hosts([$host]);
         $key = strtolower($host);
-        if (empty($probe[$key]['online'])) {
+        if (empty($probe[$key])) {
             $attempt = (int)$job['attempt_count'];
             $final = $attempt >= (int)$job['max_attempts'];
             hwi_deployment_finish($pdo,$job,$final?'offline':'queued','رایانه در حال حاضر از شبکه قابل دسترسی نیست؛ تلاش مجدد زمان‌بندی شد.',min(3600,60*(2 ** max(0,$attempt-1))));
