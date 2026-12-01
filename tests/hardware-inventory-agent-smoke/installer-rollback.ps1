@@ -215,7 +215,11 @@ try {
     Seed-HwiRollbackQueue
 
     # The replacement is deliberately not a Windows service. Its startup must fail after the old service is stopped and moved.
-    Set-Content -LiteralPath (Join-Path $publishPath "HardwareInventory.Agent.exe") -Value "not-a-windows-service"
+    $signedNonServiceFixture = Join-Path $env:SystemRoot "System32\whoami.exe"
+    if (-not (Test-Path -LiteralPath $signedNonServiceFixture -PathType Leaf)) { throw "Windows test runner does not provide the signed whoami.exe rollback fixture." }
+    Copy-Item -LiteralPath $signedNonServiceFixture -Destination (Join-Path $publishPath "HardwareInventory.Agent.exe") -Force
+    $replacementSignature = Get-AuthenticodeSignature -FilePath (Join-Path $publishPath "HardwareInventory.Agent.exe")
+    if ($replacementSignature.Status -ne "Valid") { throw "The signed rollback fixture is not Authenticode-valid: $($replacementSignature.Status)" }
     $secureToken = ConvertTo-SecureString $newTokenText -AsPlainText -Force
     try {
         & $installer -AgentId $agentId -Endpoint "https://localhost:$port/api/hardware-inventory.php" -PublishPath $publishPath -InstallPath $installPath -ServiceName $oldServiceName -TokenSecureString $secureToken
