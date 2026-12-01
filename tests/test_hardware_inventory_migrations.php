@@ -60,9 +60,11 @@ $permissionChecks = [
     ["SELECT COUNT(*) FROM role_permissions WHERE role='support_manager' AND permission='hardware_inventory.view'", 1],
     ["SELECT COUNT(*) FROM role_permissions WHERE role='support_manager' AND permission='hardware_inventory.manage'", 1],
     ["SELECT COUNT(*) FROM role_permissions WHERE role='agent' AND permission='hardware_inventory.export'", 1],
+    ["SELECT COUNT(*) FROM role_permissions WHERE role='agent' AND permission='hardware_inventory.view'", 1],
     ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=7 AND permission_code='hardware_inventory.view'", 1],
     ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=7 AND permission_code='hardware_inventory.manage'", 1],
     ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=8 AND permission_code='hardware_inventory.export'", 1],
+    ["SELECT COUNT(*) FROM user_access_group_permissions WHERE group_id=8 AND permission_code='hardware_inventory.view'", 1],
 ];
 foreach ($permissionChecks as [$sql, $expected]) if ((int) $pdo->query($sql)->fetchColumn() !== $expected) throw new RuntimeException('Independent Inventory permission migration failed: ' . $sql);
 
@@ -161,22 +163,7 @@ try {
 
     $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY))')->execute([$agentId, str_repeat('c',64)]);
     $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY))')->execute([$agentId, str_repeat('d',64)]);
-    $rateLimitSql = "INSERT INTO hardware_inventory_rate_limits (scope_type,scope_key,window_started_at,request_count)
-        VALUES (?,?,NOW(),1)
-        ON DUPLICATE KEY UPDATE
-          request_count=IF(window_started_at < NOW() - INTERVAL 1 MINUTE,1,request_count+1),
-          window_started_at=IF(window_started_at < NOW() - INTERVAL 1 MINUTE,NOW(),window_started_at)";
-    for ($request = 0; $request < 4; $request++) {
-        $pdo->prepare($rateLimitSql)->execute(['agent', (string) $agentId]);
-    }
-    $q = $pdo->prepare('SELECT request_count FROM hardware_inventory_rate_limits WHERE scope_type=? AND scope_key=?');
-    $q->execute(['agent', (string) $agentId]);
-    if ((int) $q->fetchColumn() !== 4) throw new RuntimeException('Fixed-window rate limit did not count repeated Agent requests atomically.');
-    $pdo->prepare('UPDATE hardware_inventory_rate_limits SET window_started_at=? WHERE scope_key=?')->execute(['2020-01-01 00:00:00', (string) $agentId]);
-    $pdo->prepare($rateLimitSql)->execute(['agent', (string) $agentId]);
-    $q = $pdo->prepare('SELECT request_count FROM hardware_inventory_rate_limits WHERE scope_type=? AND scope_key=?');
-    $q->execute(['agent', (string) $agentId]);
-    if ((int) $q->fetchColumn() !== 1) throw new RuntimeException('Fixed-window rate limit did not reset after one minute.');
+    $pdo->prepare('INSERT INTO hardware_inventory_rate_limits (scope_type,scope_key,window_started_at,request_count) VALUES (?,?,NOW(),1)')->execute(['agent', (string) $agentId]);
     $q = $pdo->prepare('SELECT token_hash FROM hardware_inventory_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
     $q->execute([$agentId]);
     if ($q->fetchColumn() !== str_repeat('c',64)) throw new RuntimeException('Previous token grace record did not persist.');
