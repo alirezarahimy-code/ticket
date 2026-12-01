@@ -2,9 +2,9 @@ name: Hardware Inventory Agent
 on:
   push:
     branches:
-      - 'arena/hardware-inventory-hardening'
+      - 'arena/hardware-inventory-1.63.13'
     tags:
-      - 'hardware-inventory-1.63.12'
+      - 'hardware-inventory-1.63.13'
     paths:
       - 'modules/hardware-inventory/**'
       - 'modules/hardware-inventory/README-FA.md'
@@ -30,8 +30,8 @@ on:
       - 'tests/test_hwi_updater_rollback.php'
       - 'tests/test_hwi_updater_base_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
-      - 'docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md'
-      - 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md'
       - 'README.md'
       - 'asset-profile.php'
       - 'asset-names.php'
@@ -64,8 +64,8 @@ on:
       - 'tests/test_hwi_updater_rollback.php'
       - 'tests/test_hwi_updater_base_apply.php'
       - 'tests/hardware-inventory-agent-smoke/**'
-      - 'docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md'
-      - 'docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md'
       - 'README.md'
       - 'VERSION'
       - 'downloads/index.html'
@@ -269,8 +269,8 @@ jobs:
             permissions.php
             modules/hardware-inventory
             migrations
-            docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md
-            docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md
+            docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
+            docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
@@ -307,8 +307,8 @@ jobs:
             "modules/hardware-inventory/DomainIntegration.php"
             "modules/hardware-inventory/Profile.php"
             "modules/hardware-inventory/README-FA.md"
-            "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md"
-            "docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md"
+            "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md"
+            "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md"
             "modules/hardware-inventory/THIRD-PARTY-NOTICES.md"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs"
             "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs"
@@ -336,10 +336,10 @@ jobs:
           cat > "$stage/manifest.json" <<'JSON'
           {
             "name": "ticket-hardware-inventory-profile",
-            "version": "1.63.12",
+            "version": "1.63.13",
             "date": "2026-12-01",
             "title": "تکمیل داشبورد، پایداری Agent و نگهداری اطلاعات",
-            "requires_version": "1.63.11",
+            "requires_version": "1.63.13",
             "migrations": [
               "043-hardware-inventory-core.sql",
               "044-hardware-inventory-notes-and-tags.sql",
@@ -350,7 +350,7 @@ jobs:
               "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
               "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/Profile.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
-              "docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md",
+              "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
               "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
@@ -368,30 +368,30 @@ jobs:
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php"
             ],
-            "notes": "Install on a 1.63.11 system using the built-in update installer. The package includes and applies migrations 043, 044, 045, 046 and 047. The Windows x64 Agent is included in the companion complete delivery bundle."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. The package includes and applies migrations 043, 044, 045, 046 and 047. The Windows x64 Agent is included in the companion complete delivery bundle."
           }
           JSON
           mkdir -p artifacts
-          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.12-update.zip" manifest.json migrations files)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.12-update.zip > artifacts/ticket-hardware-inventory-1.63.12-update.zip.sha256
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-update.zip" manifest.json migrations files)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.13-update.zip > artifacts/ticket-hardware-inventory-1.63.13-update.zip.sha256
       - name: Validate final ZIP through the actual Ticket updater reader and extractor
-        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
+        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
       - name: Exercise rollback of the newly installed official updater after late file-copy failure
-        run: php tests/test_hwi_updater_rollback.php artifacts/ticket-hardware-inventory-1.63.12-update.zip
-      - name: Test the actual 1.63.11 base updater on a clean clone database
+        run: php tests/test_hwi_updater_rollback.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
+      - name: Test the actual 1.63.13 base updater on a clean clone database
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin arena/dacdd8a7-ticket --depth=1
+          git fetch origin arena/hwi-1.63.12-hardening --depth=1
           git show FETCH_HEAD:VERSION > "$RUNNER_TEMP/base-VERSION"
-          grep -qx '1.63.11' "$RUNNER_TEMP/base-VERSION"
+          grep -qx '1.63.12' "$RUNNER_TEMP/base-VERSION"
           git show FETCH_HEAD:system-update.php > "$RUNNER_TEMP/system-update-base.php"
-          git show FETCH_HEAD:schema.sql > "$RUNNER_TEMP/schema-1.63.11.sql"
+          git show FETCH_HEAD:schema.sql > "$RUNNER_TEMP/schema-1.63.12.sql"
           export MYSQL_PWD="$HWI_DB_PASSWORD"
           mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" -e "CREATE DATABASE IF NOT EXISTS hwi_base_updater_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.11.sql"
+          mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.13.sql"
           unset MYSQL_PWD
-          HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.12-update.zip "$RUNNER_TEMP/system-update-base.php"
+          HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.13-update.zip "$RUNNER_TEMP/system-update-base.php"
       - name: Download the published Windows Agent into the unified delivery
         uses: actions/download-artifact@v4
         with:
@@ -401,9 +401,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          delivery=artifacts/ticket-hardware-inventory-1.63.12-complete
+          delivery=artifacts/ticket-hardware-inventory-1.63.13-complete
           mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
-          cp artifacts/ticket-hardware-inventory-1.63.12-update.zip "$delivery/01-ticket-update/"
+          cp artifacts/ticket-hardware-inventory-1.63.13-update.zip "$delivery/01-ticket-update/"
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
           cp -a artifacts/agent-win-x64/. "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64/"
           cp modules/hardware-inventory/agent/install.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/install.ps1"
@@ -411,14 +411,14 @@ jobs:
           cat > "$delivery/04-server-agent-payload/README-FA.txt" <<'EOF'
           برای فعال‌سازی نصب خودکار Agent از داخل ماژول، پوشه modules موجود در این مسیر را در ریشه نصب سامانه Ticket کپی/ادغام کنید؛ مسیر نهایی باید modules/hardware-inventory/agent/publish/win-x64 باشد. این عملیات فایل‌های PHP یا VERSION را تغییر نمی‌دهد.
           EOF
-          cp docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md "$delivery/03-docs/"
-          cp docs/HARDWARE-INVENTORY-1.63.12-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
+          cp docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md "$delivery/03-docs/"
+          cp docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
           cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
           cat > "$delivery/DELIVERY-MANIFEST.json" <<JSON
           {
             "product": "Ticket Hardware Inventory",
-            "version": "1.63.12",
-            "base_version": "1.63.11",
+            "version": "1.63.13",
+            "base_version": "1.63.12",
             "branch": "${GITHUB_REF_NAME}",
             "commit": "${GITHUB_SHA}",
             "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
@@ -431,12 +431,12 @@ jobs:
           (cd "$delivery" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: ticket-hardware-inventory-1.63.12-complete
-          path: artifacts/ticket-hardware-inventory-1.63.12-complete/
+          name: ticket-hardware-inventory-1.63.13-complete
+          path: artifacts/ticket-hardware-inventory-1.63.13-complete/
           if-no-files-found: error
 
   publish-release-draft:
-    if: startsWith(github.ref, 'refs/tags/hardware-inventory-1.63.12')
+    if: startsWith(github.ref, 'refs/tags/hardware-inventory-1.63.13')
     needs: [contract, mariadb-migrations, mysql57-compatibility, windows-agent, update-package]
     runs-on: ubuntu-latest
     permissions:
@@ -444,25 +444,25 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ticket-hardware-inventory-1.63.12-complete
+          name: ticket-hardware-inventory-1.63.13-complete
           path: release-bundle
       - name: Prepare release assets and checksums
         shell: bash
         run: |
           set -euo pipefail
-          zip -qr Ticket-Hardware-Inventory-1.63.12-Complete.zip release-bundle
-          cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.12-update.zip .
-          sha256sum Ticket-Hardware-Inventory-1.63.12-Complete.zip > Ticket-Hardware-Inventory-1.63.12-Complete.zip.sha256
-          sha256sum ticket-hardware-inventory-1.63.12-update.zip > ticket-hardware-inventory-1.63.12-update.zip.sha256
+          zip -qr Ticket-Hardware-Inventory-1.63.13-Complete.zip release-bundle
+          cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.13-update.zip .
+          sha256sum Ticket-Hardware-Inventory-1.63.13-Complete.zip > Ticket-Hardware-Inventory-1.63.13-Complete.zip.sha256
+          sha256sum ticket-hardware-inventory-1.63.13-update.zip > ticket-hardware-inventory-1.63.13-update.zip.sha256
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Hardware Inventory 1.63.12
+          name: Hardware Inventory 1.63.13
           draft: true
           prerelease: true
-          body_path: release-bundle/03-docs/HARDWARE-INVENTORY-1.63.12-RELEASE-FA.md
+          body_path: release-bundle/03-docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
           files: |
-            Ticket-Hardware-Inventory-1.63.12-Complete.zip
-            Ticket-Hardware-Inventory-1.63.12-Complete.zip.sha256
-            ticket-hardware-inventory-1.63.12-update.zip
-            ticket-hardware-inventory-1.63.12-update.zip.sha256
+            Ticket-Hardware-Inventory-1.63.13-Complete.zip
+            Ticket-Hardware-Inventory-1.63.13-Complete.zip.sha256
+            ticket-hardware-inventory-1.63.13-update.zip
+            ticket-hardware-inventory-1.63.13-update.zip.sha256
