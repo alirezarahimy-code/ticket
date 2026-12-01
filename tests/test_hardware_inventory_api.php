@@ -103,7 +103,7 @@ $send = static function (
 ) use ($port, $uuid): array {
     $nonce ??= $uuid();
     $timestamp = (string)(time() + ($timestampOffset ?? 0));
-    $signature = $signatureOverride ?? hash_hmac('sha256', $timestamp . "\\n" . $nonce . "\\n" . $body, $token);
+    $signature = $signatureOverride ?? hash_hmac('sha256', $timestamp . "\n" . $nonce . "\n" . $body, $token);
     $headers = [
         'Content-Type: application/json',
         'X-Agent-Id: ' . $agentUuid,
