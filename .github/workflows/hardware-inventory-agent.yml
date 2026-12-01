@@ -285,7 +285,7 @@ jobs:
           if-no-files-found: error
 
   update-package:
-    needs: [contract, mariadb-migrations, mysql57-compatibility, windows-agent]
+    needs: [contract, mariadb-migrations, mysql57-compatibility, full-app-smoke, windows-agent]
     runs-on: ubuntu-latest
     services:
       mariadb:
