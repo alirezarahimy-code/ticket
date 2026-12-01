@@ -204,7 +204,7 @@ try {
     $assert('unsupported schema version is rejected', $status === 422 && ($body['error'] ?? '') === 'unsupported_schema_version');
 
     [$status, $body] = $send($agentUuid, $token, $payload(['computer' => (object)['hostname' => '']]));
-    $assert('empty hostname is rejected', $status === 422 && ($body['error'] ?? '') === 'hostname_required');
+    $assert('empty hostname is rejected', $status === 422 && ($body['error'] ?? '') === 'hostname_invalid');
 
     [$status, $body] = $send($agentUuid, $token, $payload(['captured_at' => 'not-a-date']));
     $assert('invalid capture timestamp is rejected', $status === 422 && ($body['error'] ?? '') === 'captured_at_invalid');
