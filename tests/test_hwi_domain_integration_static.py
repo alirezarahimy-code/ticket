@@ -15,7 +15,7 @@ def test_ad_discovery_does_not_probe_every_domain_computer():
 def test_network_probe_receives_only_verified_checked_hosts():
     source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
     probe = source.split("function hwi_domain_probe_selected", 1)[1].split("function hwi_domain_register_selected", 1)[0]
-    assert "hwi_ldap_domain_computers(2000)" in probe
+    assert "hwi_ldap_domain_computers(10000)" in probe
     assert "hwi_domain_ping_hosts(array_values($verified), $fallbackIps)" in probe
     assert "hwi_domain_last_known_ips" in source
     assert "count($selected) > 5000" in probe
@@ -30,7 +30,7 @@ def test_domain_registration_does_not_write_legacy_assets():
 
 def test_domain_registration_revalidates_hosts_and_hashes_agent_tokens():
     source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
-    assert "hwi_ldap_domain_computers(2000)" in source
+    assert "hwi_ldap_domain_computers(10000)" in source
     assert "hash('sha256',$token)" in source
     assert "random_bytes(48)" in source
     assert "FOR UPDATE" in source
