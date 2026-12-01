@@ -7,38 +7,50 @@ param(
     [string]$ExpectedSubject
 )
 $ErrorActionPreference = "Stop"
-if(-not (Test-Path -LiteralPath $AgentExe)) { throw "Agent binary not found: $AgentExe" }
-if(-not (Test-Path -LiteralPath $PfxPath)) { throw "PFX file not found: $PfxPath" }
+if(-not (Test-Path -LiteralPath $AgentExe)) { throw "Agent path not found: $AgentExe" }
+if(-not (Test-Path -LiteralPath $PfxPath -PathType Leaf)) { throw "PFX file not found: $PfxPath" }
 if(-not (Get-Command $SignTool -ErrorAction SilentlyContinue)) { throw "signtool.exe not found. Install Windows SDK SignTool." }
+
+$targets = @()
+if(Test-Path -LiteralPath $AgentExe -PathType Container) {
+    $targets = @(Get-ChildItem -LiteralPath $AgentExe -Recurse -File |
+        Where-Object { $_.Extension -in @(".exe",".dll",".msi",".cat") } |
+        Sort-Object FullName)
+} else {
+    $targets = @(Get-Item -LiteralPath $AgentExe)
+}
+if($targets.Count -eq 0) { throw "No signable Agent binaries found." }
+
 $storePath = "Cert:\CurrentUser\My"
 $imported = $null
+$report = [System.Collections.Generic.List[object]]::new()
 try {
-    # Import via SecureString; never put the PFX password in a process argument.
     $imported = Import-PfxCertificate -FilePath $PfxPath -CertStoreLocation $storePath -Password $PfxPassword -ErrorAction Stop
     if(-not $imported) { throw "PFX import returned no certificate." }
     $cert = Get-Item -LiteralPath "$storePath\$($imported.Thumbprint)" -ErrorAction Stop
     if(-not $cert.HasPrivateKey) { throw "The signing certificate has no private key." }
     if($cert.NotBefore -gt (Get-Date) -or $cert.NotAfter -lt (Get-Date)) { throw "The signing certificate is not currently valid." }
     if($ExpectedSubject -and $cert.Subject -notlike "*$ExpectedSubject*") { throw "Certificate subject mismatch: $($cert.Subject)" }
-    $eku = $cert.EnhancedKeyUsageList
-    if($eku -and -not ($eku | Where-Object {$_.ObjectId.Value -eq "1.3.6.1.5.5.7.3.3"})) {
-        throw "Certificate does not include Code Signing EKU."
+    $eku = @($cert.EnhancedKeyUsageList | Where-Object {$_.ObjectId.Value -eq "1.3.6.1.5.5.7.3.3"})
+    if($eku.Count -eq 0) { throw "Certificate must explicitly contain Code Signing EKU (1.3.6.1.5.5.7.3.3)." }
+
+    foreach($file in $targets) {
+        & $SignTool sign /sha1 $cert.Thumbprint /s My /fd SHA256 /tr $TimestampUrl /td SHA256 $file.FullName
+        if($LASTEXITCODE -ne 0) { throw "SignTool failed for $($file.FullName), exit code $LASTEXITCODE" }
+        & $SignTool verify /pa /all /v $file.FullName
+        if($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $($file.FullName)" }
+        $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+        if($sig.Status -ne "Valid") { throw "Signature status for $($file.Name) is $($sig.Status)" }
+        $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+        $report.Add([pscustomobject]@{
+            File=$file.FullName; SHA256=$hash; Status=$sig.Status
+            Subject=$sig.SignerCertificate.Subject
+            Thumbprint=$sig.SignerCertificate.Thumbprint
+            CertificateNotAfter=$sig.SignerCertificate.NotAfter.ToString("o")
+            TimestampSubject=if($sig.TimeStamperCertificate){$sig.TimeStamperCertificate.Subject}else{$null}
+        })
     }
-    & $SignTool sign /sha1 $cert.Thumbprint /s My /fd SHA256 /tr $TimestampUrl /td SHA256 $AgentExe
-    if($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
-    & $SignTool verify /pa /all /v $AgentExe
-    if($LASTEXITCODE -ne 0) { throw "Authenticode verification failed." }
-    $sig = Get-AuthenticodeSignature -FilePath $AgentExe
-    if($sig.Status -ne "Valid") { throw "Signature status is $($sig.Status)" }
-    [pscustomobject]@{
-        File=(Resolve-Path $AgentExe).Path
-        Status=$sig.Status
-        Subject=$sig.SignerCertificate.Subject
-        Thumbprint=$sig.SignerCertificate.Thumbprint
-        NotAfter=$sig.SignerCertificate.NotAfter.ToString("o")
-        TimestampSubject=if($sig.TimeStamperCertificate){$sig.TimeStamperCertificate.Subject}else{$null}
-    } | Format-List
+    $report | Format-Table -AutoSize
 } finally {
-    # Remove only the certificate imported by this invocation; source PFX remains untouched.
     if($imported) { Remove-Item -LiteralPath "$storePath\$($imported.Thumbprint)" -Force -ErrorAction SilentlyContinue }
 }
