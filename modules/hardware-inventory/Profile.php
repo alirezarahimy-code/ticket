@@ -262,5 +262,69 @@ function hwi_profile_auto_values(array $payload): array
         'ad_online' => array_key_exists('online', $directory) ? (bool) $directory['online'] : '',
         'ad_description' => $directory['description'] ?? '',
     ];
+
+    // Keep per-field source health beside the value. A blank caused by a failed
+    // WMI query must not look identical to a successful query that found no device.
+    $fieldQueries = [
+        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model'],
+        'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model'],
+        'root/cimv2|Win32_BIOS' => ['machine_serial'],
+        'root/cimv2|Win32_OperatingSystem' => ['os_name','windows_serial','os_version','os_install_path','os_install_date'],
+        'root/cimv2|Win32_UserProfile' => ['user_count'],
+        'root/cimv2|Win32_PhysicalMemory' => ['ram1','ram2','ram_total'],
+        'root/cimv2|Win32_DiskDrive' => ['disk1_model','disk1_capacity','disk1_serial','disk2_model','disk2_capacity','disk2_serial'],
+        'root/cimv2|Win32_BaseBoard' => ['motherboard_model','motherboard_product','motherboard_serial'],
+        'root/cimv2|Win32_Processor' => ['cpu_model','cpu_serial','cpu_cores'],
+        'root/cimv2|Win32_VideoController' => ['gpu1_model','gpu1_memory','gpu2_model','gpu2_memory'],
+        'root/cimv2|Win32_NetworkAdapterConfiguration' => ['ip_address','mac_address','netcard','connected_network'],
+        'root/cimv2|Win32_SoundDevice' => ['audio'],
+        'root/wmi|WmiMonitorID' => ['monitor_model'],
+        'root/cimv2|Win32_DesktopMonitor' => ['monitor_model'],
+        'root/cimv2|Win32_Printer' => ['printer_model'],
+        'root/cimv2|Win32_PnPEntity' => ['scanner_model','keyboard_model','mouse_model','barcode_reader'],
+        'root/SecurityCenter2|AntiVirusProduct' => ['antivirus'],
+    ];
+    $provenance = [];
+    $collectionStatus = is_array($payload['collection_status'] ?? null) ? $payload['collection_status'] : [];
+    foreach ($fieldQueries as $queryKey => $fieldKeys) {
+        $queryStatus = is_array($collectionStatus[$queryKey] ?? null) ? $collectionStatus[$queryKey] : null;
+        $state = $queryStatus === null || ($queryStatus['attempted'] ?? true) === false || !array_key_exists('ok', $queryStatus) || $queryStatus['ok'] === null
+            ? 'not_attempted'
+            : (($queryStatus['ok'] ?? false) === true ? ((int) ($queryStatus['count'] ?? 0) === 0 ? 'empty' : 'success') : 'failed');
+        $entry = [
+            'collector' => $queryKey,
+            'state' => $state,
+            'count' => isset($queryStatus['count']) ? (int) $queryStatus['count'] : null,
+            'error' => (string) ($queryStatus['error'] ?? ''),
+            'last_attempt_at' => (string) ($queryStatus['last_attempt_at'] ?? ''),
+            'last_success_at' => (string) ($queryStatus['last_success_at'] ?? ''),
+        ];
+        foreach ($fieldKeys as $fieldKey) $provenance[$fieldKey][] = $entry;
+    }
+    $directoryStatus = (string) ($directory['status'] ?? '');
+    $directoryState = $directoryStatus === 'synchronized' ? 'success'
+        : ($directoryStatus === 'not_domain_joined' ? 'not_applicable'
+        : ($directoryStatus === '' ? 'not_attempted' : 'failed'));
+    foreach (['ad_dn','ad_os','ad_os_version','ad_last_logon','ad_last_seen','ad_scanned_at','ad_online','ad_description'] as $fieldKey) {
+        $provenance[$fieldKey][] = ['collector'=>'Active Directory','state'=>$directoryState,'count'=>null,'error'=>(string)($directory['error'] ?? '')];
+    }
+    $values['_field_provenance'] = $provenance;
+    return $values;
+}
+
+/** Human-readable collection status for an automatic profile field. */
+function hwi_profile_field_status(array $autoValues, string $fieldKey): string
+{
+    $sources = $autoValues['_field_provenance'][$fieldKey] ?? [];
+    if (!is_array($sources) || $sources === []) return '';
+    $states = array_values(array_unique(array_map(static fn(array $source): string => (string)($source['state'] ?? 'not_attempted'), array_filter($sources, 'is_array'))));
+    if (in_array('failed', $states, true)) {
+        $errors = array_values(array_unique(array_filter(array_map(static fn(array $source): string => (string)($source['error'] ?? ''), array_filter($sources, 'is_array')))));
+        return 'بررسی ناموفق' . ($errors !== [] ? ' (' . implode('، ', $errors) . ')' : '');
+    }
+    if (in_array('success', $states, true)) return '';
+    if (in_array('empty', $states, true)) return 'پرس‌وجو موفق بود؛ موردی برای این فیلد پیدا نشد';
+    if (in_array('not_applicable', $states, true)) return 'این رایانه عضو دامنه نیست';
+    return 'این بخش در این برداشت بررسی نشده است';
 }
 
