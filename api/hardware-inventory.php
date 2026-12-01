@@ -38,6 +38,20 @@ function hwi_client_ip(): string
     return $remote !== '' ? $remote : 'unknown';
 }
 
+function hwi_security_log(string $event, string $agentUuid = ''): void
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $entry = [
+        'event' => $event,
+        'agent' => preg_match('/^[0-9a-f-]{36}$/i', $agentUuid) ? strtolower($agentUuid) : null,
+        'source_ip_sha256' => hash('sha256', $ip),
+        'occurred_at' => gmdate('c'),
+    ];
+    $line = '[hardware-inventory-security] ' . json_encode($entry, JSON_UNESCAPED_SLASHES);
+    if (function_exists('app_error_log')) app_error_log($line);
+    else error_log($line);
+}
+
 function hwi_rate_limit(PDO $pdo, string $scope, string $key, int $limit): int
 {
     $sql = "INSERT INTO hardware_inventory_rate_limits (scope_type,scope_key,window_started_at,request_count)
@@ -50,6 +64,29 @@ function hwi_rate_limit(PDO $pdo, string $scope, string $key, int $limit): int
     $q->execute([$scope, $key]);
     $count = (int) $q->fetchColumn();
     return $count > $limit ? 0 : $count;
+}
+
+/** Bound the decoded JSON tree independently of the HTTP body-size limit. */
+function hwi_validate_payload_tree(mixed $value, int $depth, int &$nodes): ?string
+{
+    if ($depth > 32) return 'payload_nesting_too_deep';
+    $nodes++;
+    if ($nodes > 50000) return 'payload_too_complex';
+    if (is_string($value)) {
+        if (strlen($value) > 65536) return 'payload_string_too_long';
+        if (str_contains($value, "\0")) return 'payload_string_contains_nul';
+        return null;
+    }
+    if (is_float($value) && !is_finite($value)) return 'payload_number_invalid';
+    if (is_array($value)) {
+        if (count($value) > 10000) return 'payload_collection_too_large';
+        foreach ($value as $key => $child) {
+            if (is_string($key) && (strlen($key) > 128 || preg_match('/[\\x00-\\x1f\\x7f]/', $key))) return 'payload_key_invalid';
+            $error = hwi_validate_payload_tree($child, $depth + 1, $nodes);
+            if ($error !== null) return $error;
+        }
+    }
+    return null;
 }
 
 if (!hwi_request_is_https()) hwi_reply(400, ['ok'=>false,'error'=>'https_required']);
@@ -74,6 +111,9 @@ try {
 if (!$document instanceof stdClass || !is_array($payload)) {
     hwi_reply(400, ['ok'=>false,'error'=>'json_object_required']);
 }
+$payloadNodes = 0;
+$payloadTreeError = hwi_validate_payload_tree($payload, 0, $payloadNodes);
+if ($payloadTreeError !== null) hwi_reply(422, ['ok'=>false,'error'=>$payloadTreeError]);
 if (!isset($payload['schema_version']) || !is_int($payload['schema_version']) || $payload['schema_version'] !== 1) {
     hwi_reply(422, ['ok'=>false,'error'=>'unsupported_schema_version']);
 }
@@ -94,8 +134,9 @@ foreach ($arraySections as $section) {
     if (!isset($payload[$section]) || !is_array($payload[$section]) || !array_is_list($payload[$section])) {
         hwi_reply(422, ['ok'=>false,'error'=>$section.'_array_required']);
     }
+    if (count($payload[$section]) > 10000) hwi_reply(422, ['ok'=>false,'error'=>$section.'_too_many_items']);
     foreach ($payload[$section] as $row) {
-        if (!is_array($row) || array_is_list($row)) {
+        if (!is_array($row) || array_is_list($row) || count($row) > 256) {
             hwi_reply(422, ['ok'=>false,'error'=>$section.'_items_must_be_objects']);
         }
     }
@@ -104,7 +145,7 @@ if (!isset($payload['user_profile_count']) || !is_int($payload['user_profile_cou
     hwi_reply(422, ['ok'=>false,'error'=>'user_profile_count_invalid']);
 }
 $hostname = trim($computer['hostname']);
-if ($hostname === '' || strlen($hostname) > 190) hwi_reply(422, ['ok'=>false,'error'=>'hostname_required']);
+if ($hostname === '' || strlen($hostname) > 190 || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $hostname) !== 1) hwi_reply(422, ['ok'=>false,'error'=>'hostname_invalid']);
 $capturedRaw = $payload['captured_at'] ?? null;
 if (!is_string($capturedRaw) || $capturedRaw === '') hwi_reply(422, ['ok'=>false,'error'=>'captured_at_required']);
 if (!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,7})?(Z|[+-](?:(?:0\\d|1[0-3]):[0-5]\\d|14:00))$/D', $capturedRaw, $timeParts)
@@ -131,17 +172,28 @@ $agentUuid = trim((string) ($_SERVER['HTTP_X_AGENT_ID'] ?? ''));
 $token = trim((string) ($_SERVER['HTTP_X_AGENT_TOKEN'] ?? ''));
 $timestamp = trim((string) ($_SERVER['HTTP_X_AGENT_TIMESTAMP'] ?? ''));
 $nonce = trim((string) ($_SERVER['HTTP_X_AGENT_NONCE'] ?? ''));
+$signature = strtolower(trim((string) ($_SERVER['HTTP_X_AGENT_SIGNATURE'] ?? '')));
 if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $agentUuid)
     || !preg_match('/^[A-Za-z0-9_-]{32,160}$/', $token)
     || !preg_match('/^\d{10}$/', $timestamp)
-    || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)) {
+    || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $nonce)
+    || !preg_match('/^[0-9a-f]{64}$/', $signature)) {
+    hwi_security_log('agent_credentials_rejected', $agentUuid);
     hwi_reply(401, ['ok'=>false,'error'=>'agent_credentials_missing']);
 }
-if (abs(time() - (int) $timestamp) > 300) hwi_reply(401, ['ok'=>false,'error'=>'request_expired']);
+if (abs(time() - (int) $timestamp) > 300) { hwi_security_log('agent_request_expired', $agentUuid); hwi_reply(401, ['ok'=>false,'error'=>'request_expired']); }
 
 try {
     $pdo = db();
     $pdo->beginTransaction();
+
+    /* Apply an IP-level limit before credential lookup to bound unauthenticated attempts. */
+    $ip = hwi_client_ip();
+    if (hwi_rate_limit($pdo, 'ip', hash('sha256', $ip), 300) === 0) {
+        $pdo->commit();
+        hwi_security_log('agent_ip_rate_limited', $agentUuid);
+        hwi_reply(429, ['ok'=>false,'error'=>'rate_limit_exceeded']);
+    }
 
     /* Lock the Agent row in the same transaction as ingest so revoke cannot race a request. */
     $find = $pdo->prepare('SELECT id,token_hash,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
@@ -149,6 +201,7 @@ try {
     $agent = $find->fetch(PDO::FETCH_ASSOC);
     if (!$agent || (int) $agent['is_enabled'] !== 1) {
         $pdo->rollBack();
+        hwi_security_log('agent_authentication_rejected', $agentUuid);
         hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
     }
 
@@ -166,16 +219,23 @@ try {
     }
     if (!$tokenValid) {
         $pdo->rollBack();
+        hwi_security_log('agent_authentication_rejected', $agentUuid);
         hwi_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
     }
 
+    $signedMessage = $timestamp . "\n" . $nonce . "\n" . $raw;
+    $expectedSignature = hash_hmac('sha256', $signedMessage, $token);
+    if (!hash_equals($expectedSignature, $signature)) {
+        $pdo->rollBack();
+        hwi_security_log('agent_signature_rejected', $agentUuid);
+        hwi_reply(401, ['ok'=>false,'error'=>'agent_signature_invalid']);
+    }
+
     $agentId = (int) $agent['id'];
-    /* Fixed-window limits: 120 requests/minute per Agent and 300/minute per source IP.
-       IP addresses are hashed before persistence; no raw client address is stored. */
-    $ip = hwi_client_ip();
-    if (hwi_rate_limit($pdo, 'agent', (string) $agentId, 120) === 0
-        || hwi_rate_limit($pdo, 'ip', hash('sha256', $ip), 300) === 0) {
+    /* Authenticated per-Agent limit; IP limit was already enforced before credential lookup. */
+    if (hwi_rate_limit($pdo, 'agent', (string) $agentId, 120) === 0) {
         $pdo->commit();
+        hwi_security_log('agent_rate_limited', $agentUuid);
         hwi_reply(429, ['ok'=>false,'error'=>'rate_limit_exceeded']);
     }
 
@@ -199,6 +259,7 @@ try {
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
     if ($e instanceof PDOException && (string) $e->getCode() === '23000') hwi_reply(409, ['ok'=>false,'error'=>'nonce_replayed']);
-    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed: '.$e->getMessage());
+    hwi_security_log('agent_ingest_failed');
+    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] ingest failed (' . get_class($e) . ').');
     hwi_reply(500, ['ok'=>false,'error'=>'ingest_failed']);
 }
