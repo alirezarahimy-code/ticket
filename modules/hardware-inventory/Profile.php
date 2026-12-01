@@ -208,7 +208,7 @@ function hwi_profile_auto_values(array $payload): array
     $currentUser = trim((string) ($computer['current_user'] ?? ''));
     $currentUser = trim((string) preg_replace('/^.*\\\\/', '', $currentUser));
 
-    return [
+    $values = [
         'computer_type' => $computerType,
         'user_login' => $currentUser,
         'os_name' => $os['Caption'] ?? '',
