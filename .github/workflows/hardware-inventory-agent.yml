@@ -134,6 +134,7 @@ jobs:
           php -l tools/run-hardware-inventory-deployment-worker.php
           php tests/test_hwi_deployment_queue.php
           php -l modules/hardware-inventory/Profile.php
+          php tests/test_hwi_deployment_queue.php
           php tests/test_hardware_inventory_contract.php
 
       - uses: actions/setup-python@v5
@@ -445,8 +446,7 @@ jobs:
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php",
               "tools/run-hardware-inventory-deployment-worker.php",
-              "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1",
-              "modules/hardware-inventory/DeploymentQueue.php"
+              "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
             "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-048 are retained as the existing baseline and migration 049 adds the durable per-device deployment queue. The Windows x64 Agent and Task Scheduler worker registration script are included in the complete delivery bundle. Remote deployment requires an organization-signed Agent, HWI_AGENT_SIGNER_THUMBPRINT and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
