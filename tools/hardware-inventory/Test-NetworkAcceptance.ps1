@@ -4,6 +4,7 @@ param(
     [string]$SmbSharePath,
     [string]$OutputCsv = ".\hwi-network-acceptance.csv",
     [int]$MaxAdComputers = 10000,
+    [switch]$UseWinRMSSL,
     [switch]$TestDynamicRpc
 )
 $ErrorActionPreference = "Continue"
@@ -66,7 +67,7 @@ try {
 } catch { Add-Result $DomainController "LDAP-Computer-Search" $false $_.Exception.Message }
 
 try {
-    $wsman = Test-WSMan -ComputerName $DomainController -ErrorAction Stop
+    $wsman = if($UseWinRMSSL) { Test-WSMan -ComputerName $DomainController -UseSSL -ErrorAction Stop } else { Test-WSMan -ComputerName $DomainController -ErrorAction Stop }
     Add-Result $DomainController "WinRM-handshake" $true "WSMan handshake succeeded"
 } catch { Add-Result $DomainController "WinRM-handshake" $false $_.Exception.Message }
 
@@ -81,7 +82,8 @@ foreach($client in $Clients) {
         Test-Tcp $client $entry.p $entry.n
     }
     try {
-        $session = New-CimSession -ComputerName $client -ErrorAction Stop
+        $sessionOption = if($UseWinRMSSL) { New-CimSessionOption -UseSsl } else { New-CimSessionOption }
+        $session = New-CimSession -ComputerName $client -SessionOption $sessionOption -ErrorAction Stop
         try {
             $os = Get-CimInstance -CimSession $session -ClassName Win32_OperatingSystem -ErrorAction Stop
             Add-Result $client "CIM-Win32_OperatingSystem" $true "Remote CIM query succeeded; caption=$($os.Caption)"
