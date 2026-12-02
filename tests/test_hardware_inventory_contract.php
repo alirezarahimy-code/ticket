@@ -116,6 +116,11 @@ $mappingFixture = hwi_profile_auto_values([
 ]);
 $check('profile mapping preserves legacy computer identity semantics', ($mappingFixture['machine_model'] ?? '') === 'Dell OptiPlex' && ($mappingFixture['case_model'] ?? '') === 'Dell 7090' && ($mappingFixture['user_login'] ?? '') === 'alice');
 $check('profile mapping orders disks by device index and RAM by slot', ($mappingFixture['disk1_model'] ?? '') === 'First' && str_contains((string) ($mappingFixture['ram1'] ?? ''), 'A'));
+$diskSerialFixture = hwi_profile_auto_values(['physical_disks' => [['Index'=>0,'Model'=>'Disk A','SerialNumber'=>'SERIAL-A'],['Index'=>1,'Model'=>'Disk B','SerialNumber'=>'SERIAL-B']]]);
+$check('physical disk serial numbers are mapped to both fixed legacy profile fields', ($diskSerialFixture['disk1_serial'] ?? '') === 'SERIAL-A' && ($diskSerialFixture['disk2_serial'] ?? '') === 'SERIAL-B');
+$check('derived computer type provenance includes the operating-system query', str_contains($profile, "'root/cimv2|Win32_OperatingSystem' => ['computer_type']"));
+$statusFixture = hwi_profile_auto_values(['collection_status' => ['root/cimv2|Win32_ComputerSystem'=>['attempted'=>true,'ok'=>true,'count'=>1], 'root/cimv2|Win32_SystemEnclosure'=>['attempted'=>true,'ok'=>false,'count'=>0,'error'=>'ManagementException']], 'computer'=>['computer_type'=>'Desktop'], 'operating_system'=>['Caption'=>'Windows 11']]);
+$check('field provenance does not label a populated derived field as fully failed when one fallback source fails', hwi_profile_field_status($statusFixture, 'computer_type') === 'مقدار دریافت شده؛ بخشی از منابع تکمیلی این فیلد با خطا مواجه شده است');
 $check('profile mapping chooses a usable gateway-backed IP instead of APIPA', ($mappingFixture['ip_address'] ?? '') === '10.20.0.10' && ($mappingFixture['mac_address'] ?? '') === '00-11-22-33-44-55' && ($mappingFixture['netcard'] ?? '') === 'Primary Ethernet');
 $check('profile mapping normalizes WMI install date', ($mappingFixture['os_install_date'] ?? '') === '2023-01-02');
 
