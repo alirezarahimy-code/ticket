@@ -1843,6 +1843,7 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_deployment_jobs (
     UNIQUE KEY uq_hwi_deploy_batch_agent (batch_id, agent_id),
     KEY idx_hwi_deploy_job_claim (status, next_attempt_at, lease_until, id),
     KEY idx_hwi_deploy_job_batch_status (batch_id, status, id),
+    KEY idx_hwi_deploy_job_hostname_status (hostname, status),
     CONSTRAINT fk_hwi_deploy_job_batch FOREIGN KEY (batch_id) REFERENCES hardware_inventory_deployment_batches(id) ON DELETE CASCADE,
     CONSTRAINT fk_hwi_deploy_job_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
