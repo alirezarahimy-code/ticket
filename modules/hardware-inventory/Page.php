@@ -319,7 +319,7 @@ function hardware_inventory_render_page(array $user): never
         $exportPayload = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
         $exportPayload = is_array($exportPayload) ? $exportPayload : [];
         $exportAutoValues = hwi_profile_auto_values($exportPayload);
-        $exportRows = [];
+        $exportRows = [[ 'مشخصات دستگاه', 'شناسه اموال', hwi_profile_text((string) ($selected['asset_tag'] ?? '')), 'ثبت دستی', '']];
         foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
             $isAuto = !empty($field['auto']);
             $value = $isAuto ? ($exportAutoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? '');
@@ -544,6 +544,7 @@ function hardware_inventory_render_page(array $user): never
             }
             echo '</section>';
             echo '<style>@media print{body *{visibility:hidden!important}#hardware-profile,#hardware-profile *{visibility:visible!important}#hardware-profile{position:absolute;left:0;top:0;width:100%;border:0!important;box-shadow:none!important}#hardware-profile button,#hardware-profile a{display:none!important}}</style><section class="card" style="padding:20px;margin-top:18px" id="hardware-profile"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>شناسنامه کامل دستگاه</h2><p class="muted">ساختار فیلدها مطابق شناسنامه فعلی سامانه؛ مقادیر خودکار از برداشت انتخاب‌شده و مقادیر دستی از فرم مستقل ذخیره می‌شوند.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">' . ($canExport ? '<button class="btn btn-secondary" type="button" onclick="window.print()">چاپ / ذخیره PDF</button><a class="btn btn-secondary" href="index.php?page=hardware-inventory&id=' . $selectedId . '&export=excel' . ($snapshot ? '&snapshot=' . (int) $snapshot['id'] : '') . '">خروجی Excel</a>' : '') . '</div></div>';
+            echo '<div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px"><div class="form-group"><label>شماره اموال / Asset Tag</label><div class="form-control" style="min-height:38px;padding:9px 11px;overflow-wrap:anywhere">' . e(trim((string) ($selected['asset_tag'] ?? '')) !== '' ? (string) $selected['asset_tag'] : 'ثبت نشده') . '</div></div></div>';
             if ($canManage) echo '<form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="save_profile">';
             foreach (hwi_profile_sections() as $section) {
                 echo '<h3 style="margin:22px 0 12px">' . e((string) $section['title']) . '</h3><div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">';
