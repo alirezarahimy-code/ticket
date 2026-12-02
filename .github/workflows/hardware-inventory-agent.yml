@@ -461,7 +461,7 @@ jobs:
               "tools/run-hardware-inventory-deployment-worker.php",
               "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-047 are retained from base 1.63.12; migrations 048-049 are applied by 1.63.13, with 049 adding the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. This package targets the current main 1.63.12 baseline, which does not include Hardware Inventory. Migrations 043-049 are applied in order when not already recorded; 049 adds the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
@@ -475,7 +475,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin arena/hwi-1.63.12-hardening --depth=1
+          git fetch origin main --depth=1
           git show FETCH_HEAD:VERSION > "$RUNNER_TEMP/base-VERSION"
           grep -qx '1.63.12' "$RUNNER_TEMP/base-VERSION"
           git show FETCH_HEAD:system-update.php > "$RUNNER_TEMP/system-update-base.php"
