@@ -88,10 +88,8 @@ if (trim((string)file_get_contents(APP_ROOT.'/VERSION'))!=='1.63.13') throw new 
 if (trim((string)file_get_contents(APP_ROOT.'/index.php'))==='base-index-sentinel') throw new RuntimeException('Base updater did not replace application files.');
 $updaterText=(string)file_get_contents(APP_ROOT.'/system-update.php');
 if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is_link($target)')) throw new RuntimeException('The package did not replace the legacy updater with the rollback-safe updater.');
-$baseMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.12' AND migration IN ('043-hardware-inventory-core.sql','044-hardware-inventory-notes-and-tags.sql','045-hardware-inventory-profiles.sql','046-hardware-inventory-security-hardening.sql','047-hardware-inventory-independent-permissions.sql')")->fetchColumn();
-$permissionMigration=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration='048-hardware-inventory-view-permission-dependency.sql'")->fetchColumn();
-$newMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration IN ('048-hardware-inventory-view-permission-dependency.sql','049-hardware-inventory-deployment-queue.sql')")->fetchColumn();
-if ($baseMigrations!==5 || $permissionMigration!==1 || $newMigrations!==2) throw new RuntimeException('The 1.63.13 package must preserve migrations 043-047 from 1.63.12 and apply only migrations 048-049.');
+$allModuleMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE version='1.63.13' AND migration IN ('043-hardware-inventory-core.sql','044-hardware-inventory-notes-and-tags.sql','045-hardware-inventory-profiles.sql','046-hardware-inventory-security-hardening.sql','047-hardware-inventory-independent-permissions.sql','048-hardware-inventory-view-permission-dependency.sql','049-hardware-inventory-deployment-queue.sql')")->fetchColumn();
+if ($allModuleMigrations!==7) throw new RuntimeException('A clean main 1.63.12 baseline must apply and record all seven Hardware Inventory migrations 043-049 in 1.63.13.');
 $firstSnapshot = $GLOBALS['hwiBaseUpdaterBackupPaths'][0] . '/system-files-before-update.zip';
 if (!is_file($firstSnapshot)) throw new RuntimeException('Base updater did not create its pre-update file snapshot.');
 $snapshotZip = new ZipArchive();
