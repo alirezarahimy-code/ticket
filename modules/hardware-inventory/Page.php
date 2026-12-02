@@ -213,6 +213,7 @@ function hardware_inventory_render_page(array $user): never
     $selected = null;
     $snapshot = null;
     $snapshotHistory = [];
+    $priorSnapshotPayloads = [];
     $eventHistory = [];
     $agentPage = max(1, (int) ($_GET['page_no'] ?? 1));
     $pageSize = 50;
@@ -278,6 +279,16 @@ function hardware_inventory_render_page(array $user): never
                 $history = db()->prepare('SELECT id,captured_at,received_at FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 50');
                 $history->execute([$selectedId]);
                 $snapshotHistory = $history->fetchAll(PDO::FETCH_ASSOC);
+                if ($snapshot) {
+                    $prior = db()->prepare('SELECT payload_json FROM hardware_inventory_snapshots
+                        WHERE agent_id=? AND (captured_at < ? OR (captured_at = ? AND id < ?))
+                        ORDER BY captured_at DESC,id DESC LIMIT 50');
+                    $prior->execute([$selectedId, $snapshot['captured_at'], $snapshot['captured_at'], (int) $snapshot['id']]);
+                    foreach ($prior->fetchAll(PDO::FETCH_COLUMN) as $priorJson) {
+                        $decodedPrior = json_decode((string) $priorJson, true);
+                        if (is_array($decodedPrior)) $priorSnapshotPayloads[] = $decodedPrior;
+                    }
+                }
                 $p = db()->prepare('SELECT profile_json FROM hardware_inventory_profiles WHERE agent_id=? LIMIT 1');
                 $p->execute([$selectedId]);
                 $profileDecoded = json_decode((string) ($p->fetchColumn() ?: '{}'), true);
@@ -304,7 +315,7 @@ function hardware_inventory_render_page(array $user): never
         require_permission('hardware_inventory.export');
         $exportPayload = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
         $exportPayload = is_array($exportPayload) ? $exportPayload : [];
-        $exportAutoValues = hwi_profile_auto_values($exportPayload);
+        $exportAutoValues = hwi_profile_auto_values_with_history($exportPayload, $priorSnapshotPayloads);
         $exportRows = [['مشخصات دستگاه', 'شماره اموال', hwi_profile_text((string) ($selected['asset_tag'] ?? '')), 'ثبت دستی', '']];
         foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
             $isAuto = !empty($field['auto']);
@@ -458,7 +469,7 @@ function hardware_inventory_render_page(array $user): never
         if ($selected) {
             $data = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
             $data = is_array($data) ? $data : [];
-            $autoValues = hwi_profile_auto_values($data);
+            $autoValues = hwi_profile_auto_values_with_history($data, $priorSnapshotPayloads);
             $computer = is_array($data['computer'] ?? null) ? $data['computer'] : [];
             $os = is_array($data['operating_system'] ?? null) ? $data['operating_system'] : [];
             $directory = is_array($data['directory'] ?? null) ? $data['directory'] : [];
