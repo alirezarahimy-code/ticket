@@ -100,65 +100,87 @@ function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, a
     }
     $endpoint = hwi_domain_agent_endpoint();
     if (!preg_match('#^https://#i', $endpoint)) throw new RuntimeException('نشانی API Agent باید HTTPS باشد.');
-    $thumbprint = strtoupper(preg_replace('/\s+/', '', hwi_deployment_env('HWI_AGENT_SIGNER_THUMBPRINT')));
+    $thumbprint = strtoupper(preg_replace('/\\s+/', '', hwi_deployment_env('HWI_AGENT_SIGNER_THUMBPRINT')));
     if (!preg_match('/^[A-F0-9]{40}$/', $thumbprint)) throw new RuntimeException('اثر انگشت ۴۰ رقمی گواهی Code Signing سازمان در HWI_AGENT_SIGNER_THUMBPRINT تنظیم نشده است.');
 
-    // Do not rotate credentials or enqueue duplicate installs while a prior job for
-    // the same endpoint is queued/running in another batch.
-    $pdo = db();
     $cleanHosts = [];
     foreach ($selectedHosts as $host) {
         $host = trim((string)$host);
         if ($host !== '' && preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host)) $cleanHosts[strtolower($host)] = $host;
     }
     if ($cleanHosts === []) throw new RuntimeException('هیچ نام رایانه معتبری برای صف نصب وجود ندارد.');
-    $active = [];
-    $hostList = array_values($cleanHosts);
-    foreach (array_chunk($hostList, 400) as $chunk) {
-        $marks = implode(',', array_fill(0, count($chunk), '?'));
-        $q = $pdo->prepare("SELECT DISTINCT LOWER(hostname) FROM hardware_inventory_deployment_jobs WHERE status IN ('queued','running') AND hostname IN ({$marks})");
-        $q->execute($chunk);
-        foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $name) $active[(string)$name] = true;
-    }
-    $eligible = [];
-    $preErrors = [];
-    foreach ($cleanHosts as $key=>$host) {
-        if (isset($active[$key])) $preErrors[] = ['hostname'=>$host,'message'=>'برای این رایانه یک عملیات نصب در صف یا در حال اجرا وجود دارد؛ ابتدا همان عملیات را تکمیل یا لغو کنید.'];
-        else $eligible[] = $host;
-    }
-    if ($eligible === []) return ['batch_id'=>0,'batch_uuid'=>'','queued'=>0,'errors'=>$preErrors];
-    $registration = hwi_domain_register_selected($eligible, $user, true);
-    $tokens = (array) ($registration['tokens'] ?? []);
-    $registrationErrors = array_merge($preErrors, (array)($registration['errors'] ?? []));
-    if ($tokens === []) {
-        return ['batch_id'=>0, 'batch_uuid'=>'', 'queued'=>0, 'errors'=>$registrationErrors];
-    }
-    $domain = trim((string) ldap_cfg('domain_suffix', ''));
-    if (strpos($username, '\\') === false && strpos($username, '@') === false && $domain !== '') $username = $domain . '\\' . $username;
 
-    $pdo->beginTransaction();
+    // Resolve AD before opening the database transaction; the selected list is
+    // revalidated by hwi_domain_register_selected against this same snapshot.
+    $directorySnapshot = hwi_ldap_domain_computers(10000);
+    $pdo = db();
+    hwi_domain_registration_lock($pdo);
     try {
-        $batchUuid = hwi_deployment_uuid();
-        $pdo->prepare("INSERT INTO hardware_inventory_deployment_batches (batch_uuid,created_by,status,total_jobs) VALUES (?,?, 'queued', ?)")
-            ->execute([$batchUuid, (int)($user['id'] ?? 0) ?: null, count($tokens)]);
-        $batchId = (int) $pdo->lastInsertId();
-        $insert = $pdo->prepare("INSERT INTO hardware_inventory_deployment_jobs (batch_id,agent_id,hostname,status,secret_ciphertext) VALUES (?,?,?,'queued',?)");
-        foreach ($tokens as $row) {
-            $secret = hwi_deployment_encrypt([
-                'username'=>$username, 'password'=>$password, 'token'=>(string)$row['token'],
-                'agent_uuid'=>(string)$row['uuid'], 'endpoint'=>$endpoint, 'thumbprint'=>$thumbprint,
-            ]);
-            $insert->execute([$batchId, (int)$row['id'], (string)$row['hostname'], $secret]);
-            hwi_deployment_audit($pdo, (int)$row['id'], 'agent_remote_deployment_queued', ['hostname'=>(string)$row['hostname'],'batch_uuid'=>$batchUuid], (int)($user['id'] ?? 0) ?: null);
+        $pdo->beginTransaction();
+        try {
+            // Recheck active jobs while holding the shared enrollment lock. This
+            // prevents concurrent web requests from rotating a token twice or
+            // enqueueing duplicate installs for the same hostname.
+            $active = [];
+            $hostList = array_values($cleanHosts);
+            foreach (array_chunk($hostList, 400) as $chunk) {
+                $marks = implode(',', array_fill(0, count($chunk), '?'));
+                $q = $pdo->prepare("SELECT DISTINCT LOWER(hostname) FROM hardware_inventory_deployment_jobs WHERE status IN ('queued','running') AND hostname IN ({$marks})");
+                $q->execute($chunk);
+                foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $name) $active[(string)$name] = true;
+            }
+            $eligible = [];
+            $preErrors = [];
+            foreach ($cleanHosts as $key=>$host) {
+                if (isset($active[$key])) $preErrors[] = ['hostname'=>$host,'message'=>'برای این رایانه یک عملیات نصب در صف یا در حال اجرا وجود دارد؛ ابتدا همان عملیات را تکمیل یا لغو کنید.'];
+                else $eligible[] = $host;
+            }
+            if ($eligible === []) {
+                $pdo->commit();
+                return ['batch_id'=>0,'batch_uuid'=>'','queued'=>0,'errors'=>$preErrors];
+            }
+
+            // Agent identity/token changes and deployment jobs share one DB
+            // transaction: an insert/encryption failure cannot strand a rotated
+            // token that was never returned to the operator.
+            $registration = hwi_domain_register_selected($eligible, $user, true, false, true, $directorySnapshot);
+            $tokens = (array) ($registration['tokens'] ?? []);
+            $registrationErrors = array_merge($preErrors, (array)($registration['errors'] ?? []));
+            if ($tokens === []) {
+                $pdo->commit();
+                return ['batch_id'=>0, 'batch_uuid'=>'', 'queued'=>0, 'errors'=>$registrationErrors];
+            }
+
+            $domain = trim((string) ldap_cfg('domain_suffix', ''));
+            $qualifiedUsername = $username;
+            if (strpos($qualifiedUsername, '\\\\') === false && strpos($qualifiedUsername, '@') === false && $domain !== '') {
+                $qualifiedUsername = $domain . '\\\\' . $qualifiedUsername;
+            }
+
+            $batchUuid = hwi_deployment_uuid();
+            $pdo->prepare("INSERT INTO hardware_inventory_deployment_batches (batch_uuid,created_by,status,total_jobs) VALUES (?,?, 'queued', ?)")
+                ->execute([$batchUuid, (int)($user['id'] ?? 0) ?: null, count($tokens)]);
+            $batchId = (int) $pdo->lastInsertId();
+            $insert = $pdo->prepare("INSERT INTO hardware_inventory_deployment_jobs (batch_id,agent_id,hostname,status,secret_ciphertext) VALUES (?,?,?,'queued',?)");
+            foreach ($tokens as $row) {
+                $secret = hwi_deployment_encrypt([
+                    'username'=>$qualifiedUsername, 'password'=>$password, 'token'=>(string)$row['token'],
+                    'agent_uuid'=>(string)$row['uuid'], 'endpoint'=>$endpoint, 'thumbprint'=>$thumbprint,
+                ]);
+                $insert->execute([$batchId, (int)$row['id'], (string)$row['hostname'], $secret]);
+                hwi_deployment_audit($pdo, (int)$row['id'], 'agent_remote_deployment_queued', ['hostname'=>(string)$row['hostname'],'batch_uuid'=>$batchUuid], (int)($user['id'] ?? 0) ?: null);
+            }
+            foreach ($registrationErrors as $error) {
+                if (!empty($error['id'])) hwi_deployment_audit($pdo, (int)$error['id'], 'agent_remote_deployment_blocked', ['hostname'=>(string)($error['hostname'] ?? ''),'reason'=>(string)($error['message'] ?? 'registration_blocked')], (int)($user['id'] ?? 0) ?: null);
+            }
+            $pdo->commit();
+            return ['batch_id'=>$batchId, 'batch_uuid'=>$batchUuid, 'queued'=>count($tokens), 'errors'=>$registrationErrors];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
         }
-        foreach ($registrationErrors as $error) {
-            if (!empty($error['id'])) hwi_deployment_audit($pdo, (int)$error['id'], 'agent_remote_deployment_blocked', ['hostname'=>(string)($error['hostname'] ?? ''),'reason'=>(string)($error['message'] ?? 'registration_blocked')], (int)($user['id'] ?? 0) ?: null);
-        }
-        $pdo->commit();
-        return ['batch_id'=>$batchId, 'batch_uuid'=>$batchUuid, 'queued'=>count($tokens), 'errors'=>$registrationErrors];
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        throw $e;
+    } finally {
+        hwi_domain_registration_unlock($pdo);
     }
 }
 
