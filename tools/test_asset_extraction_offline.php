@@ -144,7 +144,7 @@ check('Agent اطلاعات دیسک فیزیکی شامل SerialNumber را ج�
 check('Agent اطلاعات RAM ماژولار را جمع می‌کند', strpos($agent, "Get-InventoryRows -ClassName 'Win32_PhysicalMemory'") !== false);
 check('Agent نرم‌افزارهای نصب‌شده برای کاربران را هم می‌خواند', strpos($agent, 'Registry::HKEY_USERS') !== false && strpos($agent, 'HKCU:\\SOFTWARE') !== false);
 check('Agent بسته‌های Windows Store را هم بررسی می‌کند', strpos($agent, 'Get-AppxPackage -AllUsers') !== false);
-check('Agent نسخه و ناشر نرم‌افزار را نگه می‌دارد', strpos($agent, "@{ Name = 'version'; Expression = { $_.DisplayVersion } }") !== false && strpos($agent, "@{ Name = 'publisher'; Expression = { $_.Publisher } }") !== false);
+check('Agent نسخه و ناشر نرم‌افزار را نگه می‌دارد', strpos($agent, "@{ Name = 'version'; Expression = { \$_.DisplayVersion } }") !== false && strpos($agent, "@{ Name = 'publisher'; Expression = { \$_.Publisher } }") !== false);
 check('Agent گزارش وضعیت هر پرس‌وجوی CIM را نگه می‌دارد', strpos($agent, '$script:InventoryCollectorStatus[$statusKey]') !== false);
 
 echo "\n═══ ۶) پاسخ خالی به‌درستی رد می‌شود ═══\n";
