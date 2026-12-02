@@ -86,8 +86,8 @@ $mappingFixture = hwi_profile_auto_values([
     'computer' => ['hostname' => 'WS-QUALITY', 'manufacturer' => 'Dell', 'model' => 'OptiPlex', 'case_manufacturer' => 'Dell', 'case_model' => '7090', 'current_user' => 'ORG\\alice'],
     'operating_system' => ['InstallDate' => '20230102120000.000000+000'],
     'physical_disks' => [
-        ['Index' => 2, 'Model' => 'Second'],
-        ['Index' => 0, 'Model' => 'First'],
+        ['Index' => 2, 'Model' => 'Second', 'SerialNumber' => 'SERIAL-DISK-2'],
+        ['Index' => 0, 'Model' => 'First', 'SerialNumber' => 'SERIAL-DISK-1'],
     ],
     'memory_modules' => [
         ['DeviceLocator' => 'DIMM B', 'PartNumber' => 'B', 'Capacity' => 2147483648],
@@ -100,6 +100,8 @@ $mappingFixture = hwi_profile_auto_values([
 ]);
 $check('profile mapping preserves legacy computer identity semantics', ($mappingFixture['machine_model'] ?? '') === 'Dell OptiPlex' && ($mappingFixture['case_model'] ?? '') === 'Dell 7090' && ($mappingFixture['user_login'] ?? '') === 'alice');
 $check('profile mapping orders disks by device index and RAM by slot', ($mappingFixture['disk1_model'] ?? '') === 'First' && str_contains((string) ($mappingFixture['ram1'] ?? ''), 'A'));
+$check('profile mapping preserves physical disk serial numbers after sorting', ($mappingFixture['disk1_serial'] ?? '') === 'SERIAL-DISK-1' && ($mappingFixture['disk2_serial'] ?? '') === 'SERIAL-DISK-2');
+$check('asset plaque number remains a manual profile field', in_array('plaque_number', $manualKeys, true));
 $check('profile mapping chooses a usable gateway-backed IP instead of APIPA', ($mappingFixture['ip_address'] ?? '') === '10.20.0.10' && ($mappingFixture['mac_address'] ?? '') === '00-11-22-33-44-55' && ($mappingFixture['netcard'] ?? '') === 'Primary Ethernet');
 $check('profile mapping normalizes WMI install date', ($mappingFixture['os_install_date'] ?? '') === '2023-01-02');
 
