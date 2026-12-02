@@ -20,6 +20,7 @@ $scan = file_get_contents($root . '/domain-scan.php');
 $profile = file_get_contents($root . '/asset-profile.php');
 $inventory = file_get_contents($root . '/inventory.php');
 $names = file_get_contents($root . '/asset-names.php');
+$agent = file_get_contents($root . '/client-agent/Collect-Inventory.ps1');
 
 $ok = 0;
 $fail = 0;
@@ -132,7 +133,18 @@ if (function_exists('inventory_apply_powershell_data') && function_exists('inven
     echo "    برای اجرای کامل، آزمون را در ریشهٔ نصب واقعی اجرا کنید.\n";
 }
 
-echo "\n═══ ۵) پاسخ خالی به‌درستی رد می‌شود ═══\n";
+echo "\n═══ ۵) پوشش Agent محلی برای فیلدهای شناسنامه ═══\n";
+check('Agent تعداد پروفایل‌های کاربری را می‌فرستد', strpos($agent, "os_users = @($userProfiles)") !== false);
+check('Agent دادهٔ قاب/کیس را می‌فرستد', strpos($agent, "system_enclosure = @($enclosure)") !== false);
+check('Agent دادهٔ کارت صدا را می‌فرستد', strpos($agent, "sound = @($sound)") !== false);
+check('Agent دادهٔ شناسهٔ مانیتور را می‌فرستد', strpos($agent, "monitor_ids = @($monitorIds)") !== false);
+check('Agent پیکربندی شبکه را برای انتخاب IP/MAC می‌فرستد', strpos($agent, "network_configurations = @($network)") !== false);
+check('Agent نام کاربر مقصد را از ComputerSystem می‌گیرد', strpos($agent, "domain_username = [string] $computer.UserName") !== false);
+check('Agent اطلاعات دیسک فیزیکی شامل SerialNumber را جمع می‌کند', strpos($agent, "Get-InventoryRows -ClassName 'Win32_DiskDrive'") !== false && strpos($agent, "Select-Object Index, Model, Size, SerialNumber") !== false);
+check('Agent اطلاعات RAM ماژولار را جمع می‌کند', strpos($agent, "Get-InventoryRows -ClassName 'Win32_PhysicalMemory'") !== false);
+check('Agent گزارش وضعیت هر پرس‌وجوی CIM را نگه می‌دارد', strpos($agent, '$script:InventoryCollectorStatus[$statusKey]') !== false);
+
+echo "\n═══ ۶) پاسخ خالی به‌درستی رد می‌شود ═══\n";
 if (function_exists('inventory_hardware_score') && function_exists('inventory_base_inventory')) {
     check('امتیاز پاسخ خالی صفر است', inventory_hardware_score(inventory_base_inventory()) === 0);
 }
