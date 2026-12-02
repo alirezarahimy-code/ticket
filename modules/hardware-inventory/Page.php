@@ -319,7 +319,7 @@ function hardware_inventory_render_page(array $user): never
         $exportPayload = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
         $exportPayload = is_array($exportPayload) ? $exportPayload : [];
         $exportAutoValues = hwi_profile_auto_values($exportPayload);
-        $exportRows = [[ 'مشخصات دستگاه', 'شناسه اموال', hwi_profile_text((string) ($selected['asset_tag'] ?? '')), 'ثبت دستی', '']];
+        $exportRows = [['مشخصات دستگاه', 'شماره اموال', hwi_profile_text((string) ($selected['asset_tag'] ?? '')), 'ثبت دستی', '']];
         foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
             $isAuto = !empty($field['auto']);
             $value = $isAuto ? ($exportAutoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? '');
@@ -456,7 +456,7 @@ function hardware_inventory_render_page(array $user): never
         echo '<section class="card ticket-table"><div class="table-header"><span>نام دستگاه</span><span>شناسه / برچسب</span><span>وضعیت</span><span>آخرین دریافت</span><span>برداشت‌ها</span></div>';
         foreach ($agents as $agent) {
             $label = trim((string) ($agent['hostname'] ?? '')) ?: (string) $agent['agent_uuid'];
-            echo '<a class="table-row" href="index.php?page=hardware-inventory&id=' . (int) $agent['id'] . '"><span class="ticket-title"><b>' . e($label) . '</b><small>' . e((string) $agent['token_label']) . '</small></span><span><code>' . e((string) $agent['agent_uuid']) . '</code></span><span>' . ((int) $agent['is_enabled'] === 1 ? 'فعال' : 'غیرفعال') . '</span><span>' . e((string) ($agent['last_snapshot_at'] ?? 'هنوز دریافت نشده')) . '</span><span>' . (int) $agent['snapshot_count'] . '</span></a>';
+            echo '<a class="table-row" href="index.php?page=hardware-inventory&id=' . (int) $agent['id'] . '"><span class="ticket-title"><b>' . e($label) . '</b><small>' . e((string) $agent['token_label']) . '</small></span><span><code>' . e((string) $agent['agent_uuid']) . '</code><small style="display:block">شماره اموال: ' . e(trim((string) ($agent['asset_tag'] ?? '')) !== '' ? (string) $agent['asset_tag'] : 'ثبت نشده') . '</small></span><span>' . ((int) $agent['is_enabled'] === 1 ? 'فعال' : 'غیرفعال') . '</span><span>' . e((string) ($agent['last_snapshot_at'] ?? 'هنوز دریافت نشده')) . '</span><span>' . (int) $agent['snapshot_count'] . '</span></a>';
         }
         if ($agents === []) echo '<div class="empty-state">Agent منطبقی پیدا نشد. برای ثبت دستگاه جدید، ابتدا ابزار CLI ساخت Agent را اجرا کنید.</div>';
         echo '</section>';
