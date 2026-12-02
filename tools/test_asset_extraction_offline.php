@@ -134,12 +134,12 @@ if (function_exists('inventory_apply_powershell_data') && function_exists('inven
 }
 
 echo "\n═══ ۵) پوشش Agent محلی برای فیلدهای شناسنامه ═══\n";
-check('Agent تعداد پروفایل‌های کاربری را می‌فرستد', strpos($agent, "os_users = @($userProfiles)") !== false);
-check('Agent دادهٔ قاب/کیس را می‌فرستد', strpos($agent, "system_enclosure = @($enclosure)") !== false);
-check('Agent دادهٔ کارت صدا را می‌فرستد', strpos($agent, "sound = @($sound)") !== false);
-check('Agent دادهٔ شناسهٔ مانیتور را می‌فرستد', strpos($agent, "monitor_ids = @($monitorIds)") !== false);
-check('Agent پیکربندی شبکه را برای انتخاب IP/MAC می‌فرستد', strpos($agent, "network_configurations = @($network)") !== false);
-check('Agent نام کاربر مقصد را از ComputerSystem می‌گیرد', strpos($agent, "domain_username = [string] $computer.UserName") !== false);
+check('Agent تعداد پروفایل‌های کاربری را می‌فرستد', strpos($agent, "os_users = @(\$userProfiles)") !== false);
+check('Agent دادهٔ قاب/کیس را می‌فرستد', strpos($agent, "system_enclosure = @(\$enclosure)") !== false);
+check('Agent دادهٔ کارت صدا را می‌فرستد', strpos($agent, "sound = @(\$sound)") !== false);
+check('Agent دادهٔ شناسهٔ مانیتور را می‌فرستد', strpos($agent, "monitor_ids = @(\$monitorIds)") !== false);
+check('Agent پیکربندی شبکه را برای انتخاب IP/MAC می‌فرستد', strpos($agent, "network_configurations = @(\$network)") !== false);
+check('Agent نام کاربر مقصد را از ComputerSystem می‌گیرد', strpos($agent, "domain_username = [string] \$computer.UserName") !== false);
 check('Agent اطلاعات دیسک فیزیکی شامل SerialNumber را جمع می‌کند', strpos($agent, "Get-InventoryRows -ClassName 'Win32_DiskDrive'") !== false && strpos($agent, "Select-Object Index, Model, Size, SerialNumber") !== false);
 check('Agent اطلاعات RAM ماژولار را جمع می‌کند', strpos($agent, "Get-InventoryRows -ClassName 'Win32_PhysicalMemory'") !== false);
 check('Agent گزارش وضعیت هر پرس‌وجوی CIM را نگه می‌دارد', strpos($agent, '$script:InventoryCollectorStatus[$statusKey]') !== false);
