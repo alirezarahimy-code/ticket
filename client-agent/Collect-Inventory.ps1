@@ -46,6 +46,18 @@ $memoryModules = Get-InventoryRows -ClassName 'Win32_PhysicalMemory' |
     Select-Object BankLabel, Capacity, Manufacturer, PartNumber, SerialNumber, Speed
 $physicalDisks = Get-InventoryRows -ClassName 'Win32_DiskDrive' |
     Select-Object Index, Model, Size, SerialNumber, MediaType, InterfaceType
+$storageDisks = Get-InventoryRows -ClassName 'MSFT_PhysicalDisk' -Namespace 'root/Microsoft/Windows/Storage' |
+    Select-Object FriendlyName, SerialNumber, Size, MediaType, BusType, FirmwareVersion
+foreach ($physicalDisk in $physicalDisks) {
+    if ([string]::IsNullOrWhiteSpace([string] $physicalDisk.SerialNumber)) {
+        $fallbackDisk = $storageDisks | Where-Object {
+            -not [string]::IsNullOrWhiteSpace([string] $_.SerialNumber) -and
+            $_.FriendlyName -and $physicalDisk.Model -and
+            ([string] $_.FriendlyName).Trim() -eq ([string] $physicalDisk.Model).Trim()
+        } | Select-Object -First 1
+        if ($fallbackDisk) { $physicalDisk.SerialNumber = [string] $fallbackDisk.SerialNumber }
+    }
+}
 $graphics = Get-InventoryRows -ClassName 'Win32_VideoController' |
     Select-Object Name, AdapterRAM, DriverVersion, VideoModeDescription
 $network = Get-InventoryRows -ClassName 'Win32_NetworkAdapterConfiguration' -Filter 'IPEnabled = TRUE'
