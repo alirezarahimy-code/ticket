@@ -6,6 +6,14 @@ $port = getenv('HWI_DB_PORT') ?: '3306';
 $name = getenv('HWI_DB_NAME') ?: 'hwi_test';
 $user = getenv('HWI_DB_USER') ?: 'root';
 $pass = getenv('HWI_DB_PASSWORD') ?: 'root';
+$lockName = 'hwi_test_' . bin2hex(random_bytes(8));
+$lockCheck = $pdo->prepare('SELECT GET_LOCK(?, 1)');
+$lockCheck->execute([$lockName]);
+if ((int) $lockCheck->fetchColumn() !== 1) throw new RuntimeException('MySQL/MariaDB advisory locks are unavailable for serialized Agent registration.');
+$unlockCheck = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+$unlockCheck->execute([$lockName]);
+if ((int) $unlockCheck->fetchColumn() !== 1) throw new RuntimeException('MySQL/MariaDB advisory lock could not be released.');
+
 $pdo = new PDO(
     "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
     $user,
