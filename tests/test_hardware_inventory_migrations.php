@@ -99,8 +99,10 @@ foreach ($requiredTables as $table) {
     }
 }
 
-$deploymentIndex = $pdo->query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='hardware_inventory_deployment_jobs' AND index_name='idx_hwi_deploy_job_hostname_status'")->fetchColumn();
-if ((int) $deploymentIndex !== 1) throw new RuntimeException('Deployment active-host lookup index is missing.');
+$deploymentIndexes = $pdo->query('SHOW INDEX FROM hardware_inventory_deployment_jobs')->fetchAll(PDO::FETCH_COLUMN, 2);
+if (!in_array('idx_hwi_deploy_job_hostname_status', $deploymentIndexes, true)) {
+    throw new RuntimeException('Deployment active-host lookup index is missing. Existing indexes: ' . implode(', ', array_unique($deploymentIndexes)));
+}
 
 foreach ([
     'hardware_inventory_snapshots' => 'ft_hwi_snapshot_payload',
