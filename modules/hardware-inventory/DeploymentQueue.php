@@ -153,8 +153,8 @@ function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, a
 
             $domain = trim((string) ldap_cfg('domain_suffix', ''));
             $qualifiedUsername = $username;
-            if (strpos($qualifiedUsername, '\\\\') === false && strpos($qualifiedUsername, '@') === false && $domain !== '') {
-                $qualifiedUsername = $domain . '\\\\' . $qualifiedUsername;
+            if (strpos($qualifiedUsername, '\\') === false && strpos($qualifiedUsername, '@') === false && $domain !== '') {
+                $qualifiedUsername = $domain . '\\' . $qualifiedUsername;
             }
 
             $batchUuid = hwi_deployment_uuid();
