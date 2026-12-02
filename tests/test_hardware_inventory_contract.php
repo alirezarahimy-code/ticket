@@ -84,6 +84,22 @@ $sampleStatusMapped = hwi_profile_auto_values([
     'directory' => ['status'=>'not_domain_joined'],
 ]);
 $check('failed hardware queries are distinguishable from successful empty queries', hwi_profile_field_status($sampleStatusMapped, 'disk1_model') === 'بررسی ناموفق (ManagementException)' && hwi_profile_field_status($sampleStatusMapped, 'ram1') === 'پرس‌وجو موفق بود؛ موردی برای این فیلد پیدا نشد');
+$priorDiskSnapshot = [
+    'physical_disks' => [['Index'=>0,'Model'=>'Previously detected SSD','SerialNumber'=>'SERIAL-PREVIOUS']],
+    'collection_status' => ['root/cimv2|Win32_DiskDrive'=>['attempted'=>true,'ok'=>true,'count'=>1]],
+];
+$currentFailedDiskSnapshot = [
+    'physical_disks' => [],
+    'collection_status' => ['root/cimv2|Win32_DiskDrive'=>['attempted'=>true,'ok'=>false,'count'=>0,'error'=>'ManagementException']],
+];
+$historyFallback = hwi_profile_auto_values_with_history($currentFailedDiskSnapshot, [$priorDiskSnapshot]);
+$emptyIsAuthoritative = hwi_profile_auto_values_with_history([
+    'physical_disks' => [],
+    'collection_status' => ['root/cimv2|Win32_DiskDrive'=>['attempted'=>true,'ok'=>true,'count'=>0]],
+], [$priorDiskSnapshot]);
+$check('failed current disk query keeps the last successful disk serial visible with an explicit stale-value warning', ($historyFallback['disk1_serial'] ?? '') === 'SERIAL-PREVIOUS' && str_contains(hwi_profile_field_status($historyFallback, 'disk1_serial'), 'آخرین مقدار موفق قبلی'));
+$check('successful empty hardware query is not overwritten by an older snapshot', ($emptyIsAuthoritative['disk1_serial'] ?? '') === '' && !str_contains(hwi_profile_field_status($emptyIsAuthoritative, 'disk1_serial'), 'آخرین مقدار موفق قبلی'));
+
 $check('non-domain devices report AD fields as not applicable', hwi_profile_field_status($sampleStatusMapped, 'ad_dn') === 'این رایانه عضو دامنه نیست');
 $check('Agent reports per-query collection status with safe exception type only', str_contains($agent, 'collection_status=collectionStatus') && str_contains($agent, 'status[key]=new {attempted=true,ok=false') && str_contains($agent, 'error=ex.GetType().Name'));
 $check('profile UI displays per-field collection errors', str_contains($page, 'hwi_profile_field_status($autoValues, $key)'));
