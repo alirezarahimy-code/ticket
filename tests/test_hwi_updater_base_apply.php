@@ -164,4 +164,4 @@ foreach ([
 }
 if($GLOBALS['hwiBaseUpdaterBackups']<3) throw new RuntimeException('Legacy updater did not create a backup before the late copy failure.');
 
-echo "Base-updater integration passed: the actual 1.63.12 updater installed the 1.63.13 ZIP, migrations 043-047 preserved and 048-049 applied, and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
+echo "Base-updater integration passed: the actual 1.63.12 updater installed the 1.63.13 ZIP, all seven migrations 043-049 applied from a clean mainline base, and the new rollback-safe updater; a later migration failure left application files and VERSION untouched; a late file-copy failure was manually restored from the pre-update snapshot.\n";
