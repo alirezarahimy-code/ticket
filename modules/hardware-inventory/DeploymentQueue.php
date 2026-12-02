@@ -143,7 +143,7 @@ function hwi_domain_enqueue_selected(array $selectedHosts, array $credentials, a
             // Agent identity/token changes and deployment jobs share one DB
             // transaction: an insert/encryption failure cannot strand a rotated
             // token that was never returned to the operator.
-            $registration = hwi_domain_register_selected($eligible, $user, true, false, true, $directorySnapshot);
+            $registration = hwi_domain_register_selected($eligible, $user, true, false, true, $directorySnapshot, $pdo);
             $tokens = (array) ($registration['tokens'] ?? []);
             $registrationErrors = array_merge($preErrors, (array)($registration['errors'] ?? []));
             if ($tokens === []) {
