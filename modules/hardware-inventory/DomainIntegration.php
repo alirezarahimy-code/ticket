@@ -493,9 +493,33 @@ function hwi_domain_agent_endpoint(): string
     return 'https://' . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
 }
 
-/** Create module-owned Agent identities for selected, freshly verified AD computers. */
-function hwi_domain_register_selected(array $selectedHosts, array $user, bool $rotateExisting = false): array
+/** Serialize Agent enrollment and deployment registration across web requests. */
+function hwi_domain_registration_lock(PDO $pdo): void
 {
+    $lock = $pdo->query("SELECT GET_LOCK('ticket_hwi_registration_v1', 15)")->fetchColumn();
+    if ((int) $lock !== 1) {
+        throw new RuntimeException('ثبت هم‌زمان Agentها مشغول است؛ چند لحظه بعد دوباره تلاش کنید.');
+    }
+}
+
+function hwi_domain_registration_unlock(PDO $pdo): void
+{
+    try {
+        $pdo->query("SELECT RELEASE_LOCK('ticket_hwi_registration_v1')");
+    } catch (Throwable) {
+        // Connection teardown also releases MySQL advisory locks.
+    }
+}
+
+/** Create module-owned Agent identities for selected, freshly verified AD computers. */
+function hwi_domain_register_selected(
+    array $selectedHosts,
+    array $user,
+    bool $rotateExisting = false,
+    bool $manageTransaction = true,
+    bool $lockAlreadyHeld = false,
+    ?array $directorySnapshot = null
+): array {
     $selected = [];
     foreach ($selectedHosts as $host) {
         $host = trim((string) $host);
@@ -506,7 +530,9 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
     if ($selected === []) throw new RuntimeException('حداقل یک رایانه معتبر انتخاب کنید.');
 
     $directory = [];
-    foreach (hwi_ldap_domain_computers(10000) as $pc) {
+    $directorySnapshot ??= hwi_ldap_domain_computers(10000);
+    foreach ($directorySnapshot as $pc) {
+        if (!is_array($pc)) continue;
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $directory[$key] = $pc;
     }
@@ -518,8 +544,18 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
     $created = [];
     $tokens = [];
     $errors = [];
-    $pdo->beginTransaction();
+    $lockAcquired = false;
+    if (!$lockAlreadyHeld) {
+        hwi_domain_registration_lock($pdo);
+        $lockAcquired = true;
+    }
     try {
+        if ($manageTransaction) {
+            $pdo->beginTransaction();
+        } elseif (!$pdo->inTransaction()) {
+            throw new RuntimeException('ثبت Agent باید داخل تراکنش فراخواننده انجام شود.');
+        }
+
         foreach ($directory as $key => $pc) {
             $hostname = (string) $pc['hostname'];
             $find = $pdo->prepare('SELECT id,agent_uuid,token_hash,is_enabled FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
@@ -561,10 +597,12 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
             $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>false];
             $tokens[] = ['id'=>$id,'uuid'=>$uuid,'hostname'=>$hostname,'token'=>$token];
         }
-        $pdo->commit();
+        if ($manageTransaction) $pdo->commit();
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($manageTransaction && $pdo->inTransaction()) $pdo->rollBack();
         throw $e;
+    } finally {
+        if ($lockAcquired) hwi_domain_registration_unlock($pdo);
     }
     return ['devices'=>$created,'tokens'=>$tokens,'errors'=>$errors];
 }
