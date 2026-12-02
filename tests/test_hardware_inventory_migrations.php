@@ -6,6 +6,13 @@ $port = getenv('HWI_DB_PORT') ?: '3306';
 $name = getenv('HWI_DB_NAME') ?: 'hwi_test';
 $user = getenv('HWI_DB_USER') ?: 'root';
 $pass = getenv('HWI_DB_PASSWORD') ?: 'root';
+$pdo = new PDO(
+    "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
+    $user,
+    $pass,
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+);
+
 $lockName = 'hwi_test_' . bin2hex(random_bytes(8));
 $lockCheck = $pdo->prepare('SELECT GET_LOCK(?, 1)');
 $lockCheck->execute([$lockName]);
@@ -13,13 +20,6 @@ if ((int) $lockCheck->fetchColumn() !== 1) throw new RuntimeException('MySQL/Mar
 $unlockCheck = $pdo->prepare('SELECT RELEASE_LOCK(?)');
 $unlockCheck->execute([$lockName]);
 if ((int) $unlockCheck->fetchColumn() !== 1) throw new RuntimeException('MySQL/MariaDB advisory lock could not be released.');
-
-$pdo = new PDO(
-    "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4",
-    $user,
-    $pass,
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
-);
 
 $pdo->exec("CREATE TABLE IF NOT EXISTS users (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
