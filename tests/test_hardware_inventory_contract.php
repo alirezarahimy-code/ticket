@@ -208,6 +208,7 @@ $check('profile automatic values are mapped from agent snapshots', str_contains(
 $check('profile catalog retains all 76 source fields and 51 auto flags', substr_count($profile, '"key"') >= 76 && substr_count($profile, '"auto":true') === 51);
 $check('device tags are persisted and removable', str_contains($page, 'hardware_inventory_tags') && str_contains($page, 'remove_tag'));
 $check('asset tag can be maintained by authorized operator', str_contains($page, 'set_asset_tag') && str_contains($page, 'UPDATE hardware_inventory_agents SET asset_tag'));
+$check('asset tag is included in the printable device profile and Excel export without changing the 76-field legacy catalog', str_contains($page, 'شناسه اموال') && str_contains($page, "'شناسه اموال'") && str_contains($page, "\$selected['asset_tag']"));
 $check('installer supports both source and extracted Agent bundle layouts', str_contains($installer, '$PublishPath = $PSScriptRoot'));
 $check('installer protects token with DPAPI', str_contains($installer, 'DataProtectionScope]::LocalMachine'));
 $check('uninstaller preserves local queue unless explicitly purged', str_contains($uninstaller, 'PurgeData') && str_contains($uninstaller, 'Local inventory queue and DPAPI token retained'));
