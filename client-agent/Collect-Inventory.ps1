@@ -54,6 +54,11 @@ $primaryNetwork = $network | Select-Object -First 1
 $logicalDisks = Get-InventoryRows -ClassName 'Win32_LogicalDisk' -Filter 'DriveType = 3'
 $printers = Get-InventoryRows -ClassName 'Win32_Printer'
 $pnp = Get-InventoryRows -ClassName 'Win32_PnPEntity'
+$enclosure = Get-InventoryRows -ClassName 'Win32_SystemEnclosure' | Select-Object Manufacturer, Model, SerialNumber, ChassisTypes -First 1
+$sound = Get-InventoryRows -ClassName 'Win32_SoundDevice' | Select-Object Name, Manufacturer, ProductName, Status
+$userProfiles = Get-InventoryRows -ClassName 'Win32_UserProfile' | Select-Object LocalPath, SID, LastUseTime, Loaded
+$desktopMonitors = Get-InventoryRows -ClassName 'Win32_DesktopMonitor' | Select-Object Name, MonitorManufacturer, MonitorType, ScreenHeight, ScreenWidth
+$monitorIds = Get-InventoryRows -ClassName 'WmiMonitorID' -Namespace 'root/wmi' | Select-Object InstanceName, ManufacturerName, ProductCodeID, SerialNumberID, UserFriendlyName, UserFriendlyNameLength, SerialNumberIDLength, Active
 $software = @(
     Get-ItemProperty -Path @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
@@ -84,18 +89,20 @@ $payload = [ordered]@{
     mac_address = [string] $primaryNetwork.MACAddress
     cpu = [string] $processor.Name
     memory_mb = $memoryMb
-    domain_username = [string] $env:USERNAME
+    domain_username = [string] $computer.UserName
     antivirus = ($antivirusNames -join ', ')
     disks = @($logicalDisks | Select-Object DeviceID, VolumeName, FileSystem, Size, FreeSpace, DriveType)
     software = $software
     peripherals = @{
         printers = @($printers | Select-Object Name, DriverName, PortName, Default, Network, Shared)
-        scanners = @($pnp | Where-Object { $_.PNPClass -eq 'Image' } | Select-Object Name, Manufacturer, PNPClass, DeviceID, Status)
+        scanners = @($pnp | Where-Object { $_.PNPClass -eq 'Image' -and $_.Name -notmatch 'camera|webcam' } | Select-Object Name, Manufacturer, PNPClass, DeviceID, Status)
+        monitors = @($desktopMonitors | Select-Object Name, MonitorManufacturer, MonitorType, ScreenHeight, ScreenWidth)
         monitors = @($pnp | Where-Object { $_.PNPClass -eq 'Monitor' } | Select-Object Name, Manufacturer, PNPClass, DeviceID, Status)
         keyboards = @($pnp | Where-Object { $_.PNPClass -eq 'Keyboard' } | Select-Object Name, Manufacturer, PNPClass, DeviceID, Status)
         mice = @($pnp | Where-Object { $_.PNPClass -eq 'Mouse' } | Select-Object Name, Manufacturer, PNPClass, DeviceID, Status)
     }
     collection_status = $script:InventoryCollectorStatus
+    os_users = @($userProfiles)
     hardware = @{
         collection_status = $script:InventoryCollectorStatus
         manufacturer = [string] $computer.Manufacturer
@@ -107,8 +114,13 @@ $payload = [ordered]@{
         motherboard = $motherboard
         memory_modules = $memoryModules
         physical_disks = $physicalDisks
+        system_enclosure = @($enclosure)
+        sound = @($sound)
+        network_configurations = @($network)
+        extended_inventory = @{ monitor_ids = @($monitorIds) }
         graphics = $graphics
         network_adapters = @($network | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSDomain)
+        network_configurations = @($network | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSDomain)
         logical_disks = $logicalDisks
         antivirus = $antivirus
         collected_at = (Get-Date).ToString('o')
