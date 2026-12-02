@@ -355,3 +355,36 @@ function hwi_profile_field_status(array $autoValues, string $fieldKey): string
     return 'این بخش در این برداشت بررسی نشده است';
 }
 
+
+
+/** Validate and bound user-entered values against the canonical 25 manual fields. */
+function hwi_profile_sanitize_manual_values(array $input): array
+{
+    $manual = [];
+    foreach (hwi_profile_sections() as $section) {
+        foreach ($section['fields'] as $field) {
+            if (!empty($field['auto'])) continue;
+            $key = (string) $field['key'];
+            $raw = $input[$key] ?? '';
+            $value = is_scalar($raw) ? trim((string) $raw) : '';
+            $limit = ($field['type'] ?? '') === 'textarea' ? 12000 : 1000;
+            $value = function_exists('mb_substr') ? mb_substr($value, 0, $limit) : substr($value, 0, $limit);
+
+            if (($field['type'] ?? '') === 'date' && $value !== '') {
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+                $errors = DateTimeImmutable::getLastErrors();
+                if ($date === false
+                    || (is_array($errors) && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+                    || $date->format('Y-m-d') !== $value) {
+                    $value = '';
+                }
+            } elseif (($field['type'] ?? '') === 'bool' && !in_array($value, ['', '0', '1'], true)) {
+                $value = '';
+            } elseif (($field['type'] ?? '') === 'select' && !in_array($value, (array) ($field['options'] ?? []), true)) {
+                $value = '';
+            }
+            $manual[$key] = $value;
+        }
+    }
+    return $manual;
+}
