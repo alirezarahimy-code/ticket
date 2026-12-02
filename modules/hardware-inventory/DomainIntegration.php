@@ -518,7 +518,8 @@ function hwi_domain_register_selected(
     bool $rotateExisting = false,
     bool $manageTransaction = true,
     bool $lockAlreadyHeld = false,
-    ?array $directorySnapshot = null
+    ?array $directorySnapshot = null,
+    ?PDO $pdoOverride = null
 ): array {
     $selected = [];
     foreach ($selectedHosts as $host) {
@@ -540,7 +541,7 @@ function hwi_domain_register_selected(
         throw new RuntimeException('فهرست دامنه تغییر کرده است؛ صفحه را تازه‌سازی و رایانه‌ها را دوباره انتخاب کنید.');
     }
 
-    $pdo = db();
+    $pdo = $pdoOverride ?? db();
     $created = [];
     $tokens = [];
     $errors = [];
