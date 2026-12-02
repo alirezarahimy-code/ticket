@@ -277,7 +277,7 @@ function hwi_profile_auto_values(array $payload): array
         'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model'],
         'root/cimv2|Win32_OperatingSystem' => ['computer_type'],
         'root/cimv2|Win32_BIOS' => ['machine_serial'],
-        'root/cimv2|Win32_OperatingSystem' => ['os_name','windows_serial','os_version','os_install_path','os_install_date'],
+        'root/cimv2|Win32_OperatingSystem' => ['computer_type','os_name','windows_serial','os_version','os_install_path','os_install_date'],
         'root/cimv2|Win32_UserProfile' => ['user_count'],
         'root/cimv2|Win32_PhysicalMemory' => ['ram1','ram2','ram_total'],
         'root/cimv2|Win32_DiskDrive' => ['disk1_model','disk1_capacity','disk1_serial','disk2_model','disk2_capacity','disk2_serial'],
