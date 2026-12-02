@@ -320,7 +320,56 @@ function hwi_profile_auto_values(array $payload): array
     return $values;
 }
 
+/**
+ * Resolve failed/unattempted automatic fields from the latest earlier successful
+ * snapshot. A successful empty query is authoritative and is never backfilled.
+ * Manual profile data is stored separately and is intentionally not touched.
+ */
+function hwi_profile_auto_values_with_history(array $payload, array $priorPayloads): array
+{
+    $values = hwi_profile_auto_values($payload);
+    foreach (hwi_profile_sections() as $section) {
+        foreach ($section['fields'] as $field) {
+            if (empty($field['auto'])) continue;
+            $key = (string) $field['key'];
+            if (hwi_profile_text($values[$key] ?? '') !== '') continue;
+
+            $currentSources = $values['_field_provenance'][$key] ?? [];
+            $currentStates = array_map(
+                static fn(array $source): string => (string) ($source['state'] ?? 'not_attempted'),
+                array_values(array_filter(is_array($currentSources) ? $currentSources : [], 'is_array'))
+            );
+            if (!array_intersect($currentStates, ['failed', 'not_attempted'])) continue;
+
+            foreach ($priorPayloads as $priorPayload) {
+                if (!is_array($priorPayload)) continue;
+                $priorValues = hwi_profile_auto_values($priorPayload);
+                $priorValue = hwi_profile_text($priorValues[$key] ?? '');
+                if ($priorValue === '') continue;
+
+                $priorSources = $priorValues['_field_provenance'][$key] ?? [];
+                $priorStates = array_map(
+                    static fn(array $source): string => (string) ($source['state'] ?? 'not_attempted'),
+                    array_values(array_filter(is_array($priorSources) ? $priorSources : [], 'is_array'))
+                );
+                if ($priorStates !== [] && !array_intersect($priorStates, ['success', 'empty'])) continue;
+
+                $values[$key] = $priorValues[$key];
+                $values['_field_provenance'][$key][] = [
+                    'collector' => 'آخرین برداشت موفق قبلی',
+                    'state' => 'stale_fallback',
+                    'count' => null,
+                    'error' => '',
+                ];
+                break;
+            }
+        }
+    }
+    return $values;
+}
+
 /** Human-readable collection status for an automatic profile field. */
+
 function hwi_profile_field_status(array $autoValues, string $fieldKey): string
 {
     $sources = $autoValues['_field_provenance'][$fieldKey] ?? [];
@@ -334,6 +383,9 @@ function hwi_profile_field_status(array $autoValues, string $fieldKey): string
     $hasValue = hwi_profile_text($autoValues[$fieldKey] ?? '') !== '';
 
     if ($hasValue) {
+        if (in_array('stale_fallback', $states, true)) {
+            return 'آخرین مقدار موفق قبلی نمایش داده شده؛ برداشت جاری برای این فیلد ناموفق یا انجام‌نشده است';
+        }
         if (in_array('failed', $states, true)) {
             return 'مقدار دریافت شده؛ بخشی از منابع تکمیلی این فیلد با خطا مواجه شده است';
         }
