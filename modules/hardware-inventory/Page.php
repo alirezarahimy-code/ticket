@@ -154,21 +154,7 @@ function hardware_inventory_render_page(array $user): never
                 if ($assetUpdate->rowCount() > 0) hwi_record_event(db(), $selectedId, 'asset_tag_updated', ['has_asset_tag'=>$assetTag !== ''], (int) ($viewer['id'] ?? 0) ?: null);
                 flash('success', 'Asset Tag دستگاه به‌روزرسانی شد.');
             } elseif ($action === 'save_profile') {
-                $manual = [];
-                foreach (hwi_profile_sections() as $section) {
-                    foreach ($section['fields'] as $field) {
-                        if (!empty($field['auto'])) continue;
-                        $key = (string) $field['key'];
-                        $value = trim((string) ($_POST['profile'][$key] ?? ''));
-                        $limit = ($field['type'] ?? '') === 'textarea' ? 12000 : 1000;
-                        $value = function_exists('mb_substr') ? mb_substr($value, 0, $limit) : substr($value, 0, $limit);
-                        if (($field['type'] ?? '') === 'date' && $value !== '' && !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $value)) {
-                            $value = '';
-                        }
-                        if (($field['type'] ?? '') === 'bool' && !in_array($value, ['', '0', '1'], true)) $value = '';
-                        $manual[$key] = $value;
-                    }
-                }
+                $manual = hwi_profile_sanitize_manual_values(is_array($_POST['profile'] ?? null) ? $_POST['profile'] : []);
                 $json = json_encode($manual, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 if (is_string($json)) {
                     $profileSave = db()->prepare('INSERT INTO hardware_inventory_profiles (agent_id,profile_json,updated_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE profile_json=VALUES(profile_json),updated_by=VALUES(updated_by)');
