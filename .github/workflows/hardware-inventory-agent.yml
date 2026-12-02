@@ -5,9 +5,11 @@ on:
       - 'arena/hardware-inventory-1.63.13'
       - 'arena/hardware-inventory-1.63.13-hardening'
       - 'arena/hardware-inventory-1.63.13-finalization'
+      - 'arena/hardware-inventory-1.63.13-mainline-safe'
     tags:
       - 'hardware-inventory-1.63.13'
     paths:
+      - '.github/workflows/hardware-inventory-agent.yml'
       - 'modules/hardware-inventory/**'
       - 'modules/hardware-inventory/README-FA.md'
       - 'modules/hardware-inventory/agent/README-FA.md'
