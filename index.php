@@ -38,6 +38,7 @@ if (is_file(__DIR__ . '/admin-layout-design.php')) {
 }
 require_once __DIR__ . '/inventory.php';
 require_once __DIR__ . '/asset-profile.php';
+require_once __DIR__ . '/modules/hardware-inventory/Page.php';
 require_once __DIR__ . '/domain-scan.php';
 require_once __DIR__ . '/asset-names.php';
 require __DIR__ . '/asset-inventory-page.php';
@@ -1693,6 +1694,10 @@ if ($page === 'domain-scan') {
     exit;
 }
 
+if ($page === 'hardware-inventory') {
+    hardware_inventory_render_page($user ?? []);
+}
+
 if ($page === 'assets') {
     $assetUser = require_permission('assets.view');
     if (!is_global_ticket_role($assetUser['role']) && user_service_group($assetUser) !== 'it') {
@@ -2539,6 +2544,9 @@ if (user_can($user, 'foodorder.self')) {
 }
 if (user_can($user, 'assets.view')) {
     $quickLinks[] = ['index.php?page=assets', 'شناسنامه‌های فنی', 'شناسنامه و مشخصات فنی سیستم‌ها'];
+}
+if (user_can($user, 'hardware_inventory.view') && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
+    $quickLinks[] = ['index.php?page=hardware-inventory', 'Inventory مستقل', 'مدیریت Agentها و تاریخچه برداشت سخت‌افزاری'];
 }
 if (user_can($user, 'traffic.view')) {
     $quickLinks[] = ['index.php?page=traffic-control', 'کنترل تردد', 'ثبت و گزارش تردد مهمانان ساختمان'];
