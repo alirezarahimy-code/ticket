@@ -265,7 +265,7 @@ function hwi_profile_auto_values(array $payload): array
         'ad_os_version' => $directory['operating_system_version'] ?? '',
         'ad_last_logon' => $directory['last_logon'] ?? '',
         'ad_last_seen' => $directory['last_seen'] ?? '',
-        'ad_scanned_at' => $directory['scanned_at'] ?? ($payload['captured_at'] ?? ''),
+        'ad_scanned_at' => $directory['scanned_at'] ?? '',
         'ad_online' => array_key_exists('online', $directory) ? (bool) $directory['online'] : '',
         'ad_description' => $directory['description'] ?? '',
     ];
@@ -273,7 +273,7 @@ function hwi_profile_auto_values(array $payload): array
     // Keep per-field source health beside the value. A blank caused by a failed
     // WMI query must not look identical to a successful query that found no device.
     $fieldQueries = [
-        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model'],
+        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model','case_model'],
         'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model'],
         'root/cimv2|Win32_OperatingSystem' => ['computer_type'],
         'root/cimv2|Win32_BIOS' => ['machine_serial'],
