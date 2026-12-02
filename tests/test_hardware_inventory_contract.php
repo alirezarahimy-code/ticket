@@ -60,6 +60,10 @@ $check('only explicitly checked rows from the current AD session are accepted', 
 
 $check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
 $check('profile catalog classifies 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
+$sanitizedManual = hwi_profile_sanitize_manual_values(['degree'=>'invalid-option','registry_date'=>'2026-99-99','connected_internet'=>'yes','record_number'=>str_repeat('R',1100)]);
+$check('manual profile rejects invalid select, impossible date and malformed boolean values while bounding text length', ($sanitizedManual['degree'] ?? 'x') === '' && ($sanitizedManual['registry_date'] ?? 'x') === '' && ($sanitizedManual['connected_internet'] ?? 'x') === '' && strlen((string)($sanitizedManual['record_number'] ?? '')) <= 1000);
+$validManual = hwi_profile_sanitize_manual_values(['degree'=>'کارشناسی','registry_date'=>'2026-12-02','connected_internet'=>'0']);
+$check('manual profile preserves valid select, date and explicit false values', ($validManual['degree'] ?? '') === 'کارشناسی' && ($validManual['registry_date'] ?? '') === '2026-12-02' && ($validManual['connected_internet'] ?? '') === '0');
 if (!defined('APP_ROOT')) define('APP_ROOT', $root);
 require_once $root . '/asset-profile.php';
 $legacyFieldMap = [];
