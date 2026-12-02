@@ -279,6 +279,22 @@ Build و تست‌های CI روی Linux و Windows runner انجام می‌ش�
 
 ### امضای داخلی Agent بدون PFX
 
+پس از کپی پوشهٔ `04-server-agent-payload/modules` به ریشهٔ سامانه و قرار گرفتن فایل Agent در مسیر `modules/hardware-inventory/agent/publish/win-x64`، روی سرور Ticket با PowerShell مدیر اجرا کنید:
+
+```powershell
+$agent = 'C:\\xampp\\htdocs\\ticket\\modules\\hardware-inventory\\agent\\publish\\win-x64\\HardwareInventory.Agent.exe'
+$certificate = Join-Path $env:ProgramData 'Ticket\\Secrets\\Ticket-HWI-CodeSigning.cer'
+.\\tools\\hardware-inventory\\Initialize-InternalCodeSigning.ps1 -AgentExe $agent -PublicCertificatePath $certificate
+```
+
+پس از اجرای موفق، Thumbprint چاپ‌شده را ثبت کنید، گواهی عمومی CER را از طریق GPO به مخازن Trusted Root Certification Authorities و Trusted Publishers کلاینت‌ها توزیع کنید و سرویس وب Ticket را Restart کنید تا متغیر Machine در محیط PHP دیده شود. سپس Worker را ثبت کنید:
+
+```powershell
+.\\tools\\hardware-inventory\\Register-Deployment-WorkerTask.ps1 -TicketRoot 'C:\\xampp\\htdocs\\ticket' -PhpPath 'C:\\xampp\\php\\php.exe' -WorkerCount 3
+```
+
+GPO در این فرایند فقط اعتماد به ناشر را توزیع می‌کند و خودش Agent را نصب نمی‌کند. نصب Agent روی رایانه‌های انتخاب‌شده از صف داخل ماژول، با SMB/ADMIN$ و PowerShell Remoting/WinRM انجام می‌شود؛ بنابراین دسترسی شبکه و حساب مجاز Administrator مقصد لازم است.
+
 اگر سازمان گواهی Code Signing آماده ندارد، اسکریپت tools/hardware-inventory/Initialize-InternalCodeSigning.ps1 یک گواهی Code Signing داخلی با کلید خصوصی غیرقابل‌خروج در LocalMachine می‌سازد و Agent را امضا می‌کند. فایل CER عمومی را با GPO به مخازن Trusted Root Certification Authorities و Trusted Publishers کلاینت‌ها توزیع کنید. اسکریپت tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1 برای نصب و بررسی thumbprint روی کلاینت‌ها فراهم شده است. کلید خصوصی فقط روی سرور Ticket باقی می‌ماند و نباید به کلاینت‌ها یا Git منتقل شود.
 
 اعتماد Windows به گواهی به‌تنهایی تضمین نمی‌کند Padvish فایل را مجاز بداند؛ گواهی داخلی باید در سیاست Padvish نیز تأیید یا Whitelist شود. در صورت وجود PKI سازمانی، گواهی صادرشده از PKI بر گواهی خودامضا ترجیح دارد.
