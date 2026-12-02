@@ -60,15 +60,37 @@ $userProfiles = Get-InventoryRows -ClassName 'Win32_UserProfile' | Select-Object
 $desktopMonitors = Get-InventoryRows -ClassName 'Win32_DesktopMonitor' | Select-Object Name, MonitorManufacturer, MonitorType, ScreenHeight, ScreenWidth
 $monitorIds = Get-InventoryRows -ClassName 'WmiMonitorID' -Namespace 'root/wmi' | Select-Object InstanceName, ManufacturerName, ProductCodeID, SerialNumberID, UserFriendlyName, UserFriendlyNameLength, SerialNumberIDLength, Active
 $software = @(
-    Get-ItemProperty -Path @(
+    $softwarePaths = @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
-        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
-    ) -ErrorAction SilentlyContinue |
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'Registry::HKEY_USERS\*\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'Registry::HKEY_USERS\*\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    )
+    Get-ItemProperty -Path $softwarePaths -ErrorAction SilentlyContinue |
         Where-Object { -not [string]::IsNullOrWhiteSpace([string] $_.DisplayName) } |
-        Select-Object -First 500 @{ Name = 'name'; Expression = { $_.DisplayName } },
+        Select-Object @{ Name = 'name'; Expression = { $_.DisplayName } },
             @{ Name = 'version'; Expression = { $_.DisplayVersion } },
-            @{ Name = 'publisher'; Expression = { $_.Publisher } }
-)
+            @{ Name = 'publisher'; Expression = { $_.Publisher } },
+            @{ Name = 'install_date'; Expression = { $_.InstallDate } },
+            @{ Name = 'install_location'; Expression = { $_.InstallLocation } }
+    try {
+        Get-AppxPackage -AllUsers -ErrorAction Stop |
+            Where-Object { -not [string]::IsNullOrWhiteSpace([string] $_.Name) } |
+            ForEach-Object {
+                [pscustomobject]@{
+                    name = $_.Name
+                    version = [string] $_.Version
+                    publisher = [string] $_.Publisher
+                    install_date = ''
+                    install_location = [string] $_.InstallLocation
+                    package_type = 'WindowsStore'
+                }
+            }
+    } catch {
+        # AppX inventory is optional on older Windows builds or restricted hosts.
+    }
+) | Sort-Object name, version -Unique | Select-Object -First 1500
 $antivirus = Get-InventoryRows -ClassName 'AntiVirusProduct' -Namespace 'root/SecurityCenter2'
 $hostname = [string] $computer.Name
 $serial = [string] $bios.SerialNumber
