@@ -275,6 +275,7 @@ function hwi_profile_auto_values(array $payload): array
     $fieldQueries = [
         'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model'],
         'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model'],
+        'root/cimv2|Win32_OperatingSystem' => ['computer_type'],
         'root/cimv2|Win32_BIOS' => ['machine_serial'],
         'root/cimv2|Win32_OperatingSystem' => ['os_name','windows_serial','os_version','os_install_path','os_install_date'],
         'root/cimv2|Win32_UserProfile' => ['user_count'],
@@ -324,14 +325,33 @@ function hwi_profile_field_status(array $autoValues, string $fieldKey): string
 {
     $sources = $autoValues['_field_provenance'][$fieldKey] ?? [];
     if (!is_array($sources) || $sources === []) return '';
-    $states = array_values(array_unique(array_map(static fn(array $source): string => (string)($source['state'] ?? 'not_attempted'), array_filter($sources, 'is_array'))));
+
+    $sources = array_values(array_filter($sources, 'is_array'));
+    $states = array_values(array_unique(array_map(
+        static fn(array $source): string => (string) ($source['state'] ?? 'not_attempted'),
+        $sources
+    )));
+    $hasValue = hwi_profile_text($autoValues[$fieldKey] ?? '') !== '';
+
+    if ($hasValue) {
+        if (in_array('failed', $states, true)) {
+            return 'مقدار دریافت شده؛ بخشی از منابع تکمیلی این فیلد با خطا مواجه شده است';
+        }
+        return '';
+    }
+
     if (in_array('failed', $states, true)) {
-        $errors = array_values(array_unique(array_filter(array_map(static fn(array $source): string => (string)($source['error'] ?? ''), array_filter($sources, 'is_array')))));
+        $errors = array_values(array_unique(array_filter(array_map(
+            static fn(array $source): string => (string) ($source['error'] ?? ''),
+            $sources
+        ))));
         return 'بررسی ناموفق' . ($errors !== [] ? ' (' . implode('، ', $errors) . ')' : '');
     }
-    if (in_array('success', $states, true)) return '';
+    if (in_array('not_applicable', $states, true) && count(array_diff($states, ['not_applicable', 'not_attempted'])) === 0) {
+        return 'این رایانه عضو دامنه نیست';
+    }
+    if (in_array('success', $states, true)) return 'پرس‌وجو موفق بود؛ مقدار این ویژگی گزارش نشد';
     if (in_array('empty', $states, true)) return 'پرس‌وجو موفق بود؛ موردی برای این فیلد پیدا نشد';
-    if (in_array('not_applicable', $states, true)) return 'این رایانه عضو دامنه نیست';
     return 'این بخش در این برداشت بررسی نشده است';
 }
 
