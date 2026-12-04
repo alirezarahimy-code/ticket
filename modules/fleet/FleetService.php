@@ -147,11 +147,26 @@ function fleet_create_request(array $user, array $input): int
         $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
         $destCheck->execute([$destGeo]);
         if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد انتخاب‌شده فعال یا ثبت‌شده نیست.');
-        foreach ([[1, 'pickup', $origin, $originGeo], [2, 'dropoff', $destination, $destGeo]] as [$seq, $type, $note, $geo]) {
-            $geo = $geo !== '' ? $geo : null;
-            if ($geo !== null && !preg_match('/^[a-f0-9-]{36}$/i', $geo)) throw new RuntimeException('شناسه مکانی مبدأ یا مقصد معتبر نیست.');
-            $sq = $pdo->prepare('INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, target_at, notes) VALUES (?, ?, ?, ?, ?, ?)');
-            $sq->execute([$requestId, $seq, $type, $geo, $seq === 1 ? $requiredAt : null, $note]);
+        if ($originGeo !== '' && !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i', $originGeo)) {
+            throw new RuntimeException('شناسه مکانی مبدأ معتبر نیست.');
+        }
+        if ($returnRequired) {
+            if ($originGeo === '') throw new RuntimeException('برای سفر رفت‌وبرگشت، مبدأ نیز باید از فهرست مقصدهای مکانی انتخاب شود.');
+            $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+            $originCheck->execute([$originGeo]);
+            if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ سفر برگشت در فهرست مقصدهای فعال ثبت نشده است.');
+        }
+        $stopRows = [
+            [1, 'pickup', $origin, $originGeo !== '' ? $originGeo : null, $requiredAt],
+            [2, 'dropoff', $destination, $destGeo, null],
+        ];
+        if ($returnRequired) {
+            $stopRows[] = [3, 'pickup', $destination, $destGeo, $returnAt];
+            $stopRows[] = [4, 'dropoff', $origin, $originGeo, null];
+        }
+        $sq = $pdo->prepare('INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, target_at, notes) VALUES (?, ?, ?, ?, ?, ?)');
+        foreach ($stopRows as [$seq, $type, $note, $geo, $targetAt]) {
+            $sq->execute([$requestId, $seq, $type, $geo, $targetAt, $note]);
         }
         $pq = $pdo->prepare('INSERT INTO fleet_request_passengers (request_id, user_id, full_name_snapshot, passenger_kind, status) VALUES (?, ?, ?, ?, ?)');
         foreach ($passengerNames as $i => $name) {
