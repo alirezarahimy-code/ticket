@@ -10,6 +10,93 @@ param(
 $ErrorActionPreference = "Stop"
 $expectedTables = 32
 $expectedForeignKeys = 85
+$expectedForeignKeyNames = @(
+    "fk_fleet_approval_decider",
+    "fk_fleet_assignment_approver",
+    "fk_fleet_assignment_creator",
+    "fk_fleet_assignment_driver",
+    "fk_fleet_assignment_driver_res",
+    "fk_fleet_assignment_leg",
+    "fk_fleet_assignment_vehicle",
+    "fk_fleet_assignment_vehicle_res",
+    "fk_fleet_audit_actor",
+    "fk_fleet_candidate_decider",
+    "fk_fleet_candidate_driver",
+    "fk_fleet_candidate_mission",
+    "fk_fleet_candidate_vehicle",
+    "fk_fleet_destination_creator",
+    "fk_fleet_destination_exception_approver",
+    "fk_fleet_destination_exception_creator",
+    "fk_fleet_destination_exception_destination",
+    "fk_fleet_destination_exception_driver",
+    "fk_fleet_destination_exception_mission",
+    "fk_fleet_driver_destination_destination",
+    "fk_fleet_driver_destination_driver",
+    "fk_fleet_driver_destination_grantor",
+    "fk_fleet_driver_reservation_creator",
+    "fk_fleet_driver_reservation_driver",
+    "fk_fleet_driver_status_actor",
+    "fk_fleet_driver_status_driver",
+    "fk_fleet_drivers_creator",
+    "fk_fleet_drivers_user",
+    "fk_fleet_drivers_vehicle",
+    "fk_fleet_dvh_approver",
+    "fk_fleet_dvh_creator",
+    "fk_fleet_dvh_driver",
+    "fk_fleet_dvh_vehicle",
+    "fk_fleet_exec_event_actor",
+    "fk_fleet_exec_event_run",
+    "fk_fleet_exec_event_stop",
+    "fk_fleet_exec_member_creator",
+    "fk_fleet_exec_member_service",
+    "fk_fleet_exec_member_user",
+    "fk_fleet_exec_run_creator",
+    "fk_fleet_exec_run_driver",
+    "fk_fleet_exec_run_driver_res",
+    "fk_fleet_exec_run_service",
+    "fk_fleet_exec_run_vehicle",
+    "fk_fleet_exec_run_vehicle_res",
+    "fk_fleet_exec_service_creator",
+    "fk_fleet_exec_stop_member",
+    "fk_fleet_exec_stop_service",
+    "fk_fleet_itinerary_dropoff_leg",
+    "fk_fleet_itinerary_leg_mission",
+    "fk_fleet_itinerary_mission_request",
+    "fk_fleet_itinerary_passenger_request",
+    "fk_fleet_itinerary_pickup_leg",
+    "fk_fleet_mission_leg_mission",
+    "fk_fleet_mission_request_mission",
+    "fk_fleet_mission_request_request",
+    "fk_fleet_mission_stop_leg",
+    "fk_fleet_missions_creator",
+    "fk_fleet_passenger_dropoff",
+    "fk_fleet_passenger_pickup",
+    "fk_fleet_passenger_request",
+    "fk_fleet_passenger_user",
+    "fk_fleet_presence_driver",
+    "fk_fleet_presence_reporter",
+    "fk_fleet_priority_creator",
+    "fk_fleet_request_events_actor",
+    "fk_fleet_request_events_request",
+    "fk_fleet_request_stop_request",
+    "fk_fleet_requests_org",
+    "fk_fleet_requests_requester",
+    "fk_fleet_settings_actor",
+    "fk_fleet_transfer_approver",
+    "fk_fleet_transfer_creator",
+    "fk_fleet_transfer_from_assignment",
+    "fk_fleet_transfer_from_itinerary_leg",
+    "fk_fleet_transfer_from_itinerary_passenger",
+    "fk_fleet_transfer_passenger",
+    "fk_fleet_transfer_to_assignment",
+    "fk_fleet_transfer_to_itinerary_leg",
+    "fk_fleet_transfer_to_itinerary_passenger",
+    "fk_fleet_vehicle_reservation_creator",
+    "fk_fleet_vehicle_reservation_vehicle",
+    "fk_fleet_vehicles_creator",
+    "fk_fleet_vsh_actor",
+    "fk_fleet_vsh_vehicle"
+)
 $expectedTableNames = @(
     "fleet_approvals", "fleet_assignment_candidates", "fleet_assignments", "fleet_audit_logs",
     "fleet_destination_exceptions", "fleet_destinations", "fleet_driver_destination_permissions",
@@ -107,6 +194,10 @@ try {
     $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
     if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
+    $firstFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\\r?\\n")
+    if (Compare-Object -ReferenceObject $expectedForeignKeyNames -DifferenceObject $firstFkNames) {
+        throw "The created fleet foreign-key names do not match the approved 85-constraint DDL manifest."
+    }
     if ($firstInnoDb -ne $expectedTables) { throw "Only $firstInnoDb of $expectedTables fleet tables use InnoDB." }
 
     $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' ORDER BY table_name;") -split "\r?\n")
@@ -123,6 +214,10 @@ try {
     }
     if (Compare-Object -ReferenceObject $firstNames -DifferenceObject $secondNames) {
         throw "Fleet table names changed between first run and rerun."
+    }
+    $secondFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\\r?\\n")
+    if (Compare-Object -ReferenceObject $expectedForeignKeyNames -DifferenceObject $secondFkNames) {
+        throw "Fleet foreign-key names changed or disappeared between first run and rerun."
     }
 
     $report = [ordered]@{
