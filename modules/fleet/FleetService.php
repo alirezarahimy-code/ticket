@@ -371,41 +371,53 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
             if (!$request || !in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('یکی از درخواست‌های انتخاب‌شده دیگر در وضعیت قابل تخصیص نیست.');
             $stopQuery->execute([$requestId]);
             $stops = $stopQuery->fetchAll(PDO::FETCH_ASSOC);
-            $byType = [];
-            foreach ($stops as $stop) $byType[(string) $stop['stop_type']] = $stop;
-            if (empty($byType['pickup']) || empty($byType['dropoff'])) throw new RuntimeException('مبدأ یا مقصد یکی از درخواست‌ها ناقص است.');
-            $request['_stops'] = $byType;
+            if (count($stops) < 2 || $stops[0]['stop_type'] !== 'pickup' || $stops[1]['stop_type'] !== 'dropoff') {
+                throw new RuntimeException('مبدأ و مقصد یکی از درخواست‌ها ناقص است.');
+            }
+            $request['_stops'] = $stops;
             $requests[] = $request;
         }
         $first = $requests[0];
-        $firstPickup = $first['_stops']['pickup'];
-        $firstDropoff = $first['_stops']['dropoff'];
-        if (empty($firstDropoff['geo_ref'])) throw new RuntimeException('مقصد همه درخواست‌ها باید در فهرست مقصدهای مکانی ثبت شده باشد.');
+        $firstStops = $first['_stops'];
         $start = (string) $first['required_at'];
         if ($start <= fleet_now()) throw new RuntimeException('زمان درخواست‌های انتخاب‌شده گذشته است.');
         $returnRequired = (int) $first['return_required'];
         $returnAt = $first['return_at'] ?: null;
+        $expectedStopCount = $returnRequired ? 4 : 2;
+        if (count($firstStops) !== $expectedStopCount) throw new RuntimeException('ساختار توقف‌های رفت‌وبرگشت کامل نیست.');
         $passengerTotal = 0;
         $allGeoRefs = [];
+        $dropoffGeoRefs = [];
         foreach ($requests as $request) {
-            $pickup = $request['_stops']['pickup'];
-            $dropoff = $request['_stops']['dropoff'];
+            $stops = $request['_stops'];
             if ((string) $request['required_at'] !== $start
                 || (int) $request['return_required'] !== $returnRequired
                 || (($request['return_at'] ?: null) !== $returnAt)
-                || (string) ($pickup['geo_ref'] ?? '') !== (string) ($firstPickup['geo_ref'] ?? '')
-                || (string) ($dropoff['geo_ref'] ?? '') !== (string) $firstDropoff['geo_ref']
-                || trim((string) $pickup['notes']) !== trim((string) $firstPickup['notes'])
-                || trim((string) $dropoff['notes']) !== trim((string) $firstDropoff['notes'])) {
-                throw new RuntimeException('این درخواست‌ها از نظر زمان، مبدأ، مقصد یا برنامه بازگشت کاملاً سازگار نیستند؛ تجمیع ایمن انجام نشد.');
+                || count($stops) !== $expectedStopCount) {
+                throw new RuntimeException('این درخواست‌ها از نظر زمان یا برنامه بازگشت سازگار نیستند.');
+            }
+            foreach ($firstStops as $index => $firstStop) {
+                $stop = $stops[$index];
+                if ((int) $stop['sequence_no'] !== (int) $firstStop['sequence_no']
+                    || (string) $stop['stop_type'] !== (string) $firstStop['stop_type']
+                    || (string) ($stop['geo_ref'] ?? '') !== (string) ($firstStop['geo_ref'] ?? '')
+                    || trim((string) $stop['notes']) !== trim((string) $firstStop['notes'])) {
+                    throw new RuntimeException('مبدأ، مقصد یا ترتیب توقف‌های درخواست‌ها یکسان نیست؛ تجمیع ایمن انجام نشد.');
+                }
+            }
+            foreach ($stops as $stop) {
+                if (!empty($stop['geo_ref'])) $allGeoRefs[] = (string) $stop['geo_ref'];
+                if ($stop['stop_type'] === 'dropoff') $dropoffGeoRefs[] = trim((string) ($stop['geo_ref'] ?? ''));
             }
             $passengerTotal += (int) $request['passenger_count'];
-            foreach ($request['_stops'] as $stop) if (!empty($stop['geo_ref'])) $allGeoRefs[] = (string) $stop['geo_ref'];
         }
         if ($passengerTotal > 60) throw new RuntimeException('تعداد مسافران گروه از سقف ظرفیت قابل پشتیبانی ناوگان بیشتر است.');
         $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        $destCheck->execute([(string) $firstDropoff['geo_ref']]);
-        if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد گروه در فهرست مقصدهای فعال ثبت نشده است.');
+        foreach ($dropoffGeoRefs as $dropoffGeo) {
+            if ($dropoffGeo === '') throw new RuntimeException('یکی از توقف‌های مقصد گروه شناسه مکانی ندارد.');
+            $destCheck->execute([$dropoffGeo]);
+            if (!$destCheck->fetchColumn()) throw new RuntimeException('یکی از مقصدهای گروه در فهرست مقصدهای فعال ثبت نشده است.');
+        }
         $end = $returnRequired && $returnAt ? (string) $returnAt : date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
         if ($end <= $start) throw new RuntimeException('بازه زمانی مأموریت گروه معتبر نیست.');
         $allGeoRefs = array_values(array_unique($allGeoRefs));
