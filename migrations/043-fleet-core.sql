@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS fleet_drivers (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_fleet_drivers_user (user_id),
+    UNIQUE KEY uq_fleet_drivers_default_vehicle (default_vehicle_id),
     KEY idx_fleet_drivers_active_user (is_active, user_id),
     KEY idx_fleet_drivers_vehicle (default_vehicle_id),
     CONSTRAINT fk_fleet_drivers_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
