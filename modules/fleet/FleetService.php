@@ -605,6 +605,7 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $stops = $pdo->prepare('SELECT stop_type, geo_ref FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
             $stops->execute([(int) $request['id']]);
             $rows = $stops->fetchAll(PDO::FETCH_ASSOC);
+            fleet_validate_request_stop_sequence($rows, (bool) $request['return_required']);
             $dropoffGeos = [];
             foreach ($rows as $stop) {
                 $stopGeo = trim((string) ($stop['geo_ref'] ?? ''));
