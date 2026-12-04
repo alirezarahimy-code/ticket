@@ -480,7 +480,7 @@ function fleet_reassign_assignment(array $user, int $assignmentId, int $driverId
         $vehicleReservation->execute([$vehicleId, $assignment['starts_at'], $assignment['ends_at'], (int) $assignment['mission_id'], 'جایگزینی خودرو تخصیص ' . $assignmentId, (int) $user['id']]);
         $newVehicleReservationId = (int) $pdo->lastInsertId();
         $pdo->prepare('UPDATE fleet_assignments SET driver_id=?, vehicle_id=?, driver_reservation_id=?, vehicle_reservation_id=?, approved_by=?, approved_at=NOW() WHERE id=?')->execute([$driverId, $vehicleId, $newDriverReservationId, $newVehicleReservationId, (int) $user['id'], $assignmentId]);
-        $pdo->prepare("UPDATE fleet_driver_reservations SET status='cancelled', note=CONCAT(COALESCE(note,''), ' | جایگزینی: ', ?) WHERE id=?")->execute([mb_substr(trim($reason),0,450,'UTF-8'), $oldDriverReservation]);
+        $pdo->prepare("UPDATE fleet_driver_reservations SET status='cancelled', note=LEFT(CONCAT(COALESCE(note,''), ' | جایگزینی: ', ?), 500) WHERE id=?")->execute([mb_substr(trim($reason),0,450,'UTF-8'), $oldDriverReservation]);
         $pdo->prepare("UPDATE fleet_vehicle_reservations SET status='cancelled', note=CONCAT(COALESCE(note,''), ' | جایگزینی: ', ?) WHERE id=?")->execute([mb_substr(trim($reason),0,450,'UTF-8'), $oldVehicleReservation]);
         fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'assignment_driver_replaced', ['from_driver_id' => (int) $assignment['driver_id'], 'to_driver_id' => $driverId, 'from_vehicle_id' => (int) $assignment['vehicle_id'], 'to_vehicle_id' => $vehicleId], $reason);
         $requests = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id=? AND status='active' ORDER BY request_id");
