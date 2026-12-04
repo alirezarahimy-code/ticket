@@ -660,16 +660,29 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $firstRequestId = (int) $requests[0]['id'];
         $stopQuery = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, target_at, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
         $stopQuery->execute([$firstRequestId]);
+        $requestStopRows = $stopQuery->fetchAll(PDO::FETCH_ASSOC);
+        fleet_validate_request_stop_sequence($requestStopRows, (bool) $requests[0]['return_required']);
         $missionStopIds = [];
+        $firstDropoffSequence = null;
+        $returnPickupSequence = null;
+        $lastDropoffSequence = null;
         $insertStop = $pdo->prepare('INSERT INTO fleet_mission_stops (mission_leg_id, sequence_no, stop_type, geo_ref, planned_arrival, note) VALUES (?, ?, ?, ?, ?, ?)');
-        foreach ($stopQuery->fetchAll(PDO::FETCH_ASSOC) as $stop) {
-            $insertStop->execute([(int) $candidate['leg_id'], (int) $stop['sequence_no'], (string) $stop['stop_type'], $stop['geo_ref'], $stop['target_at'], $stop['notes']]);
-            $missionStopIds[(int) $stop['sequence_no']] = (int) $pdo->lastInsertId();
+        foreach ($requestStopRows as $stop) {
+            $sequenceNo = (int) $stop['sequence_no'];
+            $insertStop->execute([(int) $candidate['leg_id'], $sequenceNo, (string) $stop['stop_type'], $stop['geo_ref'], $stop['target_at'], $stop['notes']]);
+            $missionStopIds[$sequenceNo] = (int) $pdo->lastInsertId();
+            if ($stop['stop_type'] === 'dropoff') {
+                if ($firstDropoffSequence === null) $firstDropoffSequence = $sequenceNo;
+                $lastDropoffSequence = $sequenceNo;
+            } elseif ($stop['stop_type'] === 'pickup' && $sequenceNo > 1) {
+                $returnPickupSequence = $sequenceNo;
+            }
         }
-        if (!isset($missionStopIds[1], $missionStopIds[2])) throw new RuntimeException('مبدأ و مقصد مأموریت کامل نیست.');
-        $hasReturn = false;
-        foreach ($requests as $request) if ((int) $request['return_required'] === 1) $hasReturn = true;
-        if ($hasReturn && !isset($missionStopIds[3], $missionStopIds[4])) throw new RuntimeException('توقف‌های مسیر بازگشت کامل نیستند.');
+        if ($firstDropoffSequence === null || !isset($missionStopIds[1], $missionStopIds[$firstDropoffSequence])) throw new RuntimeException('مبدأ و مقصد رفت مأموریت کامل نیست.');
+        $hasReturn = (int) $requests[0]['return_required'] === 1;
+        if ($hasReturn && ($returnPickupSequence === null || $lastDropoffSequence === null || !isset($missionStopIds[$returnPickupSequence], $missionStopIds[$lastDropoffSequence]))) {
+            throw new RuntimeException('توقف‌های مسیر بازگشت کامل نیستند.');
+        }
         $passengerQuery = $pdo->prepare('SELECT id FROM fleet_request_passengers WHERE request_id = ? ORDER BY id');
         $updatePassenger = $pdo->prepare('UPDATE fleet_request_passengers SET pickup_stop_id = ?, dropoff_stop_id = ? WHERE id = ? AND request_id = ?');
         $insertItinerary = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned')");
@@ -677,10 +690,10 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $requestId = (int) $request['id'];
             $passengerQuery->execute([$requestId]);
             foreach ($passengerQuery->fetchAll(PDO::FETCH_COLUMN) as $passengerId) {
-                $updatePassenger->execute([(int) $missionStopIds[1], (int) $missionStopIds[2], (int) $passengerId, $requestId]);
-                $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[1], (int) $missionStopIds[2], 1]);
-                if ((int) $request['return_required'] === 1) {
-                    $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[3], (int) $missionStopIds[4], 2]);
+                $updatePassenger->execute([(int) $missionStopIds[1], (int) $missionStopIds[$firstDropoffSequence], (int) $passengerId, $requestId]);
+                $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[1], (int) $missionStopIds[$firstDropoffSequence], 1]);
+                if ($hasReturn) {
+                    $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[$returnPickupSequence], (int) $missionStopIds[$lastDropoffSequence], 2]);
                 }
             }
             $oldStatus = (string) $request['status'];
