@@ -17,7 +17,7 @@ function fleet_require_schema(): void
     if ($checked) return;
     $required = [
         'fleet_vehicles', 'fleet_drivers', 'fleet_driver_vehicle_history',
-        'fleet_driver_presence', 'fleet_driver_status_events', 'fleet_driver_reservations', 'fleet_vehicle_reservations',
+        'fleet_driver_presence', 'fleet_driver_status_events', 'fleet_driver_reservations', 'fleet_vehicle_reservations', 'fleet_vehicle_status_history',
         'fleet_requests', 'fleet_request_passengers', 'fleet_request_stops',
         'fleet_request_events', 'fleet_priority_rules', 'fleet_missions', 'fleet_mission_requests',
         'fleet_mission_legs', 'fleet_assignments', 'fleet_destinations',
