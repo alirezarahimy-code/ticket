@@ -79,6 +79,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 flash('success', 'پیشنهادهای تخصیص ساخته شد. گزینه‌های واجد شرایط را بررسی کنید.');
                 redirect(fleet_page_url('candidates', ['mission_id' => $missionId]));
                 break;
+            case 'suggest_group':
+                $requestIds = $_POST['request_ids'] ?? [];
+                if (!is_array($requestIds)) throw new RuntimeException('فهرست درخواست‌های انتخاب‌شده معتبر نیست.');
+                $missionId = fleet_suggest_grouped_requests($user, $requestIds);
+                flash('success', 'پیشنهاد مأموریت مشترک ساخته شد؛ درخواست‌ها مستقل باقی مانده‌اند.');
+                redirect(fleet_page_url('candidates', ['mission_id' => $missionId]));
+                break;
             case 'approve_candidate':
                 $id = fleet_approve_candidate($user, (int) ($_POST['candidate_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
                 flash('success', 'تخصیص با موفقیت تأیید شد. شناسه تخصیص: ' . $id);
@@ -203,7 +210,7 @@ if (in_array($activePage, ['dashboard', 'missions'], true) && user_can($user, 'f
 $candidates = [];
 $missionId = max(0, (int) ($_GET['mission_id'] ?? 0));
 if ($activePage === 'candidates' && $missionId > 0) {
-    $cq = db()->prepare("SELECT c.id, c.eligible, c.score, c.rejection_codes_json, c.explanation_json, c.decision_status, d.id AS driver_id, u.full_name, v.vehicle_code, v.plate_number, v.operational_capacity, m.mission_no, m.planned_start, m.planned_end, r.request_no, r.passenger_count FROM fleet_assignment_candidates c JOIN fleet_drivers d ON d.id = c.driver_id JOIN users u ON u.id = d.user_id JOIN fleet_vehicles v ON v.id = c.vehicle_id JOIN fleet_missions m ON m.id = c.mission_id JOIN fleet_mission_requests mr ON mr.mission_id = m.id AND mr.status = 'proposed' JOIN fleet_requests r ON r.id = mr.request_id WHERE c.mission_id = ? ORDER BY c.eligible DESC, c.score ASC, c.id ASC");
+    $cq = db()->prepare("SELECT c.id, c.eligible, c.score, c.rejection_codes_json, c.explanation_json, c.decision_status, d.id AS driver_id, u.full_name, v.vehicle_code, v.plate_number, v.operational_capacity, m.mission_no, m.planned_start, m.planned_end, reqs.request_no, reqs.passenger_count, reqs.request_count FROM fleet_assignment_candidates c JOIN fleet_drivers d ON d.id = c.driver_id JOIN users u ON u.id = d.user_id JOIN fleet_vehicles v ON v.id = c.vehicle_id JOIN fleet_missions m ON m.id = c.mission_id JOIN (SELECT mr.mission_id, GROUP_CONCAT(r.request_no ORDER BY r.id SEPARATOR ', ') AS request_no, SUM(r.passenger_count) AS passenger_count, COUNT(*) AS request_count FROM fleet_mission_requests mr JOIN fleet_requests r ON r.id = mr.request_id WHERE mr.status = 'proposed' GROUP BY mr.mission_id) reqs ON reqs.mission_id = m.id WHERE c.mission_id = ? ORDER BY c.eligible DESC, c.score ASC, c.id ASC");
     $cq->execute([$missionId]);
     $candidates = $cq->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -318,6 +325,17 @@ render_header('مدیریت ناوگان', $user);
       <?php elseif ((int)$r['requester_user_id']===(int)$user['id'] && user_can($user,'fleet.request.cancel_own') && in_array($r['status'],['submitted','approved'],true)): ?><form method="post" class="fleet-inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_request"><input type="hidden" name="return_page" value="requests"><input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>"><input name="reason" required placeholder="علت لغو"><button class="button danger small" type="submit">لغو</button></form><?php else: ?>—<?php endif; ?>
     </td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
   </section>
+  <?php if ($activePage === 'dispatch' && $canAssign): ?>
+    <section class="fleet-panel"><h2>پیشنهاد مأموریت مشترک</h2><p class="fleet-muted">فقط درخواست‌هایی قابل تجمیع‌اند که زمان، مبدأ، مقصد و برنامه بازگشت یکسان داشته باشند. ظرفیت مجموع مسافران و تمام محدودیت‌های راننده/خودرو دوباره بررسی می‌شود.</p>
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="suggest_group"><input type="hidden" name="return_page" value="dispatch">
+        <div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>انتخاب</th><th>شماره درخواست</th><th>زمان</th><th>مبدأ/مقصد</th><th>مسافر</th><th>فوریت</th></tr></thead><tbody>
+        <?php $groupableRequests = array_values(array_filter($requests, static fn(array $item): bool => in_array($item['status'], ['submitted','approved'], true))); ?>
+        <?php foreach ($groupableRequests as $gr): ?><tr><td><input type="checkbox" name="request_ids[]" value="<?= (int)$gr['id'] ?>"></td><td><?= e($gr['request_no']) ?></td><td><?= e($gr['required_at']) ?></td><td><?= e($gr['purpose']) ?></td><td><?= (int)$gr['passenger_total'] ?></td><td><?= e($gr['urgency']) ?></td></tr><?php endforeach; ?>
+        </tbody></table></div>
+        <div class="fleet-actions"><button class="button" type="submit" <?= count($groupableRequests)<2?'disabled':'' ?>>تحلیل و پیشنهاد مأموریت مشترک</button><span class="fleet-muted">حداقل ۲ و حداکثر ۱۰ درخواست</span></div>
+      </form>
+    </section>
+  <?php endif; ?>
 <?php elseif ($activePage === 'drivers'): ?>
   <?php if ($canManageDrivers): ?><section class="fleet-panel"><h2>ثبت راننده از کاربران سامانه</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="save_driver"><input type="hidden" name="return_page" value="drivers">
     <div class="fleet-field"><label>کاربر</label><select name="user_id" required><option value="">انتخاب کاربر فعال</option><?php foreach ($activeUsers as $u): ?><option value="<?= (int)$u['id'] ?>"><?= e($u['full_name'] . ' — ' . $u['username']) ?></option><?php endforeach; ?></select></div>
