@@ -194,7 +194,7 @@ try {
     $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
     if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
-    $firstFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\\r?\\n")
+    $firstFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\r?\n")
     if (Compare-Object -ReferenceObject $expectedForeignKeyNames -DifferenceObject $firstFkNames) {
         throw "The created fleet foreign-key names do not match the approved 85-constraint DDL manifest."
     }
@@ -215,7 +215,7 @@ try {
     if (Compare-Object -ReferenceObject $firstNames -DifferenceObject $secondNames) {
         throw "Fleet table names changed between first run and rerun."
     }
-    $secondFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\\r?\\n")
+    $secondFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\r?\n")
     if (Compare-Object -ReferenceObject $expectedForeignKeyNames -DifferenceObject $secondFkNames) {
         throw "Fleet foreign-key names changed or disappeared between first run and rerun."
     }
