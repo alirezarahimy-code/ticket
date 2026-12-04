@@ -401,7 +401,7 @@ render_header('مدیریت ناوگان', $user);
   <section class="fleet-panel"><h2>ثبت درخواست خودرو</h2>
     <form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="create_request"><input type="hidden" name="return_page" value="requests">
       <div class="fleet-field"><label>زمان موردنیاز</label><input type="datetime-local" name="required_at" required value="<?= e(date('Y-m-d\\TH:i', time()+7200)) ?>"></div>
-      <div class="fleet-field"><label>فوریت</label><select name="urgency"><option value="normal">عادی</option><option value="urgent">فوری</option><option value="critical">بحرانی</option></select></div>
+      <div class="fleet-field"><label>فوریت</label><select name="urgency"><option value="normal">عادی</option><?php if (user_can($user, 'fleet.request.urgency_override')): ?><option value="urgent">فوری</option><option value="critical">بحرانی</option><?php endif; ?></select><?php if (!user_can($user, 'fleet.request.urgency_override')): ?><small class="fleet-muted">فوریت بالاتر توسط مسئول مجاز ناوگان تعیین می‌شود.</small><?php endif; ?></div>
       <div class="fleet-field"><label>مبدأ</label><input name="origin" required maxlength="500" placeholder="نشانی یا محل حرکت"></div>
       <div class="fleet-field"><label>مبدأ ثبت‌شده (الزامی)</label><select name="origin_geo_ref" required><option value="">انتخاب نشده</option><?php foreach ($destinations as $d): ?><option value="<?= e($d['geo_ref']) ?>"><?= e($d['title']) ?></option><?php endforeach; ?></select></div>
       <div class="fleet-field"><label>مقصد</label><input name="destination" required maxlength="500" placeholder="نشانی مقصد"></div>
