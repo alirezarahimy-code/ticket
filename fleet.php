@@ -237,7 +237,7 @@ $vehicles = [];
 $destinations = [];
 $activeUsers = [];
 if (($canViewDrivers || $canManageExecutive || $canAssign) && in_array($activePage, ['dashboard', 'drivers', 'dispatch', 'destinations', 'executive-services', 'missions'], true)) {
-    $drivers = db()->query("SELECT d.id, d.user_id, d.default_vehicle_id, d.is_active, u.full_name, u.username, v.vehicle_code, v.plate_number, v.operational_capacity, p.status AS presence_status FROM fleet_drivers d JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = d.default_vehicle_id LEFT JOIN fleet_driver_presence p ON p.driver_id = d.id AND p.work_date = CURRENT_DATE() ORDER BY d.is_active DESC, u.full_name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
+    $drivers = db()->query("SELECT d.id, d.user_id, d.default_vehicle_id, d.is_active, u.full_name, u.username, v.vehicle_code, v.plate_number, v.operational_capacity, p.status AS presence_status FROM fleet_drivers d JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = d.default_vehicle_id LEFT JOIN fleet_driver_presence p ON p.driver_id = d.id AND p.work_date = CURRENT_DATE() WHERE u.is_active = 1 ORDER BY d.is_active DESC, u.full_name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 }
 if (($canViewVehicles || $canManageExecutive || $canAssign) && in_array($activePage, ['dashboard', 'vehicles', 'drivers', 'dispatch', 'executive-services', 'missions'], true)) {
     $vehicles = db()->query('SELECT * FROM fleet_vehicles ORDER BY is_active DESC, vehicle_code LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
