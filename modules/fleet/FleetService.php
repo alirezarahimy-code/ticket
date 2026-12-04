@@ -712,6 +712,130 @@ function fleet_driver_assignment_row(PDO $pdo, int $driverId, int $assignmentId)
     return $row;
 }
 
+function fleet_create_transfer_leg(array $user, array $input): int
+{
+    if (!user_can($user, 'fleet.dispatch.assign') || !user_can($user, 'fleet.dispatch.approve')) throw new RuntimeException('برای برنامه‌ریزی تحویل مسافر، مجوز تخصیص و تأیید ناوگان لازم است.');
+    $rawIds = $input['from_itinerary_ids'] ?? [];
+    if (!is_array($rawIds)) throw new RuntimeException('فهرست مسافران برای تحویل معتبر نیست.');
+    $itineraryIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn(int $id): bool => $id > 0)));
+    sort($itineraryIds, SORT_NUMERIC);
+    if (!$itineraryIds || count($itineraryIds) > 10) throw new RuntimeException('برای تحویل گروهی باید بین ۱ تا ۱۰ مسافر انتخاب شوند.');
+    $missionId = (int) ($input['mission_id'] ?? 0);
+    $driverId = (int) ($input['driver_id'] ?? 0);
+    $vehicleId = (int) ($input['vehicle_id'] ?? 0);
+    $handoverGeo = strtolower(trim((string) ($input['handover_geo_ref'] ?? '')));
+    $destinationGeo = strtolower(trim((string) ($input['destination_geo_ref'] ?? '')));
+    $transferAt = fleet_datetime((string) ($input['transfer_at'] ?? ''), 'زمان تحویل مسافر');
+    $plannedEnd = fleet_datetime((string) ($input['planned_end'] ?? ''), 'پایان مرحله جدید');
+    $reason = trim((string) ($input['reason'] ?? ''));
+    $condition = trim((string) ($input['passenger_condition'] ?? ''));
+    if ($missionId <= 0 || $driverId <= 0 || $vehicleId <= 0 || $reason === '' || $plannedEnd <= $transferAt || $transferAt < fleet_now()
+        || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $handoverGeo)
+        || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $destinationGeo)
+        || $handoverGeo === $destinationGeo) {
+        throw new RuntimeException('اطلاعات مرحله جدید، زمان تحویل، علت یا نقاط مکانی معتبر نیست.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $placeCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        foreach ([$handoverGeo, $destinationGeo] as $geoRef) {
+            $placeCheck->execute([$geoRef]);
+            if (!$placeCheck->fetchColumn()) throw new RuntimeException('محل تحویل و مقصد ادامه سفر باید نقاط مکانی فعال باشند.');
+        }
+        $missionLock = $pdo->prepare('SELECT id, status FROM fleet_missions WHERE id = ? FOR UPDATE');
+        $missionLock->execute([$missionId]);
+        $mission = $missionLock->fetch(PDO::FETCH_ASSOC);
+        if (!$mission || !in_array($mission['status'], ['assigned', 'in_progress'], true)) throw new RuntimeException('مأموریت برای ایجاد مرحله جدید فعال نیست.');
+        $itineraryQuery = $pdo->prepare("SELECT i.*, l.mission_id, l.sequence_no AS from_leg_sequence, a.id AS from_assignment_id, a.driver_id AS from_driver_id, a.status AS from_assignment_status, a.starts_at AS from_start, a.ends_at AS from_end FROM fleet_passenger_itinerary i JOIN fleet_mission_legs l ON l.id = i.mission_leg_id JOIN fleet_assignments a ON a.mission_leg_id = l.id WHERE i.id = ? AND i.mission_id = ? AND i.status = 'boarded' AND a.status = 'started' FOR UPDATE");
+        $fromRows = [];
+        $fromAssignmentId = 0;
+        $fromDriverId = 0;
+        $fromLegId = 0;
+        foreach ($itineraryIds as $itineraryId) {
+            $itineraryQuery->execute([$itineraryId, $missionId]);
+            $row = $itineraryQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$row) throw new RuntimeException('یکی از مسافران انتخاب‌شده در مرحله جاری سوار نشده یا در مأموریت دیگری است.');
+            if ($fromAssignmentId && ((int) $row['from_assignment_id'] !== $fromAssignmentId || (int) $row['mission_leg_id'] !== $fromLegId)) {
+                throw new RuntimeException('همه مسافران یک نوبت تحویل باید از یک راننده و یک مرحله جاری باشند.');
+            }
+            $fromAssignmentId = (int) $row['from_assignment_id'];
+            $fromDriverId = (int) $row['from_driver_id'];
+            $fromLegId = (int) $row['mission_leg_id'];
+            if ($transferAt < (string) $row['from_start'] || $transferAt > (string) $row['from_end']) throw new RuntimeException('زمان تحویل خارج از بازه مأموریت راننده فعلی است.');
+            $already = $pdo->prepare("SELECT id FROM fleet_passenger_transfers WHERE from_itinerary_id = ? AND status IN ('pending','confirmed') LIMIT 1");
+            $already->execute([$itineraryId]);
+            if ($already->fetchColumn()) throw new RuntimeException('برای یکی از مسافران قبلاً انتقال ثبت شده است.');
+            $fromRows[] = $row;
+        }
+        if ($driverId === $fromDriverId) throw new RuntimeException('راننده مرحله بعد باید با راننده فعلی متفاوت باشد.');
+        $lastStop = $pdo->prepare('SELECT geo_ref FROM fleet_mission_stops WHERE mission_leg_id = ? ORDER BY sequence_no DESC LIMIT 1');
+        $lastStop->execute([$fromLegId]);
+        if ((string) $lastStop->fetchColumn() !== $handoverGeo) throw new RuntimeException('محل تحویل باید با آخرین توقف برنامه‌ریزی‌شده مرحله راننده فعلی مطابقت داشته باشد.');
+        $driverLock = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
+        $driverLock->execute([$driverId]);
+        $driver = $driverLock->fetch(PDO::FETCH_ASSOC);
+        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده جایگزین و خودروی ثابت او معتبر نیستند.');
+        $vehicleLock = $pdo->prepare("SELECT is_active, status, operational_capacity FROM fleet_vehicles WHERE id = ? FOR UPDATE");
+        $vehicleLock->execute([$vehicleId]);
+        $vehicle = $vehicleLock->fetch(PDO::FETCH_ASSOC);
+        if (!$vehicle || (int) $vehicle['is_active'] !== 1 || $vehicle['status'] !== 'active' || (int) $vehicle['operational_capacity'] < count($fromRows)) throw new RuntimeException('خودروی راننده جایگزین فعال نیست یا ظرفیت کافی ندارد.');
+        if (substr($transferAt, 0, 10) === date('Y-m-d')) {
+            $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
+            $presence->execute([$driverId]);
+            if ($presence->fetchColumn() !== 'present') throw new RuntimeException('راننده جایگزین برای امروز حاضر ثبت نشده است.');
+        }
+        foreach ([['fleet_driver_reservations', 'driver_id', $driverId], ['fleet_vehicle_reservations', 'vehicle_id', $vehicleId]] as [$table, $column, $id]) {
+            $conflict = $pdo->prepare("SELECT id FROM $table WHERE $column = ? AND status IN ('active','confirmed') AND starts_at < ? AND ends_at > ? LIMIT 1 FOR UPDATE");
+            $conflict->execute([$id, $plannedEnd, $transferAt]);
+            if ($conflict->fetchColumn()) throw new RuntimeException('راننده یا خودروی جایگزین در بازه مرحله جدید رزرو متعارض دارد.');
+        }
+        $nextLeg = $pdo->prepare('SELECT COALESCE(MAX(sequence_no), 0) + 1 FROM fleet_mission_legs WHERE mission_id = ?');
+        $nextLeg->execute([$missionId]);
+        $legSequence = (int) $nextLeg->fetchColumn();
+        $legInsert = $pdo->prepare("INSERT INTO fleet_mission_legs (mission_id, sequence_no, status, planned_start, planned_end, start_geo_ref, end_geo_ref) VALUES (?, ?, 'planned', ?, ?, ?, ?)");
+        $legInsert->execute([$missionId, $legSequence, $transferAt, $plannedEnd, $handoverGeo, $destinationGeo]);
+        $newLegId = (int) $pdo->lastInsertId();
+        $stopInsert = $pdo->prepare('INSERT INTO fleet_mission_stops (mission_leg_id, sequence_no, stop_type, geo_ref, planned_arrival, note) VALUES (?, ?, ?, ?, ?, ?)');
+        $stopInsert->execute([$newLegId, 1, 'pickup', $handoverGeo, $transferAt, 'محل تحویل رسمی مسافر']);
+        $pickupStopId = (int) $pdo->lastInsertId();
+        $stopInsert->execute([$newLegId, 2, 'dropoff', $destinationGeo, $plannedEnd, 'مقصد ادامه سفر']);
+        $dropoffStopId = (int) $pdo->lastInsertId();
+        $driverReservation = $pdo->prepare("INSERT INTO fleet_driver_reservations (driver_id, starts_at, ends_at, reservation_type, status, source_type, source_id, note, created_by) VALUES (?, ?, ?, 'mission', 'active', 'mission', ?, ?, ?)");
+        $driverReservation->execute([$driverId, $transferAt, $plannedEnd, $missionId, 'مرحله جایگزین مأموریت ' . $missionId, (int) $user['id']]);
+        $driverReservationId = (int) $pdo->lastInsertId();
+        $vehicleReservation = $pdo->prepare("INSERT INTO fleet_vehicle_reservations (vehicle_id, starts_at, ends_at, reservation_type, status, source_type, source_id, note, created_by) VALUES (?, ?, ?, 'mission', 'active', 'mission', ?, ?, ?)");
+        $vehicleReservation->execute([$vehicleId, $transferAt, $plannedEnd, $missionId, 'مرحله جایگزین مأموریت ' . $missionId, (int) $user['id']]);
+        $vehicleReservationId = (int) $pdo->lastInsertId();
+        $assignmentInsert = $pdo->prepare("INSERT INTO fleet_assignments (mission_leg_id, driver_id, vehicle_id, driver_reservation_id, vehicle_reservation_id, status, starts_at, ends_at, approved_by, approved_at, created_by) VALUES (?, ?, ?, ?, ?, 'approved', ?, ?, ?, NOW(), ?)");
+        $assignmentInsert->execute([$newLegId, $driverId, $vehicleId, $driverReservationId, $vehicleReservationId, $transferAt, $plannedEnd, (int) $user['id'], (int) $user['id']]);
+        $newAssignmentId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE fleet_driver_reservations SET source_id = ? WHERE id = ?')->execute([$missionId, $driverReservationId]);
+        $pdo->prepare('UPDATE fleet_vehicle_reservations SET source_id = ? WHERE id = ?')->execute([$missionId, $vehicleReservationId]);
+        $pdo->prepare("UPDATE fleet_mission_legs SET status = 'assigned' WHERE id = ?")->execute([$newLegId]);
+        $pdo->prepare("UPDATE fleet_missions SET status = 'in_progress' WHERE id = ?")->execute([$missionId]);
+        $toItineraryInsert = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned')");
+        $transferInsert = $pdo->prepare("INSERT INTO fleet_passenger_transfers (passenger_id, from_itinerary_id, to_itinerary_id, from_mission_leg_id, to_mission_leg_id, from_assignment_id, to_assignment_id, geo_ref, transferred_at, reason, passenger_condition, approved_by, approved_at, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pending', ?)");
+        foreach ($fromRows as $fromRow) {
+            $seqQ = $pdo->prepare('SELECT COALESCE(MAX(sequence_no), 0) + 1 FROM fleet_passenger_itinerary WHERE passenger_id = ?');
+            $seqQ->execute([(int) $fromRow['passenger_id']]);
+            $itinerarySequence = (int) $seqQ->fetchColumn();
+            $toItineraryInsert->execute([(int) $fromRow['passenger_id'], (int) $fromRow['request_id'], $missionId, $newLegId, $pickupStopId, $dropoffStopId, $itinerarySequence]);
+            $toItineraryId = (int) $pdo->lastInsertId();
+            $transferInsert->execute([(int) $fromRow['passenger_id'], (int) $fromRow['id'], $toItineraryId, $fromLegId, $newLegId, $fromAssignmentId, $newAssignmentId, $handoverGeo, $transferAt, mb_substr($reason, 0, 500, 'UTF-8'), mb_substr($condition, 0, 500, 'UTF-8') ?: null, (int) $user['id'], (int) $user['id']]);
+            $transferId = (int) $pdo->lastInsertId();
+            fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'passenger_transfer_approved_pending_driver_confirmation', ['mission_id' => $missionId, 'passenger_id' => (int) $fromRow['passenger_id'], 'from_assignment_id' => $fromAssignmentId, 'to_assignment_id' => $newAssignmentId], $reason);
+        }
+        $approval = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('passenger_transfer_batch', ?, 'dispatch', 'approved', ?, NOW(), ?, ?)");
+        $approval->execute([$newAssignmentId, (int) $user['id'], mb_substr($reason, 0, 1000, 'UTF-8'), json_encode(['mission_id' => $missionId, 'from_assignment_id' => $fromAssignmentId, 'passenger_count' => count($fromRows)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        $pdo->commit();
+        return $newAssignmentId;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function fleet_driver_start_assignment(array $user, int $assignmentId): void
 {
     $driverId = fleet_current_driver_id($user);
