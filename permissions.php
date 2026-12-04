@@ -303,6 +303,11 @@ function permission_edit_map(): array
         'queue.view' => 'ticket.bulk',
         'supervisor.panel' => 'supervisor.decide',
         'domain.scan' => 'asset.remote_extract',
+        'fleet.request.view_all' => 'fleet.request.manage',
+        'fleet.driver.view' => 'fleet.driver.manage',
+        'fleet.vehicle.view' => 'fleet.vehicle.manage',
+        'fleet.destination.view' => 'fleet.destination.manage',
+        'fleet.mission.view' => 'fleet.mission.execute',
     ];
 }
 
