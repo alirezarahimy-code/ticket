@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+command -v php >/dev/null 2>&1 || { echo "php CLI is required" >&2; exit 2; }
+FILES=(
+  "fleet.php"
+  "modules/fleet/FleetService.php"
+  "permissions.php"
+  "lib/render.php"
+)
+for file in "${FILES[@]}"; do
+  test -f "$ROOT/$file" || { echo "Missing file: $file" >&2; exit 2; }
+  php -l "$ROOT/$file"
+done
+echo "PASS: all fleet-related PHP files passed php -l."
