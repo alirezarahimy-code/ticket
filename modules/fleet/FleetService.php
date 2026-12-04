@@ -271,6 +271,15 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     $stopsQ = $pdo->prepare('SELECT geo_ref FROM fleet_request_stops WHERE request_id = ? AND geo_ref IS NOT NULL');
     $stopsQ->execute([$requestId]);
     $geoRefs = array_values(array_filter(array_map('strval', $stopsQ->fetchAll(PDO::FETCH_COLUMN))));
+    $dropoffGeoQ = $pdo->prepare("SELECT geo_ref FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'dropoff' ORDER BY sequence_no DESC LIMIT 1");
+    $dropoffGeoQ->execute([$requestId]);
+    $dropoffGeo = trim((string) ($dropoffGeoQ->fetchColumn() ?: ''));
+    $dropoffDestination = null;
+    if ($dropoffGeo !== '') {
+        $dropoffDestinationQ = $pdo->prepare('SELECT id, is_restricted FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 ORDER BY id LIMIT 1');
+        $dropoffDestinationQ->execute([$dropoffGeo]);
+        $dropoffDestination = $dropoffDestinationQ->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
     $driversQ = $pdo->query("SELECT d.id AS driver_id, d.user_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id");
     $drivers = $driversQ->fetchAll(PDO::FETCH_ASSOC);
     $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
@@ -285,6 +294,8 @@ function fleet_suggest_for_request(array $user, int $requestId): int
         $insert = $pdo->prepare('INSERT INTO fleet_assignment_candidates (mission_id, driver_id, vehicle_id, score, algorithm_version, eligible, rejection_codes_json, explanation_json, generated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach ($drivers as $driver) {
             $reasons = [];
+            if ($dropoffGeo === '') $reasons[] = 'destination_unresolved';
+            elseif (!$dropoffDestination) $reasons[] = 'destination_unregistered';
             if ((int) $driver['operational_capacity'] < $passengers) $reasons[] = 'capacity';
             $presenceRequired = substr($start, 0, 10) === date('Y-m-d');
             if ($presenceRequired) {
@@ -363,6 +374,13 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $geoQ = $pdo->prepare('SELECT geo_ref FROM fleet_request_stops WHERE request_id = ? AND geo_ref IS NOT NULL');
         $geoQ->execute([(int) $request['id']]);
         $geoRefs = array_values(array_filter(array_map('strval', $geoQ->fetchAll(PDO::FETCH_COLUMN))));
+        $dropoffGeoQ = $pdo->prepare("SELECT geo_ref FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'dropoff' ORDER BY sequence_no DESC LIMIT 1");
+        $dropoffGeoQ->execute([(int) $request['id']]);
+        $dropoffGeo = trim((string) ($dropoffGeoQ->fetchColumn() ?: ''));
+        if ($dropoffGeo === '') throw new RuntimeException('مقصد درخواست باید به یک مقصد ثبت‌شده و شناسه مکانی متصل باشد.');
+        $dropoffDestinationQ = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 ORDER BY id LIMIT 1');
+        $dropoffDestinationQ->execute([$dropoffGeo]);
+        if (!$dropoffDestinationQ->fetchColumn()) throw new RuntimeException('مقصد درخواست در فهرست مقصدهای فعال ثبت نشده است.');
         foreach ($geoRefs as $geoRef) {
             $destQ = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_restricted = 1 AND is_active = 1');
             $destQ->execute([$geoRef]);
