@@ -127,7 +127,7 @@ function fleet_create_request(array $user, array $input): int
     $orgId = (int) ($user['org_unit_id'] ?? 0) ?: null;
     $orgName = null;
     if ($orgId) {
-        $oq = db()->prepare('SELECT title FROM org_units WHERE id = ? LIMIT 1');
+        $oq = db()->prepare('SELECT name FROM org_units WHERE id = ? LIMIT 1');
         $oq->execute([$orgId]);
         $orgName = $oq->fetchColumn() ?: null;
     }
