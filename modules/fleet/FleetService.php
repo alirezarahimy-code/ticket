@@ -950,6 +950,9 @@ function fleet_add_executive_stop(array $user, array $input): int
     } else {
         $expectedOfficeType = $serviceRow['service_period'] === 'morning' ? 'dropoff' : 'pickup';
         if ($stopType !== $expectedOfficeType) throw new RuntimeException('نوع توقف سازمانی با جهت سرویس صبح/عصر سازگار نیست.');
+        $place = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $place->execute([$geoRef]);
+        if (!$place->fetchColumn()) throw new RuntimeException('توقف سازمانی باید به یک نقطه مکانی فعال در فهرست مقصدها متصل باشد.');
     }
     $pdo->beginTransaction();
     try {
@@ -1002,6 +1005,10 @@ function fleet_create_executive_run(array $user, array $input): int
                 if ($stop['stop_type'] === $homeStopType && (string) $stop['geo_ref'] !== (string) $stop['home_geo_ref']) {
                     throw new RuntimeException('شناسه مکانی توقف منزل با محل ثبت‌شده عضو سرویس مطابقت ندارد.');
                 }
+            } else {
+                $place = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+                $place->execute([(string) $stop['geo_ref']]);
+                if (!$place->fetchColumn()) throw new RuntimeException('توقف سازمانی اجرای سرویس دیگر در فهرست نقاط مکانی فعال نیست.');
             }
         }
         $officeStop = $service['service_period'] === 'morning' ? $stops[count($stops) - 1] : $stops[0];
