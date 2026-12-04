@@ -24,10 +24,10 @@ function Invoke-MySql {
     $process = [System.Diagnostics.Process]::new()
     $process.StartInfo = $psi
     if (-not $process.Start()) { throw "Could not start mysql client." }
-    $process.StandardInput.Write($InputText)
-    $process.StandardInput.Close()
     $stdoutTask = $process.StandardOutput.ReadToEndAsync()
     $stderrTask = $process.StandardError.ReadToEndAsync()
+    $process.StandardInput.Write($InputText)
+    $process.StandardInput.Close()
     $process.WaitForExit()
     $stdout = $stdoutTask.GetAwaiter().GetResult()
     $stderr = $stderrTask.GetAwaiter().GetResult()
@@ -113,8 +113,10 @@ try {
         migration = "043-fleet-core.sql"
         first_run_fleet_tables = $firstTables
         first_run_foreign_keys = $firstFks
+        first_run_innodb_tables = $firstInnoDb
         rerun_fleet_tables = $secondTables
         rerun_foreign_keys = $secondFks
+        rerun_innodb_tables = $secondInnoDb
         checked_at_utc = [DateTime]::UtcNow.ToString("o")
         scope = "Migration execution and idempotent rerun only; not a full updater, fresh-install, rollback, or restore test."
     }
