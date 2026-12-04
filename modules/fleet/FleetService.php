@@ -255,6 +255,9 @@ function fleet_set_presence(array $user, int $driverId, string $status, string $
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        $driverCheck = $pdo->prepare('SELECT id FROM fleet_drivers WHERE id = ? AND is_active = 1 FOR UPDATE');
+        $driverCheck->execute([$driverId]);
+        if (!$driverCheck->fetchColumn()) throw new RuntimeException('راننده فعال پیدا نشد.');
         $q = $pdo->prepare('INSERT INTO fleet_driver_presence (driver_id, work_date, status, reported_at, reported_by, note) VALUES (?, CURRENT_DATE(), ?, NOW(), ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status), reported_at = VALUES(reported_at), reported_by = VALUES(reported_by), note = VALUES(note)');
         $q->execute([$driverId, $status, (int) $user['id'], mb_substr($note, 0, 500, 'UTF-8') ?: null]);
         fleet_audit($pdo, (int) $user['id'], 'driver', $driverId, 'driver_presence_' . $status, ['status' => $status], $note);
