@@ -30,6 +30,7 @@ function fleet_page_guard(array $user, string $page): void
         'my-missions' => ['fleet.request.create', 'fleet.mission.execute'],
         'destinations' => ['fleet.destination.view', 'fleet.destination.manage'],
         'executive-services' => ['fleet.executive_service.view', 'fleet.executive_service.manage'],
+        'settings' => ['fleet.settings.manage'],
     ];
     $allowed = $rules[$page] ?? [];
     if (!$allowed || !user_can_any($user, $allowed)) {
@@ -43,7 +44,7 @@ function fleet_page_guard(array $user, string $page): void
 }
 
 $activePage = trim((string) ($_GET['page'] ?? 'dashboard'));
-$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions', 'executive-services'];
+$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions', 'executive-services', 'settings'];
 if (!in_array($activePage, $validPages, true)) $activePage = 'dashboard';
 fleet_page_guard($user, $activePage);
 
@@ -152,6 +153,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 flash('success', 'اجرای روزانه سرویس و رزرو راننده/خودرو ثبت شد. شناسه اجرا: ' . $id);
                 $returnPage = 'executive-services';
                 break;
+            case 'save_priority_rule':
+                $version = fleet_save_priority_rule($user, $_POST);
+                flash('success', 'قاعده اولویت ناوگان با نسخه ' . $version . ' فعال شد.');
+                $returnPage = 'settings';
+                break;
             case 'driver_start_executive_run':
                 fleet_driver_start_executive_run($user, (int) ($_POST['run_id'] ?? 0));
                 flash('success', 'شروع سرویس مدیران ثبت شد.');
@@ -245,6 +251,14 @@ if ($activePage === 'executive-services' && user_can($user, 'fleet.executive_ser
     $executiveStops = db()->query("SELECT st.*, s.title AS service_title, m.member_name_snapshot FROM fleet_executive_service_stops st JOIN fleet_executive_services s ON s.id=st.service_id LEFT JOIN fleet_executive_service_members m ON m.id=st.member_id WHERE st.is_active=1 ORDER BY s.title, st.sequence_no")->fetchAll(PDO::FETCH_ASSOC);
     $executiveRuns = db()->query("SELECT r.*, s.title AS service_title, d.id AS driver_id, u.full_name AS driver_name, v.plate_number FROM fleet_executive_service_runs r JOIN fleet_executive_services s ON s.id=r.service_id JOIN fleet_drivers d ON d.id=r.driver_id JOIN users u ON u.id=d.user_id JOIN fleet_vehicles v ON v.id=r.vehicle_id ORDER BY r.service_date DESC, s.title, r.run_no DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
 }
+$orgUnits = [];
+$activePriorityRule = null;
+$priorityConfig = [];
+if ($activePage === 'settings' && user_can($user, 'fleet.settings.manage')) {
+    $orgUnits = db()->query('SELECT id, name, parent_id, unit_type, sort_order FROM org_units WHERE is_active = 1 ORDER BY company_id, parent_id, sort_order, name')->fetchAll(PDO::FETCH_ASSOC);
+    $activePriorityRule = db()->query('SELECT * FROM fleet_priority_rules WHERE is_active = 1 ORDER BY rule_version DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: null;
+    $priorityConfig = $activePriorityRule ? (json_decode((string) $activePriorityRule['config_json'], true) ?: []) : [];
+}
 $driverExecutiveRuns = [];
 if ($activePage === 'my-missions' && $currentDriverId > 0) {
     $er = db()->prepare("SELECT r.*, s.title AS service_title, s.service_period, v.plate_number, v.vehicle_code FROM fleet_executive_service_runs r JOIN fleet_executive_services s ON s.id=r.service_id JOIN fleet_vehicles v ON v.id=r.vehicle_id WHERE r.driver_id = ? AND r.status IN ('planned','in_progress') ORDER BY r.planned_start LIMIT 50");
@@ -297,6 +311,7 @@ if (user_can($user, 'fleet.mission.view')) $nav['missions'] = 'مأموریت‌
 if ($currentDriverId > 0) $nav['my-missions'] = 'برنامه راننده';
 if (user_can_any($user, ['fleet.destination.view', 'fleet.destination.manage'])) $nav['destinations'] = 'مقصدها';
 if (user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) $nav['executive-services'] = 'سرویس مدیران';
+if (user_can($user, 'fleet.settings.manage')) $nav['settings'] = 'تنظیمات اولویت';
 
 render_header('مدیریت ناوگان', $user);
 ?>
@@ -414,6 +429,37 @@ render_header('مدیریت ناوگان', $user);
   <section class="fleet-panel"><h2>مأموریت‌های تخصیص‌یافته</h2><?php if (!$missions): ?><div class="fleet-empty">هنوز مأموریت تأییدشده‌ای وجود ندارد.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>شماره مأموریت</th><th>درخواست</th><th>شرح</th><th>راننده</th><th>خودرو</th><th>شروع برنامه‌ای</th><th>پایان برنامه‌ای</th><th>وضعیت</th></tr></thead><tbody><?php foreach ($missions as $m): ?><tr><td><?= e($m['mission_no']) ?></td><td><?= e($m['request_no']) ?></td><td><?= e($m['purpose']) ?></td><td><?= e($m['driver_name']??'—') ?></td><td><?= e($m['plate_number']??'—') ?></td><td><?= e($m['planned_start']) ?></td><td><?= e($m['planned_end']) ?></td><td><?= e($m['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
 
 
+
+<?php elseif ($activePage === 'settings'): ?>
+  <?php
+    $orgUnitMap = [];
+    foreach ($orgUnits as $ou) $orgUnitMap[(int)$ou['id']] = $ou;
+    $orgDepth = [];
+    foreach ($orgUnits as $ou) {
+        $depth = 0; $parent = (int)($ou['parent_id'] ?? 0); $seen = [(int)$ou['id'] => true];
+        while ($parent > 0 && isset($orgUnitMap[$parent]) && $depth < 30 && !isset($seen[$parent])) {
+            $seen[$parent] = true; $depth++; $parent = (int)($orgUnitMap[$parent]['parent_id'] ?? 0);
+        }
+        $orgDepth[(int)$ou['id']] = $depth;
+    }
+  ?>
+  <section class="fleet-panel"><h2>قاعده اولویت درخواست‌ها</h2>
+    <p class="fleet-muted">ترتیب قطعی: جایگاه سازمانی، سپس فوریت، سپس زمان ثبت. رتبه کوچک‌تر یعنی اولویت بالاتر. وزن سازمانی طوری محدود می‌شود که فوریت نتواند رتبه سازمانی را جابه‌جا کند.</p>
+    <?php if ($activePriorityRule): ?><div class="fleet-note">قاعده فعال: نسخه <?= (int)$activePriorityRule['rule_version'] ?> — <?= e($activePriorityRule['title']) ?> — وزن سازمانی <?= (int)$activePriorityRule['organization_weight'] ?> / وزن فوریت <?= (int)$activePriorityRule['urgency_weight'] ?></div><?php else: ?><div class="fleet-note">هنوز قاعده صریحی ثبت نشده است؛ تا ثبت قاعده، واحدهای سازمانی رتبه پیش‌فرض یکسان دارند.</div><?php endif; ?>
+    <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="save_priority_rule"><input type="hidden" name="return_page" value="settings">
+      <div class="fleet-form-grid">
+        <div class="fleet-field"><label>عنوان قاعده</label><input name="title" required maxlength="190" value="اولویت سازمانی ناوگان"></div>
+        <div class="fleet-field"><label>وزن جایگاه سازمانی</label><input type="number" name="organization_weight" min="1" max="10000000" value="<?= (int)($activePriorityRule['organization_weight']??1000) ?>" required></div>
+        <div class="fleet-field"><label>وزن فوریت</label><input type="number" name="urgency_weight" min="1" max="100000" value="<?= (int)($activePriorityRule['urgency_weight']??100) ?>" required></div>
+      </div>
+      <div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>واحد سازمانی</th><th>نوع</th><th>سطح چارت</th><th>رتبه اولویت</th></tr></thead><tbody>
+      <?php foreach ($orgUnits as $ou): $oid=(int)$ou['id']; $defaultRank=($orgDepth[$oid]*100)+max(1,min(99,(int)$ou['sort_order']))+1; $rank=(int)($priorityConfig['org_unit_rank'][(string)$oid]??$defaultRank); ?>
+        <tr><td><?= e($ou['name']) ?></td><td><?= e($ou['unit_type']??'—') ?></td><td><?= (int)$orgDepth[$oid] ?></td><td><input type="number" name="org_unit_rank[<?= $oid ?>]" min="1" max="9999" required value="<?= $rank ?>"></td></tr>
+      <?php endforeach; ?>
+      </tbody></table></div>
+      <div class="fleet-actions"><button class="button" type="submit">فعال‌سازی نسخه جدید قاعده اولویت</button></div>
+    </form>
+  </section>
 <?php elseif ($activePage === 'executive-services'): ?>
   <?php if ($canManageExecutive): ?>
     <section class="fleet-grid">
