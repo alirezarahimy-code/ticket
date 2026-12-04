@@ -358,6 +358,25 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $link = $pdo->prepare("UPDATE fleet_mission_requests SET status = 'active' WHERE mission_id = ? AND request_id = ? AND status = 'proposed'");
         $link->execute([$missionId, (int) $request['id']]);
         if ($link->rowCount() !== 1) throw new RuntimeException('پیوند پیشنهادی درخواست به مأموریت تغییر کرده است؛ پیشنهاد تازه بسازید.');
+        $stopQ = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, target_at, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
+        $stopQ->execute([(int) $request['id']]);
+        $missionStopIds = [];
+        $insertStop = $pdo->prepare("INSERT INTO fleet_mission_stops (mission_leg_id, sequence_no, stop_type, geo_ref, planned_arrival, note) VALUES (?, ?, ?, ?, ?, ?)");
+        foreach ($stopQ->fetchAll(PDO::FETCH_ASSOC) as $stop) {
+            $insertStop->execute([(int) $candidate['leg_id'], (int) $stop['sequence_no'], (string) $stop['stop_type'], $stop['geo_ref'], $stop['target_at'], $stop['notes']]);
+            $missionStopIds[(int) $stop['sequence_no']] = (int) $pdo->lastInsertId();
+        }
+        if (!isset($missionStopIds[1], $missionStopIds[2])) throw new RuntimeException('مبدأ و مقصد مأموریت کامل نیست.');
+        $passengerQ = $pdo->prepare('SELECT id FROM fleet_request_passengers WHERE request_id = ? ORDER BY id');
+        $passengerQ->execute([(int) $request['id']]);
+        $updatePassenger = $pdo->prepare('UPDATE fleet_request_passengers SET pickup_stop_id = ?, dropoff_stop_id = ? WHERE id = ? AND request_id = ?');
+        $insertItinerary = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned')");
+        $sequence = 0;
+        foreach ($passengerQ->fetchAll(PDO::FETCH_COLUMN) as $passengerId) {
+            $sequence++;
+            $updatePassenger->execute([(int) $missionStopIds[1], (int) $missionStopIds[2], (int) $passengerId, (int) $request['id']]);
+            $insertItinerary->execute([(int) $passengerId, (int) $request['id'], $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[1], (int) $missionStopIds[2], $sequence]);
+        }
         $pdo->prepare("UPDATE fleet_requests SET status = 'assigned' WHERE id = ?")->execute([(int) $request['id']]);
         $pdo->prepare("UPDATE fleet_missions SET status = 'assigned' WHERE id = ?")->execute([$missionId]);
         $pdo->prepare("UPDATE fleet_mission_legs SET status = 'assigned' WHERE id = ?")->execute([(int) $candidate['leg_id']]);
