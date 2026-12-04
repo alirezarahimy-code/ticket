@@ -115,7 +115,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `pickup_stop_id BIGINT UNSIGNED NULL`, `dropoff_stop_id BIGINT UNSIGNED NULL`؛ FKهای مرکب `(pickup_stop_id,request_id)` و `(dropoff_stop_id,request_id)` به `fleet_request_stops(id,request_id)` پس از ایجاد هر دو جدول افزوده شوند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, dropped, transferred, cancelled)
 - `special_note VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Index: `(request_id,status)`, `(user_id)`.
+- Unique: `(id,request_id)` برای FKهای مرکب pickup/dropoff و itinerary؛ Index: `(request_id,status)`, `(user_id)`.
 
 **fleet_request_stops**
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
@@ -124,7 +124,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `target_at DATETIME NULL`, `dwell_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0`, `notes VARCHAR(500) NULL`
 - `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Unique: `(request_id,sequence_no)`, `(id,request_id)` برای FK مرکب passenger؛ Index: `(geo_ref)`.
-- برای هر مسافر pickup/dropoff باید به توقف همان درخواست اشاره کند؛ این شرط در service validator کنترل می‌شود.
+- FKهای مرکب pickup/dropoff در passenger به `(fleet_request_stops.id,request_id)` تضمین می‌کنند هر دو توقف متعلق به همان درخواست باشند؛ ترتیب pickup پیش از dropoff و وجود هر دو در زمان submit با service validator کنترل می‌شود.
 
 **fleet_request_events**
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
@@ -147,7 +147,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
 - `status VARCHAR(20) NOT NULL DEFAULT 'active'`, `attached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `detached_at DATETIME NULL`, `decision_reason VARCHAR(500) NULL`
 - Unique: `(mission_id,request_id)`؛ Index: `(request_id,status)`. فقط یک اتصال active برای هر request مجاز است؛ با قفل ردیف request و بررسی اتصال active در transaction enforce می‌شود.
-- درخواست در یک زمان فقط به یک مأموریت فعال متصل می‌شود؛ در transaction و قفل درخواست کنترل شود.
+- درخواست در یک زمان فقط به یک مأموریت فعال متصل می‌شود؛ در transaction و قفل درخواست کنترل شود. `UNIQUE(mission_id,request_id)` مانع اتصال تکراری همان درخواست به همان مأموریت است.
 
 **fleet_mission_legs**
 - `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`
