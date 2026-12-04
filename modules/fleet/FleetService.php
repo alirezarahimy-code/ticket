@@ -217,8 +217,8 @@ function fleet_create_request(array $user, array $input): int
         $outboundWaypoints = $readWaypoints('outbound_waypoints');
         $returnWaypoints = $returnRequired ? $readWaypoints('return_waypoints') : [];
         $allWaypoints = array_merge($outboundWaypoints, $returnWaypoints);
-        if (count($allWaypoints) !== count(array_unique($allWaypoints)) || in_array($originGeo, $allWaypoints, true) || in_array($destGeo, $allWaypoints, true)) {
-            throw new RuntimeException('توقف‌های میانی نباید تکراری یا برابر مبدأ/مقصد باشند.');
+        if (in_array($originGeo, $allWaypoints, true) || in_array($destGeo, $allWaypoints, true)) {
+            throw new RuntimeException('توقف میانی نباید با مبدأ یا مقصد نهایی یکسان باشد.');
         }
         $waypointTitles = [];
         $waypointQuery = $pdo->prepare('SELECT title FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
