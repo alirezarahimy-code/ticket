@@ -93,12 +93,12 @@ try {
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
     if ($firstInnoDb -ne $expectedTables) { throw "Only $firstInnoDb of $expectedTables fleet tables use InnoDB." }
 
-    $firstNames = @(Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' ORDER BY table_name;" -split "\r?\n")
+    $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' ORDER BY table_name;") -split "\r?\n")
     Invoke-Migration $sql
     $secondTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
     $secondFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
     $secondInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' AND engine = 'InnoDB';")
-    $secondNames = @(Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' ORDER BY table_name;" -split "\r?\n")
+    $secondNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' ORDER BY table_name;") -split "\r?\n")
     if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys -or $secondInnoDb -ne $expectedTables) {
         throw "Rerun changed schema unexpectedly (tables=$secondTables, FKs=$secondFks, InnoDB=$secondInnoDb)."
     }
