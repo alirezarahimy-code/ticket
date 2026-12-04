@@ -372,9 +372,11 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     $end = $request['return_required'] && !empty($request['return_at']) ? (string) $request['return_at'] : date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
     if ($end <= $start) $end = date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
     $passengers = (int) $request['passenger_count'];
-    $stopsQ = $pdo->prepare('SELECT geo_ref FROM fleet_request_stops WHERE request_id = ? AND geo_ref IS NOT NULL');
+    $stopsQ = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
     $stopsQ->execute([$requestId]);
-    $geoRefs = array_values(array_filter(array_map('strval', $stopsQ->fetchAll(PDO::FETCH_COLUMN))));
+    $requestStops = $stopsQ->fetchAll(PDO::FETCH_ASSOC);
+    fleet_validate_request_stop_sequence($requestStops, (bool) $request['return_required']);
+    $geoRefs = array_values(array_filter(array_map(static fn(array $stop): string => (string) $stop['geo_ref'], $requestStops)));
     $geoRefsResolved = count($geoRefs) > 0;
     $geoReferenceCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
     foreach ($geoRefs as $geoRef) {
