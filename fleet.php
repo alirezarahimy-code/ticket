@@ -166,10 +166,12 @@ if ($activePage === 'candidates' && $missionId > 0) {
 
 if ($canViewAllRequests) {
     $requestCount = (int) db()->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn();
-} else {
+} elseif (user_can($user, 'fleet.request.view_own')) {
     $requestCountQuery = db()->prepare("SELECT COUNT(*) FROM fleet_requests WHERE requester_user_id = ? AND status IN ('submitted','approved')");
     $requestCountQuery->execute([(int) $user['id']]);
     $requestCount = (int) $requestCountQuery->fetchColumn();
+} else {
+    $requestCount = null;
 }
 $counts = [
     'requests' => $requestCount,
@@ -237,13 +239,13 @@ render_header('مدیریت ناوگان', $user);
 
 <?php if ($activePage === 'dashboard'): ?>
   <section class="fleet-stats">
-    <div class="fleet-stat"><small><?= $canViewAllRequests ? 'درخواست‌های در انتظار تخصیص' : 'درخواست‌های باز من' ?></small><strong><?= $counts['requests'] ?></strong></div>
+    <?php if ($counts['requests'] !== null): ?><div class="fleet-stat"><small><?= $canViewAllRequests ? 'درخواست‌های در انتظار تخصیص' : 'درخواست‌های باز من' ?></small><strong><?= $counts['requests'] ?></strong></div><?php endif; ?>
     <?php if ($canViewDrivers): ?><div class="fleet-stat"><small>رانندگان فعال</small><strong><?= $counts['drivers'] ?></strong></div><?php endif; ?>
     <?php if ($canViewVehicles): ?><div class="fleet-stat"><small>خودروهای آماده</small><strong><?= $counts['vehicles'] ?></strong></div><?php endif; ?>
     <?php if (user_can($user, 'fleet.mission.view')): ?><div class="fleet-stat"><small>مأموریت‌های فعال</small><strong><?= $counts['missions'] ?></strong></div><?php endif; ?>
   </section>
   <section class="fleet-grid">
-    <div class="fleet-panel"><h2>درخواست‌های اخیر</h2><?php if (!$requests): ?><div class="fleet-empty">هنوز درخواستی ثبت نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>زمان</th><th>وضعیت</th></tr></thead><tbody><?php foreach (array_slice($requests,0,8) as $r): ?><tr><td><?= e($r['request_no']) ?></td><td><?= e($r['requester_name_snapshot']) ?></td><td><?= e($r['required_at']) ?></td><td><?= e($r['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></div>
+    <?php if (user_can_any($user, ['fleet.request.view_own', 'fleet.request.view_all', 'fleet.dispatch.view'])): ?><div class="fleet-panel"><h2>درخواست‌های اخیر</h2><?php if (!$requests): ?><div class="fleet-empty">هنوز درخواستی ثبت نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>زمان</th><th>وضعیت</th></tr></thead><tbody><?php foreach (array_slice($requests,0,8) as $r): ?><tr><td><?= e($r['request_no']) ?></td><td><?= e($r['requester_name_snapshot']) ?></td><td><?= e($r['required_at']) ?></td><td><?= e($r['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></div><?php endif; ?>
     <div class="fleet-panel"><h2>وضعیت منابع</h2><?php if ($canViewDrivers): ?><p>رانندگان ثبت‌شده: <strong><?= count($drivers) ?></strong></p><?php endif; ?><?php if ($canViewVehicles): ?><p>خودروهای فعال: <strong><?= count($vehicles) ?></strong></p><?php endif; ?><?php if ($canViewDestinations): ?><p>مقصدهای فعال: <strong><?= count($destinations) ?></strong></p><?php endif; ?><div class="fleet-note">رزروهای آینده مستقل از حضور امروز هستند. هنگام تخصیص برای امروز، حضور راننده نیز کنترل می‌شود.</div></div>
   </section>
 <?php elseif ($activePage === 'new-request'): ?>
