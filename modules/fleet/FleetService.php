@@ -1154,8 +1154,8 @@ function fleet_driver_complete_executive_run(array $user, int $runId): void
 function fleet_save_priority_rule(array $user, array $input): int
 {
     if (!user_can($user, 'fleet.settings.manage')) throw new RuntimeException('مجوز تنظیم اولویت ناوگان را ندارید.');
-    $orgWeight = max(1, min(10000000, (int) ($input['organization_weight'] ?? 1000)));
-    $urgencyWeight = max(1, min(100000, (int) ($input['urgency_weight'] ?? 100)));
+    $orgWeight = max(1, min(100000, (int) ($input['organization_weight'] ?? 1000)));
+    $urgencyWeight = max(1, min(10000, (int) ($input['urgency_weight'] ?? 100)));
     if ($orgWeight < 3 * $urgencyWeight) throw new RuntimeException('وزن جایگاه سازمانی باید دست‌کم سه برابر وزن فوریت باشد تا فوریت نتواند اولویت سازمانی را جابه‌جا کند.');
     $rawRanks = $input['org_unit_rank'] ?? [];
     if (!is_array($rawRanks)) throw new RuntimeException('فهرست رتبه واحدهای سازمانی معتبر نیست.');
