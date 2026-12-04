@@ -127,7 +127,7 @@ function render_header(string $title, ?array $user = null): void
             $menuItems[] = '<li>' . $menuLink('request-center.php', 'مرکز درخواست‌ها', 'ticket') . '</li>';
         }
         // ماژول مستقل مدیریت ناوگان؛ مجوزهای آن از کاتالوگ ناوگان کنترل می‌شوند.
-        if (user_can_any($user, ['fleet.request.create', 'fleet.dispatch.view', 'fleet.driver.view', 'fleet.mission.view'])) {
+        if (user_can_any($user, ['fleet.request.create', 'fleet.dispatch.view', 'fleet.driver.view', 'fleet.mission.view', 'fleet.mission.execute'])) {
             $menuItems[] = '<li>' . $menuLink('fleet.php', 'مدیریت ناوگان', 'fleet') . '</li>';
         }
         // ورودی رسمی «مرکز درخواست‌ها» — خانهٔ اصلی همهٔ صفحات چرخهٔ درخواست (تصمیم مالک ۲۰۲۶-۱۱-۱۰)؛
