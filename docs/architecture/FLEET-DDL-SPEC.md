@@ -31,7 +31,7 @@ Migration آزمایشی: `migrations/043-fleet-core.sql` (ساخته شده؛ �
 **fleet_drivers**
 - `id BIGINT UNSIGNED PK`
 - `user_id INT UNSIGNED NOT NULL UNIQUE FK users(id) ON DELETE RESTRICT`
-- `default_vehicle_id BIGINT UNSIGNED NULL FK fleet_vehicles(id) ON DELETE RESTRICT` (پس از ایجاد هر دو جدول افزوده شود)
+- `default_vehicle_id BIGINT UNSIGNED NULL FK fleet_vehicles(id) ON DELETE RESTRICT` (پس از ایجاد هر دو جدول افزوده شود؛ UNIQUE تا هر خودرو فقط خودروی ثابت یک راننده باشد)
 - `is_active TINYINT(1) NOT NULL DEFAULT 1`
 - `operational_note VARCHAR(1000) NULL`
 - `created_by INT UNSIGNED NULL FK users(id) ON DELETE SET NULL`
