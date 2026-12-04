@@ -12,7 +12,7 @@
 - خط مبنای پیش از ناوگان: `schema.sql` و `install-empty-db.sql` هر کدام ۸۷ جدول داشتند.
 - هر دو فایل اکنون با ۳۲ جدول ناوگان همگام شده‌اند و ۱۱۹ جدول یکتا دارند.
 - در خط مبنای اولیه هیچ‌یک جدول `fleet_*` نداشت؛ اکنون هر دو فایل با ۳۲ جدول ناوگان به‌روزرسانی شده‌اند.
-- آخرین فایل Migration موجود `042-food-invoice-finalization-state.sql` است؛ شماره بعدی `043` خواهد بود.
+- در خط مبنای اصلی آخرین Migration فایل `042-food-invoice-finalization-state.sql` بود؛ فایل ناوگان اکنون به‌عنوان `043-fleet-core.sql` در شاخه ساخته شده است.
 - جدول `schema_updates` در هر دو schema وجود دارد و baseline مهاجرت‌های قبلی را ثبت می‌کند.
 - `system-update.php` Migrationها را به ترتیب manifest اجرا می‌کند، پیش از آن backup می‌گیرد و نام فایل را در `schema_updates` به‌صورت سراسری یکتا می‌سنجد.
 - Migration باید مستقل از شماره نسخه بسته، idempotent باشد؛ نام فایل پس از انتشار immutable است.
