@@ -76,8 +76,13 @@ try {
             throw "Unsupported MySQL version. Fleet migration requires MySQL 5.7+; detected: $version"
         }
     }
-    $baseTables = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('users','org_units');"
-    if ($baseTables -ne "2") { throw "The target must be a pre-upgrade 1.63.12 clone containing users and org_units." }
+    $baseTables = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name IN ('users','org_units','schema_updates');"
+    if ($baseTables -ne "3") { throw "The target must be a pre-upgrade 1.63.12 clone containing users, org_units and schema_updates." }
+
+    $baseline042 = Invoke-Query "SELECT COUNT(*) FROM schema_updates WHERE migration = '042-food-invoice-finalization-state.sql';"
+    if ($baseline042 -ne "1") { throw "The target does not show the expected 1.63.12 migration baseline (042)." }
+    $already043 = Invoke-Query "SELECT COUNT(*) FROM schema_updates WHERE migration = '043-fleet-core.sql';"
+    if ($already043 -ne "0") { throw "Migration 043 is already recorded; use a clean pre-migration clone." }
 
     $existingFleet = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_';"
     if ($existingFleet -ne "0") { throw "Safety stop: target already contains fleet_* tables. Use a clean pre-migration clone." }
