@@ -164,7 +164,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
 - `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`, `started_at DATETIME NULL`, `completed_at DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک assignment متصل می‌شود.
+- Unique: `(id,mission_leg_id)` برای FKهای مرکب انتقال مسافر. Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک assignment متصل می‌شود.
 - برای assignment تأییدشده/فعال، هر دو شناسه رزرو باید غیر NULL باشند و driver_id/vehicle_id و بازه رزرو دقیقاً با assignment تطبیق داشته باشند؛ این تطبیق در transaction و service validator کنترل می‌شود.
 - تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود. رزروهای assignment قبلی نیز released می‌شوند.
 
@@ -181,18 +181,18 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `pickup_mission_stop_id BIGINT UNSIGNED NOT NULL`, `dropoff_mission_stop_id BIGINT UNSIGNED NOT NULL`; FKهای مرکب تضمین می‌کنند passenger و request به هم، request به mission فعال، leg به همان mission و هر دو stop به همان leg تعلق دارند.
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, completed, cancelled).
 - `boarded_at DATETIME NULL`, `alighted_at DATETIME NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`.
-- Unique: `(passenger_id,sequence_no)`؛ Index: `(mission_id,mission_leg_id)`, `(request_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
+- Unique: `(passenger_id,sequence_no)`, `(id,passenger_id)`؛ Index: `(mission_id,mission_leg_id)`, `(request_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
 - قیود مرکب لازم: passenger `(id,request_id)`؛ mission_request `(mission_id,request_id,status)` با status=active در validator؛ leg `(id,mission_id)`؛ stop `(id,mission_leg_id)`. از آنجا که FK نمی‌تواند status را به مقدار ثابت محدود کند، اتصال active با قفل request و service validator در همان transaction کنترل می‌شود.
 
 **fleet_passenger_transfers**
 - `id BIGINT UNSIGNED PK`, `passenger_id BIGINT UNSIGNED NOT NULL FK fleet_request_passengers RESTRICT`
-- `from_itinerary_id BIGINT UNSIGNED NOT NULL FK fleet_passenger_itinerary RESTRICT`, `to_itinerary_id BIGINT UNSIGNED NOT NULL FK fleet_passenger_itinerary RESTRICT`؛ هر دو باید برای همان passenger و legهای متفاوت باشند.
-- `from_assignment_id BIGINT UNSIGNED NOT NULL FK fleet_assignments RESTRICT`, `to_assignment_id BIGINT UNSIGNED NOT NULL FK fleet_assignments RESTRICT`؛ assignmentهای مبدا/مقصد باید به leg متناظر itinerary وصل باشند.
+- `from_itinerary_id BIGINT UNSIGNED NOT NULL`, `to_itinerary_id BIGINT UNSIGNED NOT NULL`؛ FK مرکب `(from_itinerary_id,passenger_id)` و `(to_itinerary_id,passenger_id)` به itinerary `(id,passenger_id)` تضمین می‌کند هر دو segment متعلق به همان passenger باشند.
+- `from_mission_leg_id BIGINT UNSIGNED NOT NULL`, `to_mission_leg_id BIGINT UNSIGNED NOT NULL`, `from_assignment_id BIGINT UNSIGNED NOT NULL`, `to_assignment_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب `(from_assignment_id,from_mission_leg_id)` و `(to_assignment_id,to_mission_leg_id)` به assignment `(id,mission_leg_id)` تطبیق assignment و leg را enforce می‌کنند.
 - `geo_ref CHAR(36) NULL`, `location_snapshot VARCHAR(500) NOT NULL`, `transferred_at DATETIME NOT NULL`
 - `reason VARCHAR(500) NOT NULL`, `passenger_condition VARCHAR(500) NULL`
 - `from_driver_confirmed_at DATETIME NULL`, `to_driver_confirmed_at DATETIME NULL`, `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`
 - `status VARCHAR(20) NOT NULL DEFAULT 'pending'`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Index: `(passenger_id,transferred_at)`, `(from_assignment_id)`, `(to_assignment_id)`.
+- Index: `(passenger_id,transferred_at)`, `(from_assignment_id,from_mission_leg_id)`, `(to_assignment_id,to_mission_leg_id)`, `(from_itinerary_id,passenger_id)`, `(to_itinerary_id,passenger_id)`. validator باید متفاوت بودن legهای مبدا/مقصد، ترتیب زمانی، دو تأیید راننده و approval مسئول را پیش از status=completed enforce کند.
 
 ### 2.5 سرویس ثابت مدیران
 
