@@ -115,7 +115,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `pickup_stop_id BIGINT UNSIGNED NULL`, `dropoff_stop_id BIGINT UNSIGNED NULL`؛ FKهای مرکب `(pickup_stop_id,request_id)` و `(dropoff_stop_id,request_id)` به `fleet_request_stops(id,request_id)` پس از ایجاد هر دو جدول افزوده شوند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, dropped, transferred, cancelled)
 - `special_note VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Unique: `(id,request_id)` برای FKهای مرکب pickup/dropoff و itinerary؛ Index: `(request_id,status)`, `(user_id)`.
+- Unique: `(id,request_id)` برای FKهای مرکب pickup/dropoff و itinerary؛ Index: `(request_id,status)`, `(user_id)`, `(pickup_stop_id,request_id)`, `(dropoff_stop_id,request_id)`.
 
 **fleet_request_stops**
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
@@ -164,7 +164,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
 - `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`, `started_at DATETIME NULL`, `completed_at DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Unique: `(id,mission_leg_id)` برای FKهای مرکب انتقال مسافر. Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک assignment متصل می‌شود.
+- Unique: `(id,mission_leg_id)` برای FKهای مرکب انتقال مسافر. Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `(driver_reservation_id,driver_id,starts_at,ends_at)`, `(vehicle_reservation_id,vehicle_id,starts_at,ends_at)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک assignment متصل می‌شود.
 - برای assignment تأییدشده/فعال، هر دو شناسه رزرو باید غیر NULL باشند؛ FKهای مرکب تطبیق دقیق driver_id/vehicle_id و بازه را در DB enforce می‌کنند. ساخت رزرو و assignment همچنان باید در یک transaction با قفل ردیف منبع انجام شود.
 - تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود. رزروهای assignment قبلی نیز released می‌شوند.
 
@@ -181,7 +181,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `pickup_mission_stop_id BIGINT UNSIGNED NOT NULL`, `dropoff_mission_stop_id BIGINT UNSIGNED NOT NULL`; FKهای مرکب تضمین می‌کنند passenger و request به هم، request به mission فعال، leg به همان mission و هر دو stop به همان leg تعلق دارند.
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, completed, cancelled).
 - `boarded_at DATETIME NULL`, `alighted_at DATETIME NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`.
-- Unique: `(passenger_id,sequence_no)`, `(id,passenger_id)`, `(id,mission_leg_id)`؛ Index: `(mission_id,mission_leg_id)`, `(request_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
+- Unique: `(passenger_id,sequence_no)`, `(id,passenger_id)`, `(id,mission_leg_id)`؛ Index: `(passenger_id,request_id)`, `(mission_id,request_id)`, `(mission_leg_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
 - FKهای مرکب لازم: `(passenger_id,request_id)` به passenger `(id,request_id)`؛ `(mission_id,request_id)` به mission_request `(mission_id,request_id)`؛ `(mission_leg_id,mission_id)` به leg `(id,mission_id)`؛ pickup و dropoff هر دو به stop `(id,mission_leg_id)`. active بودن mission_request با قفل request و service validator در همان transaction کنترل می‌شود.
 
 **fleet_passenger_transfers**
@@ -223,7 +223,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `driver_reservation_id BIGINT UNSIGNED NOT NULL`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب `(driver_reservation_id,driver_id,planned_start,planned_end)` و `(vehicle_reservation_id,vehicle_id,planned_start,planned_end)` به رزروهای متناظر، تطبیق دقیق منبع و بازه را enforce می‌کنند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NOT NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
-- Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک run متصل می‌شود.
+- Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `(driver_reservation_id,driver_id,planned_start,planned_end)`, `(vehicle_reservation_id,vehicle_id,planned_start,planned_end)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک run متصل می‌شود.
 - هر اجرای سرویس باید رزروهای راننده و خودرو را در همان transaction بسازد؛ FKهای مرکب، راننده/خودرو و بازه دقیق رزرو را با run تطبیق می‌دهند و رزروها با assignment مأموریت اصلی هم‌پوشانی ندارند.
 
 **fleet_executive_run_events**
