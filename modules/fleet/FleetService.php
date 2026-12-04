@@ -1009,6 +1009,14 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
             } else {
                 $pdo->prepare("UPDATE fleet_mission_stops SET status = 'arrived', actual_arrival = COALESCE(actual_arrival, NOW()) WHERE id = ?")->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
             }
+            $handoverSequenceQ = $pdo->prepare('SELECT sequence_no FROM fleet_mission_stops WHERE id = ?');
+            $handoverSequenceQ->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
+            $handoverSequence = (int) $handoverSequenceQ->fetchColumn();
+            $remainingLegItineraries = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status <> 'alighted'");
+            $remainingLegItineraries->execute([(int) $transfer['from_mission_leg_id']]);
+            if ((int) $remainingLegItineraries->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE fleet_mission_stops SET status = 'skipped' WHERE mission_leg_id = ? AND sequence_no > ? AND status NOT IN ('completed','skipped')")->execute([(int) $transfer['from_mission_leg_id'], $handoverSequence]);
+            }
             fleet_request_event($pdo, (int) $fromItinerary['request_id'], (int) $user['id'], 'passenger_transfer_confirmed', 'assigned', 'assigned', 'تحویل مسافر توسط هر دو راننده تأیید شد.', ['transfer_id' => $transferId, 'to_assignment_id' => (int) $transfer['to_assignment_id']]);
             fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'passenger_transfer_confirmed', ['from_driver_id' => (int) $transfer['from_driver_id'], 'to_driver_id' => (int) $transfer['to_driver_id']]);
         } else {
