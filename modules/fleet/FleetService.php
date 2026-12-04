@@ -155,21 +155,13 @@ function fleet_create_request(array $user, array $input): int
         $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
         $destCheck->execute([$destGeo]);
         if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد انتخاب‌شده فعال یا ثبت‌شده نیست.');
-        if ($originGeo !== '' && !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i', $originGeo)) {
-            throw new RuntimeException('شناسه مکانی مبدأ معتبر نیست.');
+        if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i', $originGeo)) {
+            throw new RuntimeException('مبدأ باید از فهرست نقاط مکانی ثبت‌شده انتخاب شود.');
         }
-        if ($originGeo !== '' && $originGeo === $destGeo) throw new RuntimeException('مبدأ و مقصد نمی‌توانند یک نقطه مکانی باشند.');
-        if ($originGeo !== '') {
-            $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-            $originCheck->execute([$originGeo]);
-            if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ انتخاب‌شده در فهرست مقصدهای مکانی فعال ثبت نشده است.');
-        }
-        if ($returnRequired) {
-            if ($originGeo === '') throw new RuntimeException('برای سفر رفت‌وبرگشت، مبدأ نیز باید از فهرست مقصدهای مکانی انتخاب شود.');
-            $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-            $originCheck->execute([$originGeo]);
-            if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ سفر برگشت در فهرست مقصدهای فعال ثبت نشده است.');
-        }
+        if ($originGeo === $destGeo) throw new RuntimeException('مبدأ و مقصد نمی‌توانند یک نقطه مکانی باشند.');
+        $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $originCheck->execute([$originGeo]);
+        if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ انتخاب‌شده در فهرست نقاط مکانی فعال ثبت نشده است.');
         $stopRows = [
             [1, 'pickup', $origin, $originGeo !== '' ? $originGeo : null, $requiredAt],
             [2, 'dropoff', $destination, $destGeo, null],
