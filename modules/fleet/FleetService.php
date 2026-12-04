@@ -1149,3 +1149,40 @@ function fleet_driver_complete_executive_run(array $user, int $runId): void
         throw $e;
     }
 }
+
+
+function fleet_save_priority_rule(array $user, array $input): int
+{
+    if (!user_can($user, 'fleet.settings.manage')) throw new RuntimeException('مجوز تنظیم اولویت ناوگان را ندارید.');
+    $orgWeight = max(1, min(10000000, (int) ($input['organization_weight'] ?? 1000)));
+    $urgencyWeight = max(1, min(100000, (int) ($input['urgency_weight'] ?? 100)));
+    if ($orgWeight < 3 * $urgencyWeight) throw new RuntimeException('وزن جایگاه سازمانی باید دست‌کم سه برابر وزن فوریت باشد تا فوریت نتواند اولویت سازمانی را جابه‌جا کند.');
+    $rawRanks = $input['org_unit_rank'] ?? [];
+    if (!is_array($rawRanks)) throw new RuntimeException('فهرست رتبه واحدهای سازمانی معتبر نیست.');
+    $ranks = [];
+    foreach ($rawRanks as $orgId => $rank) {
+        $orgId = (int) $orgId;
+        $rank = (int) $rank;
+        if ($orgId > 0 && $rank >= 1 && $rank <= 9999) $ranks[(string) $orgId] = $rank;
+    }
+    $pdo = db();
+    $orgs = $pdo->query('SELECT id FROM org_units WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($orgs as $orgId) {
+        if (!isset($ranks[(string) (int) $orgId])) throw new RuntimeException('برای تمام واحدهای سازمانی فعال باید رتبه تعیین شود.');
+    }
+    $pdo->beginTransaction();
+    try {
+        $version = (int) $pdo->query('SELECT COALESCE(MAX(rule_version), 0) + 1 FROM fleet_priority_rules FOR UPDATE')->fetchColumn();
+        $pdo->exec('UPDATE fleet_priority_rules SET is_active = 0, effective_until = NOW() WHERE is_active = 1');
+        $config = json_encode(['org_unit_rank' => $ranks, 'rank_direction' => 'lower_is_higher'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $insert = $pdo->prepare('INSERT INTO fleet_priority_rules (rule_version, title, is_active, organization_weight, urgency_weight, effective_from, effective_until, config_json, created_by) VALUES (?, ?, 1, ?, ?, NOW(), NULL, ?, ?)');
+        $insert->execute([$version, mb_substr(trim((string) ($input['title'] ?? 'اولویت سازمانی ناوگان')), 0, 190, 'UTF-8'), $orgWeight, $urgencyWeight, $config, (int) $user['id']]);
+        $id = (int) $pdo->lastInsertId();
+        fleet_audit($pdo, (int) $user['id'], 'priority_rule', $id, 'fleet_priority_rule_activated', ['version' => $version, 'organization_weight' => $orgWeight, 'urgency_weight' => $urgencyWeight, 'org_unit_count' => count($ranks)]);
+        $pdo->commit();
+        return $version;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
