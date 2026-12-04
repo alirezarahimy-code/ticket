@@ -756,6 +756,9 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $itineraryQuery->execute([$itineraryId, $missionId]);
             $row = $itineraryQuery->fetch(PDO::FETCH_ASSOC);
             if (!$row) throw new RuntimeException('یکی از مسافران انتخاب‌شده در مرحله جاری سوار نشده یا در مأموریت دیگری است.');
+            $futureItinerary = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND sequence_no > ? AND status <> 'alighted'");
+            $futureItinerary->execute([(int) $row['passenger_id'], (int) $row['sequence_no']]);
+            if ((int) $futureItinerary->fetchColumn() > 0) throw new RuntimeException('برای این مسافر هنوز بخش سفر بعدی در برنامه فعلی باقی مانده است؛ انتقال فقط از آخرین بخش تعیین‌تکلیف‌نشده مجاز است.');
             if ($fromAssignmentId && ((int) $row['from_assignment_id'] !== $fromAssignmentId || (int) $row['mission_leg_id'] !== $fromLegId)) {
                 throw new RuntimeException('همه مسافران یک نوبت تحویل باید از یک راننده و یک مرحله جاری باشند.');
             }
