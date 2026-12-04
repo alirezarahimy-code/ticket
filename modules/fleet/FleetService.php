@@ -873,18 +873,29 @@ function fleet_add_executive_member(array $user, array $input): int
         throw new RuntimeException('کاربر، شناسه مکانی منزل یا بازه اعتبار عضویت معتبر نیست.');
     }
     $pdo = db();
-    $q = $pdo->prepare('SELECT full_name FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
-    $q->execute([$userId]);
-    $name = $q->fetchColumn();
+    $userQuery = $pdo->prepare('SELECT full_name FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
+    $userQuery->execute([$userId]);
+    $name = $userQuery->fetchColumn();
     if (!$name) throw new RuntimeException('کاربر انتخاب‌شده فعال نیست.');
-    $service = $pdo->prepare('SELECT id FROM fleet_executive_services WHERE id = ? AND is_active = 1 LIMIT 1');
-    $service->execute([$serviceId]);
-    if (!$service->fetchColumn()) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
-    $insert = $pdo->prepare('INSERT INTO fleet_executive_service_members (service_id, user_id, member_name_snapshot, home_geo_ref, valid_from, valid_until, pickup_sequence, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
-    $insert->execute([$serviceId, $userId, mb_substr((string) $name, 0, 190, 'UTF-8'), $homeGeoRef, $validFrom, $validUntil !== '' ? $validUntil : null, $sequence, (int) $user['id']]);
-    $id = (int) $pdo->lastInsertId();
-    fleet_audit($pdo, (int) $user['id'], 'executive_service_member', $id, 'executive_service_member_added', ['service_id' => $serviceId, 'user_id' => $userId, 'pickup_sequence' => $sequence]);
-    return $id;
+    $pdo->beginTransaction();
+    try {
+        $serviceQuery = $pdo->prepare('SELECT id, service_period FROM fleet_executive_services WHERE id = ? AND is_active = 1 FOR UPDATE');
+        $serviceQuery->execute([$serviceId]);
+        $service = $serviceQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$service) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
+        $insert = $pdo->prepare('INSERT INTO fleet_executive_service_members (service_id, user_id, member_name_snapshot, home_geo_ref, valid_from, valid_until, pickup_sequence, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
+        $insert->execute([$serviceId, $userId, mb_substr((string) $name, 0, 190, 'UTF-8'), $homeGeoRef, $validFrom, $validUntil !== '' ? $validUntil : null, $sequence, (int) $user['id']]);
+        $id = (int) $pdo->lastInsertId();
+        $homeStopType = $service['service_period'] === 'morning' ? 'pickup' : 'dropoff';
+        $stopInsert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
+        $stopInsert->execute([$serviceId, $sequence, $id, $homeStopType, $homeGeoRef]);
+        fleet_audit($pdo, (int) $user['id'], 'executive_service_member', $id, 'executive_service_member_added', ['service_id' => $serviceId, 'user_id' => $userId, 'pickup_sequence' => $sequence, 'home_stop_type' => $homeStopType]);
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function fleet_add_executive_stop(array $user, array $input): int
