@@ -1038,7 +1038,13 @@ function fleet_driver_complete_executive_stop(array $user, int $runId, int $stop
         $runQ->execute([$runId, $driverId]);
         $run = $runQ->fetch(PDO::FETCH_ASSOC);
         if (!$run || $run['status'] !== 'in_progress') throw new RuntimeException('ثبت توقف فقط هنگام اجرای سرویس ممکن است.');
-        $stopQ = $pdo->prepare('SELECT id, sequence_no, stop_type FROM fleet_executive_service_stops WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1');
+        $snapshotQ = $pdo->prepare("SELECT metadata_json FROM fleet_executive_run_events WHERE run_id = ? AND event_code = 'plan_snapshot' ORDER BY id ASC LIMIT 1");
+        $snapshotQ->execute([$runId]);
+        $snapshot = json_decode((string) $snapshotQ->fetchColumn(), true) ?: [];
+        $snapshotStops = is_array($snapshot['stops'] ?? null) ? $snapshot['stops'] : [];
+        $snapshotStopIds = array_map(static fn(array $item): int => (int) ($item['id'] ?? 0), $snapshotStops);
+        if (!in_array($stopId, $snapshotStopIds, true)) throw new RuntimeException('این توقف در Snapshot اجرای فعلی وجود ندارد.');
+        $stopQ = $pdo->prepare('SELECT id, sequence_no, stop_type FROM fleet_executive_service_stops WHERE id = ? AND service_id = ? LIMIT 1');
         $stopQ->execute([$stopId, (int) $run['service_id']]);
         $stop = $stopQ->fetch(PDO::FETCH_ASSOC);
         if (!$stop) throw new RuntimeException('توقف انتخاب‌شده متعلق به این سرویس فعال نیست.');
@@ -1071,9 +1077,13 @@ function fleet_driver_complete_executive_run(array $user, int $runId): void
         $snapshot = json_decode((string) $snapshotQ->fetchColumn(), true) ?: [];
         $snapshotStops = is_array($snapshot['stops'] ?? null) ? $snapshot['stops'] : [];
         if (!$snapshotStops) throw new RuntimeException('Snapshot توقف‌های اجرای سرویس موجود نیست.');
-        $completedQ = $pdo->prepare("SELECT COUNT(DISTINCT service_stop_id) FROM fleet_executive_run_events WHERE run_id = ? AND event_code = 'stop_completed'");
-        $completedQ->execute([$runId]);
-        if ((int) $completedQ->fetchColumn() < count($snapshotStops)) throw new RuntimeException('تا ثبت تکمیل همه توقف‌های سرویس، پایان اجرا مجاز نیست.');
+        $completedQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_executive_run_events WHERE run_id = ? AND service_stop_id = ? AND event_code = 'stop_completed'");
+        foreach ($snapshotStops as $snapshotStop) {
+            $snapshotStopId = (int) ($snapshotStop['id'] ?? 0);
+            if ($snapshotStopId <= 0) throw new RuntimeException('شناسه یکی از توقف‌های Snapshot معتبر نیست.');
+            $completedQ->execute([$runId, $snapshotStopId]);
+            if ((int) $completedQ->fetchColumn() === 0) throw new RuntimeException('تا ثبت تکمیل همه توقف‌های Snapshot، پایان اجرا مجاز نیست.');
+        }
         $pdo->prepare("UPDATE fleet_executive_service_runs SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([$runId]);
         $pdo->prepare("UPDATE fleet_driver_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $run['driver_reservation_id']]);
         $pdo->prepare("UPDATE fleet_vehicle_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $run['vehicle_reservation_id']]);
