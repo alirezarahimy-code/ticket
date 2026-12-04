@@ -505,10 +505,10 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         if ($start <= fleet_now()) throw new RuntimeException('زمان شروع پیشنهاد گذشته است؛ پیشنهاد تازه بسازید.');
         $driverId = (int) $candidate['driver_id'];
         $vehicleId = (int) $candidate['vehicle_id'];
-        $dq = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
+        $dq = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id = d.user_id WHERE d.id = ? FOR UPDATE');
         $dq->execute([$driverId]);
         $driverRow = $dq->fetch(PDO::FETCH_ASSOC);
-        if (!$driverRow || (int) $driverRow['is_active'] !== 1 || (int) $driverRow['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده یا خودروی ثابت او تغییر کرده است؛ پیشنهاد جدید بسازید.');
+        if (!$driverRow || (int) $driverRow['is_active'] !== 1 || (int) $driverRow['user_active'] !== 1 || (int) $driverRow['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده یا خودروی ثابت او تغییر کرده است؛ پیشنهاد جدید بسازید.');
         $vq = $pdo->prepare('SELECT is_active, status, operational_capacity FROM fleet_vehicles WHERE id = ? FOR UPDATE');
         $vq->execute([$vehicleId]);
         $vehicle = $vq->fetch(PDO::FETCH_ASSOC);
@@ -783,10 +783,10 @@ function fleet_create_transfer_leg(array $user, array $input): int
         $handoverStopQuery->execute([$handoverStopId, $fromLegId]);
         $handoverStop = $handoverStopQuery->fetch(PDO::FETCH_ASSOC);
         if (!$handoverStop || (string) $handoverStop['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید با توقف مقصد مسافر در مرحله راننده فعلی مطابقت داشته باشد.');
-        $driverLock = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
+        $driverLock = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id = d.user_id WHERE d.id = ? FOR UPDATE');
         $driverLock->execute([$driverId]);
         $driver = $driverLock->fetch(PDO::FETCH_ASSOC);
-        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده جایگزین و خودروی ثابت او معتبر نیستند.');
+        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['user_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده جایگزین و خودروی ثابت او معتبر نیستند.');
         $vehicleLock = $pdo->prepare("SELECT is_active, status, operational_capacity FROM fleet_vehicles WHERE id = ? FOR UPDATE");
         $vehicleLock->execute([$vehicleId]);
         $vehicle = $vehicleLock->fetch(PDO::FETCH_ASSOC);
@@ -1220,10 +1220,10 @@ function fleet_create_executive_run(array $user, array $input): int
         if ($officeStop['member_id'] !== null || $officeStop['stop_type'] !== $expectedOfficeType) {
             throw new RuntimeException('توقف سازمانی باید در انتهای سرویس صبحگاهی یا ابتدای سرویس عصرگاهی تعریف شده باشد.');
         }
-        $driverQ = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
+        $driverQ = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id = d.user_id WHERE d.id = ? FOR UPDATE');
         $driverQ->execute([$driverId]);
         $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
-        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده و خودروی انتخاب‌شده با خودروی ثابت راننده سازگار نیستند.');
+        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['user_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده و خودروی انتخاب‌شده با خودروی ثابت راننده سازگار نیستند.');
         $vehicleQ = $pdo->prepare("SELECT is_active, status, operational_capacity FROM fleet_vehicles WHERE id = ? FOR UPDATE");
         $vehicleQ->execute([$vehicleId]);
         $vehicle = $vehicleQ->fetch(PDO::FETCH_ASSOC);
