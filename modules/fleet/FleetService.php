@@ -159,6 +159,11 @@ function fleet_create_request(array $user, array $input): int
             throw new RuntimeException('شناسه مکانی مبدأ معتبر نیست.');
         }
         if ($originGeo !== '' && $originGeo === $destGeo) throw new RuntimeException('مبدأ و مقصد نمی‌توانند یک نقطه مکانی باشند.');
+        if ($originGeo !== '') {
+            $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+            $originCheck->execute([$originGeo]);
+            if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ انتخاب‌شده در فهرست مقصدهای مکانی فعال ثبت نشده است.');
+        }
         if ($returnRequired) {
             if ($originGeo === '') throw new RuntimeException('برای سفر رفت‌وبرگشت، مبدأ نیز باید از فهرست مقصدهای مکانی انتخاب شود.');
             $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
