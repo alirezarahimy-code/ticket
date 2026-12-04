@@ -162,31 +162,31 @@ if (!defined('APP_ROOT')) {
                     $departmentId = $routingDepartmentId;
                 }
             }
+            require_once dirname(__DIR__) . '/lib/client-assets.php';
             $assetId = (int) ($_POST['asset_id'] ?? 0) ?: null;
-            // طبق سیاست ثبت درخواست، برای همهٔ خدمات IT انتخاب شناسنامهٔ فنی الزامی است.
+            if ($serviceGroup !== 'it') {
+                $assetId = null;
+            }
+            // طبق سیاست ثبت درخواست، برای همهٔ خدمات IT انتخاب سیستم از فهرست رسمی (AD + جدول assets) الزامی است
+            // و همهٔ کاربران مجاز به ثبت درخواست می‌توانند هر سیستم رسمی فعال را انتخاب کنند.
             $requiresAsset = $serviceGroup === 'it';
             if ($requiresAsset && $assetId === null) {
-                throw new RuntimeException('برای همهٔ خدمات IT، انتخاب «سیستم مرتبط» الزامی است. از فهرست سیستم‌ها یکی را انتخاب کنید؛ اگر دارایی در فهرست نیست، با واحد IT تماس بگیرید.');
+                $typedAssetName = trim((string) ($_POST['asset_search_text'] ?? ''));
+                if ($typedAssetName !== '') {
+                    $exactAsset = request_center_find_selectable_asset_by_exact_name($typedAssetName);
+                    if ($exactAsset !== null) {
+                        $assetId = (int) $exactAsset['id'];
+                        $_POST['asset_id'] = (string) $assetId;
+                    }
+                }
+            }
+            if ($requiresAsset && $assetId === null) {
+                throw new RuntimeException('برای همهٔ خدمات IT، انتخاب «سیستم مرتبط» از فهرست رسمی الزامی است. نام سیستم را جست‌وجو و از فهرست انتخاب کنید.');
             }
             if ($assetId !== null) {
-                $assetScopeSql = '';
-                $assetScopeParams = [];
-                // IT staff must use the same own-unit boundary as the asset inventory.
-                // Requesters and support-side staff retain their separate owner/IP and
-                // department checks below.
-                if (user_service_group($user) === 'it' && (is_staff_role((string) $user['role']) || is_it_agent($user))) {
-                    [$assetScopeSql, $assetScopeParams] = asset_scope($user, 'a');
-                }
-                $assetWhereSql = $assetScopeSql !== ''
-                    ? $assetScopeSql . ' AND a.id = ?'
-                    : 'WHERE a.id = ?';
-                $assetCheck = db()->prepare('SELECT a.id, a.owner_user_id, a.department_id, a.ip_address FROM assets a ' . $assetWhereSql . ' LIMIT 1');
-                $assetCheck->execute([...$assetScopeParams, $assetId]);
-                $assetRow = $assetCheck->fetch();
-                $sameClient = $assetRow && inventory_client_ip() !== '' && (string) $assetRow['ip_address'] === inventory_client_ip();
-                $requesterAssetLimited = !is_staff_role((string) $user['role']) && !is_it_agent($user);
-                if (!$assetRow || ($requesterAssetLimited && (int) $assetRow['owner_user_id'] !== (int) $user['id'] && !$sameClient) || (is_department_scoped_role($user['role']) && !is_it_agent($user) && (int) $assetRow['department_id'] !== (int) ($user['department_id'] ?? 0))) {
-                    throw new RuntimeException('سیستم انتخاب‌شده برای این حساب قابل استفاده نیست.');
+                $assetRow = request_center_find_selectable_asset_by_id($assetId);
+                if ($assetRow === null) {
+                    throw new RuntimeException('سیستم انتخاب‌شده در فهرست رسمی سیستم‌های فعال یافت نشد.');
                 }
             }
              $supportLocation = post_value('support_location');
