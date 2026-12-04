@@ -56,7 +56,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `starts_at DATETIME NOT NULL`, `ends_at DATETIME NULL`, `change_reason VARCHAR(500) NULL`
 - `approved_by INT UNSIGNED NULL FK users SET NULL`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Index: `(driver_id,starts_at,ends_at)`, `(vehicle_id,starts_at,ends_at)`.
-- قاعده: برای هر راننده فقط یک رابطه جاری (ends_at IS NULL)؛ به دلیل محدودیت partial unique index در MySQL، با transaction و قفل راننده کنترل شود.
+- قاعده: برای هر راننده و هر خودرو فقط یک رابطه جاری (ends_at IS NULL)؛ به دلیل محدودیت partial unique index در MySQL، با transaction و قفل هم‌زمان ردیف راننده و خودرو کنترل شود.
 
 **fleet_vehicle_status_history**
 - `id BIGINT UNSIGNED PK`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
@@ -209,13 +209,13 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `home_geo_ref CHAR(36) NOT NULL`
 - `valid_from DATE NOT NULL`, `valid_until DATE NULL`, `pickup_sequence SMALLINT UNSIGNED NOT NULL DEFAULT 0`
 - `is_active TINYINT(1) NOT NULL DEFAULT 1`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Index: `(service_id,is_active,pickup_sequence)`, `(user_id,valid_from,valid_until)`.
+- Index: `(service_id,is_active,pickup_sequence)`, `(user_id,valid_from,valid_until)`. پس از استفاده در run، تغییر آدرس مکانی با UPDATE ممنوع است؛ عضو قبلی با valid_until بسته و نسخه جدید درج می‌شود.
 
 **fleet_executive_service_stops**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `member_id BIGINT UNSIGNED NULL FK fleet_executive_service_members SET NULL`
 - `stop_type VARCHAR(16) NOT NULL`, `geo_ref CHAR(36) NOT NULL`
-- `is_active TINYINT(1) NOT NULL DEFAULT 1`, Unique: `(service_id,sequence_no)`.
+- `is_active TINYINT(1) NOT NULL DEFAULT 1`, Unique: `(service_id,sequence_no)`. پس از ارجاع در run/event، geo_ref و ترتیب این ردیف immutable است؛ تغییر مسیر با غیرفعال‌سازی ردیف قبلی و درج ردیف جدید انجام می‌شود.
 
 **fleet_executive_service_runs**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
@@ -261,7 +261,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `effective_from DATETIME NOT NULL`, `effective_until DATETIME NULL`, `config_json JSON NOT NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Index: `(is_active,effective_from,effective_until)`.
-- تنها یک rule فعال در هر لحظه مجاز است؛ تغییر با transaction و قفل تنظیمات انجام شود.
+- تنها یک rule فعال در هر لحظه مجاز است؛ تغییر با transaction و قفل ردیف ثابت `fleet_settings.setting_key='active_priority_rule'` انجام شود.
 
 ### 2.7 تأیید، audit، تنظیمات و پیشنهادها
 
@@ -302,15 +302,15 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 1. `fleet_vehicles`
 2. `fleet_drivers` بدون FK اولیه `default_vehicle_id`
 3. افزودن FK `fleet_drivers.default_vehicle_id`
-5. `fleet_driver_vehicle_history`, `fleet_vehicle_status_history`, `fleet_driver_presence`, `fleet_driver_status_events`
-6. رزروهای راننده و خودرو
-7. `fleet_requests`, سپس `fleet_request_stops`, سپس `fleet_request_passengers` و در انتها FKهای pickup/dropoff
-8. `fleet_request_events`
-9. `fleet_missions`, `fleet_mission_requests`, `fleet_mission_legs`, `fleet_assignments`, `fleet_mission_stops`
-10. `fleet_passenger_itinerary`, `fleet_passenger_transfers`
-11. سرویس‌های مدیران: services, members, stops, runs, events (پس از ساخت هر دو جدول reservation؛ FKهای رزرو به run اضافه می‌شوند)
-12. destinations, permissions, exceptions, priority_rules
-13. approvals, audit_logs, settings, assignment_candidates
+4. `fleet_driver_vehicle_history`, `fleet_vehicle_status_history`, `fleet_driver_presence`, `fleet_driver_status_events`
+5. رزروهای راننده و خودرو
+6. `fleet_requests`, سپس `fleet_request_stops`, سپس `fleet_request_passengers` و در انتها FKهای مرکب pickup/dropoff
+7. `fleet_request_events`
+8. `fleet_missions`, `fleet_mission_requests`, `fleet_mission_legs`, `fleet_assignments`, `fleet_mission_stops`
+9. `fleet_passenger_itinerary`, `fleet_passenger_transfers`
+10. سرویس‌های مدیران: services, members, stops, runs, events (پس از ساخت هر دو جدول reservation؛ FKهای رزرو به run اضافه می‌شوند)
+11. destinations, permissions, exceptions, priority_rules
+12. approvals, audit_logs, settings, assignment_candidates
 
 تمام FKها باید نام یکتا و کوتاه داشته باشند؛ نام constraintها با پیشوند `fk_fleet_` و حداکثر طول امن انتخاب شوند. برای هر FK، index مناسب باید صریح تعریف شود.
 
