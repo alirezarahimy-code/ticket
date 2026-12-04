@@ -345,11 +345,10 @@ if ($canViewAllRequests) {
 }
 $reportStart = trim((string) ($_GET['date_from'] ?? date('Y-m-01')));
 $reportEnd = trim((string) ($_GET['date_to'] ?? date('Y-m-d')));
-foreach (['reportStart' => &$reportStart, 'reportEnd' => &$reportEnd] as &$dateValue) {
-    $parsed = DateTime::createFromFormat('!Y-m-d', $dateValue);
-    if (!$parsed || $parsed->format('Y-m-d') !== $dateValue) $dateValue = date('Y-m-d');
-}
-unset($dateValue);
+$reportStartParsed = DateTime::createFromFormat('!Y-m-d', $reportStart);
+if (!$reportStartParsed || $reportStartParsed->format('Y-m-d') !== $reportStart) $reportStart = date('Y-m-01');
+$reportEndParsed = DateTime::createFromFormat('!Y-m-d', $reportEnd);
+if (!$reportEndParsed || $reportEndParsed->format('Y-m-d') !== $reportEnd) $reportEnd = date('Y-m-d');
 if ($reportStart > $reportEnd) [$reportStart, $reportEnd] = [$reportEnd, $reportStart];
 $reportSummary = ['requests' => 0, 'missions' => 0, 'completed_assignments' => 0, 'driver_minutes' => 0];
 $reportRequestStatuses = [];
@@ -378,8 +377,8 @@ if ($activePage === 'reports' && user_can($user, 'fleet.report.view')) {
     $driverHoursQ->execute([$rangeStart, $rangeEnd, $rangeStart, $rangeEnd]);
     $reportDriverHours = $driverHoursQ->fetchAll(PDO::FETCH_ASSOC);
     foreach ($reportDriverHours as $driverRow) $reportSummary['driver_minutes'] += (int) $driverRow['total_minutes'];
-    $vehicleHoursQ = db()->prepare("SELECT v.id, v.vehicle_code, v.plate_number, COUNT(a.id) AS completed_assignments, COALESCE(SUM(TIMESTAMPDIFF(MINUTE, a.started_at, a.completed_at)),0) AS total_minutes FROM fleet_vehicles v LEFT JOIN fleet_assignments a ON a.vehicle_id=v.id AND a.status='completed' AND a.started_at >= ? AND a.completed_at < ? GROUP BY v.id, v.vehicle_code, v.plate_number ORDER BY total_minutes DESC LIMIT 50");
-    $vehicleHoursQ->execute([$rangeStart, $rangeEnd]);
+    $vehicleHoursQ = db()->prepare("SELECT x.vehicle_id, v.vehicle_code, v.plate_number, SUM(x.tasks) AS completed_tasks, SUM(x.minutes) AS total_minutes FROM (SELECT vehicle_id, COUNT(*) AS tasks, SUM(TIMESTAMPDIFF(MINUTE, started_at, completed_at)) AS minutes FROM fleet_assignments WHERE status='completed' AND started_at >= ? AND completed_at < ? GROUP BY vehicle_id UNION ALL SELECT vehicle_id, COUNT(*) AS tasks, SUM(TIMESTAMPDIFF(MINUTE, actual_start, actual_end)) AS minutes FROM fleet_executive_service_runs WHERE status='completed' AND actual_start >= ? AND actual_end < ? GROUP BY vehicle_id) x JOIN fleet_vehicles v ON v.id=x.vehicle_id GROUP BY x.vehicle_id, v.vehicle_code, v.plate_number ORDER BY total_minutes DESC LIMIT 50");
+    $vehicleHoursQ->execute([$rangeStart, $rangeEnd, $rangeStart, $rangeEnd]);
     $reportVehicleHours = $vehicleHoursQ->fetchAll(PDO::FETCH_ASSOC);
 }
 $counts = [
