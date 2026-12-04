@@ -204,17 +204,49 @@ function fleet_create_request(array $user, array $input): int
         $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
         $originCheck->execute([$originGeo]);
         if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ انتخاب‌شده در فهرست نقاط مکانی فعال ثبت نشده است.');
-        $stopRows = [
-            [1, 'pickup', $origin, $originGeo !== '' ? $originGeo : null, $requiredAt],
-            [2, 'dropoff', $destination, $destGeo, null],
-        ];
-        if ($returnRequired) {
-            $stopRows[] = [3, 'pickup', $destination, $destGeo, $returnAt];
-            $stopRows[] = [4, 'dropoff', $origin, $originGeo, null];
+        $readWaypoints = static function (string $key) use ($input): array {
+            $raw = $input[$key] ?? [];
+            if (!is_array($raw)) throw new RuntimeException('فهرست توقف‌های میانی معتبر نیست.');
+            $values = array_values(array_filter(array_map(static fn($v): string => strtolower(trim((string) $v)), $raw), static fn(string $v): bool => $v !== ''));
+            if (count($values) > 3 || count($values) !== count(array_unique($values))) throw new RuntimeException('برای هر مسیر حداکثر سه توقف میانی یکتا مجاز است.');
+            foreach ($values as $value) {
+                if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $value)) throw new RuntimeException('شناسه یکی از توقف‌های میانی معتبر نیست.');
+            }
+            return $values;
+        };
+        $outboundWaypoints = $readWaypoints('outbound_waypoints');
+        $returnWaypoints = $returnRequired ? $readWaypoints('return_waypoints') : [];
+        $allWaypoints = array_merge($outboundWaypoints, $returnWaypoints);
+        if (count($allWaypoints) !== count(array_unique($allWaypoints)) || in_array($originGeo, $allWaypoints, true) || in_array($destGeo, $allWaypoints, true)) {
+            throw new RuntimeException('توقف‌های میانی نباید تکراری یا برابر مبدأ/مقصد باشند.');
         }
+        $waypointTitles = [];
+        $waypointQuery = $pdo->prepare('SELECT title FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        foreach ($allWaypoints as $waypointGeo) {
+            $waypointQuery->execute([$waypointGeo]);
+            $waypointTitle = $waypointQuery->fetchColumn();
+            if (!$waypointTitle) throw new RuntimeException('یکی از توقف‌های میانی در فهرست نقاط مکانی فعال نیست.');
+            $waypointTitles[$waypointGeo] = (string) $waypointTitle;
+        }
+        $stopRows = [];
+        $sequence = 1;
+        $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'pickup', 'geo_ref' => $originGeo, 'target_at' => $requiredAt, 'notes' => $origin];
+        foreach ($outboundWaypoints as $waypointGeo) {
+            $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $waypointGeo, 'target_at' => null, 'notes' => $waypointTitles[$waypointGeo]];
+        }
+        $outboundDropoffSequence = $sequence;
+        $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'dropoff', 'geo_ref' => $destGeo, 'target_at' => null, 'notes' => $destination];
+        if ($returnRequired) {
+            $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'pickup', 'geo_ref' => $destGeo, 'target_at' => $returnAt, 'notes' => $destination];
+            foreach ($returnWaypoints as $waypointGeo) {
+                $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $waypointGeo, 'target_at' => null, 'notes' => $waypointTitles[$waypointGeo]];
+            }
+            $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'dropoff', 'geo_ref' => $originGeo, 'target_at' => null, 'notes' => $origin];
+        }
+        fleet_validate_request_stop_sequence($stopRows, (bool) $returnRequired);
         $sq = $pdo->prepare('INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, target_at, notes) VALUES (?, ?, ?, ?, ?, ?)');
-        foreach ($stopRows as [$seq, $type, $note, $geo, $targetAt]) {
-            $sq->execute([$requestId, $seq, $type, $geo, $targetAt, $note]);
+        foreach ($stopRows as $stopRow) {
+            $sq->execute([$requestId, (int) $stopRow['sequence_no'], (string) $stopRow['stop_type'], (string) $stopRow['geo_ref'], $stopRow['target_at'], (string) $stopRow['notes']]);
         }
         $pq = $pdo->prepare('INSERT INTO fleet_request_passengers (request_id, user_id, full_name_snapshot, passenger_kind, status) VALUES (?, ?, ?, ?, ?)');
         foreach ($passengerNames as $i => $name) {
