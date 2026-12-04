@@ -451,9 +451,7 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
             if (!$request || !in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('یکی از درخواست‌های انتخاب‌شده دیگر در وضعیت قابل تخصیص نیست.');
             $stopQuery->execute([$requestId]);
             $stops = $stopQuery->fetchAll(PDO::FETCH_ASSOC);
-            if (count($stops) < 2 || $stops[0]['stop_type'] !== 'pickup' || $stops[1]['stop_type'] !== 'dropoff') {
-                throw new RuntimeException('مبدأ و مقصد یکی از درخواست‌ها ناقص است.');
-            }
+            fleet_validate_request_stop_sequence($stops, (bool) $request['return_required']);
             $request['_stops'] = $stops;
             $requests[] = $request;
         }
@@ -463,8 +461,8 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
         if ($start <= fleet_now()) throw new RuntimeException('زمان درخواست‌های انتخاب‌شده گذشته است.');
         $returnRequired = (int) $first['return_required'];
         $returnAt = $first['return_at'] ?: null;
-        $expectedStopCount = $returnRequired ? 4 : 2;
-        if (count($firstStops) !== $expectedStopCount) throw new RuntimeException('ساختار توقف‌های رفت‌وبرگشت کامل نیست.');
+        fleet_validate_request_stop_sequence($firstStops, (bool) $returnRequired);
+        $expectedStopCount = count($firstStops);
         $passengerTotal = 0;
         $allGeoRefs = [];
         $dropoffGeoRefs = [];
