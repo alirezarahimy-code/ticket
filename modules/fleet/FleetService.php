@@ -1394,6 +1394,10 @@ function fleet_save_priority_rule(array $user, array $input): int
     }
     $pdo = db();
     $orgs = $pdo->query('SELECT id FROM org_units WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN);
+    $allowedOrgIds = array_fill_keys(array_map(static fn($id): string => (string) (int) $id, $orgs), true);
+    foreach ($ranks as $orgId => $rank) {
+        if (!isset($allowedOrgIds[(string) $orgId])) throw new RuntimeException('رتبه برای واحد سازمانی نامعتبر ارسال شده است.');
+    }
     foreach ($orgs as $orgId) {
         if (!isset($ranks[(string) (int) $orgId])) throw new RuntimeException('برای تمام واحدهای سازمانی فعال باید رتبه تعیین شود.');
     }
