@@ -277,9 +277,38 @@ function fleet_save_vehicle(array $user, array $input): int
         $q = $pdo->prepare('INSERT INTO fleet_vehicles (vehicle_code, plate_number, plate_number_key, vehicle_type, make, model, model_year, seat_capacity, operational_capacity, status, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $q->execute([$code, mb_substr($plate, 0, 40, 'UTF-8'), mb_substr($plateKey, 0, 40, 'UTF-8'), mb_substr($type, 0, 40, 'UTF-8'), mb_substr(trim((string) ($input['make'] ?? '')), 0, 100, 'UTF-8') ?: null, mb_substr(trim((string) ($input['model'] ?? '')), 0, 100, 'UTF-8') ?: null, (int) ($input['model_year'] ?? 0) ?: null, $seat, $operational, 'active', mb_substr(trim((string) ($input['notes'] ?? '')), 0, 1000, 'UTF-8') ?: null, (int) $user['id']]);
         $id = (int) $pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO fleet_vehicle_status_history (vehicle_id, status, started_at, note, changed_by) VALUES (?, 'active', NOW(), 'ثبت اولیه خودرو', ?)")->execute([$id, (int) $user['id']]);
         fleet_audit($pdo, (int) $user['id'], 'vehicle', $id, 'vehicle_created', ['vehicle_code' => $code, 'plate_number' => $plate, 'operational_capacity' => $operational]);
         $pdo->commit();
         return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_set_vehicle_status(array $user, int $vehicleId, string $status, string $reason): void
+{
+    if (!user_can($user, 'fleet.vehicle.manage')) throw new RuntimeException('مجوز تغییر وضعیت خودرو را ندارید.');
+    if (!in_array($status, ['active', 'maintenance', 'inactive'], true) || trim($reason) === '') throw new RuntimeException('وضعیت جدید و علت تغییر الزامی است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT status, is_active, vehicle_code FROM fleet_vehicles WHERE id = ? FOR UPDATE');
+        $q->execute([$vehicleId]);
+        $vehicle = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$vehicle || (int) $vehicle['is_active'] !== 1) throw new RuntimeException('خودروی فعال پیدا نشد.');
+        if ((string) $vehicle['status'] === $status) throw new RuntimeException('وضعیت خودرو از قبل همین مقدار است.');
+        if ($status !== 'active') {
+            $reservation = $pdo->prepare("SELECT id FROM fleet_vehicle_reservations WHERE vehicle_id = ? AND status IN ('active','confirmed') AND ends_at > NOW() LIMIT 1 FOR UPDATE");
+            $reservation->execute([$vehicleId]);
+            if ($reservation->fetchColumn()) throw new RuntimeException('برای این خودرو رزرو جاری یا آینده وجود دارد؛ ابتدا مأموریت/سرویس و رزروهای آن را تعیین تکلیف کنید.');
+        }
+        $pdo->prepare('UPDATE fleet_vehicle_status_history SET ended_at = NOW() WHERE vehicle_id = ? AND ended_at IS NULL')->execute([$vehicleId]);
+        $pdo->prepare('UPDATE fleet_vehicles SET status = ? WHERE id = ?')->execute([$status, $vehicleId]);
+        $pdo->prepare('INSERT INTO fleet_vehicle_status_history (vehicle_id, status, started_at, note, changed_by) VALUES (?, ?, NOW(), ?, ?)')->execute([$vehicleId, $status, mb_substr(trim($reason), 0, 500, 'UTF-8'), (int) $user['id']]);
+        fleet_audit($pdo, (int) $user['id'], 'vehicle', $vehicleId, 'vehicle_status_changed', ['from' => (string) $vehicle['status'], 'to' => $status], $reason);
+        $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
