@@ -1951,11 +1951,13 @@ CREATE TABLE IF NOT EXISTS fleet_mission_requests (
     mission_id BIGINT UNSIGNED NOT NULL,
     request_id BIGINT UNSIGNED NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
+    active_request_id BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status = 'active' THEN request_id ELSE NULL END) STORED,
     attached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     detached_at DATETIME NULL,
     decision_reason VARCHAR(500) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_fleet_mission_request (mission_id, request_id),
+    UNIQUE KEY uq_fleet_mission_request_active (active_request_id),
     KEY idx_fleet_mission_request_request_status (request_id, status),
     CONSTRAINT fk_fleet_mission_request_mission FOREIGN KEY (mission_id) REFERENCES fleet_missions(id) ON DELETE RESTRICT,
     CONSTRAINT fk_fleet_mission_request_request FOREIGN KEY (request_id) REFERENCES fleet_requests(id) ON DELETE RESTRICT
