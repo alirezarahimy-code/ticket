@@ -242,7 +242,7 @@ if (($canViewDrivers || $canManageExecutive) && in_array($activePage, ['dashboar
 if (($canViewVehicles || $canManageExecutive) && in_array($activePage, ['dashboard', 'vehicles', 'drivers', 'dispatch', 'executive-services', 'missions'], true)) {
     $vehicles = db()->query('SELECT * FROM fleet_vehicles ORDER BY is_active DESC, vehicle_code LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
 }
-if ($canViewDestinations && in_array($activePage, ['dashboard', 'destinations', 'new-request', 'dispatch', 'missions'], true)) {
+if (($canViewDestinations || $canManageExecutive) && in_array($activePage, ['dashboard', 'destinations', 'new-request', 'dispatch', 'missions', 'executive-services'], true)) {
     $destinations = db()->query('SELECT * FROM fleet_destinations WHERE is_active = 1 ORDER BY title LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
 }
 if (($activePage === 'drivers' && $canManageDrivers) || ($activePage === 'executive-services' && $canManageExecutive)) {
@@ -530,7 +530,7 @@ render_header('مدیریت ناوگان', $user);
         <div class="fleet-field"><label>سرویس</label><select name="service_id" required><option value="">انتخاب سرویس</option><?php foreach ($executiveServices as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['title']) ?></option><?php endforeach; ?></select></div>
         <div class="fleet-field"><label>شماره ترتیب توقف سازمانی</label><input type="number" name="sequence_no" min="1" max="999" required value="1"></div>
         <div class="fleet-field"><label>نوع توقف</label><select name="stop_type"><option value="pickup">سوارکردن</option><option value="dropoff">پیاده‌کردن</option></select></div>
-        <div class="fleet-field full"><label>شناسه مکانی توقف در PostGIS</label><input name="geo_ref" required maxlength="36" placeholder="UUID مکانی"></div>
+        <div class="fleet-field full"><label>نقطه مکانی سازمانی</label><select name="geo_ref" required><option value="">انتخاب نقطه مکانی</option><?php foreach ($destinations as $d): ?><option value="<?= e($d['geo_ref']) ?>"><?= e($d['title']) ?></option><?php endforeach; ?></select></div>
         <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت توقف</button></div>
       </form></div>
       <div class="fleet-panel"><h2>برنامه‌ریزی اجرای روزانه</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="create_executive_run"><input type="hidden" name="return_page" value="executive-services">
