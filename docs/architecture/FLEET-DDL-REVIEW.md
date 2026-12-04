@@ -20,11 +20,11 @@
 - اصلاح: ابتدا `fleet_vehicles`، سپس `fleet_drivers` با ستون nullable بدون FK، سپس افزودن FK مجزا. ترتیب migration باید همین باشد.
 - قاعده کسب‌وکار: خودروی پیش‌فرض راننده باید با تاریخچه جاری خودرو سازگار باشد؛ این قاعده در service layer و transaction کنترل شود.
 
-### 2.2 اتصال رزروها به تخصیص اجرایی
-در طرح اولیه رزرو راننده/خودرو و assignment دو ساختار مستقل‌اند و هیچ FK مشخصی تضمین نمی‌کند تخصیص دقیقاً به همان دو رزروی اشاره کند که برایش ساخته شده‌اند.
-- اصلاح لازم: در `fleet_assignments` دو ستون `driver_reservation_id` و `vehicle_reservation_id` با FK به جدول رزروهای متناظر افزوده شود.
-- برای اجرای سرویس مدیران نیز در `fleet_executive_service_runs` رزرو راننده و خودرو ثبت شود یا run به assignment/رزروهای مشخص متصل گردد.
-- ساخت/تغییر assignment و رزروهای منابع باید در یک transaction انجام شود؛ هیچ تخصیص تأییدشده‌ای بدون رزروهای متناظر معتبر نیست.
+### 2.2 اتصال رزروها به تخصیص اجرایی — اصلاح ساختاری انجام شد
+- در `fleet_assignments` دو FK به رزرو راننده و خودرو افزوده شد.
+- در `fleet_executive_service_runs` نیز دو FK رزرو منبع تعریف شد.
+- ساخت/تغییر assignment یا run و رزروهای منابع باید در یک transaction انجام شود؛ هیچ تخصیص تأییدشده/اجرای برنامه‌ریزی‌شده‌ای بدون رزرو متناظر معتبر نیست.
+- تطبیق driver_id/vehicle_id و بازه زمانی رزرو با assignment/run در service validator و زیر قفل ردیف منبع کنترل می‌شود؛ FK به‌تنهایی این تطبیق چندستونی را تضمین نمی‌کند.
 
 ### 2.3 درخواست فعال در بیش از یک مأموریت
 قید «هر درخواست فقط یک مأموریت فعال» در متن اولیه صرفاً به کنترل PHP واگذار شده بود.
@@ -36,10 +36,10 @@
 - اصلاح: validator تراکنشی باید تعلق هر دو توقف به همان leg و تقدم sequence را بررسی کند؛ تست‌های منفی برای stopهای متعلق به leg دیگر الزامی است.
 - در صورت تعویض راننده، itinerary باید بتواند برای هر leg یک segment مستقل داشته باشد؛ یک ردیف itinerary نباید ناخواسته چند راننده را پوشش دهد.
 
-### 2.5 چند اجرای سرویس مدیران در یک روز
-قید unique روی `(service_id, service_date)` فقط یک اجرای روزانه را اجازه می‌دهد.
-- این تصمیم با نیاز فعلی «سرویس روزانه» هم‌خوان است، اما برای سرویس‌های تکرارشونده/شیفت دوم محدودکننده است.
-- پیش از DDL اجرایی، مدل باید به `run_no` یا `service_slot` توسعه یابد یا صریحاً یک اجرا در روز به‌عنوان قاعده مصوب باقی بماند. تا آن زمان unique فعلی blocker انتشار است.
+### 2.5 چند اجرای سرویس مدیران در یک روز — اصلاح شد
+- مشخصات DDL به `run_no SMALLINT UNSIGNED DEFAULT 1` و unique `(service_id,service_date,run_no)` اصلاح شد.
+- هر سرویس می‌تواند در یک روز چند اجرای مستقل داشته باشد؛ run_no در محدوده همان سرویس و روز یکتا و افزایشی است.
+- هر run به رزرو راننده و خودرو متصل است تا تداخل با مأموریت اصلی قابل کنترل باشد.
 
 ### 2.6 کاتالوگ مجوزهای مستقل ناوگان
 مجوزهای ناوگان نباید از `assets.*`, `traffic.*` یا `ticket.*` قرض گرفته شوند.
@@ -90,10 +90,38 @@
 7. مشخص‌کردن retention داده‌های تماس و منزل.
 8. آزمون DDL روی هر دو موتور/نسخه هدف و تست نصب تازه/ارتقا/idempotency/failure/restore.
 
-## 5. وضعیت
+## 7. وضعیت
 
 - بررسی سورس واقعی: انجام شد.
 - شناسایی ایرادهای مدل: انجام شد.
 - Migration اجرایی: ساخته نشده.
 - دیتابیس: دست‌نخورده.
 - مرحله پنجم: باز و در حال تکمیل.
+
+
+## 6. ماتریس پیشنهادی حداقل دسترسی ناوگان
+
+مبنای واقعی سامانه: `permission_catalog()` کاتالوگ را تعریف می‌کند، `permission_defaults_raw()` پیش‌فرض نقش‌ها را نگه می‌دارد، `permission_edit_map()` رابطه مجوز مشاهده/ویرایش را تعریف می‌کند. نقش `primary_admin` همه کدهای کاتالوگ را ضمنی دارد. نقش‌های دیگر صرفاً با افزودن کد به کاتالوگ دسترسی نمی‌گیرند؛ باید پیش‌فرض یا تنظیم سفارشی‌شان جداگانه بررسی شود.
+
+### کدهای مجوز پیشنهادی
+- درخواست‌کننده: `fleet.request.create`, `fleet.request.view_own`, `fleet.request.cancel_own`.
+- مشاهده واحد: `fleet.request.view_unit`; مشاهده سراسری: `fleet.request.view_all`.
+- مسئول عملیات: `fleet.dispatch.view`, `fleet.dispatch.assign`, `fleet.dispatch.approve`, `fleet.request.manage`.
+- راننده: `fleet.driver.self`, `fleet.mission.execute`, `fleet.passenger.transfer`.
+- مدیریت راننده/خودرو: `fleet.driver.manage`, `fleet.driver.presence`, `fleet.vehicle.manage`.
+- سرویس مدیران: `fleet.executive_service.view`, `fleet.executive_service.manage`.
+- مقصد: `fleet.destination.view`, `fleet.destination.manage`, `fleet.destination.override`.
+- گزارش و پیکربندی: `fleet.report.view`, `fleet.audit.view`, `fleet.settings.manage`.
+
+### پیش‌فرض پیشنهادی نقش‌ها (نیازمند پیاده‌سازی در permissions.php)
+- `primary_admin`: همه مجوزها از مسیر موجود `permission_all_codes()`.
+- `user`: فقط create/view_own/cancel_own و مشاهده سرویس/مأموریت شخصی در حدی که راننده/کاربر مجاز است؛ هیچ دسترسی dispatch یا داده دیگران ندارد.
+- `manager`: create/view_own/cancel_own و view_unit؛ بدون تخصیص یا مدیریت ناوگان.
+- `supervisor`: فقط در صورت تأیید مسئولیت عملیاتی ناوگان؛ پیش‌فرض امن، بدون اعطای خودکار dispatch.
+- `support_manager`: دسترسی عملیاتی dispatch و مدیریت رانندگان/خودروها/سرویس مدیران/مقصدها/گزارش؛ override مقصد و audit حساس باید جداگانه و محدود باشد.
+- `agent`, `inspector`, `guard`, `local_user`: بدون دسترسی ناوگان به‌صورت پیش‌فرض، مگر آنکه مسئولیت سازمانی‌شان صریحاً تعیین شود.
+- تمام مجوزهای حساس به داده منزل/تماس و override باید در سطح action و query نیز enforce شوند؛ پنهان‌کردن منو کافی نیست.
+
+### رابطه مشاهده/ویرایش
+در `permission_edit_map()` باید برای هر جفت مدیریت/مشاهده رابطه parent/child تعریف شود، مانند `fleet.vehicle.view -> fleet.vehicle.manage` و `fleet.destination.view -> fleet.destination.manage`. مجوزهای عملیاتی غیر CRUD مانند approve, assign, override, audit نباید به‌صورت ضمنی از مجوز view نتیجه شوند.
+
