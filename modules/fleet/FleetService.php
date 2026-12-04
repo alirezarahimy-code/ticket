@@ -930,14 +930,30 @@ function fleet_create_executive_run(array $user, array $input): int
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $serviceQ = $pdo->prepare('SELECT id, service_period FROM fleet_executive_services WHERE id = ? AND is_active = 1 FOR UPDATE');
+        $serviceQ = $pdo->prepare('SELECT id, service_period, target_time, window_before_minutes, window_after_minutes FROM fleet_executive_services WHERE id = ? AND is_active = 1 FOR UPDATE');
         $serviceQ->execute([$serviceId]);
         $service = $serviceQ->fetch(PDO::FETCH_ASSOC);
         if (!$service) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
-        $stopsQ = $pdo->prepare('SELECT s.id, s.sequence_no, s.member_id, s.stop_type, s.geo_ref, m.member_name_snapshot FROM fleet_executive_service_stops s LEFT JOIN fleet_executive_service_members m ON m.id = s.member_id WHERE s.service_id = ? AND s.is_active = 1 ORDER BY s.sequence_no');
+        $targetTimestamp = strtotime($serviceDate . ' ' . (string) $service['target_time']);
+        $anchorTimestamp = $service['service_period'] === 'morning' ? strtotime($end) : strtotime($start);
+        $earliestTarget = $targetTimestamp - ((int) $service['window_before_minutes'] * 60);
+        $latestTarget = $targetTimestamp + ((int) $service['window_after_minutes'] * 60);
+        if ($anchorTimestamp < $earliestTarget || $anchorTimestamp > $latestTarget) throw new RuntimeException('زمان اجرای سرویس با بازه هدف تعریف‌شده برای سرویس سازگار نیست.');
+        $stopsQ = $pdo->prepare('SELECT s.id, s.sequence_no, s.member_id, s.stop_type, s.geo_ref, m.member_name_snapshot, m.home_geo_ref, m.is_active AS member_active, m.valid_from, m.valid_until FROM fleet_executive_service_stops s LEFT JOIN fleet_executive_service_members m ON m.id = s.member_id WHERE s.service_id = ? AND s.is_active = 1 ORDER BY s.sequence_no');
         $stopsQ->execute([$serviceId]);
         $stops = $stopsQ->fetchAll(PDO::FETCH_ASSOC);
         if (!$stops) throw new RuntimeException('پیش از برنامه‌ریزی اجرا، حداقل یک توقف فعال برای سرویس تعریف کنید.');
+        $homeStopType = $service['service_period'] === 'morning' ? 'pickup' : 'dropoff';
+        foreach ($stops as $stop) {
+            if ($stop['member_id'] !== null) {
+                if ((int) ($stop['member_active'] ?? 0) !== 1 || (string) $stop['valid_from'] > $serviceDate || (!empty($stop['valid_until']) && (string) $stop['valid_until'] < $serviceDate)) {
+                    throw new RuntimeException('یکی از اعضای متصل به توقف در تاریخ اجرای سرویس معتبر نیست.');
+                }
+                if ($stop['stop_type'] === $homeStopType && (string) $stop['geo_ref'] !== (string) $stop['home_geo_ref']) {
+                    throw new RuntimeException('شناسه مکانی توقف منزل با محل ثبت‌شده عضو سرویس مطابقت ندارد.');
+                }
+            }
+        }
         $driverQ = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
         $driverQ->execute([$driverId]);
         $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
