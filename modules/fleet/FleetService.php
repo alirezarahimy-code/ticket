@@ -22,7 +22,7 @@ function fleet_require_schema(): void
         'fleet_request_events', 'fleet_priority_rules', 'fleet_missions', 'fleet_mission_requests',
         'fleet_mission_legs', 'fleet_assignments', 'fleet_destinations',
         'fleet_driver_destination_permissions', 'fleet_assignment_candidates',
-        'fleet_approvals', 'fleet_audit_logs', 'fleet_mission_stops', 'fleet_passenger_itinerary',
+        'fleet_approvals', 'fleet_audit_logs', 'fleet_mission_stops', 'fleet_passenger_itinerary', 'fleet_passenger_transfers',
         'fleet_executive_services', 'fleet_executive_service_members', 'fleet_executive_service_stops',
         'fleet_executive_service_runs', 'fleet_executive_run_events',
     ];
