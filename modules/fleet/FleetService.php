@@ -904,7 +904,7 @@ function fleet_add_executive_stop(array $user, array $input): int
     $service->execute([$serviceId]);
     if (!$service->fetchColumn()) throw new RuntimeException('سرویس فعال پیدا نشد.');
     if ($memberId !== null) {
-        $member = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1');
+        $member = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE id = ? AND service_id = ? LIMIT 1');
         $member->execute([$memberId, $serviceId]);
         if (!$member->fetchColumn()) throw new RuntimeException('عضو انتخاب‌شده متعلق به این سرویس فعال نیست.');
     }
