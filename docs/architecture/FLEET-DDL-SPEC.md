@@ -1,0 +1,353 @@
+# مشخصات دقیق DDL ماژول مدیریت ناوگان
+
+وضعیت: پیش‌نویس فنی برای بازبینی پیش از Migration اجرایی  
+شاخه: `arena/fleet-management`  
+پایه: سامانه 1.63.12  
+Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
+
+> این سند قرارداد طراحی ستون‌ها و روابط است؛ SQL اجرایی نیست و هیچ دیتابیسی را تغییر نمی‌دهد. نوع‌ها با MySQL 5.7 و MariaDB 10.4+ سازگار انتخاب شده‌اند. همه زمان‌ها `DATETIME` و بر مبنای timezone عملیاتی `Asia/Tehran` هستند.
+
+## 1. قراردادهای مشترک
+
+- Engine: InnoDB؛ charset/collation: utf8mb4 / utf8mb4_unicode_ci.
+- PK جداول عملیاتی: `BIGINT UNSIGNED AUTO_INCREMENT`؛ جدول‌های تعریفی کوچک نیز همین نوع را می‌گیرند تا FK داخلی هم‌نوع بماند.
+- FK به `users.id` و `org_units.id`: دقیقاً `INT UNSIGNED`.
+- تمام FKهای داخلی ناوگان: `BIGINT UNSIGNED`.
+- جدول‌های رخداد و تاریخچه append-only هستند؛ ویرایش/حذف فیزیکی سوابق ممنوع.
+- حذف کاربر/واحد از هسته نباید تاریخچه ناوگان را حذف کند؛ FKهای actor و user با `ON DELETE SET NULL`، و هویت‌های ضروری با soft-disable مدیریت می‌شوند.
+- برای موجودیت‌های مرجع (راننده، خودرو، مقصد، سرویس) حذف فیزیکی پس از استفاده ممنوع؛ فقط `is_active=0`.
+- هیچ FK بین MariaDB و PostGIS وجود ندارد. `geo_ref CHAR(36)` شناسه opaque تولیدشده توسط سرویس مکانی است؛ مختصات در MariaDB ذخیره نمی‌شود.
+- وضعیت‌ها VARCHAR هستند و در PHP با allowlist اعتبارسنجی می‌شوند؛ مقدار ناشناخته باید fail-closed شود.
+- زمان‌بازه‌ها نیمه‌باز `[starts_at, ends_at)` هستند؛ شرط overlap: `existing.starts_at < new.ends_at AND existing.ends_at > new.starts_at`.
+- MySQL/MariaDB تضمین عدم overlap ندارد؛ رزرو/تخصیص باید در transaction، ابتدا ردیف راننده/خودرو را `SELECT ... FOR UPDATE` کند و سپس تعارض را بررسی کند.
+- برای جلوگیری از دور زدن قفل، هر راننده و خودرو باید ردیف مرجع پایدار داشته باشد؛ قفل روی همان ردیف مرجع انجام شود.
+- Snapshot اولویت و نام/واحد/عنوان لازم برای گزارش تاریخی در زمان ثبت نگهداری می‌شود؛ گزارش تاریخی نباید به نام جاری کاربر وابسته باشد.
+
+## 2. جداول و ستون‌ها
+
+### 2.1 راننده، خودرو و ظرفیت
+
+**fleet_drivers**
+- `id BIGINT UNSIGNED PK`
+- `user_id INT UNSIGNED NOT NULL UNIQUE FK users(id) ON DELETE RESTRICT`
+- `default_vehicle_id BIGINT UNSIGNED NULL FK fleet_vehicles(id) ON DELETE RESTRICT` (پس از ایجاد هر دو جدول افزوده شود)
+- `is_active TINYINT(1) NOT NULL DEFAULT 1`
+- `operational_note VARCHAR(1000) NULL`
+- `created_by INT UNSIGNED NULL FK users(id) ON DELETE SET NULL`
+- `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+- Index: `(is_active,user_id)`, `(default_vehicle_id)`.
+
+**fleet_vehicles**
+- `id BIGINT UNSIGNED PK`
+- `vehicle_code VARCHAR(40) NOT NULL UNIQUE`
+- `plate_number VARCHAR(40) NOT NULL`; unique index روی مقدار نرمال‌شده پلاک در PHP و ستون `plate_number_key VARCHAR(40) NOT NULL UNIQUE`
+- `vehicle_type VARCHAR(40) NOT NULL`, `make VARCHAR(100) NULL`, `model VARCHAR(100) NULL`, `model_year SMALLINT UNSIGNED NULL`
+- `seat_capacity SMALLINT UNSIGNED NOT NULL`, `operational_capacity SMALLINT UNSIGNED NOT NULL` (باید 1..seat_capacity باشد)
+- `status VARCHAR(24) NOT NULL DEFAULT 'active'`؛ مقادیر: active, maintenance, inactive, retired.
+- `notes VARCHAR(1000) NULL`, `is_active TINYINT(1) NOT NULL DEFAULT 1`
+- `created_by INT UNSIGNED NULL FK users SET NULL`, timestamps.
+- Index: `(status,is_active)`, `(vehicle_type,is_active)`.
+
+**fleet_driver_vehicle_history**
+- `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `starts_at DATETIME NOT NULL`, `ends_at DATETIME NULL`, `change_reason VARCHAR(500) NULL`
+- `approved_by INT UNSIGNED NULL FK users SET NULL`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(driver_id,starts_at,ends_at)`, `(vehicle_id,starts_at,ends_at)`.
+- قاعده: برای هر راننده فقط یک رابطه جاری (ends_at IS NULL)؛ به دلیل محدودیت partial unique index در MySQL، با transaction و قفل راننده کنترل شود.
+
+**fleet_vehicle_status_history**
+- `id BIGINT UNSIGNED PK`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `status VARCHAR(24) NOT NULL`, `started_at DATETIME NOT NULL`, `ended_at DATETIME NULL`
+- `note VARCHAR(500) NULL`, `changed_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(vehicle_id,started_at,ended_at)`.
+
+**fleet_driver_presence**
+- `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`
+- `work_date DATE NOT NULL`, `status VARCHAR(16) NOT NULL` (present, absent)
+- `reported_at DATETIME NOT NULL`, `reported_by INT UNSIGNED NULL FK users SET NULL`, `note VARCHAR(500) NULL`
+- `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+- Unique: `(driver_id,work_date)`; Index: `(work_date,status)`.
+
+**fleet_driver_status_events**
+- `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`
+- `status VARCHAR(32) NOT NULL` (morning_service, available, assigned, on_mission, waiting_return, evening_service, unavailable, off_duty)
+- `started_at DATETIME NOT NULL`, `ended_at DATETIME NULL`, `source_type VARCHAR(32) NOT NULL`, `source_id BIGINT UNSIGNED NULL`
+- `reason VARCHAR(500) NULL`, `actor_user_id INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(driver_id,started_at,ended_at)`, `(status,started_at)`, `(source_type,source_id)`.
+
+### 2.2 رزرو منابع
+
+**fleet_driver_reservations**
+- `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`
+- `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
+- `reservation_type VARCHAR(24) NOT NULL` (mission, executive_service, unavailable, manual)
+- `status VARCHAR(20) NOT NULL DEFAULT 'active'` (active, released, completed, cancelled)
+- `source_type VARCHAR(32) NULL`, `source_id BIGINT UNSIGNED NULL`
+- `note VARCHAR(500) NULL`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+- Check در PHP: ends_at > starts_at؛ Index: `(driver_id,status,starts_at,ends_at)`, `(source_type,source_id)`.
+
+**fleet_vehicle_reservations**
+- همان قرارداد بازه‌ای راننده با `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT` به‌جای driver_id؛ Index: `(vehicle_id,status,starts_at,ends_at)`.
+- رزرو راننده و خودرو باید در یک transaction ایجاد/لغو شوند؛ اگر یکی شکست خورد، هیچ‌کدام commit نشوند.
+
+### 2.3 درخواست، مسافر و توقف
+
+**fleet_requests**
+- `id BIGINT UNSIGNED PK`, `request_no VARCHAR(32) NOT NULL UNIQUE`
+- `requester_user_id INT UNSIGNED NULL FK users SET NULL`, `requester_name_snapshot VARCHAR(190) NOT NULL`
+- `org_unit_id INT UNSIGNED NULL FK org_units SET NULL`, `org_unit_name_snapshot VARCHAR(190) NULL`
+- `priority_snapshot INT NOT NULL`, `priority_rule_version INT UNSIGNED NOT NULL DEFAULT 1`
+- `urgency VARCHAR(16) NOT NULL DEFAULT 'normal'` (low, normal, high, critical)
+- `required_at DATETIME NOT NULL`, `return_required TINYINT(1) NOT NULL DEFAULT 0`, `return_at DATETIME NULL`
+- `purpose VARCHAR(500) NOT NULL`, `passenger_count SMALLINT UNSIGNED NOT NULL`
+- `status VARCHAR(24) NOT NULL DEFAULT 'submitted'` (draft, submitted, under_review, approved, scheduled, in_progress, completed, rejected, cancelled)
+- `cancel_reason VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+- Index: `(status,required_at)`, `(priority_snapshot,urgency,created_at)`, `(requester_user_id,created_at)`, `(org_unit_id,required_at)`.
+
+**fleet_request_passengers**
+- `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
+- `user_id INT UNSIGNED NULL FK users SET NULL`, `full_name_snapshot VARCHAR(190) NOT NULL`, `phone_snapshot VARCHAR(80) NULL`
+- `passenger_kind VARCHAR(16) NOT NULL DEFAULT 'employee'` (employee, guest)
+- `pickup_stop_id BIGINT UNSIGNED NULL`, `dropoff_stop_id BIGINT UNSIGNED NULL` (FKها پس از ایجاد fleet_request_stops اضافه شوند)
+- `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, dropped, transferred, cancelled)
+- `special_note VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(request_id,status)`, `(user_id)`.
+
+**fleet_request_stops**
+- `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
+- `sequence_no SMALLINT UNSIGNED NOT NULL`, `stop_type VARCHAR(16) NOT NULL` (pickup, dropoff, waypoint)
+- `geo_ref CHAR(36) NULL`, `address_snapshot VARCHAR(500) NOT NULL`
+- `target_at DATETIME NULL`, `dwell_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0`, `notes VARCHAR(500) NULL`
+- `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Unique: `(request_id,sequence_no)`; Index: `(geo_ref)`.
+- برای هر مسافر pickup/dropoff باید به توقف همان درخواست اشاره کند؛ این شرط در service validator کنترل می‌شود.
+
+**fleet_request_events**
+- `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
+- `event_code VARCHAR(48) NOT NULL`, `from_status VARCHAR(24) NULL`, `to_status VARCHAR(24) NULL`
+- `actor_user_id INT UNSIGNED NULL FK users SET NULL`, `reason VARCHAR(1000) NULL`, `metadata_json JSON NULL`
+- `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(request_id,created_at)`, `(event_code,created_at)`, `(actor_user_id,created_at)`.
+
+### 2.4 مأموریت، مراحل، تخصیص و مسیر مسافر
+
+**fleet_missions**
+- `id BIGINT UNSIGNED PK`, `mission_no VARCHAR(32) NOT NULL UNIQUE`
+- `status VARCHAR(24) NOT NULL DEFAULT 'planning'` (planning, approved, assigned, in_progress, partially_completed, completed, cancelled)
+- `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
+- `created_by INT UNSIGNED NULL FK users SET NULL`, `dispatcher_note VARCHAR(1000) NULL`, timestamps.
+- Index: `(status,planned_start)`, `(planned_end)`.
+
+**fleet_mission_requests**
+- `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
+- `status VARCHAR(20) NOT NULL DEFAULT 'active'`, `attached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `detached_at DATETIME NULL`, `decision_reason VARCHAR(500) NULL`
+- Unique: `(mission_id,request_id)`; Index: `(request_id,status)`.
+- درخواست در یک زمان فقط به یک مأموریت فعال متصل می‌شود؛ در transaction و قفل درخواست کنترل شود.
+
+**fleet_mission_legs**
+- `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`
+- `sequence_no SMALLINT UNSIGNED NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'planned'`
+- `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
+- `start_geo_ref CHAR(36) NULL`, `end_geo_ref CHAR(36) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Unique: `(mission_id,sequence_no)`; Index: `(status,planned_start)`.
+
+**fleet_assignments**
+- `id BIGINT UNSIGNED PK`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
+- `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `status VARCHAR(20) NOT NULL DEFAULT 'proposed'` (proposed, approved, active, completed, cancelled, replaced)
+- `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
+- `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`, `started_at DATETIME NULL`, `completed_at DATETIME NULL`
+- `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`.
+- تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود.
+
+**fleet_mission_stops**
+- `id BIGINT UNSIGNED PK`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
+- `sequence_no SMALLINT UNSIGNED NOT NULL`, `stop_type VARCHAR(16) NOT NULL`
+- `geo_ref CHAR(36) NULL`, `address_snapshot VARCHAR(500) NOT NULL`
+- `planned_arrival DATETIME NULL`, `actual_arrival DATETIME NULL`, `actual_departure DATETIME NULL`
+- `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `note VARCHAR(500) NULL`
+- Unique: `(mission_leg_id,sequence_no)`; Index: `(geo_ref)`.
+
+**fleet_passenger_itinerary**
+- `id BIGINT UNSIGNED PK`, `passenger_id BIGINT UNSIGNED NOT NULL FK fleet_request_passengers RESTRICT`
+- `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
+- `pickup_mission_stop_id BIGINT UNSIGNED NOT NULL FK fleet_mission_stops RESTRICT`, `dropoff_mission_stop_id BIGINT UNSIGNED NOT NULL FK fleet_mission_stops RESTRICT`
+- `sequence_no SMALLINT UNSIGNED NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'planned'`
+- `boarded_at DATETIME NULL`, `alighted_at DATETIME NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(passenger_id,sequence_no)`, `(mission_id,mission_leg_id)`.
+
+**fleet_passenger_transfers**
+- `id BIGINT UNSIGNED PK`, `passenger_id BIGINT UNSIGNED NOT NULL FK fleet_request_passengers RESTRICT`
+- `from_assignment_id BIGINT UNSIGNED NOT NULL FK fleet_assignments RESTRICT`, `to_assignment_id BIGINT UNSIGNED NOT NULL FK fleet_assignments RESTRICT`
+- `geo_ref CHAR(36) NULL`, `location_snapshot VARCHAR(500) NOT NULL`, `transferred_at DATETIME NOT NULL`
+- `reason VARCHAR(500) NOT NULL`, `passenger_condition VARCHAR(500) NULL`
+- `from_driver_confirmed_at DATETIME NULL`, `to_driver_confirmed_at DATETIME NULL`, `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`
+- `status VARCHAR(20) NOT NULL DEFAULT 'pending'`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(passenger_id,transferred_at)`, `(from_assignment_id)`, `(to_assignment_id)`.
+
+### 2.5 سرویس ثابت مدیران
+
+**fleet_executive_services**
+- `id BIGINT UNSIGNED PK`, `service_code VARCHAR(32) NOT NULL UNIQUE`, `title VARCHAR(190) NOT NULL`
+- `service_period VARCHAR(12) NOT NULL` (morning, evening), `target_time TIME NOT NULL`
+- `window_before_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 30`, `window_after_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 60`
+- `is_active TINYINT(1) NOT NULL DEFAULT 1`, `created_by INT UNSIGNED NULL FK users SET NULL`, timestamps.
+- Index: `(service_period,is_active)`.
+
+**fleet_executive_service_members**
+- `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
+- `user_id INT UNSIGNED NULL FK users SET NULL`, `member_name_snapshot VARCHAR(190) NOT NULL`
+- `home_geo_ref CHAR(36) NOT NULL`, `home_address_snapshot VARCHAR(500) NULL`
+- `valid_from DATE NOT NULL`, `valid_until DATE NULL`, `pickup_sequence SMALLINT UNSIGNED NOT NULL DEFAULT 0`
+- `is_active TINYINT(1) NOT NULL DEFAULT 1`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(service_id,is_active,pickup_sequence)`, `(user_id,valid_from,valid_until)`.
+
+**fleet_executive_service_stops**
+- `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
+- `sequence_no SMALLINT UNSIGNED NOT NULL`, `member_id BIGINT UNSIGNED NULL FK fleet_executive_service_members SET NULL`
+- `stop_type VARCHAR(16) NOT NULL`, `geo_ref CHAR(36) NOT NULL`, `address_snapshot VARCHAR(500) NOT NULL`
+- `is_active TINYINT(1) NOT NULL DEFAULT 1`, Unique: `(service_id,sequence_no)`.
+
+**fleet_executive_service_runs**
+- `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
+- `service_date DATE NOT NULL`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
+- `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+- Unique: `(service_id,service_date)`; Index: `(driver_id,service_date,status)`.
+
+**fleet_executive_run_events**
+- `id BIGINT UNSIGNED PK`, `run_id BIGINT UNSIGNED NOT NULL FK fleet_executive_service_runs RESTRICT`
+- `service_stop_id BIGINT UNSIGNED NULL FK fleet_executive_service_stops SET NULL`
+- `event_code VARCHAR(40) NOT NULL`, `event_at DATETIME NOT NULL`, `actor_user_id INT UNSIGNED NULL FK users SET NULL`
+- `reason VARCHAR(500) NULL`, `metadata_json JSON NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(run_id,event_at)`, `(event_code,event_at)`.
+
+### 2.6 مقصدها، مجوزها و قواعد
+
+**fleet_destinations**
+- `id BIGINT UNSIGNED PK`, `destination_code VARCHAR(40) NOT NULL UNIQUE`, `title VARCHAR(190) NOT NULL`
+- `destination_type VARCHAR(24) NOT NULL` (frequent, restricted, zone, custom)
+- `geo_ref CHAR(36) NOT NULL`, `address_snapshot VARCHAR(500) NULL`
+- `is_restricted TINYINT(1) NOT NULL DEFAULT 0`, `is_active TINYINT(1) NOT NULL DEFAULT 1`
+- `created_by INT UNSIGNED NULL FK users SET NULL`, timestamps.
+- Index: `(destination_type,is_active)`, `(is_restricted,is_active)`, `(geo_ref)`.
+
+**fleet_driver_destination_permissions**
+- `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `destination_id BIGINT UNSIGNED NOT NULL FK fleet_destinations RESTRICT`
+- `valid_from DATETIME NOT NULL`, `valid_until DATETIME NULL`, `is_active TINYINT(1) NOT NULL DEFAULT 1`
+- `granted_by INT UNSIGNED NULL FK users SET NULL`, `reason VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(driver_id,destination_id,is_active,valid_from,valid_until)`.
+
+**fleet_destination_exceptions**
+- `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `destination_id BIGINT UNSIGNED NOT NULL FK fleet_destinations RESTRICT`
+- `mission_id BIGINT UNSIGNED NULL FK fleet_missions RESTRICT`, `valid_from DATETIME NOT NULL`, `valid_until DATETIME NOT NULL`
+- `reason VARCHAR(1000) NOT NULL`, `approved_by INT UNSIGNED NOT NULL FK users RESTRICT`, `created_by INT UNSIGNED NULL FK users SET NULL`
+- `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `revoked_at DATETIME NULL`, Index: `(driver_id,destination_id,valid_from,valid_until)`.
+
+**fleet_priority_rules**
+- `id BIGINT UNSIGNED PK`, `rule_version INT UNSIGNED NOT NULL UNIQUE`, `title VARCHAR(190) NOT NULL`
+- `is_active TINYINT(1) NOT NULL DEFAULT 0`, `organization_weight INT NOT NULL DEFAULT 1000`, `urgency_weight INT NOT NULL DEFAULT 100`
+- `effective_from DATETIME NOT NULL`, `effective_until DATETIME NULL`, `config_json JSON NOT NULL`
+- `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(is_active,effective_from,effective_until)`.
+- تنها یک rule فعال در هر لحظه مجاز است؛ تغییر با transaction و قفل تنظیمات انجام شود.
+
+### 2.7 تأیید، audit، تنظیمات و پیشنهادها
+
+**fleet_approvals**
+- `id BIGINT UNSIGNED PK`, `entity_type VARCHAR(32) NOT NULL`, `entity_id BIGINT UNSIGNED NOT NULL`
+- `approval_type VARCHAR(32) NOT NULL` (mission_grouping, assignment, destination_exception, cancellation, driver_vehicle_change)
+- `decision VARCHAR(16) NOT NULL` (approved, rejected)
+- `decided_by INT UNSIGNED NOT NULL FK users RESTRICT`, `decided_at DATETIME NOT NULL`
+- `reason VARCHAR(1000) NULL`, `metadata_json JSON NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(entity_type,entity_id,created_at)`, `(decided_by,decided_at)`.
+
+**fleet_audit_logs**
+- `id BIGINT UNSIGNED PK`, `event_uuid CHAR(36) NOT NULL UNIQUE`
+- `entity_type VARCHAR(40) NOT NULL`, `entity_id BIGINT UNSIGNED NOT NULL`, `action_code VARCHAR(80) NOT NULL`
+- `actor_user_id INT UNSIGNED NULL FK users SET NULL`, `result VARCHAR(16) NOT NULL`
+- `before_json JSON NULL`, `after_json JSON NULL`, `reason VARCHAR(1000) NULL`
+- `ip_address VARCHAR(64) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+- Index: `(entity_type,entity_id,created_at)`, `(actor_user_id,created_at)`, `(action_code,created_at)`.
+- اطلاعات حساس مانند آدرس دقیق منزل فقط در صورت ضرورت و با دسترسی محدود ثبت شوند؛ ترجیحاً geo_ref و تغییرات غیرحساس ثبت شود.
+
+**fleet_settings**
+- `setting_key VARCHAR(100) PK`, `setting_value TEXT NOT NULL`, `value_type VARCHAR(16) NOT NULL`
+- `updated_by INT UNSIGNED NULL FK users SET NULL`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+- کلیدها فقط از allowlist کد پذیرفته شوند؛ این جدول محل ذخیره secret یا credential اتصال PostGIS نیست.
+
+**fleet_assignment_candidates**
+- `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`
+- `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `score DECIMAL(12,4) NOT NULL`, `algorithm_version VARCHAR(32) NOT NULL`
+- `eligible TINYINT(1) NOT NULL`, `rejection_codes_json JSON NULL`, `explanation_json JSON NOT NULL`
+- `generated_at DATETIME NOT NULL`, `decision_status VARCHAR(16) NOT NULL DEFAULT 'pending'`
+- `decided_by INT UNSIGNED NULL FK users SET NULL`, `decided_at DATETIME NULL`
+- Index: `(mission_id,eligible,score)`, `(driver_id,generated_at)`, `(decision_status,generated_at)`.
+
+## 3. ترتیب ساخت و وابستگی FK
+
+برای رفع چرخه FK:
+1. `fleet_vehicles`
+2. `fleet_drivers` بدون FK اولیه `default_vehicle_id`
+3. افزودن FK `fleet_drivers.default_vehicle_id`
+4. `fleet_driver_vehicle_history`, `fleet_vehicle_status_history`, `fleet_driver_presence`, `fleet_driver_status_events`
+5. رزروهای راننده و خودرو
+6. `fleet_requests`, سپس `fleet_request_stops`, سپس `fleet_request_passengers` و در انتها FKهای pickup/dropoff
+7. `fleet_request_events`
+8. `fleet_missions`, `fleet_mission_requests`, `fleet_mission_legs`, `fleet_assignments`, `fleet_mission_stops`
+9. `fleet_passenger_itinerary`, `fleet_passenger_transfers`
+10. سرویس‌های مدیران: services, members, stops, runs, events
+11. destinations, permissions, exceptions, priority_rules
+12. approvals, audit_logs, settings, assignment_candidates
+
+تمام FKها باید نام یکتا و کوتاه داشته باشند؛ نام constraintها با پیشوند `fk_fleet_` و حداکثر طول امن انتخاب شوند. برای هر FK، index مناسب باید صریح تعریف شود.
+
+## 4. قواعد تمامیت که صرفاً با DDL تضمین نمی‌شوند
+
+1. درخواست باید حداقل یک مسافر و حداقل یک مبدأ و مقصد معتبر داشته باشد.
+2. passenger_count باید با تعداد passenger rows همخوان باشد.
+3. pickup و dropoff هر مسافر باید متعلق به همان request باشند.
+4. زمان پایان هر بازه از شروع بزرگ‌تر باشد.
+5. ظرفیت عملیاتی خودرو از ظرفیت صندلی بیشتر نباشد و مجموع مسافران leg از ظرفیت تجاوز نکند.
+6. مأموریت مشترک فقط با حفظ درخواست‌های مستقل و تأیید مسئول ناوگان انجام شود.
+7. درخواست فعال هم‌زمان در دو مأموریت نباشد.
+8. تمام توقف‌های مسیر، از جمله توقف‌های میانی، مشمول کنترل مجوز مقصد هستند.
+9. تعویض راننده فقط با assignment جدید، تحویل رسمی مسافر و ثبت تأییدهای لازم انجام شود.
+10. سرویس صبح/عصر مدیران رزرو منابع ایجاد می‌کند و با مأموریت اصلی هم‌پوشانی ندارد.
+11. رزرو آینده به وضعیت حضور امروز وابسته نیست؛ حضور در زمان اجرا دوباره بررسی می‌شود.
+12. عدم حضور هنگام اجرا باید هشدار و پیشنهاد جایگزین ایجاد کند، نه حذف خودکار رزرو/مأموریت.
+13. در نبود PostGIS، ثبت/پیگیری غیرمکانی ادامه می‌یابد؛ انتخاب نقطه و مسیریابی باید به‌صورت کنترل‌شده unavailable اعلام شود.
+14. عملیات تغییردهنده وضعیت باید در transaction و همراه با audit انجام شود؛ audit failure برای عملیات حساس باید موجب rollback شود.
+15. هرگونه bypass مجوز مقصد نیازمند استثنای زمان‌دار و تأیید صریح است.
+
+## 5. نکات باز پیش از SQL اجرایی
+
+این موارد باید در بازبینی DDL نهایی بسته شوند؛ تا آن زمان ساخت `043-fleet-core.sql` مجاز نیست:
+- تعیین نسخه دقیق MySQL/MariaDB هدف و امکان واقعی پشتیبانی از نوع JSON و رفتار CHECK در کمینه نسخه اعلام‌شده.
+- تعیین collation و رفتار نرمال‌سازی پلاک در PHP؛ ستون plate_number_key باید الگوریتم نرمال‌سازی مستند داشته باشد.
+- تصمیم نهایی درباره ذخیره snapshot تلفن مسافر و مدت نگهداری آن؛ داده شخصی است.
+- مشخص کردن اینکه درخواست‌کننده حذف‌شده با FK SET NULL و snapshot نام باقی بماند (در این طرح بله).
+- تعیین دقیق کاتالوگ مجوزهای ناوگان در permissions.php و نقش‌های مجاز؛ Migration نباید نقش‌های ENUM جدول users را تغییر دهد.
+- تأیید طول و فرمت request_no / mission_no و روش تولید یکتا و هم‌زمان.
+- تعیین اینکه service_run یکتای روزانه برای هر service کافی است یا امکان چند اجرای مستقل در یک روز لازم است؛ در این طرح فعلاً یک run روزانه است.
+- تأیید مدل مناطق محدود: مقصد نقطه‌ای در MariaDB و هندسه منطقه در PostGIS با geo_ref.
+- مشخص کردن سیاست نگهداری و پاک‌سازی داده‌های مکانی/تماس و audit؛ حذف سوابق قانونی/عملیاتی بدون سیاست مصوب ممنوع.
+
+## 6. وضعیت پذیرش
+
+| کنترل | وضعیت |
+|---|---|
+| تطبیق نوع شناسه users/org_units با schema | بررسی منبع انجام شد |
+| تعیین جداول و ستون‌های پیشنهادی | این سند تهیه شد؛ نیازمند بازبینی نهایی |
+| چرخه FK و ترتیب ایجاد | مشخص شد؛ نیازمند بازبینی SQL |
+| ایندکس‌های اصلی | مشخص شد؛ نیازمند بازبینی queryهای واقعی |
+| سیاست حذف سوابق | مشخص شد |
+| سازگاری اجرایی MySQL 5.7/MariaDB 10.4 | هنوز اجرا/اثبات نشده |
+| idempotency واقعی Migration | هنوز آزمون نشده |
+| نصب تازه و ارتقا روی clone | هنوز آزمون نشده |
+| تست failure halfway و restore | هنوز آزمون نشده |
+
+**نتیجه:** این مشخصات یک پیش‌نویس DDL قابل بازبینی است، نه مجوز تولید یا نصب Migration. مرحله پنجم همچنان باز است.
