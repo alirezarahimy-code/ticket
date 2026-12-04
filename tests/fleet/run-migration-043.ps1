@@ -1,0 +1,116 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$Database,
+    [Parameter(Mandatory=$true)][string]$DefaultsFile,
+    [string]$MysqlPath = "mysql",
+    [string]$MigrationPath = (Join-Path $PSScriptRoot "..\..\migrations\043-fleet-core.sql"),
+    [string]$ReportPath = (Join-Path $PWD "fleet-migration-test-report.json")
+)
+
+$ErrorActionPreference = "Stop"
+$expectedTables = 32
+$expectedForeignKeys = 85
+
+function Invoke-MySql {
+    param([string[]]$Arguments, [string]$InputText = "")
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $MysqlPath
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.RedirectStandardInput = $true
+    $psi.CreateNoWindow = $true
+    foreach ($arg in $Arguments) { [void]$psi.ArgumentList.Add($arg) }
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    if (-not $process.Start()) { throw "Could not start mysql client." }
+    $process.StandardInput.Write($InputText)
+    $process.StandardInput.Close()
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+    if ($process.ExitCode -ne 0) {
+        throw "MySQL client failed (exit $($process.ExitCode)): $stderr"
+    }
+    return $stdout.Trim()
+}
+
+function Invoke-Query([string]$Sql) {
+    return Invoke-MySql -Arguments @(
+        "--defaults-extra-file=$DefaultsFile",
+        "--batch", "--skip-column-names", "--raw",
+        "--database=$Database", "--execute=$Sql"
+    )
+}
+
+function Invoke-Migration([string]$Sql) {
+    [void](Invoke-MySql -Arguments @(
+        "--defaults-extra-file=$DefaultsFile",
+        "--default-character-set=utf8mb4",
+        "--database=$Database"
+    ) -InputText $Sql)
+}
+
+try {
+    if ($Database -notmatch '(^|_)fleet_test$') {
+        throw "Safety stop: database name must end exactly with '_fleet_test'. No SQL was executed."
+    }
+    if (-not (Test-Path -LiteralPath $DefaultsFile -PathType Leaf)) {
+        throw "MySQL defaults file not found. Use a protected client option file; do not put passwords in command arguments."
+    }
+    if (-not (Test-Path -LiteralPath $MigrationPath -PathType Leaf)) {
+        throw "Migration file not found: $MigrationPath"
+    }
+
+    $version = Invoke-Query "SELECT VERSION();"
+    $baseTables = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('users','org_units');"
+    if ($baseTables -ne "2") { throw "The target must be a pre-upgrade 1.63.12 clone containing users and org_units." }
+
+    $existingFleet = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';"
+    if ($existingFleet -ne "0") { throw "Safety stop: target already contains fleet_* tables. Use a clean pre-migration clone." }
+
+    $sql = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $MigrationPath), [System.Text.Encoding]::UTF8)
+    if ([string]::IsNullOrWhiteSpace($sql)) { throw "Migration file is empty." }
+
+    Invoke-Migration $sql
+    $firstTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
+    $firstFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
+    if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
+    if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
+
+    Invoke-Migration $sql
+    $secondTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
+    $secondFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
+    if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys) {
+        throw "Rerun changed schema counts unexpectedly (tables=$secondTables, FKs=$secondFks)."
+    }
+
+    $report = [ordered]@{
+        result = "PASS"
+        database = $Database
+        server_version = $version
+        migration = "043-fleet-core.sql"
+        first_run_fleet_tables = $firstTables
+        first_run_foreign_keys = $firstFks
+        rerun_fleet_tables = $secondTables
+        rerun_foreign_keys = $secondFks
+        checked_at_utc = [DateTime]::UtcNow.ToString("o")
+        scope = "Migration execution and idempotent rerun only; not a full updater, fresh-install, rollback, or restore test."
+    }
+    $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ReportPath -Encoding UTF8
+    $report | ConvertTo-Json -Depth 5
+    exit 0
+}
+catch {
+    $report = [ordered]@{
+        result = "FAIL"
+        database = $Database
+        migration = "043-fleet-core.sql"
+        error = $_.Exception.Message
+        checked_at_utc = [DateTime]::UtcNow.ToString("o")
+        scope = "No automatic DROP/DELETE/restore is performed. Inspect the disposable clone and restore it from its snapshot before retrying."
+    }
+    $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ReportPath -Encoding UTF8
+    Write-Error $_
+    exit 1
+}
