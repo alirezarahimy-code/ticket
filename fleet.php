@@ -413,6 +413,57 @@ render_header('مدیریت ناوگان', $user);
 <?php elseif ($activePage === 'missions'): ?>
   <section class="fleet-panel"><h2>مأموریت‌های تخصیص‌یافته</h2><?php if (!$missions): ?><div class="fleet-empty">هنوز مأموریت تأییدشده‌ای وجود ندارد.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>شماره مأموریت</th><th>درخواست</th><th>شرح</th><th>راننده</th><th>خودرو</th><th>شروع برنامه‌ای</th><th>پایان برنامه‌ای</th><th>وضعیت</th></tr></thead><tbody><?php foreach ($missions as $m): ?><tr><td><?= e($m['mission_no']) ?></td><td><?= e($m['request_no']) ?></td><td><?= e($m['purpose']) ?></td><td><?= e($m['driver_name']??'—') ?></td><td><?= e($m['plate_number']??'—') ?></td><td><?= e($m['planned_start']) ?></td><td><?= e($m['planned_end']) ?></td><td><?= e($m['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
 
+
+<?php elseif ($activePage === 'executive-services'): ?>
+  <?php if ($canManageExecutive): ?>
+    <section class="fleet-grid">
+      <div class="fleet-panel"><h2>تعریف سرویس پایه مدیران</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="save_executive_service"><input type="hidden" name="return_page" value="executive-services">
+        <div class="fleet-field"><label>کد سرویس</label><input name="service_code" required maxlength="32" placeholder="EXEC-MORNING"></div>
+        <div class="fleet-field"><label>عنوان سرویس</label><input name="title" required maxlength="190" placeholder="سرویس صبحگاهی مدیران"></div>
+        <div class="fleet-field"><label>نوع سرویس</label><select name="service_period"><option value="morning">صبحگاهی</option><option value="evening">بازگشت عصرگاهی</option></select></div>
+        <div class="fleet-field"><label>ساعت هدف</label><input type="time" name="target_time" required value="06:00"></div>
+        <div class="fleet-field"><label>دقیقه زودتر</label><input type="number" name="window_before_minutes" min="0" max="240" value="30"></div>
+        <div class="fleet-field"><label>دقیقه دیرتر</label><input type="number" name="window_after_minutes" min="0" max="240" value="60"></div>
+        <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت سرویس</button></div>
+      </form></div>
+      <div class="fleet-panel"><h2>افزودن مدیر/عضو سرویس</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="add_executive_member"><input type="hidden" name="return_page" value="executive-services">
+        <div class="fleet-field"><label>سرویس</label><select name="service_id" required><option value="">انتخاب سرویس</option><?php foreach ($executiveServices as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['title']) ?></option><?php endforeach; ?></select></div>
+        <div class="fleet-field"><label>کاربر سامانه</label><select name="user_id" required><option value="">انتخاب مدیر</option><?php foreach ($activeUsers as $u): ?><option value="<?= (int)$u['id'] ?>"><?= e($u['full_name'].' — '.$u['username']) ?></option><?php endforeach; ?></select></div>
+        <div class="fleet-field full"><label>شناسه مکانی منزل در PostGIS</label><input name="home_geo_ref" required maxlength="36" placeholder="UUID مکانی؛ نشانی منزل در MariaDB ذخیره نمی‌شود"></div>
+        <div class="fleet-field"><label>شروع عضویت</label><input type="date" name="valid_from" required value="<?= e(date('Y-m-d')) ?>"></div>
+        <div class="fleet-field"><label>پایان عضویت (اختیاری)</label><input type="date" name="valid_until"></div>
+        <div class="fleet-field"><label>ترتیب سوارشدن</label><input type="number" name="pickup_sequence" min="1" max="999" value="1"></div>
+        <div class="fleet-actions fleet-field full"><button class="button" type="submit">افزودن عضو</button></div>
+      </form></div>
+      <div class="fleet-panel"><h2>تعریف توقف‌های سرویس</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="add_executive_stop"><input type="hidden" name="return_page" value="executive-services">
+        <div class="fleet-field"><label>سرویس</label><select name="service_id" required><option value="">انتخاب سرویس</option><?php foreach ($executiveServices as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['title']) ?></option><?php endforeach; ?></select></div>
+        <div class="fleet-field"><label>عضو مرتبط (اختیاری)</label><select name="member_id"><option value="">بدون عضو مشخص</option><?php foreach ($executiveMembers as $m): ?><option value="<?= (int)$m['id'] ?>"><?= e($m['service_title'].' — '.$m['member_name_snapshot']) ?></option><?php endforeach; ?></select></div>
+        <div class="fleet-field"><label>شماره ترتیب توقف</label><input type="number" name="sequence_no" min="1" max="999" required value="1"></div>
+        <div class="fleet-field"><label>نوع توقف</label><select name="stop_type"><option value="pickup">سوارکردن</option><option value="dropoff">پیاده‌کردن</option></select></div>
+        <div class="fleet-field full"><label>شناسه مکانی توقف در PostGIS</label><input name="geo_ref" required maxlength="36" placeholder="UUID مکانی"></div>
+        <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت توقف</button></div>
+      </form></div>
+      <div class="fleet-panel"><h2>برنامه‌ریزی اجرای روزانه</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="create_executive_run"><input type="hidden" name="return_page" value="executive-services">
+        <div class="fleet-field"><label>سرویس</label><select name="service_id" required><option value="">انتخاب سرویس</option><?php foreach ($executiveServices as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['title'].' — '.($s['service_period']==='morning'?'صبح':'عصر')) ?></option><?php endforeach; ?></select></div>
+        <div class="fleet-field"><label>تاریخ اجرا</label><input type="date" name="service_date" required value="<?= e(date('Y-m-d',strtotime('+1 day'))) ?>"></div>
+        <div class="fleet-field"><label>شماره نوبت</label><input type="number" name="run_no" min="1" max="999" value="1" required></div>
+        <div class="fleet-field"><label>راننده</label><select name="driver_id" required><option value="">انتخاب راننده</option><?php foreach ($drivers as $d): ?><option value="<?= (int)$d['id'] ?>"><?= e($d['full_name'].' — '.($d['vehicle_code']??'')) ?></option><?php endforeach; ?></select></div>
+        <div class="fleet-field"><label>خودروی ثابت</label><select name="vehicle_id" required><option value="">انتخاب خودرو</option><?php foreach ($vehicles as $v): if ((int)$v['is_active']===1 && $v['status']==='active'): ?><option value="<?= (int)$v['id'] ?>"><?= e($v['vehicle_code'].' — '.$v['plate_number']) ?></option><?php endif; endforeach; ?></select></div>
+        <div class="fleet-field"><label>شروع برنامه‌ای</label><input type="datetime-local" name="planned_start" required value="<?= e(date('Y-m-d',strtotime('+1 day')).'T06:00') ?>"></div>
+        <div class="fleet-field"><label>پایان برنامه‌ای</label><input type="datetime-local" name="planned_end" required value="<?= e(date('Y-m-d',strtotime('+1 day')).'T08:00') ?>"></div>
+        <div class="fleet-field full"><div class="fleet-note">با ثبت اجرا، رزرو راننده و خودروی ثابت او ایجاد می‌شود تا با مأموریت‌های اصلی تداخل نکند. ترتیب توقف‌ها در snapshot اجرا نگهداری می‌شود و تغییرات بعدی برنامه، اجرای ثبت‌شده را بازنویسی نمی‌کند.</div></div>
+        <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت اجرا و رزرو منابع</button></div>
+      </form></div>
+    </section>
+  <?php endif; ?>
+  <section class="fleet-panel"><h2>سرویس‌های فعال</h2><?php if (!$executiveServices): ?><div class="fleet-empty">سرویسی تعریف نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>کد</th><th>عنوان</th><th>دوره</th><th>ساعت هدف</th><th>اعضا</th><th>توقف‌ها</th></tr></thead><tbody><?php foreach ($executiveServices as $s): ?><tr><td><?= e($s['service_code']) ?></td><td><?= e($s['title']) ?></td><td><?= $s['service_period']==='morning'?'صبحگاهی':'عصرگاهی' ?></td><td><?= e(substr((string)$s['target_time'],0,5)) ?></td><td><?php $mc=db()->prepare('SELECT COUNT(*) FROM fleet_executive_service_members WHERE service_id=? AND is_active=1');$mc->execute([(int)$s['id']]);echo (int)$mc->fetchColumn(); ?></td><td><?php $sc=db()->prepare('SELECT COUNT(*) FROM fleet_executive_service_stops WHERE service_id=? AND is_active=1');$sc->execute([(int)$s['id']]);echo (int)$sc->fetchColumn(); ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
+  <?php if ($canManageExecutive): ?>
+    <section class="fleet-grid">
+      <div class="fleet-panel"><h2>اعضای سرویس</h2><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>سرویس</th><th>عضو</th><th>ترتیب</th><th>اعتبار</th></tr></thead><tbody><?php foreach ($executiveMembers as $m): ?><tr><td><?= e($m['service_title']) ?></td><td><?= e($m['member_name_snapshot']) ?></td><td><?= (int)$m['pickup_sequence'] ?></td><td><?= e($m['valid_from'].' تا '.($m['valid_until']??'بدون پایان')) ?></td></tr><?php endforeach; ?></tbody></table></div></div>
+      <div class="fleet-panel"><h2>توقف‌های تعریف‌شده</h2><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>سرویس</th><th>ترتیب</th><th>عضو</th><th>نوع</th></tr></thead><tbody><?php foreach ($executiveStops as $st): ?><tr><td><?= e($st['service_title']) ?></td><td><?= (int)$st['sequence_no'] ?></td><td><?= e($st['member_name_snapshot']??'—') ?></td><td><?= $st['stop_type']==='pickup'?'سوارکردن':'پیاده‌کردن' ?></td></tr><?php endforeach; ?></tbody></table></div></div>
+    </section>
+    <section class="fleet-panel"><h2>اجراهای برنامه‌ریزی‌شده</h2><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>تاریخ</th><th>سرویس</th><th>نوبت</th><th>راننده</th><th>خودرو</th><th>زمان</th><th>وضعیت</th></tr></thead><tbody><?php foreach ($executiveRuns as $run): ?><tr><td><?= e($run['service_date']) ?></td><td><?= e($run['service_title']) ?></td><td><?= (int)$run['run_no'] ?></td><td><?= e($run['driver_name']) ?></td><td><?= e($run['plate_number']) ?></td><td><?= e($run['planned_start'].' تا '.$run['planned_end']) ?></td><td><?= e($run['status']) ?></td></tr><?php endforeach; ?></tbody></table></div></section>
+  <?php endif; ?>
 <?php elseif ($activePage === 'my-missions'): ?>
   <section class="fleet-panel"><h2>برنامه مأموریت‌های من</h2>
   <?php if (!$driverAssignments): ?><div class="fleet-empty">در حال حاضر مأموریت تخصیص‌یافته‌ای برای شما وجود ندارد.</div><?php else: ?>
