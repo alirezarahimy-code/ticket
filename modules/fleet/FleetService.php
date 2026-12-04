@@ -350,6 +350,40 @@ function fleet_save_driver(array $user, array $input): int
     }
 }
 
+function fleet_change_driver_vehicle(array $user, int $driverId, int $vehicleId, string $reason): void
+{
+    if (!user_can($user, 'fleet.driver.manage')) throw new RuntimeException('مجوز تغییر خودروی ثابت راننده را ندارید.');
+    if ($driverId <= 0 || $vehicleId <= 0 || trim($reason) === '') throw new RuntimeException('راننده، خودروی جدید و علت تغییر الزامی است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $driverQ = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id=d.user_id WHERE d.id=? FOR UPDATE');
+        $driverQ->execute([$driverId]);
+        $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
+        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['user_active'] !== 1) throw new RuntimeException('راننده یا حساب کاربری او فعال نیست.');
+        if ((int) $driver['default_vehicle_id'] === $vehicleId) throw new RuntimeException('خودروی انتخاب‌شده از قبل خودروی ثابت همین راننده است.');
+        $vehicleQ = $pdo->prepare("SELECT id FROM fleet_vehicles WHERE id=? AND is_active=1 AND status='active' FOR UPDATE");
+        $vehicleQ->execute([$vehicleId]);
+        if (!$vehicleQ->fetchColumn()) throw new RuntimeException('خودروی جدید فعال و آماده تخصیص نیست.');
+        $ownerQ = $pdo->prepare('SELECT id FROM fleet_drivers WHERE default_vehicle_id=? AND is_active=1 AND id<>? LIMIT 1 FOR UPDATE');
+        $ownerQ->execute([$vehicleId, $driverId]);
+        if ($ownerQ->fetchColumn()) throw new RuntimeException('خودروی جدید خودروی ثابت راننده دیگری است.');
+        foreach ([['fleet_driver_reservations', 'driver_id', $driverId], ['fleet_vehicle_reservations', 'vehicle_id', $vehicleId], ['fleet_vehicle_reservations', 'vehicle_id', (int) $driver['default_vehicle_id']]] as [$table, $column, $id]) {
+            $reservation = $pdo->prepare("SELECT id FROM $table WHERE $column=? AND status IN ('active','confirmed') AND ends_at>NOW() LIMIT 1 FOR UPDATE");
+            $reservation->execute([$id]);
+            if ($reservation->fetchColumn()) throw new RuntimeException('راننده یا یکی از خودروها رزرو جاری/آینده دارد؛ ابتدا برنامه منابع را تعیین تکلیف کنید.');
+        }
+        $pdo->prepare('UPDATE fleet_driver_vehicle_history SET ends_at=? WHERE driver_id=? AND ends_at IS NULL')->execute([fleet_now(), $driverId]);
+        $pdo->prepare('INSERT INTO fleet_driver_vehicle_history (driver_id, vehicle_id, starts_at, change_reason, approved_by, created_by) VALUES (?, ?, ?, ?, ?, ?)')->execute([$driverId, $vehicleId, fleet_now(), mb_substr(trim($reason), 0, 500, 'UTF-8'), (int) $user['id'], (int) $user['id']]);
+        $pdo->prepare('UPDATE fleet_drivers SET default_vehicle_id=? WHERE id=?')->execute([$vehicleId, $driverId]);
+        fleet_audit($pdo, (int) $user['id'], 'driver', $driverId, 'default_vehicle_changed', ['from_vehicle_id' => (int) $driver['default_vehicle_id'], 'to_vehicle_id' => $vehicleId], $reason);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function fleet_set_presence(array $user, int $driverId, string $status, string $note = ''): void
 {
     if (!user_can($user, 'fleet.driver.presence')) throw new RuntimeException('مجوز ثبت حضور رانندگان را ندارید.');
