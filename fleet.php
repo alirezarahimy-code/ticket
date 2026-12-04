@@ -164,10 +164,15 @@ if ($activePage === 'candidates' && $missionId > 0) {
     $candidates = $cq->fetchAll(PDO::FETCH_ASSOC);
 }
 
+if ($canViewAllRequests) {
+    $requestCount = (int) db()->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn();
+} else {
+    $requestCountQuery = db()->prepare("SELECT COUNT(*) FROM fleet_requests WHERE requester_user_id = ? AND status IN ('submitted','approved')");
+    $requestCountQuery->execute([(int) $user['id']]);
+    $requestCount = (int) $requestCountQuery->fetchColumn();
+}
 $counts = [
-    'requests' => $canViewAllRequests
-        ? (int) db()->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn()
-        : (int) db()->prepare("SELECT COUNT(*) FROM fleet_requests WHERE requester_user_id = ? AND status IN ('submitted','approved')")->execute([(int) $user['id']]),
+    'requests' => $requestCount,
     'drivers' => $canViewDrivers ? (int) db()->query('SELECT COUNT(*) FROM fleet_drivers WHERE is_active = 1')->fetchColumn() : null,
     'vehicles' => $canViewVehicles ? (int) db()->query("SELECT COUNT(*) FROM fleet_vehicles WHERE is_active = 1 AND status = 'active'")->fetchColumn() : null,
     'missions' => user_can($user, 'fleet.mission.view') ? (int) db()->query("SELECT COUNT(*) FROM fleet_missions WHERE status IN ('assigned','in_progress')")->fetchColumn() : null,
