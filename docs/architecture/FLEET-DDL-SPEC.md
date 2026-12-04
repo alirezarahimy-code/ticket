@@ -155,12 +155,14 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_assignments**
 - `id BIGINT UNSIGNED PK`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
 - `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `driver_reservation_id BIGINT UNSIGNED NULL FK fleet_driver_reservations RESTRICT`, `vehicle_reservation_id BIGINT UNSIGNED NULL FK fleet_vehicle_reservations RESTRICT`
 - `status VARCHAR(20) NOT NULL DEFAULT 'proposed'` (proposed, approved, active, completed, cancelled, replaced)
 - `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
 - `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`, `started_at DATETIME NULL`, `completed_at DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`.
-- تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود.
+- Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `(driver_reservation_id)`, `(vehicle_reservation_id)`.
+- برای assignment تأییدشده/فعال، هر دو شناسه رزرو باید غیر NULL باشند و driver_id/vehicle_id و بازه رزرو دقیقاً با assignment تطبیق داشته باشند؛ این تطبیق در transaction و service validator کنترل می‌شود.
+- تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود. رزروهای assignment قبلی نیز released می‌شوند.
 
 **fleet_mission_stops**
 - `id BIGINT UNSIGNED PK`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
@@ -212,10 +214,12 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 
 **fleet_executive_service_runs**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
-- `service_date DATE NOT NULL`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `service_date DATE NOT NULL`, `run_no SMALLINT UNSIGNED NOT NULL DEFAULT 1`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
+- `driver_reservation_id BIGINT UNSIGNED NOT NULL FK fleet_driver_reservations RESTRICT`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL FK fleet_vehicle_reservations RESTRICT`
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
-- Unique: `(service_id,service_date)`; Index: `(driver_id,service_date,status)`.
+- Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `(driver_reservation_id)`, `(vehicle_reservation_id)`.
+- هر اجرای سرویس باید رزروهای راننده و خودرو را در همان transaction بسازد؛ رزروها با assignment مأموریت اصلی هم‌پوشانی ندارند.
 
 **fleet_executive_run_events**
 - `id BIGINT UNSIGNED PK`, `run_id BIGINT UNSIGNED NOT NULL FK fleet_executive_service_runs RESTRICT`
@@ -299,7 +303,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 7. `fleet_request_events`
 8. `fleet_missions`, `fleet_mission_requests`, `fleet_mission_legs`, `fleet_assignments`, `fleet_mission_stops`
 9. `fleet_passenger_itinerary`, `fleet_passenger_transfers`
-10. سرویس‌های مدیران: services, members, stops, runs, events
+10. سرویس‌های مدیران: services, members, stops, runs, events (پس از ساخت هر دو جدول reservation؛ FKهای رزرو به run اضافه می‌شوند)
 11. destinations, permissions, exceptions, priority_rules
 12. approvals, audit_logs, settings, assignment_candidates
 
@@ -332,7 +336,8 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - مشخص کردن اینکه درخواست‌کننده حذف‌شده با FK SET NULL و snapshot نام باقی بماند (در این طرح بله).
 - تعیین دقیق کاتالوگ مجوزهای ناوگان در permissions.php و نقش‌های مجاز؛ Migration نباید نقش‌های ENUM جدول users را تغییر دهد.
 - تأیید طول و فرمت request_no / mission_no و روش تولید یکتا و هم‌زمان.
-- تعیین اینکه service_run یکتای روزانه برای هر service کافی است یا امکان چند اجرای مستقل در یک روز لازم است؛ در این طرح فعلاً یک run روزانه است.
+- تأیید اینکه تمام مسیرهای ایجاد assignment و executive run رزروهای منبع را در یک transaction ایجاد می‌کنند و قفل ردیف مرجع راننده/خودرو را می‌گیرند.
+- مدل اجرای سرویس نهایی شد: چند run مستقل در روز با run_no و unique(service_id,service_date,run_no) پشتیبانی می‌شود.
 - تأیید مدل مناطق محدود: مقصد نقطه‌ای در MariaDB و هندسه منطقه در PostGIS با geo_ref.
 - مشخص کردن سیاست نگهداری و پاک‌سازی داده‌های مکانی/تماس و audit؛ حذف سوابق قانونی/عملیاتی بدون سیاست مصوب ممنوع.
 
