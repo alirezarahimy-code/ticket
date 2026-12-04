@@ -649,6 +649,13 @@ function fleet_cancel_request(array $user, int $requestId, string $reason): void
         if ((int) $request['requester_user_id'] !== (int) $user['id'] && !user_can($user, 'fleet.request.manage')) throw new RuntimeException('فقط درخواست‌کننده یا مسئول مجاز می‌تواند درخواست را لغو کند.');
         if (!in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('این درخواست در وضعیت فعلی قابل لغو نیست.');
         $pdo->prepare("UPDATE fleet_requests SET status = 'cancelled', cancel_reason = ? WHERE id = ?")->execute([mb_substr($reason, 0, 500, 'UTF-8'), $requestId]);
+        $proposalMissions = $pdo->prepare("SELECT DISTINCT mission_id FROM fleet_mission_requests WHERE request_id = ? AND status = 'proposed'");
+        $proposalMissions->execute([$requestId]);
+        foreach ($proposalMissions->fetchAll(PDO::FETCH_COLUMN) as $proposalMissionId) {
+            $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = NOW(), decision_reason = 'درخواست مرتبط لغو شد' WHERE mission_id = ? AND status = 'proposed'")->execute([(int) $proposalMissionId]);
+            $pdo->prepare("UPDATE fleet_missions SET status = 'cancelled' WHERE id = ? AND status = 'planning'")->execute([(int) $proposalMissionId]);
+            $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = NOW() WHERE mission_id = ? AND decision_status = 'pending'")->execute([(int) $user['id'], (int) $proposalMissionId]);
+        }
         fleet_request_event($pdo, $requestId, (int) $user['id'], 'request_cancelled', (string) $request['status'], 'cancelled', $reason);
         fleet_audit($pdo, (int) $user['id'], 'request', $requestId, 'request_cancelled', ['status' => 'cancelled'], $reason);
         $pdo->commit();
