@@ -160,7 +160,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
 - `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`, `started_at DATETIME NULL`, `completed_at DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `(driver_reservation_id)`, `(vehicle_reservation_id)`.
+- Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک assignment متصل می‌شود.
 - برای assignment تأییدشده/فعال، هر دو شناسه رزرو باید غیر NULL باشند و driver_id/vehicle_id و بازه رزرو دقیقاً با assignment تطبیق داشته باشند؛ این تطبیق در transaction و service validator کنترل می‌شود.
 - تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود. رزروهای assignment قبلی نیز released می‌شوند.
 
@@ -201,7 +201,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_executive_service_members**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
 - `user_id INT UNSIGNED NULL FK users SET NULL`, `member_name_snapshot VARCHAR(190) NOT NULL`
-- `home_geo_ref CHAR(36) NOT NULL`, `home_address_snapshot VARCHAR(500) NULL`
+- `home_geo_ref CHAR(36) NOT NULL`
 - `valid_from DATE NOT NULL`, `valid_until DATE NULL`, `pickup_sequence SMALLINT UNSIGNED NOT NULL DEFAULT 0`
 - `is_active TINYINT(1) NOT NULL DEFAULT 1`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Index: `(service_id,is_active,pickup_sequence)`, `(user_id,valid_from,valid_until)`.
@@ -218,7 +218,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `driver_reservation_id BIGINT UNSIGNED NOT NULL FK fleet_driver_reservations RESTRICT`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL FK fleet_vehicle_reservations RESTRICT`
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
-- Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `(driver_reservation_id)`, `(vehicle_reservation_id)`.
+- Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک run متصل می‌شود.
 - هر اجرای سرویس باید رزروهای راننده و خودرو را در همان transaction بسازد؛ رزروها با assignment مأموریت اصلی هم‌پوشانی ندارند.
 
 **fleet_executive_run_events**
@@ -332,11 +332,12 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 این موارد باید در بازبینی DDL نهایی بسته شوند؛ تا آن زمان ساخت `043-fleet-core.sql` مجاز نیست:
 - تعیین نسخه دقیق MySQL/MariaDB هدف و امکان واقعی پشتیبانی از نوع JSON و رفتار CHECK در کمینه نسخه اعلام‌شده.
 - تعیین collation و رفتار نرمال‌سازی پلاک در PHP؛ ستون plate_number_key باید الگوریتم نرمال‌سازی مستند داشته باشد.
-- تصمیم نهایی درباره ذخیره snapshot تلفن مسافر و مدت نگهداری آن؛ داده شخصی است.
-- مشخص کردن اینکه درخواست‌کننده حذف‌شده با FK SET NULL و snapshot نام باقی بماند (در این طرح بله).
+- سیاست نگهداری `phone_snapshot` مسافر باید پیش از فعال‌سازی فرم‌ها تصویب شود؛ تا آن زمان فیلد nullable است و در UI دریافت تلفن اختیاری/غیرفعال می‌ماند. داده مکانی منزل فقط در PostGIS و با `home_geo_ref` نگهداری می‌شود و متن آدرس منزل در MariaDB ذخیره نمی‌شود.
+- قرارداد حذف درخواست‌کننده مشخص است: FK با SET NULL و snapshot نام برای حفظ سابقه باقی می‌ماند.
 - کاتالوگ و ماتریس پیشنهادی مجوزهای ناوگان در سند FLEET-DDL-REVIEW.md تعریف شده است؛ پیاده‌سازی آن در permissions.php بخشی از بسته کد مرحله توسعه خواهد بود و Migration نباید نقش‌های جدول users را تغییر دهد.
 - تأیید طول و فرمت request_no / mission_no و روش تولید یکتا و هم‌زمان.
-- تأیید اینکه تمام مسیرهای ایجاد assignment و executive run رزروهای منبع را در یک transaction ایجاد می‌کنند و قفل ردیف مرجع راننده/خودرو را می‌گیرند.
+- پیاده‌سازی و آزمون تراکنش اتمیک برای assignment و executive run؛ رزروها باید در همان transaction ساخته شوند و ردیف مرجع راننده/خودرو قفل شود.
+- تعیین و تصویب مدت نگهداری داده تماس مسافر و audit پیش از فعال‌سازی عملیاتی.
 - مدل اجرای سرویس نهایی شد: چند run مستقل در روز با run_no و unique(service_id,service_date,run_no) پشتیبانی می‌شود.
 - قرارداد reservation و اتصال FK آن به assignment و executive run در بازبینی اصلاح شد.
 - تأیید مدل مناطق محدود: مقصد نقطه‌ای در MariaDB و هندسه منطقه در PostGIS با geo_ref.
