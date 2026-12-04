@@ -377,14 +377,14 @@ render_header('مدیریت ناوگان', $user);
       <div class="fleet-field"><label>زمان موردنیاز</label><input type="datetime-local" name="required_at" required value="<?= e(date('Y-m-d\\TH:i', time()+7200)) ?>"></div>
       <div class="fleet-field"><label>فوریت</label><select name="urgency"><option value="normal">عادی</option><option value="urgent">فوری</option><option value="critical">بحرانی</option></select></div>
       <div class="fleet-field"><label>مبدأ</label><input name="origin" required maxlength="500" placeholder="نشانی یا محل حرکت"></div>
-      <div class="fleet-field"><label>مبدأ ثبت‌شده (برای سفر رفت‌وبرگشت الزامی)</label><select name="origin_geo_ref"><option value="">انتخاب نشده</option><?php foreach ($destinations as $d): ?><option value="<?= e($d['geo_ref']) ?>"><?= e($d['title']) ?></option><?php endforeach; ?></select></div>
+      <div class="fleet-field"><label>مبدأ ثبت‌شده (الزامی)</label><select name="origin_geo_ref" required><option value="">انتخاب نشده</option><?php foreach ($destinations as $d): ?><option value="<?= e($d['geo_ref']) ?>"><?= e($d['title']) ?></option><?php endforeach; ?></select></div>
       <div class="fleet-field"><label>مقصد</label><input name="destination" required maxlength="500" placeholder="نشانی مقصد"></div>
       <div class="fleet-field"><label>مقصد ثبت‌شده (برای تخصیص الزامی)</label><select name="destination_geo_ref" required><option value="">انتخاب مقصد ثبت‌شده</option><?php foreach ($destinations as $d): ?><option value="<?= e($d['geo_ref']) ?>"><?= e($d['title']) ?><?= (int)$d['is_restricted']===1 ? ' — محدود' : '' ?></option><?php endforeach; ?></select></div>
       <div class="fleet-field"><label>نیاز به بازگشت</label><select name="return_required" id="fleet-return"><option value="0">خیر</option><option value="1">بله</option></select></div>
       <div class="fleet-field"><label>زمان بازگشت (در صورت نیاز)</label><input type="datetime-local" name="return_at"></div>
       <div class="fleet-field full"><label>علت و شرح مأموریت</label><input name="purpose" required maxlength="500" placeholder="هدف استفاده از خودرو"></div>
       <div class="fleet-field full"><label>نام مسافران (هر نفر در یک خط؛ حداکثر ۳۰ نفر)</label><textarea name="passengers" placeholder="در صورت خالی بودن، درخواست‌کننده به‌عنوان مسافر ثبت می‌شود."></textarea></div>
-      <div class="fleet-field full"><div class="fleet-note">اولویت درخواست هنگام ثبت ذخیره می‌شود و بر اساس قاعده سازمانی، فوریت و زمان درخواست مرتب خواهد شد. برای جلوگیری از دور زدن مقصدهای محدود، مقصد باید از فهرست مقصدهای ثبت‌شده انتخاب شود. در درخواست رفت‌وبرگشت، مبدأ نیز باید مقصد مکانی ثبت‌شده باشد.</div></div>
+      <div class="fleet-field full"><div class="fleet-note">اولویت درخواست هنگام ثبت ذخیره می‌شود و بر اساس قاعده سازمانی، فوریت و زمان درخواست مرتب خواهد شد. برای جلوگیری از دور زدن مقصدهای محدود، مقصد باید از فهرست مقصدهای ثبت‌شده انتخاب شود. مبدأ و مقصد باید هر دو از نقاط مکانی ثبت‌شده انتخاب شوند؛ برای رفت‌وبرگشت، مسیر برگشت نیز از همین دو نقطه ساخته می‌شود.</div></div>
       <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت درخواست</button><a class="button secondary" href="<?= e(fleet_page_url('requests')) ?>">انصراف</a></div>
     </form>
   </section>
