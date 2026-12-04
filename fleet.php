@@ -125,21 +125,26 @@ $canApprove = user_can($user, 'fleet.dispatch.approve');
 $canAssign = user_can($user, 'fleet.dispatch.assign');
 $canCreateRequest = user_can($user, 'fleet.request.create');
 
+$canViewAllRequests = user_can_any($user, ['fleet.request.view_all', 'fleet.dispatch.view']);
+$canViewDrivers = user_can_any($user, ['fleet.driver.view', 'fleet.driver.manage', 'fleet.driver.presence']);
+$canViewVehicles = user_can_any($user, ['fleet.vehicle.view', 'fleet.vehicle.manage']);
+$canViewDestinations = user_can_any($user, ['fleet.destination.view', 'fleet.destination.manage']);
 $requests = [];
-if (in_array($activePage, ['dashboard', 'requests', 'dispatch'], true)) {
-    $requests = fleet_request_rows($user, $canDispatch ? 'all' : 'own');
+if (in_array($activePage, ['dashboard', 'requests', 'dispatch'], true)
+    && user_can_any($user, ['fleet.request.view_own', 'fleet.request.view_all', 'fleet.dispatch.view'])) {
+    $requests = fleet_request_rows($user, $canViewAllRequests ? 'all' : 'own');
 }
 $drivers = [];
 $vehicles = [];
 $destinations = [];
 $activeUsers = [];
-if (in_array($activePage, ['dashboard', 'drivers', 'dispatch', 'destinations'], true)) {
+if ($canViewDrivers && in_array($activePage, ['dashboard', 'drivers', 'dispatch', 'destinations'], true)) {
     $drivers = db()->query("SELECT d.id, d.user_id, d.default_vehicle_id, d.is_active, u.full_name, u.username, v.vehicle_code, v.plate_number, v.operational_capacity, p.status AS presence_status FROM fleet_drivers d JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = d.default_vehicle_id LEFT JOIN fleet_driver_presence p ON p.driver_id = d.id AND p.work_date = CURRENT_DATE() ORDER BY d.is_active DESC, u.full_name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 }
-if (in_array($activePage, ['dashboard', 'vehicles', 'drivers', 'dispatch'], true)) {
+if ($canViewVehicles && in_array($activePage, ['dashboard', 'vehicles', 'drivers', 'dispatch'], true)) {
     $vehicles = db()->query('SELECT * FROM fleet_vehicles ORDER BY is_active DESC, vehicle_code LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
 }
-if (in_array($activePage, ['dashboard', 'destinations', 'new-request', 'dispatch'], true)) {
+if ($canViewDestinations && in_array($activePage, ['dashboard', 'destinations', 'new-request', 'dispatch'], true)) {
     $destinations = db()->query('SELECT * FROM fleet_destinations WHERE is_active = 1 ORDER BY title LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
 }
 if ($activePage === 'drivers' && $canManageDrivers) {
@@ -160,17 +165,18 @@ if ($activePage === 'candidates' && $missionId > 0) {
 }
 
 $counts = [
-    'requests' => (int) db()->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn(),
-    'drivers' => (int) db()->query('SELECT COUNT(*) FROM fleet_drivers WHERE is_active = 1')->fetchColumn(),
-    'vehicles' => (int) db()->query("SELECT COUNT(*) FROM fleet_vehicles WHERE is_active = 1 AND status = 'active'")->fetchColumn(),
-    'missions' => (int) db()->query("SELECT COUNT(*) FROM fleet_missions WHERE status IN ('assigned','in_progress')")->fetchColumn(),
+    'requests' => $canViewAllRequests
+        ? (int) db()->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn()
+        : (int) db()->prepare("SELECT COUNT(*) FROM fleet_requests WHERE requester_user_id = ? AND status IN ('submitted','approved')")->execute([(int) $user['id']]),
+    'drivers' => $canViewDrivers ? (int) db()->query('SELECT COUNT(*) FROM fleet_drivers WHERE is_active = 1')->fetchColumn() : null,
+    'vehicles' => $canViewVehicles ? (int) db()->query("SELECT COUNT(*) FROM fleet_vehicles WHERE is_active = 1 AND status = 'active'")->fetchColumn() : null,
+    'missions' => user_can($user, 'fleet.mission.view') ? (int) db()->query("SELECT COUNT(*) FROM fleet_missions WHERE status IN ('assigned','in_progress')")->fetchColumn() : null,
+    'destinations' => $canViewDestinations ? (int) db()->query("SELECT COUNT(*) FROM fleet_destinations WHERE is_active = 1")->fetchColumn() : null,
 ];
 
-$nav = [
-    'dashboard' => 'داشبورد',
-    'new-request' => 'ثبت درخواست',
-    'requests' => 'درخواست‌های من',
-];
+$nav = ['dashboard' => 'داشبورد'];
+if ($canCreateRequest) $nav['new-request'] = 'ثبت درخواست';
+if (user_can_any($user, ['fleet.request.view_own', 'fleet.request.view_all', 'fleet.dispatch.view'])) $nav['requests'] = 'درخواست‌ها';
 if ($canDispatch) $nav['dispatch'] = 'صف تخصیص';
 if (user_can_any($user, ['fleet.driver.view', 'fleet.driver.manage', 'fleet.driver.presence'])) $nav['drivers'] = 'رانندگان';
 if (user_can_any($user, ['fleet.vehicle.view', 'fleet.vehicle.manage'])) $nav['vehicles'] = 'خودروها';
@@ -226,14 +232,14 @@ render_header('مدیریت ناوگان', $user);
 
 <?php if ($activePage === 'dashboard'): ?>
   <section class="fleet-stats">
-    <div class="fleet-stat"><small>درخواست‌های در انتظار تخصیص</small><strong><?= $counts['requests'] ?></strong></div>
-    <div class="fleet-stat"><small>رانندگان فعال</small><strong><?= $counts['drivers'] ?></strong></div>
-    <div class="fleet-stat"><small>خودروهای آماده</small><strong><?= $counts['vehicles'] ?></strong></div>
-    <div class="fleet-stat"><small>مأموریت‌های فعال</small><strong><?= $counts['missions'] ?></strong></div>
+    <div class="fleet-stat"><small><?= $canViewAllRequests ? 'درخواست‌های در انتظار تخصیص' : 'درخواست‌های باز من' ?></small><strong><?= $counts['requests'] ?></strong></div>
+    <?php if ($canViewDrivers): ?><div class="fleet-stat"><small>رانندگان فعال</small><strong><?= $counts['drivers'] ?></strong></div><?php endif; ?>
+    <?php if ($canViewVehicles): ?><div class="fleet-stat"><small>خودروهای آماده</small><strong><?= $counts['vehicles'] ?></strong></div><?php endif; ?>
+    <?php if (user_can($user, 'fleet.mission.view')): ?><div class="fleet-stat"><small>مأموریت‌های فعال</small><strong><?= $counts['missions'] ?></strong></div><?php endif; ?>
   </section>
   <section class="fleet-grid">
     <div class="fleet-panel"><h2>درخواست‌های اخیر</h2><?php if (!$requests): ?><div class="fleet-empty">هنوز درخواستی ثبت نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>زمان</th><th>وضعیت</th></tr></thead><tbody><?php foreach (array_slice($requests,0,8) as $r): ?><tr><td><?= e($r['request_no']) ?></td><td><?= e($r['requester_name_snapshot']) ?></td><td><?= e($r['required_at']) ?></td><td><?= e($r['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></div>
-    <div class="fleet-panel"><h2>وضعیت منابع</h2><p>رانندگان ثبت‌شده: <strong><?= count($drivers) ?></strong></p><p>خودروهای فعال: <strong><?= count($vehicles) ?></strong></p><p>مقصدهای فعال: <strong><?= count($destinations) ?></strong></p><div class="fleet-note">رزروهای آینده مستقل از حضور امروز هستند. هنگام تخصیص برای امروز، حضور راننده نیز کنترل می‌شود.</div></div>
+    <div class="fleet-panel"><h2>وضعیت منابع</h2><?php if ($canViewDrivers): ?><p>رانندگان ثبت‌شده: <strong><?= count($drivers) ?></strong></p><?php endif; ?><?php if ($canViewVehicles): ?><p>خودروهای فعال: <strong><?= count($vehicles) ?></strong></p><?php endif; ?><?php if ($canViewDestinations): ?><p>مقصدهای فعال: <strong><?= count($destinations) ?></strong></p><?php endif; ?><div class="fleet-note">رزروهای آینده مستقل از حضور امروز هستند. هنگام تخصیص برای امروز، حضور راننده نیز کنترل می‌شود.</div></div>
   </section>
 <?php elseif ($activePage === 'new-request'): ?>
   <section class="fleet-panel"><h2>ثبت درخواست خودرو</h2>
