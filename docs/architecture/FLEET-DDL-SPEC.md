@@ -1,6 +1,6 @@
 # مشخصات دقیق DDL ماژول مدیریت ناوگان
 
-وضعیت: پیش‌نویس فنی برای بازبینی پیش از Migration اجرایی  
+وضعیت: مشخصات DDL پیاده‌سازی‌شده در Migration 043؛ پذیرش موتور واقعی باز است  
 شاخه: `arena/fleet-management`  
 پایه: سامانه 1.63.12  
 Migration آزمایشی: `migrations/043-fleet-core.sql` (ساخته شده؛ هنوز روی موتور واقعی اجرا/پذیرفته نشده)
@@ -146,7 +146,7 @@ Migration آزمایشی: `migrations/043-fleet-core.sql` (ساخته شده؛ �
 **fleet_mission_requests**
 - `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
 - `status VARCHAR(20) NOT NULL DEFAULT 'active'`, `attached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `detached_at DATETIME NULL`, `decision_reason VARCHAR(500) NULL`
-- Unique: `(mission_id,request_id)`؛ Index: `(request_id,status)`. فقط یک اتصال active برای هر request مجاز است؛ با قفل ردیف request و بررسی اتصال active در transaction enforce می‌شود.
+- Unique: `(mission_id,request_id)` و unique generated `active_request_id`؛ Index: `(request_id,status)`. ستون `active_request_id` فقط وقتی `status='active'` است مقدار `request_id` می‌گیرد و در سایر وضعیت‌ها NULL است؛ بنابراین unique index فقط یک اتصال active برای هر request را در سطح DB مجاز می‌کند. قفل ردیف request و بررسی مجدد در transaction نیز اجباری است.
 - درخواست در یک زمان فقط به یک مأموریت فعال متصل می‌شود؛ در transaction و قفل درخواست کنترل شود. `UNIQUE(mission_id,request_id)` مانع اتصال تکراری همان درخواست به همان مأموریت است.
 
 **fleet_mission_legs**
@@ -320,7 +320,7 @@ Migration آزمایشی: `migrations/043-fleet-core.sql` (ساخته شده؛ �
 2. passenger_count باید با تعداد passenger rows همخوان باشد.
 3. FKهای مرکب passenger و request_stop تضمین می‌کنند pickup/dropoff متعلق به همان درخواست باشند.
 4. itinerary باید از طریق FKهای مرکب به passenger/request، request/mission، mission/leg و هر دو stop همان leg محدود شود.
-5. اتصال request به mission فقط در یک زمان active باشد؛ با قفل ردیف request و بررسی مجدد داخل transaction enforce می‌شود.
+5. اتصال request به mission فقط در یک زمان active باشد؛ unique generated index در DB و قفل ردیف request با بررسی مجدد داخل transaction هر دو enforce شوند.
 6. پایان هر بازه از شروع بزرگ‌تر باشد و همه بازه‌ها نیمه‌باز [start,end) تفسیر شوند.
 7. ظرفیت عملیاتی خودرو از ظرفیت صندلی بیشتر نباشد و مجموع مسافران leg از ظرفیت تجاوز نکند.
 8. مأموریت مشترک فقط با حفظ درخواست‌های مستقل و تأیید مسئول ناوگان انجام شود.
