@@ -17,7 +17,7 @@ function fleet_require_schema(): void
         'fleet_request_events', 'fleet_missions', 'fleet_mission_requests',
         'fleet_mission_legs', 'fleet_assignments', 'fleet_destinations',
         'fleet_driver_destination_permissions', 'fleet_assignment_candidates',
-        'fleet_approvals', 'fleet_audit_logs',
+        'fleet_approvals', 'fleet_audit_logs', 'fleet_mission_stops', 'fleet_passenger_itinerary',
     ];
     $marks = implode(',', array_fill(0, count($required), '?'));
     $q = db()->prepare("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name IN ($marks)");
@@ -162,11 +162,18 @@ function fleet_save_vehicle(array $user, array $input): int
     if (!preg_match('/^[A-Z0-9_-]{2,40}$/', $code) || $plate === '' || $type === '') throw new RuntimeException('کد خودرو، پلاک و نوع خودرو الزامی است.');
     $plateKey = mb_strtoupper(preg_replace('/\\s+/u', '', $plate) ?? $plate, 'UTF-8');
     $pdo = db();
-    $q = $pdo->prepare('INSERT INTO fleet_vehicles (vehicle_code, plate_number, plate_number_key, vehicle_type, make, model, model_year, seat_capacity, operational_capacity, status, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $q->execute([$code, mb_substr($plate, 0, 40, 'UTF-8'), mb_substr($plateKey, 0, 40, 'UTF-8'), mb_substr($type, 0, 40, 'UTF-8'), mb_substr(trim((string) ($input['make'] ?? '')), 0, 100, 'UTF-8') ?: null, mb_substr(trim((string) ($input['model'] ?? '')), 0, 100, 'UTF-8') ?: null, (int) ($input['model_year'] ?? 0) ?: null, $seat, $operational, 'active', mb_substr(trim((string) ($input['notes'] ?? '')), 0, 1000, 'UTF-8') ?: null, (int) $user['id']]);
-    $id = (int) $pdo->lastInsertId();
-    fleet_audit($pdo, (int) $user['id'], 'vehicle', $id, 'vehicle_created', ['vehicle_code' => $code, 'plate_number' => $plate, 'operational_capacity' => $operational]);
-    return $id;
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('INSERT INTO fleet_vehicles (vehicle_code, plate_number, plate_number_key, vehicle_type, make, model, model_year, seat_capacity, operational_capacity, status, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $q->execute([$code, mb_substr($plate, 0, 40, 'UTF-8'), mb_substr($plateKey, 0, 40, 'UTF-8'), mb_substr($type, 0, 40, 'UTF-8'), mb_substr(trim((string) ($input['make'] ?? '')), 0, 100, 'UTF-8') ?: null, mb_substr(trim((string) ($input['model'] ?? '')), 0, 100, 'UTF-8') ?: null, (int) ($input['model_year'] ?? 0) ?: null, $seat, $operational, 'active', mb_substr(trim((string) ($input['notes'] ?? '')), 0, 1000, 'UTF-8') ?: null, (int) $user['id']]);
+        $id = (int) $pdo->lastInsertId();
+        fleet_audit($pdo, (int) $user['id'], 'vehicle', $id, 'vehicle_created', ['vehicle_code' => $code, 'plate_number' => $plate, 'operational_capacity' => $operational]);
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function fleet_save_driver(array $user, array $input): int
@@ -209,21 +216,28 @@ function fleet_set_presence(array $user, int $driverId, string $status, string $
     if (!user_can($user, 'fleet.driver.presence')) throw new RuntimeException('مجوز ثبت حضور رانندگان را ندارید.');
     if (!in_array($status, ['present', 'absent'], true)) throw new RuntimeException('وضعیت حضور معتبر نیست.');
     $pdo = db();
-    $q = $pdo->prepare('INSERT INTO fleet_driver_presence (driver_id, work_date, status, reported_at, reported_by, note) VALUES (?, CURRENT_DATE(), ?, NOW(), ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status), reported_at = VALUES(reported_at), reported_by = VALUES(reported_by), note = VALUES(note)');
-    $q->execute([$driverId, $status, (int) $user['id'], mb_substr($note, 0, 500, 'UTF-8') ?: null]);
-    fleet_audit($pdo, (int) $user['id'], 'driver', $driverId, 'driver_presence_' . $status, ['status' => $status], $note);
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('INSERT INTO fleet_driver_presence (driver_id, work_date, status, reported_at, reported_by, note) VALUES (?, CURRENT_DATE(), ?, NOW(), ?, ?) ON DUPLICATE KEY UPDATE status = VALUES(status), reported_at = VALUES(reported_at), reported_by = VALUES(reported_by), note = VALUES(note)');
+        $q->execute([$driverId, $status, (int) $user['id'], mb_substr($note, 0, 500, 'UTF-8') ?: null]);
+        fleet_audit($pdo, (int) $user['id'], 'driver', $driverId, 'driver_presence_' . $status, ['status' => $status], $note);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function fleet_request_rows(array $user, string $view = 'own'): array
 {
     $ownOnly = !user_can_any($user, ['fleet.request.view_all', 'fleet.dispatch.view']);
-    $sql = 'SELECT r.*, COUNT(DISTINCT p.id) AS passenger_total FROM fleet_requests r LEFT JOIN fleet_request_passengers p ON p.request_id = r.id';
+    $sql = 'SELECT r.*, (SELECT COUNT(*) FROM fleet_request_passengers p WHERE p.request_id = r.id) AS passenger_total FROM fleet_requests r';
     $params = [];
     if ($ownOnly || $view === 'own') {
         $sql .= ' WHERE r.requester_user_id = ?';
         $params[] = (int) $user['id'];
     }
-    $sql .= ' GROUP BY r.id ORDER BY r.priority_snapshot ASC, r.required_at ASC, r.created_at ASC LIMIT 250';
+    $sql .= ' ORDER BY r.priority_snapshot ASC, r.required_at ASC, r.created_at ASC LIMIT 250';
     $q = db()->prepare($sql);
     $q->execute($params);
     return $q->fetchAll(PDO::FETCH_ASSOC);
@@ -279,7 +293,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
                 $destQ->execute($geoRefs);
                 foreach ($destQ->fetchAll(PDO::FETCH_ASSOC) as $dest) {
                     $perm = $pdo->prepare('SELECT COUNT(*) FROM fleet_driver_destination_permissions WHERE driver_id = ? AND destination_id = ? AND is_active = 1 AND valid_from <= ? AND (valid_until IS NULL OR valid_until >= ?)');
-                    $perm->execute([(int) $driver['driver_id'], (int) $dest['id'], $start, $start]);
+                    $perm->execute([(int) $driver['driver_id'], (int) $dest['id'], $start, $end]);
                     if ((int) $perm->fetchColumn() === 0) $reasons[] = 'restricted_destination:' . (int) $dest['id'];
                 }
             }
@@ -342,7 +356,7 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $destQ->execute([$geoRef]);
             foreach ($destQ->fetchAll(PDO::FETCH_COLUMN) as $destinationId) {
                 $perm = $pdo->prepare('SELECT COUNT(*) FROM fleet_driver_destination_permissions WHERE driver_id = ? AND destination_id = ? AND is_active = 1 AND valid_from <= ? AND (valid_until IS NULL OR valid_until >= ?)');
-                $perm->execute([$driverId, (int) $destinationId, $start, $start]);
+                $perm->execute([$driverId, (int) $destinationId, $start, $end]);
                 if ((int) $perm->fetchColumn() === 0) throw new RuntimeException('راننده مجوز ورود به یکی از مقصدهای محدود را ندارد.');
             }
         }
@@ -377,13 +391,14 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $updatePassenger->execute([(int) $missionStopIds[1], (int) $missionStopIds[2], (int) $passengerId, (int) $request['id']]);
             $insertItinerary->execute([(int) $passengerId, (int) $request['id'], $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[1], (int) $missionStopIds[2], $sequence]);
         }
+        $oldRequestStatus = (string) $request['status'];
         $pdo->prepare("UPDATE fleet_requests SET status = 'assigned' WHERE id = ?")->execute([(int) $request['id']]);
         $pdo->prepare("UPDATE fleet_missions SET status = 'assigned' WHERE id = ?")->execute([$missionId]);
         $pdo->prepare("UPDATE fleet_mission_legs SET status = 'assigned' WHERE id = ?")->execute([(int) $candidate['leg_id']]);
         $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, decided_by = ?, decided_at = NOW() WHERE mission_id = ? AND decision_status = 'pending'")->execute([$candidateId, (int) $user['id'], $missionId]);
         $ap = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('assignment', ?, 'dispatch', 'approved', ?, NOW(), ?, ?)");
         $ap->execute([$assignmentId, (int) $user['id'], mb_substr($reason, 0, 1000, 'UTF-8'), json_encode(['mission_id' => $missionId, 'request_id' => (int) $request['id']], JSON_UNESCAPED_UNICODE)]);
-        fleet_request_event($pdo, (int) $request['id'], (int) $user['id'], 'request_assigned', 'submitted', 'assigned', $reason, ['mission_id' => $missionId, 'assignment_id' => $assignmentId]);
+        fleet_request_event($pdo, (int) $request['id'], (int) $user['id'], 'request_assigned', $oldRequestStatus, 'assigned', $reason, ['mission_id' => $missionId, 'assignment_id' => $assignmentId]);
         fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'assignment_approved', ['mission_id' => $missionId, 'driver_id' => $driverId, 'vehicle_id' => $vehicleId, 'request_id' => (int) $request['id']], $reason);
         $pdo->commit();
         return $assignmentId;
