@@ -48,6 +48,39 @@ function fleet_is_valid_date(string $value): bool
     return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
 }
 
+function fleet_validate_request_stop_sequence(array $stops, bool $returnRequired): void
+{
+    if (count($stops) < ($returnRequired ? 4 : 2) || count($stops) > 12) throw new RuntimeException('تعداد توقف‌های درخواست خارج از محدوده مجاز است.');
+    $types = [];
+    $geoRefs = [];
+    foreach (array_values($stops) as $index => $stop) {
+        $sequence = (int) ($stop['sequence_no'] ?? 0);
+        $type = (string) ($stop['stop_type'] ?? '');
+        $geoRef = trim((string) ($stop['geo_ref'] ?? ''));
+        if ($sequence !== $index + 1 || !in_array($type, ['pickup', 'dropoff', 'waypoint'], true) || $geoRef === '') {
+            throw new RuntimeException('ترتیب یا نوع یکی از توقف‌های درخواست معتبر نیست.');
+        }
+        $types[] = $type;
+        $geoRefs[] = $geoRef;
+    }
+    if ($types[0] !== 'pickup' || $types[count($types) - 1] !== 'dropoff') throw new RuntimeException('اولین توقف باید مبدأ و آخرین توقف باید مقصد نهایی باشد.');
+    $pickupIndexes = array_keys($types, 'pickup', true);
+    $dropoffIndexes = array_keys($types, 'dropoff', true);
+    if (!$returnRequired) {
+        if (count($pickupIndexes) !== 1 || count($dropoffIndexes) !== 1) throw new RuntimeException('درخواست یک‌طرفه باید یک مبدأ و یک مقصد نهایی داشته باشد.');
+        for ($i = 1; $i < count($types) - 1; $i++) if ($types[$i] !== 'waypoint') throw new RuntimeException('بین مبدأ و مقصد فقط توقف میانی مجاز است.');
+    } else {
+        if (count($pickupIndexes) !== 2 || count($dropoffIndexes) !== 2 || $pickupIndexes[0] !== 0 || $dropoffIndexes[1] !== count($types) - 1 || $pickupIndexes[1] !== $dropoffIndexes[0] + 1) {
+            throw new RuntimeException('ساختار رفت‌وبرگشت باید شامل مبدأ، توقف‌های میانی رفت، مقصد، شروع بازگشت و مقصد نهایی بازگشت باشد.');
+        }
+        if ($geoRefs[$dropoffIndexes[0]] !== $geoRefs[$pickupIndexes[1]] || $geoRefs[$pickupIndexes[0]] !== $geoRefs[$dropoffIndexes[1]]) {
+            throw new RuntimeException('مبدأ/مقصد مسیر بازگشت با مسیر رفت یکسان نیست.');
+        }
+        for ($i = 1; $i < $dropoffIndexes[0]; $i++) if ($types[$i] !== 'waypoint') throw new RuntimeException('بین مبدأ و مقصد رفت فقط توقف میانی مجاز است.');
+        for ($i = $pickupIndexes[1] + 1; $i < count($types) - 1; $i++) if ($types[$i] !== 'waypoint') throw new RuntimeException('بین شروع بازگشت و مقصد نهایی فقط توقف میانی مجاز است.');
+    }
+}
+
 function fleet_datetime(string $value, string $label): string
 {
     $value = trim($value);
