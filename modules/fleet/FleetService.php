@@ -38,11 +38,15 @@ function fleet_now(): string
 function fleet_datetime(string $value, string $label): string
 {
     $value = trim($value);
-    $date = DateTimeImmutable::createFromFormat('Y-m-d\\TH:i', $value)
-        ?: DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value)
-        ?: DateTimeImmutable::createFromFormat('Y-m-d H:i', $value);
-    if (!$date) throw new RuntimeException($label . ' معتبر نیست.');
-    return $date->format('Y-m-d H:i:s');
+    foreach (['Y-m-d\\TH:i', 'Y-m-d H:i:s', 'Y-m-d H:i'] as $format) {
+        $date = DateTimeImmutable::createFromFormat($format, $value);
+        $errors = DateTimeImmutable::getLastErrors();
+        if ($date && ($errors === false || ((int) $errors['warning_count'] === 0 && (int) $errors['error_count'] === 0))
+            && $date->format($format) === $value) {
+            return $date->format('Y-m-d H:i:s');
+        }
+    }
+    throw new RuntimeException($label . ' معتبر نیست.');
 }
 
 function fleet_uuid(): string
@@ -101,10 +105,11 @@ function fleet_create_request(array $user, array $input): int
     $urgency = in_array(($input['urgency'] ?? 'normal'), ['normal', 'urgent', 'critical'], true) ? (string) $input['urgency'] : 'normal';
     $passengerLines = preg_split('/\\R/u', trim((string) ($input['passengers'] ?? ''))) ?: [];
     $passengerNames = [];
-    foreach (array_slice($passengerLines, 0, 30) as $line) {
+    foreach ($passengerLines as $line) {
         $line = trim($line);
         if ($line !== '') $passengerNames[] = mb_substr($line, 0, 190, 'UTF-8');
     }
+    if (count($passengerNames) > 30) throw new RuntimeException('حداکثر ۳۰ مسافر در هر درخواست مجاز است.');
     if (!$passengerNames) $passengerNames[] = trim((string) ($user['full_name'] ?? $user['username'] ?? 'درخواست‌کننده'));
     if (count($passengerNames) > 30) throw new RuntimeException('حداکثر ۳۰ مسافر در هر درخواست مجاز است.');
     $purpose = trim((string) ($input['purpose'] ?? ''));
@@ -135,7 +140,7 @@ function fleet_create_request(array $user, array $input): int
             $geo = $geo !== '' ? $geo : null;
             if ($geo !== null && !preg_match('/^[a-f0-9-]{36}$/i', $geo)) throw new RuntimeException('شناسه مکانی مبدأ یا مقصد معتبر نیست.');
             $sq = $pdo->prepare('INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, target_at, notes) VALUES (?, ?, ?, ?, ?, ?)');
-            $sq->execute([$requestId, $seq, $type, $geo, $seq === 1 ? $requiredAt : $returnAt, $note]);
+            $sq->execute([$requestId, $seq, $type, $geo, $seq === 1 ? $requiredAt : null, $note]);
         }
         $pq = $pdo->prepare('INSERT INTO fleet_request_passengers (request_id, user_id, full_name_snapshot, passenger_kind, status) VALUES (?, ?, ?, ?, ?)');
         foreach ($passengerNames as $i => $name) {
@@ -188,13 +193,13 @@ function fleet_save_driver(array $user, array $input): int
         $uq = $pdo->prepare('SELECT id, full_name, username FROM users WHERE id = ? AND is_active = 1 FOR UPDATE');
         $uq->execute([$userId]);
         if (!$uq->fetch(PDO::FETCH_ASSOC)) throw new RuntimeException('کاربر انتخاب‌شده فعال نیست.');
-        $vq = $pdo->prepare('SELECT id, vehicle_code FROM fleet_vehicles WHERE id = ? AND is_active = 1 FOR UPDATE');
+        $vq = $pdo->prepare('SELECT id, vehicle_code FROM fleet_vehicles WHERE id = ? AND is_active = 1 AND status = 'active' FOR UPDATE');
         $vq->execute([$vehicleId]);
         if (!$vq->fetch(PDO::FETCH_ASSOC)) throw new RuntimeException('خودروی انتخاب‌شده فعال نیست.');
         $dq = $pdo->prepare('SELECT id FROM fleet_drivers WHERE user_id = ? LIMIT 1');
         $dq->execute([$userId]);
         if ($dq->fetchColumn()) throw new RuntimeException('این کاربر قبلاً به‌عنوان راننده ثبت شده است.');
-        $other = $pdo->prepare('SELECT id FROM fleet_drivers WHERE default_vehicle_id = ? AND is_active = 1 LIMIT 1');
+        $other = $pdo->prepare('SELECT id FROM fleet_drivers WHERE default_vehicle_id = ? LIMIT 1');
         $other->execute([$vehicleId]);
         if ($other->fetchColumn()) throw new RuntimeException('این خودرو قبلاً خودروی ثابت راننده دیگری است.');
         $q = $pdo->prepare('INSERT INTO fleet_drivers (user_id, default_vehicle_id, is_active, created_by) VALUES (?, ?, 1, ?)');
@@ -254,6 +259,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     $request = $rq->fetch(PDO::FETCH_ASSOC);
     if (!$request || !in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('درخواست برای تخصیص آماده نیست.');
     $start = (string) $request['required_at'];
+    if ($start <= fleet_now()) throw new RuntimeException('زمان درخواست گذشته است؛ زمان درخواست را اصلاح کنید.');
     $end = $request['return_required'] && !empty($request['return_at']) ? (string) $request['return_at'] : date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
     if ($end <= $start) $end = date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
     $passengers = (int) $request['passenger_count'];
@@ -330,6 +336,7 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $vehicleId = (int) $candidate['vehicle_id'];
         $start = (string) $candidate['planned_start'];
         $end = (string) $candidate['planned_end'];
+        if ($start <= fleet_now()) throw new RuntimeException('زمان شروع پیشنهاد گذشته است؛ پیشنهاد تازه بسازید.');
         $dq = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
         $dq->execute([$driverId]);
         $driverRow = $dq->fetch(PDO::FETCH_ASSOC);
