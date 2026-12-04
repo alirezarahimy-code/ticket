@@ -836,6 +836,48 @@ function fleet_create_transfer_leg(array $user, array $input): int
     }
 }
 
+function fleet_driver_confirm_transfer(array $user, int $transferId, string $side): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    if (!in_array($side, ['from', 'to'], true)) throw new RuntimeException('نوع تأیید تحویل معتبر نیست.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT t.*, fa.driver_id AS from_driver_id, fa.status AS from_assignment_status, ta.driver_id AS to_driver_id, ta.status AS to_assignment_status FROM fleet_passenger_transfers t JOIN fleet_assignments fa ON fa.id = t.from_assignment_id JOIN fleet_assignments ta ON ta.id = t.to_assignment_id WHERE t.id = ? FOR UPDATE');
+        $q->execute([$transferId]);
+        $transfer = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$transfer || $transfer['status'] !== 'pending') throw new RuntimeException('درخواست تحویل در وضعیت انتظار تأیید نیست.');
+        if ($side === 'from') {
+            if ((int) $transfer['from_driver_id'] !== $driverId || $transfer['from_assignment_status'] !== 'started') throw new RuntimeException('فقط راننده فعلیِ در حال اجرای مأموریت می‌تواند تحویل را تأیید کند.');
+            $pdo->prepare('UPDATE fleet_passenger_transfers SET from_driver_confirmed_at = COALESCE(from_driver_confirmed_at, NOW()) WHERE id = ?')->execute([$transferId]);
+        } else {
+            if ((int) $transfer['to_driver_id'] !== $driverId || !in_array($transfer['to_assignment_status'], ['approved', 'started'], true)) throw new RuntimeException('فقط راننده جایگزینِ تخصیص‌یافته می‌تواند دریافت مسافر را تأیید کند.');
+            $pdo->prepare('UPDATE fleet_passenger_transfers SET to_driver_confirmed_at = COALESCE(to_driver_confirmed_at, NOW()) WHERE id = ?')->execute([$transferId]);
+        }
+        $check = $pdo->prepare('SELECT from_driver_confirmed_at, to_driver_confirmed_at FROM fleet_passenger_transfers WHERE id = ? FOR UPDATE');
+        $check->execute([$transferId]);
+        $confirmations = $check->fetch(PDO::FETCH_ASSOC);
+        if (!empty($confirmations['from_driver_confirmed_at']) && !empty($confirmations['to_driver_confirmed_at'])) {
+            $pdo->prepare("UPDATE fleet_passenger_transfers SET status = 'confirmed' WHERE id = ? AND status = 'pending'")->execute([$transferId]);
+            $itinerary = $pdo->prepare("SELECT i.request_id, i.dropoff_mission_stop_id FROM fleet_passenger_itinerary i WHERE i.id = ? AND i.status = 'boarded' FOR UPDATE");
+            $itinerary->execute([(int) $transfer['from_itinerary_id']]);
+            $fromItinerary = $itinerary->fetch(PDO::FETCH_ASSOC);
+            if (!$fromItinerary) throw new RuntimeException('برنامه مسافر در مرحله قبلی دیگر در وضعیت سوارشده نیست.');
+            $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([(int) $transfer['from_itinerary_id']]);
+            $pdo->prepare("UPDATE fleet_mission_stops SET status = 'completed', actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE id = ?")->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
+            fleet_request_event($pdo, (int) $fromItinerary['request_id'], (int) $user['id'], 'passenger_transfer_confirmed', 'assigned', 'assigned', 'تحویل مسافر توسط هر دو راننده تأیید شد.', ['transfer_id' => $transferId, 'to_assignment_id' => (int) $transfer['to_assignment_id']]);
+            fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'passenger_transfer_confirmed', ['from_driver_id' => (int) $transfer['from_driver_id'], 'to_driver_id' => (int) $transfer['to_driver_id']]);
+        } else {
+            fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'passenger_transfer_driver_confirmed', ['side' => $side, 'driver_id' => $driverId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function fleet_driver_start_assignment(array $user, int $assignmentId): void
 {
     $driverId = fleet_current_driver_id($user);
@@ -882,6 +924,10 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
         $itinerary = $iq->fetch(PDO::FETCH_ASSOC);
         if (!$itinerary) throw new RuntimeException('مسافر در برنامه همین مأموریت پیدا نشد.');
         if ($eventCode === 'board') {
+            $incomingTransfer = $pdo->prepare("SELECT status FROM fleet_passenger_transfers WHERE to_itinerary_id = ? ORDER BY id DESC LIMIT 1");
+            $incomingTransfer->execute([$itineraryId]);
+            $transferStatus = $incomingTransfer->fetchColumn();
+            if ($transferStatus !== false && $transferStatus !== 'confirmed') throw new RuntimeException('سوارشدن در مرحله جایگزین تا تأیید تحویل توسط هر دو راننده مجاز نیست.');
             if ($itinerary['status'] !== 'planned') throw new RuntimeException('وضعیت فعلی مسافر اجازه ثبت سوارشدن را نمی‌دهد.');
             $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'boarded', boarded_at = NOW() WHERE id = ?")->execute([$itineraryId]);
             $pdo->prepare("UPDATE fleet_request_passengers SET status = 'boarded' WHERE id = ?")->execute([(int) $itinerary['passenger_id']]);
@@ -891,6 +937,10 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
             $remaining->execute([$stopId]);
             if ((int) $remaining->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_mission_stops SET actual_departure = COALESCE(actual_departure, NOW()), status = 'completed' WHERE id = ?")->execute([$stopId]);
         } else {
+            $pendingTransfer = $pdo->prepare("SELECT status FROM fleet_passenger_transfers WHERE from_itinerary_id = ? ORDER BY id DESC LIMIT 1");
+            $pendingTransfer->execute([$itineraryId]);
+            $outgoingTransferStatus = $pendingTransfer->fetchColumn();
+            if ($outgoingTransferStatus === 'pending') throw new RuntimeException('پیاده‌شدن در محل تحویل تا تأیید دریافت توسط راننده جایگزین مجاز نیست.');
             if ($itinerary['status'] !== 'boarded') throw new RuntimeException('مسافر باید پیش از پیاده‌شدن سوار شده باشد.');
             $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([$itineraryId]);
             $stopId = (int) $itinerary['dropoff_mission_stop_id'];
