@@ -138,7 +138,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_missions**
 - `id BIGINT UNSIGNED PK`, `mission_no VARCHAR(32) NOT NULL UNIQUE`
 - `status VARCHAR(24) NOT NULL DEFAULT 'planning'` (planning, approved, assigned, in_progress, partially_completed, completed, cancelled)
-- `planned_start DATETIME NOT NULL`, `planned_end DATETIME NOT NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
+- `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `dispatcher_note VARCHAR(1000) NULL`, timestamps.
 - Index: `(status,planned_start)`, `(planned_end)`.
 - `mission_no` با ULID تصادفی رمزنگارانه در PHP و پیشوند `MS-` تولید می‌شود؛ unique index مرجع نهایی یکتایی است.
@@ -220,8 +220,8 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_executive_service_runs**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
 - `service_date DATE NOT NULL`, `run_no SMALLINT UNSIGNED NOT NULL DEFAULT 1`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
-- `driver_reservation_id BIGINT UNSIGNED NOT NULL`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب با `(driver_id,planned_start,planned_end)` و `(vehicle_id,planned_start,planned_end)` به رزروهای متناظر، تطبیق دقیق منبع و بازه را enforce می‌کنند.
-- `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
+- `driver_reservation_id BIGINT UNSIGNED NOT NULL`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب `(driver_reservation_id,driver_id,planned_start,planned_end)` و `(vehicle_reservation_id,vehicle_id,planned_start,planned_end)` به رزروهای متناظر، تطبیق دقیق منبع و بازه را enforce می‌کنند.
+- `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NOT NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
 - Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک run متصل می‌شود.
 - هر اجرای سرویس باید رزروهای راننده و خودرو را در همان transaction بسازد؛ FKهای مرکب، راننده/خودرو و بازه دقیق رزرو را با run تطبیق می‌دهند و رزروها با assignment مأموریت اصلی هم‌پوشانی ندارند.
