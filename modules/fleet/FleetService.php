@@ -442,11 +442,19 @@ function fleet_save_destination(array $user, array $input): int
     if (!preg_match('/^[A-Z0-9_-]{2,40}$/', $code) || $title === '' || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $geoRef)) {
         throw new RuntimeException('کد، عنوان و شناسه مکانی معتبر مقصد الزامی است.');
     }
-    $q = db()->prepare('INSERT INTO fleet_destinations (destination_code, title, destination_type, geo_ref, address_snapshot, is_restricted, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
-    $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), mb_substr($type, 0, 24, 'UTF-8'), $geoRef, mb_substr(trim((string) ($input['address_snapshot'] ?? '')), 0, 500, 'UTF-8') ?: null, !empty($input['is_restricted']) ? 1 : 0, (int) $user['id']]);
-    $id = (int) db()->lastInsertId();
-    fleet_audit(db(), (int) $user['id'], 'destination', $id, 'destination_created', ['code' => $code, 'restricted' => !empty($input['is_restricted'])]);
-    return $id;
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('INSERT INTO fleet_destinations (destination_code, title, destination_type, geo_ref, address_snapshot, is_restricted, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
+        $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), mb_substr($type, 0, 24, 'UTF-8'), $geoRef, mb_substr(trim((string) ($input['address_snapshot'] ?? '')), 0, 500, 'UTF-8') ?: null, !empty($input['is_restricted']) ? 1 : 0, (int) $user['id']]);
+        $id = (int) $pdo->lastInsertId();
+        fleet_audit($pdo, (int) $user['id'], 'destination', $id, 'destination_created', ['code' => $code, 'restricted' => !empty($input['is_restricted'])]);
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function fleet_grant_destination_permission(array $user, array $input): void
@@ -458,8 +466,16 @@ function fleet_grant_destination_permission(array $user, array $input): void
     $untilRaw = trim((string) ($input['valid_until'] ?? ''));
     $until = $untilRaw !== '' ? fleet_datetime($untilRaw, 'پایان اعتبار مجوز') : null;
     if ($driverId <= 0 || $destinationId <= 0 || ($until !== null && $until < $from)) throw new RuntimeException('راننده، مقصد یا بازه اعتبار مجوز معتبر نیست.');
-    $q = db()->prepare('INSERT INTO fleet_driver_destination_permissions (driver_id, destination_id, valid_from, valid_until, is_active, granted_by, reason) VALUES (?, ?, ?, ?, 1, ?, ?)');
-    $reason = mb_substr(trim((string) ($input['reason'] ?? '')), 0, 500, 'UTF-8');
-    $q->execute([$driverId, $destinationId, $from, $until, (int) $user['id'], $reason ?: null]);
-    fleet_audit(db(), (int) $user['id'], 'driver_destination_permission', (int) db()->lastInsertId(), 'destination_permission_granted', ['driver_id' => $driverId, 'destination_id' => $destinationId, 'valid_from' => $from, 'valid_until' => $until], $reason);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('INSERT INTO fleet_driver_destination_permissions (driver_id, destination_id, valid_from, valid_until, is_active, granted_by, reason) VALUES (?, ?, ?, ?, 1, ?, ?)');
+        $reason = mb_substr(trim((string) ($input['reason'] ?? '')), 0, 500, 'UTF-8');
+        $q->execute([$driverId, $destinationId, $from, $until, (int) $user['id'], $reason ?: null]);
+        fleet_audit($pdo, (int) $user['id'], 'driver_destination_permission', (int) $pdo->lastInsertId(), 'destination_permission_granted', ['driver_id' => $driverId, 'destination_id' => $destinationId, 'valid_from' => $from, 'valid_until' => $until], $reason);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
