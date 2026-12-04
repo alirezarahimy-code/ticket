@@ -1127,7 +1127,10 @@ function fleet_driver_complete_mission_stop(array $user, int $assignmentId, int 
         $stopQuery = $pdo->prepare("SELECT id, stop_type, status, geo_ref, sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? AND stop_type = 'waypoint' FOR UPDATE");
         $stopQuery->execute([$stopId, (int) $assignment['mission_leg_id']]);
         $stop = $stopQuery->fetch(PDO::FETCH_ASSOC);
-        if (!$stop || $stop['status'] === 'completed') throw new RuntimeException('توقف میانی برای ثبت یا تکمیل در دسترس نیست.');
+        if (!$stop || in_array($stop['status'], ['completed', 'skipped'], true)) throw new RuntimeException('توقف میانی برای ثبت یا تکمیل در دسترس نیست.');
+        $priorStops = $pdo->prepare("SELECT COUNT(*) FROM fleet_mission_stops WHERE mission_leg_id = ? AND sequence_no < ? AND status NOT IN ('completed','skipped')");
+        $priorStops->execute([(int) $assignment['mission_leg_id'], (int) $stop['sequence_no']]);
+        if ((int) $priorStops->fetchColumn() > 0) throw new RuntimeException('ابتدا باید توقف‌های قبلی مسیر تکمیل شوند.');
         $pendingTransfer = $pdo->prepare("SELECT t.id FROM fleet_passenger_transfers t JOIN fleet_passenger_itinerary i ON i.id = t.from_itinerary_id WHERE t.from_mission_leg_id = ? AND i.dropoff_mission_stop_id = ? AND t.status = 'pending' LIMIT 1");
         $pendingTransfer->execute([(int) $assignment['mission_leg_id'], $stopId]);
         if ($pendingTransfer->fetchColumn()) throw new RuntimeException('این توقف محل تحویل مسافر است؛ ابتدا تأیید هر دو راننده باید کامل شود.');
