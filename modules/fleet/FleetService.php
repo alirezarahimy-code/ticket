@@ -911,13 +911,21 @@ function fleet_add_executive_stop(array $user, array $input): int
         throw new RuntimeException('سرویس، نوع توقف یا شناسه مکانی معتبر نیست.');
     }
     $pdo = db();
-    $service = $pdo->prepare('SELECT id FROM fleet_executive_services WHERE id = ? AND is_active = 1 LIMIT 1');
+    $service = $pdo->prepare('SELECT id, service_period FROM fleet_executive_services WHERE id = ? AND is_active = 1 LIMIT 1');
     $service->execute([$serviceId]);
-    if (!$service->fetchColumn()) throw new RuntimeException('سرویس فعال پیدا نشد.');
+    $serviceRow = $service->fetch(PDO::FETCH_ASSOC);
+    if (!$serviceRow) throw new RuntimeException('سرویس فعال پیدا نشد.');
     if ($memberId !== null) {
-        $member = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE id = ? AND service_id = ? LIMIT 1');
+        $member = $pdo->prepare('SELECT id, home_geo_ref FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1');
         $member->execute([$memberId, $serviceId]);
-        if (!$member->fetchColumn()) throw new RuntimeException('عضو انتخاب‌شده متعلق به این سرویس فعال نیست.');
+        $memberRow = $member->fetch(PDO::FETCH_ASSOC);
+        $expectedHomeType = $serviceRow['service_period'] === 'morning' ? 'pickup' : 'dropoff';
+        if (!$memberRow || (string) $memberRow['home_geo_ref'] !== $geoRef || $stopType !== $expectedHomeType) {
+            throw new RuntimeException('توقف عضو باید با شناسه منزل و جهت سرویس او مطابقت داشته باشد؛ توقف منزل هنگام افزودن عضو خودکار ایجاد می‌شود.');
+        }
+    } else {
+        $expectedOfficeType = $serviceRow['service_period'] === 'morning' ? 'dropoff' : 'pickup';
+        if ($stopType !== $expectedOfficeType) throw new RuntimeException('نوع توقف سازمانی با جهت سرویس صبح/عصر سازگار نیست.');
     }
     $insert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
     $insert->execute([$serviceId, $sequence, $memberId, $stopType, $geoRef]);
