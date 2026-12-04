@@ -851,11 +851,19 @@ function fleet_save_executive_service(array $user, array $input): int
     if (!preg_match('/^[A-Z0-9_-]{2,32}$/', $code) || $title === '' || !in_array($period, ['morning', 'evening'], true) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $targetTime)) {
         throw new RuntimeException('کد، عنوان، نوع سرویس و ساعت هدف معتبر نیست.');
     }
-    $q = db()->prepare('INSERT INTO fleet_executive_services (service_code, title, service_period, target_time, window_before_minutes, window_after_minutes, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
-    $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), $period, $targetTime . ':00', max(0, min(240, (int) ($input['window_before_minutes'] ?? 30))), max(0, min(240, (int) ($input['window_after_minutes'] ?? 60))), (int) $user['id']]);
-    $id = (int) db()->lastInsertId();
-    fleet_audit(db(), (int) $user['id'], 'executive_service', $id, 'executive_service_created', ['code' => $code, 'period' => $period, 'target_time' => $targetTime]);
-    return $id;
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('INSERT INTO fleet_executive_services (service_code, title, service_period, target_time, window_before_minutes, window_after_minutes, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
+        $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), $period, $targetTime . ':00', max(0, min(240, (int) ($input['window_before_minutes'] ?? 30))), max(0, min(240, (int) ($input['window_after_minutes'] ?? 60))), (int) $user['id']]);
+        $id = (int) $pdo->lastInsertId();
+        fleet_audit($pdo, (int) $user['id'], 'executive_service', $id, 'executive_service_created', ['code' => $code, 'period' => $period, 'target_time' => $targetTime]);
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function fleet_add_executive_member(array $user, array $input): int
@@ -927,11 +935,18 @@ function fleet_add_executive_stop(array $user, array $input): int
         $expectedOfficeType = $serviceRow['service_period'] === 'morning' ? 'dropoff' : 'pickup';
         if ($stopType !== $expectedOfficeType) throw new RuntimeException('نوع توقف سازمانی با جهت سرویس صبح/عصر سازگار نیست.');
     }
-    $insert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
-    $insert->execute([$serviceId, $sequence, $memberId, $stopType, $geoRef]);
-    $id = (int) $pdo->lastInsertId();
-    fleet_audit($pdo, (int) $user['id'], 'executive_service_stop', $id, 'executive_service_stop_added', ['service_id' => $serviceId, 'sequence_no' => $sequence, 'stop_type' => $stopType]);
-    return $id;
+    $pdo->beginTransaction();
+    try {
+        $insert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
+        $insert->execute([$serviceId, $sequence, $memberId, $stopType, $geoRef]);
+        $id = (int) $pdo->lastInsertId();
+        fleet_audit($pdo, (int) $user['id'], 'executive_service_stop', $id, 'executive_service_stop_added', ['service_id' => $serviceId, 'sequence_no' => $sequence, 'stop_type' => $stopType]);
+        $pdo->commit();
+        return $id;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
 }
 
 function fleet_create_executive_run(array $user, array $input): int
