@@ -141,6 +141,12 @@ function fleet_create_request(array $user, array $input): int
         $requestId = (int) $pdo->lastInsertId();
         $originGeo = trim((string) ($input['origin_geo_ref'] ?? ''));
         $destGeo = trim((string) ($input['destination_geo_ref'] ?? ''));
+        if ($destGeo === '' || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i', $destGeo)) {
+            throw new RuntimeException('برای ثبت درخواست، مقصد باید از فهرست مقصدهای ثبت‌شده انتخاب شود.');
+        }
+        $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $destCheck->execute([$destGeo]);
+        if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد انتخاب‌شده فعال یا ثبت‌شده نیست.');
         foreach ([[1, 'pickup', $origin, $originGeo], [2, 'dropoff', $destination, $destGeo]] as [$seq, $type, $note, $geo]) {
             $geo = $geo !== '' ? $geo : null;
             if ($geo !== null && !preg_match('/^[a-f0-9-]{36}$/i', $geo)) throw new RuntimeException('شناسه مکانی مبدأ یا مقصد معتبر نیست.');
