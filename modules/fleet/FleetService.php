@@ -365,7 +365,7 @@ function fleet_change_driver_vehicle(array $user, int $driverId, int $vehicleId,
         $vehicleQ = $pdo->prepare("SELECT id FROM fleet_vehicles WHERE id=? AND is_active=1 AND status='active' FOR UPDATE");
         $vehicleQ->execute([$vehicleId]);
         if (!$vehicleQ->fetchColumn()) throw new RuntimeException('خودروی جدید فعال و آماده تخصیص نیست.');
-        $ownerQ = $pdo->prepare('SELECT id FROM fleet_drivers WHERE default_vehicle_id=? AND is_active=1 AND id<>? LIMIT 1 FOR UPDATE');
+        $ownerQ = $pdo->prepare('SELECT id FROM fleet_drivers WHERE default_vehicle_id=? AND id<>? LIMIT 1 FOR UPDATE');
         $ownerQ->execute([$vehicleId, $driverId]);
         if ($ownerQ->fetchColumn()) throw new RuntimeException('خودروی جدید خودروی ثابت راننده دیگری است.');
         foreach ([['fleet_driver_reservations', 'driver_id', $driverId], ['fleet_vehicle_reservations', 'vehicle_id', $vehicleId], ['fleet_vehicle_reservations', 'vehicle_id', (int) $driver['default_vehicle_id']]] as [$table, $column, $id]) {
