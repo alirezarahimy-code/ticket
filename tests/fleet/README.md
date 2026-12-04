@@ -6,7 +6,7 @@
 
 - Windows PowerShell 7 یا جدیدتر
 - کلاینت خط فرمان `mysql` یا `mariadb` متناسب با سرور
-- یک clone/restore مستقل از دیتابیس نسخه 1.63.12 که هنوز هیچ جدول `fleet_*` ندارد
+- یک clone/restore مستقل از دیتابیس نسخه 1.63.12 که جدول‌های `users`، `org_units` و `schema_updates` را دارد، Migration شماره 042 در `schema_updates` ثبت شده و هنوز هیچ جدول `fleet_*` ندارد
 - دسترسی کاربر دیتابیس به خواندن metadata و ایجاد جدول، index و foreign key
 - فایل option امن MySQL؛ رمز عبور را در خط فرمان، متغیر قابل چاپ یا گزارش قرار ندهید
 
@@ -42,7 +42,7 @@ pwsh -File .\tests\fleet\run-migration-043.ps1 `
 
 اسکریپت:
 - نسخه سرور را می‌خواند و فقط MySQL 5.7+ یا MariaDB 10.4+ را می‌پذیرد.
-- پیش از اجرا وجود `users` و `org_units` و نبود جدول‌های ناوگان را کنترل می‌کند.
+- پیش از اجرا وجود `users`، `org_units` و `schema_updates`، ثبت Migration 042، ثبت‌نشدن Migration 043 و نبود جدول‌های ناوگان را کنترل می‌کند.
 - Migration 043 را با همان کلاینت خط فرمان اجرا می‌کند.
 - وجود دقیقاً 32 جدول پایه (BASE TABLE) ناوگان، 85 foreign key و InnoDB بودن تمام جدول‌ها را بررسی می‌کند.
 - تشخیص نام جدول‌های ناوگان را با `LEFT(table_name, 6) = 'fleet_'` انجام می‌دهد تا به escapeهای `LIKE` و تفاوت SQL mode وابسته نباشد.
