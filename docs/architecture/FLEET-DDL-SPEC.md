@@ -120,7 +120,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_request_stops**
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `stop_type VARCHAR(16) NOT NULL` (pickup, dropoff, waypoint)
-- `geo_ref CHAR(36) NULL`, `address_snapshot VARCHAR(500) NOT NULL`
+- `geo_ref CHAR(36) NULL`
 - `target_at DATETIME NULL`, `dwell_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0`, `notes VARCHAR(500) NULL`
 - `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Unique: `(request_id,sequence_no)`; Index: `(geo_ref)`.
@@ -171,7 +171,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_mission_stops**
 - `id BIGINT UNSIGNED PK`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `stop_type VARCHAR(16) NOT NULL`
-- `geo_ref CHAR(36) NULL`, `address_snapshot VARCHAR(500) NOT NULL`
+- `geo_ref CHAR(36) NULL`
 - `planned_arrival DATETIME NULL`, `actual_arrival DATETIME NULL`, `actual_departure DATETIME NULL`
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `note VARCHAR(500) NULL`
 - Unique: `(mission_leg_id,sequence_no)`, و نیز `UNIQUE(id,mission_leg_id)` برای اثبات تعلق توقف به همان leg؛ Index: `(geo_ref)`.
@@ -188,7 +188,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `id BIGINT UNSIGNED PK`, `passenger_id BIGINT UNSIGNED NOT NULL FK fleet_request_passengers RESTRICT`
 - `from_itinerary_id BIGINT UNSIGNED NOT NULL`, `to_itinerary_id BIGINT UNSIGNED NOT NULL`؛ FK مرکب `(from_itinerary_id,passenger_id)` و `(to_itinerary_id,passenger_id)` به itinerary `(id,passenger_id)` تضمین می‌کند هر دو segment متعلق به همان passenger باشند.
 - `from_mission_leg_id BIGINT UNSIGNED NOT NULL`, `to_mission_leg_id BIGINT UNSIGNED NOT NULL`, `from_assignment_id BIGINT UNSIGNED NOT NULL`, `to_assignment_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب `(from_assignment_id,from_mission_leg_id)` و `(to_assignment_id,to_mission_leg_id)` به assignment `(id,mission_leg_id)` تطبیق assignment و leg را enforce می‌کنند.
-- `geo_ref CHAR(36) NULL`, `location_snapshot VARCHAR(500) NOT NULL`, `transferred_at DATETIME NOT NULL`
+- `geo_ref CHAR(36) NULL`, `transferred_at DATETIME NOT NULL`
 - `reason VARCHAR(500) NOT NULL`, `passenger_condition VARCHAR(500) NULL`
 - `from_driver_confirmed_at DATETIME NULL`, `to_driver_confirmed_at DATETIME NULL`, `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`
 - `status VARCHAR(20) NOT NULL DEFAULT 'pending'`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
@@ -214,7 +214,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_executive_service_stops**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `member_id BIGINT UNSIGNED NULL FK fleet_executive_service_members SET NULL`
-- `stop_type VARCHAR(16) NOT NULL`, `geo_ref CHAR(36) NOT NULL`, `address_snapshot VARCHAR(500) NOT NULL`
+- `stop_type VARCHAR(16) NOT NULL`, `geo_ref CHAR(36) NOT NULL`
 - `is_active TINYINT(1) NOT NULL DEFAULT 1`, Unique: `(service_id,sequence_no)`.
 
 **fleet_executive_service_runs**
@@ -277,7 +277,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `id BIGINT UNSIGNED PK`, `event_uuid CHAR(36) NOT NULL UNIQUE`
 - `entity_type VARCHAR(40) NOT NULL`, `entity_id BIGINT UNSIGNED NOT NULL`, `action_code VARCHAR(80) NOT NULL`
 - `actor_user_id INT UNSIGNED NULL FK users SET NULL`, `result VARCHAR(16) NOT NULL`
-- `before_json JSON NULL`, `after_json JSON NULL`, `reason VARCHAR(1000) NULL`
+- `before_json JSON NULL`, `after_json JSON NULL`, `reason VARCHAR(1000) NULL`. فیلدهای تلفن، آدرس منزل، مختصات حساس و هر داده شخصی غیرضروری باید پیش از audit redact شوند؛ ذخیره کامل payload ممنوع است.
 - `ip_address VARCHAR(64) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Index: `(entity_type,entity_id,created_at)`, `(actor_user_id,created_at)`, `(action_code,created_at)`.
 - اطلاعات حساس مانند آدرس دقیق منزل فقط در صورت ضرورت و با دسترسی محدود ثبت شوند؛ ترجیحاً geo_ref و تغییرات غیرحساس ثبت شود.
@@ -348,7 +348,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - قرارداد reservation و اتصال FK آن به assignment و executive run در بازبینی اصلاح شد.
 - تأیید مدل مناطق محدود: مقصد نقطه‌ای در MariaDB و هندسه منطقه در PostGIS با geo_ref.
 - تأیید اجرای FKهای مرکب itinerary و transfer در DDL واقعی و تست مسیر چند leg.
-- مشخص کردن سیاست نگهداری و پاک‌سازی داده‌های مکانی/تماس و audit؛ حذف سوابق قانونی/عملیاتی بدون سیاست مصوب ممنوع.
+- تصویب سیاست نگهداری و پاک‌سازی داده‌های تماس و audit؛ حذف سوابق قانونی/عملیاتی بدون سیاست مصوب ممنوع. داده منزل و محل تحویل شخصی فقط با geo_ref نگهداری شود و متن آدرس در snapshotهای MariaDB کپی نشود.
 
 ## 6. وضعیت پذیرش
 
