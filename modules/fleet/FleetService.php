@@ -1043,7 +1043,7 @@ function fleet_driver_start_assignment(array $user, int $assignmentId): void
     $pdo->beginTransaction();
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
-        if ($assignment['status'] !== 'approved') throw new RuntimeException('این مأموریت در وضعیت قابل شروع نیست.');
+        if (!$assignment || $assignment['status'] !== 'approved') throw new RuntimeException('این مأموریت در وضعیت قابل شروع نیست.');
         $now = fleet_now();
         if (strtotime($now) < strtotime((string) $assignment['starts_at']) - 1800) throw new RuntimeException('شروع مأموریت زودتر از ۳۰ دقیقه مانده به زمان برنامه‌ریزی‌شده مجاز نیست.');
         if (strtotime($now) >= strtotime((string) $assignment['ends_at'])) throw new RuntimeException('بازه برنامه‌ریزی‌شده مأموریت پایان یافته است؛ مسئول ناوگان باید زمان را بازبینی کند.');
@@ -1075,7 +1075,7 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
     $pdo->beginTransaction();
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
-        if ($assignment['status'] !== 'started') throw new RuntimeException('ثبت سوار یا پیاده‌شدن فقط هنگام اجرای مأموریت ممکن است.');
+        if (!$assignment || $assignment['status'] !== 'started') throw new RuntimeException('ثبت سوار یا پیاده‌شدن فقط هنگام اجرای مأموریت ممکن است.');
         $iq = $pdo->prepare('SELECT i.*, p.full_name_snapshot FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id = i.passenger_id AND p.request_id = i.request_id WHERE i.id = ? AND i.mission_leg_id = ? AND i.mission_id = ? FOR UPDATE');
         $iq->execute([$itineraryId, (int) $assignment['mission_leg_id'], (int) $assignment['mission_id']]);
         $itinerary = $iq->fetch(PDO::FETCH_ASSOC);
@@ -1170,7 +1170,7 @@ function fleet_driver_complete_assignment(array $user, int $assignmentId): void
     $pdo->beginTransaction();
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
-        if ($assignment['status'] !== 'started') throw new RuntimeException('این مأموریت در وضعیت قابل خاتمه نیست.');
+        if (!$assignment || $assignment['status'] !== 'started') throw new RuntimeException('این مأموریت در وضعیت قابل خاتمه نیست.');
         $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status <> 'alighted'");
         $remaining->execute([(int) $assignment['mission_leg_id']]);
         if ((int) $remaining->fetchColumn() > 0) throw new RuntimeException('تا تعیین تکلیف پیاده‌شدن همه مسافران، خاتمه مأموریت مجاز نیست.');
@@ -1218,7 +1218,7 @@ function fleet_driver_report_issue(array $user, int $assignmentId, string $reaso
     $pdo->beginTransaction();
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
-        if (!in_array($assignment['status'], ['approved', 'started'], true)) throw new RuntimeException('برای این مأموریت امکان ثبت مشکل وجود ندارد.');
+        if (!$assignment || !in_array($assignment['status'], ['approved', 'started'], true)) throw new RuntimeException('برای این مأموریت امکان ثبت مشکل وجود ندارد.');
         $rq = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'active' ORDER BY request_id");
         $rq->execute([(int) $assignment['mission_id']]);
         $requestIds = array_map('intval', $rq->fetchAll(PDO::FETCH_COLUMN));
