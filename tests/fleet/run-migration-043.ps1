@@ -10,6 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 $expectedTables = 32
 $expectedForeignKeys = 85
+$expectedCollation = "utf8mb4_unicode_ci"
 $expectedForeignKeyNames = @(
     "fk_fleet_approval_decider",
     "fk_fleet_assignment_approver",
@@ -192,6 +193,7 @@ try {
     $firstTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_';")
     $firstFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_';")
     $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
+    $firstCollation = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND table_collation = '$expectedCollation';")
     if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
     $firstFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\r?\n")
@@ -199,6 +201,7 @@ try {
         throw "The created fleet foreign-key names do not match the approved 85-constraint DDL manifest."
     }
     if ($firstInnoDb -ne $expectedTables) { throw "Only $firstInnoDb of $expectedTables fleet tables use InnoDB." }
+    if ($firstCollation -ne $expectedTables) { throw "Only $firstCollation of $expectedTables fleet tables use $expectedCollation." }
 
     $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' ORDER BY table_name;") -split "\r?\n")
     if (Compare-Object -ReferenceObject $expectedTableNames -DifferenceObject $firstNames) {
@@ -208,9 +211,10 @@ try {
     $secondTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_';")
     $secondFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_';")
     $secondInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
+    $secondCollation = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND table_collation = '$expectedCollation';")
     $secondNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' ORDER BY table_name;") -split "\r?\n")
-    if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys -or $secondInnoDb -ne $expectedTables) {
-        throw "Rerun changed schema unexpectedly (tables=$secondTables, FKs=$secondFks, InnoDB=$secondInnoDb)."
+    if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys -or $secondInnoDb -ne $expectedTables -or $secondCollation -ne $expectedTables) {
+        throw "Rerun changed schema unexpectedly (tables=$secondTables, FKs=$secondFks, InnoDB=$secondInnoDb, collation=$secondCollation)."
     }
     if (Compare-Object -ReferenceObject $firstNames -DifferenceObject $secondNames) {
         throw "Fleet table names changed between first run and rerun."
@@ -228,9 +232,11 @@ try {
         first_run_fleet_tables = $firstTables
         first_run_foreign_keys = $firstFks
         first_run_innodb_tables = $firstInnoDb
+        first_run_expected_collation_tables = $firstCollation
         rerun_fleet_tables = $secondTables
         rerun_foreign_keys = $secondFks
         rerun_innodb_tables = $secondInnoDb
+        rerun_expected_collation_tables = $secondCollation
         checked_at_utc = [DateTime]::UtcNow.ToString("o")
         scope = "Migration execution and idempotent rerun only; not a full updater, fresh-install, rollback, or restore test."
     }
