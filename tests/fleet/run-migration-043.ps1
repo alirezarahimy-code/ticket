@@ -10,6 +10,17 @@ param(
 $ErrorActionPreference = "Stop"
 $expectedTables = 32
 $expectedForeignKeys = 85
+$expectedTableNames = @(
+    "fleet_approvals", "fleet_assignment_candidates", "fleet_assignments", "fleet_audit_logs",
+    "fleet_destination_exceptions", "fleet_destinations", "fleet_driver_destination_permissions",
+    "fleet_driver_presence", "fleet_driver_reservations", "fleet_driver_status_events",
+    "fleet_driver_vehicle_history", "fleet_drivers", "fleet_executive_run_events",
+    "fleet_executive_service_members", "fleet_executive_service_runs", "fleet_executive_service_stops",
+    "fleet_executive_services", "fleet_mission_legs", "fleet_mission_requests", "fleet_mission_stops",
+    "fleet_missions", "fleet_passenger_itinerary", "fleet_passenger_transfers", "fleet_priority_rules",
+    "fleet_request_events", "fleet_request_passengers", "fleet_request_stops", "fleet_requests",
+    "fleet_settings", "fleet_vehicle_reservations", "fleet_vehicle_status_history", "fleet_vehicles"
+)
 
 function Invoke-MySql {
     param([string[]]$Arguments, [string]$InputText = "")
@@ -99,6 +110,9 @@ try {
     if ($firstInnoDb -ne $expectedTables) { throw "Only $firstInnoDb of $expectedTables fleet tables use InnoDB." }
 
     $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' ORDER BY table_name;") -split "\r?\n")
+    if (Compare-Object -ReferenceObject $expectedTableNames -DifferenceObject $firstNames) {
+        throw "The created fleet table names do not match the approved 32-table DDL specification."
+    }
     Invoke-Migration $sql
     $secondTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_';")
     $secondFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
