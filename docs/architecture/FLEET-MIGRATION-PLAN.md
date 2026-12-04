@@ -9,14 +9,14 @@
 
 ## 1. یافته‌های قطعی از مخزن
 
-- `schema.sql`: تعداد ۸۷ جدول.
-- `install-empty-db.sql`: تعداد ۸۷ جدول.
+- خط مبنای پیش از ناوگان: `schema.sql` و `install-empty-db.sql` هر کدام ۸۷ جدول داشتند.
+- هر دو فایل اکنون با ۳۲ جدول ناوگان همگام شده‌اند و ۱۱۹ جدول یکتا دارند.
 - هیچ‌یک جدول `fleet_*` ندارد.
 - آخرین فایل Migration موجود `042-food-invoice-finalization-state.sql` است؛ شماره بعدی `043` خواهد بود.
 - جدول `schema_updates` در هر دو schema وجود دارد و baseline مهاجرت‌های قبلی را ثبت می‌کند.
 - `system-update.php` Migrationها را به ترتیب manifest اجرا می‌کند، پیش از آن backup می‌گیرد و نام فایل را در `schema_updates` به‌صورت سراسری یکتا می‌سنجد.
 - Migration باید مستقل از شماره نسخه بسته، idempotent باشد؛ نام فایل پس از انتشار immutable است.
-- نصب تازه در `install.php` از `schema.sql` استفاده می‌کند.
+- نصب تازه در `install.php` از `schema.sql` استفاده می‌کند؛ `install-empty-db.sql` نیز برای همگامی مسیرهای دستی/آزمایشی به‌روزرسانی شد.
 - دو فایل schema از نظر تعداد جدول برابرند، اما در تعریف `traffic_visits` تفاوت دارند: در `schema.sql` ستون `is_notice` بعد از `description` قرار دارد و در `install-empty-db.sql` پیش از `meeting_with`. این اختلاف قدیمی و خارج از محدوده ناوگان است؛ در Migration ناوگان نباید اصلاح پنهانی یا تغییر نامرتبط انجام شود. پیش از تحویل بسته باید اختلاف به‌عنوان مورد مستقل تعیین تکلیف شود یا با آزمون اثبات شود که فایل دوم مسیر نصب فعال نیست.
 - `users` دارای `id INT UNSIGNED`، `org_unit_id`، `company_id`، `is_active` و `role` است.
 - `org_units` دارای `id INT UNSIGNED`، `parent_id`، `company_id`، `unit_type`، `sort_order` و `is_active` است.
