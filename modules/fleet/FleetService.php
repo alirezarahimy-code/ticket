@@ -1074,6 +1074,14 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
         $iq->execute([$itineraryId, (int) $assignment['mission_leg_id'], (int) $assignment['mission_id']]);
         $itinerary = $iq->fetch(PDO::FETCH_ASSOC);
         if (!$itinerary) throw new RuntimeException('مسافر در برنامه همین مأموریت پیدا نشد.');
+        $targetStopId = $eventCode === 'board' ? (int) $itinerary['pickup_mission_stop_id'] : (int) $itinerary['dropoff_mission_stop_id'];
+        $targetStopQ = $pdo->prepare('SELECT sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ?');
+        $targetStopQ->execute([$targetStopId, (int) $assignment['mission_leg_id']]);
+        $targetSequence = $targetStopQ->fetchColumn();
+        if ($targetSequence === false) throw new RuntimeException('توقف مرتبط با مسافر در مرحله جاری پیدا نشد.');
+        $priorStopQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_mission_stops WHERE mission_leg_id = ? AND sequence_no < ? AND status NOT IN ('completed','skipped')");
+        $priorStopQ->execute([(int) $assignment['mission_leg_id'], (int) $targetSequence]);
+        if ((int) $priorStopQ->fetchColumn() > 0) throw new RuntimeException('ابتدا باید توقف‌های قبلی مسیر تکمیل شوند.');
         if ($eventCode === 'board') {
             $incomingTransfer = $pdo->prepare("SELECT status FROM fleet_passenger_transfers WHERE to_itinerary_id = ? ORDER BY id DESC LIMIT 1");
             $incomingTransfer->execute([$itineraryId]);
