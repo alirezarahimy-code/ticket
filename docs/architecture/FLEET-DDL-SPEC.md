@@ -181,13 +181,13 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `pickup_mission_stop_id BIGINT UNSIGNED NOT NULL`, `dropoff_mission_stop_id BIGINT UNSIGNED NOT NULL`; FKهای مرکب تضمین می‌کنند passenger و request به هم، request به mission فعال، leg به همان mission و هر دو stop به همان leg تعلق دارند.
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, completed, cancelled).
 - `boarded_at DATETIME NULL`, `alighted_at DATETIME NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`.
-- Unique: `(passenger_id,sequence_no)`, `(id,passenger_id)`؛ Index: `(mission_id,mission_leg_id)`, `(request_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
+- Unique: `(passenger_id,sequence_no)`, `(id,passenger_id)`, `(id,mission_leg_id)`؛ Index: `(mission_id,mission_leg_id)`, `(request_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
 - FKهای مرکب لازم: `(passenger_id,request_id)` به passenger `(id,request_id)`؛ `(mission_id,request_id)` به mission_request `(mission_id,request_id)`؛ `(mission_leg_id,mission_id)` به leg `(id,mission_id)`؛ pickup و dropoff هر دو به stop `(id,mission_leg_id)`. active بودن mission_request با قفل request و service validator در همان transaction کنترل می‌شود.
 
 **fleet_passenger_transfers**
 - `id BIGINT UNSIGNED PK`, `passenger_id BIGINT UNSIGNED NOT NULL FK fleet_request_passengers RESTRICT`
-- `from_itinerary_id BIGINT UNSIGNED NOT NULL`, `to_itinerary_id BIGINT UNSIGNED NOT NULL`؛ FK مرکب `(from_itinerary_id,passenger_id)` و `(to_itinerary_id,passenger_id)` به itinerary `(id,passenger_id)` تضمین می‌کند هر دو segment متعلق به همان passenger باشند.
-- `from_mission_leg_id BIGINT UNSIGNED NOT NULL`, `to_mission_leg_id BIGINT UNSIGNED NOT NULL`, `from_assignment_id BIGINT UNSIGNED NOT NULL`, `to_assignment_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب `(from_assignment_id,from_mission_leg_id)` و `(to_assignment_id,to_mission_leg_id)` به assignment `(id,mission_leg_id)` تطبیق assignment و leg را enforce می‌کنند.
+- `from_itinerary_id BIGINT UNSIGNED NOT NULL`, `to_itinerary_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب `(from_itinerary_id,passenger_id)` و `(to_itinerary_id,passenger_id)` به itinerary `(id,passenger_id)` هر دو segment را به همان passenger متصل می‌کنند.
+- `from_mission_leg_id BIGINT UNSIGNED NOT NULL`, `to_mission_leg_id BIGINT UNSIGNED NOT NULL`, `from_assignment_id BIGINT UNSIGNED NOT NULL`, `to_assignment_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب itinerary `(itinerary_id,mission_leg_id)` و assignment `(assignment_id,mission_leg_id)` برای هر دو سمت، تضمین می‌کنند assignment همان leg مربوط به segment را اجرا می‌کند.
 - `geo_ref CHAR(36) NULL`, `transferred_at DATETIME NOT NULL`
 - `reason VARCHAR(500) NOT NULL`, `passenger_condition VARCHAR(500) NULL`
 - `from_driver_confirmed_at DATETIME NULL`, `to_driver_confirmed_at DATETIME NULL`, `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`
