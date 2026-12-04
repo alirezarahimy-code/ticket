@@ -769,9 +769,13 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $fromRows[] = $row;
         }
         if ($driverId === $fromDriverId) throw new RuntimeException('راننده مرحله بعد باید با راننده فعلی متفاوت باشد.');
-        $lastStop = $pdo->prepare('SELECT geo_ref FROM fleet_mission_stops WHERE mission_leg_id = ? ORDER BY sequence_no DESC LIMIT 1');
+        $lastStop = $pdo->prepare('SELECT id, geo_ref FROM fleet_mission_stops WHERE mission_leg_id = ? ORDER BY sequence_no DESC LIMIT 1');
         $lastStop->execute([$fromLegId]);
-        if ((string) $lastStop->fetchColumn() !== $handoverGeo) throw new RuntimeException('محل تحویل باید با آخرین توقف برنامه‌ریزی‌شده مرحله راننده فعلی مطابقت داشته باشد.');
+        $lastStopRow = $lastStop->fetch(PDO::FETCH_ASSOC);
+        if (!$lastStopRow || (string) $lastStopRow['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید با آخرین توقف برنامه‌ریزی‌شده مرحله راننده فعلی مطابقت داشته باشد.');
+        foreach ($fromRows as $fromRow) {
+            if ((int) $fromRow['dropoff_mission_stop_id'] !== (int) $lastStopRow['id']) throw new RuntimeException('مسافر انتخاب‌شده در آخرین توقف مرحله فعلی پیاده/تحویل نمی‌شود؛ انتخاب مسافر یا محل تحویل را بازبینی کنید.');
+        }
         $driverLock = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
         $driverLock->execute([$driverId]);
         $driver = $driverLock->fetch(PDO::FETCH_ASSOC);
