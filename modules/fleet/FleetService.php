@@ -1007,6 +1007,10 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
             $remainingForPassenger->execute([(int) $itinerary['passenger_id']]);
             if ((int) $remainingForPassenger->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_request_passengers SET status = 'alighted' WHERE id = ?")->execute([(int) $itinerary['passenger_id']]);
         }
+        $requestStatusQ = $pdo->prepare('SELECT status FROM fleet_requests WHERE id = ?');
+        $requestStatusQ->execute([(int) $itinerary['request_id']]);
+        $requestStatus = (string) ($requestStatusQ->fetchColumn() ?: 'assigned');
+        fleet_request_event($pdo, (int) $itinerary['request_id'], (int) $user['id'], 'passenger_' . $eventCode . 'ed', $requestStatus, $requestStatus, $eventCode === 'board' ? 'ثبت سوارشدن مسافر' : 'ثبت پیاده‌شدن مسافر', ['assignment_id' => $assignmentId, 'itinerary_id' => $itineraryId, 'passenger_id' => (int) $itinerary['passenger_id']]);
         fleet_audit($pdo, (int) $user['id'], 'passenger_itinerary', $itineraryId, 'passenger_' . $eventCode, ['assignment_id' => $assignmentId, 'passenger_id' => (int) $itinerary['passenger_id'], 'passenger_name' => (string) $itinerary['full_name_snapshot']]);
         $pdo->commit();
     } catch (Throwable $e) {
