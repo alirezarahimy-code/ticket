@@ -421,7 +421,7 @@ render_header('مدیریت ناوگان', $user);
         <div class="fleet-field"><label>کد سرویس</label><input name="service_code" required maxlength="32" placeholder="EXEC-MORNING"></div>
         <div class="fleet-field"><label>عنوان سرویس</label><input name="title" required maxlength="190" placeholder="سرویس صبحگاهی مدیران"></div>
         <div class="fleet-field"><label>نوع سرویس</label><select name="service_period"><option value="morning">صبحگاهی</option><option value="evening">بازگشت عصرگاهی</option></select></div>
-        <div class="fleet-field"><label>ساعت هدف</label><input type="time" name="target_time" required value="06:00"></div>
+        <div class="fleet-field"><label>ساعت هدف</label><input type="time" name="target_time" required value="07:00"></div>
         <div class="fleet-field"><label>دقیقه زودتر</label><input type="number" name="window_before_minutes" min="0" max="240" value="30"></div>
         <div class="fleet-field"><label>دقیقه دیرتر</label><input type="number" name="window_after_minutes" min="0" max="240" value="60"></div>
         <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت سرویس</button></div>
@@ -450,7 +450,7 @@ render_header('مدیریت ناوگان', $user);
         <div class="fleet-field"><label>راننده</label><select name="driver_id" required><option value="">انتخاب راننده</option><?php foreach ($drivers as $d): ?><option value="<?= (int)$d['id'] ?>"><?= e($d['full_name'].' — '.($d['vehicle_code']??'')) ?></option><?php endforeach; ?></select></div>
         <div class="fleet-field"><label>خودروی ثابت</label><select name="vehicle_id" required><option value="">انتخاب خودرو</option><?php foreach ($vehicles as $v): if ((int)$v['is_active']===1 && $v['status']==='active'): ?><option value="<?= (int)$v['id'] ?>"><?= e($v['vehicle_code'].' — '.$v['plate_number']) ?></option><?php endif; endforeach; ?></select></div>
         <div class="fleet-field"><label>شروع برنامه‌ای</label><input type="datetime-local" name="planned_start" required value="<?= e(date('Y-m-d',strtotime('+1 day')).'T06:00') ?>"></div>
-        <div class="fleet-field"><label>پایان برنامه‌ای</label><input type="datetime-local" name="planned_end" required value="<?= e(date('Y-m-d',strtotime('+1 day')).'T08:00') ?>"></div>
+        <div class="fleet-field"><label>پایان برنامه‌ای</label><input type="datetime-local" name="planned_end" required value="<?= e(date('Y-m-d',strtotime('+1 day')).'T07:00') ?>"></div>
         <div class="fleet-field full"><div class="fleet-note">با ثبت اجرا، رزرو راننده و خودروی ثابت او ایجاد می‌شود تا با مأموریت‌های اصلی تداخل نکند. ترتیب توقف‌ها در snapshot اجرا نگهداری می‌شود و تغییرات بعدی برنامه، اجرای ثبت‌شده را بازنویسی نمی‌کند.</div></div>
         <div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت اجرا و رزرو منابع</button></div>
       </form></div>
