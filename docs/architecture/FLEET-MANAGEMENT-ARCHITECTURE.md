@@ -25,7 +25,7 @@
 - MySQL/MariaDB سامانه: کاربران، درخواست‌ها، رانندگان، خودروها، مأموریت‌ها، تخصیص، رزرو، سرویس مدیران، مجوزها و audit ناوگان.
 - PostgreSQL/PostGIS: داده جغرافیایی OSM، هندسه معابر، ایندکس مکانی، geocoding و داده‌های مکانی موردنیاز سرویس نقشه.
 - ارتباط دو پایگاه از طریق شناسه‌های پایدار و API داخلی سرویس نقشه است؛ تراکنش توزیع‌شده بین دو پایگاه طراحی نمی‌شود.
-- داده عملیاتی و وضعیت مأموریت در PostGIS ذخیره نمی‌شود. مختصات مرجع مقصد/توقف در پایگاه عملیات نگهداری و داده‌های مشتق‌شده مکانی در سرویس نقشه قابل بازسازی هستند.
+- داده عملیاتی و وضعیت مأموریت در PostGIS ذخیره نمی‌شود. مرجع هندسی و مختصات دقیق در PostgreSQL/PostGIS نگهداری می‌شود. MariaDB فقط شناسه پایدار مکانی (geo_ref) و snapshot متنی لازم برای نمایش/سوابق را نگه می‌دارد؛ در نتیجه مختصات در دو پایگاه به‌صورت مستقل و متناقض تکثیر نمی‌شوند.
 
 ## 2. اهداف و خارج از محدوده
 
@@ -119,7 +119,7 @@ modules/fleet/
 |---|---|
 | `fleet_requests` | `id, request_no, requester_user_id, org_unit_snapshot_id, priority_snapshot, urgency, requested_at, required_at, request_type, status, return_required, notes` |
 | `fleet_request_passengers` | `id, request_id, user_id, passenger_name, passenger_phone, special_notes` |
-| `fleet_request_stops` | `id, request_id, sequence_no, stop_type, destination_id, address_text, latitude, longitude, planned_arrival_at, dwell_minutes, notes` |
+| `fleet_request_stops` | `id, request_id, sequence_no, stop_type, destination_id, geo_ref, address_snapshot, planned_arrival_at, dwell_minutes, notes` |
 | `fleet_request_events` | `id, request_id, event_type, from_status, to_status, actor_user_id, reason, occurred_at, metadata` |
 
 - درخواست‌کننده می‌تواند برای خود یا گروهی از مسافران درخواست ثبت کند؛ ثبت مسافر غیرکاربر فقط با مجوز و سیاست مشخص مجاز است.
