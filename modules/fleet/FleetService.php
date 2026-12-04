@@ -897,6 +897,9 @@ function fleet_add_executive_member(array $user, array $input): int
         $serviceQuery->execute([$serviceId]);
         $service = $serviceQuery->fetch(PDO::FETCH_ASSOC);
         if (!$service) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
+        $duplicate = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE service_id = ? AND user_id = ? AND is_active = 1 AND (valid_until IS NULL OR valid_until >= ?) AND (? IS NULL OR valid_from <= ?) LIMIT 1 FOR UPDATE');
+        $duplicate->execute([$serviceId, $userId, $validFrom, $validUntil !== '' ? $validUntil : null, $validUntil !== '' ? $validUntil : '9999-12-31']);
+        if ($duplicate->fetchColumn()) throw new RuntimeException('این کاربر در بازه انتخاب‌شده از قبل عضو فعال همین سرویس است.');
         $insert = $pdo->prepare('INSERT INTO fleet_executive_service_members (service_id, user_id, member_name_snapshot, home_geo_ref, valid_from, valid_until, pickup_sequence, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
         $insert->execute([$serviceId, $userId, mb_substr((string) $name, 0, 190, 'UTF-8'), $homeGeoRef, $validFrom, $validUntil !== '' ? $validUntil : null, $sequence, (int) $user['id']]);
         $id = (int) $pdo->lastInsertId();
