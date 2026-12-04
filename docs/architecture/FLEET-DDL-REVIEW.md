@@ -70,6 +70,21 @@
 - از `ADD INDEX IF NOT EXISTS` و قابلیت‌های اختصاصی نسخه‌های جدید استفاده نشود؛ الگوی `information_schema` و dynamic SQL مانند Migration 042 به کار رود.
 - تمام FKها باید engine یکسان، نوع دقیق یکسان و index مناسب داشته باشند.
 
+## 2.9 یکپارچگی itinerary و تحویل مسافر — اصلاح ساختاری
+
+در بازبینی جدید مشخص شد FKهای ساده برای جلوگیری از ارجاع itinerary به توقفِ مأموریت یا leg دیگر کافی نیستند. مشخصات DDL اکنون قیود مرکب زیر را مقرر می‌کند:
+
+- passenger به request با کلید مرکب `(id,request_id)` متصل می‌شود.
+- itinerary با `(passenger_id,request_id)` به passenger همان درخواست متصل می‌شود.
+- itinerary با `(mission_id,request_id)` به اتصال request/mission متصل می‌شود؛ active بودن اتصال همچنان با قفل request و validator در transaction کنترل می‌شود.
+- `(mission_leg_id,mission_id)` تضمین می‌کند leg متعلق به همان mission باشد.
+- `(pickup_mission_stop_id,mission_leg_id)` و `(dropoff_mission_stop_id,mission_leg_id)` هر دو توقف را به همان leg itinerary محدود می‌کنند.
+- transfer با کلیدهای مرکب، هر دو itinerary را به همان passenger و هر assignment را به leg متناظر متصل می‌کند. متفاوت بودن legها، ترتیب زمانی، دو تأیید راننده و تأیید مسئول در validator کنترل می‌شود.
+
+همچنین متن آدرس منزل و محل تحویل شخصی از snapshotهای عملیاتی MariaDB حذف شد؛ فقط geo_ref نگهداری می‌شود. audit باید پیش از ثبت، تلفن، آدرس منزل و داده مکانی حساس را redact کند.
+
+این تغییرات هنوز باید هنگام تولید SQL به FK/UNIQUE واقعی تبدیل و روی MySQL 5.7 و MariaDB 10.4+ اجرا و آزموده شوند؛ بازبینی متن سند معادل تست موتور نیست.
+
 ## 3. قرارداد نهایی مجوزها و Migration
 
 - فایل `043-fleet-core.sql` فقط schema عملیاتی ناوگان را ایجاد می‌کند؛ seed کردن نقش‌ها و مجوزها در SQL انجام نمی‌شود.
