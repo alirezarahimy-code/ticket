@@ -109,6 +109,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 flash('success', 'مرحله جایگزین و درخواست تحویل دوطرفه ایجاد شد. شناسه تخصیص: ' . $id);
                 $returnPage = 'missions';
                 break;
+            case 'reassign_assignment':
+                fleet_reassign_assignment($user, (int) ($_POST['assignment_id'] ?? 0), (int) ($_POST['driver_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
+                flash('success', 'راننده و خودروی ثابت جایگزین به تخصیص تأییدشده متصل شدند.');
+                $returnPage = 'missions';
+                break;
             case 'driver_confirm_transfer':
                 fleet_driver_confirm_transfer($user, (int) ($_POST['transfer_id'] ?? 0), (string) ($_POST['side'] ?? ''));
                 flash('success', 'تأیید تحویل/دریافت ثبت شد.');
@@ -298,6 +303,14 @@ $transferGroups = [];
 if ($activePage === 'missions' && $canAssign) {
     $transferRows = db()->query("SELECT DISTINCT i.id AS itinerary_id, i.passenger_id, i.request_id, i.dropoff_mission_stop_id, p.full_name_snapshot, r.request_no, m.id AS mission_id, m.mission_no, a.id AS assignment_id, a.driver_id AS from_driver_id, u.full_name AS from_driver_name, handover_stop.id AS handover_stop_id, handover_stop.sequence_no AS handover_sequence_no, handover_stop.geo_ref AS handover_geo_ref, handover_stop.note AS handover_note FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id=i.passenger_id AND p.request_id=i.request_id JOIN fleet_requests r ON r.id=i.request_id JOIN fleet_mission_legs l ON l.id=i.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id JOIN fleet_assignments a ON a.mission_leg_id=l.id JOIN fleet_drivers d ON d.id=a.driver_id JOIN users u ON u.id=d.user_id JOIN fleet_mission_stops pickup_stop ON pickup_stop.id=i.pickup_mission_stop_id JOIN fleet_mission_stops dropoff_stop ON dropoff_stop.id=i.dropoff_mission_stop_id JOIN fleet_mission_stops handover_stop ON handover_stop.mission_leg_id=l.id AND handover_stop.stop_type='waypoint' AND handover_stop.sequence_no>pickup_stop.sequence_no AND handover_stop.sequence_no<dropoff_stop.sequence_no JOIN fleet_request_stops request_waypoint ON request_waypoint.request_id=i.request_id AND request_waypoint.stop_type='waypoint' AND request_waypoint.geo_ref=handover_stop.geo_ref WHERE i.status='boarded' AND a.status='started' AND m.status='in_progress' AND NOT EXISTS (SELECT 1 FROM fleet_passenger_transfers t WHERE t.from_itinerary_id=i.id AND t.status IN ('pending','confirmed')) ORDER BY assignment_id, handover_sequence_no, itinerary_id")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($transferRows as $transferRow) $transferGroups[(int)$transferRow['assignment_id'].':'.(int)$transferRow['handover_stop_id']][] = $transferRow;
+}
+$absentAssignments = [];
+$replacementCandidates = [];
+if ($activePage === 'missions' && $canAssign) {
+    $absentAssignments = db()->query("SELECT a.id AS assignment_id, a.starts_at, a.ends_at, m.mission_no, u.full_name AS driver_name, p.status AS presence_status FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id JOIN fleet_drivers d ON d.id=a.driver_id JOIN users u ON u.id=d.user_id LEFT JOIN fleet_driver_presence p ON p.driver_id=d.id AND p.work_date=DATE(a.starts_at) WHERE a.status='approved' AND DATE(a.starts_at)=CURRENT_DATE() AND (p.status IS NULL OR p.status<>'present') ORDER BY a.starts_at LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($absentAssignments as $absentAssignment) {
+        $replacementCandidates[(int) $absentAssignment['assignment_id']] = fleet_assignment_replacement_candidates($user, (int) $absentAssignment['assignment_id']);
+    }
 }
 $pendingTransfers = [];
 if ($activePage === 'missions' && $canAssign) {
