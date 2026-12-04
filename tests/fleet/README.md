@@ -9,6 +9,7 @@
 - یک clone/restore مستقل از دیتابیس نسخه 1.63.12 که جدول‌های `users`، `org_units` و `schema_updates` را دارد، Migration شماره 042 در `schema_updates` ثبت شده و هنوز هیچ جدول `fleet_*` ندارد
 - دسترسی کاربر دیتابیس به خواندن metadata و ایجاد جدول، index و foreign key
 - فایل option امن MySQL؛ رمز عبور را در خط فرمان، متغیر قابل چاپ یا گزارش قرار ندهید
+- هر فرمان کلاینت به‌صورت پیش‌فرض پس از ۱۸۰ ثانیه timeout می‌شود؛ با `-CommandTimeoutSeconds` می‌توان آن را بین ۱۰ تا ۳۶۰۰ ثانیه تنظیم کرد
 
 نمونه فایل option (مقادیر را در سیستم خودتان وارد کنید):
 
@@ -44,7 +45,8 @@ pwsh -File .\tests\fleet\run-migration-043.ps1 `
 - نسخه سرور را می‌خواند و فقط MySQL 5.7+ یا MariaDB 10.4+ را می‌پذیرد.
 - پیش از اجرا وجود `users`، `org_units` و `schema_updates`، ثبت Migration 042، ثبت‌نشدن Migration 043 و نبود جدول‌های ناوگان را کنترل می‌کند.
 - Migration 043 را با همان کلاینت خط فرمان اجرا می‌کند.
-- وجود دقیقاً همان 32 نام جدول مصوب، نام دقیق هر 85 قید foreign key طبق manifest استخراج‌شده از DDL، InnoDB بودن تمام جدول‌ها و collation دقیق `utf8mb4_unicode_ci` را بررسی می‌کند.
+- وجود دقیقاً همان ۳۲ نام جدول مصوب، نام دقیق هر ۸۵ قید foreign key طبق manifest استخراج‌شده از DDL، InnoDB بودن تمام جدول‌ها و collation دقیق `utf8mb4_unicode_ci` را بررسی می‌کند.
+- وجود ستون generated `active_request_id` و unique index متناظر را کنترل می‌کند تا یک درخواست نتواند در دو مأموریت با وضعیت active ثبت شود.
 - تشخیص جدول‌ها و شمارش foreign keyها را با `LEFT(table_name, 6) = 'fleet_'` انجام می‌دهد تا به escapeهای `LIKE` و تفاوت SQL mode وابسته نباشد.
 - نام جدول‌ها را بین اجرای اول و دوم مقایسه می‌کند.
 - همان Migration را بار دوم اجرا و ثابت‌ماندن شمارش‌ها و نام جدول‌ها را کنترل می‌کند.
