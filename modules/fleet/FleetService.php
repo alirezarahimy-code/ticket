@@ -703,6 +703,12 @@ function fleet_grant_destination_permission(array $user, array $input): void
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        $driverCheck = $pdo->prepare('SELECT d.id FROM fleet_drivers d JOIN users u ON u.id=d.user_id WHERE d.id=? AND d.is_active=1 AND u.is_active=1 FOR UPDATE');
+        $driverCheck->execute([$driverId]);
+        if (!$driverCheck->fetchColumn()) throw new RuntimeException('راننده فعال پیدا نشد.');
+        $destinationCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE id=? AND is_active=1 AND is_restricted=1 FOR UPDATE');
+        $destinationCheck->execute([$destinationId]);
+        if (!$destinationCheck->fetchColumn()) throw new RuntimeException('مقصد انتخاب‌شده فعال یا محدود نیست.');
         $q = $pdo->prepare('INSERT INTO fleet_driver_destination_permissions (driver_id, destination_id, valid_from, valid_until, is_active, granted_by, reason) VALUES (?, ?, ?, ?, 1, ?, ?)');
         $reason = mb_substr(trim((string) ($input['reason'] ?? '')), 0, 500, 'UTF-8');
         $q->execute([$driverId, $destinationId, $from, $until, (int) $user['id'], $reason ?: null]);
