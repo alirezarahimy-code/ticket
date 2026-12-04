@@ -233,6 +233,8 @@ function fleet_suggest_for_request(array $user, int $requestId): int
 {
     if (!user_can($user, 'fleet.dispatch.assign')) throw new RuntimeException('مجوز پیشنهاد تخصیص ندارید.');
     $pdo = db();
+    $pdo->beginTransaction();
+    try {
     $rq = $pdo->prepare('SELECT * FROM fleet_requests WHERE id = ? FOR UPDATE');
     $rq->execute([$requestId]);
     $request = $rq->fetch(PDO::FETCH_ASSOC);
@@ -247,11 +249,11 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     $driversQ = $pdo->query("SELECT d.id AS driver_id, d.user_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id");
     $drivers = $driversQ->fetchAll(PDO::FETCH_ASSOC);
     $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
-    $pdo->beginTransaction();
-    try {
         $mq = $pdo->prepare("INSERT INTO fleet_missions (mission_no, status, planned_start, planned_end, created_by, dispatcher_note) VALUES (?, 'planning', ?, ?, ?, ?)");
         $mq->execute([$missionNo, $start, $end, (int) $user['id'], 'پیشنهاد تخصیص برای درخواست ' . $request['request_no']]);
         $missionId = (int) $pdo->lastInsertId();
+        $linkProposal = $pdo->prepare("INSERT INTO fleet_mission_requests (mission_id, request_id, status) VALUES (?, ?, 'proposed')");
+        $linkProposal->execute([$missionId, $requestId]);
         $lq = $pdo->prepare("INSERT INTO fleet_mission_legs (mission_id, sequence_no, status, planned_start, planned_end) VALUES (?, 1, 'planned', ?, ?)");
         $lq->execute([$missionId, $start, $end]);
         $legId = (int) $pdo->lastInsertId();
@@ -306,14 +308,8 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $candidate = $cq->fetch(PDO::FETCH_ASSOC);
         if (!$candidate || (int) $candidate['eligible'] !== 1 || $candidate['decision_status'] !== 'pending') throw new RuntimeException('پیشنهاد انتخاب‌شده معتبر یا قابل تأیید نیست.');
         $missionId = (int) $candidate['mission_id'];
-        $requestQ = $pdo->prepare("SELECT r.* FROM fleet_requests r JOIN fleet_mission_candidates_dummy x ON 1=0 WHERE 1=0");
-        // Request is not attached to the candidate until approval; resolve it from mission note in a safe, explicit lookup.
-        $noteQ = $pdo->prepare('SELECT dispatcher_note FROM fleet_missions WHERE id = ? FOR UPDATE');
-        $noteQ->execute([$missionId]);
-        $note = (string) $noteQ->fetchColumn();
-        if (!preg_match('/درخواست (FL-[A-Z0-9-]+)/u', $note, $match)) throw new RuntimeException('ارتباط مأموریت پیشنهادی با درخواست پیدا نشد.');
-        $rq = $pdo->prepare('SELECT * FROM fleet_requests WHERE request_no = ? FOR UPDATE');
-        $rq->execute([$match[1]]);
+        $rq = $pdo->prepare("SELECT r.* FROM fleet_requests r JOIN fleet_mission_requests mr ON mr.request_id = r.id WHERE mr.mission_id = ? AND mr.status = 'proposed' FOR UPDATE");
+        $rq->execute([$missionId]);
         $request = $rq->fetch(PDO::FETCH_ASSOC);
         if (!$request || !in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('درخواست در وضعیت قابل تخصیص نیست.');
         $driverId = (int) $candidate['driver_id'];
@@ -359,8 +355,9 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $as = $pdo->prepare("INSERT INTO fleet_assignments (mission_leg_id, driver_id, vehicle_id, driver_reservation_id, vehicle_reservation_id, status, starts_at, ends_at, approved_by, approved_at, created_by) VALUES (?, ?, ?, ?, ?, 'approved', ?, ?, ?, NOW(), ?)");
         $as->execute([(int) $candidate['leg_id'], $driverId, $vehicleId, $driverReservationId, $vehicleReservationId, $start, $end, (int) $user['id'], (int) $user['id']]);
         $assignmentId = (int) $pdo->lastInsertId();
-        $link = $pdo->prepare("INSERT INTO fleet_mission_requests (mission_id, request_id, status) VALUES (?, ?, 'active')");
+        $link = $pdo->prepare("UPDATE fleet_mission_requests SET status = 'active' WHERE mission_id = ? AND request_id = ? AND status = 'proposed'");
         $link->execute([$missionId, (int) $request['id']]);
+        if ($link->rowCount() !== 1) throw new RuntimeException('پیوند پیشنهادی درخواست به مأموریت تغییر کرده است؛ پیشنهاد تازه بسازید.');
         $pdo->prepare("UPDATE fleet_requests SET status = 'assigned' WHERE id = ?")->execute([(int) $request['id']]);
         $pdo->prepare("UPDATE fleet_missions SET status = 'assigned' WHERE id = ?")->execute([$missionId]);
         $pdo->prepare("UPDATE fleet_mission_legs SET status = 'assigned' WHERE id = ?")->execute([(int) $candidate['leg_id']]);
