@@ -526,9 +526,13 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $activateLinks->execute([$missionId]);
         if ($activateLinks->rowCount() !== count($requests)) throw new RuntimeException('تعداد پیوندهای درخواست با پیشنهاد تخصیص سازگار نیست.');
         foreach ($requestIds as $requestId) {
-            $rejectOther = $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = NOW(), decision_reason = 'درخواست در مأموریت دیگری تخصیص یافت' WHERE request_id = ? AND mission_id <> ? AND status = 'proposed'");
-            $rejectOther->execute([$requestId, $missionId]);
-            $pdo->prepare("UPDATE fleet_missions m JOIN fleet_mission_requests mr ON mr.mission_id = m.id SET m.status = 'cancelled' WHERE mr.request_id = ? AND mr.mission_id <> ? AND mr.status = 'rejected' AND m.status = 'planning'")->execute([$requestId, $missionId]);
+            $otherMissionQuery = $pdo->prepare("SELECT DISTINCT mission_id FROM fleet_mission_requests WHERE request_id = ? AND mission_id <> ? AND status = 'proposed'");
+            $otherMissionQuery->execute([$requestId, $missionId]);
+            foreach ($otherMissionQuery->fetchAll(PDO::FETCH_COLUMN) as $otherMissionId) {
+                $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = NOW(), decision_reason = 'یکی از درخواست‌های گروه در مأموریت دیگری تخصیص یافت' WHERE mission_id = ? AND status = 'proposed'")->execute([(int) $otherMissionId]);
+                $pdo->prepare("UPDATE fleet_missions SET status = 'cancelled' WHERE id = ? AND status = 'planning'")->execute([(int) $otherMissionId]);
+                $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = NOW() WHERE mission_id = ? AND decision_status = 'pending'")->execute([(int) $user['id'], (int) $otherMissionId]);
+            }
         }
         $firstRequestId = (int) $requests[0]['id'];
         $stopQuery = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, target_at, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
