@@ -848,10 +848,14 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $q = $pdo->prepare('SELECT t.*, fa.driver_id AS from_driver_id, fa.status AS from_assignment_status, ta.driver_id AS to_driver_id, ta.status AS to_assignment_status FROM fleet_passenger_transfers t JOIN fleet_assignments fa ON fa.id = t.from_assignment_id JOIN fleet_assignments ta ON ta.id = t.to_assignment_id WHERE t.id = ? FOR UPDATE');
+        $q = $pdo->prepare('SELECT t.*, fa.driver_id AS from_driver_id, fa.status AS from_assignment_status, ta.driver_id AS to_driver_id, ta.status AS to_assignment_status, ta.starts_at AS to_assignment_start, ta.ends_at AS to_assignment_end FROM fleet_passenger_transfers t JOIN fleet_assignments fa ON fa.id = t.from_assignment_id JOIN fleet_assignments ta ON ta.id = t.to_assignment_id WHERE t.id = ? FOR UPDATE');
         $q->execute([$transferId]);
         $transfer = $q->fetch(PDO::FETCH_ASSOC);
         if (!$transfer || $transfer['status'] !== 'pending') throw new RuntimeException('درخواست تحویل در وضعیت انتظار تأیید نیست.');
+        $confirmNow = fleet_now();
+        if (strtotime($confirmNow) < strtotime((string) $transfer['transferred_at']) - 900 || strtotime($confirmNow) >= strtotime((string) $transfer['to_assignment_end'])) {
+            throw new RuntimeException('تأیید تحویل فقط از ۱۵ دقیقه پیش از زمان برنامه‌ریزی‌شده تا پایان مرحله جایگزین مجاز است.');
+        }
         if ($side === 'from') {
             if ((int) $transfer['from_driver_id'] !== $driverId || $transfer['from_assignment_status'] !== 'started') throw new RuntimeException('فقط راننده فعلیِ در حال اجرای مأموریت می‌تواند تحویل را تأیید کند.');
             $pdo->prepare('UPDATE fleet_passenger_transfers SET from_driver_confirmed_at = COALESCE(from_driver_confirmed_at, NOW()) WHERE id = ?')->execute([$transferId]);
@@ -863,7 +867,7 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
         $check->execute([$transferId]);
         $confirmations = $check->fetch(PDO::FETCH_ASSOC);
         if (!empty($confirmations['from_driver_confirmed_at']) && !empty($confirmations['to_driver_confirmed_at'])) {
-            $pdo->prepare("UPDATE fleet_passenger_transfers SET status = 'confirmed' WHERE id = ? AND status = 'pending'")->execute([$transferId]);
+            $pdo->prepare("UPDATE fleet_passenger_transfers SET status = 'confirmed', transferred_at = NOW() WHERE id = ? AND status = 'pending'")->execute([$transferId]);
             $itinerary = $pdo->prepare("SELECT i.request_id, i.dropoff_mission_stop_id FROM fleet_passenger_itinerary i WHERE i.id = ? AND i.status = 'boarded' FOR UPDATE");
             $itinerary->execute([(int) $transfer['from_itinerary_id']]);
             $fromItinerary = $itinerary->fetch(PDO::FETCH_ASSOC);
