@@ -784,6 +784,15 @@ function fleet_create_transfer_leg(array $user, array $input): int
         $vehicleLock->execute([$vehicleId]);
         $vehicle = $vehicleLock->fetch(PDO::FETCH_ASSOC);
         if (!$vehicle || (int) $vehicle['is_active'] !== 1 || $vehicle['status'] !== 'active' || (int) $vehicle['operational_capacity'] < count($fromRows)) throw new RuntimeException('خودروی راننده جایگزین فعال نیست یا ظرفیت کافی ندارد.');
+        foreach ([$handoverGeo, $destinationGeo] as $transferGeo) {
+            $restricted = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_restricted = 1 AND is_active = 1');
+            $restricted->execute([$transferGeo]);
+            foreach ($restricted->fetchAll(PDO::FETCH_COLUMN) as $destinationId) {
+                $permission = $pdo->prepare('SELECT COUNT(*) FROM fleet_driver_destination_permissions WHERE driver_id = ? AND destination_id = ? AND is_active = 1 AND valid_from <= ? AND (valid_until IS NULL OR valid_until >= ?)');
+                $permission->execute([$driverId, (int) $destinationId, $transferAt, $plannedEnd]);
+                if ((int) $permission->fetchColumn() === 0) throw new RuntimeException('راننده جایگزین مجوز لازم برای یکی از نقاط محدود مرحله جدید را ندارد.');
+            }
+        }
         if (substr($transferAt, 0, 10) === date('Y-m-d')) {
             $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
             $presence->execute([$driverId]);
