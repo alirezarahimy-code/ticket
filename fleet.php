@@ -29,6 +29,7 @@ function fleet_page_guard(array $user, string $page): void
         'missions' => ['fleet.mission.view'],
         'my-missions' => ['fleet.request.create', 'fleet.mission.execute'],
         'destinations' => ['fleet.destination.view', 'fleet.destination.manage'],
+        'executive-services' => ['fleet.executive_service.view', 'fleet.executive_service.manage'],
     ];
     $allowed = $rules[$page] ?? [];
     if (!$allowed || !user_can_any($user, $allowed)) {
@@ -42,7 +43,7 @@ function fleet_page_guard(array $user, string $page): void
 }
 
 $activePage = trim((string) ($_GET['page'] ?? 'dashboard'));
-$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions'];
+$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions', 'executive-services'];
 if (!in_array($activePage, $validPages, true)) $activePage = 'dashboard';
 fleet_page_guard($user, $activePage);
 
@@ -131,6 +132,41 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 flash('success', 'مجوز ورود راننده به مقصد ثبت شد.');
                 $returnPage = 'destinations';
                 break;
+            case 'save_executive_service':
+                $id = fleet_save_executive_service($user, $_POST);
+                flash('success', 'برنامه سرویس مدیران ثبت شد. شناسه: ' . $id);
+                $returnPage = 'executive-services';
+                break;
+            case 'add_executive_member':
+                $id = fleet_add_executive_member($user, $_POST);
+                flash('success', 'عضو به سرویس مدیران افزوده شد. شناسه: ' . $id);
+                $returnPage = 'executive-services';
+                break;
+            case 'add_executive_stop':
+                $id = fleet_add_executive_stop($user, $_POST);
+                flash('success', 'توقف سرویس ثبت شد. شناسه: ' . $id);
+                $returnPage = 'executive-services';
+                break;
+            case 'create_executive_run':
+                $id = fleet_create_executive_run($user, $_POST);
+                flash('success', 'اجرای روزانه سرویس و رزرو راننده/خودرو ثبت شد. شناسه اجرا: ' . $id);
+                $returnPage = 'executive-services';
+                break;
+            case 'driver_start_executive_run':
+                fleet_driver_start_executive_run($user, (int) ($_POST['run_id'] ?? 0));
+                flash('success', 'شروع سرویس مدیران ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
+            case 'driver_complete_executive_stop':
+                fleet_driver_complete_executive_stop($user, (int) ($_POST['run_id'] ?? 0), (int) ($_POST['stop_id'] ?? 0));
+                flash('success', 'تکمیل توقف سرویس ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
+            case 'driver_complete_executive_run':
+                fleet_driver_complete_executive_run($user, (int) ($_POST['run_id'] ?? 0));
+                flash('success', 'پایان سرویس مدیران ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
             default:
                 throw new RuntimeException('عملیات ناوگان شناخته‌شده نیست.');
         }
@@ -196,6 +232,24 @@ if ($activePage === 'drivers' && $canManageDrivers) {
     $activeUsers = db()->query("SELECT u.id, u.full_name, u.username FROM users u WHERE u.is_active = 1 AND NOT EXISTS (SELECT 1 FROM fleet_drivers d WHERE d.user_id = u.id) ORDER BY u.full_name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 }
 
+$executiveServices = [];
+$executiveMembers = [];
+$executiveStops = [];
+$executiveRuns = [];
+if (in_array($activePage, ['executive-services', 'dashboard'], true) && user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+    $executiveServices = db()->query('SELECT * FROM fleet_executive_services WHERE is_active = 1 ORDER BY service_period, target_time, title')->fetchAll(PDO::FETCH_ASSOC);
+}
+if ($activePage === 'executive-services' && user_can($user, 'fleet.executive_service.manage')) {
+    $executiveMembers = db()->query("SELECT m.*, s.title AS service_title FROM fleet_executive_service_members m JOIN fleet_executive_services s ON s.id=m.service_id WHERE m.is_active=1 ORDER BY s.title, m.pickup_sequence, m.member_name_snapshot")->fetchAll(PDO::FETCH_ASSOC);
+    $executiveStops = db()->query("SELECT st.*, s.title AS service_title, m.member_name_snapshot FROM fleet_executive_service_stops st JOIN fleet_executive_services s ON s.id=st.service_id LEFT JOIN fleet_executive_service_members m ON m.id=st.member_id WHERE st.is_active=1 ORDER BY s.title, st.sequence_no")->fetchAll(PDO::FETCH_ASSOC);
+    $executiveRuns = db()->query("SELECT r.*, s.title AS service_title, d.id AS driver_id, u.full_name AS driver_name, v.plate_number FROM fleet_executive_service_runs r JOIN fleet_executive_services s ON s.id=r.service_id JOIN fleet_drivers d ON d.id=r.driver_id JOIN users u ON u.id=d.user_id JOIN fleet_vehicles v ON v.id=r.vehicle_id ORDER BY r.service_date DESC, s.title, r.run_no DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+}
+$driverExecutiveRuns = [];
+if ($activePage === 'my-missions' && $currentDriverId > 0) {
+    $er = db()->prepare("SELECT r.*, s.title AS service_title, s.service_period, v.plate_number, v.vehicle_code FROM fleet_executive_service_runs r JOIN fleet_executive_services s ON s.id=r.service_id JOIN fleet_vehicles v ON v.id=r.vehicle_id WHERE r.driver_id = ? AND r.status IN ('planned','in_progress') ORDER BY r.planned_start LIMIT 50");
+    $er->execute([$currentDriverId]);
+    $driverExecutiveRuns = $er->fetchAll(PDO::FETCH_ASSOC);
+}
 $driverAssignments = [];
 if ($activePage === 'my-missions' && $currentDriverId > 0) {
     $dq = db()->prepare("SELECT a.id AS assignment_id, a.status AS assignment_status, a.starts_at, a.ends_at, a.mission_leg_id, m.id AS mission_id, m.mission_no, r.request_no, r.purpose, v.plate_number, v.vehicle_code FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id = a.mission_leg_id JOIN fleet_missions m ON m.id = l.mission_id JOIN fleet_mission_requests mr ON mr.mission_id = m.id AND mr.status = 'active' JOIN fleet_requests r ON r.id = mr.request_id JOIN fleet_vehicles v ON v.id = a.vehicle_id WHERE a.driver_id = ? AND a.status IN ('approved','started') ORDER BY a.starts_at ASC LIMIT 100");
@@ -241,6 +295,7 @@ if (user_can_any($user, ['fleet.vehicle.view', 'fleet.vehicle.manage'])) $nav['v
 if (user_can($user, 'fleet.mission.view')) $nav['missions'] = 'مأموریت‌ها';
 if ($currentDriverId > 0) $nav['my-missions'] = 'برنامه راننده';
 if (user_can_any($user, ['fleet.destination.view', 'fleet.destination.manage'])) $nav['destinations'] = 'مقصدها';
+if (user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) $nav['executive-services'] = 'سرویس مدیران';
 
 render_header('مدیریت ناوگان', $user);
 ?>
