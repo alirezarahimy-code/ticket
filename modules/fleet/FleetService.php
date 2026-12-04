@@ -225,7 +225,7 @@ function fleet_save_driver(array $user, array $input): int
         $uq = $pdo->prepare('SELECT id, full_name, username FROM users WHERE id = ? AND is_active = 1 FOR UPDATE');
         $uq->execute([$userId]);
         if (!$uq->fetch(PDO::FETCH_ASSOC)) throw new RuntimeException('کاربر انتخاب‌شده فعال نیست.');
-        $vq = $pdo->prepare('SELECT id, vehicle_code FROM fleet_vehicles WHERE id = ? AND is_active = 1 AND status = 'active' FOR UPDATE');
+        $vq = $pdo->prepare("SELECT id, vehicle_code FROM fleet_vehicles WHERE id = ? AND is_active = 1 AND status = 'active' FOR UPDATE");
         $vq->execute([$vehicleId]);
         if (!$vq->fetch(PDO::FETCH_ASSOC)) throw new RuntimeException('خودروی انتخاب‌شده فعال نیست.');
         $dq = $pdo->prepare('SELECT id FROM fleet_drivers WHERE user_id = ? LIMIT 1');
