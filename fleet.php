@@ -15,6 +15,9 @@ function fleet_page_url(string $page = 'dashboard', array $extra = []): string
 
 function fleet_page_guard(array $user, string $page): void
 {
+    // Driver self-service is authorized by the active fleet_drivers row after schema preflight,
+    // not by granting a broad role permission to every user who might be a driver.
+    if ($page === 'my-missions') return;
     $rules = [
         'dashboard' => ['fleet.request.create', 'fleet.request.view_own', 'fleet.dispatch.view', 'fleet.driver.view', 'fleet.mission.view'],
         'new-request' => ['fleet.request.create'],
