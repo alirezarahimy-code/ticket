@@ -10,6 +10,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 ## 1. قراردادهای مشترک
 
 - Engine: InnoDB؛ charset/collation: utf8mb4 / utf8mb4_unicode_ci.
+- کف سازگاری DDL: MySQL 5.7 و MariaDB 10.4 مطابق مستندات سامانه؛ از قابلیت‌های جدیدتر وابسته به نسخه استفاده نمی‌شود. صحت CHECK هرگز به DB واگذار نمی‌شود و تمام قیود منطقی در PHP enforce می‌شوند. JSON فقط در ستون‌های metadata/snapshot و پس از آزمون موتور مقصد استفاده می‌شود.
 - PK جداول عملیاتی: `BIGINT UNSIGNED AUTO_INCREMENT`؛ جدول‌های تعریفی کوچک نیز همین نوع را می‌گیرند تا FK داخلی هم‌نوع بماند.
 - FK به `users.id` و `org_units.id`: دقیقاً `INT UNSIGNED`.
 - تمام FKهای داخلی ناوگان: `BIGINT UNSIGNED`.
@@ -48,6 +49,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `notes VARCHAR(1000) NULL`, `is_active TINYINT(1) NOT NULL DEFAULT 1`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, timestamps.
 - Index: `(status,is_active)`, `(vehicle_type,is_active)`.
+- نرمال‌سازی `plate_number_key` در PHP: تبدیل ارقام فارسی/عربی به لاتین، تبدیل ي/ك عربی به ی/ک فارسی، حذف فاصله و جداکننده‌های ظاهری، uppercase حروف لاتین؛ مقدار نرمال‌شده unique است و مقدار نمایشی `plate_number` دست‌نخورده حفظ می‌شود.
 
 **fleet_driver_vehicle_history**
 - `id BIGINT UNSIGNED PK`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
@@ -104,6 +106,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `status VARCHAR(24) NOT NULL DEFAULT 'submitted'` (draft, submitted, under_review, approved, scheduled, in_progress, completed, rejected, cancelled)
 - `cancel_reason VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
 - Index: `(status,required_at)`, `(priority_snapshot,urgency,created_at)`, `(requester_user_id,created_at)`, `(org_unit_id,required_at)`.
+- `request_no` با ULID تصادفی رمزنگارانه در PHP تولید می‌شود و با پیشوند `FR-` ذخیره می‌شود؛ unique index مرجع نهایی یکتایی است و شمارنده مشترک/قفل‌شونده لازم نیست.
 
 **fleet_request_passengers**
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
@@ -138,6 +141,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `dispatcher_note VARCHAR(1000) NULL`, timestamps.
 - Index: `(status,planned_start)`, `(planned_end)`.
+- `mission_no` با ULID تصادفی رمزنگارانه در PHP و پیشوند `MS-` تولید می‌شود؛ unique index مرجع نهایی یکتایی است.
 
 **fleet_mission_requests**
 - `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
@@ -331,11 +335,11 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 
 این موارد باید در بازبینی DDL نهایی بسته شوند؛ تا آن زمان ساخت `043-fleet-core.sql` مجاز نیست:
 - تعیین نسخه دقیق MySQL/MariaDB هدف و امکان واقعی پشتیبانی از نوع JSON و رفتار CHECK در کمینه نسخه اعلام‌شده.
-- تعیین collation و رفتار نرمال‌سازی پلاک در PHP؛ ستون plate_number_key باید الگوریتم نرمال‌سازی مستند داشته باشد.
+- قرارداد collation و نرمال‌سازی پلاک مشخص شد: utf8mb4_unicode_ci و الگوریتم نرمال‌سازی plate_number_key در همین سند.
 - سیاست نگهداری `phone_snapshot` مسافر باید پیش از فعال‌سازی فرم‌ها تصویب شود؛ تا آن زمان فیلد nullable است و در UI دریافت تلفن اختیاری/غیرفعال می‌ماند. داده مکانی منزل فقط در PostGIS و با `home_geo_ref` نگهداری می‌شود و متن آدرس منزل در MariaDB ذخیره نمی‌شود.
 - قرارداد حذف درخواست‌کننده مشخص است: FK با SET NULL و snapshot نام برای حفظ سابقه باقی می‌ماند.
 - کاتالوگ و ماتریس پیشنهادی مجوزهای ناوگان در سند FLEET-DDL-REVIEW.md تعریف شده است؛ پیاده‌سازی آن در permissions.php بخشی از بسته کد مرحله توسعه خواهد بود و Migration نباید نقش‌های جدول users را تغییر دهد.
-- تأیید طول و فرمت request_no / mission_no و روش تولید یکتا و هم‌زمان.
+- روش تولید شماره‌ها نهایی شد: `FR-` و `MS-` به‌علاوه ULID تولیدشده با منبع تصادفی امن PHP؛ unique index در DB برخورد احتمالی را رد می‌کند و تولیدکننده در صورت duplicate یک بار retry می‌کند.
 - پیاده‌سازی و آزمون تراکنش اتمیک برای assignment و executive run؛ رزروها باید در همان transaction ساخته شوند و ردیف مرجع راننده/خودرو قفل شود.
 - تعیین و تصویب مدت نگهداری داده تماس مسافر و audit پیش از فعال‌سازی عملیاتی.
 - مدل اجرای سرویس نهایی شد: چند run مستقل در روز با run_no و unique(service_id,service_date,run_no) پشتیبانی می‌شود.
