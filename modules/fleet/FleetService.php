@@ -769,13 +769,14 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $fromRows[] = $row;
         }
         if ($driverId === $fromDriverId) throw new RuntimeException('راننده مرحله بعد باید با راننده فعلی متفاوت باشد.');
-        $lastStop = $pdo->prepare('SELECT id, geo_ref FROM fleet_mission_stops WHERE mission_leg_id = ? ORDER BY sequence_no DESC LIMIT 1');
-        $lastStop->execute([$fromLegId]);
-        $lastStopRow = $lastStop->fetch(PDO::FETCH_ASSOC);
-        if (!$lastStopRow || (string) $lastStopRow['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید با آخرین توقف برنامه‌ریزی‌شده مرحله راننده فعلی مطابقت داشته باشد.');
+        $handoverStopId = (int) $fromRows[0]['dropoff_mission_stop_id'];
         foreach ($fromRows as $fromRow) {
-            if ((int) $fromRow['dropoff_mission_stop_id'] !== (int) $lastStopRow['id']) throw new RuntimeException('مسافر انتخاب‌شده در آخرین توقف مرحله فعلی پیاده/تحویل نمی‌شود؛ انتخاب مسافر یا محل تحویل را بازبینی کنید.');
+            if ((int) $fromRow['dropoff_mission_stop_id'] !== $handoverStopId) throw new RuntimeException('همه مسافران یک نوبت تحویل باید در یک توقف مشترک پیاده/تحویل شوند.');
         }
+        $handoverStopQuery = $pdo->prepare('SELECT id, geo_ref FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? LIMIT 1 FOR UPDATE');
+        $handoverStopQuery->execute([$handoverStopId, $fromLegId]);
+        $handoverStop = $handoverStopQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$handoverStop || (string) $handoverStop['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید با توقف مقصد مسافر در مرحله راننده فعلی مطابقت داشته باشد.');
         $driverLock = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
         $driverLock->execute([$driverId]);
         $driver = $driverLock->fetch(PDO::FETCH_ASSOC);
