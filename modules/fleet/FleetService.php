@@ -384,6 +384,9 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $link = $pdo->prepare("UPDATE fleet_mission_requests SET status = 'active' WHERE mission_id = ? AND request_id = ? AND status = 'proposed'");
         $link->execute([$missionId, (int) $request['id']]);
         if ($link->rowCount() !== 1) throw new RuntimeException('پیوند پیشنهادی درخواست به مأموریت تغییر کرده است؛ پیشنهاد تازه بسازید.');
+        $rejectOtherProposals = $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = NOW(), decision_reason = 'درخواست در مأموریت دیگری تخصیص یافت' WHERE request_id = ? AND mission_id <> ? AND status = 'proposed'");
+        $rejectOtherProposals->execute([(int) $request['id'], $missionId]);
+        $pdo->prepare("UPDATE fleet_missions m JOIN fleet_mission_requests mr ON mr.mission_id = m.id SET m.status = 'cancelled' WHERE mr.request_id = ? AND mr.mission_id <> ? AND mr.status = 'rejected' AND m.status = 'planning'")->execute([(int) $request['id'], $missionId]);
         $stopQ = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, target_at, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
         $stopQ->execute([(int) $request['id']]);
         $missionStopIds = [];
