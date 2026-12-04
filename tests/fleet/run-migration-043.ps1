@@ -63,6 +63,17 @@ try {
     }
 
     $version = Invoke-Query "SELECT VERSION();"
+    if ($version -match 'MariaDB') {
+        $versionMatch = [regex]::Match($version, '(\d+\.\d+\.\d+)-MariaDB')
+        if (-not $versionMatch.Success -or ([version]$versionMatch.Groups[1].Value -lt [version]'10.4.0')) {
+            throw "Unsupported MariaDB version. Fleet migration requires MariaDB 10.4+; detected: $version"
+        }
+    } else {
+        $versionMatch = [regex]::Match($version, '^(\d+\.\d+\.\d+)')
+        if (-not $versionMatch.Success -or ([version]$versionMatch.Groups[1].Value -lt [version]'5.7.0')) {
+            throw "Unsupported MySQL version. Fleet migration requires MySQL 5.7+; detected: $version"
+        }
+    }
     $baseTables = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('users','org_units');"
     if ($baseTables -ne "2") { throw "The target must be a pre-upgrade 1.63.12 clone containing users and org_units." }
 
