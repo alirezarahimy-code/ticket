@@ -548,6 +548,22 @@ render_header('مدیریت ناوگان', $user);
       <?php endif; ?>
     </section>
   <?php endif; ?>
+<?php elseif ($activePage === 'reports'): ?>
+  <section class="fleet-panel"><h2>گزارش عملکرد ناوگان</h2>
+    <form method="get" class="fleet-form-grid"><input type="hidden" name="page" value="reports"><div class="fleet-field"><label>از تاریخ</label><input type="date" name="date_from" value="<?= e($reportStart) ?>" required></div><div class="fleet-field"><label>تا تاریخ</label><input type="date" name="date_to" value="<?= e($reportEnd) ?>" required></div><div class="fleet-actions fleet-field"><button class="button" type="submit">اعمال بازه</button></div></form>
+  </section>
+  <section class="fleet-stats">
+    <div class="fleet-stat"><small>درخواست‌های ثبت‌شده</small><strong><?= (int)$reportSummary['requests'] ?></strong></div>
+    <div class="fleet-stat"><small>مأموریت‌های ایجادشده</small><strong><?= (int)$reportSummary['missions'] ?></strong></div>
+    <div class="fleet-stat"><small>مراحل تخصیص تکمیل‌شده</small><strong><?= (int)$reportSummary['completed_assignments'] ?></strong></div>
+    <div class="fleet-stat"><small>مجموع ساعات ثبت‌شده رانندگان</small><strong><?= number_format($reportSummary['driver_minutes']/60,1) ?></strong></div>
+  </section>
+  <section class="fleet-grid">
+    <div class="fleet-panel"><h3>وضعیت درخواست‌ها</h3><?php if (!$reportRequestStatuses): ?><div class="fleet-empty">داده‌ای در این بازه وجود ندارد.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>وضعیت</th><th>تعداد</th></tr></thead><tbody><?php foreach ($reportRequestStatuses as $row): ?><tr><td><?= e($row['status']) ?></td><td><?= (int)$row['total'] ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></div>
+    <div class="fleet-panel"><h3>وضعیت مأموریت‌ها</h3><?php if (!$reportMissionStatuses): ?><div class="fleet-empty">داده‌ای در این بازه وجود ندارد.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>وضعیت</th><th>تعداد</th></tr></thead><tbody><?php foreach ($reportMissionStatuses as $row): ?><tr><td><?= e($row['status']) ?></td><td><?= (int)$row['total'] ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></div>
+  </section>
+  <section class="fleet-panel"><h3>ساعات و تعداد کارهای تکمیل‌شده رانندگان</h3><?php if (!$reportDriverHours): ?><div class="fleet-empty">در این بازه کار تکمیل‌شده‌ای ثبت نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>راننده</th><th>تعداد مأموریت/سرویس</th><th>دقایق</th><th>ساعت</th></tr></thead><tbody><?php foreach ($reportDriverHours as $row): ?><tr><td><?= e($row['full_name']) ?></td><td><?= (int)$row['completed_tasks'] ?></td><td><?= (int)$row['total_minutes'] ?></td><td><?= number_format(((int)$row['total_minutes'])/60,1) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
+  <section class="fleet-panel"><h3>استفاده از خودروها</h3><?php if (!$reportVehicleHours): ?><div class="fleet-empty">در این بازه کار تکمیل‌شده‌ای برای خودروها ثبت نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>کد خودرو</th><th>پلاک</th><th>تعداد کار تکمیل‌شده</th><th>ساعت استفاده</th></tr></thead><tbody><?php foreach ($reportVehicleHours as $row): ?><tr><td><?= e($row['vehicle_code']) ?></td><td><?= e($row['plate_number']) ?></td><td><?= (int)$row['completed_tasks'] ?></td><td><?= number_format(((int)$row['total_minutes'])/60,1) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
 <?php elseif ($activePage === 'settings'): ?>
   <?php
     $orgUnitMap = [];
