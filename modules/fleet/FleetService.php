@@ -1172,7 +1172,8 @@ function fleet_save_priority_rule(array $user, array $input): int
     }
     $pdo->beginTransaction();
     try {
-        $version = (int) $pdo->query('SELECT COALESCE(MAX(rule_version), 0) + 1 FROM fleet_priority_rules FOR UPDATE')->fetchColumn();
+        $lastVersion = $pdo->query('SELECT rule_version FROM fleet_priority_rules ORDER BY rule_version DESC LIMIT 1 FOR UPDATE')->fetchColumn();
+        $version = (int) ($lastVersion ?: 0) + 1;
         $pdo->exec('UPDATE fleet_priority_rules SET is_active = 0, effective_until = NOW() WHERE is_active = 1');
         $config = json_encode(['org_unit_rank' => $ranks, 'rank_direction' => 'lower_is_higher'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $insert = $pdo->prepare('INSERT INTO fleet_priority_rules (rule_version, title, is_active, organization_weight, urgency_weight, effective_from, effective_until, config_json, created_by) VALUES (?, ?, 1, ?, ?, NOW(), NULL, ?, ?)');
