@@ -1069,12 +1069,14 @@ function fleet_driver_report_issue(array $user, int $assignmentId, string $reaso
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
         if (!in_array($assignment['status'], ['approved', 'started'], true)) throw new RuntimeException('برای این مأموریت امکان ثبت مشکل وجود ندارد.');
-        $rq = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'active' LIMIT 1");
+        $rq = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'active' ORDER BY request_id");
         $rq->execute([(int) $assignment['mission_id']]);
-        $requestId = (int) $rq->fetchColumn();
-        if ($requestId <= 0) throw new RuntimeException('درخواست مرتبط با مأموریت پیدا نشد.');
-        fleet_request_event($pdo, $requestId, (int) $user['id'], 'driver_issue', (string) $assignment['status'], (string) $assignment['status'], $reason, ['assignment_id' => $assignmentId, 'driver_id' => $driverId]);
-        fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'driver_issue_reported', ['mission_id' => (int) $assignment['mission_id']], $reason);
+        $requestIds = array_map('intval', $rq->fetchAll(PDO::FETCH_COLUMN));
+        if (!$requestIds) throw new RuntimeException('درخواست مرتبط با مأموریت پیدا نشد.');
+        foreach ($requestIds as $requestId) {
+            fleet_request_event($pdo, $requestId, (int) $user['id'], 'driver_issue', (string) $assignment['status'], (string) $assignment['status'], $reason, ['assignment_id' => $assignmentId, 'driver_id' => $driverId]);
+        }
+        fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'driver_issue_reported', ['mission_id' => (int) $assignment['mission_id'], 'request_ids' => $requestIds], $reason);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
