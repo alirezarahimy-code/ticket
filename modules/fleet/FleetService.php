@@ -247,7 +247,7 @@ function fleet_request_rows(array $user, string $view = 'own'): array
         $sql .= ' WHERE r.requester_user_id = ?';
         $params[] = (int) $user['id'];
     }
-    $sql .= ' ORDER BY r.priority_snapshot ASC, r.required_at ASC, r.created_at ASC LIMIT 250';
+    $sql .= ' ORDER BY r.priority_snapshot ASC, r.created_at ASC, r.required_at ASC LIMIT 250';
     $q = db()->prepare($sql);
     $q->execute($params);
     return $q->fetchAll(PDO::FETCH_ASSOC);
