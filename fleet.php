@@ -24,6 +24,7 @@ function fleet_page_guard(array $user, string $page): void
         'dispatch' => ['fleet.dispatch.view'],
         'candidates' => ['fleet.dispatch.assign', 'fleet.dispatch.approve'],
         'missions' => ['fleet.mission.view'],
+        'my-missions' => ['fleet.request.create', 'fleet.mission.execute'],
         'destinations' => ['fleet.destination.view', 'fleet.destination.manage'],
     ];
     $allowed = $rules[$page] ?? [];
@@ -38,7 +39,7 @@ function fleet_page_guard(array $user, string $page): void
 }
 
 $activePage = trim((string) ($_GET['page'] ?? 'dashboard'));
-$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations'];
+$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions'];
 if (!in_array($activePage, $validPages, true)) $activePage = 'dashboard';
 fleet_page_guard($user, $activePage);
 
@@ -80,6 +81,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 flash('success', 'تخصیص با موفقیت تأیید شد. شناسه تخصیص: ' . $id);
                 $returnPage = 'missions';
                 break;
+            case 'driver_start_mission':
+                fleet_driver_start_assignment($user, (int) ($_POST['assignment_id'] ?? 0));
+                flash('success', 'شروع مأموریت ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
+            case 'driver_board_passenger':
+                fleet_driver_passenger_event($user, (int) ($_POST['assignment_id'] ?? 0), (int) ($_POST['itinerary_id'] ?? 0), 'board');
+                flash('success', 'سوارشدن مسافر ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
+            case 'driver_alight_passenger':
+                fleet_driver_passenger_event($user, (int) ($_POST['assignment_id'] ?? 0), (int) ($_POST['itinerary_id'] ?? 0), 'alight');
+                flash('success', 'پیاده‌شدن مسافر ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
+            case 'driver_complete_mission':
+                fleet_driver_complete_assignment($user, (int) ($_POST['assignment_id'] ?? 0));
+                flash('success', 'پایان مأموریت ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
+            case 'driver_report_issue':
+                fleet_driver_report_issue($user, (int) ($_POST['assignment_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
+                flash('success', 'گزارش مشکل/تأخیر ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
             case 'cancel_request':
                 fleet_cancel_request($user, (int) ($_POST['request_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
                 flash('success', 'درخواست لغو شد.');
@@ -116,6 +142,15 @@ try {
     exit;
 }
 
+$currentDriverId = fleet_current_driver_id($user);
+if ($activePage === 'my-missions' && $currentDriverId <= 0) {
+    security_log_access_denied($user, 'active fleet driver', 'fleet-my-missions');
+    http_response_code(403);
+    render_header('فضای کاری راننده', $user);
+    echo '<section class="page-heading"><h1>دسترسی راننده فعال نیست</h1><p>برای مشاهده برنامه مأموریت‌ها، حساب کاربری باید در فهرست رانندگان فعال ناوگان ثبت شده باشد.</p></section>';
+    render_footer();
+    exit;
+}
 $canDispatch = user_can($user, 'fleet.dispatch.view');
 $canManageDrivers = user_can($user, 'fleet.driver.manage');
 $canManageVehicles = user_can($user, 'fleet.vehicle.manage');
@@ -151,6 +186,12 @@ if ($activePage === 'drivers' && $canManageDrivers) {
     $activeUsers = db()->query("SELECT u.id, u.full_name, u.username FROM users u WHERE u.is_active = 1 AND NOT EXISTS (SELECT 1 FROM fleet_drivers d WHERE d.user_id = u.id) ORDER BY u.full_name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 }
 
+$driverAssignments = [];
+if ($activePage === 'my-missions' && $currentDriverId > 0) {
+    $dq = db()->prepare("SELECT a.id AS assignment_id, a.status AS assignment_status, a.starts_at, a.ends_at, a.mission_leg_id, m.id AS mission_id, m.mission_no, r.request_no, r.purpose, v.plate_number, v.vehicle_code FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id = a.mission_leg_id JOIN fleet_missions m ON m.id = l.mission_id JOIN fleet_mission_requests mr ON mr.mission_id = m.id AND mr.status = 'active' JOIN fleet_requests r ON r.id = mr.request_id JOIN fleet_vehicles v ON v.id = a.vehicle_id WHERE a.driver_id = ? AND a.status IN ('approved','started') ORDER BY a.starts_at ASC LIMIT 100");
+    $dq->execute([$currentDriverId]);
+    $driverAssignments = $dq->fetchAll(PDO::FETCH_ASSOC);
+}
 $missions = [];
 if (in_array($activePage, ['dashboard', 'missions'], true) && user_can($user, 'fleet.mission.view')) {
     $missions = db()->query("SELECT m.id, m.mission_no, m.status, m.planned_start, m.planned_end, r.request_no, r.purpose, u.full_name AS driver_name, v.plate_number FROM fleet_missions m JOIN fleet_mission_requests mr ON mr.mission_id = m.id AND mr.status = 'active' JOIN fleet_requests r ON r.id = mr.request_id LEFT JOIN fleet_mission_legs l ON l.mission_id = m.id AND l.sequence_no = 1 LEFT JOIN fleet_assignments a ON a.mission_leg_id = l.id AND a.status IN ('approved','started','completed') LEFT JOIN fleet_drivers d ON d.id = a.driver_id LEFT JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id ORDER BY m.planned_start DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
@@ -188,6 +229,7 @@ if ($canDispatch) $nav['dispatch'] = 'صف تخصیص';
 if (user_can_any($user, ['fleet.driver.view', 'fleet.driver.manage', 'fleet.driver.presence'])) $nav['drivers'] = 'رانندگان';
 if (user_can_any($user, ['fleet.vehicle.view', 'fleet.vehicle.manage'])) $nav['vehicles'] = 'خودروها';
 if (user_can($user, 'fleet.mission.view')) $nav['missions'] = 'مأموریت‌ها';
+if ($currentDriverId > 0) $nav['my-missions'] = 'برنامه راننده';
 if (user_can_any($user, ['fleet.destination.view', 'fleet.destination.manage'])) $nav['destinations'] = 'مقصدها';
 
 render_header('مدیریت ناوگان', $user);
@@ -293,6 +335,23 @@ render_header('مدیریت ناوگان', $user);
   <section class="fleet-panel"><h2>پیشنهادهای تخصیص</h2><?php if (!$candidates): ?><div class="fleet-empty">پیشنهادی پیدا نشد یا همه گزینه‌ها بررسی شده‌اند.</div><?php else: ?><div class="fleet-note">رتبه‌بندی فعلی براساس تناسب ظرفیت و امکان‌پذیری رزرو/حضور/مجوز مقصد است. امتیاز مسیر تا اتصال سرویس مسیریابی آفلاین محاسبه نمی‌شود.</div><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>راننده</th><th>خودرو</th><th>ظرفیت</th><th>امتیاز</th><th>وضعیت</th><th>دلیل عدم احراز</th><th>تأیید</th></tr></thead><tbody><?php foreach ($candidates as $c): $reject=json_decode((string)($c['rejection_codes_json']??'[]'),true)?:[]; ?><tr><td><?= e($c['full_name']) ?></td><td><?= e($c['vehicle_code'].' — '.$c['plate_number']) ?></td><td><?= (int)$c['operational_capacity'] ?></td><td><?= e((string)$c['score']) ?></td><td><span class="fleet-pill <?= (int)$c['eligible']===1?'':'bad' ?>"><?= (int)$c['eligible']===1?'واجد شرایط':'غیرمجاز' ?></span></td><td><?= e(implode('، ',$reject)) ?></td><td><?php if ($canApprove && (int)$c['eligible']===1 && $c['decision_status']==='pending'): ?><form method="post" class="fleet-inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="approve_candidate"><input type="hidden" name="return_page" value="missions"><input type="hidden" name="candidate_id" value="<?= (int)$c['id'] ?>"><input name="reason" required placeholder="دلیل تأیید"><button class="button small" type="submit">تأیید تخصیص</button></form><?php else: ?><?= e($c['decision_status']) ?><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
 <?php elseif ($activePage === 'missions'): ?>
   <section class="fleet-panel"><h2>مأموریت‌های تخصیص‌یافته</h2><?php if (!$missions): ?><div class="fleet-empty">هنوز مأموریت تأییدشده‌ای وجود ندارد.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>شماره مأموریت</th><th>درخواست</th><th>شرح</th><th>راننده</th><th>خودرو</th><th>شروع برنامه‌ای</th><th>پایان برنامه‌ای</th><th>وضعیت</th></tr></thead><tbody><?php foreach ($missions as $m): ?><tr><td><?= e($m['mission_no']) ?></td><td><?= e($m['request_no']) ?></td><td><?= e($m['purpose']) ?></td><td><?= e($m['driver_name']??'—') ?></td><td><?= e($m['plate_number']??'—') ?></td><td><?= e($m['planned_start']) ?></td><td><?= e($m['planned_end']) ?></td><td><?= e($m['status']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
+
+<?php elseif ($activePage === 'my-missions'): ?>
+  <section class="fleet-panel"><h2>برنامه مأموریت‌های من</h2>
+  <?php if (!$driverAssignments): ?><div class="fleet-empty">در حال حاضر مأموریت تخصیص‌یافته‌ای برای شما وجود ندارد.</div><?php else: ?>
+    <?php foreach ($driverAssignments as $assignment): ?>
+      <article class="fleet-panel" style="border-style:dashed">
+        <div class="fleet-head"><div><strong><?= e($assignment['mission_no']) ?></strong><p><?= e($assignment['request_no'].' — '.$assignment['purpose']) ?></p><p class="fleet-muted"><?= e($assignment['starts_at'].' تا '.$assignment['ends_at']) ?> · <?= e($assignment['vehicle_code'].' / '.$assignment['plate_number']) ?></p></div><span class="fleet-pill"><?= e($assignment['assignment_status']) ?></span></div>
+        <?php if ($assignment['assignment_status']==='approved'): ?><form method="post" class="fleet-actions"><?= csrf_field() ?><input type="hidden" name="action" value="driver_start_mission"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="assignment_id" value="<?= (int)$assignment['assignment_id'] ?>"><button class="button" type="submit">شروع مأموریت</button></form><?php endif; ?>
+        <?php $itq=db()->prepare('SELECT i.id, i.status, p.full_name_snapshot, ps.note AS pickup_note, ds.note AS dropoff_note FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id=i.passenger_id AND p.request_id=i.request_id JOIN fleet_mission_stops ps ON ps.id=i.pickup_mission_stop_id JOIN fleet_mission_stops ds ON ds.id=i.dropoff_mission_stop_id WHERE i.mission_leg_id=? AND i.mission_id=? ORDER BY i.sequence_no'); $itq->execute([(int)$assignment['mission_leg_id'],(int)$assignment['mission_id']]); $itineraries=$itq->fetchAll(PDO::FETCH_ASSOC); ?>
+        <?php if ($itineraries): ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>مسافر</th><th>مبدأ سوارشدن</th><th>مقصد پیاده‌شدن</th><th>وضعیت</th><th>ثبت رویداد</th></tr></thead><tbody><?php foreach ($itineraries as $it): ?><tr><td><?= e($it['full_name_snapshot']) ?></td><td><?= e($it['pickup_note']??'—') ?></td><td><?= e($it['dropoff_note']??'—') ?></td><td><?= e($it['status']) ?></td><td><?php if ($assignment['assignment_status']==='started' && $it['status']==='planned'): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="driver_board_passenger"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="assignment_id" value="<?= (int)$assignment['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int)$it['id'] ?>"><button class="button small" type="submit">ثبت سوارشدن</button></form><?php elseif ($assignment['assignment_status']==='started' && $it['status']==='boarded'): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="driver_alight_passenger"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="assignment_id" value="<?= (int)$assignment['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int)$it['id'] ?>"><button class="button small" type="submit">ثبت پیاده‌شدن</button></form><?php else: ?>—<?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
+        <?php if ($assignment['assignment_status']==='started'): ?>
+          <div class="fleet-grid"><form method="post" class="fleet-inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="driver_report_issue"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="assignment_id" value="<?= (int)$assignment['assignment_id'] ?>"><input name="reason" required placeholder="شرح تأخیر یا مشکل"><button class="button secondary small" type="submit">ثبت مشکل</button></form>
+          <form method="post" class="fleet-inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="driver_complete_mission"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="assignment_id" value="<?= (int)$assignment['assignment_id'] ?>"><button class="button" type="submit">اتمام مأموریت</button></form></div>
+        <?php endif; ?>
+      </article>
+    <?php endforeach; ?>
+  <?php endif; ?></section>
 <?php elseif ($activePage === 'destinations'): ?>
   <?php if ($canManageDestinations): ?><section class="fleet-grid"><div class="fleet-panel"><h2>ثبت مقصد</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="save_destination"><input type="hidden" name="return_page" value="destinations"><div class="fleet-field"><label>کد مقصد</label><input name="destination_code" required></div><div class="fleet-field"><label>عنوان</label><input name="title" required></div><div class="fleet-field"><label>نوع</label><select name="destination_type"><option value="office">اداری</option><option value="city">شهری</option><option value="restricted">محدود</option><option value="other">سایر</option></select></div><div class="fleet-field"><label>شناسه مکانی PostGIS</label><input name="geo_ref" required maxlength="36" placeholder="UUID از سرویس نقشه"></div><div class="fleet-field full"><label>نشانی نمایشی</label><input name="address_snapshot" maxlength="500"></div><div class="fleet-field full"><label><input type="checkbox" name="is_restricted" value="1"> مقصد محدود است و نیاز به مجوز راننده دارد</label></div><div class="fleet-actions fleet-field full"><button class="button" type="submit">ثبت مقصد</button></div></form></div>
   <div class="fleet-panel"><h2>اعطای مجوز ورود راننده</h2><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="grant_destination"><input type="hidden" name="return_page" value="destinations"><div class="fleet-field"><label>راننده</label><select name="driver_id" required><option value="">انتخاب راننده</option><?php foreach ($drivers as $d): ?><option value="<?= (int)$d['id'] ?>"><?= e($d['full_name']) ?></option><?php endforeach; ?></select></div><div class="fleet-field"><label>مقصد</label><select name="destination_id" required><option value="">انتخاب مقصد</option><?php foreach ($destinations as $d): if ((int)$d['is_restricted']===1): ?><option value="<?= (int)$d['id'] ?>"><?= e($d['title']) ?></option><?php endif; endforeach; ?></select></div><div class="fleet-field"><label>شروع اعتبار</label><input type="datetime-local" name="valid_from" required value="<?= e(date('Y-m-d\\TH:i')) ?>"></div><div class="fleet-field"><label>پایان اعتبار (اختیاری)</label><input type="datetime-local" name="valid_until"></div><div class="fleet-field full"><label>علت</label><input name="reason" maxlength="500"></div><div class="fleet-actions fleet-field full"><button class="button" type="submit">اعطای مجوز</button></div></form></div></section><?php endif; ?>
