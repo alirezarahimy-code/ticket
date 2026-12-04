@@ -19,7 +19,7 @@ function fleet_require_schema(): void
         'fleet_vehicles', 'fleet_drivers', 'fleet_driver_vehicle_history',
         'fleet_driver_presence', 'fleet_driver_status_events', 'fleet_driver_reservations', 'fleet_vehicle_reservations',
         'fleet_requests', 'fleet_request_passengers', 'fleet_request_stops',
-        'fleet_request_events', 'fleet_missions', 'fleet_mission_requests',
+        'fleet_request_events', 'fleet_priority_rules', 'fleet_missions', 'fleet_mission_requests',
         'fleet_mission_legs', 'fleet_assignments', 'fleet_destinations',
         'fleet_driver_destination_permissions', 'fleet_assignment_candidates',
         'fleet_approvals', 'fleet_audit_logs', 'fleet_mission_stops', 'fleet_passenger_itinerary',
