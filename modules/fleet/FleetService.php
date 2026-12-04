@@ -839,3 +839,237 @@ function fleet_driver_report_issue(array $user, int $assignmentId, string $reaso
         throw $e;
     }
 }
+
+
+function fleet_save_executive_service(array $user, array $input): int
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) throw new RuntimeException('مجوز مدیریت سرویس مدیران را ندارید.');
+    $code = strtoupper(trim((string) ($input['service_code'] ?? '')));
+    $title = trim((string) ($input['title'] ?? ''));
+    $period = (string) ($input['service_period'] ?? '');
+    $targetTime = trim((string) ($input['target_time'] ?? ''));
+    if (!preg_match('/^[A-Z0-9_-]{2,32}$/', $code) || $title === '' || !in_array($period, ['morning', 'evening'], true) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $targetTime)) {
+        throw new RuntimeException('کد، عنوان، نوع سرویس و ساعت هدف معتبر نیست.');
+    }
+    $q = db()->prepare('INSERT INTO fleet_executive_services (service_code, title, service_period, target_time, window_before_minutes, window_after_minutes, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
+    $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), $period, $targetTime . ':00', max(0, min(240, (int) ($input['window_before_minutes'] ?? 30))), max(0, min(240, (int) ($input['window_after_minutes'] ?? 60))), (int) $user['id']]);
+    $id = (int) db()->lastInsertId();
+    fleet_audit(db(), (int) $user['id'], 'executive_service', $id, 'executive_service_created', ['code' => $code, 'period' => $period, 'target_time' => $targetTime]);
+    return $id;
+}
+
+function fleet_add_executive_member(array $user, array $input): int
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) throw new RuntimeException('مجوز مدیریت اعضای سرویس مدیران را ندارید.');
+    $serviceId = (int) ($input['service_id'] ?? 0);
+    $userId = (int) ($input['user_id'] ?? 0);
+    $homeGeoRef = strtolower(trim((string) ($input['home_geo_ref'] ?? '')));
+    $validFrom = trim((string) ($input['valid_from'] ?? ''));
+    $validUntil = trim((string) ($input['valid_until'] ?? ''));
+    $sequence = max(1, min(999, (int) ($input['pickup_sequence'] ?? 1)));
+    if ($serviceId <= 0 || $userId <= 0 || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $homeGeoRef)
+        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $validFrom)
+        || ($validUntil !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil) || $validUntil < $validFrom))) {
+        throw new RuntimeException('کاربر، شناسه مکانی منزل یا بازه اعتبار عضویت معتبر نیست.');
+    }
+    $pdo = db();
+    $q = $pdo->prepare('SELECT full_name FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
+    $q->execute([$userId]);
+    $name = $q->fetchColumn();
+    if (!$name) throw new RuntimeException('کاربر انتخاب‌شده فعال نیست.');
+    $service = $pdo->prepare('SELECT id FROM fleet_executive_services WHERE id = ? AND is_active = 1 LIMIT 1');
+    $service->execute([$serviceId]);
+    if (!$service->fetchColumn()) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
+    $insert = $pdo->prepare('INSERT INTO fleet_executive_service_members (service_id, user_id, member_name_snapshot, home_geo_ref, valid_from, valid_until, pickup_sequence, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
+    $insert->execute([$serviceId, $userId, mb_substr((string) $name, 0, 190, 'UTF-8'), $homeGeoRef, $validFrom, $validUntil !== '' ? $validUntil : null, $sequence, (int) $user['id']]);
+    $id = (int) $pdo->lastInsertId();
+    fleet_audit($pdo, (int) $user['id'], 'executive_service_member', $id, 'executive_service_member_added', ['service_id' => $serviceId, 'user_id' => $userId, 'pickup_sequence' => $sequence]);
+    return $id;
+}
+
+function fleet_add_executive_stop(array $user, array $input): int
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) throw new RuntimeException('مجوز مدیریت توقف‌های سرویس مدیران را ندارید.');
+    $serviceId = (int) ($input['service_id'] ?? 0);
+    $sequence = max(1, min(999, (int) ($input['sequence_no'] ?? 0)));
+    $memberId = (int) ($input['member_id'] ?? 0) ?: null;
+    $stopType = (string) ($input['stop_type'] ?? '');
+    $geoRef = strtolower(trim((string) ($input['geo_ref'] ?? '')));
+    if ($serviceId <= 0 || !in_array($stopType, ['pickup', 'dropoff'], true)
+        || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $geoRef)) {
+        throw new RuntimeException('سرویس، نوع توقف یا شناسه مکانی معتبر نیست.');
+    }
+    $pdo = db();
+    $service = $pdo->prepare('SELECT id FROM fleet_executive_services WHERE id = ? AND is_active = 1 LIMIT 1');
+    $service->execute([$serviceId]);
+    if (!$service->fetchColumn()) throw new RuntimeException('سرویس فعال پیدا نشد.');
+    if ($memberId !== null) {
+        $member = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1');
+        $member->execute([$memberId, $serviceId]);
+        if (!$member->fetchColumn()) throw new RuntimeException('عضو انتخاب‌شده متعلق به این سرویس فعال نیست.');
+    }
+    $insert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
+    $insert->execute([$serviceId, $sequence, $memberId, $stopType, $geoRef]);
+    $id = (int) $pdo->lastInsertId();
+    fleet_audit($pdo, (int) $user['id'], 'executive_service_stop', $id, 'executive_service_stop_added', ['service_id' => $serviceId, 'sequence_no' => $sequence, 'stop_type' => $stopType]);
+    return $id;
+}
+
+function fleet_create_executive_run(array $user, array $input): int
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) throw new RuntimeException('مجوز برنامه‌ریزی سرویس مدیران را ندارید.');
+    $serviceId = (int) ($input['service_id'] ?? 0);
+    $driverId = (int) ($input['driver_id'] ?? 0);
+    $vehicleId = (int) ($input['vehicle_id'] ?? 0);
+    $serviceDate = trim((string) ($input['service_date'] ?? ''));
+    $runNo = max(1, min(999, (int) ($input['run_no'] ?? 1)));
+    if ($serviceId <= 0 || $driverId <= 0 || $vehicleId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $serviceDate)) throw new RuntimeException('سرویس، تاریخ، راننده یا خودرو معتبر نیست.');
+    $start = fleet_datetime((string) ($input['planned_start'] ?? ''), 'شروع سرویس');
+    $end = fleet_datetime((string) ($input['planned_end'] ?? ''), 'پایان سرویس');
+    if ($end <= $start || substr($start, 0, 10) !== $serviceDate || substr($end, 0, 10) !== $serviceDate || $start <= fleet_now()) throw new RuntimeException('بازه اجرای سرویس باید در همان تاریخ و در آینده باشد.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $serviceQ = $pdo->prepare('SELECT id, service_period FROM fleet_executive_services WHERE id = ? AND is_active = 1 FOR UPDATE');
+        $serviceQ->execute([$serviceId]);
+        $service = $serviceQ->fetch(PDO::FETCH_ASSOC);
+        if (!$service) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
+        $stopsQ = $pdo->prepare('SELECT s.id, s.sequence_no, s.member_id, s.stop_type, s.geo_ref, m.member_name_snapshot FROM fleet_executive_service_stops s LEFT JOIN fleet_executive_service_members m ON m.id = s.member_id WHERE s.service_id = ? AND s.is_active = 1 ORDER BY s.sequence_no');
+        $stopsQ->execute([$serviceId]);
+        $stops = $stopsQ->fetchAll(PDO::FETCH_ASSOC);
+        if (!$stops) throw new RuntimeException('پیش از برنامه‌ریزی اجرا، حداقل یک توقف فعال برای سرویس تعریف کنید.');
+        $driverQ = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
+        $driverQ->execute([$driverId]);
+        $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
+        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده و خودروی انتخاب‌شده با خودروی ثابت راننده سازگار نیستند.');
+        $vehicleQ = $pdo->prepare("SELECT is_active, status FROM fleet_vehicles WHERE id = ? FOR UPDATE");
+        $vehicleQ->execute([$vehicleId]);
+        $vehicle = $vehicleQ->fetch(PDO::FETCH_ASSOC);
+        if (!$vehicle || (int) $vehicle['is_active'] !== 1 || $vehicle['status'] !== 'active') throw new RuntimeException('خودرو فعال و آماده نیست.');
+        if ($serviceDate === date('Y-m-d')) {
+            $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
+            $presence->execute([$driverId]);
+            if ($presence->fetchColumn() !== 'present') throw new RuntimeException('برای سرویس امروز، حضور راننده باید ثبت شده باشد.');
+        }
+        foreach ([['fleet_driver_reservations', 'driver_id', $driverId], ['fleet_vehicle_reservations', 'vehicle_id', $vehicleId]] as [$table, $column, $id]) {
+            $check = $pdo->prepare("SELECT id FROM $table WHERE $column = ? AND status IN ('active','confirmed') AND starts_at < ? AND ends_at > ? LIMIT 1 FOR UPDATE");
+            $check->execute([$id, $end, $start]);
+            if ($check->fetchColumn()) throw new RuntimeException('راننده یا خودرو در این بازه رزرو متعارض دارد.');
+        }
+        $driverReservation = $pdo->prepare("INSERT INTO fleet_driver_reservations (driver_id, starts_at, ends_at, reservation_type, status, source_type, note, created_by) VALUES (?, ?, ?, 'executive_service', 'active', 'executive_run', ?, ?)");
+        $driverReservation->execute([$driverId, $start, $end, 'سرویس مدیران ' . $serviceDate, (int) $user['id']]);
+        $driverReservationId = (int) $pdo->lastInsertId();
+        $vehicleReservation = $pdo->prepare("INSERT INTO fleet_vehicle_reservations (vehicle_id, starts_at, ends_at, reservation_type, status, source_type, note, created_by) VALUES (?, ?, ?, 'executive_service', 'active', 'executive_run', ?, ?)");
+        $vehicleReservation->execute([$vehicleId, $start, $end, 'سرویس مدیران ' . $serviceDate, (int) $user['id']]);
+        $vehicleReservationId = (int) $pdo->lastInsertId();
+        $run = $pdo->prepare("INSERT INTO fleet_executive_service_runs (service_id, service_date, run_no, driver_id, vehicle_id, driver_reservation_id, vehicle_reservation_id, status, planned_start, planned_end, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?)");
+        $run->execute([$serviceId, $serviceDate, $runNo, $driverId, $vehicleId, $driverReservationId, $vehicleReservationId, $start, $end, (int) $user['id']]);
+        $runId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE fleet_driver_reservations SET source_id = ? WHERE id = ?')->execute([$runId, $driverReservationId]);
+        $pdo->prepare('UPDATE fleet_vehicle_reservations SET source_id = ? WHERE id = ?')->execute([$runId, $vehicleReservationId]);
+        $snapshot = ['service_id' => $serviceId, 'service_period' => $service['service_period'], 'service_date' => $serviceDate, 'run_no' => $runNo, 'stops' => $stops];
+        $event = $pdo->prepare("INSERT INTO fleet_executive_run_events (run_id, service_stop_id, event_code, event_at, actor_user_id, reason, metadata_json) VALUES (?, NULL, 'plan_snapshot', NOW(), ?, 'Snapshot برنامه سرویس هنگام ایجاد اجرا', ?)");
+        $event->execute([$runId, (int) $user['id'], json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+        fleet_audit($pdo, (int) $user['id'], 'executive_run', $runId, 'executive_run_created', ['service_id' => $serviceId, 'driver_id' => $driverId, 'vehicle_id' => $vehicleId, 'service_date' => $serviceDate, 'run_no' => $runNo]);
+        $pdo->commit();
+        return $runId;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_start_executive_run(array $user, int $runId): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT * FROM fleet_executive_service_runs WHERE id = ? AND driver_id = ? FOR UPDATE');
+        $q->execute([$runId, $driverId]);
+        $run = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$run || $run['status'] !== 'planned') throw new RuntimeException('اجرای سرویس برای شروع در دسترس نیست.');
+        $now = fleet_now();
+        if (strtotime($now) < strtotime((string) $run['planned_start']) - 1800 || strtotime($now) >= strtotime((string) $run['planned_end'])) throw new RuntimeException('زمان فعلی خارج از بازه شروع سرویس است.');
+        if ((string) $run['service_date'] === date('Y-m-d')) {
+            $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
+            $presence->execute([$driverId]);
+            if ($presence->fetchColumn() !== 'present') throw new RuntimeException('برای شروع سرویس امروز باید حضور شما ثبت شده باشد.');
+        }
+        $pdo->prepare("UPDATE fleet_executive_service_runs SET status = 'in_progress', actual_start = NOW() WHERE id = ?")->execute([$runId]);
+        $pdo->prepare('UPDATE fleet_driver_status_events SET ended_at = NOW() WHERE driver_id = ? AND ended_at IS NULL')->execute([$driverId]);
+        $status = $pdo->prepare("INSERT INTO fleet_driver_status_events (driver_id, status, started_at, source_type, source_id, reason, actor_user_id) VALUES (?, 'executive_service', NOW(), 'executive_run', ?, 'شروع سرویس مدیران', ?)");
+        $status->execute([$driverId, $runId, (int) $user['id']]);
+        $event = $pdo->prepare("INSERT INTO fleet_executive_run_events (run_id, event_code, event_at, actor_user_id, reason) VALUES (?, 'run_started', NOW(), ?, 'راننده شروع سرویس را ثبت کرد')");
+        $event->execute([$runId, (int) $user['id']]);
+        fleet_audit($pdo, (int) $user['id'], 'executive_run', $runId, 'executive_run_started', ['driver_id' => $driverId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_complete_executive_stop(array $user, int $runId, int $stopId): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $runQ = $pdo->prepare('SELECT * FROM fleet_executive_service_runs WHERE id = ? AND driver_id = ? FOR UPDATE');
+        $runQ->execute([$runId, $driverId]);
+        $run = $runQ->fetch(PDO::FETCH_ASSOC);
+        if (!$run || $run['status'] !== 'in_progress') throw new RuntimeException('ثبت توقف فقط هنگام اجرای سرویس ممکن است.');
+        $stopQ = $pdo->prepare('SELECT id, sequence_no, stop_type FROM fleet_executive_service_stops WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1');
+        $stopQ->execute([$stopId, (int) $run['service_id']]);
+        $stop = $stopQ->fetch(PDO::FETCH_ASSOC);
+        if (!$stop) throw new RuntimeException('توقف انتخاب‌شده متعلق به این سرویس فعال نیست.');
+        $exists = $pdo->prepare("SELECT COUNT(*) FROM fleet_executive_run_events WHERE run_id = ? AND service_stop_id = ? AND event_code = 'stop_completed'");
+        $exists->execute([$runId, $stopId]);
+        if ((int) $exists->fetchColumn() > 0) throw new RuntimeException('این توقف قبلاً تکمیل شده است.');
+        $event = $pdo->prepare("INSERT INTO fleet_executive_run_events (run_id, service_stop_id, event_code, event_at, actor_user_id, reason, metadata_json) VALUES (?, ?, 'stop_completed', NOW(), ?, ?, ?)");
+        $event->execute([$runId, $stopId, (int) $user['id'], 'توقف توسط راننده تکمیل شد', json_encode(['sequence_no' => (int) $stop['sequence_no'], 'stop_type' => $stop['stop_type']], JSON_UNESCAPED_UNICODE)]);
+        fleet_audit($pdo, (int) $user['id'], 'executive_run', $runId, 'executive_stop_completed', ['service_stop_id' => $stopId, 'sequence_no' => (int) $stop['sequence_no']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_complete_executive_run(array $user, int $runId): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT * FROM fleet_executive_service_runs WHERE id = ? AND driver_id = ? FOR UPDATE');
+        $q->execute([$runId, $driverId]);
+        $run = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$run || $run['status'] !== 'in_progress') throw new RuntimeException('اجرای سرویس در وضعیت قابل خاتمه نیست.');
+        $snapshotQ = $pdo->prepare("SELECT metadata_json FROM fleet_executive_run_events WHERE run_id = ? AND event_code = 'plan_snapshot' ORDER BY id ASC LIMIT 1");
+        $snapshotQ->execute([$runId]);
+        $snapshot = json_decode((string) $snapshotQ->fetchColumn(), true) ?: [];
+        $snapshotStops = is_array($snapshot['stops'] ?? null) ? $snapshot['stops'] : [];
+        if (!$snapshotStops) throw new RuntimeException('Snapshot توقف‌های اجرای سرویس موجود نیست.');
+        $completedQ = $pdo->prepare("SELECT COUNT(DISTINCT service_stop_id) FROM fleet_executive_run_events WHERE run_id = ? AND event_code = 'stop_completed'");
+        $completedQ->execute([$runId]);
+        if ((int) $completedQ->fetchColumn() < count($snapshotStops)) throw new RuntimeException('تا ثبت تکمیل همه توقف‌های سرویس، پایان اجرا مجاز نیست.');
+        $pdo->prepare("UPDATE fleet_executive_service_runs SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([$runId]);
+        $pdo->prepare("UPDATE fleet_driver_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $run['driver_reservation_id']]);
+        $pdo->prepare("UPDATE fleet_vehicle_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $run['vehicle_reservation_id']]);
+        $pdo->prepare('UPDATE fleet_driver_status_events SET ended_at = NOW() WHERE driver_id = ? AND ended_at IS NULL')->execute([$driverId]);
+        $status = $pdo->prepare("INSERT INTO fleet_driver_status_events (driver_id, status, started_at, source_type, source_id, reason, actor_user_id) VALUES (?, 'available', NOW(), 'executive_run', ?, 'پایان سرویس مدیران', ?)");
+        $status->execute([$driverId, $runId, (int) $user['id']]);
+        $event = $pdo->prepare("INSERT INTO fleet_executive_run_events (run_id, event_code, event_at, actor_user_id, reason) VALUES (?, 'run_completed', NOW(), ?, 'راننده پایان سرویس را ثبت کرد')");
+        $event->execute([$runId, (int) $user['id']]);
+        fleet_audit($pdo, (int) $user['id'], 'executive_run', $runId, 'executive_run_completed', ['driver_id' => $driverId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
