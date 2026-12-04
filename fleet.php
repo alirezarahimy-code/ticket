@@ -93,6 +93,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 flash('success', 'تخصیص با موفقیت تأیید شد. شناسه تخصیص: ' . $id);
                 $returnPage = 'missions';
                 break;
+            case 'create_transfer_leg':
+                $id = fleet_create_transfer_leg($user, $_POST);
+                flash('success', 'مرحله جایگزین و درخواست تحویل دوطرفه ایجاد شد. شناسه تخصیص: ' . $id);
+                $returnPage = 'missions';
+                break;
+            case 'driver_confirm_transfer':
+                fleet_driver_confirm_transfer($user, (int) ($_POST['transfer_id'] ?? 0), (string) ($_POST['side'] ?? ''));
+                flash('success', 'تأیید تحویل/دریافت ثبت شد.');
+                $returnPage = 'my-missions';
+                break;
             case 'driver_start_mission':
                 fleet_driver_start_assignment($user, (int) ($_POST['assignment_id'] ?? 0));
                 flash('success', 'شروع مأموریت ثبت شد.');
@@ -226,13 +236,13 @@ $drivers = [];
 $vehicles = [];
 $destinations = [];
 $activeUsers = [];
-if (($canViewDrivers || $canManageExecutive) && in_array($activePage, ['dashboard', 'drivers', 'dispatch', 'destinations', 'executive-services'], true)) {
+if (($canViewDrivers || $canManageExecutive) && in_array($activePage, ['dashboard', 'drivers', 'dispatch', 'destinations', 'executive-services', 'missions'], true)) {
     $drivers = db()->query("SELECT d.id, d.user_id, d.default_vehicle_id, d.is_active, u.full_name, u.username, v.vehicle_code, v.plate_number, v.operational_capacity, p.status AS presence_status FROM fleet_drivers d JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = d.default_vehicle_id LEFT JOIN fleet_driver_presence p ON p.driver_id = d.id AND p.work_date = CURRENT_DATE() ORDER BY d.is_active DESC, u.full_name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 }
-if (($canViewVehicles || $canManageExecutive) && in_array($activePage, ['dashboard', 'vehicles', 'drivers', 'dispatch', 'executive-services'], true)) {
+if (($canViewVehicles || $canManageExecutive) && in_array($activePage, ['dashboard', 'vehicles', 'drivers', 'dispatch', 'executive-services', 'missions'], true)) {
     $vehicles = db()->query('SELECT * FROM fleet_vehicles ORDER BY is_active DESC, vehicle_code LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
 }
-if ($canViewDestinations && in_array($activePage, ['dashboard', 'destinations', 'new-request', 'dispatch'], true)) {
+if ($canViewDestinations && in_array($activePage, ['dashboard', 'destinations', 'new-request', 'dispatch', 'missions'], true)) {
     $destinations = db()->query('SELECT * FROM fleet_destinations WHERE is_active = 1 ORDER BY title LIMIT 500')->fetchAll(PDO::FETCH_ASSOC);
 }
 if (($activePage === 'drivers' && $canManageDrivers) || ($activePage === 'executive-services' && $canManageExecutive)) {
@@ -258,6 +268,18 @@ if ($activePage === 'settings' && user_can($user, 'fleet.settings.manage')) {
     $orgUnits = db()->query('SELECT id, name, parent_id, unit_type, sort_order FROM org_units WHERE is_active = 1 ORDER BY company_id, parent_id, sort_order, name')->fetchAll(PDO::FETCH_ASSOC);
     $activePriorityRule = db()->query('SELECT * FROM fleet_priority_rules WHERE is_active = 1 ORDER BY rule_version DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: null;
     $priorityConfig = $activePriorityRule ? (json_decode((string) $activePriorityRule['config_json'], true) ?: []) : [];
+}
+$transferRows = [];
+$transferGroups = [];
+if ($activePage === 'missions' && $canAssign) {
+    $transferRows = db()->query("SELECT i.id AS itinerary_id, i.passenger_id, i.request_id, p.full_name_snapshot, r.request_no, m.id AS mission_id, m.mission_no, a.id AS assignment_id, a.driver_id AS from_driver_id, u.full_name AS from_driver_name, last_stop.geo_ref AS handover_geo_ref, last_stop.note AS handover_note FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id=i.passenger_id AND p.request_id=i.request_id JOIN fleet_requests r ON r.id=i.request_id JOIN fleet_mission_legs l ON l.id=i.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id JOIN fleet_assignments a ON a.mission_leg_id=l.id JOIN fleet_drivers d ON d.id=a.driver_id JOIN users u ON u.id=d.user_id JOIN (SELECT mission_leg_id, MAX(sequence_no) AS max_sequence FROM fleet_mission_stops GROUP BY mission_leg_id) last_seq ON last_seq.mission_leg_id=l.id JOIN fleet_mission_stops last_stop ON last_stop.mission_leg_id=l.id AND last_stop.sequence_no=last_seq.max_sequence WHERE i.status='boarded' AND a.status='started' AND m.status='in_progress' AND NOT EXISTS (SELECT 1 FROM fleet_passenger_transfers t WHERE t.from_itinerary_id=i.id AND t.status IN ('pending','confirmed')) ORDER BY a.id, i.id")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($transferRows as $transferRow) $transferGroups[(int)$transferRow['assignment_id']][] = $transferRow;
+}
+$transferConfirmations = [];
+if ($activePage === 'my-missions' && $currentDriverId > 0) {
+    $tc = db()->prepare("SELECT t.id, t.status, t.transferred_at, t.reason, t.passenger_condition, t.from_driver_confirmed_at, t.to_driver_confirmed_at, p.full_name_snapshot, m.mission_no, fa.driver_id AS from_driver_id, fu.full_name AS from_driver_name, ta.driver_id AS to_driver_id, tu.full_name AS to_driver_name FROM fleet_passenger_transfers t JOIN fleet_request_passengers p ON p.id=t.passenger_id JOIN fleet_mission_legs fl ON fl.id=t.from_mission_leg_id JOIN fleet_missions m ON m.id=fl.mission_id JOIN fleet_assignments fa ON fa.id=t.from_assignment_id JOIN fleet_drivers fd ON fd.id=fa.driver_id JOIN users fu ON fu.id=fd.user_id JOIN fleet_assignments ta ON ta.id=t.to_assignment_id JOIN fleet_drivers td ON td.id=ta.driver_id JOIN users tu ON tu.id=td.user_id WHERE t.status='pending' AND (fa.driver_id=? OR ta.driver_id=?) ORDER BY t.transferred_at");
+    $tc->execute([$currentDriverId, $currentDriverId]);
+    $transferConfirmations = $tc->fetchAll(PDO::FETCH_ASSOC);
 }
 $driverExecutiveRuns = [];
 if ($activePage === 'my-missions' && $currentDriverId > 0) {
