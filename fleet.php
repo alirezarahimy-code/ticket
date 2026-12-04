@@ -449,8 +449,8 @@ render_header('مدیریت ناوگان', $user);
     <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="save_priority_rule"><input type="hidden" name="return_page" value="settings">
       <div class="fleet-form-grid">
         <div class="fleet-field"><label>عنوان قاعده</label><input name="title" required maxlength="190" value="اولویت سازمانی ناوگان"></div>
-        <div class="fleet-field"><label>وزن جایگاه سازمانی</label><input type="number" name="organization_weight" min="1" max="10000000" value="<?= (int)($activePriorityRule['organization_weight']??1000) ?>" required></div>
-        <div class="fleet-field"><label>وزن فوریت</label><input type="number" name="urgency_weight" min="1" max="100000" value="<?= (int)($activePriorityRule['urgency_weight']??100) ?>" required></div>
+        <div class="fleet-field"><label>وزن جایگاه سازمانی</label><input type="number" name="organization_weight" min="1" max="100000" value="<?= (int)($activePriorityRule['organization_weight']??1000) ?>" required></div>
+        <div class="fleet-field"><label>وزن فوریت</label><input type="number" name="urgency_weight" min="1" max="10000" value="<?= (int)($activePriorityRule['urgency_weight']??100) ?>" required></div>
       </div>
       <div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>واحد سازمانی</th><th>نوع</th><th>سطح چارت</th><th>رتبه اولویت</th></tr></thead><tbody>
       <?php foreach ($orgUnits as $ou): $oid=(int)$ou['id']; $defaultRank=($orgDepth[$oid]*100)+max(1,min(99,(int)$ou['sort_order']))+1; $rank=(int)($priorityConfig['org_unit_rank'][(string)$oid]??$defaultRank); ?>
