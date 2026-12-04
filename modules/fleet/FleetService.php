@@ -234,7 +234,6 @@ function fleet_create_request(array $user, array $input): int
         foreach ($outboundWaypoints as $waypointGeo) {
             $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $waypointGeo, 'target_at' => null, 'notes' => $waypointTitles[$waypointGeo]];
         }
-        $outboundDropoffSequence = $sequence;
         $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'dropoff', 'geo_ref' => $destGeo, 'target_at' => null, 'notes' => $destination];
         if ($returnRequired) {
             $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'pickup', 'geo_ref' => $destGeo, 'target_at' => $returnAt, 'notes' => $destination];
