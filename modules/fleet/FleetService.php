@@ -1001,6 +1001,13 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
             $itinerary->execute([(int) $transfer['from_itinerary_id']]);
             $fromItinerary = $itinerary->fetch(PDO::FETCH_ASSOC);
             if (!$fromItinerary) throw new RuntimeException('برنامه مسافر در مرحله قبلی دیگر در وضعیت سوارشده نیست.');
+            $handoverOrder = $pdo->prepare('SELECT sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ?');
+            $handoverOrder->execute([(int) $fromItinerary['dropoff_mission_stop_id'], (int) $transfer['from_mission_leg_id']]);
+            $handoverSequence = $handoverOrder->fetchColumn();
+            if ($handoverSequence === false) throw new RuntimeException('توقف تحویل در مرحله قبلی پیدا نشد.');
+            $priorStops = $pdo->prepare("SELECT COUNT(*) FROM fleet_mission_stops WHERE mission_leg_id = ? AND sequence_no < ? AND status NOT IN ('completed','skipped')");
+            $priorStops->execute([(int) $transfer['from_mission_leg_id'], (int) $handoverSequence]);
+            if ((int) $priorStops->fetchColumn() > 0) throw new RuntimeException('تا تکمیل توقف‌های قبل از محل تحویل، تأیید نهایی تحویل مجاز نیست.');
             $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([(int) $transfer['from_itinerary_id']]);
             $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status <> 'alighted'");
             $remainingAtStop->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
