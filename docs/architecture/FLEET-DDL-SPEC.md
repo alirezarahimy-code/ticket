@@ -112,7 +112,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
 - `user_id INT UNSIGNED NULL FK users SET NULL`, `full_name_snapshot VARCHAR(190) NOT NULL`, `phone_snapshot VARCHAR(80) NULL`
 - `passenger_kind VARCHAR(16) NOT NULL DEFAULT 'employee'` (employee, guest)
-- `pickup_stop_id BIGINT UNSIGNED NULL`, `dropoff_stop_id BIGINT UNSIGNED NULL` (FKها پس از ایجاد fleet_request_stops اضافه شوند)
+- `pickup_stop_id BIGINT UNSIGNED NULL`, `dropoff_stop_id BIGINT UNSIGNED NULL`؛ FKهای مرکب `(pickup_stop_id,request_id)` و `(dropoff_stop_id,request_id)` به `fleet_request_stops(id,request_id)` پس از ایجاد هر دو جدول افزوده شوند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, dropped, transferred, cancelled)
 - `special_note VARCHAR(500) NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Index: `(request_id,status)`, `(user_id)`.
@@ -123,7 +123,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `geo_ref CHAR(36) NULL`
 - `target_at DATETIME NULL`, `dwell_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0`, `notes VARCHAR(500) NULL`
 - `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- Unique: `(request_id,sequence_no)`; Index: `(geo_ref)`.
+- Unique: `(request_id,sequence_no)`, `(id,request_id)` برای FK مرکب passenger؛ Index: `(geo_ref)`.
 - برای هر مسافر pickup/dropoff باید به توقف همان درخواست اشاره کند؛ این شرط در service validator کنترل می‌شود.
 
 **fleet_request_events**
@@ -146,7 +146,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_mission_requests**
 - `id BIGINT UNSIGNED PK`, `mission_id BIGINT UNSIGNED NOT NULL FK fleet_missions RESTRICT`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
 - `status VARCHAR(20) NOT NULL DEFAULT 'active'`, `attached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `detached_at DATETIME NULL`, `decision_reason VARCHAR(500) NULL`
-- Unique: `(mission_id,request_id)` و `UNIQUE(mission_id,request_id,status)`؛ Index: `(request_id,status)`. فقط یک اتصال active برای هر request مجاز است؛ با قفل ردیف request و بررسی اتصال active در transaction enforce می‌شود.
+- Unique: `(mission_id,request_id)`؛ Index: `(request_id,status)`. فقط یک اتصال active برای هر request مجاز است؛ با قفل ردیف request و بررسی اتصال active در transaction enforce می‌شود.
 - درخواست در یک زمان فقط به یک مأموریت فعال متصل می‌شود؛ در transaction و قفل درخواست کنترل شود.
 
 **fleet_mission_legs**
@@ -182,7 +182,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `sequence_no SMALLINT UNSIGNED NOT NULL`, `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, completed, cancelled).
 - `boarded_at DATETIME NULL`, `alighted_at DATETIME NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`.
 - Unique: `(passenger_id,sequence_no)`, `(id,passenger_id)`؛ Index: `(mission_id,mission_leg_id)`, `(request_id,mission_id)`, `(pickup_mission_stop_id,mission_leg_id)`, `(dropoff_mission_stop_id,mission_leg_id)`.
-- قیود مرکب لازم: passenger `(id,request_id)`؛ mission_request `(mission_id,request_id,status)` با status=active در validator؛ leg `(id,mission_id)`؛ stop `(id,mission_leg_id)`. از آنجا که FK نمی‌تواند status را به مقدار ثابت محدود کند، اتصال active با قفل request و service validator در همان transaction کنترل می‌شود.
+- FKهای مرکب لازم: `(passenger_id,request_id)` به passenger `(id,request_id)`؛ `(mission_id,request_id)` به mission_request `(mission_id,request_id)`؛ `(mission_leg_id,mission_id)` به leg `(id,mission_id)`؛ pickup و dropoff هر دو به stop `(id,mission_leg_id)`. active بودن mission_request با قفل request و service validator در همان transaction کنترل می‌شود.
 
 **fleet_passenger_transfers**
 - `id BIGINT UNSIGNED PK`, `passenger_id BIGINT UNSIGNED NOT NULL FK fleet_request_passengers RESTRICT`
@@ -317,21 +317,21 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 ## 4. قواعد تمامیت که صرفاً با DDL تضمین نمی‌شوند
 
 1. درخواست باید حداقل یک مسافر و حداقل یک مبدأ و مقصد معتبر داشته باشد.
-2. itinerary باید از طریق FKهای مرکب به passenger/request، request/mission فعال، mission/leg و stopهای همان leg محدود شود؛ اعتبار active بودن اتصال و همسانی دو itinerary در transfer با transaction/service validator کنترل می‌شود.
-3. passenger_count باید با تعداد passenger rows همخوان باشد.
-4. pickup و dropoff هر مسافر باید متعلق به همان request باشند.
-4. زمان پایان هر بازه از شروع بزرگ‌تر باشد.
-5. ظرفیت عملیاتی خودرو از ظرفیت صندلی بیشتر نباشد و مجموع مسافران leg از ظرفیت تجاوز نکند.
-6. مأموریت مشترک فقط با حفظ درخواست‌های مستقل و تأیید مسئول ناوگان انجام شود.
-7. درخواست فعال هم‌زمان در دو مأموریت نباشد.
-8. تمام توقف‌های مسیر، از جمله توقف‌های میانی، مشمول کنترل مجوز مقصد هستند.
-9. تعویض راننده فقط با assignment جدید، تحویل رسمی مسافر و ثبت تأییدهای لازم انجام شود.
-10. سرویس صبح/عصر مدیران رزرو منابع ایجاد می‌کند و با مأموریت اصلی هم‌پوشانی ندارد.
-11. رزرو آینده به وضعیت حضور امروز وابسته نیست؛ حضور در زمان اجرا دوباره بررسی می‌شود.
-12. عدم حضور هنگام اجرا باید هشدار و پیشنهاد جایگزین ایجاد کند، نه حذف خودکار رزرو/مأموریت.
-14. در نبود PostGIS، ثبت/پیگیری غیرمکانی ادامه می‌یابد؛ انتخاب نقطه و مسیریابی باید به‌صورت کنترل‌شده unavailable اعلام شود.
-15. عملیات تغییردهنده وضعیت باید در transaction و همراه با audit انجام شود؛ audit failure برای عملیات حساس باید موجب rollback شود.
-16. هرگونه bypass مجوز مقصد نیازمند استثنای زمان‌دار و تأیید صریح است.
+2. passenger_count باید با تعداد passenger rows همخوان باشد.
+3. FKهای مرکب passenger و request_stop تضمین می‌کنند pickup/dropoff متعلق به همان درخواست باشند.
+4. itinerary باید از طریق FKهای مرکب به passenger/request، request/mission، mission/leg و هر دو stop همان leg محدود شود.
+5. اتصال request به mission فقط در یک زمان active باشد؛ با قفل ردیف request و بررسی مجدد داخل transaction enforce می‌شود.
+6. پایان هر بازه از شروع بزرگ‌تر باشد و همه بازه‌ها نیمه‌باز [start,end) تفسیر شوند.
+7. ظرفیت عملیاتی خودرو از ظرفیت صندلی بیشتر نباشد و مجموع مسافران leg از ظرفیت تجاوز نکند.
+8. مأموریت مشترک فقط با حفظ درخواست‌های مستقل و تأیید مسئول ناوگان انجام شود.
+9. تمام توقف‌های مسیر، از جمله توقف‌های میانی، مشمول کنترل مجوز مقصد هستند.
+10. تعویض راننده فقط با assignment جدید، انتقال رسمی itinerary و ثبت تأییدهای لازم انجام شود.
+11. انتقال مسافر باید دو itinerary متعلق به همان passenger و assignmentهای منطبق با legها را وصل کند؛ متفاوت بودن legها، ترتیب زمانی، دو تأیید راننده و approval مسئول در service validator کنترل می‌شود.
+12. سرویس صبح/عصر مدیران رزرو منابع ایجاد می‌کند و با مأموریت اصلی هم‌پوشانی ندارد.
+13. رزرو آینده به وضعیت حضور امروز وابسته نیست؛ حضور در زمان اجرا دوباره بررسی می‌شود.
+14. عدم حضور هنگام اجرا باید هشدار و پیشنهاد جایگزین ایجاد کند، نه حذف خودکار رزرو/مأموریت.
+15. در نبود PostGIS، ثبت/پیگیری غیرمکانی ادامه می‌یابد؛ انتخاب نقطه و مسیریابی باید به‌صورت کنترل‌شده unavailable اعلام شود.
+16. عملیات تغییردهنده وضعیت باید در transaction و همراه با audit انجام شود؛ audit failure برای عملیات حساس موجب rollback می‌شود. bypass مجوز مقصد فقط با استثنای زمان‌دار و تأیید صریح ممکن است.
 
 ## 5. نکات باز پیش از SQL اجرایی
 
