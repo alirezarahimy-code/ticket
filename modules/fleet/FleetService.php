@@ -1003,10 +1003,12 @@ function fleet_create_executive_run(array $user, array $input): int
         $driverQ->execute([$driverId]);
         $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
         if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['default_vehicle_id'] !== $vehicleId) throw new RuntimeException('راننده و خودروی انتخاب‌شده با خودروی ثابت راننده سازگار نیستند.');
-        $vehicleQ = $pdo->prepare("SELECT is_active, status FROM fleet_vehicles WHERE id = ? FOR UPDATE");
+        $vehicleQ = $pdo->prepare("SELECT is_active, status, operational_capacity FROM fleet_vehicles WHERE id = ? FOR UPDATE");
         $vehicleQ->execute([$vehicleId]);
         $vehicle = $vehicleQ->fetch(PDO::FETCH_ASSOC);
         if (!$vehicle || (int) $vehicle['is_active'] !== 1 || $vehicle['status'] !== 'active') throw new RuntimeException('خودرو فعال و آماده نیست.');
+        $memberIds = array_values(array_unique(array_filter(array_map(static fn(array $stop): int => (int) ($stop['member_id'] ?? 0), $stops))));
+        if (count($memberIds) > (int) $vehicle['operational_capacity']) throw new RuntimeException('ظرفیت عملیاتی خودرو برای تعداد مدیران این سرویس کافی نیست.');
         if ($serviceDate === date('Y-m-d')) {
             $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
             $presence->execute([$driverId]);
