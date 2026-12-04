@@ -338,6 +338,109 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     }
 }
 
+function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
+{
+    if (!user_can($user, 'fleet.dispatch.assign')) throw new RuntimeException('مجوز پیشنهاد تجمیع درخواست‌ها را ندارید.');
+    $requestIds = array_values(array_unique(array_filter(array_map('intval', $rawRequestIds), static fn(int $id): bool => $id > 0)));
+    sort($requestIds, SORT_NUMERIC);
+    if (count($requestIds) < 2 || count($requestIds) > 10) throw new RuntimeException('برای تجمیع باید بین ۲ تا ۱۰ درخواست انتخاب کنید.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $requests = [];
+        $requestQuery = $pdo->prepare('SELECT * FROM fleet_requests WHERE id = ? FOR UPDATE');
+        $stopQuery = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no');
+        foreach ($requestIds as $requestId) {
+            $requestQuery->execute([$requestId]);
+            $request = $requestQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$request || !in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('یکی از درخواست‌های انتخاب‌شده دیگر در وضعیت قابل تخصیص نیست.');
+            $stopQuery->execute([$requestId]);
+            $stops = $stopQuery->fetchAll(PDO::FETCH_ASSOC);
+            $byType = [];
+            foreach ($stops as $stop) $byType[(string) $stop['stop_type']] = $stop;
+            if (empty($byType['pickup']) || empty($byType['dropoff'])) throw new RuntimeException('مبدأ یا مقصد یکی از درخواست‌ها ناقص است.');
+            $request['_stops'] = $byType;
+            $requests[] = $request;
+        }
+        $first = $requests[0];
+        $firstPickup = $first['_stops']['pickup'];
+        $firstDropoff = $first['_stops']['dropoff'];
+        if (empty($firstDropoff['geo_ref'])) throw new RuntimeException('مقصد همه درخواست‌ها باید در فهرست مقصدهای مکانی ثبت شده باشد.');
+        $start = (string) $first['required_at'];
+        if ($start <= fleet_now()) throw new RuntimeException('زمان درخواست‌های انتخاب‌شده گذشته است.');
+        $returnRequired = (int) $first['return_required'];
+        $returnAt = $first['return_at'] ?: null;
+        $passengerTotal = 0;
+        $allGeoRefs = [];
+        foreach ($requests as $request) {
+            $pickup = $request['_stops']['pickup'];
+            $dropoff = $request['_stops']['dropoff'];
+            if ((string) $request['required_at'] !== $start
+                || (int) $request['return_required'] !== $returnRequired
+                || (($request['return_at'] ?: null) !== $returnAt)
+                || (string) ($pickup['geo_ref'] ?? '') !== (string) ($firstPickup['geo_ref'] ?? '')
+                || (string) ($dropoff['geo_ref'] ?? '') !== (string) $firstDropoff['geo_ref']
+                || trim((string) $pickup['notes']) !== trim((string) $firstPickup['notes'])
+                || trim((string) $dropoff['notes']) !== trim((string) $firstDropoff['notes'])) {
+                throw new RuntimeException('این درخواست‌ها از نظر زمان، مبدأ، مقصد یا برنامه بازگشت کاملاً سازگار نیستند؛ تجمیع ایمن انجام نشد.');
+            }
+            $passengerTotal += (int) $request['passenger_count'];
+            foreach ($request['_stops'] as $stop) if (!empty($stop['geo_ref'])) $allGeoRefs[] = (string) $stop['geo_ref'];
+        }
+        if ($passengerTotal > 60) throw new RuntimeException('تعداد مسافران گروه از سقف ظرفیت قابل پشتیبانی ناوگان بیشتر است.');
+        $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $destCheck->execute([(string) $firstDropoff['geo_ref']]);
+        if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد گروه در فهرست مقصدهای فعال ثبت نشده است.');
+        $end = $returnRequired && $returnAt ? (string) $returnAt : date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
+        if ($end <= $start) throw new RuntimeException('بازه زمانی مأموریت گروه معتبر نیست.');
+        $allGeoRefs = array_values(array_unique($allGeoRefs));
+        $drivers = $pdo->query("SELECT d.id AS driver_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id")->fetchAll(PDO::FETCH_ASSOC);
+        $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
+        $mq = $pdo->prepare("INSERT INTO fleet_missions (mission_no, status, planned_start, planned_end, created_by, dispatcher_note) VALUES (?, 'planning', ?, ?, ?, ?)");
+        $mq->execute([$missionNo, $start, $end, (int) $user['id'], 'پیشنهاد تجمیع درخواست‌ها: ' . implode(',', $requestIds)]);
+        $missionId = (int) $pdo->lastInsertId();
+        $link = $pdo->prepare("INSERT INTO fleet_mission_requests (mission_id, request_id, status) VALUES (?, ?, 'proposed')");
+        foreach ($requestIds as $requestId) $link->execute([$missionId, $requestId]);
+        $leg = $pdo->prepare("INSERT INTO fleet_mission_legs (mission_id, sequence_no, status, planned_start, planned_end) VALUES (?, 1, 'planned', ?, ?)");
+        $leg->execute([$missionId, $start, $end]);
+        $candidateInsert = $pdo->prepare('INSERT INTO fleet_assignment_candidates (mission_id, driver_id, vehicle_id, score, algorithm_version, eligible, rejection_codes_json, explanation_json, generated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        foreach ($drivers as $driver) {
+            $reasons = [];
+            if ((int) $driver['operational_capacity'] < $passengerTotal) $reasons[] = 'capacity';
+            if (substr($start, 0, 10) === date('Y-m-d')) {
+                $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE()');
+                $presence->execute([(int) $driver['driver_id']]);
+                if ($presence->fetchColumn() !== 'present') $reasons[] = 'not_present_today';
+            }
+            $dr = $pdo->prepare("SELECT COUNT(*) FROM fleet_driver_reservations WHERE driver_id = ? AND status IN ('active','confirmed') AND starts_at < ? AND ends_at > ?");
+            $dr->execute([(int) $driver['driver_id'], $end, $start]);
+            if ((int) $dr->fetchColumn() > 0) $reasons[] = 'driver_reserved';
+            $vr = $pdo->prepare("SELECT COUNT(*) FROM fleet_vehicle_reservations WHERE vehicle_id = ? AND status IN ('active','confirmed') AND starts_at < ? AND ends_at > ?");
+            $vr->execute([(int) $driver['default_vehicle_id'], $end, $start]);
+            if ((int) $vr->fetchColumn() > 0) $reasons[] = 'vehicle_reserved';
+            if ($allGeoRefs) {
+                $marks = implode(',', array_fill(0, count($allGeoRefs), '?'));
+                $destinations = $pdo->prepare("SELECT id FROM fleet_destinations WHERE geo_ref IN ($marks) AND is_restricted = 1 AND is_active = 1");
+                $destinations->execute($allGeoRefs);
+                foreach ($destinations->fetchAll(PDO::FETCH_COLUMN) as $destinationId) {
+                    $permission = $pdo->prepare('SELECT COUNT(*) FROM fleet_driver_destination_permissions WHERE driver_id = ? AND destination_id = ? AND is_active = 1 AND valid_from <= ? AND (valid_until IS NULL OR valid_until >= ?)');
+                    $permission->execute([(int) $driver['driver_id'], (int) $destinationId, $start, $end]);
+                    if ((int) $permission->fetchColumn() === 0) $reasons[] = 'restricted_destination:' . (int) $destinationId;
+                }
+            }
+            $score = max(0, ((int) $driver['operational_capacity'] - $passengerTotal) * 1000 + ((int) $driver['seat_capacity'] - (int) $driver['operational_capacity']) * 10);
+            $explanation = ['capacity_fit' => $score, 'request_count' => count($requests), 'passenger_count' => $passengerTotal, 'start' => $start, 'end' => $end, 'route_score' => null, 'note' => 'تجمیع فقط برای درخواست‌های دارای زمان، مبدأ و مقصد یکسان انجام شده است؛ امتیاز مسیر هنوز به سرویس routing متصل نیست.'];
+            $candidateInsert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v1-shared-capacity', $reasons ? 0 : 1, $reasons ? json_encode(array_values(array_unique($reasons)), JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
+        }
+        fleet_audit($pdo, (int) $user['id'], 'mission', $missionId, 'shared_assignment_candidates_generated', ['request_ids' => $requestIds, 'passenger_count' => $passengerTotal, 'candidate_count' => count($drivers)]);
+        $pdo->commit();
+        return $missionId;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function fleet_approve_candidate(array $user, int $candidateId, string $reason = ''): int
 {
     if (!user_can($user, 'fleet.dispatch.approve')) throw new RuntimeException('مجوز تأیید تخصیص ندارید.');
