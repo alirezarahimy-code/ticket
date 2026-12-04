@@ -115,7 +115,10 @@ function fleet_create_request(array $user, array $input): int
     $returnAt = $returnRequired ? fleet_datetime((string) ($input['return_at'] ?? ''), 'زمان بازگشت') : null;
     if ($returnAt !== null && $returnAt <= $requiredAt) throw new RuntimeException('زمان بازگشت باید بعد از زمان رفت باشد.');
     if ($requiredAt < fleet_now()) throw new RuntimeException('زمان موردنیاز نمی‌تواند در گذشته باشد.');
-    $urgency = in_array(($input['urgency'] ?? 'normal'), ['normal', 'urgent', 'critical'], true) ? (string) $input['urgency'] : 'normal';
+    $requestedUrgency = (string) ($input['urgency'] ?? 'normal');
+    $urgency = user_can($user, 'fleet.request.urgency_override') && in_array($requestedUrgency, ['normal', 'urgent', 'critical'], true)
+        ? $requestedUrgency
+        : 'normal';
     $passengerLines = preg_split('/\\R/u', trim((string) ($input['passengers'] ?? ''))) ?: [];
     $passengerNames = [];
     foreach ($passengerLines as $line) {
