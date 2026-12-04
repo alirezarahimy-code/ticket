@@ -574,15 +574,21 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $missionStopIds[(int) $stop['sequence_no']] = (int) $pdo->lastInsertId();
         }
         if (!isset($missionStopIds[1], $missionStopIds[2])) throw new RuntimeException('مبدأ و مقصد مأموریت کامل نیست.');
+        $hasReturn = false;
+        foreach ($requests as $request) if ((int) $request['return_required'] === 1) $hasReturn = true;
+        if ($hasReturn && !isset($missionStopIds[3], $missionStopIds[4])) throw new RuntimeException('توقف‌های مسیر بازگشت کامل نیستند.');
         $passengerQuery = $pdo->prepare('SELECT id FROM fleet_request_passengers WHERE request_id = ? ORDER BY id');
         $updatePassenger = $pdo->prepare('UPDATE fleet_request_passengers SET pickup_stop_id = ?, dropoff_stop_id = ? WHERE id = ? AND request_id = ?');
-        $insertItinerary = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, 1, 'planned')");
+        $insertItinerary = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned')");
         foreach ($requests as $request) {
             $requestId = (int) $request['id'];
             $passengerQuery->execute([$requestId]);
             foreach ($passengerQuery->fetchAll(PDO::FETCH_COLUMN) as $passengerId) {
                 $updatePassenger->execute([(int) $missionStopIds[1], (int) $missionStopIds[2], (int) $passengerId, $requestId]);
-                $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[1], (int) $missionStopIds[2]]);
+                $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[1], (int) $missionStopIds[2], 1]);
+                if ((int) $request['return_required'] === 1) {
+                    $insertItinerary->execute([(int) $passengerId, $requestId, $missionId, (int) $candidate['leg_id'], (int) $missionStopIds[3], (int) $missionStopIds[4], 2]);
+                }
             }
             $oldStatus = (string) $request['status'];
             $pdo->prepare("UPDATE fleet_requests SET status = 'assigned' WHERE id = ?")->execute([$requestId]);
