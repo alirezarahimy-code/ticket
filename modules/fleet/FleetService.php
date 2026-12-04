@@ -207,7 +207,12 @@ function fleet_create_request(array $user, array $input): int
         $readWaypoints = static function (string $key) use ($input): array {
             $raw = $input[$key] ?? [];
             if (!is_array($raw)) throw new RuntimeException('فهرست توقف‌های میانی معتبر نیست.');
-            $values = array_values(array_filter(array_map(static fn($v): string => strtolower(trim((string) $v)), $raw), static fn(string $v): bool => $v !== ''));
+            $values = [];
+            foreach ($raw as $rawValue) {
+                if (!is_scalar($rawValue)) throw new RuntimeException('مقدار یکی از توقف‌های میانی معتبر نیست.');
+                $value = strtolower(trim((string) $rawValue));
+                if ($value !== '') $values[] = $value;
+            }
             if (count($values) > 3 || count($values) !== count(array_unique($values))) throw new RuntimeException('برای هر مسیر حداکثر سه توقف میانی یکتا مجاز است.');
             foreach ($values as $value) {
                 if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $value)) throw new RuntimeException('شناسه یکی از توقف‌های میانی معتبر نیست.');
