@@ -827,13 +827,14 @@ function fleet_create_transfer_leg(array $user, array $input): int
     $missionId = (int) ($input['mission_id'] ?? 0);
     $driverId = (int) ($input['driver_id'] ?? 0);
     $vehicleId = (int) ($input['vehicle_id'] ?? 0);
+    $handoverStopId = (int) ($input['handover_stop_id'] ?? 0);
     $handoverGeo = strtolower(trim((string) ($input['handover_geo_ref'] ?? '')));
     $destinationGeo = strtolower(trim((string) ($input['destination_geo_ref'] ?? '')));
     $transferAt = fleet_datetime((string) ($input['transfer_at'] ?? ''), 'زمان تحویل مسافر');
     $plannedEnd = fleet_datetime((string) ($input['planned_end'] ?? ''), 'پایان مرحله جدید');
     $reason = trim((string) ($input['reason'] ?? ''));
     $condition = trim((string) ($input['passenger_condition'] ?? ''));
-    if ($missionId <= 0 || $driverId <= 0 || $vehicleId <= 0 || $reason === '' || $plannedEnd <= $transferAt || $transferAt < fleet_now()
+    if ($missionId <= 0 || $driverId <= 0 || $vehicleId <= 0 || $handoverStopId <= 0 || $reason === '' || $plannedEnd <= $transferAt || $transferAt < fleet_now()
         || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $handoverGeo)
         || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $destinationGeo)
         || $handoverGeo === $destinationGeo) {
@@ -863,9 +864,12 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $futureItinerary = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND sequence_no > ? AND status <> 'alighted'");
             $futureItinerary->execute([(int) $row['passenger_id'], (int) $row['sequence_no']]);
             if ((int) $futureItinerary->fetchColumn() > 0) throw new RuntimeException('برای این مسافر هنوز بخش سفر بعدی در برنامه فعلی باقی مانده است؛ انتقال فقط از آخرین بخش تعیین‌تکلیف‌نشده مجاز است.');
-            $finalDestinationQ = $pdo->prepare("SELECT geo_ref FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'dropoff' ORDER BY sequence_no DESC LIMIT 1");
-            $finalDestinationQ->execute([(int) $row['request_id']]);
-            if ((string) $finalDestinationQ->fetchColumn() !== $destinationGeo) throw new RuntimeException('مقصد مرحله جایگزین باید با مقصد نهایی ثبت‌شده در درخواست مسافر یکسان باشد.');
+            $finalDestinationQ = $pdo->prepare('SELECT geo_ref FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? LIMIT 1');
+            $finalDestinationQ->execute([(int) $row['dropoff_mission_stop_id'], (int) $row['mission_leg_id']]);
+            if ((string) $finalDestinationQ->fetchColumn() !== $destinationGeo) throw new RuntimeException('مقصد مرحله جایگزین باید با مقصد همین بخش از itinerary مسافر یکسان باشد.');
+            $requestWaypoint = $pdo->prepare("SELECT sequence_no FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'waypoint' AND geo_ref = ? LIMIT 1");
+            $requestWaypoint->execute([(int) $row['request_id'], $handoverGeo]);
+            if (!$requestWaypoint->fetchColumn()) throw new RuntimeException('محل تحویل باید یکی از توقف‌های میانی مسیر همین مسافر باشد.');
             if ($fromAssignmentId && ((int) $row['from_assignment_id'] !== $fromAssignmentId || (int) $row['mission_leg_id'] !== $fromLegId)) {
                 throw new RuntimeException('همه مسافران یک نوبت تحویل باید از یک راننده و یک مرحله جاری باشند.');
             }
@@ -879,14 +883,18 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $fromRows[] = $row;
         }
         if ($driverId === $fromDriverId) throw new RuntimeException('راننده مرحله بعد باید با راننده فعلی متفاوت باشد.');
-        $handoverStopId = (int) $fromRows[0]['dropoff_mission_stop_id'];
-        foreach ($fromRows as $fromRow) {
-            if ((int) $fromRow['dropoff_mission_stop_id'] !== $handoverStopId) throw new RuntimeException('همه مسافران یک نوبت تحویل باید در یک توقف مشترک پیاده/تحویل شوند.');
-        }
-        $handoverStopQuery = $pdo->prepare('SELECT id, geo_ref FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? LIMIT 1 FOR UPDATE');
+        $handoverStopQuery = $pdo->prepare("SELECT id, geo_ref, sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? AND stop_type = 'waypoint' FOR UPDATE");
         $handoverStopQuery->execute([$handoverStopId, $fromLegId]);
         $handoverStop = $handoverStopQuery->fetch(PDO::FETCH_ASSOC);
-        if (!$handoverStop || (string) $handoverStop['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید با توقف مقصد مسافر در مرحله راننده فعلی مطابقت داشته باشد.');
+        if (!$handoverStop || (string) $handoverStop['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید یک توقف میانی معتبر در مرحله راننده فعلی باشد.');
+        $sequenceCheck = $pdo->prepare('SELECT p.sequence_no AS pickup_sequence, d.sequence_no AS dropoff_sequence FROM fleet_mission_stops p JOIN fleet_mission_stops d ON d.id = ? WHERE p.id = ? AND p.mission_leg_id = ? AND d.mission_leg_id = ?');
+        foreach ($fromRows as $fromRow) {
+            $sequenceCheck->execute([(int) $fromRow['dropoff_mission_stop_id'], (int) $fromRow['pickup_mission_stop_id'], $fromLegId, $fromLegId]);
+            $segment = $sequenceCheck->fetch(PDO::FETCH_ASSOC);
+            if (!$segment || (int) $handoverStop['sequence_no'] <= (int) $segment['pickup_sequence'] || (int) $handoverStop['sequence_no'] >= (int) $segment['dropoff_sequence']) {
+                throw new RuntimeException('توقف تحویل باید بین مبدأ و مقصد همین بخش سفر مسافر قرار داشته باشد.');
+            }
+        }
         $driverLock = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id = d.user_id WHERE d.id = ? FOR UPDATE');
         $driverLock->execute([$driverId]);
         $driver = $driverLock->fetch(PDO::FETCH_ASSOC);
@@ -941,6 +949,7 @@ function fleet_create_transfer_leg(array $user, array $input): int
         $toItineraryInsert = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned')");
         $transferInsert = $pdo->prepare("INSERT INTO fleet_passenger_transfers (passenger_id, from_itinerary_id, to_itinerary_id, from_mission_leg_id, to_mission_leg_id, from_assignment_id, to_assignment_id, geo_ref, transferred_at, reason, passenger_condition, approved_by, approved_at, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pending', ?)");
         foreach ($fromRows as $fromRow) {
+            $pdo->prepare('UPDATE fleet_passenger_itinerary SET dropoff_mission_stop_id = ? WHERE id = ? AND status = \'boarded\'')->execute([$handoverStopId, (int) $fromRow['id']]);
             $seqQ = $pdo->prepare('SELECT COALESCE(MAX(sequence_no), 0) + 1 FROM fleet_passenger_itinerary WHERE passenger_id = ?');
             $seqQ->execute([(int) $fromRow['passenger_id']]);
             $itinerarySequence = (int) $seqQ->fetchColumn();
