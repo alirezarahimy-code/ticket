@@ -110,7 +110,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 
 **fleet_request_passengers**
 - `id BIGINT UNSIGNED PK`, `request_id BIGINT UNSIGNED NOT NULL FK fleet_requests RESTRICT`
-- `user_id INT UNSIGNED NULL FK users SET NULL`, `full_name_snapshot VARCHAR(190) NOT NULL`, `phone_snapshot VARCHAR(80) NULL`
+- `user_id INT UNSIGNED NULL FK users SET NULL`, `full_name_snapshot VARCHAR(190) NOT NULL`
 - `passenger_kind VARCHAR(16) NOT NULL DEFAULT 'employee'` (employee, guest)
 - `pickup_stop_id BIGINT UNSIGNED NULL`, `dropoff_stop_id BIGINT UNSIGNED NULL`؛ FKهای مرکب `(pickup_stop_id,request_id)` و `(dropoff_stop_id,request_id)` به `fleet_request_stops(id,request_id)` پس از ایجاد هر دو جدول افزوده شوند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'` (planned, onboard, dropped, transferred, cancelled)
@@ -338,12 +338,12 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 این موارد باید در بازبینی DDL نهایی بسته شوند؛ تا آن زمان ساخت `043-fleet-core.sql` مجاز نیست:
 - تعیین نسخه دقیق MySQL/MariaDB هدف و امکان واقعی پشتیبانی از نوع JSON و رفتار CHECK در کمینه نسخه اعلام‌شده.
 - قرارداد collation و نرمال‌سازی پلاک مشخص شد: utf8mb4_unicode_ci و الگوریتم نرمال‌سازی plate_number_key در همین سند.
-- سیاست نگهداری `phone_snapshot` مسافر باید پیش از فعال‌سازی فرم‌ها تصویب شود؛ تا آن زمان فیلد nullable است و در UI دریافت تلفن اختیاری/غیرفعال می‌ماند. داده مکانی منزل فقط در PostGIS و با `home_geo_ref` نگهداری می‌شود و متن آدرس منزل در MariaDB ذخیره نمی‌شود.
+- شماره تماس مسافر در دامنه نسخه اول جمع‌آوری یا ذخیره نمی‌شود؛ در صورت نیاز آتی باید با هدف، دسترسی و مدت نگهداری مصوب به‌صورت تغییر مستقل افزوده شود. داده مکانی منزل فقط در PostGIS و با `home_geo_ref` نگهداری می‌شود و متن آدرس منزل در MariaDB ذخیره نمی‌شود.
 - قرارداد حذف درخواست‌کننده مشخص است: FK با SET NULL و snapshot نام برای حفظ سابقه باقی می‌ماند.
 - کاتالوگ و ماتریس پیشنهادی مجوزهای ناوگان در سند FLEET-DDL-REVIEW.md تعریف شده است؛ پیاده‌سازی آن در permissions.php بخشی از بسته کد مرحله توسعه خواهد بود و Migration نباید نقش‌های جدول users را تغییر دهد.
 - روش تولید شماره‌ها نهایی شد: `FR-` و `MS-` به‌علاوه ULID تولیدشده با منبع تصادفی امن PHP؛ unique index در DB برخورد احتمالی را رد می‌کند و تولیدکننده در صورت duplicate یک بار retry می‌کند.
 - پیاده‌سازی و آزمون تراکنش اتمیک برای assignment و executive run؛ رزروها باید در همان transaction ساخته شوند و ردیف مرجع راننده/خودرو قفل شود.
-- تعیین و تصویب مدت نگهداری داده تماس مسافر و audit پیش از فعال‌سازی عملیاتی.
+- مدت نگهداری audit باید از سیاست رسمی سازمان تبعیت کند؛ تا تصویب آن هیچ purge خودکاری برای audit فعال نمی‌شود.
 - مدل اجرای سرویس نهایی شد: چند run مستقل در روز با run_no و unique(service_id,service_date,run_no) پشتیبانی می‌شود.
 - قرارداد reservation و اتصال FK آن به assignment و executive run در بازبینی اصلاح شد.
 - تأیید مدل مناطق محدود: مقصد نقطه‌ای در MariaDB و هندسه منطقه در PostGIS با geo_ref.
