@@ -79,26 +79,26 @@ try {
     $baseTables = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('users','org_units');"
     if ($baseTables -ne "2") { throw "The target must be a pre-upgrade 1.63.12 clone containing users and org_units." }
 
-    $existingFleet = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';"
+    $existingFleet = Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%';"
     if ($existingFleet -ne "0") { throw "Safety stop: target already contains fleet_* tables. Use a clean pre-migration clone." }
 
     $sql = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $MigrationPath), [System.Text.Encoding]::UTF8)
     if ([string]::IsNullOrWhiteSpace($sql)) { throw "Migration file is empty." }
 
     Invoke-Migration $sql
-    $firstTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
+    $firstTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%';")
     $firstFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
-    $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' AND engine = 'InnoDB';")
+    $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%' AND engine = 'InnoDB';")
     if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
     if ($firstInnoDb -ne $expectedTables) { throw "Only $firstInnoDb of $expectedTables fleet tables use InnoDB." }
 
-    $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' ORDER BY table_name;") -split "\r?\n")
+    $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%' ORDER BY table_name;") -split "\r?\n")
     Invoke-Migration $sql
-    $secondTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
+    $secondTables = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%';")
     $secondFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'fleet\_%';")
-    $secondInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' AND engine = 'InnoDB';")
-    $secondNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\_%' ORDER BY table_name;") -split "\r?\n")
+    $secondInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%' AND engine = 'InnoDB';")
+    $secondNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE 'fleet\\_%' ORDER BY table_name;") -split "\r?\n")
     if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys -or $secondInnoDb -ne $expectedTables) {
         throw "Rerun changed schema unexpectedly (tables=$secondTables, FKs=$secondFks, InnoDB=$secondInnoDb)."
     }
