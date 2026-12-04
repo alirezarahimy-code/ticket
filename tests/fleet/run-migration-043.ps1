@@ -204,7 +204,7 @@ try {
     $firstFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_';")
     $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
     $firstCollation = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND table_collation = '$expectedCollation';")
-    $firstActiveColumn = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND column_name = 'active_request_id' AND EXTRA LIKE '%GENERATED%';")
+    $firstActiveColumn = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND column_name = 'active_request_id' AND GENERATION_EXPRESSION <> '';")
     $firstActiveIndex = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND index_name = 'uq_fleet_mission_request_active' AND non_unique = 0 AND column_name = 'active_request_id';")
     if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
