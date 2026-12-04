@@ -1098,6 +1098,36 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
     }
 }
 
+function fleet_driver_complete_mission_stop(array $user, int $assignmentId, int $stopId): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
+        if (!$assignment || $assignment['status'] !== 'started') throw new RuntimeException('برای ثبت توقف باید مأموریت در حال اجرا باشد.');
+        $stopQuery = $pdo->prepare("SELECT id, stop_type, status, geo_ref, sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? AND stop_type = 'waypoint' FOR UPDATE");
+        $stopQuery->execute([$stopId, (int) $assignment['mission_leg_id']]);
+        $stop = $stopQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$stop || $stop['status'] === 'completed') throw new RuntimeException('توقف میانی برای ثبت یا تکمیل در دسترس نیست.');
+        $pendingTransfer = $pdo->prepare("SELECT id FROM fleet_passenger_transfers WHERE from_mission_leg_id = ? AND geo_ref = ? AND status = 'pending' LIMIT 1");
+        $pendingTransfer->execute([(int) $assignment['mission_leg_id'], (string) $stop['geo_ref']]);
+        if ($pendingTransfer->fetchColumn()) throw new RuntimeException('این توقف محل تحویل مسافر است؛ ابتدا تأیید هر دو راننده باید کامل شود.');
+        $pdo->prepare("UPDATE fleet_mission_stops SET status = 'completed', actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = NOW() WHERE id = ?")->execute([$stopId]);
+        $requests = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'active' ORDER BY request_id");
+        $requests->execute([(int) $assignment['mission_id']]);
+        foreach ($requests->fetchAll(PDO::FETCH_COLUMN) as $requestId) {
+            fleet_request_event($pdo, (int) $requestId, (int) $user['id'], 'mission_waypoint_completed', 'assigned', 'assigned', 'توقف میانی توسط راننده تکمیل شد.', ['assignment_id' => $assignmentId, 'mission_stop_id' => $stopId, 'sequence_no' => (int) $stop['sequence_no']]);
+        }
+        fleet_audit($pdo, (int) $user['id'], 'mission_stop', $stopId, 'waypoint_completed', ['assignment_id' => $assignmentId, 'mission_id' => (int) $assignment['mission_id']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function fleet_driver_complete_assignment(array $user, int $assignmentId): void
 {
     $driverId = fleet_current_driver_id($user);
@@ -1110,6 +1140,9 @@ function fleet_driver_complete_assignment(array $user, int $assignmentId): void
         $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status <> 'alighted'");
         $remaining->execute([(int) $assignment['mission_leg_id']]);
         if ((int) $remaining->fetchColumn() > 0) throw new RuntimeException('تا تعیین تکلیف پیاده‌شدن همه مسافران، خاتمه مأموریت مجاز نیست.');
+        $remainingStops = $pdo->prepare("SELECT COUNT(*) FROM fleet_mission_stops WHERE mission_leg_id = ? AND status NOT IN ('completed','skipped')");
+        $remainingStops->execute([(int) $assignment['mission_leg_id']]);
+        if ((int) $remainingStops->fetchColumn() > 0) throw new RuntimeException('تا تکمیل همه توقف‌های مسیر، خاتمه این مرحله مجاز نیست.');
         $pdo->prepare("UPDATE fleet_assignments SET status = 'completed', completed_at = NOW() WHERE id = ?")->execute([$assignmentId]);
         $pdo->prepare("UPDATE fleet_mission_legs SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([(int) $assignment['mission_leg_id']]);
         $pdo->prepare("UPDATE fleet_driver_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $assignment['driver_reservation_id']]);
