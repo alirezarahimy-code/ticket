@@ -31,6 +31,7 @@ function fleet_page_guard(array $user, string $page): void
         'destinations' => ['fleet.destination.view', 'fleet.destination.manage'],
         'executive-services' => ['fleet.executive_service.view', 'fleet.executive_service.manage'],
         'settings' => ['fleet.settings.manage'],
+        'reports' => ['fleet.report.view'],
     ];
     $allowed = $rules[$page] ?? [];
     if (!$allowed || !user_can_any($user, $allowed)) {
@@ -44,7 +45,7 @@ function fleet_page_guard(array $user, string $page): void
 }
 
 $activePage = trim((string) ($_GET['page'] ?? 'dashboard'));
-$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions', 'executive-services', 'settings'];
+$validPages = ['dashboard', 'new-request', 'requests', 'drivers', 'vehicles', 'dispatch', 'candidates', 'missions', 'destinations', 'my-missions', 'executive-services', 'settings', 'reports'];
 if (!in_array($activePage, $validPages, true)) $activePage = 'dashboard';
 fleet_page_guard($user, $activePage);
 
@@ -361,6 +362,7 @@ if ($currentDriverId > 0) $nav['my-missions'] = 'برنامه راننده';
 if (user_can_any($user, ['fleet.destination.view', 'fleet.destination.manage'])) $nav['destinations'] = 'مقصدها';
 if (user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) $nav['executive-services'] = 'سرویس مدیران';
 if (user_can($user, 'fleet.settings.manage')) $nav['settings'] = 'تنظیمات اولویت';
+if (user_can($user, 'fleet.report.view')) $nav['reports'] = 'گزارش‌ها';
 
 render_header('مدیریت ناوگان', $user);
 ?>
