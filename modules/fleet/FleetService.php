@@ -883,7 +883,13 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
             $fromItinerary = $itinerary->fetch(PDO::FETCH_ASSOC);
             if (!$fromItinerary) throw new RuntimeException('برنامه مسافر در مرحله قبلی دیگر در وضعیت سوارشده نیست.');
             $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([(int) $transfer['from_itinerary_id']]);
-            $pdo->prepare("UPDATE fleet_mission_stops SET status = 'completed', actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE id = ?")->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
+            $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status <> 'alighted'");
+            $remainingAtStop->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
+            if ((int) $remainingAtStop->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE fleet_mission_stops SET status = 'completed', actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE id = ?")->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
+            } else {
+                $pdo->prepare("UPDATE fleet_mission_stops SET status = 'arrived', actual_arrival = COALESCE(actual_arrival, NOW()) WHERE id = ?")->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
+            }
             fleet_request_event($pdo, (int) $fromItinerary['request_id'], (int) $user['id'], 'passenger_transfer_confirmed', 'assigned', 'assigned', 'تحویل مسافر توسط هر دو راننده تأیید شد.', ['transfer_id' => $transferId, 'to_assignment_id' => (int) $transfer['to_assignment_id']]);
             fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'passenger_transfer_confirmed', ['from_driver_id' => (int) $transfer['from_driver_id'], 'to_driver_id' => (int) $transfer['to_driver_id']]);
         } else {
