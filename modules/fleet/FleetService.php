@@ -973,6 +973,11 @@ function fleet_create_executive_run(array $user, array $input): int
                 }
             }
         }
+        $officeStop = $service['service_period'] === 'morning' ? $stops[count($stops) - 1] : $stops[0];
+        $expectedOfficeType = $service['service_period'] === 'morning' ? 'dropoff' : 'pickup';
+        if ($officeStop['member_id'] !== null || $officeStop['stop_type'] !== $expectedOfficeType) {
+            throw new RuntimeException('توقف سازمانی باید در انتهای سرویس صبحگاهی یا ابتدای سرویس عصرگاهی تعریف شده باشد.');
+        }
         $driverQ = $pdo->prepare('SELECT default_vehicle_id, is_active FROM fleet_drivers WHERE id = ? FOR UPDATE');
         $driverQ->execute([$driverId]);
         $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
