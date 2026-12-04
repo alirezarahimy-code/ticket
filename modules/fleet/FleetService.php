@@ -132,10 +132,16 @@ function fleet_create_request(array $user, array $input): int
     $purpose = mb_substr($purpose, 0, 500, 'UTF-8');
     $origin = mb_substr($origin, 0, 500, 'UTF-8');
     $destination = mb_substr($destination, 0, 500, 'UTF-8');
-    $orgId = (int) ($user['org_unit_id'] ?? 0) ?: null;
+    $orgId = (int) ($user['org_unit_id'] ?? 0);
+    if ($orgId <= 0) {
+        $userOrg = db()->prepare('SELECT org_unit_id FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
+        $userOrg->execute([(int) $user['id']]);
+        $orgId = (int) ($userOrg->fetchColumn() ?: 0);
+    }
+    $orgId = $orgId > 0 ? $orgId : null;
     $orgName = null;
     if ($orgId) {
-        $oq = db()->prepare('SELECT name FROM org_units WHERE id = ? LIMIT 1');
+        $oq = db()->prepare('SELECT name FROM org_units WHERE id = ? AND is_active = 1 LIMIT 1');
         $oq->execute([$orgId]);
         $orgName = $oq->fetchColumn() ?: null;
     }
