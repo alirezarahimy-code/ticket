@@ -393,7 +393,7 @@ function fleet_assignment_replacement_candidates(array $user, int $assignmentId)
 {
     if (!user_can($user, 'fleet.dispatch.assign') || !user_can($user, 'fleet.dispatch.approve')) throw new RuntimeException('مجوز مشاهده پیشنهاد جایگزین راننده را ندارید.');
     $pdo = db();
-    $q = $pdo->prepare("SELECT a.id, a.driver_id, a.vehicle_id, a.starts_at, a.ends_at, l.id AS mission_leg_id, l.mission_id FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id WHERE a.id=? AND a.status='approved'");
+    $q = $pdo->prepare("SELECT a.id, a.driver_id, a.vehicle_id, a.starts_at, a.ends_at, l.id AS mission_leg_id, l.mission_id FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id WHERE a.id=? AND a.status='approved' AND m.status IN ('assigned','in_progress')");
     $q->execute([$assignmentId]);
     $assignment = $q->fetch(PDO::FETCH_ASSOC);
     if (!$assignment) return [];
@@ -437,7 +437,7 @@ function fleet_reassign_assignment(array $user, int $assignmentId, int $driverId
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $assignmentQ = $pdo->prepare("SELECT a.*, l.mission_id FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id WHERE a.id=? FOR UPDATE");
+        $assignmentQ = $pdo->prepare("SELECT a.*, l.mission_id FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id WHERE a.id=? AND m.status IN ('assigned','in_progress') FOR UPDATE");
         $assignmentQ->execute([$assignmentId]);
         $assignment = $assignmentQ->fetch(PDO::FETCH_ASSOC);
         if (!$assignment || $assignment['status'] !== 'approved') throw new RuntimeException('فقط تخصیص تأییدشده‌ای که هنوز شروع نشده قابل جایگزینی است.');
