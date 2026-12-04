@@ -87,10 +87,10 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 - `status VARCHAR(20) NOT NULL DEFAULT 'active'` (active, released, completed, cancelled)
 - `source_type VARCHAR(32) NULL`, `source_id BIGINT UNSIGNED NULL`
 - `note VARCHAR(500) NULL`, `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
-- Check در PHP: ends_at > starts_at؛ Index: `(driver_id,status,starts_at,ends_at)`, `(source_type,source_id)`.
+- Check در PHP: ends_at > starts_at؛ Unique: `(id,driver_id,starts_at,ends_at)` برای FK مرکب assignment/run؛ Index: `(driver_id,status,starts_at,ends_at)`, `(source_type,source_id)`.
 
 **fleet_vehicle_reservations**
-- همان قرارداد بازه‌ای راننده با `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT` به‌جای driver_id؛ Index: `(vehicle_id,status,starts_at,ends_at)`.
+- همان قرارداد بازه‌ای راننده با `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT` به‌جای driver_id؛ Unique: `(id,vehicle_id,starts_at,ends_at)` برای FK مرکب assignment/run؛ Index: `(vehicle_id,status,starts_at,ends_at)`.
 - رزرو راننده و خودرو باید در یک transaction ایجاد/لغو شوند؛ اگر یکی شکست خورد، هیچ‌کدام commit نشوند.
 
 ### 2.3 درخواست، مسافر و توقف
@@ -138,7 +138,7 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_missions**
 - `id BIGINT UNSIGNED PK`, `mission_no VARCHAR(32) NOT NULL UNIQUE`
 - `status VARCHAR(24) NOT NULL DEFAULT 'planning'` (planning, approved, assigned, in_progress, partially_completed, completed, cancelled)
-- `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
+- `planned_start DATETIME NOT NULL`, `planned_end DATETIME NOT NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `dispatcher_note VARCHAR(1000) NULL`, timestamps.
 - Index: `(status,planned_start)`, `(planned_end)`.
 - `mission_no` با ULID تصادفی رمزنگارانه در PHP و پیشوند `MS-` تولید می‌شود؛ unique index مرجع نهایی یکتایی است.
@@ -159,13 +159,13 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_assignments**
 - `id BIGINT UNSIGNED PK`, `mission_leg_id BIGINT UNSIGNED NOT NULL FK fleet_mission_legs RESTRICT`
 - `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
-- `driver_reservation_id BIGINT UNSIGNED NULL FK fleet_driver_reservations RESTRICT`, `vehicle_reservation_id BIGINT UNSIGNED NULL FK fleet_vehicle_reservations RESTRICT`
+- `driver_reservation_id BIGINT UNSIGNED NULL`, `vehicle_reservation_id BIGINT UNSIGNED NULL`؛ FKهای مرکب `(driver_reservation_id,driver_id,starts_at,ends_at)` و `(vehicle_reservation_id,vehicle_id,starts_at,ends_at)` به reservationهای متناظر، تطبیق دقیق منبع و بازه را در DB enforce می‌کنند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'proposed'` (proposed, approved, active, completed, cancelled, replaced)
 - `starts_at DATETIME NOT NULL`, `ends_at DATETIME NOT NULL`
 - `approved_by INT UNSIGNED NULL FK users SET NULL`, `approved_at DATETIME NULL`, `started_at DATETIME NULL`, `completed_at DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
 - Unique: `(id,mission_leg_id)` برای FKهای مرکب انتقال مسافر. Index: `(driver_id,status,starts_at,ends_at)`, `(vehicle_id,status,starts_at,ends_at)`, `(mission_leg_id,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک assignment متصل می‌شود.
-- برای assignment تأییدشده/فعال، هر دو شناسه رزرو باید غیر NULL باشند و driver_id/vehicle_id و بازه رزرو دقیقاً با assignment تطبیق داشته باشند؛ این تطبیق در transaction و service validator کنترل می‌شود.
+- برای assignment تأییدشده/فعال، هر دو شناسه رزرو باید غیر NULL باشند؛ FKهای مرکب تطبیق دقیق driver_id/vehicle_id و بازه را در DB enforce می‌کنند. ساخت رزرو و assignment همچنان باید در یک transaction با قفل ردیف منبع انجام شود.
 - تغییر راننده/خودرو با UPDATE روی assignment قبلی ممنوع؛ assignment قبلی replaced و رکورد جدید درج می‌شود. رزروهای assignment قبلی نیز released می‌شوند.
 
 **fleet_mission_stops**
@@ -220,11 +220,11 @@ Migration رزروشده: `043-fleet-core.sql` (هنوز ساخته نشده)
 **fleet_executive_service_runs**
 - `id BIGINT UNSIGNED PK`, `service_id BIGINT UNSIGNED NOT NULL FK fleet_executive_services RESTRICT`
 - `service_date DATE NOT NULL`, `run_no SMALLINT UNSIGNED NOT NULL DEFAULT 1`, `driver_id BIGINT UNSIGNED NOT NULL FK fleet_drivers RESTRICT`, `vehicle_id BIGINT UNSIGNED NOT NULL FK fleet_vehicles RESTRICT`
-- `driver_reservation_id BIGINT UNSIGNED NOT NULL FK fleet_driver_reservations RESTRICT`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL FK fleet_vehicle_reservations RESTRICT`
+- `driver_reservation_id BIGINT UNSIGNED NOT NULL`, `vehicle_reservation_id BIGINT UNSIGNED NOT NULL`؛ FKهای مرکب با `(driver_id,planned_start,planned_end)` و `(vehicle_id,planned_start,planned_end)` به رزروهای متناظر، تطبیق دقیق منبع و بازه را enforce می‌کنند.
 - `status VARCHAR(20) NOT NULL DEFAULT 'planned'`, `planned_start DATETIME NOT NULL`, `planned_end DATETIME NULL`, `actual_start DATETIME NULL`, `actual_end DATETIME NULL`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
 - Unique: `(service_id,service_date,run_no)`؛ چند اجرای مستقل در روز پشتیبانی می‌شود و run_no برای هر سرویس/روز از 1 افزایشی است. Index: `(driver_id,service_date,status)`, `(vehicle_id,service_date,status)`, `UNIQUE(driver_reservation_id)`, `UNIQUE(vehicle_reservation_id)`؛ هر reservation فقط به یک run متصل می‌شود.
-- هر اجرای سرویس باید رزروهای راننده و خودرو را در همان transaction بسازد؛ رزروها با assignment مأموریت اصلی هم‌پوشانی ندارند.
+- هر اجرای سرویس باید رزروهای راننده و خودرو را در همان transaction بسازد؛ FKهای مرکب، راننده/خودرو و بازه دقیق رزرو را با run تطبیق می‌دهند و رزروها با assignment مأموریت اصلی هم‌پوشانی ندارند.
 
 **fleet_executive_run_events**
 - `id BIGINT UNSIGNED PK`, `run_id BIGINT UNSIGNED NOT NULL FK fleet_executive_service_runs RESTRICT`
