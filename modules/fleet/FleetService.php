@@ -547,6 +547,7 @@ function fleet_driver_start_assignment(array $user, int $assignmentId): void
         if ($assignment['status'] !== 'approved') throw new RuntimeException('این مأموریت در وضعیت قابل شروع نیست.');
         $now = fleet_now();
         if (strtotime($now) < strtotime((string) $assignment['starts_at']) - 1800) throw new RuntimeException('شروع مأموریت زودتر از ۳۰ دقیقه مانده به زمان برنامه‌ریزی‌شده مجاز نیست.');
+        if (strtotime($now) >= strtotime((string) $assignment['ends_at'])) throw new RuntimeException('بازه برنامه‌ریزی‌شده مأموریت پایان یافته است؛ مسئول ناوگان باید زمان را بازبینی کند.');
         if (substr((string) $assignment['starts_at'], 0, 10) === date('Y-m-d')) {
             $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
             $presence->execute([$driverId]);
@@ -627,7 +628,20 @@ function fleet_driver_complete_assignment(array $user, int $assignmentId): void
         $pdo->prepare("UPDATE fleet_vehicle_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $assignment['vehicle_reservation_id']]);
         $open = $pdo->prepare("SELECT COUNT(*) FROM fleet_assignments WHERE mission_leg_id IN (SELECT id FROM fleet_mission_legs WHERE mission_id = ?) AND status IN ('approved','started')");
         $open->execute([(int) $assignment['mission_id']]);
-        if ((int) $open->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_missions SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([(int) $assignment['mission_id']]);
+        if ((int) $open->fetchColumn() === 0) {
+            $pdo->prepare("UPDATE fleet_missions SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([(int) $assignment['mission_id']]);
+            $requestLinks = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'active'");
+            $requestLinks->execute([(int) $assignment['mission_id']]);
+            foreach ($requestLinks->fetchAll(PDO::FETCH_COLUMN) as $completedRequestId) {
+                $statusQ = $pdo->prepare('SELECT status FROM fleet_requests WHERE id = ? FOR UPDATE');
+                $statusQ->execute([(int) $completedRequestId]);
+                $oldStatus = (string) ($statusQ->fetchColumn() ?: '');
+                if ($oldStatus === 'assigned') {
+                    $pdo->prepare("UPDATE fleet_requests SET status = 'completed' WHERE id = ?")->execute([(int) $completedRequestId]);
+                    fleet_request_event($pdo, (int) $completedRequestId, (int) $user['id'], 'request_completed', 'assigned', 'completed', 'تمام مسافران مأموریت پیاده شدند.');
+                }
+            }
+        }
         $pdo->prepare('UPDATE fleet_driver_status_events SET ended_at = NOW() WHERE driver_id = ? AND ended_at IS NULL')->execute([$driverId]);
         $event = $pdo->prepare("INSERT INTO fleet_driver_status_events (driver_id, status, started_at, source_type, source_id, reason, actor_user_id) VALUES (?, 'available', NOW(), 'assignment', ?, 'پایان مأموریت', ?)");
         $event->execute([$driverId, $assignmentId, (int) $user['id']]);
