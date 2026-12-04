@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+if (!defined('APP_ROOT')) {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Fleet Management service layer.
  * No schema creation is performed here. Migration 043 is the sole schema owner.
