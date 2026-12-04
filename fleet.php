@@ -482,6 +482,29 @@ render_header('مدیریت ناوگان', $user);
       <div class="fleet-actions"><button class="button" type="submit">فعال‌سازی نسخه جدید قاعده اولویت</button></div>
     </form>
   </section>
+
+  <?php if ($canAssign): ?>
+    <section class="fleet-panel"><h2>برنامه‌ریزی تحویل مسافر به راننده جایگزین</h2>
+      <p class="fleet-muted">فقط مسافرانی نمایش داده می‌شوند که در مأموریت جاری سوار هستند. محل تحویل باید آخرین توقف مرحله فعلی باشد؛ پس از ثبت مرحله جدید، هر دو راننده باید تحویل/دریافت را تأیید کنند.</p>
+      <?php if (!$transferGroups): ?><div class="fleet-empty">در حال حاضر مسافر سوارشده‌ای برای تحویل بین رانندگان وجود ندارد.</div><?php else: ?>
+        <?php foreach ($transferGroups as $fromAssignmentId => $groupRows): $firstTransfer=$groupRows[0]; ?>
+          <article class="fleet-panel" style="border-style:dashed"><div class="fleet-head"><div><strong><?= e($firstTransfer['mission_no']) ?></strong><p>راننده فعلی: <?= e($firstTransfer['from_driver_name']) ?></p><p class="fleet-muted">محل تحویل: <?= e($firstTransfer['handover_note']??'توقف پایانی مرحله') ?></p></div></div>
+            <form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="create_transfer_leg"><input type="hidden" name="return_page" value="missions"><input type="hidden" name="mission_id" value="<?= (int)$firstTransfer['mission_id'] ?>"><input type="hidden" name="handover_geo_ref" value="<?= e($firstTransfer['handover_geo_ref']) ?>">
+              <div class="fleet-field full"><label>مسافران قابل انتقال</label><?php foreach ($groupRows as $tr): ?><label class="fleet-check"><input type="checkbox" name="from_itinerary_ids[]" value="<?= (int)$tr['itinerary_id'] ?>"> <?= e($tr['full_name_snapshot'].' — '.$tr['request_no']) ?></label><?php endforeach; ?></div>
+              <div class="fleet-field"><label>راننده جایگزین</label><select name="driver_id" required><option value="">انتخاب راننده</option><?php foreach ($drivers as $d): if ((int)$d['id']!==(int)$firstTransfer['from_driver_id'] && (int)$d['is_active']===1): ?><option value="<?= (int)$d['id'] ?>"><?= e($d['full_name'].' — '.($d['vehicle_code']??'')) ?></option><?php endif; endforeach; ?></select></div>
+              <div class="fleet-field"><label>خودروی ثابت راننده</label><select name="vehicle_id" required><option value="">انتخاب خودرو</option><?php foreach ($vehicles as $v): if ((int)$v['is_active']===1 && $v['status']==='active'): ?><option value="<?= (int)$v['id'] ?>"><?= e($v['vehicle_code'].' — '.$v['plate_number']) ?></option><?php endif; endforeach; ?></select></div>
+              <div class="fleet-field"><label>مقصد ادامه سفر</label><select name="destination_geo_ref" required><option value="">انتخاب مقصد</option><?php foreach ($destinations as $d): if ((string)$d['geo_ref']!==(string)$firstTransfer['handover_geo_ref']): ?><option value="<?= e($d['geo_ref']) ?>"><?= e($d['title']) ?></option><?php endif; endforeach; ?></select></div>
+              <div class="fleet-field"><label>زمان تحویل/شروع مرحله</label><input type="datetime-local" name="transfer_at" required value="<?= e(date('Y-m-d\TH:i',time()+1800)) ?>"></div>
+              <div class="fleet-field"><label>پایان برنامه‌ای</label><input type="datetime-local" name="planned_end" required value="<?= e(date('Y-m-d\TH:i',time()+7200)) ?>"></div>
+              <div class="fleet-field full"><label>علت تعویض راننده</label><input name="reason" required maxlength="500" placeholder="شرح علت و ضرورت تغییر راننده"></div>
+              <div class="fleet-field full"><label>وضعیت مسافر هنگام تحویل</label><input name="passenger_condition" maxlength="500" placeholder="اختیاری"></div>
+              <div class="fleet-actions fleet-field full"><button class="button" type="submit">ایجاد مرحله جدید و درخواست تأیید دو راننده</button></div>
+            </form>
+          </article>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
 <?php elseif ($activePage === 'executive-services'): ?>
   <?php if ($canManageExecutive): ?>
     <section class="fleet-grid">
@@ -548,6 +571,20 @@ render_header('مدیریت ناوگان', $user);
     <?php endforeach; ?>
   <?php endif; ?></section>
 
+
+  <section class="fleet-panel"><h2>تأییدهای تحویل مسافر</h2>
+    <?php if (!$transferConfirmations): ?><div class="fleet-empty">درخواست تحویل در انتظار تأیید شما وجود ندارد.</div><?php else: ?>
+      <?php foreach ($transferConfirmations as $tr): ?>
+        <article class="fleet-panel" style="border-style:dashed"><strong><?= e($tr['full_name_snapshot']) ?> — <?= e($tr['mission_no']) ?></strong><p>راننده فعلی: <?= e($tr['from_driver_name']) ?> · راننده جایگزین: <?= e($tr['to_driver_name']) ?></p><p class="fleet-muted"><?= e($tr['reason']) ?><?= !empty($tr['passenger_condition'])?' — وضعیت مسافر: '.e($tr['passenger_condition']):'' ?></p>
+          <?php if ((int)$tr['from_driver_id']===$currentDriverId): ?>
+            <?php if (empty($tr['from_driver_confirmed_at'])): ?><form method="post" class="fleet-actions"><?= csrf_field() ?><input type="hidden" name="action" value="driver_confirm_transfer"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="transfer_id" value="<?= (int)$tr['id'] ?>"><input type="hidden" name="side" value="from"><button class="button" type="submit">تأیید تحویل مسافر</button></form><?php else: ?><span class="fleet-pill">تحویل شما تأیید شده؛ منتظر راننده جایگزین</span><?php endif; ?>
+          <?php elseif ((int)$tr['to_driver_id']===$currentDriverId): ?>
+            <?php if (empty($tr['to_driver_confirmed_at'])): ?><form method="post" class="fleet-actions"><?= csrf_field() ?><input type="hidden" name="action" value="driver_confirm_transfer"><input type="hidden" name="return_page" value="my-missions"><input type="hidden" name="transfer_id" value="<?= (int)$tr['id'] ?>"><input type="hidden" name="side" value="to"><button class="button" type="submit">تأیید دریافت مسافر</button></form><?php else: ?><span class="fleet-pill">دریافت شما تأیید شده؛ منتظر راننده فعلی</span><?php endif; ?>
+          <?php endif; ?>
+        </article>
+      <?php endforeach; ?>
+    <?php endif; ?>
+  </section>
   <section class="fleet-panel"><h2>سرویس‌های مدیران در برنامه من</h2>
     <?php if (!$driverExecutiveRuns): ?><div class="fleet-empty">اجرای سرویس مدیران برای شما برنامه‌ریزی نشده است.</div><?php else: ?>
       <?php foreach ($driverExecutiveRuns as $run): ?>
