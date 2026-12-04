@@ -389,6 +389,115 @@ function fleet_change_driver_vehicle(array $user, int $driverId, int $vehicleId,
     }
 }
 
+function fleet_assignment_replacement_candidates(array $user, int $assignmentId): array
+{
+    if (!user_can($user, 'fleet.dispatch.assign') || !user_can($user, 'fleet.dispatch.approve')) throw new RuntimeException('مجوز مشاهده پیشنهاد جایگزین راننده را ندارید.');
+    $pdo = db();
+    $q = $pdo->prepare("SELECT a.id, a.driver_id, a.vehicle_id, a.starts_at, a.ends_at, l.id AS mission_leg_id, l.mission_id FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id WHERE a.id=? AND a.status='approved'");
+    $q->execute([$assignmentId]);
+    $assignment = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$assignment) return [];
+    $passengerQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id=? AND status<>'alighted'");
+    $passengerQ->execute([(int) $assignment['mission_leg_id']]);
+    $passengerCount = (int) $passengerQ->fetchColumn();
+    $restrictedQ = $pdo->prepare("SELECT DISTINCT d.id FROM fleet_mission_stops s JOIN fleet_destinations d ON d.geo_ref=s.geo_ref WHERE s.mission_leg_id=? AND d.is_active=1 AND d.is_restricted=1");
+    $restrictedQ->execute([(int) $assignment['mission_leg_id']]);
+    $restrictedIds = array_map('intval', $restrictedQ->fetchAll(PDO::FETCH_COLUMN));
+    $driversQ = $pdo->prepare("SELECT d.id AS driver_id, d.default_vehicle_id AS vehicle_id, u.full_name, v.vehicle_code, v.plate_number, v.operational_capacity FROM fleet_drivers d JOIN users u ON u.id=d.user_id JOIN fleet_vehicles v ON v.id=d.default_vehicle_id WHERE d.is_active=1 AND u.is_active=1 AND v.is_active=1 AND v.status='active' AND v.operational_capacity>=? AND d.id<>? ORDER BY u.full_name LIMIT 100");
+    $driversQ->execute([$passengerCount, (int) $assignment['driver_id']]);
+    $candidates = [];
+    foreach ($driversQ->fetchAll(PDO::FETCH_ASSOC) as $candidate) {
+        if (substr((string) $assignment['starts_at'], 0, 10) === date('Y-m-d')) {
+            $presence = $pdo->prepare("SELECT status FROM fleet_driver_presence WHERE driver_id=? AND work_date=DATE(?)");
+            $presence->execute([(int) $candidate['driver_id'], $assignment['starts_at']]);
+            if ($presence->fetchColumn() !== 'present') continue;
+        }
+        $driverConflict = $pdo->prepare("SELECT id FROM fleet_driver_reservations WHERE driver_id=? AND status IN ('active','confirmed') AND starts_at<? AND ends_at>? LIMIT 1");
+        $driverConflict->execute([(int) $candidate['driver_id'], $assignment['ends_at'], $assignment['starts_at']]);
+        if ($driverConflict->fetchColumn()) continue;
+        $vehicleConflict = $pdo->prepare("SELECT id FROM fleet_vehicle_reservations WHERE vehicle_id=? AND status IN ('active','confirmed') AND starts_at<? AND ends_at>? LIMIT 1");
+        $vehicleConflict->execute([(int) $candidate['vehicle_id'], $assignment['ends_at'], $assignment['starts_at']]);
+        if ($vehicleConflict->fetchColumn()) continue;
+        $allowed = true;
+        foreach ($restrictedIds as $destinationId) {
+            $permission = $pdo->prepare('SELECT COUNT(*) FROM fleet_driver_destination_permissions WHERE driver_id=? AND destination_id=? AND is_active=1 AND valid_from<=? AND (valid_until IS NULL OR valid_until>=?)');
+            $permission->execute([(int) $candidate['driver_id'], $destinationId, $assignment['starts_at'], $assignment['ends_at']]);
+            if ((int) $permission->fetchColumn() === 0) { $allowed = false; break; }
+        }
+        if ($allowed) $candidates[] = $candidate;
+        if (count($candidates) >= 10) break;
+    }
+    return $candidates;
+}
+
+function fleet_reassign_assignment(array $user, int $assignmentId, int $driverId, string $reason): void
+{
+    if (!user_can($user, 'fleet.dispatch.assign') || !user_can($user, 'fleet.dispatch.approve')) throw new RuntimeException('مجوز تغییر تخصیص راننده را ندارید.');
+    if ($assignmentId <= 0 || $driverId <= 0 || trim($reason) === '') throw new RuntimeException('تخصیص، راننده جایگزین و علت تغییر الزامی است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $assignmentQ = $pdo->prepare("SELECT a.*, l.mission_id FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id WHERE a.id=? FOR UPDATE");
+        $assignmentQ->execute([$assignmentId]);
+        $assignment = $assignmentQ->fetch(PDO::FETCH_ASSOC);
+        if (!$assignment || $assignment['status'] !== 'approved') throw new RuntimeException('فقط تخصیص تأییدشده‌ای که هنوز شروع نشده قابل جایگزینی است.');
+        if ((int) $assignment['driver_id'] === $driverId) throw new RuntimeException('راننده انتخاب‌شده همان راننده فعلی است.');
+        $driverQ = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id=d.user_id WHERE d.id=? FOR UPDATE');
+        $driverQ->execute([$driverId]);
+        $driver = $driverQ->fetch(PDO::FETCH_ASSOC);
+        if (!$driver || (int) $driver['is_active'] !== 1 || (int) $driver['user_active'] !== 1) throw new RuntimeException('راننده جایگزین فعال نیست.');
+        $vehicleId = (int) $driver['default_vehicle_id'];
+        $vehicleQ = $pdo->prepare("SELECT operational_capacity FROM fleet_vehicles WHERE id=? AND is_active=1 AND status='active' FOR UPDATE");
+        $vehicleQ->execute([$vehicleId]);
+        $capacity = $vehicleQ->fetchColumn();
+        $passengerQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id=? AND status<>'alighted'");
+        $passengerQ->execute([(int) $assignment['mission_leg_id']]);
+        $passengerCount = (int) $passengerQ->fetchColumn();
+        if ($capacity === false || (int) $capacity < $passengerCount) throw new RuntimeException('خودروی ثابت راننده جایگزین ظرفیت کافی یا وضعیت فعال ندارد.');
+        if (substr((string) $assignment['starts_at'], 0, 10) === date('Y-m-d')) {
+            $presence = $pdo->prepare("SELECT status FROM fleet_driver_presence WHERE driver_id=? AND work_date=DATE(?) FOR UPDATE");
+            $presence->execute([$driverId, $assignment['starts_at']]);
+            if ($presence->fetchColumn() !== 'present') throw new RuntimeException('راننده جایگزین برای امروز حاضر ثبت نشده است.');
+        }
+        foreach ([['fleet_driver_reservations','driver_id',$driverId],['fleet_vehicle_reservations','vehicle_id',$vehicleId]] as [$table,$column,$id]) {
+            $conflict = $pdo->prepare("SELECT id FROM $table WHERE $column=? AND status IN ('active','confirmed') AND starts_at<? AND ends_at>? LIMIT 1 FOR UPDATE");
+            $conflict->execute([$id, $assignment['ends_at'], $assignment['starts_at']]);
+            if ($conflict->fetchColumn()) throw new RuntimeException('راننده یا خودروی جایگزین رزرو متعارض دارد.');
+        }
+        $restrictedQ = $pdo->prepare("SELECT DISTINCT d.id FROM fleet_mission_stops s JOIN fleet_destinations d ON d.geo_ref=s.geo_ref WHERE s.mission_leg_id=? AND d.is_active=1 AND d.is_restricted=1");
+        $restrictedQ->execute([(int) $assignment['mission_leg_id']]);
+        foreach (array_map('intval', $restrictedQ->fetchAll(PDO::FETCH_COLUMN)) as $destinationId) {
+            $permission = $pdo->prepare('SELECT COUNT(*) FROM fleet_driver_destination_permissions WHERE driver_id=? AND destination_id=? AND is_active=1 AND valid_from<=? AND (valid_until IS NULL OR valid_until>=?)');
+            $permission->execute([$driverId, $destinationId, $assignment['starts_at'], $assignment['ends_at']]);
+            if ((int) $permission->fetchColumn() === 0) throw new RuntimeException('راننده جایگزین مجوز یکی از مقصدهای محدود مأموریت را ندارد.');
+        }
+        $oldDriverReservation = (int) $assignment['driver_reservation_id'];
+        $oldVehicleReservation = (int) $assignment['vehicle_reservation_id'];
+        $driverReservation = $pdo->prepare("INSERT INTO fleet_driver_reservations (driver_id, starts_at, ends_at, reservation_type, status, source_type, source_id, note, created_by) VALUES (?, ?, ?, 'mission', 'active', 'mission', ?, ?, ?)");
+        $driverReservation->execute([$driverId, $assignment['starts_at'], $assignment['ends_at'], (int) $assignment['mission_id'], 'جایگزینی راننده تخصیص ' . $assignmentId, (int) $user['id']]);
+        $newDriverReservationId = (int) $pdo->lastInsertId();
+        $vehicleReservation = $pdo->prepare("INSERT INTO fleet_vehicle_reservations (vehicle_id, starts_at, ends_at, reservation_type, status, source_type, source_id, note, created_by) VALUES (?, ?, ?, 'mission', 'active', 'mission', ?, ?, ?)");
+        $vehicleReservation->execute([$vehicleId, $assignment['starts_at'], $assignment['ends_at'], (int) $assignment['mission_id'], 'جایگزینی خودرو تخصیص ' . $assignmentId, (int) $user['id']]);
+        $newVehicleReservationId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE fleet_assignments SET driver_id=?, vehicle_id=?, driver_reservation_id=?, vehicle_reservation_id=?, approved_by=?, approved_at=NOW() WHERE id=?')->execute([$driverId, $vehicleId, $newDriverReservationId, $newVehicleReservationId, (int) $user['id'], $assignmentId]);
+        $pdo->prepare("UPDATE fleet_driver_reservations SET status='cancelled', cancelled_at=NOW(), cancel_reason=? WHERE id=?")->execute([mb_substr(trim($reason),0,500,'UTF-8'), $oldDriverReservation]);
+        $pdo->prepare("UPDATE fleet_vehicle_reservations SET status='cancelled', cancelled_at=NOW(), cancel_reason=? WHERE id=?")->execute([mb_substr(trim($reason),0,500,'UTF-8'), $oldVehicleReservation]);
+        fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'assignment_driver_replaced', ['from_driver_id' => (int) $assignment['driver_id'], 'to_driver_id' => $driverId, 'from_vehicle_id' => (int) $assignment['vehicle_id'], 'to_vehicle_id' => $vehicleId], $reason);
+        $requests = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id=? AND status='active' ORDER BY request_id");
+        $requests->execute([(int) $assignment['mission_id']]);
+        foreach ($requests->fetchAll(PDO::FETCH_COLUMN) as $requestId) {
+            $statusQ = $pdo->prepare('SELECT status FROM fleet_requests WHERE id=?');
+            $statusQ->execute([(int) $requestId]);
+            $status = (string) ($statusQ->fetchColumn() ?: 'assigned');
+            fleet_request_event($pdo, (int) $requestId, (int) $user['id'], 'assignment_driver_replaced', $status, $status, 'راننده/خودروی تخصیص‌یافته با تأیید مسئول ناوگان تغییر کرد.', ['assignment_id' => $assignmentId, 'driver_id' => $driverId, 'vehicle_id' => $vehicleId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function fleet_set_presence(array $user, int $driverId, string $status, string $note = ''): void
 {
     if (!user_can($user, 'fleet.driver.presence')) throw new RuntimeException('مجوز ثبت حضور رانندگان را ندارید.');
