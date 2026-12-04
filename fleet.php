@@ -330,7 +330,7 @@ render_header('مدیریت ناوگان', $user);
       <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="suggest_group"><input type="hidden" name="return_page" value="dispatch">
         <div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>انتخاب</th><th>شماره درخواست</th><th>زمان</th><th>مبدأ/مقصد</th><th>مسافر</th><th>فوریت</th></tr></thead><tbody>
         <?php $groupableRequests = array_values(array_filter($requests, static fn(array $item): bool => in_array($item['status'], ['submitted','approved'], true))); ?>
-        <?php foreach ($groupableRequests as $gr): ?><tr><td><input type="checkbox" name="request_ids[]" value="<?= (int)$gr['id'] ?>"></td><td><?= e($gr['request_no']) ?></td><td><?= e($gr['required_at']) ?></td><td><?= e($gr['purpose']) ?></td><td><?= (int)$gr['passenger_total'] ?></td><td><?= e($gr['urgency']) ?></td></tr><?php endforeach; ?>
+        <?php foreach ($groupableRequests as $gr): ?><tr><td><input type="checkbox" name="request_ids[]" value="<?= (int)$gr['id'] ?>"></td><td><?= e($gr['request_no']) ?></td><td><?= e($gr['required_at']) ?></td><td><?= e(($gr['origin_snapshot'] ?? '—').' ← '.($gr['destination_snapshot'] ?? '—')) ?></td><td><?= (int)$gr['passenger_total'] ?></td><td><?= e($gr['urgency']) ?></td></tr><?php endforeach; ?>
         </tbody></table></div>
         <div class="fleet-actions"><button class="button" type="submit" <?= count($groupableRequests)<2?'disabled':'' ?>>تحلیل و پیشنهاد مأموریت مشترک</button><span class="fleet-muted">حداقل ۲ و حداکثر ۱۰ درخواست</span></div>
       </form>
