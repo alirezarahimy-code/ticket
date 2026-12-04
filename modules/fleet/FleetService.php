@@ -42,6 +42,12 @@ function fleet_now(): string
     return (new DateTimeImmutable('now', new DateTimeZone(date_default_timezone_get())))->format('Y-m-d H:i:s');
 }
 
+function fleet_is_valid_date(string $value): bool
+{
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) return false;
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+}
+
 function fleet_datetime(string $value, string $label): string
 {
     $value = trim($value);
@@ -876,8 +882,8 @@ function fleet_add_executive_member(array $user, array $input): int
     $validUntil = trim((string) ($input['valid_until'] ?? ''));
     $sequence = max(1, min(999, (int) ($input['pickup_sequence'] ?? 1)));
     if ($serviceId <= 0 || $userId <= 0 || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $homeGeoRef)
-        || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $validFrom)
-        || ($validUntil !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil) || $validUntil < $validFrom))) {
+        || !fleet_is_valid_date($validFrom)
+        || ($validUntil !== '' && (!fleet_is_valid_date($validUntil) || $validUntil < $validFrom))) {
         throw new RuntimeException('کاربر، شناسه مکانی منزل یا بازه اعتبار عضویت معتبر نیست.');
     }
     $pdo = db();
@@ -957,7 +963,7 @@ function fleet_create_executive_run(array $user, array $input): int
     $vehicleId = (int) ($input['vehicle_id'] ?? 0);
     $serviceDate = trim((string) ($input['service_date'] ?? ''));
     $runNo = max(1, min(999, (int) ($input['run_no'] ?? 1)));
-    if ($serviceId <= 0 || $driverId <= 0 || $vehicleId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $serviceDate)) throw new RuntimeException('سرویس، تاریخ، راننده یا خودرو معتبر نیست.');
+    if ($serviceId <= 0 || $driverId <= 0 || $vehicleId <= 0 || !fleet_is_valid_date($serviceDate)) throw new RuntimeException('سرویس، تاریخ، راننده یا خودرو معتبر نیست.');
     $start = fleet_datetime((string) ($input['planned_start'] ?? ''), 'شروع سرویس');
     $end = fleet_datetime((string) ($input['planned_end'] ?? ''), 'پایان سرویس');
     if ($end <= $start || substr($start, 0, 10) !== $serviceDate || substr($end, 0, 10) !== $serviceDate || $start <= fleet_now()) throw new RuntimeException('بازه اجرای سرویس باید در همان تاریخ و در آینده باشد.');
