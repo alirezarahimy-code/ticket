@@ -494,3 +494,147 @@ function fleet_grant_destination_permission(array $user, array $input): void
         throw $e;
     }
 }
+
+
+function fleet_current_driver_id(array $user): int
+{
+    $q = db()->prepare('SELECT id FROM fleet_drivers WHERE user_id = ? AND is_active = 1 LIMIT 1');
+    $q->execute([(int) ($user['id'] ?? 0)]);
+    return (int) ($q->fetchColumn() ?: 0);
+}
+
+function fleet_driver_assignment_row(PDO $pdo, int $driverId, int $assignmentId): array
+{
+    $q = $pdo->prepare('SELECT a.*, l.mission_id, l.status AS leg_status, m.mission_no FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id = a.mission_leg_id JOIN fleet_missions m ON m.id = l.mission_id WHERE a.id = ? AND a.driver_id = ? FOR UPDATE');
+    $q->execute([$assignmentId, $driverId]);
+    $row = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$row) throw new RuntimeException('این مأموریت به حساب راننده فعلی تخصیص داده نشده است.');
+    return $row;
+}
+
+function fleet_driver_start_assignment(array $user, int $assignmentId): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
+        if ($assignment['status'] !== 'approved') throw new RuntimeException('این مأموریت در وضعیت قابل شروع نیست.');
+        $now = fleet_now();
+        if (strtotime($now) < strtotime((string) $assignment['starts_at']) - 1800) throw new RuntimeException('شروع مأموریت زودتر از ۳۰ دقیقه مانده به زمان برنامه‌ریزی‌شده مجاز نیست.');
+        if (substr((string) $assignment['starts_at'], 0, 10) === date('Y-m-d')) {
+            $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE() FOR UPDATE');
+            $presence->execute([$driverId]);
+            if ($presence->fetchColumn() !== 'present') throw new RuntimeException('برای شروع مأموریت باید حضور امروز شما ثبت شده باشد.');
+        }
+        $pdo->prepare("UPDATE fleet_assignments SET status = 'started', started_at = NOW() WHERE id = ? AND status = 'approved'")->execute([$assignmentId]);
+        $pdo->prepare("UPDATE fleet_mission_legs SET status = 'in_progress', actual_start = NOW() WHERE id = ?")->execute([(int) $assignment['mission_leg_id']]);
+        $pdo->prepare("UPDATE fleet_missions SET status = 'in_progress', actual_start = COALESCE(actual_start, NOW()) WHERE id = ?")->execute([(int) $assignment['mission_id']]);
+        $pdo->prepare('UPDATE fleet_driver_status_events SET ended_at = NOW() WHERE driver_id = ? AND ended_at IS NULL')->execute([$driverId]);
+        $event = $pdo->prepare("INSERT INTO fleet_driver_status_events (driver_id, status, started_at, source_type, source_id, reason, actor_user_id) VALUES (?, 'mission', NOW(), 'assignment', ?, ?, ?)");
+        $event->execute([$driverId, $assignmentId, 'شروع مأموریت ' . $assignment['mission_no'], (int) $user['id']]);
+        fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'driver_mission_started', ['driver_id' => $driverId, 'mission_id' => (int) $assignment['mission_id']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_passenger_event(array $user, int $assignmentId, int $itineraryId, string $eventCode): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    if (!in_array($eventCode, ['board', 'alight'], true)) throw new RuntimeException('رویداد مسافر معتبر نیست.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
+        if ($assignment['status'] !== 'started') throw new RuntimeException('ثبت سوار یا پیاده‌شدن فقط هنگام اجرای مأموریت ممکن است.');
+        $iq = $pdo->prepare('SELECT i.*, p.full_name_snapshot FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id = i.passenger_id AND p.request_id = i.request_id WHERE i.id = ? AND i.mission_leg_id = ? AND i.mission_id = ? FOR UPDATE');
+        $iq->execute([$itineraryId, (int) $assignment['mission_leg_id'], (int) $assignment['mission_id']]);
+        $itinerary = $iq->fetch(PDO::FETCH_ASSOC);
+        if (!$itinerary) throw new RuntimeException('مسافر در برنامه همین مأموریت پیدا نشد.');
+        if ($eventCode === 'board') {
+            if ($itinerary['status'] !== 'planned') throw new RuntimeException('وضعیت فعلی مسافر اجازه ثبت سوارشدن را نمی‌دهد.');
+            $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'boarded', boarded_at = NOW() WHERE id = ?")->execute([$itineraryId]);
+            $pdo->prepare("UPDATE fleet_request_passengers SET status = 'boarded' WHERE id = ?")->execute([(int) $itinerary['passenger_id']]);
+            $stopId = (int) $itinerary['pickup_mission_stop_id'];
+            $pdo->prepare("UPDATE fleet_mission_stops SET status = 'arrived', actual_arrival = COALESCE(actual_arrival, NOW()) WHERE id = ?")->execute([$stopId]);
+            $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE pickup_mission_stop_id = ? AND status = 'planned'");
+            $remaining->execute([$stopId]);
+            if ((int) $remaining->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_mission_stops SET actual_departure = COALESCE(actual_departure, NOW()), status = 'completed' WHERE id = ?")->execute([$stopId]);
+        } else {
+            if ($itinerary['status'] !== 'boarded') throw new RuntimeException('مسافر باید پیش از پیاده‌شدن سوار شده باشد.');
+            $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([$itineraryId]);
+            $stopId = (int) $itinerary['dropoff_mission_stop_id'];
+            $pdo->prepare("UPDATE fleet_mission_stops SET status = 'arrived', actual_arrival = COALESCE(actual_arrival, NOW()) WHERE id = ?")->execute([$stopId]);
+            $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status <> 'alighted'");
+            $remainingAtStop->execute([$stopId]);
+            if ((int) $remainingAtStop->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_mission_stops SET actual_departure = COALESCE(actual_departure, NOW()), status = 'completed' WHERE id = ?")->execute([$stopId]);
+            $remainingForPassenger = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND status <> 'alighted'");
+            $remainingForPassenger->execute([(int) $itinerary['passenger_id']]);
+            if ((int) $remainingForPassenger->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_request_passengers SET status = 'alighted' WHERE id = ?")->execute([(int) $itinerary['passenger_id']]);
+        }
+        fleet_audit($pdo, (int) $user['id'], 'passenger_itinerary', $itineraryId, 'passenger_' . $eventCode, ['assignment_id' => $assignmentId, 'passenger_id' => (int) $itinerary['passenger_id'], 'passenger_name' => (string) $itinerary['full_name_snapshot']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_complete_assignment(array $user, int $assignmentId): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
+        if ($assignment['status'] !== 'started') throw new RuntimeException('این مأموریت در وضعیت قابل خاتمه نیست.');
+        $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status <> 'alighted'");
+        $remaining->execute([(int) $assignment['mission_leg_id']]);
+        if ((int) $remaining->fetchColumn() > 0) throw new RuntimeException('تا تعیین تکلیف پیاده‌شدن همه مسافران، خاتمه مأموریت مجاز نیست.');
+        $pdo->prepare("UPDATE fleet_assignments SET status = 'completed', completed_at = NOW() WHERE id = ?")->execute([$assignmentId]);
+        $pdo->prepare("UPDATE fleet_mission_legs SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([(int) $assignment['mission_leg_id']]);
+        $pdo->prepare("UPDATE fleet_driver_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $assignment['driver_reservation_id']]);
+        $pdo->prepare("UPDATE fleet_vehicle_reservations SET status = 'completed' WHERE id = ?")->execute([(int) $assignment['vehicle_reservation_id']]);
+        $open = $pdo->prepare("SELECT COUNT(*) FROM fleet_assignments WHERE mission_leg_id IN (SELECT id FROM fleet_mission_legs WHERE mission_id = ?) AND status IN ('approved','started')");
+        $open->execute([(int) $assignment['mission_id']]);
+        if ((int) $open->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_missions SET status = 'completed', actual_end = NOW() WHERE id = ?")->execute([(int) $assignment['mission_id']]);
+        $pdo->prepare('UPDATE fleet_driver_status_events SET ended_at = NOW() WHERE driver_id = ? AND ended_at IS NULL')->execute([$driverId]);
+        $event = $pdo->prepare("INSERT INTO fleet_driver_status_events (driver_id, status, started_at, source_type, source_id, reason, actor_user_id) VALUES (?, 'available', NOW(), 'assignment', ?, 'پایان مأموریت', ?)");
+        $event->execute([$driverId, $assignmentId, (int) $user['id']]);
+        fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'driver_mission_completed', ['driver_id' => $driverId, 'mission_id' => (int) $assignment['mission_id']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_report_issue(array $user, int $assignmentId, string $reason): void
+{
+    $driverId = fleet_current_driver_id($user);
+    if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
+    $reason = trim($reason);
+    if ($reason === '') throw new RuntimeException('شرح مشکل یا تأخیر الزامی است.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
+        if (!in_array($assignment['status'], ['approved', 'started'], true)) throw new RuntimeException('برای این مأموریت امکان ثبت مشکل وجود ندارد.');
+        $rq = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'active' LIMIT 1");
+        $rq->execute([(int) $assignment['mission_id']]);
+        $requestId = (int) $rq->fetchColumn();
+        if ($requestId <= 0) throw new RuntimeException('درخواست مرتبط با مأموریت پیدا نشد.');
+        fleet_request_event($pdo, $requestId, (int) $user['id'], 'driver_issue', (string) $assignment['status'], (string) $assignment['status'], $reason, ['assignment_id' => $assignmentId, 'driver_id' => $driverId]);
+        fleet_audit($pdo, (int) $user['id'], 'assignment', $assignmentId, 'driver_issue_reported', ['mission_id' => (int) $assignment['mission_id']], $reason);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
