@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory=$true)][string]$DefaultsFile,
     [string]$MysqlPath = "mysql",
     [string]$MigrationPath = (Join-Path $PSScriptRoot "..\..\migrations\043-fleet-core.sql"),
-    [string]$ReportPath = (Join-Path $PWD "fleet-migration-test-report.json")
+    [string]$ReportPath = (Join-Path $PWD "fleet-migration-test-report.json"),
+    [ValidateRange(10, 3600)][int]$CommandTimeoutSeconds = 180
 )
 
 $ErrorActionPreference = "Stop"
@@ -122,20 +123,29 @@ function Invoke-MySql {
     foreach ($arg in $Arguments) { [void]$psi.ArgumentList.Add($arg) }
     $process = [System.Diagnostics.Process]::new()
     $process.StartInfo = $psi
-    if (-not $process.Start()) { throw "Could not start mysql client." }
-    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
-    $stderrTask = $process.StandardError.ReadToEndAsync()
-    $process.StandardInput.Write($InputText)
-    $process.StandardInput.Close()
-    $process.WaitForExit()
-    $stdout = $stdoutTask.GetAwaiter().GetResult()
-    $stderr = $stderrTask.GetAwaiter().GetResult()
-    if ($process.ExitCode -ne 0) {
-        throw "MySQL client failed (exit $($process.ExitCode)): $stderr"
+    try {
+        if (-not $process.Start()) { throw "Could not start mysql client." }
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        $process.StandardInput.Write($InputText)
+        $process.StandardInput.Close()
+        if (-not $process.WaitForExit($CommandTimeoutSeconds * 1000)) {
+            try { $process.Kill() } catch {}
+            [void]$process.WaitForExit(5000)
+            throw "MySQL client timed out after $CommandTimeoutSeconds seconds."
+        }
+        $process.WaitForExit()
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) {
+            throw "MySQL client failed (exit $($process.ExitCode)): $stderr"
+        }
+        return $stdout.Trim()
     }
-    return $stdout.Trim()
+    finally {
+        $process.Dispose()
+    }
 }
-
 function Invoke-Query([string]$Sql) {
     return Invoke-MySql -Arguments @(
         "--defaults-extra-file=$DefaultsFile",
@@ -194,6 +204,8 @@ try {
     $firstFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_';")
     $firstInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
     $firstCollation = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND table_collation = '$expectedCollation';")
+    $firstActiveColumn = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND column_name = 'active_request_id' AND EXTRA LIKE '%GENERATED%';")
+    $firstActiveIndex = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND index_name = 'uq_fleet_mission_request_active' AND non_unique = 0 AND column_name = 'active_request_id';")
     if ($firstTables -ne $expectedTables) { throw "First run created $firstTables fleet tables; expected $expectedTables." }
     if ($firstFks -ne $expectedForeignKeys) { throw "First run created $firstFks foreign keys; expected $expectedForeignKeys." }
     $firstFkNames = @((Invoke-Query "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_' ORDER BY constraint_name;") -split "\r?\n")
@@ -202,6 +214,9 @@ try {
     }
     if ($firstInnoDb -ne $expectedTables) { throw "Only $firstInnoDb of $expectedTables fleet tables use InnoDB." }
     if ($firstCollation -ne $expectedTables) { throw "Only $firstCollation of $expectedTables fleet tables use $expectedCollation." }
+    if ($firstActiveColumn -ne 1 -or $firstActiveIndex -ne 1) {
+        throw "The active-request generated column and unique index are missing or invalid."
+    }
 
     $firstNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' ORDER BY table_name;") -split "\r?\n")
     if (Compare-Object -ReferenceObject $expectedTableNames -DifferenceObject $firstNames) {
@@ -212,8 +227,10 @@ try {
     $secondFks = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND LEFT(table_name, 6) = 'fleet_';")
     $secondInnoDb = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND engine = 'InnoDB';")
     $secondCollation = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' AND table_collation = '$expectedCollation';")
+    $secondActiveColumn = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND column_name = 'active_request_id' AND EXTRA LIKE '%GENERATED%';")
+    $secondActiveIndex = [int](Invoke-Query "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'fleet_mission_requests' AND index_name = 'uq_fleet_mission_request_active' AND non_unique = 0 AND column_name = 'active_request_id';")
     $secondNames = @((Invoke-Query "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND LEFT(table_name, 6) = 'fleet_' ORDER BY table_name;") -split "\r?\n")
-    if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys -or $secondInnoDb -ne $expectedTables -or $secondCollation -ne $expectedTables) {
+    if ($secondTables -ne $expectedTables -or $secondFks -ne $expectedForeignKeys -or $secondInnoDb -ne $expectedTables -or $secondCollation -ne $expectedTables -or $secondActiveColumn -ne 1 -or $secondActiveIndex -ne 1) {
         throw "Rerun changed schema unexpectedly (tables=$secondTables, FKs=$secondFks, InnoDB=$secondInnoDb, collation=$secondCollation)."
     }
     if (Compare-Object -ReferenceObject $firstNames -DifferenceObject $secondNames) {
@@ -233,10 +250,15 @@ try {
         first_run_foreign_keys = $firstFks
         first_run_innodb_tables = $firstInnoDb
         first_run_expected_collation_tables = $firstCollation
+        first_run_active_request_generated_column = $firstActiveColumn
+        first_run_active_request_unique_index = $firstActiveIndex
         rerun_fleet_tables = $secondTables
         rerun_foreign_keys = $secondFks
         rerun_innodb_tables = $secondInnoDb
         rerun_expected_collation_tables = $secondCollation
+        rerun_active_request_generated_column = $secondActiveColumn
+        rerun_active_request_unique_index = $secondActiveIndex
+        command_timeout_seconds = $CommandTimeoutSeconds
         checked_at_utc = [DateTime]::UtcNow.ToString("o")
         scope = "Migration execution and idempotent rerun only; not a full updater, fresh-install, rollback, or restore test."
     }
