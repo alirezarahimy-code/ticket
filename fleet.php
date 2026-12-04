@@ -537,6 +537,15 @@ render_header('مدیریت ناوگان', $user);
 
 
   <?php if ($canAssign): ?>
+    <section class="fleet-panel"><h2>هشدار عدم حضور راننده در تخصیص‌های امروز</h2>
+      <?php if (!$absentAssignments): ?><div class="fleet-empty">برای تخصیص‌های امروز راننده غایب یا فاقد ثبت حضور پیدا نشد.</div><?php else: ?>
+        <?php foreach ($absentAssignments as $absent): $options=$replacementCandidates[(int)$absent['assignment_id']]??[]; ?>
+          <article class="fleet-panel" style="border-style:dashed"><strong><?= e($absent['mission_no']) ?></strong><p>راننده فعلی: <?= e($absent['driver_name']) ?> · شروع: <?= e($absent['starts_at']) ?></p><p class="fleet-warning"><?= $absent['presence_status']==='absent'?'راننده غایب ثبت شده است.':'برای راننده حضور امروز ثبت نشده است.' ?></p>
+            <?php if ($options): ?><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="reassign_assignment"><input type="hidden" name="return_page" value="missions"><input type="hidden" name="assignment_id" value="<?= (int)$absent['assignment_id'] ?>"><div class="fleet-field"><label>راننده و خودروی جایگزین مجاز</label><select name="driver_id" required><option value="">انتخاب جایگزین</option><?php foreach ($options as $option): ?><option value="<?= (int)$option['driver_id'] ?>"><?= e($option['full_name'].' — '.$option['vehicle_code'].' / '.$option['plate_number']) ?></option><?php endforeach; ?></select></div><div class="fleet-field"><label>علت جایگزینی</label><input name="reason" required maxlength="500" placeholder="علت عدم حضور و تغییر تخصیص"></div><div class="fleet-actions fleet-field"><button class="button" type="submit">تأیید جایگزینی راننده و خودرو</button></div></form><?php else: ?><div class="fleet-warning">جایگزین واجد شرایط پیدا نشد؛ ظرفیت، حضور، رزروها و مجوز مقصدها مانع پیشنهاد شده‌اند.</div><?php endif; ?>
+          </article>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </section>
     <section class="fleet-panel"><h2>تحویل‌های در انتظار تأیید رانندگان</h2>
       <?php if (!$pendingTransfers): ?><div class="fleet-empty">تحویل معلقی ثبت نشده است.</div><?php else: ?><div class="fleet-table-wrap"><table class="fleet-table"><thead><tr><th>مأموریت</th><th>مسافر</th><th>راننده فعلی</th><th>راننده جایگزین</th><th>زمان برنامه‌ای</th><th>تأییدها</th></tr></thead><tbody><?php foreach ($pendingTransfers as $pt): ?><tr><td><?= e($pt['mission_no']) ?></td><td><?= e($pt['full_name_snapshot']) ?></td><td><?= e($pt['from_driver_name']) ?></td><td><?= e($pt['to_driver_name']) ?></td><td><?= e($pt['transferred_at']) ?></td><td><?= !empty($pt['from_driver_confirmed_at'])?'تحویل تأیید شد':'انتظار راننده فعلی' ?> / <?= !empty($pt['to_driver_confirmed_at'])?'دریافت تأیید شد':'انتظار راننده جایگزین' ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
     </section>
