@@ -74,8 +74,8 @@
 
 در بازبینی جدید مشخص شد FKهای ساده برای جلوگیری از ارجاع itinerary به توقفِ مأموریت یا leg دیگر کافی نیستند. مشخصات DDL اکنون قیود مرکب زیر را مقرر می‌کند:
 
-- passenger به request با کلید مرکب `(id,request_id)` متصل می‌شود.
-- itinerary با `(passenger_id,request_id)` به passenger همان درخواست متصل می‌شود.
+- passenger به request با کلید مرکب `(id,request_id)` متصل می‌شود؛ pickup/dropoff هر passenger نیز با `(stop_id,request_id)` به توقف همان درخواست FK می‌شود.
+- itinerary با `(passenger_id,request_id)` به passenger همان درخواست متصل می‌شود و با `(mission_id,request_id)` به عضویت request در mission متصل می‌ماند.
 - itinerary با `(mission_id,request_id)` به اتصال request/mission متصل می‌شود؛ active بودن اتصال همچنان با قفل request و validator در transaction کنترل می‌شود.
 - `(mission_leg_id,mission_id)` تضمین می‌کند leg متعلق به همان mission باشد.
 - `(pickup_mission_stop_id,mission_leg_id)` و `(dropoff_mission_stop_id,mission_leg_id)` هر دو توقف را به همان leg itinerary محدود می‌کنند.
