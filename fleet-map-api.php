@@ -50,7 +50,7 @@ try {
     if ($method !== 'POST' || $action !== 'route') {
         fleet_map_api_reply(405, ['ok' => false, 'error' => 'روش یا عملیات درخواست پشتیبانی نمی‌شود.']);
     }
-    if (!user_can_any($user, ['fleet.dispatch.view', 'fleet.mission.view'])) {
+    if (!user_can_any($user, ['fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage'])) {
         security_log_access_denied($user, 'fleet.geo.route', 'fleet-map-api');
         fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز محاسبه مسیر ناوگان را ندارید.']);
     }
