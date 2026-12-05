@@ -71,8 +71,8 @@ normalized AS (
       AND ST_Y(geom) BETWEEN 24 AND 41
 )
 INSERT INTO fleet_geo_places
-    (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, source_tags, updated_at)
-SELECT geo_ref, source_id, kind, label, display_address, search_text, geom, TRUE, source_tags, now()
+    (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags, updated_at)
+SELECT geo_ref, source_id, kind, label, display_address, search_text, geom, TRUE, 'public', source_tags, now()
 FROM normalized
 WHERE label <> ''
 ON CONFLICT (source_id) WHERE source_id IS NOT NULL
@@ -83,6 +83,7 @@ DO UPDATE SET
     search_text = EXCLUDED.search_text,
     geom = EXCLUDED.geom,
     is_active = TRUE,
+    visibility = CASE WHEN fleet_geo_places.visibility = 'private' THEN 'private' ELSE 'public' END,
     source_tags = EXCLUDED.source_tags,
     updated_at = now();
 
