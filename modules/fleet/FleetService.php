@@ -1065,6 +1065,21 @@ function fleet_save_destination(array $user, array $input): int
     if (!preg_match('/^[A-Z0-9_-]{2,40}$/', $code) || $title === '' || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $geoRef)) {
         throw new RuntimeException('کد، عنوان و شناسه مکانی معتبر مقصد الزامی است.');
     }
+    if (!function_exists('fleet_geo_configured') || !fleet_geo_configured()
+        || !function_exists('fleet_geo_resolve_public')) {
+        throw new RuntimeException('برای ثبت مقصد عمومی، سرویس مکانی باید در دسترس باشد.');
+    }
+    try {
+        $publicPlace = fleet_geo_resolve_public([$geoRef]);
+    } catch (Throwable $e) {
+        error_log('[fleet] destination public-visibility validation failed: ' . $e->getMessage());
+        throw new RuntimeException('عمومی‌بودن نقطه انتخاب‌شده قابل تأیید نیست؛ نقاط منزل خصوصی را نمی‌توان مقصد عمومی ثبت کرد.');
+    }
+    $publicItems = $publicPlace['items'] ?? [];
+    if (!is_array($publicItems) || count($publicItems) !== 1
+        || strtolower((string) ($publicItems[0]['geo_ref'] ?? '')) !== $geoRef) {
+        throw new RuntimeException('نقطه انتخاب‌شده در نقشه عمومی نیست یا در محدوده مجاز قرار ندارد.');
+    }
     $pdo = db();
     $pdo->beginTransaction();
     try {
