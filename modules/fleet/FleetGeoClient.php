@@ -200,6 +200,7 @@ function fleet_geo_search(string $query, int $limit = 20): array
             'label' => mb_substr(trim($item['label']), 0, 190, 'UTF-8'),
             'kind' => isset($item['kind']) ? mb_substr((string) $item['kind'], 0, 40, 'UTF-8') : 'place',
             'display_address' => isset($item['display_address']) ? mb_substr((string) $item['display_address'], 0, 500, 'UTF-8') : '',
+            'is_public_osm' => (int) ($item['is_public_osm'] ?? 0) === 1 ? 1 : 0,
         ];
     }
     return [
