@@ -23,6 +23,7 @@ $allowed = user_can_any($user, [
     'fleet.dispatch.view',
     'fleet.mission.view',
     'fleet.executive_service.view',
+    'fleet.executive_service.manage',
 ]);
 if (!$allowed) {
     security_log_access_denied($user, 'fleet.geo.search|resolve|route', 'fleet-map-api');
