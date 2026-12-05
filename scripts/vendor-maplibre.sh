@@ -2,7 +2,7 @@
 set -euo pipefail
 
 VERSION="6.20.0"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$ROOT/assets/vendor/maplibre-gl"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
