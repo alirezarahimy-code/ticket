@@ -7,9 +7,9 @@ RETURNS TEXT
 LANGUAGE SQL
 IMMUTABLE
 PARALLEL SAFE
-AS $
+AS $fleet_normalize$
     SELECT lower(translate(COALESCE(input_text, ''), 'كيىةۀؤإأآ', 'کییههوااا'));
-$;
+$fleet_normalize$;
 
 CREATE TABLE IF NOT EXISTS fleet_geo_places (
     geo_ref UUID PRIMARY KEY DEFAULT gen_random_uuid(),
