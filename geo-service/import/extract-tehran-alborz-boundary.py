@@ -90,21 +90,37 @@ def main() -> int:
         raise SystemExit(f"OSM PBF not found or empty: {pbf}")
     if output.exists() and not args.force:
         raise SystemExit(f"Refusing to overwrite existing polygon: {output}")
-    if not shutil.which("ogr2ogr"):
-        raise SystemExit("GDAL ogr2ogr is required to extract province multipolygons.")
+    if not shutil.which("ogr2ogr") or not shutil.which("osmium"):
+        raise SystemExit("GDAL ogr2ogr and osmium-tool are required to extract province boundaries.")
 
     with tempfile.TemporaryDirectory(prefix="fleet-boundary-") as temp_dir:
-        geojson = Path(temp_dir) / "iran-admin-level-4.geojson"
+        filtered_pbf = Path(temp_dir) / "iran-administrative-boundaries.osm.pbf"
+        raw_geojson = Path(temp_dir) / "iran-administrative-boundaries.geojson"
+        geojson = Path(temp_dir) / "iran-admin-level-4-projected.geojson"
+        filter_run = subprocess.run(
+            ["osmium", "tags-filter", "-o", str(filtered_pbf), str(pbf), "r/boundary=administrative"],
+            capture_output=True, text=True,
+        )
+        if filter_run.returncode != 0:
+            raise RuntimeError("osmium tags-filter failed: " + (filter_run.stderr.strip()[-1800:] or str(filter_run.returncode)))
+        export_run = subprocess.run(
+            ["osmium", "export", str(filtered_pbf), "-o", str(raw_geojson), "--attributes=id,type"],
+            capture_output=True, text=True,
+        )
+        if export_run.returncode != 0:
+            raise RuntimeError("osmium export failed: " + (export_run.stderr.strip()[-1800:] or str(export_run.returncode)))
+        if not raw_geojson.is_file() or raw_geojson.stat().st_size == 0:
+            raise RuntimeError("No administrative boundary areas were exported.")
         command = [
             "ogr2ogr", "-f", "GeoJSON", "-t_srs", "EPSG:32639", "-makevalid",
             "-where", "boundary = 'administrative' AND admin_level = '4'",
-            str(geojson), str(pbf), "multipolygons",
+            str(geojson), str(raw_geojson),
         ]
         run = subprocess.run(command, capture_output=True, text=True)
         if run.returncode != 0:
-            raise RuntimeError("ogr2ogr failed: " + (run.stderr.strip()[-1800:] or str(run.returncode)))
+            raise RuntimeError("ogr2ogr reprojection/filter failed: " + (run.stderr.strip()[-1800:] or str(run.returncode)))
         if not geojson.is_file() or geojson.stat().st_size == 0:
-            raise RuntimeError("No admin_level=4 multipolygons were exported.")
+            raise RuntimeError("No admin_level=4 province boundaries were exported.")
 
         collection = json.loads(geojson.read_text(encoding="utf-8"))
         selected = {"tehran": [], "alborz": []}
@@ -122,7 +138,8 @@ def main() -> int:
                     if parts:
                         selected[province].append({
                             "geometry": unary_union(parts),
-                            "osm_id": properties.get("osm_id", properties.get("id")),
+                            "osm_id": properties.get("@id", properties.get("osm_id", properties.get("id"))),
+                            "osm_type": properties.get("@type", "relation"),
                             "names": sorted(names),
                         })
 
@@ -158,7 +175,7 @@ def main() -> int:
             "buffer_meters": BUFFER_METERS,
             "unbuffered_area_km2": round(area_m2 / 1_000_000, 3),
             "provinces": {
-                key: {"osm_id": selected[key][0]["osm_id"], "matched_names": selected[key][0]["names"]}
+                key: {"osm_id": selected[key][0]["osm_id"], "osm_type": selected[key][0]["osm_type"], "matched_names": selected[key][0]["names"]}
                 for key in ("tehran", "alborz")
             },
         }

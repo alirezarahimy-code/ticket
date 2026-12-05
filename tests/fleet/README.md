@@ -169,7 +169,7 @@ bash ./tests/fleet/run-php-lint.sh
 اسکریپت geo-service/import/extract-tehran-alborz-boundary.py مرزها را از همان PBF ایران استخراج می‌کند؛ منبع جداگانه یا فایل دستی لازم نیست. این اسکریپت فقط multipolygonهای boundary=administrative و admin_level=4 را می‌پذیرد، باید دقیقاً یک استان تهران و یک استان البرز را با نام‌های فارسی/انگلیسی تطبیق دهد، مساحت تجمیعی را در محدوده sanity-check کنترل کند، سپس ۲ کیلومتر حاشیه را در CRS متریک اضافه و خروجی poly را به WGS84 تبدیل می‌کند. فایل provenance شامل relation idهای OSM، checksum PBF، CRS و buffer distance تولید می‌شود.
 
 پیش‌نیازهای محیط import:
-- GDAL با ابزار ogr2ogr و OSM PBF driver
+- GDAL 3.1+ با ابزار ogr2ogr و osmium-tool
 - Python 3، بسته‌های shapely و pyproj
 - osmium-tool، osm2pgsql و کلاینت PostgreSQL
 
