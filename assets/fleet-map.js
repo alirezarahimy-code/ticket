@@ -3,6 +3,8 @@ import { Map, NavigationControl, Marker, LngLatBounds } from './vendor/maplibre-
 const $ = (id) => document.getElementById(id);
 const csrf = $('fleetMapCsrf')?.value || '';
 const canRoute = $('fleetMapCanRoute')?.value === '1';
+const canPin = $('fleetMapCanPin')?.value === '1';
+let selectedPin = null;
 const status = (id, message, error = false) => {
   const node = $(id);
   if (!node) return;
@@ -240,10 +242,52 @@ $('fleetMapClear').addEventListener('click', () => {
 
 map.on('click', (event) => {
   const { lng, lat } = event.lngLat;
+  selectedPin = { longitude: lng, latitude: lat };
   if (temporaryMarker) temporaryMarker.remove();
-  temporaryMarker = new Marker({ color: '#0f766e' }).setLngLat([lng, lat]).addTo(map);
-  $('fleetMapCoordinates').textContent = 'lon ' + lng.toFixed(6) + ' · lat ' + lat.toFixed(6) + ' — موقت، ذخیره‌نشده';
+  temporaryMarker = new Marker({ color: canPin ? '#0f766e' : '#64748b' }).setLngLat([lng, lat]).addTo(map);
+  $('fleetMapCoordinates').textContent = 'lon ' + lng.toFixed(6) + ' · lat ' + lat.toFixed(6) + (canPin ? ' — آماده ثبت مقصد' : ' — موقت، ذخیره‌نشده');
+  const saveButton = $('fleetMapSavePin');
+  if (saveButton) saveButton.disabled = false;
+  if ($('fleetMapPinStatus')) status('fleetMapPinStatus', canPin ? 'نقطه انتخاب شد؛ اطلاعات مقصد را تکمیل و ثبت کنید.' : 'این نقطه فقط برای مشاهده انتخاب شده است.');
 });
+
+if (canPin && $('fleetMapSavePin')) {
+  $('fleetMapSavePin').addEventListener('click', async () => {
+    if (!selectedPin) { status('fleetMapPinStatus', 'ابتدا روی نقشه نقطه‌ای انتخاب کنید.', true); return; }
+    const payload = {
+      latitude: selectedPin.latitude,
+      longitude: selectedPin.longitude,
+      destination_code: $('fleetMapPinCode').value.trim(),
+      title: $('fleetMapPinTitle').value.trim(),
+      destination_type: $('fleetMapPinType').value,
+      address_snapshot: $('fleetMapPinAddress').value.trim(),
+      is_restricted: $('fleetMapPinRestricted').checked ? 1 : 0
+    };
+    if (!payload.destination_code || !payload.title) { status('fleetMapPinStatus', 'کد و عنوان مقصد الزامی است.', true); return; }
+    const button = $('fleetMapSavePin');
+    button.disabled = true;
+    status('fleetMapPinStatus', 'در حال بررسی پوشش و ثبت مقصد…');
+    try {
+      const response = await api('fleet-map-api.php?action=pin', { method: 'POST', body: JSON.stringify(payload) });
+      const result = response.result || {};
+      if (!result.geo_ref || !result.destination_id) throw new Error('پاسخ ثبت مقصد کامل نیست.');
+      status('fleetMapPinStatus', result.published
+        ? 'مقصد ثبت و برای جست‌وجو منتشر شد. شناسه: ' + result.destination_id
+        : (response.warning || 'مقصد ثبت شد اما انتشار نقطه کامل نشد.'));
+      $('fleetMapPinCode').value = '';
+      $('fleetMapPinTitle').value = '';
+      $('fleetMapPinAddress').value = '';
+      $('fleetMapPinRestricted').checked = false;
+      selectedPin = null;
+      if (temporaryMarker) temporaryMarker.remove();
+      temporaryMarker = null;
+      $('fleetMapCoordinates').textContent = 'مقصد ثبت شد.';
+    } catch (error) {
+      status('fleetMapPinStatus', error.message, true);
+      button.disabled = false;
+    }
+  });
+}
 map.on('error', (event) => {
   const message = event?.error?.message || '';
   if (message) status('fleetMapSearchStatus', 'خطای بارگذاری نقشه: ' + message, true);
