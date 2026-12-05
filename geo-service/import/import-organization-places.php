@@ -83,6 +83,7 @@ try {
         if (isset($seen[$ref])) fail("Duplicate geo_ref at CSV line $line.");
         $seen[$ref] = true;
         if ($label === '' || mb_strlen($label, 'UTF-8') > 190) fail("Invalid label at CSV line $line.");
+        if (!in_array($kind, ['destination', 'home'], true)) fail("kind must be destination or home at CSV line $line.");
         if (!is_numeric($latRaw) || !is_numeric($lonRaw)) fail("Invalid coordinates at CSV line $line.");
         $lat = (float) $latRaw;
         $lon = (float) $lonRaw;
@@ -92,10 +93,10 @@ try {
         if (mb_strlen($address, 'UTF-8') > 500 || mb_strlen($kind, 'UTF-8') > 40 || mb_strlen($search, 'UTF-8') > 2000) {
             fail("A text field exceeds its maximum length at CSV line $line.");
         }
-        $sourceTags = json_encode(['source' => 'organization_csv'], JSON_THROW_ON_ERROR);
+        $sourceTags = json_encode(['source' => 'organization_csv', 'purpose' => $kind], JSON_THROW_ON_ERROR);
         $stmt->execute([
             $ref,
-            'org:' . $ref,
+            'org:' . $kind . ':' . $ref,
             $kind !== '' ? $kind : 'organization',
             $label,
             $address,
