@@ -225,14 +225,7 @@ function fleet_create_request(array $user, array $input): int
         if (in_array($originGeo, $allWaypoints, true) || in_array($destGeo, $allWaypoints, true)) {
             throw new RuntimeException('توقف میانی نباید با مبدأ یا مقصد نهایی یکسان باشد.');
         }
-        $waypointTitles = [];
-        $waypointQuery = $pdo->prepare('SELECT title FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        foreach ($allWaypoints as $waypointGeo) {
-            $waypointQuery->execute([$waypointGeo]);
-            $waypointTitle = $waypointQuery->fetchColumn();
-            if (!$waypointTitle) throw new RuntimeException('یکی از توقف‌های میانی در فهرست نقاط مکانی فعال نیست.');
-            $waypointTitles[$waypointGeo] = (string) $waypointTitle;
-        }
+        $waypointTitles = fleet_request_geo_labels($pdo, $allWaypoints);
         $stopRows = [];
         $sequence = 1;
         $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'pickup', 'geo_ref' => $originGeo, 'target_at' => $requiredAt, 'notes' => $origin];
@@ -576,6 +569,49 @@ function fleet_request_geo_refs_resolved(PDO $pdo, array $geoRefs): bool
         if (!isset($known[$ref])) return false;
     }
     return true;
+}
+
+function fleet_request_geo_labels(PDO $pdo, array $geoRefs): array
+{
+    $refs = array_values(array_unique(array_filter(array_map(
+        static fn($ref): string => strtolower(trim((string) $ref)),
+        $geoRefs
+    ), static fn(string $ref): bool => $ref !== '')));
+    if (!$refs) return [];
+    $marks = implode(',', array_fill(0, count($refs), '?'));
+    $query = $pdo->prepare("SELECT geo_ref, title FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
+    $query->execute($refs);
+    $labels = [];
+    foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $labels[strtolower((string) $row['geo_ref'])] = mb_substr((string) $row['title'], 0, 190, 'UTF-8');
+    }
+    $missing = array_values(array_filter($refs, static fn(string $ref): bool => !isset($labels[$ref])));
+    if ($missing !== []) {
+        if (!function_exists('fleet_geo_configured') || !fleet_geo_configured()
+            || !function_exists('fleet_geo_resolve_public')) {
+            throw new RuntimeException('یکی از توقف‌های میانی در مقصدهای ناوگان ثبت نشده و سرویس مکان عمومی نیز در دسترس نیست.');
+        }
+        try {
+            $public = fleet_geo_resolve_public($missing);
+        } catch (Throwable $e) {
+            error_log('[fleet] public waypoint label resolution failed: ' . $e->getMessage());
+            throw new RuntimeException('اعتبارسنجی یکی از توقف‌های میانی روی نقشه انجام نشد.');
+        }
+        foreach (($public['items'] ?? []) as $item) {
+            if (is_array($item) && isset($item['geo_ref']) && isset($item['label'])) {
+                $ref = strtolower((string) $item['geo_ref']);
+                if (in_array($ref, $missing, true) && trim((string) $item['label']) !== '') {
+                    $labels[$ref] = mb_substr(trim((string) $item['label']), 0, 190, 'UTF-8');
+                }
+            }
+        }
+    }
+    foreach ($refs as $ref) {
+        if (!isset($labels[$ref]) || $labels[$ref] === '') {
+            throw new RuntimeException('یکی از توقف‌های میانی مکان عمومی معتبر یا مقصد فعال ناوگان نیست.');
+        }
+    }
+    return $labels;
 }
 
 function fleet_suggest_for_request(array $user, int $requestId): int
