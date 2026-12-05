@@ -43,7 +43,7 @@ BEGIN
             ADD CONSTRAINT fleet_geo_places_visibility_check
             CHECK (visibility IN ('public', 'private'));
     END IF;
-END
+END;
 $fleet_visibility$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS fleet_geo_places_source_id_uq
