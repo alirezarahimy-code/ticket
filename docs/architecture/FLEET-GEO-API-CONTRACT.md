@@ -153,10 +153,9 @@ POST /internal/fleet/v1/route/vehicle
 fleet-map-api.php از نشست موجود سامانه استفاده می‌کند و مجوزهای زیر را می‌پذیرد: fleet.request.create، fleet.destination.view، fleet.dispatch.view، fleet.mission.view، fleet.executive_service.view.
 
 - GET fleet-map-api.php?action=search&q=...
-- POST fleet-map-api.php?action=resolve
 - POST fleet-map-api.php?action=route
 
-برای POST، هدر X-CSRF-TOKEN با توکن نشست الزامی است. درخواست POST باید JSON باشد. بدنه حداکثر ۱۶ KiB است. پاسخ‌ها Cache-Control: no-store دارند. endpoint خطاهای داخلی سرویس را به مرورگر افشا نمی‌کند.
+Resolve فقط ارتباط داخلی PHP با Geo service است و از درگاه مرورگر ارائه نمی‌شود تا مختصات خام نقاط به کاربران عادی افشا نشود. جست‌وجو در پاسخ PHP فقط geo_refهایی را عبور می‌دهد که در fleet_destinations فعال ثبت شده‌اند. محاسبه مسیر فقط برای کاربران دارای مجوز dispatch یا mission و فقط روی مقصدهای فعال ثبت‌شده مجاز است. برای POST، هدر X-CSRF-TOKEN با توکن نشست الزامی است. درخواست POST باید JSON باشد. بدنه حداکثر ۱۶ KiB است. پاسخ‌ها Cache-Control: no-store دارند. endpoint خطاهای داخلی سرویس را به مرورگر افشا نمی‌کند. محدودیت نرخ فعلی ۴۰ درخواست در دقیقه برای هر IP و عملیات است.
 
 ## 6. الزامات پیاده‌سازی سرویس سمت نقشه
 
