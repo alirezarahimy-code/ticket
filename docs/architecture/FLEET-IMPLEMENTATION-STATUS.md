@@ -13,7 +13,8 @@
 - `geo-service/public/index.php`: API خصوصی PHP برای HMAC، timestamp/nonce ضد replay، rate limit، جست‌وجوی فارسی نرمال‌شده، resolve در PostGIS، اتصال route به Valhalla و ارائه کاشی برداری MVT.
 - `geo-service/sql/001-fleet-geo.sql`: schema اولیه PostGIS برای مکان‌ها، nonce و rate limit.
 - `geo-service/sql/002-import-osm-places.sql`: انتقال خیابان‌های نام‌دار و POIها از جداول osm2pgsql به فهرست جست‌وجو.
-- `geo-service/import/import-osm-tehran-alborz.sh`: pipeline اولیه دریافت PBF ایران، checksum، برش با polygon تأییدشده و import به PostGIS.
+- `geo-service/import/import-osm-tehran-alborz.sh`: pipeline اولیه دریافت PBF ایران، checksum، برش با polygon تأییدشده و import به PostGIS؛ فقط دیتابیس staging با پسوند `_fleet_geo_stage` را می‌پذیرد.
+- `geo-service/import/build-valhalla-graph.sh`: ساخت نسخه‌دار graph Valhalla؛ admin database از PBF کامل ایران و graph از همان PBF برش‌خورده PostGIS ساخته می‌شود.
 - `geo-service/import/import-organization-places.php`: ورود CSV مقصدهای سازمانی/نقاط منزل با حفظ geo_refهای MariaDB و تفکیک visibility عمومی/خصوصی.
 - `geo-service/README.md`: دستورالعمل سرویس و ورود داده.
 - `docs/architecture/FLEET-GEO-API-CONTRACT.md`: قرارداد HMAC، replay protection، endpointها و schema پاسخ سرویس مکانی.
