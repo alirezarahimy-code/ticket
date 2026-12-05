@@ -735,6 +735,13 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
             $stops = $stopQuery->fetchAll(PDO::FETCH_ASSOC);
             fleet_validate_request_stop_sequence($stops, (bool) $request['return_required']);
             $request['_stops'] = $stops;
+            if ($requests) {
+                $baseline = $requests[0];
+                if ((int) $request['priority_snapshot'] !== (int) $baseline['priority_snapshot']
+                    || (int) $request['priority_rule_version'] !== (int) $baseline['priority_rule_version']) {
+                    throw new RuntimeException('درخواست‌هایی با اولویت یا نسخه قواعد اولویت متفاوت نباید در یک مأموریت مشترک ادغام شوند؛ حق درخواست با اولویت بالاتر باید محفوظ بماند.');
+                }
+            }
             $requests[] = $request;
         }
         $first = $requests[0];
@@ -884,8 +891,17 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         if (!$requests) throw new RuntimeException('درخواست‌های مرتبط با پیشنهاد پیدا نشدند.');
         $requestIds = [];
         $passengerTotal = 0;
+        $baselineRequest = $requests[0];
+        $baselineStops = null;
         foreach ($requests as $request) {
             if (!in_array($request['status'], ['submitted', 'approved'], true)) throw new RuntimeException('یکی از درخواست‌های گروه دیگر در وضعیت قابل تخصیص نیست.');
+            if ((string) $request['required_at'] !== (string) $candidate['planned_start']
+                || (int) $request['return_required'] !== (int) $baselineRequest['return_required']
+                || (($request['return_at'] ?: null) !== ($baselineRequest['return_at'] ?: null))
+                || (int) $request['priority_snapshot'] !== (int) $baselineRequest['priority_snapshot']
+                || (int) $request['priority_rule_version'] !== (int) $baselineRequest['priority_rule_version']) {
+                throw new RuntimeException('زمان، برنامه بازگشت یا اولویت درخواست‌های گروه از زمان پیشنهاد تغییر کرده است؛ پیشنهاد جدید بسازید.');
+            }
             $requestIds[] = (int) $request['id'];
             $passengerTotal += (int) $request['passenger_count'];
         }
@@ -918,6 +934,19 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $stops->execute([(int) $request['id']]);
             $rows = $stops->fetchAll(PDO::FETCH_ASSOC);
             fleet_validate_request_stop_sequence($rows, (bool) $request['return_required']);
+            if ($baselineStops === null) {
+                $baselineStops = $rows;
+            } else {
+                if (count($rows) !== count($baselineStops)) throw new RuntimeException('ساختار توقف‌های یکی از درخواست‌های گروه پس از پیشنهاد تغییر کرده است؛ پیشنهاد جدید بسازید.');
+                foreach ($baselineStops as $stopIndex => $baselineStop) {
+                    $currentStop = $rows[$stopIndex];
+                    if ((int) $currentStop['sequence_no'] !== (int) $baselineStop['sequence_no']
+                        || (string) $currentStop['stop_type'] !== (string) $baselineStop['stop_type']
+                        || (string) ($currentStop['geo_ref'] ?? '') !== (string) ($baselineStop['geo_ref'] ?? '')) {
+                        throw new RuntimeException('مسیر درخواست‌های گروه پس از پیشنهاد یکسان نمانده است؛ پیشنهاد جدید بسازید.');
+                    }
+                }
+            }
             $dropoffGeos = [];
             foreach ($rows as $stop) {
                 $stopGeo = trim((string) ($stop['geo_ref'] ?? ''));
