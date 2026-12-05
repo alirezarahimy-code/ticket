@@ -99,7 +99,7 @@ render_header('نقشه آفلاین ناوگان', $user);
     </aside>
     <div class="fleet-map-canvas-wrap">
       <div id="fleetMapCanvas" aria-label="نقشه آفلاین ناوگان"></div>
-      <div class="fleet-map-legend"><span><i class="fleet-map-legend-road"></i> معابر</span><span><i class="fleet-map-legend-area"></i> سطوح و ساختمان‌ها</span><span><i class="fleet-map-legend-point"></i> نقاط مکانی</span></div>
+      <div class="fleet-map-legend"><span><i class="fleet-map-legend-road"></i> معابر</span><span><i class="fleet-map-legend-area"></i> سطوح و ساختمان‌ها</span><span><i class="fleet-map-legend-point"></i> نقاط مکانی</span><span>مرز استان و شهرستان</span></div>
     </div>
   </section>
   <input type="hidden" id="fleetMapCsrf" value="<?= e($csrf) ?>">

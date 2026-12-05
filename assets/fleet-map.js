@@ -57,6 +57,14 @@ const map = new Map({
       { id: 'buildings', type: 'fill', source: 'fleet', 'source-layer': 'areas',
         filter: ['has', 'building'],
         paint: { 'fill-color': '#c7cbd0', 'fill-opacity': 0.62, 'fill-outline-color': '#aeb6bf' } },
+      { id: 'admin-boundaries', type: 'line', source: 'fleet', 'source-layer': 'boundaries',
+        minzoom: 4,
+        paint: {
+          'line-color': ['match', ['get', 'admin_level'], '4', '#8795a7', '6', '#aab4c1', '8', '#c4cbd3', '#aab4c1'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['match', ['get', 'admin_level'], '4', 1.1, '6', 0.55, '8', 0.35, 0.5], 12, ['match', ['get', 'admin_level'], '4', 1.8, '6', 1.0, '8', 0.65, 0.8]],
+          'line-opacity': 0.62,
+          'line-dasharray': [2, 2]
+        } },
       { id: 'roads-minor', type: 'line', source: 'fleet', 'source-layer': 'roads',
         paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.35, 14, 1.6, 18, 4] } },
       { id: 'roads-major', type: 'line', source: 'fleet', 'source-layer': 'roads',

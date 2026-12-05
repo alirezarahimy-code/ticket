@@ -207,3 +207,5 @@ bash tests/fleet/run-geo-lint.sh
 8. خطای publish پس از ثبت MariaDB باید به‌عنوان وضعیت نیازمند اصلاح ثبت شود؛ نقطه خصوصی باقی می‌ماند و در جست‌وجوی عمومی ظاهر نمی‌شود.
 
 این سناریوها هنوز در محیط واقعی PostGIS اجرا نشده‌اند.
+
+- MVT باید علاوه بر roads/areas/points لایه boundaries را با admin_levelهای 4، 6 و 8 برگرداند؛ این لایه فقط از tags کامل hstore خوانده می‌شود و import جدید باید با --hstore-all اجرا شده باشد.

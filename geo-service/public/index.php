@@ -295,6 +295,18 @@ try {
                   AND (a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.amenity IS NOT NULL
                        OR a.building IS NOT NULL OR a.natural IS NOT NULL)
              ),
+             boundaries AS (
+                SELECT a.osm_id,
+                       a.tags->'boundary' AS boundary,
+                       a.tags->'admin_level' AS admin_level,
+                       a.name,
+                       a.tags->'name:fa' AS name_fa,
+                       ST_AsMVTGeom(a.way, b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b
+                WHERE a.way && b.geom
+                  AND a.tags->'boundary' = 'administrative'
+                  AND a.tags->'admin_level' IN ('4', '6', '8')
+             ),
              points AS (
                 SELECT p.osm_id, p.amenity, p.shop, p.office, p.railway, p.public_transport,
                        p.tourism, p.leisure, p.place, p.name,
@@ -307,8 +319,9 @@ try {
                        OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL)
              )
              SELECT
-                COALESCE((SELECT ST_AsMVT(roads, 'roads', 4096, 'geom') FROM roads), ''::bytea) ||
+                COALESCE((SELECT ST_AsMVT(boundaries, 'boundaries', 4096, 'geom') FROM boundaries), ''::bytea) ||
                 COALESCE((SELECT ST_AsMVT(areas, 'areas', 4096, 'geom') FROM areas), ''::bytea) ||
+                COALESCE((SELECT ST_AsMVT(roads, 'roads', 4096, 'geom') FROM roads), ''::bytea) ||
                 COALESCE((SELECT ST_AsMVT(points, 'points', 4096, 'geom') FROM points), ''::bytea)"
         );
         $tileQuery->execute(['z' => $z, 'x' => $x, 'y' => $y]);

@@ -82,7 +82,7 @@ osmium fileinfo --extended "$CLIPPED_FILE" > "$DATA_DIR/tehran-alborz-pbf-filein
 # .pgpass or another libpq credential mechanism must be configured.
 # Use a dedicated empty staging database; do not put DB passwords on this command line.
 osm2pgsql \
-  --create --slim --hstore --output=pgsql \
+  --create --slim --hstore-all --output=pgsql \
   --prefix fleet_osm \
   --database "$PGDATABASE" --host "$PGHOST" --port "$PGPORT" --username "$PGUSER" \
   --cache "$CACHE_MB" --number-processes "$PROCESSES" \

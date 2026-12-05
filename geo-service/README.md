@@ -68,3 +68,5 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 ## وضعیت آزمون
 
 این package و import pipeline هنوز روی PostgreSQL/PostGIS/Valhalla اجرا نشده‌اند. مستندات رسمی Valhalla می‌گویند پشتیبانی Windows کامل نیست؛ برای استقرار پایدار، سرویس مکانی را روی Linux داخلی جدا از XAMPP اجرا کنید و ارتباط را فقط روی شبکه خصوصی نگه دارید. پیش از هر استفاده عملیاتی، lint PHP، اجرای SQL روی نسخه هدف، آزمون HMAC/replay/rate-limit، resolve، route چندتوقفی، مسیر ناممکن، محدودیت محدوده و آزمون بار الزامی است.
+
+لایه MVT با نام boundaries نیز مرزهای اداری OSM با admin_levelهای 4، 6 و 8 را از tags کامل hstore ارائه می‌کند؛ برای همین import اولیه از --hstore-all استفاده می‌کند.
