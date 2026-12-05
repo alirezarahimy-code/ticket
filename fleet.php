@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/render.php';
+require_once __DIR__ . '/modules/fleet/FleetGeoClient.php';
 require_once __DIR__ . '/modules/fleet/FleetService.php';
 
 $page = 'fleet';
