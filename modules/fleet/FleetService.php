@@ -1218,6 +1218,7 @@ function fleet_create_transfer_leg(array $user, array $input): int
         $fromAssignmentId = 0;
         $fromDriverId = 0;
         $fromLegId = 0;
+        $remainingRouteGeoRefs = null;
         foreach ($itineraryIds as $itineraryId) {
             $itineraryQuery->execute([$itineraryId, $missionId]);
             $row = $itineraryQuery->fetch(PDO::FETCH_ASSOC);
@@ -1228,9 +1229,32 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $finalDestinationQ = $pdo->prepare('SELECT geo_ref FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? LIMIT 1');
             $finalDestinationQ->execute([(int) $row['dropoff_mission_stop_id'], (int) $row['mission_leg_id']]);
             if ((string) $finalDestinationQ->fetchColumn() !== $destinationGeo) throw new RuntimeException('مقصد مرحله جایگزین باید با مقصد همین بخش از itinerary مسافر یکسان باشد.');
-            $requestWaypoint = $pdo->prepare("SELECT sequence_no FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'waypoint' AND geo_ref = ? LIMIT 1");
+            $requestWaypoint = $pdo->prepare("SELECT sequence_no FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'waypoint' AND geo_ref = ? ORDER BY sequence_no LIMIT 1");
             $requestWaypoint->execute([(int) $row['request_id'], $handoverGeo]);
-            if (!$requestWaypoint->fetchColumn()) throw new RuntimeException('محل تحویل باید یکی از توقف‌های میانی مسیر همین مسافر باشد.');
+            $handoverRequestSequence = (int) ($requestWaypoint->fetchColumn() ?: 0);
+            if ($handoverRequestSequence <= 0) throw new RuntimeException('محل تحویل باید یکی از توقف‌های میانی مسیر همین مسافر باشد.');
+            $remainingRequestStops = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref FROM fleet_request_stops WHERE request_id = ? AND sequence_no > ? ORDER BY sequence_no');
+            $remainingRequestStops->execute([(int) $row['request_id'], $handoverRequestSequence]);
+            $passengerRouteTail = [];
+            $foundPassengerDestination = false;
+            foreach ($remainingRequestStops->fetchAll(PDO::FETCH_ASSOC) as $remainingStop) {
+                if ($remainingStop['stop_type'] === 'waypoint') {
+                    $passengerRouteTail[] = (string) $remainingStop['geo_ref'];
+                    continue;
+                }
+                if ($remainingStop['stop_type'] === 'dropoff') {
+                    if ((string) $remainingStop['geo_ref'] !== $destinationGeo) throw new RuntimeException('ترتیب مسیر باقی‌مانده مسافر با مقصد مرحله جدید سازگار نیست.');
+                    $passengerRouteTail[] = (string) $remainingStop['geo_ref'];
+                    $foundPassengerDestination = true;
+                    break;
+                }
+            }
+            if (!$foundPassengerDestination || !$passengerRouteTail) throw new RuntimeException('مسیر باقی‌مانده مسافر تا مقصد نهایی کامل نیست.');
+            if ($remainingRouteGeoRefs === null) {
+                $remainingRouteGeoRefs = $passengerRouteTail;
+            } elseif ($remainingRouteGeoRefs !== $passengerRouteTail) {
+                throw new RuntimeException('مسافران انتخاب‌شده مسیر باقی‌مانده یکسانی ندارند؛ برای حفظ ترتیب توقف‌ها باید انتقال جداگانه برنامه‌ریزی شود.');
+            }
             if ($fromAssignmentId && ((int) $row['from_assignment_id'] !== $fromAssignmentId || (int) $row['mission_leg_id'] !== $fromLegId)) {
                 throw new RuntimeException('همه مسافران یک نوبت تحویل باید از یک راننده و یک مرحله جاری باشند.');
             }
@@ -1290,10 +1314,24 @@ function fleet_create_transfer_leg(array $user, array $input): int
         $legInsert->execute([$missionId, $legSequence, $transferAt, $plannedEnd, $handoverGeo, $destinationGeo]);
         $newLegId = (int) $pdo->lastInsertId();
         $stopInsert = $pdo->prepare('INSERT INTO fleet_mission_stops (mission_leg_id, sequence_no, stop_type, geo_ref, planned_arrival, note) VALUES (?, ?, ?, ?, ?, ?)');
-        $stopInsert->execute([$newLegId, 1, 'pickup', $handoverGeo, $transferAt, 'محل تحویل رسمی مسافر']);
+        $stopSequence = 1;
+        $stopInsert->execute([$newLegId, $stopSequence++, 'pickup', $handoverGeo, $transferAt, 'محل تحویل رسمی مسافر']);
         $pickupStopId = (int) $pdo->lastInsertId();
-        $stopInsert->execute([$newLegId, 2, 'dropoff', $destinationGeo, $plannedEnd, 'مقصد ادامه سفر']);
-        $dropoffStopId = (int) $pdo->lastInsertId();
+        $dropoffStopId = 0;
+        $tailCount = count($remainingRouteGeoRefs ?? []);
+        foreach (($remainingRouteGeoRefs ?? []) as $tailIndex => $tailGeoRef) {
+            $isFinalStop = $tailIndex === $tailCount - 1;
+            $stopInsert->execute([
+                $newLegId,
+                $stopSequence++,
+                $isFinalStop ? 'dropoff' : 'waypoint',
+                $tailGeoRef,
+                $isFinalStop ? $plannedEnd : null,
+                $isFinalStop ? 'مقصد نهایی ادامه سفر' : 'توقف میانی مسیر باقی‌مانده'
+            ]);
+            if ($isFinalStop) $dropoffStopId = (int) $pdo->lastInsertId();
+        }
+        if ($dropoffStopId <= 0) throw new RuntimeException('ساخت توقف مقصد نهایی مرحله جدید ناموفق بود.');
         $driverReservation = $pdo->prepare("INSERT INTO fleet_driver_reservations (driver_id, starts_at, ends_at, reservation_type, status, source_type, source_id, note, created_by) VALUES (?, ?, ?, 'mission', 'active', 'mission', ?, ?, ?)");
         $driverReservation->execute([$driverId, $transferAt, $plannedEnd, $missionId, 'مرحله جایگزین مأموریت ' . $missionId, (int) $user['id']]);
         $driverReservationId = (int) $pdo->lastInsertId();
