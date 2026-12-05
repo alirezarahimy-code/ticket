@@ -50,6 +50,26 @@ try {
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    $coverageReady = $pdo->query(
+        "SELECT EXISTS (
+            SELECT 1 FROM fleet_geo_coverage
+            WHERE coverage_code = 'tehran-alborz-v1'
+              AND is_active = TRUE
+              AND ST_IsValid(geom)
+        )"
+    )->fetchColumn();
+    if (!$coverageReady) {
+        throw new RuntimeException('Active Tehran/Alborz coverage is not installed.');
+    }
+    $coverageCheck = $pdo->prepare(
+        "SELECT EXISTS (
+            SELECT 1 FROM fleet_geo_coverage
+            WHERE coverage_code = 'tehran-alborz-v1'
+              AND is_active = TRUE
+              AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+        )"
+    );
+
     $stmt = $pdo->prepare(
         "INSERT INTO fleet_geo_places
             (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags, updated_at)
@@ -96,6 +116,10 @@ try {
         }
         if (mb_strlen($address, 'UTF-8') > 500 || mb_strlen($kind, 'UTF-8') > 40 || mb_strlen($search, 'UTF-8') > 2000) {
             fail("A text field exceeds its maximum length at CSV line $line.");
+        }
+        $coverageCheck->execute([$lon, $lat]);
+        if (!$coverageCheck->fetchColumn()) {
+            fail("Coordinates outside the active Tehran/Alborz coverage at CSV line $line.");
         }
         $sourceTags = json_encode(['source' => 'organization_csv', 'purpose' => $kind], JSON_THROW_ON_ERROR);
         $visibility = $kind === 'home' ? 'private' : 'public';

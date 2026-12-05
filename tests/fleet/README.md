@@ -159,8 +159,8 @@ bash ./tests/fleet/run-php-lint.sh
 - endpoint جدید `POST /internal/fleet/v1/places/resolve-public` فقط رکوردهای فعال با `visibility=public` و source مجاز OSM یا مقصد سازمانی را resolve می‌کند؛ home/private ref نباید در پاسخ باشد.
 - `fleet-map-api.php?action=resolve` فقط یک نقطه در هر درخواست می‌پذیرد، CSRF را بررسی می‌کند و پیش از resolve عمومی، مقصد فعال MariaDB را کنترل می‌کند.
 - مسیر خودرو می‌تواند از نقاط عمومی OSM عبور کند؛ نقاط منزل همچنان فقط با مجوز سرویس مدیران، service_id و عضویت فعال همان سرویس قابل استفاده‌اند.
-- کلیک آزاد روی نقشه فقط مختصات موقت را نشان می‌دهد و آن را ذخیره نمی‌کند؛ endpoint ثبت pin تا زمان ورود و اعتبارسنجی polygon پوشش ایجاد نشده است.
-- متن برچسب‌های فارسی هنوز فعال نیست؛ برای آن باید glyph/font PBF محلی تهیه و روی سرویس داخلی ارائه شود. هیچ fallback اینترنتی مجاز نیست.
+- کلیک آزاد روی نقشه نقطه موقت را نشان می‌دهد؛ ثبت pin با مجوز مدیریت مقصد، CSRF و کنترل ST_Covers روی coverage فعال انجام می‌شود. اجرای عملیاتی آن به import واقعی polygon وابسته است.
+- لایه‌های برچسب فارسی با فونت محلی Noto Sans Arabic تعریف شده‌اند؛ فایل‌های فونت و MapLibre باید vendor و رندر واقعی آن‌ها بدون اینترنت آزموده شود. هیچ fallback اینترنتی مجاز نیست.
 - پس از نصب vendor assets، با قطع اینترنت مرورگر باید فقط به همان دامنه سامانه و سرویس مکانی داخلی درخواست بفرستد؛ این مورد باید در DevTools و آزمون شبکه تأیید شود.
 
 
@@ -230,3 +230,5 @@ bash tests/fleet/run-geo-lint.sh
 - MapLibre v6 direct browser ESM auto-detects the matching same-origin worker; vendor package includes only maplibre-gl.mjs, maplibre-gl-worker.mjs, CSS and license. No extra shared-worker file is expected.
 
 - استخراج PBF باید relationهای boundary را نیز به‌صورت کامل نگه دارد؛ osmium extract با strategy smart و گزینه‌های types=multipolygon,boundary و tags=boundary=administrative اجرا می‌شود تا خطوط مرز اداری در MVT ناقص نشوند.
+
+- importer CSV باید بدون coverage فعال متوقف شود و هر ردیف خارج polygon فعال tehran-alborz-v1 را رد کند؛ نقاط داخل coverage با geo_ref ورودی حفظ و home همچنان private باقی بماند.

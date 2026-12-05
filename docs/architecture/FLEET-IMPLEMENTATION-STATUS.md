@@ -53,7 +53,7 @@
 - تجمیع هوشمندتر بر اساس نزدیکی مبدأ/مقصد، انحراف مسیر، اولویت و زمان بازگشت؛ نسخه فعلی فقط تطابق کامل مسیر/زمان را می‌پذیرد.
 - مسیرهای متفاوت برای مسافران یک درخواست، زنجیره چندباره تعویض راننده و انتقال در چند مرحله؛ نسخه فعلی یک مرحله جایگزین ایجاد می‌کند و انتقال فقط در آخرین بخش تعیین‌تکلیف‌نشده مجاز است.
 - اعلان خودکار و جایگزینی برنامه‌ریزی‌شده برای رزروهای آینده هنگام غیبت/تعمیر/تداخل؛ نسخه فعلی فقط تخصیص‌های تأییدشده امروز را هشدار می‌دهد و جایگزینی دستی با تأیید مسئول دارد.
-- نصب واقعی PostgreSQL/PostGIS و Valhalla، تهیه polygon دقیق و نسخه‌دار تهران/البرز، اجرای pipeline ورود OSM، ساخت graph Valhalla، geocoding فارسی و اتصال MapLibre UI؛ API کاشی MVT سمت سرویس و proxy نشست‌محور PHP اضافه شده‌اند، اما هنوز نصب/اجرا و end-to-end تست نشده‌اند.
+- نصب واقعی PostgreSQL/PostGIS و Valhalla، اجرای pipeline ورود OSM، ساخت graph Valhalla، geocoding کامل نشانی/پلاک و آزمون end-to-end نقشه؛ کد polygon، pipeline، MVT، رابط MapLibre و ثبت pin اضافه شده‌اند، اما نصب/اجرا و end-to-end تست نشده‌اند.
 - خروجی CSV/Excel، فیلترهای تحلیلی پیشرفته و داشبورد مدیریتی کامل.
 - آزمون‌های واحد/یکپارچه و concurrency، PHP lint و آزمون واقعی دیتابیس.
 
@@ -89,9 +89,9 @@
 
 - صفحه `fleet-map.php` و رابط `assets/fleet-map.js` / `assets/fleet-map.css` اضافه شده‌اند.
 - رابط از MVT داخلی برای roads/areas/points، جست‌وجوی فارسی، resolve عمومی مکان‌ها، نشانگرهای انتخابی و route چندتوقفی خودرو استفاده می‌کند.
-- نسخه MapLibre GL JS روی 6.20.0 pin شده و script دریافت/کپی ESM bundle، worker، shared worker، CSS و license به‌صورت local اضافه شده است.
-- کلیک آزاد نقشه فعلاً فقط نقطه موقت است؛ ذخیره pin تا ورود polygon پوشش معتبر و endpoint محدودشده انجام نمی‌شود.
-- برچسب فارسی و glyphهای محلی، assetهای واقعی MapLibre و اجرای runtime هنوز تکمیل/تأیید نشده‌اند؛ script vendoring باید در محیط build اجرا شود.
+- نسخه MapLibre GL JS روی 6.20.0 pin شده و script دریافت/کپی ESM bundle، worker، CSS و license به‌صورت local اضافه شده است.
+- کلیک آزاد نقشه نقطه موقت را انتخاب می‌کند؛ ثبت pin از API محدودشده، کنترل coverage با ST_Covers و انتشار پس از ثبت موفق MariaDB پشتیبانی می‌شود. فعال‌سازی عملیاتی به import واقعی polygon وابسته است.
+- لایه‌های label فارسی و مسیر font محلی در کد تعریف شده‌اند؛ assetهای واقعی MapLibre و فونت باید با scriptهای vendor در محیط build تهیه شوند و رندر واقعی هنوز تأیید نشده است.
 - هیچ‌یک از این موارد به معنی نصب PostGIS/Valhalla یا import داده واقعی نیست.
 
 
@@ -125,3 +125,5 @@
 - کنترل پنجره زمانی از زمان رانندگی Valhalla به‌عنوان حداقل زمان مسیر استفاده می‌کند؛ زمان توقف، سوار/پیاده‌شدن و انتظار در این مقدار لحاظ نشده و باید در مرحله بعد به مدل زمان‌بندی اضافه شود.
 
 - MapLibre 6.20 uses the ESM bundle and its matching worker file; no separate shared-worker bundle is required. Persian labels use local font-faces and WOFF2 subsets.
+
+- importer CSV مقصدها و منازل اکنون پیش از هر درج، نقطه را با ST_Covers روی coverage فعال tehran-alborz-v1 کنترل می‌کند؛ وارد کردن نقاط صرفاً داخل bounding box ایران دیگر کافی نیست.
