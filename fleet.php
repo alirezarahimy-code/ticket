@@ -307,8 +307,8 @@ if ($activePage === 'missions' && $canReassign) {
 }
 $absentAssignments = [];
 $replacementCandidates = [];
-if ($activePage === 'missions' && $canAssign) {
-    $absentAssignments = db()->query("SELECT a.id AS assignment_id, a.starts_at, a.ends_at, m.mission_no, u.full_name AS driver_name, p.status AS presence_status FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id JOIN fleet_drivers d ON d.id=a.driver_id JOIN users u ON u.id=d.user_id LEFT JOIN fleet_driver_presence p ON p.driver_id=d.id AND p.work_date=DATE(a.starts_at) WHERE a.status='approved' AND DATE(a.starts_at)=CURRENT_DATE() AND (p.status IS NULL OR p.status<>'present') ORDER BY a.starts_at LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+if ($activePage === 'missions' && $canReassign) {
+    $absentAssignments = db()->query("SELECT a.id AS assignment_id, a.starts_at, a.ends_at, m.mission_no, u.full_name AS driver_name, p.status AS presence_status FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id JOIN fleet_drivers d ON d.id=a.driver_id JOIN users u ON u.id=d.user_id LEFT JOIN fleet_driver_presence p ON p.driver_id=d.id AND p.work_date=DATE(a.starts_at) WHERE a.status='approved' AND m.status IN ('assigned','in_progress') AND DATE(a.starts_at)=CURRENT_DATE() AND (p.status IS NULL OR p.status<>'present') ORDER BY a.starts_at LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($absentAssignments as $absentAssignment) {
         $replacementCandidates[(int) $absentAssignment['assignment_id']] = fleet_assignment_replacement_candidates($user, (int) $absentAssignment['assignment_id']);
     }
