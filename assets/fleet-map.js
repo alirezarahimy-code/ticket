@@ -346,9 +346,7 @@ if (canPin && $('fleetMapSavePin')) {
       $('fleetMapPinNotes').value = '';
       $('fleetMapPinRestricted').checked = false;
       selectedPin = null;
-      if (temporaryMarker) temporaryMarker.remove();
-      temporaryMarker = null;
-      $('fleetMapCoordinates').textContent = 'مقصد ثبت شد.';
+      $('fleetMapCoordinates').textContent = 'مقصد ثبت شد؛ نشانگر روی نقشه باقی ماند.';
     } catch (error) {
       status('fleetMapPinStatus', error.message, true);
       button.disabled = false;
