@@ -2261,6 +2261,7 @@ CREATE TABLE IF NOT EXISTS fleet_destinations (
     destination_type VARCHAR(24) NOT NULL,
     geo_ref CHAR(36) NOT NULL,
     address_snapshot VARCHAR(500) NULL,
+    notes TEXT NULL,
     is_restricted TINYINT(1) NOT NULL DEFAULT 0,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_by INT UNSIGNED NULL,

@@ -934,8 +934,8 @@ function fleet_save_destination(array $user, array $input): int
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $q = $pdo->prepare('INSERT INTO fleet_destinations (destination_code, title, destination_type, geo_ref, address_snapshot, is_restricted, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?)');
-        $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), mb_substr($type, 0, 24, 'UTF-8'), $geoRef, mb_substr(trim((string) ($input['address_snapshot'] ?? '')), 0, 500, 'UTF-8') ?: null, !empty($input['is_restricted']) ? 1 : 0, (int) $user['id']]);
+        $q = $pdo->prepare('INSERT INTO fleet_destinations (destination_code, title, destination_type, geo_ref, address_snapshot, notes, is_restricted, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
+        $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), mb_substr($type, 0, 24, 'UTF-8'), $geoRef, mb_substr(trim((string) ($input['address_snapshot'] ?? '')), 0, 500, 'UTF-8') ?: null, mb_substr(trim((string) ($input['notes'] ?? '')), 0, 2000, 'UTF-8') ?: null, !empty($input['is_restricted']) ? 1 : 0, (int) $user['id']]);
         $id = (int) $pdo->lastInsertId();
         fleet_audit($pdo, (int) $user['id'], 'destination', $id, 'destination_created', ['code' => $code, 'restricted' => !empty($input['is_restricted'])]);
         $pdo->commit();
