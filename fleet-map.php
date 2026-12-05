@@ -11,6 +11,7 @@ $canSearch = user_can_any($user, [
     'fleet.dispatch.view', 'fleet.mission.view',
     'fleet.executive_service.view', 'fleet.executive_service.manage',
 ]);
+$canManagePins = user_can($user, 'fleet.destination.manage');
 $canRoute = user_can_any($user, [
     'fleet.dispatch.view', 'fleet.mission.view',
     'fleet.executive_service.view', 'fleet.executive_service.manage',
@@ -19,7 +20,8 @@ if (!$canSearch) {
     security_log_access_denied($user, 'fleet.geo.search', 'fleet-map');
     http_response_code(403);
     render_header('نقشه ناوگان', $user);
-    echo '<main class="container"><h1>دسترسی مجاز نیست</h1><p>برای مشاهده نقشه مکانی ناوگان مجوز لازم را ندارید.</p></main>';
+    echo '<main class="container"><h1>دسترسی مجاز نیست</h1><p>برای مشاهده نقشه مکانی ناوگان مجوز لازم را ندارید.</p>  <input type="hidden" id="fleetMapCanPin" value="<?= $canManagePins ? '1' : '0' ?>">
+</main>';
     render_footer();
     exit;
 }
@@ -73,11 +75,26 @@ render_header('نقشه آفلاین ناوگان', $user);
         </div>
         <div id="fleetMapRouteStatus" class="fleet-map-status" role="status"><?= $canRoute ? 'حداقل دو نقطه برای محاسبه مسیر لازم است.' : 'مجوز مشاهده مسیر برای حساب شما فعال نیست.' ?></div>
       </div>
+      <?php if ($canManagePins): ?>
+      <div class="fleet-map-card" id="fleetMapPinCard">
+        <h2>ثبت مقصد روی نقشه</h2>
+        <p class="fleet-map-help">ابتدا روی نقشه کلیک کنید تا نقطه انتخاب شود؛ ثبت فقط داخل مرز پوشش تأییدشده امکان‌پذیر است.</p>
+        <label for="fleetMapPinCode">کد مقصد</label><input id="fleetMapPinCode" maxlength="40" placeholder="کد مقصد">
+        <label for="fleetMapPinTitle">عنوان مقصد</label><input id="fleetMapPinTitle" maxlength="190" placeholder="نام محل">
+        <label for="fleetMapPinType">نوع مقصد</label>
+        <select id="fleetMapPinType"><option value="office">اداری</option><option value="city">شهری</option><option value="restricted">محدود</option><option value="other">سایر</option></select>
+        <label for="fleetMapPinAddress">نشانی نمایشی</label><input id="fleetMapPinAddress" maxlength="500" placeholder="نشانی اختیاری">
+        <label><input id="fleetMapPinRestricted" type="checkbox"> این مقصد محدود است و نیاز به مجوز راننده دارد</label>
+        <button id="fleetMapSavePin" class="button" type="button" disabled>ثبت مقصد انتخاب‌شده</button>
+        <div id="fleetMapPinStatus" class="fleet-map-status" role="status">هنوز نقطه‌ای روی نقشه انتخاب نشده است.</div>
+      </div>
+      <?php else: ?>
       <div class="fleet-map-card fleet-map-privacy">
         <strong>انتخاب نقطه آزاد</strong>
-        <p>کلیک روی نقشه فقط مختصات موقت را نشان می‌دهد. ذخیره نقطه جدید تا زمان نصب مرز پوشش معتبر و فعال‌شدن API ثبت نقطه غیرفعال است.</p>
+        <p>کلیک روی نقشه فقط مختصات موقت را نشان می‌دهد و ذخیره آن نیازمند مجوز مدیریت مقصدهاست.</p>
         <div id="fleetMapCoordinates">هنوز نقطه‌ای انتخاب نشده است.</div>
       </div>
+      <?php endif; ?>
       <div class="fleet-map-attribution">© OpenStreetMap contributors · داده نقشه باید مطابق ODbL و با ذکر منبع استفاده شود.</div>
     </aside>
     <div class="fleet-map-canvas-wrap">
