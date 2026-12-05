@@ -31,6 +31,82 @@ const api = async (url, options = {}) => {
   return response.json();
 };
 
+const fontsReady = $('fleetMapFontsReady')?.value === '1';
+const fontFaces = {
+  'Noto Sans Arabic': [
+    { url: new URL('assets/fonts/noto-sans-arabic-arabic-400-normal.woff2', document.baseURI).href,
+      'unicode-range': ['U+0600-06FF', 'U+0750-077F', 'U+08A0-08FF', 'U+FB50-FDFF', 'U+FE70-FEFF'] },
+    { url: new URL('assets/fonts/noto-sans-arabic-latin-400-normal.woff2', document.baseURI).href,
+      'unicode-range': ['U+0000-00FF', 'U+0100-024F'] }
+  ],
+  'Noto Sans Arabic Bold': [
+    { url: new URL('assets/fonts/noto-sans-arabic-arabic-700-normal.woff2', document.baseURI).href,
+      'unicode-range': ['U+0600-06FF', 'U+0750-077F', 'U+08A0-08FF', 'U+FB50-FDFF', 'U+FE70-FEFF'] },
+    { url: new URL('assets/fonts/noto-sans-arabic-latin-700-normal.woff2', document.baseURI).href,
+      'unicode-range': ['U+0000-00FF', 'U+0100-024F'] }
+  ]
+};
+const mapStyle = {
+  version: 8,
+  sources: {
+    fleet: {
+      type: 'vector',
+      tiles: ['fleet-map-api.php?action=tile&z={z}&x={x}&y={y}'],
+      minzoom: 0,
+      maxzoom: 18,
+      attribution: '© OpenStreetMap contributors'
+    }
+  },
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': '#edf1ee' } },
+    { id: 'landuse', type: 'fill', source: 'fleet', 'source-layer': 'areas',
+      filter: ['any', ['has', 'landuse'], ['has', 'leisure'], ['has', 'natural']],
+      paint: { 'fill-color': '#cbd8c5', 'fill-opacity': 0.48 } },
+    { id: 'buildings', type: 'fill', source: 'fleet', 'source-layer': 'areas',
+      filter: ['has', 'building'],
+      paint: { 'fill-color': '#c7cbd0', 'fill-opacity': 0.62, 'fill-outline-color': '#aeb6bf' } },
+    { id: 'admin-boundaries', type: 'line', source: 'fleet', 'source-layer': 'boundaries',
+      minzoom: 4,
+      paint: {
+        'line-color': ['match', ['get', 'admin_level'], '4', '#8795a7', '6', '#aab4c1', '8', '#c4cbd3', '#aab4c1'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['match', ['get', 'admin_level'], '4', 1.1, '6', 0.55, '8', 0.35, 0.5], 12, ['match', ['get', 'admin_level'], '4', 1.8, '6', 1.0, '8', 0.65, 0.8]],
+        'line-opacity': 0.62,
+        'line-dasharray': [2, 2]
+      } },
+    { id: 'roads-minor', type: 'line', source: 'fleet', 'source-layer': 'roads',
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.35, 14, 1.6, 18, 4] } },
+    { id: 'roads-major', type: 'line', source: 'fleet', 'source-layer': 'roads',
+      filter: ['in', ['get', 'highway'], ['literal', ['motorway','trunk','primary','secondary','tertiary']]],
+      paint: { 'line-color': '#e5a84c', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 11, 1.8, 16, 4.5] } },
+    { id: 'places', type: 'circle', source: 'fleet', 'source-layer': 'points',
+      minzoom: 11,
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 5],
+        'circle-color': '#b45309', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }
+  ]
+};
+if (fontsReady) {
+  mapStyle['font-faces'] = fontFaces;
+  mapStyle.layers.push(
+    { id: 'boundary-labels', type: 'symbol', source: 'fleet', 'source-layer': 'boundaries',
+      minzoom: 5, filter: ['==', ['get', 'admin_level'], '4'],
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name_fa'], ['get', 'name']],
+        'text-font': ['Noto Sans Arabic Bold'], 'text-size': 12, 'text-max-angle': 30,
+        'text-allow-overlap': false },
+      paint: { 'text-color': '#526174', 'text-halo-color': '#edf1ee', 'text-halo-width': 1.4 } },
+    { id: 'road-labels', type: 'symbol', source: 'fleet', 'source-layer': 'roads',
+      minzoom: 12, filter: ['has', 'name'],
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name_fa'], ['get', 'name']],
+        'text-font': ['Noto Sans Arabic'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 17, 13],
+        'text-max-angle': 30, 'text-allow-overlap': false },
+      paint: { 'text-color': '#475569', 'text-halo-color': '#ffffff', 'text-halo-width': 1.1 } },
+    { id: 'place-labels', type: 'symbol', source: 'fleet', 'source-layer': 'points',
+      minzoom: 13, filter: ['has', 'name'],
+      layout: { 'text-field': ['coalesce', ['get', 'name_fa'], ['get', 'name']],
+        'text-font': ['Noto Sans Arabic'], 'text-size': 11, 'text-offset': [0, 1.1],
+        'text-anchor': 'top', 'text-allow-overlap': false },
+      paint: { 'text-color': '#713f12', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 } }
+  );
+}
 const map = new Map({
   container: 'fleetMapCanvas',
   center: [51.3890, 35.6892],
@@ -38,44 +114,7 @@ const map = new Map({
   minZoom: 5,
   maxZoom: 18,
   attributionControl: true,
-  style: {
-    version: 8,
-    sources: {
-      fleet: {
-        type: 'vector',
-        tiles: ['fleet-map-api.php?action=tile&z={z}&x={x}&y={y}'],
-        minzoom: 0,
-        maxzoom: 18,
-        attribution: '© OpenStreetMap contributors'
-      }
-    },
-    layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': '#edf1ee' } },
-      { id: 'landuse', type: 'fill', source: 'fleet', 'source-layer': 'areas',
-        filter: ['any', ['has', 'landuse'], ['has', 'leisure'], ['has', 'natural']],
-        paint: { 'fill-color': '#cbd8c5', 'fill-opacity': 0.48 } },
-      { id: 'buildings', type: 'fill', source: 'fleet', 'source-layer': 'areas',
-        filter: ['has', 'building'],
-        paint: { 'fill-color': '#c7cbd0', 'fill-opacity': 0.62, 'fill-outline-color': '#aeb6bf' } },
-      { id: 'admin-boundaries', type: 'line', source: 'fleet', 'source-layer': 'boundaries',
-        minzoom: 4,
-        paint: {
-          'line-color': ['match', ['get', 'admin_level'], '4', '#8795a7', '6', '#aab4c1', '8', '#c4cbd3', '#aab4c1'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['match', ['get', 'admin_level'], '4', 1.1, '6', 0.55, '8', 0.35, 0.5], 12, ['match', ['get', 'admin_level'], '4', 1.8, '6', 1.0, '8', 0.65, 0.8]],
-          'line-opacity': 0.62,
-          'line-dasharray': [2, 2]
-        } },
-      { id: 'roads-minor', type: 'line', source: 'fleet', 'source-layer': 'roads',
-        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.35, 14, 1.6, 18, 4] } },
-      { id: 'roads-major', type: 'line', source: 'fleet', 'source-layer': 'roads',
-        filter: ['in', ['get', 'highway'], ['literal', ['motorway','trunk','primary','secondary','tertiary']]],
-        paint: { 'line-color': '#e5a84c', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 11, 1.8, 16, 4.5] } },
-      { id: 'places', type: 'circle', source: 'fleet', 'source-layer': 'points',
-        minzoom: 11,
-        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 5],
-          'circle-color': '#b45309', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }
-    ]
-  }
+  style: mapStyle
 });
 map.addControl(new NavigationControl(), 'top-left');
 
