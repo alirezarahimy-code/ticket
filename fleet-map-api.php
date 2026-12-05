@@ -60,7 +60,11 @@ try {
     if ($contentType !== 'application/json') {
         fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
     }
-    $raw = file_get_contents('php://input');
+    $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($contentLength > 16384) {
+        fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+    }
+    $raw = file_get_contents('php://input', false, null, 0, 16385);
     if (!is_string($raw) || strlen($raw) > 16384) {
         fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
     }
