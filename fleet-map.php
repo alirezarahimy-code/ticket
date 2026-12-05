@@ -89,6 +89,7 @@ render_header('نقشه آفلاین ناوگان', $user);
         <label for="fleetMapPinType">نوع مقصد</label>
         <select id="fleetMapPinType"><option value="office">اداری</option><option value="city">شهری</option><option value="restricted">محدود</option><option value="other">سایر</option></select>
         <label for="fleetMapPinAddress">نشانی نمایشی</label><input id="fleetMapPinAddress" maxlength="500" placeholder="نشانی اختیاری">
+        <label for="fleetMapPinNotes">یادداشت مقصد</label><textarea id="fleetMapPinNotes" rows="3" maxlength="2000" placeholder="توضیحات تکمیلی"></textarea>
         <label><input id="fleetMapPinRestricted" type="checkbox"> این مقصد محدود است و نیاز به مجوز راننده دارد</label>
         <div id="fleetMapCoordinates">هنوز نقطه‌ای انتخاب نشده است.</div>
         <button id="fleetMapSavePin" class="button" type="button" disabled>ثبت مقصد انتخاب‌شده</button>

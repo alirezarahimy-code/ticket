@@ -111,6 +111,7 @@ try {
         $title = trim((string) ($input['title'] ?? ''));
         $type = trim((string) ($input['destination_type'] ?? 'other'));
         $address = trim((string) ($input['address_snapshot'] ?? ''));
+        $notes = trim((string) ($input['notes'] ?? ''));
         $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
         $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
         if (!preg_match('/^[A-Z0-9_-]{2,40}$/', $code) || $title === ''
@@ -128,6 +129,7 @@ try {
             'destination_type' => $type,
             'geo_ref' => $pin['geo_ref'],
             'address_snapshot' => $address,
+            'notes' => $notes,
             'is_restricted' => !empty($input['is_restricted']) ? 1 : 0,
         ];
         try {

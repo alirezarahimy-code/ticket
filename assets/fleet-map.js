@@ -308,6 +308,7 @@ if (canPin && $('fleetMapSavePin')) {
       title: $('fleetMapPinTitle').value.trim(),
       destination_type: $('fleetMapPinType').value,
       address_snapshot: $('fleetMapPinAddress').value.trim(),
+      notes: $('fleetMapPinNotes').value.trim(),
       is_restricted: $('fleetMapPinRestricted').checked ? 1 : 0
     };
     if (!payload.destination_code || !payload.title) { status('fleetMapPinStatus', 'کد و عنوان مقصد الزامی است.', true); return; }
@@ -342,6 +343,7 @@ if (canPin && $('fleetMapSavePin')) {
       $('fleetMapPinCode').value = '';
       $('fleetMapPinTitle').value = '';
       $('fleetMapPinAddress').value = '';
+      $('fleetMapPinNotes').value = '';
       $('fleetMapPinRestricted').checked = false;
       selectedPin = null;
       if (temporaryMarker) temporaryMarker.remove();

@@ -220,3 +220,5 @@ bash tests/fleet/run-geo-lint.sh
 - چهار فایل WOFF2 برای Arabic/Latin و وزن‌های 400/700 لازم است؛ اسکریپت‌های Bash و PowerShell آن‌ها را همراه license و checksum در assets/fonts می‌گذارند.
 - در صورت موجودبودن فایل‌ها، style از font-faces محلی و لایه‌های label برای مرز استان، خیابان و نقاط استفاده می‌کند؛ glyph CDN یا RTL plugin بیرونی استفاده نمی‌شود.
 - این رفتار باید پس از vendor شدن فایل‌ها در مرورگر فارسی و با شبکه قطع‌شده بررسی شود؛ آزمون رندر واقعی هنوز اجرا نشده است.
+
+- فرم ثبت مقصد روی نقشه باید نشانی نمایشی و یادداشت مستقل را در fleet_destinations.address_snapshot و fleet_destinations.notes ذخیره کند؛ notes حداکثر ۲۰۰۰ کاراکتر است.

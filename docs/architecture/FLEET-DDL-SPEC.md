@@ -238,7 +238,8 @@ Migration آزمایشی: `migrations/043-fleet-core.sql` (ساخته شده؛ �
 **fleet_destinations**
 - `id BIGINT UNSIGNED PK`, `destination_code VARCHAR(40) NOT NULL UNIQUE`, `title VARCHAR(190) NOT NULL`
 - `destination_type VARCHAR(24) NOT NULL` (frequent, restricted, zone, custom)
-- `geo_ref CHAR(36) NOT NULL`, `address_snapshot VARCHAR(500) NULL`
+- `geo_ref CHAR(36) NOT NULL`, `address_snapshot VARCHAR(500) NULL
+notes TEXT NULL`
 - `is_restricted TINYINT(1) NOT NULL DEFAULT 0`, `is_active TINYINT(1) NOT NULL DEFAULT 1`
 - `created_by INT UNSIGNED NULL FK users SET NULL`, timestamps.
 - Index: `(destination_type,is_active)`, `(is_restricted,is_active)`, `(geo_ref)`.
