@@ -182,3 +182,14 @@ python3 geo-service/import/extract-tehran-alborz-boundary.py \
 ```
 
 این pipeline هنوز روی یک PBF واقعی اجرا نشده است؛ پس تطبیق نام‌های واقعی OSM و صحت خروجی poly باید در staging تأیید شود. شکست در یافتن دقیق دو مرز یا بررسی مساحت باعث توقف می‌شود.
+
+
+## بررسی syntax نقشه و pipeline جغرافیایی
+
+این runner فقط syntax را بررسی می‌کند و هیچ دیتابیس، PBF، سرویس نقشه یا شبکه‌ای را اجرا نمی‌کند:
+
+```bash
+bash tests/fleet/run-geo-lint.sh
+```
+
+پیش‌نیازها: Bash، Python 3 و Node.js. این آزمون، نصب GDAL/Shapely/pyproj، استخراج واقعی مرز، صحت هندسه، import PostGIS یا اجرای Valhalla را تأیید نمی‌کند.
