@@ -3,6 +3,7 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $php = Get-Command php -ErrorAction Stop
 $files = @(
     'fleet.php',
+    'fleet-map.php',
     'modules/fleet/FleetService.php',
     'modules/fleet/FleetGeoClient.php',
     'fleet-map-api.php',

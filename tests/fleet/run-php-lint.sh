@@ -4,6 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 command -v php >/dev/null 2>&1 || { echo "php CLI is required" >&2; exit 2; }
 FILES=(
   "fleet.php"
+  "fleet-map.php"
   "modules/fleet/FleetService.php"
   "modules/fleet/FleetGeoClient.php"
   "fleet-map-api.php"
