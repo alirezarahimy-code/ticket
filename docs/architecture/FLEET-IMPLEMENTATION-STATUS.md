@@ -10,8 +10,12 @@
 - `fleet.php`: ورودی احراز هویت‌شده و رابط عملیاتی ماژول.
 - `modules/fleet/FleetService.php`: منطق ثبت درخواست، منابع، تخصیص، تجمیع، سفر رفت‌وبرگشت، اجرای راننده و سرویس مدیران.
 - `modules/fleet/FleetGeoClient.php` و `fleet-map-api.php`: کلاینت HTTPS امضاشده و درگاه JSON مجاز برای جست‌وجو، resolve و route.
-- `geo-service/public/index.php`: پایه API خصوصی PHP برای HMAC، timestamp/nonce ضد replay، rate limit، جست‌وجو/resolve در PostGIS و اتصال route به Valhalla.
-- `geo-service/sql/001-fleet-geo.sql`: schema اولیه PostGIS برای مکان‌ها، nonce و rate limit؛ `geo-service/README.md` راه‌اندازی خصوصی را توضیح می‌دهد.
+- `geo-service/public/index.php`: API خصوصی PHP برای HMAC، timestamp/nonce ضد replay، rate limit، جست‌وجو/resolve در PostGIS، اتصال route به Valhalla و ارائه کاشی برداری MVT.
+- `geo-service/sql/001-fleet-geo.sql`: schema اولیه PostGIS برای مکان‌ها، nonce و rate limit.
+- `geo-service/sql/002-import-osm-places.sql`: انتقال خیابان‌های نام‌دار و POIها از جداول osm2pgsql به فهرست جست‌وجو.
+- `geo-service/import/import-osm-tehran-alborz.sh`: pipeline اولیه دریافت PBF ایران، checksum، برش با polygon تأییدشده و import به PostGIS.
+- `geo-service/import/import-organization-places.php`: ورود CSV مقصدهای سازمانی/نقاط منزل با حفظ geo_refهای MariaDB.
+- `geo-service/README.md`: دستورالعمل سرویس و ورود داده.
 - `docs/architecture/FLEET-GEO-API-CONTRACT.md`: قرارداد HMAC، replay protection، endpointها و schema پاسخ سرویس مکانی.
 - `install.php` و `config.sample.php`: تنظیمات پیش‌فرض سرویس مکانی در نصب تازه اضافه شده‌اند؛ سرویس به‌صورت پیش‌فرض خاموش است و کلید واقعی باید خارج از مخزن تنظیم شود.
 - `modules/fleet/README.md`: قرارداد استفاده، محدودیت‌ها و موارد باقیمانده.
@@ -48,7 +52,7 @@
 - تجمیع هوشمندتر بر اساس نزدیکی مبدأ/مقصد، انحراف مسیر، اولویت و زمان بازگشت؛ نسخه فعلی فقط تطابق کامل مسیر/زمان را می‌پذیرد.
 - مسیرهای متفاوت برای مسافران یک درخواست، زنجیره چندباره تعویض راننده و انتقال در چند مرحله؛ نسخه فعلی یک مرحله جایگزین ایجاد می‌کند و انتقال فقط در آخرین بخش تعیین‌تکلیف‌نشده مجاز است.
 - اعلان خودکار و جایگزینی برنامه‌ریزی‌شده برای رزروهای آینده هنگام غیبت/تعمیر/تداخل؛ نسخه فعلی فقط تخصیص‌های تأییدشده امروز را هشدار می‌دهد و جایگزینی دستی با تأیید مسئول دارد.
-- نصب واقعی PostgreSQL/PostGIS و Valhalla، import داده OSM تهران و البرز، geocoding فارسی، ساخت graph/tile و اتصال UI نقشه؛ پایه API و schema سرویس اضافه شده‌اند، اما هنوز نصب/اجرا و end-to-end تست نشده‌اند.
+- نصب واقعی PostgreSQL/PostGIS و Valhalla، تهیه polygon دقیق و نسخه‌دار تهران/البرز، اجرای pipeline ورود OSM، ساخت graph Valhalla، geocoding فارسی و اتصال MapLibre UI؛ API کاشی MVT سمت سرویس و proxy نشست‌محور PHP اضافه شده‌اند، اما هنوز نصب/اجرا و end-to-end تست نشده‌اند.
 - خروجی CSV/Excel، فیلترهای تحلیلی پیشرفته و داشبورد مدیریتی کامل.
 - آزمون‌های واحد/یکپارچه و concurrency، PHP lint و آزمون واقعی دیتابیس.
 
@@ -67,7 +71,7 @@
 - تطبیق ایستای نام جدول‌های مورد استفاده با ۳۲ جدول Migration 043 انجام شد؛ مورد مفقود در DDL یا preflight پیدا نشد.
 - توازن ساختاری delimiters در بلوک‌های PHP فایل‌های جدید/ویرایش‌شده بررسی شد.
 - این بررسی، PHP lint واقعی یا اجرای برنامه محسوب نمی‌شود.
-- PHP lint، اجرای برنامه، آزمون پایگاه داده و concurrency هنوز اجرا نشده‌اند. runnerهای lint اکنون `geo-service/public/index.php` را هم در فهرست بررسی قرار می‌دهند.
+- PHP lint، اجرای برنامه، آزمون پایگاه داده و concurrency هنوز اجرا نشده‌اند. runnerهای lint اکنون API سرویس، importer CSV را بررسی می‌کنند و runner لینوکس syntax اسکریپت Bash ورود OSM را نیز با bash -n می‌سنجد.
 - آزمون smoke مستقل کلاینت مکانی اضافه شده است؛ هنوز اجرا نشده. runnerهای PHP lint کلاینت، endpoint، smoke test و API داخلی geo-service را بررسی می‌کنند.
 - درگاه مرورگر فقط جست‌وجوی geo_refهای مقصد فعال را ارائه می‌کند؛ resolve مختصات عمومی نیست. route برای کاربران dispatch/mission و نیز کاربران دارای مجوز مشاهده/مدیریت سرویس مدیران مجاز است. در حالت سرویس مدیران، home_geo_ref فقط برای اعضای فعال سرویس فعال با اعتبار پایان‌نیافته پذیرفته می‌شود و در جست‌وجوی عمومی مقصدها افشا نمی‌شود. CSRF، محدودیت ۴۰ درخواست در دقیقه برای هر IP/عملیات، سقف ۱۶ KiB درخواست و سقف ۲ MB پاسخ upstream اعمال شده‌اند. سناریوهای پذیرش حریم خصوصی این مسیر به tests/fleet/README.md افزوده شده‌اند.
 - بازبینی مجوز صفحه مأموریت‌ها یک ناسازگاری را پیدا و اصلاح کرد: بارگذاری هشدار غیبت، پیشنهاد جایگزین و داده تحویل‌های معلق اکنون فقط برای کاربری انجام می‌شود که هر دو مجوز تخصیص و تأیید را دارد؛ همچنین مأموریت‌های لغوشده/تکمیل‌شده از هشدار حذف می‌شوند. این اصلاح با بازبینی ایستا تأیید شده و هنوز آزمون runtime نیست.
