@@ -43,6 +43,33 @@ osmium fileinfo --extended "$PBF_FILE" > "$DATA_DIR/iran-pbf-fileinfo.txt"
 python3 "$SCRIPT_DIR/extract-tehran-alborz-boundary.py" "$PBF_FILE" "$POLY_FILE" --force
 [[ -s "$POLY_FILE" && -s "${POLY_FILE}.metadata.json" ]] || { echo "Boundary polygon or provenance metadata is missing." >&2; exit 4; }
 sha256sum "$POLY_FILE" | tee "$DATA_DIR/tehran-alborz-boundary.poly.sha256"
+GEOJSON_FILE="${POLY_FILE%.poly}.geojson"
+[[ -s "$GEOJSON_FILE" ]] || { echo "Boundary GeoJSON is missing: $GEOJSON_FILE" >&2; exit 4; }
+
+# Load the exact buffered polygon into the PostGIS coverage table. The import
+# table is staging-only and replaced on each clean staging import.
+PG_CONN="PG:dbname=$PGDATABASE host=$PGHOST port=$PGPORT user=$PGUSER"
+ogr2ogr -f PostgreSQL "$PG_CONN" "$GEOJSON_FILE" \
+  -nln fleet_geo_coverage_import -overwrite -lco GEOMETRY_NAME=geom -nlt PROMOTE_TO_MULTI
+psql -X --set=ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO fleet_geo_coverage
+    (coverage_code, geom, source_pbf_sha256, metadata_json, is_active, updated_at)
+SELECT coverage_code,
+       ST_Multi(ST_CollectionExtract(ST_MakeValid(geom), 3))::geometry(MultiPolygon, 4326),
+       source_pbf_sha256,
+       metadata_json::jsonb,
+       TRUE,
+       now()
+FROM fleet_geo_coverage_import
+WHERE coverage_code = 'tehran-alborz-v1'
+ON CONFLICT (coverage_code) DO UPDATE SET
+    geom = EXCLUDED.geom,
+    source_pbf_sha256 = EXCLUDED.source_pbf_sha256,
+    metadata_json = EXCLUDED.metadata_json,
+    is_active = TRUE,
+    updated_at = now();
+DROP TABLE fleet_geo_coverage_import;
+SQL
 
 TMP_CLIPPED="$CLIPPED_FILE.part"
 rm -f "$TMP_CLIPPED"

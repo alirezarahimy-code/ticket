@@ -71,3 +71,17 @@ CREATE TABLE IF NOT EXISTS fleet_geo_rate_limits (
     request_count INTEGER NOT NULL,
     PRIMARY KEY (bucket_key, window_started_at)
 );
+
+
+CREATE TABLE IF NOT EXISTS fleet_geo_coverage (
+    coverage_code VARCHAR(64) PRIMARY KEY,
+    geom geometry(MultiPolygon, 4326) NOT NULL,
+    source_pbf_sha256 CHAR(64) NOT NULL,
+    metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT fleet_geo_coverage_geom_valid CHECK (ST_IsValid(geom))
+);
+CREATE INDEX IF NOT EXISTS fleet_geo_coverage_geom_gix
+    ON fleet_geo_coverage USING GIST(geom);

@@ -7,7 +7,7 @@ from pathlib import Path
 
 try:
     from pyproj import Transformer
-    from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, shape
+    from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, mapping, shape
     from shapely.ops import transform, unary_union
     try:
         from shapely import make_valid
@@ -163,8 +163,24 @@ def main() -> int:
             },
         }
         temp_meta.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        geojson_output = output.with_suffix(".geojson")
+        temp_geojson = Path(str(geojson_output) + ".part")
+        geojson_document = {
+            "type": "FeatureCollection",
+            "features": [{
+                "type": "Feature",
+                "properties": {
+                    "coverage_code": "tehran-alborz-v1",
+                    "source_pbf_sha256": metadata["source_pbf_sha256"],
+                    "metadata_json": json.dumps(metadata, ensure_ascii=False, separators=(",", ":")),
+                },
+                "geometry": mapping(buffered_wgs84),
+            }],
+        }
+        temp_geojson.write_text(json.dumps(geojson_document, ensure_ascii=False), encoding="utf-8")
         os.replace(temp_poly, output)
         os.replace(temp_meta, metadata_path)
+        os.replace(temp_geojson, geojson_output)
         print(json.dumps(metadata, ensure_ascii=False, indent=2))
     return 0
 
