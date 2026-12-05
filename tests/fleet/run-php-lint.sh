@@ -5,6 +5,9 @@ command -v php >/dev/null 2>&1 || { echo "php CLI is required" >&2; exit 2; }
 FILES=(
   "fleet.php"
   "modules/fleet/FleetService.php"
+  "modules/fleet/FleetGeoClient.php"
+  "fleet-map-api.php"
+  "tests/fleet/geo-client-smoke.php"
   "permissions.php"
   "lib/render.php"
 )
