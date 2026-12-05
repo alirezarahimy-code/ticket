@@ -7,6 +7,7 @@ $files = @(
     'modules/fleet/FleetGeoClient.php',
     'fleet-map-api.php',
     'geo-service/public/index.php',
+    'geo-service/import/import-organization-places.php',
     'tests/fleet/geo-client-smoke.php',
     'permissions.php',
     'lib/render.php'
