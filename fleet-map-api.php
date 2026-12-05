@@ -34,7 +34,28 @@ try {
     fleet_require_schema();
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
-    check_api_rate_limit('fleet_geo_' . $action, 40, 60);
+    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 900 : 40, 60);
+
+    if ($method === 'GET' && $action === 'tile') {
+        $z = filter_var($_GET['z'] ?? null, FILTER_VALIDATE_INT);
+        $x = filter_var($_GET['x'] ?? null, FILTER_VALIDATE_INT);
+        $y = filter_var($_GET['y'] ?? null, FILTER_VALIDATE_INT);
+        if ($z === false || $x === false || $y === false) {
+            fleet_map_api_reply(400, ['ok' => false, 'error' => 'مختصات کاشی معتبر نیست.']);
+        }
+        try {
+            $tile = fleet_geo_tile($z, $x, $y);
+        } catch (RuntimeException $e) {
+            http_response_code(502);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        header('Content-Type: application/vnd.mapbox-vector-tile');
+        header('Cache-Control: private, max-age=300');
+        header('Content-Length: ' . strlen($tile));
+        echo $tile;
+        exit;
+    }
 
     if ($method === 'GET' && $action === 'search') {
         $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
