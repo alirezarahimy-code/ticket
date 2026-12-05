@@ -209,6 +209,36 @@ function fleet_geo_search(string $query, int $limit = 20): array
     ];
 }
 
+function fleet_geo_resolve_public(array $geoRefs): array
+{
+    $refs = fleet_geo_validate_refs($geoRefs);
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/places/resolve-public', [
+        'geo_refs' => $refs,
+    ]);
+    if (!isset($response['items']) || !is_array($response['items'])) {
+        throw new RuntimeException('ساختار پاسخ resolve عمومی سرویس مکانی معتبر نیست.');
+    }
+    $items = [];
+    $expectedRefs = array_fill_keys(array_unique($refs), true);
+    foreach ($response['items'] as $item) {
+        if (!is_array($item) || !isset($item['geo_ref'], $item['latitude'], $item['longitude'])) continue;
+        $ref = strtolower((string) $item['geo_ref']);
+        if (!isset($expectedRefs[$ref])) throw new RuntimeException('سرویس مکانی شناسه عمومی خارج از درخواست برگردانده است.');
+        $lat = filter_var($item['latitude'], FILTER_VALIDATE_FLOAT);
+        $lon = filter_var($item['longitude'], FILTER_VALIDATE_FLOAT);
+        if ($lat === false || $lon === false || $lat < -90 || $lat > 90 || $lon < -180 || $lon > 180) {
+            throw new RuntimeException('مختصات مکان عمومی معتبر نیست.');
+        }
+        $items[$ref] = [
+            'geo_ref' => $ref,
+            'latitude' => (float) $lat,
+            'longitude' => (float) $lon,
+            'label' => isset($item['label']) ? mb_substr((string) $item['label'], 0, 190, 'UTF-8') : '',
+        ];
+    }
+    return ['items' => array_values($items), 'data_version' => (string) ($response['data_version'] ?? '')];
+}
+
 function fleet_geo_resolve(array $geoRefs): array
 {
     $refs = fleet_geo_validate_refs($geoRefs);

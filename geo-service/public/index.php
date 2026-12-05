@@ -343,11 +343,20 @@ try {
         reply(200, ['items' => $stmt->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
     }
 
-    if ($method === 'POST' && $path === '/internal/fleet/v1/places/resolve') {
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/resolve-public') {
         $input = decode_json_body($body);
         $refs = validate_refs($input['geo_refs'] ?? null, 25);
-        $rows = resolve_places($pdo, $refs);
-        reply(200, ['items' => $rows, 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
+        $unique = array_values(array_unique($refs));
+        $marks = implode(',', array_fill(0, count($unique), '?'));
+        $query = $pdo->prepare(
+            "SELECT geo_ref::text AS geo_ref, ST_Y(geom) AS latitude, ST_X(geom) AS longitude, label
+             FROM fleet_geo_places
+             WHERE is_active = TRUE AND visibility = 'public'
+               AND (source_id LIKE 'osm:%' OR source_id LIKE 'org:destination:%')
+               AND geo_ref IN ($marks)"
+        );
+        $query->execute($unique);
+        reply(200, ['items' => $query->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
     }
 
     if ($method === 'POST' && $path === '/internal/fleet/v1/route/vehicle') {

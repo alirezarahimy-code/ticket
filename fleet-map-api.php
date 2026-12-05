@@ -72,6 +72,28 @@ try {
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
 
+    if ($method === 'POST' && $action === 'resolve') {
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input) || !is_array($input['geo_refs'] ?? null)) fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست نقاط مکانی معتبر نیست.']);
+        require_csrf(false);
+        $refs = fleet_geo_validate_refs($input['geo_refs'], 1);
+        $knownQuery = db()->prepare('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref = ?');
+        $knownQuery->execute([$refs[0]]);
+        $isActiveDestination = (bool) $knownQuery->fetchColumn();
+        if (!$isActiveDestination) {
+            $public = fleet_geo_resolve_public($refs);
+            if (empty($public['items'])) fleet_map_api_reply(403, ['ok' => false, 'error' => 'این نقطه عمومی یا مقصد فعال ناوگان نیست.']);
+        }
+        $result = fleet_geo_resolve($refs);
+        fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+    }
+
     if ($method !== 'POST' || $action !== 'route') {
         fleet_map_api_reply(405, ['ok' => false, 'error' => 'روش یا عملیات درخواست پشتیبانی نمی‌شود.']);
     }
@@ -116,6 +138,15 @@ try {
     // Executive-service home points are valid routing stops, but must never
     // become generally searchable destinations. Only users already allowed
     // to view executive services may route through active member home refs.
+    $unresolvedRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
+        return !isset($knownRefs[$ref]);
+    }));
+    if ($unresolvedRefs !== []) {
+        $publicPlaces = fleet_geo_resolve_public($unresolvedRefs);
+        foreach (($publicPlaces['items'] ?? []) as $publicPlace) {
+            if (isset($publicPlace['geo_ref'])) $knownRefs[strtolower((string) $publicPlace['geo_ref'])] = true;
+        }
+    }
     $requestedHomeRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
         return !isset($knownRefs[$ref]);
     }));

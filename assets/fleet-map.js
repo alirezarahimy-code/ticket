@@ -1,0 +1,249 @@
+import { Map, NavigationControl, Marker } from './vendor/maplibre-gl/maplibre-gl.mjs';
+
+const $ = (id) => document.getElementById(id);
+const csrf = $('fleetMapCsrf')?.value || '';
+const canRoute = $('fleetMapCanRoute')?.value === '1';
+const status = (id, message, error = false) => {
+  const node = $(id);
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle('is-error', error);
+};
+const api = async (url, options = {}) => {
+  const headers = new Headers(options.headers || {});
+  if (options.body) {
+    headers.set('Content-Type', 'application/json');
+    headers.set('X-CSRF-Token', csrf);
+  }
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options, headers });
+  const type = response.headers.get('content-type') || '';
+  if (!response.ok) {
+    let message = 'درخواست نقشه ناموفق بود.';
+    if (type.includes('application/json')) {
+      const body = await response.json().catch(() => ({}));
+      message = body.error || message;
+    }
+    throw new Error(message);
+  }
+  if (!type.includes('application/json')) throw new Error('پاسخ سرویس نقشه قالب معتبر ندارد.');
+  return response.json();
+};
+
+const map = new Map({
+  container: 'fleetMapCanvas',
+  center: [51.3890, 35.6892],
+  zoom: 10,
+  minZoom: 5,
+  maxZoom: 18,
+  attributionControl: true,
+  style: {
+    version: 8,
+    sources: {
+      fleet: {
+        type: 'vector',
+        tiles: ['fleet-map-api.php?action=tile&z={z}&x={x}&y={y}'],
+        minzoom: 0,
+        maxzoom: 18,
+        attribution: '© OpenStreetMap contributors'
+      }
+    },
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': '#edf1ee' } },
+      { id: 'landuse', type: 'fill', source: 'fleet', 'source-layer': 'areas',
+        filter: ['any', ['has', 'landuse'], ['has', 'leisure'], ['has', 'natural']],
+        paint: { 'fill-color': '#cbd8c5', 'fill-opacity': 0.48 } },
+      { id: 'buildings', type: 'fill', source: 'fleet', 'source-layer': 'areas',
+        filter: ['has', 'building'],
+        paint: { 'fill-color': '#c7cbd0', 'fill-opacity': 0.62, 'fill-outline-color': '#aeb6bf' } },
+      { id: 'roads-minor', type: 'line', source: 'fleet', 'source-layer': 'roads',
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.35, 14, 1.6, 18, 4] } },
+      { id: 'roads-major', type: 'line', source: 'fleet', 'source-layer': 'roads',
+        filter: ['in', ['get', 'highway'], ['literal', ['motorway','trunk','primary','secondary','tertiary']]],
+        paint: { 'line-color': '#e5a84c', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 11, 1.8, 16, 4.5] } },
+      { id: 'places', type: 'circle', source: 'fleet', 'source-layer': 'points',
+        minzoom: 11,
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 5],
+          'circle-color': '#b45309', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }
+    ]
+  }
+});
+map.addControl(new NavigationControl(), 'top-left');
+
+const selected = [];
+const selectedMarkers = new Map();
+const searchMarkers = new Map();
+let temporaryMarker = null;
+
+function drawStops() {
+  const list = $('fleetMapRouteStops');
+  list.replaceChildren();
+  selected.forEach((item, index) => {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = (index + 1) + '. ' + item.label;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'حذف';
+    remove.setAttribute('aria-label', 'حذف ' + item.label);
+    remove.addEventListener('click', () => {
+      selected.splice(index, 1);
+      const marker = selectedMarkers.get(item.geo_ref);
+      if (marker) marker.remove();
+      selectedMarkers.delete(item.geo_ref);
+      drawStops();
+    });
+    li.append(label, remove);
+    list.append(li);
+  });
+}
+
+function decodePolyline6(encoded) {
+  let index = 0, lat = 0, lon = 0;
+  const coordinates = [];
+  const read = () => {
+    let result = 0, shift = 0, byte;
+    do {
+      if (index >= encoded.length) throw new Error('هندسه مسیر ناقص است.');
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    return (result & 1) ? ~(result >> 1) : (result >> 1);
+  };
+  while (index < encoded.length) {
+    lat += read();
+    lon += read();
+    coordinates.push([lon / 1e6, lat / 1e6]);
+  }
+  if (coordinates.length < 2) throw new Error('هندسه مسیر معتبر نیست.');
+  return coordinates;
+}
+
+async function locate(item, addToRoute = false) {
+  const response = await api('fleet-map-api.php?action=resolve', {
+    method: 'POST',
+    body: JSON.stringify({ geo_refs: [item.geo_ref] })
+  });
+  const point = response.result?.items?.[0];
+  if (!point) throw new Error('مختصات مکان پیدا نشد.');
+  const lngLat = [Number(point.longitude), Number(point.latitude)];
+  if (!lngLat.every(Number.isFinite)) throw new Error('مختصات مکان معتبر نیست.');
+  map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 15), essential: true });
+  const old = searchMarkers.get(item.geo_ref);
+  if (old) old.remove();
+  const marker = new Marker({ color: '#b45309' }).setLngLat(lngLat).addTo(map);
+  searchMarkers.set(item.geo_ref, marker);
+  if (addToRoute && canRoute && !selected.some((x) => x.geo_ref === item.geo_ref)) {
+    if (selected.length >= 12) throw new Error('حداکثر ۱۲ توقف در هر مسیر مجاز است.');
+    selected.push({ geo_ref: item.geo_ref, label: item.label });
+    selectedMarkers.set(item.geo_ref, new Marker({ color: '#2563eb' }).setLngLat(lngLat).addTo(map));
+    drawStops();
+  }
+}
+
+function renderResults(items) {
+  const root = $('fleetMapResults');
+  root.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement('p');
+    empty.className = 'fleet-map-help';
+    empty.textContent = 'مکانی با این عبارت پیدا نشد.';
+    root.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'fleet-map-result';
+    const title = document.createElement('strong');
+    title.textContent = item.label;
+    const detail = document.createElement('small');
+    detail.textContent = item.display_address || item.kind || 'مکان نقشه';
+    const action = document.createElement('small');
+    action.textContent = canRoute ? 'انتخاب برای نمایش یا افزودن به مسیر' : 'برای نمایش روی نقشه انتخاب کنید';
+    button.append(title, detail, action);
+    button.addEventListener('click', async () => {
+      try {
+        await locate(item, false);
+        if (canRoute) {
+          const add = document.createElement('button');
+          add.type = 'button';
+          add.className = 'fleet-map-result';
+          add.textContent = 'افزودن «' + item.label + '» به مسیر';
+          add.addEventListener('click', async () => {
+            try { await locate(item, true); status('fleetMapRouteStatus', 'نقطه به مسیر افزوده شد.'); }
+            catch (error) { status('fleetMapRouteStatus', error.message, true); }
+          });
+          button.after(add);
+        }
+        status('fleetMapSearchStatus', 'مکان روی نقشه مشخص شد.');
+      } catch (error) { status('fleetMapSearchStatus', error.message, true); }
+    });
+    root.append(button);
+  }
+}
+
+$('fleetMapSearchForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const query = $('fleetMapQuery').value.trim();
+  if (!query) { status('fleetMapSearchStatus', 'عبارت جست‌وجو را وارد کنید.', true); return; }
+  status('fleetMapSearchStatus', 'در حال جست‌وجو…');
+  try {
+    const response = await api('fleet-map-api.php?action=search&q=' + encodeURIComponent(query) + '&limit=20');
+    renderResults(response.result?.items || []);
+    status('fleetMapSearchStatus', (response.result?.items?.length || 0) + ' نتیجه پیدا شد.');
+  } catch (error) { status('fleetMapSearchStatus', error.message, true); }
+});
+
+$('fleetMapCalculate').addEventListener('click', async () => {
+  if (!canRoute) return;
+  if (selected.length < 2) { status('fleetMapRouteStatus', 'برای محاسبه مسیر حداقل دو نقطه انتخاب کنید.', true); return; }
+  status('fleetMapRouteStatus', 'در حال محاسبه مسیر خودرو…');
+  try {
+    const response = await api('fleet-map-api.php?action=route', {
+      method: 'POST',
+      body: JSON.stringify({ geo_refs: selected.map((x) => x.geo_ref), profile: $('fleetMapProfile').value })
+    });
+    const result = response.result;
+    if (!result || !Array.isArray(result.legs) || result.legs.length !== selected.length - 1) {
+      throw new Error('پاسخ موتور مسیریابی کامل نیست.');
+    }
+    const coordinates = [];
+    for (const leg of result.legs) coordinates.push(...decodePolyline6(leg.shape).filter((point, i) => coordinates.length === 0 || i > 0));
+    const data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
+    const source = map.getSource('fleet-route');
+    if (source) source.setData(data);
+    else {
+      map.addSource('fleet-route', { type: 'geojson', data });
+      map.addLayer({ id: 'fleet-route-line', type: 'line', source: 'fleet-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#2563eb', 'line-width': 5, 'line-opacity': 0.88 } });
+    }
+    const bounds = coordinates.reduce((b, point) => b.extend(point), new (await import('./vendor/maplibre-gl/maplibre-gl.mjs')).LngLatBounds(coordinates[0], coordinates[0]));
+    map.fitBounds(bounds, { padding: 70, maxZoom: 15 });
+    const km = (Number(result.distance_m) / 1000).toFixed(1);
+    const minutes = Math.round(Number(result.duration_s) / 60);
+    status('fleetMapRouteStatus', 'مسیر معتبر محاسبه شد: ' + km + ' کیلومتر، حدود ' + minutes + ' دقیقه. ترافیک زنده لحاظ نشده است.');
+  } catch (error) { status('fleetMapRouteStatus', error.message, true); }
+});
+
+$('fleetMapClear').addEventListener('click', () => {
+  selected.splice(0, selected.length);
+  for (const marker of selectedMarkers.values()) marker.remove();
+  selectedMarkers.clear();
+  drawStops();
+  const source = map.getSource('fleet-route');
+  if (source) source.setData({ type: 'FeatureCollection', features: [] });
+  status('fleetMapRouteStatus', 'فهرست مسیر پاک شد.');
+});
+
+map.on('click', (event) => {
+  const { lng, lat } = event.lngLat;
+  if (temporaryMarker) temporaryMarker.remove();
+  temporaryMarker = new Marker({ color: '#0f766e' }).setLngLat([lng, lat]).addTo(map);
+  $('fleetMapCoordinates').textContent = 'lon ' + lng.toFixed(6) + ' · lat ' + lat.toFixed(6) + ' — موقت، ذخیره‌نشده';
+});
+map.on('error', (event) => {
+  const message = event?.error?.message || '';
+  if (message) status('fleetMapSearchStatus', 'خطای بارگذاری نقشه: ' + message, true);
+});

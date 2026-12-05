@@ -1,0 +1,13 @@
+# MapLibre GL JS assets
+
+The map UI is pinned to MapLibre GL JS **6.20.0**. Runtime requests must remain same-origin; do not replace these paths with a CDN.
+
+Run from the repository root:
+
+```bash
+bash scripts/vendor-maplibre.sh
+```
+
+The script uses npm only as a build-time acquisition tool, copies the ESM bundle, worker, worker shared module, CSS and license into this directory, and writes SHA-256 checksums. The worker and shared module must remain siblings. The app does not need npm, Node.js or internet access at runtime.
+
+Until the script has been run and the resulting files have been deployed, the map UI will show an asset-load error. No third-party tiles, fonts, glyphs or styles are fetched from the internet. This first UI deliberately omits text labels until a locally hosted glyph/font pipeline is installed and tested.

@@ -417,6 +417,7 @@ if (user_can($user, 'fleet.settings.manage')) $nav['settings'] = 'تنظیمات
 if (user_can($user, 'fleet.report.view')) $nav['reports'] = 'گزارش‌ها';
 
 render_header('مدیریت ناوگان', $user);
+echo '<div class="fleet-map-entry" style="margin:8px 0 14px"><a class="button secondary" href="fleet-map.php">نقشه آفلاین و مسیریابی</a></div>';
 ?>
 <style>
 .fleet-shell{max-width:1440px;margin:0 auto;padding:10px 0 34px;color:var(--ink,#172b27)}

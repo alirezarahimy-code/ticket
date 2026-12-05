@@ -1,0 +1,36 @@
+/* Fleet offline map UI. MapLibre vendor CSS is loaded separately. */
+.fleet-map-page{max-width:1600px;margin:0 auto;padding:18px 22px 34px;color:var(--text,#1f2937)}
+.fleet-map-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:8px 0 20px}
+.fleet-map-heading h1{margin:4px 0 8px;font-size:1.55rem}
+.fleet-map-heading p,.fleet-map-help{color:var(--muted,#64748b);margin:0;line-height:1.8}
+.fleet-map-eyebrow{font-size:.78rem;color:var(--muted,#64748b)}
+.fleet-map-layout{display:grid;grid-template-columns:minmax(290px,360px) minmax(0,1fr);gap:16px;align-items:stretch}
+.fleet-map-sidebar{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fleet-map-card{background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:14px;padding:15px;box-shadow:0 2px 8px #0f172a0a}
+.fleet-map-card h2{font-size:1rem;margin:0 0 12px}
+.fleet-map-card label{display:block;font-size:.84rem;margin:8px 0 6px}
+.fleet-map-search-row{display:flex;gap:7px}
+.fleet-map-search-row input,.fleet-map-card select{min-width:0;width:100%;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:9px;background:var(--input-bg,#fff);color:inherit}
+.fleet-map-search-row .button{white-space:nowrap}
+.fleet-map-status{font-size:.82rem;line-height:1.8;color:var(--muted,#64748b);margin-top:10px;min-height:26px}
+.fleet-map-status.is-error{color:#b42318}
+.fleet-map-results{display:flex;flex-direction:column;gap:7px;max-height:270px;overflow:auto;margin-top:8px}
+.fleet-map-result{border:1px solid var(--border,#e5e7eb);border-radius:9px;padding:9px 10px;text-align:right;background:transparent;color:inherit;cursor:pointer}
+.fleet-map-result:hover,.fleet-map-result:focus{border-color:var(--primary,#2563eb);background:var(--surface-hover,#f8fafc)}
+.fleet-map-result strong{display:block;font-size:.88rem}
+.fleet-map-result small{display:block;color:var(--muted,#64748b);margin-top:4px;line-height:1.6}
+.fleet-map-route-stops{padding-right:22px;margin:12px 0;display:flex;flex-direction:column;gap:7px}
+.fleet-map-route-stops li{padding:7px 8px;border:1px solid var(--border,#e5e7eb);border-radius:8px;font-size:.83rem;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fleet-map-route-stops button{border:0;background:transparent;color:#b42318;cursor:pointer}
+.fleet-map-actions{display:flex;gap:8px;flex-wrap:wrap}
+.fleet-map-privacy{font-size:.84rem;line-height:1.8;background:var(--surface-secondary,#f8fafc)}
+.fleet-map-privacy p{margin:5px 0;color:var(--muted,#64748b)}
+#fleetMapCoordinates{font-family:ui-monospace,monospace;direction:ltr;text-align:right;overflow-wrap:anywhere}
+.fleet-map-attribution{font-size:.72rem;color:var(--muted,#64748b);line-height:1.7;padding:0 4px}
+.fleet-map-canvas-wrap{position:relative;min-width:0;min-height:690px;border:1px solid var(--border,#dbe2ea);border-radius:14px;overflow:hidden;background:#e8edf0}
+#fleetMapCanvas{position:absolute;inset:0;min-height:690px}
+.fleet-map-legend{position:absolute;bottom:12px;right:12px;z-index:2;display:flex;gap:12px;flex-wrap:wrap;padding:8px 11px;background:#fffE;border:1px solid #d5dce5;border-radius:9px;font-size:.75rem;color:#334155}
+.fleet-map-legend span{display:flex;align-items:center;gap:5px}
+.fleet-map-legend i{display:inline-block;width:17px;height:5px;border-radius:4px}
+.fleet-map-legend-road{background:#64748b}.fleet-map-legend-area{height:10px!important;background:#b9c9b8}.fleet-map-legend-point{width:9px!important;height:9px!important;border-radius:50%!important;background:#d97706}
+@media(max-width:900px){.fleet-map-layout{grid-template-columns:1fr}.fleet-map-canvas-wrap,#fleetMapCanvas{min-height:58vh}.fleet-map-sidebar{order:2}.fleet-map-canvas-wrap{order:1}.fleet-map-heading{flex-direction:column}}
