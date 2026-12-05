@@ -179,22 +179,31 @@ function valhalla_route(array $places, string $profile): array
 
     $ch = curl_init($base . '/route');
     if ($ch === false) throw new RuntimeException('Unable to initialize Valhalla request.');
+    $raw = '';
+    $tooLarge = false;
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => $payload,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_RETURNTRANSFER => false,
+        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$raw, &$tooLarge): int {
+            if (strlen($raw) + strlen($chunk) > 2000000) {
+                $tooLarge = true;
+                return 0;
+            }
+            $raw .= $chunk;
+            return strlen($chunk);
+        },
         CURLOPT_CONNECTTIMEOUT => 2,
         CURLOPT_TIMEOUT => 15,
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_MAXFILESIZE => 2000000,
     ]);
-    $raw = curl_exec($ch);
+    $transferOk = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $err = curl_errno($ch);
     curl_close($ch);
-    if (!is_string($raw) || $err !== 0 || strlen($raw) > 2000000) {
+    if ($tooLarge || $transferOk === false || $err !== 0 || strlen($raw) > 2000000) {
         throw new RuntimeException('Valhalla is unavailable or returned an oversized response.');
     }
     if ($status < 200 || $status >= 300) reply(422, ['error' => 'route_not_found']);
@@ -255,12 +264,14 @@ try {
              FROM fleet_geo_places
              WHERE is_active = TRUE
                AND (label ILIKE :pattern OR display_address ILIKE :pattern OR search_text ILIKE :pattern
-                    OR similarity(label, :query) > 0.18)
-             ORDER BY GREATEST(similarity(label, :query), similarity(search_text, :query)) DESC, label
+                    OR similarity(label, :query_filter) > 0.18)
+             ORDER BY GREATEST(similarity(label, :query_sort_label), similarity(search_text, :query_sort_text)) DESC, label
              LIMIT :limit"
         );
         $stmt->bindValue(':pattern', '%' . addcslashes($query, '%_\\') . '%', PDO::PARAM_STR);
-        $stmt->bindValue(':query', $query, PDO::PARAM_STR);
+        $stmt->bindValue(':query_filter', $query, PDO::PARAM_STR);
+        $stmt->bindValue(':query_sort_label', $query, PDO::PARAM_STR);
+        $stmt->bindValue(':query_sort_text', $query, PDO::PARAM_STR);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         reply(200, ['items' => $stmt->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
