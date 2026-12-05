@@ -124,7 +124,8 @@ bash ./tests/fleet/run-php-lint.sh
 - `geo-service/sql/001-fleet-geo.sql`: جداول PostGIS، شناسه‌های مکانی، nonceهای ضد replay و شمارنده rate limit.
 - `geo-service/public/index.php`: API امضاشده HMAC برای search، resolve، route خودرو و vector tile.
 - `geo-service/sql/002-import-osm-places.sql`: انتقال خیابان‌های نام‌دار و POIهای OSM به فهرست جست‌وجو.
-- `geo-service/import/import-osm-tehran-alborz.sh`: دریافت، checksum، برش polygon، import osm2pgsql و index مکان‌ها.
+- `geo-service/import/import-osm-tehran-alborz.sh`: دریافت، checksum، برش polygon، import osm2pgsql و index مکان‌ها؛ فقط دیتابیس staging با پسوند `_fleet_geo_stage` پذیرفته می‌شود.
+- `geo-service/import/build-valhalla-graph.sh`: ساخت graph نسخه‌دار از همان PBF برش‌خورده؛ دیتابیس admin از PBF کامل ایران ساخته می‌شود.
 - `geo-service/import/import-organization-places.php`: همگام‌سازی مقصدها و نقاط منزل دارای geo_ref موجود از CSV.
 - `geo-service/README.md`: تنظیمات، نصب خصوصی و مراحل ورود داده.
 
@@ -143,7 +144,8 @@ bash ./tests/fleet/run-php-lint.sh
 11. tile نباید نقاط منزل یا داده خصوصی سازمانی را منتشر کند؛ فقط جداول OSM در آن استفاده شوند.
 11-الف. marker `is_public_osm` از سرویس به FleetGeoClient برسد تا درگاه PHP بتواند نتایج OSM را بدون بازکردن دسترسی به home refs عبور دهد.
 12. درخواست tile بدون HMAC معتبر، nonce یکتا یا پس از عبور از rate limit رد شود.
-13. import OSM فقط در دیتابیس staging خالی اجرا شود و اگر prefix fleet_osm از قبل وجود دارد متوقف شود.
+13. import OSM فقط در دیتابیس staging خالی با پسوند `_fleet_geo_stage` اجرا شود و اگر هرکدام از جدول‌های prefix fleet_osm از قبل وجود دارند متوقف شود.
+13-الف. graph Valhalla باید از همان checksum فایل PBF برش‌خورده PostGIS ساخته شود و build جدید نباید tile directory نسخه قبلی را overwrite کند.
 14. CSV سازمانی باید UUID تکراری، مختصات خارج محدوده، ستون ناقص و label خالی را رد کند؛ rollback باید کل فایل را اتمیک نگه دارد.
 
 این‌ها سناریوهای پذیرش‌اند و هنوز اجرای واقعی آن‌ها گزارش نشده است.
