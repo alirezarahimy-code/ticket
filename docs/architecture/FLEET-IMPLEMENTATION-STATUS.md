@@ -11,6 +11,7 @@
 - `modules/fleet/FleetService.php`: منطق ثبت درخواست، منابع، تخصیص، تجمیع، سفر رفت‌وبرگشت، اجرای راننده و سرویس مدیران.
 - `modules/fleet/FleetGeoClient.php` و `fleet-map-api.php`: کلاینت HTTPS امضاشده و درگاه JSON مجاز برای جست‌وجو، resolve و route؛ سرویس مقصد هنوز نصب نشده است.
 - `docs/architecture/FLEET-GEO-API-CONTRACT.md`: قرارداد HMAC، replay protection، endpointها و schema پاسخ سرویس مکانی.
+- `install.php` و `config.sample.php`: تنظیمات پیش‌فرض سرویس مکانی در نصب تازه اضافه شده‌اند؛ سرویس به‌صورت پیش‌فرض خاموش است و کلید واقعی باید خارج از مخزن تنظیم شود.
 - `modules/fleet/README.md`: قرارداد استفاده، محدودیت‌ها و موارد باقیمانده.
 - `modules/fleet/.htaccess`: منع دسترسی مستقیم به فایل‌های داخلی.
 - `permissions.php`: کاتالوگ، پیش‌فرض و روابط مجوزهای ناوگان.
