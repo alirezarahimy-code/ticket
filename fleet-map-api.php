@@ -92,17 +92,29 @@ try {
     // Executive-service home points are valid routing stops, but must never
     // become generally searchable destinations. Only users already allowed
     // to view executive services may route through active member home refs.
-    if (user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+    $requestedHomeRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
+        return !isset($knownRefs[$ref]);
+    }));
+    if ($requestedHomeRefs !== []) {
+        if (!user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای استفاده از نقاط منزل سرویس مدیران مجوز لازم را ندارید.']);
+        }
+        $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($serviceId === false) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'شناسه سرویس مدیران برای مسیر دارای نقاط منزل الزامی است.']);
+        }
+        $homeMarks = implode(',', array_fill(0, count($requestedHomeRefs), '?'));
         $homeQuery = db()->prepare(
             "SELECT DISTINCT sm.home_geo_ref
              FROM fleet_executive_service_members sm
              JOIN fleet_executive_services es ON es.id = sm.service_id
-             WHERE sm.is_active = 1
+             WHERE sm.service_id = ?
+               AND sm.is_active = 1
                AND es.is_active = 1
                AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
-               AND sm.home_geo_ref IN ($marks)"
+               AND sm.home_geo_ref IN ($homeMarks)"
         );
-        $homeQuery->execute($uniqueRefs);
+        $homeQuery->execute(array_merge([$serviceId], $requestedHomeRefs));
         foreach ($homeQuery->fetchAll(PDO::FETCH_COLUMN) as $homeRef) {
             $knownRefs[strtolower((string) $homeRef)] = true;
         }
