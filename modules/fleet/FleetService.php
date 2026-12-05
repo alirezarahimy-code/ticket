@@ -560,6 +560,20 @@ function fleet_suggest_for_request(array $user, int $requestId): int
         $geoReferenceCheck->execute([$geoRef]);
         if (!$geoReferenceCheck->fetchColumn()) $geoRefsResolved = false;
     }
+    $routeResult = null;
+    $routeStatus = 'unresolved';
+    if ($geoRefsResolved && count($geoRefs) >= 2) {
+        $routeStatus = 'not_configured';
+        if (function_exists('fleet_geo_configured') && fleet_geo_configured()) {
+            try {
+                $routeResult = fleet_geo_route_vehicle($geoRefs, 'auto');
+                $routeStatus = 'ok';
+            } catch (Throwable $routeError) {
+                $routeStatus = 'unavailable';
+                error_log('[fleet] route feasibility unavailable for request ' . $requestId . ': ' . $routeError->getMessage());
+            }
+        }
+    }
     $driversQ = $pdo->query("SELECT d.id AS driver_id, d.user_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id");
     $drivers = $driversQ->fetchAll(PDO::FETCH_ASSOC);
     $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
@@ -575,6 +589,9 @@ function fleet_suggest_for_request(array $user, int $requestId): int
         foreach ($drivers as $driver) {
             $reasons = [];
             if (!$geoRefsResolved) $reasons[] = 'route_point_unresolved_or_unregistered';
+            if ($routeStatus === 'ok' && (float) ($routeResult['duration_s'] ?? 0) > max(0, strtotime($end) - strtotime($start))) {
+                $reasons[] = 'route_duration_exceeds_window';
+            }
             if ((int) $driver['operational_capacity'] < $passengers) $reasons[] = 'capacity';
             $presenceRequired = substr($start, 0, 10) === date('Y-m-d');
             if ($presenceRequired) {
@@ -599,8 +616,20 @@ function fleet_suggest_for_request(array $user, int $requestId): int
                 }
             }
             $score = max(0, ((int) $driver['operational_capacity'] - $passengers) * 1000 + ((int) $driver['seat_capacity'] - (int) $driver['operational_capacity']) * 10);
-            $explanation = ['capacity_fit' => $score, 'passenger_count' => $passengers, 'start' => $start, 'end' => $end, 'route_score' => null, 'note' => 'امتیاز فعلی فقط براساس تناسب ظرفیت و امکان‌پذیری منابع است؛ امتیاز مسیر پس از اتصال سرویس مسیریابی افزوده می‌شود.'];
-            $insert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v1-capacity', $reasons ? 0 : 1, $reasons ? json_encode($reasons, JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
+            $explanation = [
+                'capacity_fit' => $score,
+                'passenger_count' => $passengers,
+                'start' => $start,
+                'end' => $end,
+                'route_status' => $routeStatus,
+                'route_distance_m' => $routeResult['distance_m'] ?? null,
+                'route_duration_s' => $routeResult['duration_s'] ?? null,
+                'route_score' => null,
+                'note' => $routeStatus === 'ok'
+                    ? 'مسافت و زمان مسیر با موتور خودرو محاسبه و با پنجره زمانی کنترل شده است؛ رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
+                    : 'سرویس مسیر در دسترس یا پیکربندی نیست؛ پیشنهاد فعلی فقط بر ظرفیت و رزرو منابع تکیه دارد.'
+            ];
+            $insert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v2-route-feasibility', $reasons ? 0 : 1, $reasons ? json_encode($reasons, JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
         }
         fleet_audit($pdo, (int) $user['id'], 'mission', $missionId, 'assignment_candidates_generated', ['request_id' => $requestId, 'candidate_count' => count($drivers)]);
         $pdo->commit();
@@ -682,6 +711,20 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
             $allGeoCheck->execute([$geoRef]);
             if (!$allGeoCheck->fetchColumn()) throw new RuntimeException('یکی از نقاط مسیر گروه در فهرست نقاط مکانی فعال ثبت نشده است.');
         }
+        $routeResult = null;
+        $routeStatus = 'unresolved';
+        if (count($allGeoRefs) >= 2) {
+            $routeStatus = 'not_configured';
+            if (function_exists('fleet_geo_configured') && fleet_geo_configured()) {
+                try {
+                    $routeResult = fleet_geo_route_vehicle($allGeoRefs, 'auto');
+                    $routeStatus = 'ok';
+                } catch (Throwable $routeError) {
+                    $routeStatus = 'unavailable';
+                    error_log('[fleet] route feasibility unavailable for grouped requests ' . implode(',', $requestIds) . ': ' . $routeError->getMessage());
+                }
+            }
+        }
         $drivers = $pdo->query("SELECT d.id AS driver_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id")->fetchAll(PDO::FETCH_ASSOC);
         $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
         $mq = $pdo->prepare("INSERT INTO fleet_missions (mission_no, status, planned_start, planned_end, created_by, dispatcher_note) VALUES (?, 'planning', ?, ?, ?, ?)");
@@ -695,6 +738,9 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
         foreach ($drivers as $driver) {
             $reasons = [];
             if ((int) $driver['operational_capacity'] < $passengerTotal) $reasons[] = 'capacity';
+            if ($routeStatus === 'ok' && (float) ($routeResult['duration_s'] ?? 0) > max(0, strtotime($end) - strtotime($start))) {
+                $reasons[] = 'route_duration_exceeds_window';
+            }
             if (substr($start, 0, 10) === date('Y-m-d')) {
                 $presence = $pdo->prepare('SELECT status FROM fleet_driver_presence WHERE driver_id = ? AND work_date = CURRENT_DATE()');
                 $presence->execute([(int) $driver['driver_id']]);
@@ -717,8 +763,21 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
                 }
             }
             $score = max(0, ((int) $driver['operational_capacity'] - $passengerTotal) * 1000 + ((int) $driver['seat_capacity'] - (int) $driver['operational_capacity']) * 10);
-            $explanation = ['capacity_fit' => $score, 'request_count' => count($requests), 'passenger_count' => $passengerTotal, 'start' => $start, 'end' => $end, 'route_score' => null, 'note' => 'تجمیع فقط برای درخواست‌های دارای زمان، مبدأ و مقصد یکسان انجام شده است؛ امتیاز مسیر هنوز به سرویس routing متصل نیست.'];
-            $candidateInsert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v1-shared-capacity', $reasons ? 0 : 1, $reasons ? json_encode(array_values(array_unique($reasons)), JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
+            $explanation = [
+                'capacity_fit' => $score,
+                'request_count' => count($requests),
+                'passenger_count' => $passengerTotal,
+                'start' => $start,
+                'end' => $end,
+                'route_status' => $routeStatus,
+                'route_distance_m' => $routeResult['distance_m'] ?? null,
+                'route_duration_s' => $routeResult['duration_s'] ?? null,
+                'route_score' => null,
+                'note' => $routeStatus === 'ok'
+                    ? 'مسافت و زمان مسیر مشترک با موتور خودرو محاسبه و با پنجره زمانی کنترل شده است؛ رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
+                    : 'سرویس مسیر در دسترس یا پیکربندی نیست؛ پیشنهاد فعلی فقط بر ظرفیت و رزرو منابع تکیه دارد.'
+            ];
+            $candidateInsert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v2-shared-route-feasibility', $reasons ? 0 : 1, $reasons ? json_encode(array_values(array_unique($reasons)), JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
         }
         fleet_audit($pdo, (int) $user['id'], 'mission', $missionId, 'shared_assignment_candidates_generated', ['request_ids' => $requestIds, 'passenger_count' => $passengerTotal, 'candidate_count' => count($drivers)]);
         $pdo->commit();

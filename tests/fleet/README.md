@@ -222,3 +222,5 @@ bash tests/fleet/run-geo-lint.sh
 - این رفتار باید پس از vendor شدن فایل‌ها در مرورگر فارسی و با شبکه قطع‌شده بررسی شود؛ آزمون رندر واقعی هنوز اجرا نشده است.
 
 - فرم ثبت مقصد روی نقشه باید نشانی نمایشی و یادداشت مستقل را در fleet_destinations.address_snapshot و fleet_destinations.notes ذخیره کند؛ notes حداکثر ۲۰۰۰ کاراکتر است.
+
+- وقتی Geo Service و Valhalla فعال‌اند، هر پیشنهاد تکی/گروهی باید یک بار route خودرو را محاسبه کند، distance/duration را در explanation_json ثبت کند و اگر duration از پنجره مأموریت بیشتر است candidate را eligible=0 کند. وقتی سرویس تنظیم یا در دسترس نیست، route_status باید این وضعیت را آشکار کند و score نباید به‌صورت جعلی route-based معرفی شود.
