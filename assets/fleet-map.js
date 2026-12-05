@@ -136,9 +136,11 @@ function drawStops() {
     remove.setAttribute('aria-label', 'حذف ' + item.label);
     remove.addEventListener('click', () => {
       selected.splice(index, 1);
-      const marker = selectedMarkers.get(item.geo_ref);
-      if (marker) marker.remove();
-      selectedMarkers.delete(item.geo_ref);
+      if (!selected.some((stop) => stop.geo_ref === item.geo_ref)) {
+        const marker = selectedMarkers.get(item.geo_ref);
+        if (marker) marker.remove();
+        selectedMarkers.delete(item.geo_ref);
+      }
       drawStops();
     });
     li.append(label, remove);
@@ -182,10 +184,12 @@ async function locate(item, addToRoute = false) {
   if (old) old.remove();
   const marker = new Marker({ color: '#b45309' }).setLngLat(lngLat).addTo(map);
   searchMarkers.set(item.geo_ref, marker);
-  if (addToRoute && canRoute && !selected.some((x) => x.geo_ref === item.geo_ref)) {
+  if (addToRoute && canRoute) {
     if (selected.length >= 12) throw new Error('حداکثر ۱۲ توقف در هر مسیر مجاز است.');
     selected.push({ geo_ref: item.geo_ref, label: item.label });
-    selectedMarkers.set(item.geo_ref, new Marker({ color: '#2563eb' }).setLngLat(lngLat).addTo(map));
+    if (!selectedMarkers.has(item.geo_ref)) {
+      selectedMarkers.set(item.geo_ref, new Marker({ color: '#2563eb' }).setLngLat(lngLat).addTo(map));
+    }
     drawStops();
   }
 }
