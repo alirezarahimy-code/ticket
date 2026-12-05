@@ -31,6 +31,9 @@ $password = (string) getenv('FLEET_GEO_PG_PASSWORD');
 if ($dsn === '' || $user === '' || !extension_loaded('pdo_pgsql')) {
     fail('FLEET_GEO_PG_DSN, FLEET_GEO_PG_USER and PDO_PGSQL are required.', 2);
 }
+if (preg_match('/(?:^|;)dbname=([^;]+)/', $dsn, $dbMatch) !== 1 || !str_ends_with(trim($dbMatch[1]), '_fleet_geo_stage')) {
+    fail('Refusing import: PostgreSQL database name must end with _fleet_geo_stage.', 2);
+}
 
 $handle = fopen($csvPath, 'rb');
 if ($handle === false) fail('Unable to open CSV.', 2);
