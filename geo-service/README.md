@@ -24,8 +24,9 @@
 - `FLEET_GEO_DATA_VERSION`: شناسه نسخه import داده.
 - `FLEET_GEO_MAX_CLOCK_SKEW`: اختیاری، پیش‌فرض ۶۰ ثانیه.
 - `FLEET_GEO_RATE_LIMIT`: اختیاری، پیش‌فرض ۱۲۰ درخواست در دقیقه برای هر شناسه کلاینت.
+- `FLEET_GEO_TILE_RATE_LIMIT`: اختیاری، پیش‌فرض ۹۰۰ درخواست کاشی در دقیقه؛ حداکثر ۱۸۰۰.
 
-PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را داشته باشد. وب‌سرور باید document root را فقط روی پوشه public قرار دهد. فایل‌های SQL و مستندات نباید از وب قابل دریافت باشند.
+PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را داشته باشد. برای endpoint کاشی، جداول `fleet_osm_point`، `fleet_osm_line` و `fleet_osm_polygon` نیز باید موجود باشند. وب‌سرور باید document root را فقط روی پوشه public قرار دهد. فایل‌های SQL و مستندات نباید از وب قابل دریافت باشند.
 
 ## نصب پایه
 
@@ -41,6 +42,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 - `GET /internal/fleet/v1/places/search?q=...&limit=20`
 - `POST /internal/fleet/v1/places/resolve`
 - `POST /internal/fleet/v1/route/vehicle`
+- `GET /internal/fleet/v1/tiles/{z}/{x}/{y}.pbf` (کاشی برداری MVT از لایه‌های OSM؛ zoom صفر تا ۱۸)
 
 امضای HMAC دقیقاً مطابق `docs/architecture/FLEET-GEO-API-CONTRACT.md` است. timestamp باید در بازه مجاز باشد؛ nonce با درج اتمیک در PostgreSQL فقط یک‌بار پذیرفته می‌شود. بدنه خام پیش از JSON decode امضا می‌شود.
 
@@ -55,7 +57,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 7. داده مقصدهای سازمانی و نقاط منزل که `geo_ref` آن‌ها از MariaDB آمده، باید با همان UUID و مختصات تأییدشده در CSV وارد شوند: `php geo-service/import/import-organization-places.php /path/to/approved-places.csv`
    قالب CSV در `geo-service/import/organization-places.template.csv` است. این CSV شامل اطلاعات حساس منازل است؛ آن را در Git یا پوشه عمومی قرار ندهید.
 
-منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. این pipeline فقط نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ آدرس‌دهی فارسی کامل، geocoding شماره پلاک، پوشش همه کوچه‌ها، vector tiles و Valhalla graph هنوز مراحل جداگانه‌اند.
+منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. این pipeline نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ endpoint کاشی برداری MVT نیز از جداول OSM واردشده، لایه‌های راه/سطوح/نقاط را ارائه می‌دهد. آدرس‌دهی فارسی کامل، geocoding شماره پلاک، پوشش همه کوچه‌ها و ساخت Valhalla graph هنوز مراحل جداگانه‌اند.
 
 تا زمان import معتبر، search فقط نقاط موجود در `fleet_geo_places` را می‌یابد و route فقط وقتی پاسخ می‌دهد که Valhalla graph سازگار با همان نسخه PBF ساخته شده باشد.
 
