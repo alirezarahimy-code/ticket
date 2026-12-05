@@ -314,7 +314,7 @@ if ($activePage === 'missions' && $canReassign) {
     }
 }
 $pendingTransfers = [];
-if ($activePage === 'missions' && $canAssign) {
+if ($activePage === 'missions' && $canReassign) {
     $pendingTransfers = db()->query("SELECT t.id, t.transferred_at, t.reason, t.passenger_condition, t.from_driver_confirmed_at, t.to_driver_confirmed_at, p.full_name_snapshot, m.mission_no, fu.full_name AS from_driver_name, tu.full_name AS to_driver_name FROM fleet_passenger_transfers t JOIN fleet_request_passengers p ON p.id=t.passenger_id JOIN fleet_mission_legs fl ON fl.id=t.from_mission_leg_id JOIN fleet_missions m ON m.id=fl.mission_id JOIN fleet_assignments fa ON fa.id=t.from_assignment_id JOIN fleet_drivers fd ON fd.id=fa.driver_id JOIN users fu ON fu.id=fd.user_id JOIN fleet_assignments ta ON ta.id=t.to_assignment_id JOIN fleet_drivers td ON td.id=ta.driver_id JOIN users tu ON tu.id=td.user_id WHERE t.status='pending' ORDER BY t.transferred_at")->fetchAll(PDO::FETCH_ASSOC);
 }
 $transferConfirmations = [];
