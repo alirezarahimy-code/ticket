@@ -711,13 +711,17 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
             $allGeoCheck->execute([$geoRef]);
             if (!$allGeoCheck->fetchColumn()) throw new RuntimeException('یکی از نقاط مسیر گروه در فهرست نقاط مکانی فعال ثبت نشده است.');
         }
+        $routeGeoRefs = array_values(array_filter(array_map(
+            static fn(array $stop): string => (string) $stop['geo_ref'],
+            $firstStops
+        )));
         $routeResult = null;
         $routeStatus = 'unresolved';
-        if (count($allGeoRefs) >= 2) {
+        if (count($routeGeoRefs) >= 2) {
             $routeStatus = 'not_configured';
             if (function_exists('fleet_geo_configured') && fleet_geo_configured()) {
                 try {
-                    $routeResult = fleet_geo_route_vehicle($allGeoRefs, 'auto');
+                    $routeResult = fleet_geo_route_vehicle($routeGeoRefs, 'auto');
                     $routeStatus = 'ok';
                 } catch (Throwable $routeError) {
                     $routeStatus = 'unavailable';
