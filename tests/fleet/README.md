@@ -234,3 +234,14 @@ bash tests/fleet/run-geo-lint.sh
 - importer CSV باید بدون coverage فعال متوقف شود و هر ردیف خارج polygon فعال tehran-alborz-v1 را رد کند؛ نقاط داخل coverage با geo_ref ورودی حفظ و home همچنان private باقی بماند.
 
 - OSM place import، جست‌وجو، resolve عمومی، resolve مسیر و MVT باید فقط geometryهای پوشیده‌شده توسط coverage فعال tehran-alborz-v1 را بپذیرند؛ tileهای بیرون محدوده نباید عارضه OSM خارج از coverage نمایش دهند و عارضه‌های عبوری باید روی مرز coverage clip شوند.
+
+
+## بررسی پس از ورود داده واقعی PostGIS
+
+پس از اجرای schema، ورود PBF و import مکان‌ها، روی همان دیتابیس staging اجرا کنید:
+
+```bash
+bash tests/fleet/run-geo-staging-check.sh
+```
+
+این runner فقط خواندنی است و فقط دیتابیسی با پسوند `_fleet_geo_stage` را می‌پذیرد. وجود coverage معتبر و مساحت معقول، جداول OSM، مرز اداری استان، مکان‌های عمومی داخل coverage، خصوصی‌بودن نقاط منزل و کارکرد پایه MVT را بررسی می‌کند. این آزمون جایگزین تست API احراز هویت‌شده، Valhalla route، عملکرد نقشه در مرورگر یا آزمون بار نیست.

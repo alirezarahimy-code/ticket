@@ -129,3 +129,5 @@
 - importer CSV مقصدها و منازل اکنون پیش از هر درج، نقطه را با ST_Covers روی coverage فعال tehran-alborz-v1 کنترل می‌کند؛ وارد کردن نقاط صرفاً داخل bounding box ایران دیگر کافی نیست.
 
 - OSM search-place import، public search/resolve، internal route resolution و MVT tile query اکنون همه با coverage فعال tehran-alborz-v1 محدود می‌شوند؛ geometryهای خطوط/سطوح در tile به coverage بریده می‌شوند و tile خارج محدوده داده عملیاتی برنمی‌گرداند.
+
+- runner فقط‌خواندنی `tests/fleet/run-geo-staging-check.sh` اضافه شد تا پس از import واقعی PostGIS، coverage، مرزهای admin_level=4، مکان‌های عمومی خارج محدوده، محرمانگی نقاط منزل و MVT را در دیتابیس staging کنترل کند؛ هنوز اجرا نشده است.
