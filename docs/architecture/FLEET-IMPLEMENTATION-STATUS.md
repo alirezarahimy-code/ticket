@@ -10,11 +10,11 @@
 - `fleet.php`: ورودی احراز هویت‌شده و رابط عملیاتی ماژول.
 - `modules/fleet/FleetService.php`: منطق ثبت درخواست، منابع، تخصیص، تجمیع، سفر رفت‌وبرگشت، اجرای راننده و سرویس مدیران.
 - `modules/fleet/FleetGeoClient.php` و `fleet-map-api.php`: کلاینت HTTPS امضاشده و درگاه JSON مجاز برای جست‌وجو، resolve و route.
-- `geo-service/public/index.php`: API خصوصی PHP برای HMAC، timestamp/nonce ضد replay، rate limit، جست‌وجو/resolve در PostGIS، اتصال route به Valhalla و ارائه کاشی برداری MVT.
+- `geo-service/public/index.php`: API خصوصی PHP برای HMAC، timestamp/nonce ضد replay، rate limit، جست‌وجوی فارسی نرمال‌شده، resolve در PostGIS، اتصال route به Valhalla و ارائه کاشی برداری MVT.
 - `geo-service/sql/001-fleet-geo.sql`: schema اولیه PostGIS برای مکان‌ها، nonce و rate limit.
 - `geo-service/sql/002-import-osm-places.sql`: انتقال خیابان‌های نام‌دار و POIها از جداول osm2pgsql به فهرست جست‌وجو.
 - `geo-service/import/import-osm-tehran-alborz.sh`: pipeline اولیه دریافت PBF ایران، checksum، برش با polygon تأییدشده و import به PostGIS.
-- `geo-service/import/import-organization-places.php`: ورود CSV مقصدهای سازمانی/نقاط منزل با حفظ geo_refهای MariaDB.
+- `geo-service/import/import-organization-places.php`: ورود CSV مقصدهای سازمانی/نقاط منزل با حفظ geo_refهای MariaDB و تفکیک visibility عمومی/خصوصی.
 - `geo-service/README.md`: دستورالعمل سرویس و ورود داده.
 - `docs/architecture/FLEET-GEO-API-CONTRACT.md`: قرارداد HMAC، replay protection، endpointها و schema پاسخ سرویس مکانی.
 - `install.php` و `config.sample.php`: تنظیمات پیش‌فرض سرویس مکانی در نصب تازه اضافه شده‌اند؛ سرویس به‌صورت پیش‌فرض خاموش است و کلید واقعی باید خارج از مخزن تنظیم شود.
