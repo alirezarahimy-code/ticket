@@ -1,10 +1,13 @@
-# فونت فارسی سامانه
+# Local map fonts
 
-فونت‌ها به‌صورت محلی و بدون وابستگی به اینترنت استفاده می‌شوند:
+The offline map uses Fontsource Noto Sans Arabic **5.3.0** under SIL Open Font License 1.1.
 
-- `Vazirmatn-Regular.woff2`, `Vazirmatn-SemiBold.woff2`, `Vazirmatn-Bold.woff2`: متن اصلی رابط کاربری
-- `Shabnam-Regular.woff2`, `Shabnam-Medium.woff2`, `Shabnam-Bold.woff2`: تیترها و عنوان‌ها
-- `Vazir-Code.woff2`: کد، شناسه‌ها و مقادیر فنی
-- `Samim-Regular.woff2`, `Samim-Medium.woff2`, `Samim-Bold.woff2`: فونت جایگزین آماده برای بخش‌های محتوایی آینده
+Run from the repository root:
 
-ترتیب فعلی عمداً فقط Vazirmatn و Shabnam را در رابط اصلی فعال می‌کند تا ظاهر سامانه یکدست بماند.
+```bash
+bash scripts/vendor-map-fonts.sh
+# Windows PowerShell 7+
+pwsh -File .\\scripts\\vendor-map-fonts.ps1
+```
+
+The scripts copy Arabic and Latin subsets at weights 400 and 700, the OFL license, and SHA-256 checksums. No browser request is made to Fontsource or any other public host. Keep the four WOFF2 files and OFL license in the release package.
