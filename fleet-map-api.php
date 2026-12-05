@@ -92,7 +92,7 @@ try {
     fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
 } catch (RuntimeException $e) {
     $message = $e->getMessage();
-    $status = str_contains($message, 'ساختار ماژول ناوگان کامل نیست') || str_contains($message, 'هنوز در تنظیمات') || str_contains($message, 'فعال نیست') || str_contains($message, 'cURL') ? 503 : 422;
+    $status = str_contains($message, 'ساختار ماژول ناوگان کامل نیست') || str_contains($message, 'هنوز در تنظیمات') || str_contains($message, 'فعال نیست') || str_contains($message, 'cURL') ? 503 : ((str_contains($message, 'ارتباط با سرویس مکانی') || str_contains($message, 'پاسخ سرویس مکانی') || str_contains($message, 'سرویس مکانی درخواست را نپذیرفت')) ? 502 : 422);
     fleet_map_api_reply($status, ['ok' => false, 'error' => $message]);
 } catch (Throwable $e) {
     try {
