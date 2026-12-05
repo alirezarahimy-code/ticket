@@ -226,3 +226,5 @@ bash tests/fleet/run-geo-lint.sh
 - وقتی Geo Service و Valhalla فعال‌اند، هر پیشنهاد تکی/گروهی باید یک بار route خودرو را محاسبه کند، distance/duration را در explanation_json ثبت کند و اگر duration از پنجره مأموریت بیشتر است candidate را eligible=0 کند. وقتی سرویس تنظیم یا در دسترس نیست، route_status باید این وضعیت را آشکار کند و score نباید به‌صورت جعلی route-based معرفی شود.
 
 - route duration فعلی فقط زمان رانندگی Valhalla است؛ تست باید نشان دهد فقط مسیرهایی که به‌تنهایی از کل پنجره بیشترند رد می‌شوند. زمان توقف و dwell فعلاً وارد برآورد نیست و نباید به‌عنوان ETA کامل نمایش داده شود.
+
+- MapLibre v6 direct browser ESM auto-detects the matching same-origin worker; vendor package includes only maplibre-gl.mjs, maplibre-gl-worker.mjs, CSS and license. No extra shared-worker file is expected.
