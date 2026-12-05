@@ -72,6 +72,63 @@ try {
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
 
+    if ($method === 'POST' && $action === 'pin') {
+        if (!user_can($user, 'fleet.destination.manage')) {
+            security_log_access_denied($user, 'fleet.destination.manage', 'fleet-map-api-pin');
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز ثبت نقطه مقصد را ندارید.']);
+        }
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input)) fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+        $code = strtoupper(trim((string) ($input['destination_code'] ?? '')));
+        $title = trim((string) ($input['title'] ?? ''));
+        $type = trim((string) ($input['destination_type'] ?? 'other'));
+        $address = trim((string) ($input['address_snapshot'] ?? ''));
+        $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        if (!preg_match('/^[A-Z0-9_-]{2,40}$/', $code) || $title === ''
+            || $latitude === false || $longitude === false
+            || !is_finite((float) $latitude) || !is_finite((float) $longitude)) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'کد، عنوان یا مختصات مقصد معتبر نیست.']);
+        }
+        $duplicate = db()->prepare('SELECT id FROM fleet_destinations WHERE destination_code = ? LIMIT 1');
+        $duplicate->execute([$code]);
+        if ($duplicate->fetchColumn()) fleet_map_api_reply(409, ['ok' => false, 'error' => 'کد مقصد قبلاً ثبت شده است.']);
+        $pin = fleet_geo_create_pin((float) $latitude, (float) $longitude, $title, $address);
+        $destinationInput = [
+            'destination_code' => $code,
+            'title' => $title,
+            'destination_type' => $type,
+            'geo_ref' => $pin['geo_ref'],
+            'address_snapshot' => $address,
+            'is_restricted' => !empty($input['is_restricted']) ? 1 : 0,
+        ];
+        try {
+            $destinationId = fleet_save_destination($user, $destinationInput);
+        } catch (Throwable $saveError) {
+            try { fleet_geo_discard_pin($pin['geo_ref']); }
+            catch (Throwable $discardError) { app_error_log('[fleet-map] pending pin cleanup failed: ' . $discardError->getMessage()); }
+            throw $saveError;
+        }
+        $published = true;
+        try {
+            fleet_geo_publish_pin($pin['geo_ref']);
+        } catch (Throwable $publishError) {
+            $published = false;
+            app_error_log('[fleet-map] destination saved but public pin publish failed: ' . $publishError->getMessage());
+        }
+        fleet_map_api_reply(201, [
+            'ok' => true,
+            'result' => ['destination_id' => $destinationId, 'geo_ref' => $pin['geo_ref'], 'published' => $published],
+            'warning' => $published ? null : 'مقصد ثبت شد اما انتشار نقطه برای جست‌وجوی عمومی کامل نشد؛ برای اصلاح، سرویس مکانی را بررسی کنید.',
+        ]);
+    }
+
     if ($method === 'POST' && $action === 'resolve') {
         require_csrf(false);
         $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));

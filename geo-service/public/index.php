@@ -359,6 +359,82 @@ try {
         reply(200, ['items' => $query->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
     }
 
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/pin') {
+        $input = decode_json_body($body);
+        $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $label = trim((string) ($input['label'] ?? ''));
+        $address = trim((string) ($input['display_address'] ?? ''));
+        if ($latitude === false || $longitude === false
+            || !is_finite((float) $latitude) || !is_finite((float) $longitude)
+            || $latitude < 24 || $latitude > 41 || $longitude < 44 || $longitude > 64
+            || $label === '' || mb_strlen($label, 'UTF-8') > 190
+            || mb_strlen($address, 'UTF-8') > 500) {
+            reply(422, ['error' => 'invalid_pin']);
+        }
+        $coverageReady = (bool) $pdo->query('SELECT EXISTS(SELECT 1 FROM fleet_geo_coverage WHERE is_active = TRUE)')->fetchColumn();
+        if (!$coverageReady) reply(503, ['error' => 'coverage_not_ready']);
+        $coverage = $pdo->prepare(
+            'SELECT coverage_code FROM fleet_geo_coverage
+             WHERE is_active = TRUE
+               AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+             ORDER BY coverage_code LIMIT 1'
+        );
+        $coverage->execute([(float) $longitude, (float) $latitude]);
+        $coverageCode = $coverage->fetchColumn();
+        if (!$coverageCode) reply(422, ['error' => 'pin_outside_coverage']);
+        $geoRef = strtolower((string) $pdo->query('SELECT gen_random_uuid()::text')->fetchColumn());
+        $insert = $pdo->prepare(
+            "INSERT INTO fleet_geo_places
+                (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags)
+             VALUES (?::uuid, ?, 'destination', ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), TRUE, 'private',
+                     jsonb_build_object('coverage_code', ?, 'created_by', 'fleet-map'))"
+        );
+        $insert->execute([
+            $geoRef, 'pin:pending:' . $geoRef, $label, $address,
+            trim($label . ' ' . $address), (float) $longitude, (float) $latitude, (string) $coverageCode,
+        ]);
+        reply(201, [
+            'geo_ref' => $geoRef,
+            'label' => $label,
+            'latitude' => (float) $latitude,
+            'longitude' => (float) $longitude,
+            'coverage_code' => (string) $coverageCode,
+            'visibility' => 'private_pending',
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/publish-pin') {
+        $input = decode_json_body($body);
+        $refs = validate_refs([$input['geo_ref'] ?? null], 1);
+        $publish = $pdo->prepare(
+            "UPDATE fleet_geo_places
+             SET source_id = 'org:destination:' || geo_ref::text,
+                 visibility = 'public',
+                 updated_at = now()
+             WHERE geo_ref = ?::uuid AND source_id = ?
+               AND kind = 'destination' AND is_active = TRUE"
+        );
+        $publish->execute([$refs[0], 'pin:pending:' . $refs[0]]);
+        if ($publish->rowCount() !== 1) {
+            $check = $pdo->prepare("SELECT 1 FROM fleet_geo_places WHERE geo_ref=?::uuid AND source_id='org:destination:' || ? AND visibility='public' AND is_active=TRUE");
+            $check->execute([$refs[0], $refs[0]]);
+            if (!$check->fetchColumn()) reply(404, ['error' => 'pending_pin_not_found']);
+        }
+        reply(200, ['published' => TRUE, 'geo_ref' => $refs[0]]);
+    }
+
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/discard-pin') {
+        $input = decode_json_body($body);
+        $refs = validate_refs([$input['geo_ref'] ?? null], 1);
+        $discard = $pdo->prepare(
+            "UPDATE fleet_geo_places SET is_active=FALSE, visibility='private', updated_at=now()
+             WHERE geo_ref=?::uuid AND source_id=? AND visibility='private'"
+        );
+        $discard->execute([$refs[0], 'pin:pending:' . $refs[0]]);
+        reply(200, ['discarded' => $discard->rowCount() === 1]);
+    }
+
     if ($method === 'POST' && $path === '/internal/fleet/v1/route/vehicle') {
         $input = decode_json_body($body);
         $refs = validate_refs($input['geo_refs'] ?? null, 12);

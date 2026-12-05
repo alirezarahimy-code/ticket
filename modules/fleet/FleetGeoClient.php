@@ -239,6 +239,44 @@ function fleet_geo_resolve_public(array $geoRefs): array
     return ['items' => array_values($items), 'data_version' => (string) ($response['data_version'] ?? '')];
 }
 
+function fleet_geo_create_pin(float $latitude, float $longitude, string $label, string $address = ''): array
+{
+    if (!is_finite($latitude) || !is_finite($longitude)
+        || $latitude < 24 || $latitude > 41 || $longitude < 44 || $longitude > 64) {
+        throw new RuntimeException('مختصات نقطه خارج از محدوده معتبر است.');
+    }
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/places/pin', [
+        'latitude' => $latitude,
+        'longitude' => $longitude,
+        'label' => mb_substr(trim($label), 0, 190, 'UTF-8'),
+        'display_address' => mb_substr(trim($address), 0, 500, 'UTF-8'),
+    ]);
+    $ref = strtolower((string) ($response['geo_ref'] ?? ''));
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $ref) !== 1
+        || ($response['visibility'] ?? '') !== 'private_pending') {
+        throw new RuntimeException('پاسخ ایجاد نقطه مکانی معتبر نیست.');
+    }
+    return ['geo_ref' => $ref, 'coverage_code' => (string) ($response['coverage_code'] ?? '')];
+}
+
+function fleet_geo_publish_pin(string $geoRef): void
+{
+    $refs = fleet_geo_validate_refs([$geoRef], 1);
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/places/publish-pin', ['geo_ref' => $refs[0]]);
+    if (($response['published'] ?? false) !== true || strtolower((string) ($response['geo_ref'] ?? '')) !== $refs[0]) {
+        throw new RuntimeException('انتشار نقطه مکانی در فهرست مقصدهای عمومی تأیید نشد.');
+    }
+}
+
+function fleet_geo_discard_pin(string $geoRef): void
+{
+    $refs = fleet_geo_validate_refs([$geoRef], 1);
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/places/discard-pin', ['geo_ref' => $refs[0]]);
+    if (($response['discarded'] ?? false) !== true) {
+        throw new RuntimeException('پاک‌سازی نقطه موقت مکانی تأیید نشد.');
+    }
+}
+
 function fleet_geo_resolve(array $geoRefs): array
 {
     $refs = fleet_geo_validate_refs($geoRefs);
