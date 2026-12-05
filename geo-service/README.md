@@ -10,6 +10,7 @@
 - `sql/002-import-osm-places.sql`: ساخت فهرست جست‌وجوی مکان‌ها و خیابان‌های نام‌دار پس از import با osm2pgsql.
 - `import/import-osm-tehran-alborz.sh`: دریافت PBF ایران، برش با polygon مصوب تهران/البرز، import اولیه به PostGIS و اجرای SQL مکان‌ها.
 - `import/import-organization-places.php`: ورود مقصدهای سازمانی و نقاط منزل از CSV با حفظ `geo_ref` موجود در MariaDB.
+- `import/build-valhalla-graph.sh`: ساخت graph نسخه‌دار Valhalla از همان PBF بریده‌شده‌ای که به PostGIS وارد شده است.
 - `import/organization-places.template.csv`: قالب CSV نقاط سازمانی.
 - PostGIS مرجع یگانه geo_ref و مختصات است.
 - Valhalla باید فقط روی loopback یا شبکه خصوصی قابل دسترسی باشد.
@@ -33,9 +34,10 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 1. یک دیتابیس PostgreSQL مستقل با PostGIS 3.0 یا جدیدتر بسازید؛ endpoint کاشی از ST_TileEnvelope و ST_AsMVT استفاده می‌کند.
 2. PostGIS و SQL این پوشه را اجرا کنید.
 3. متغیرهای محیطی را در secret store سرویس تنظیم کنید؛ secret را در Git یا فایل قابل دانلود قرار ندهید.
-4. Valhalla را با graph ساخته‌شده از همان نسخه OSM روی شبکه داخلی اجرا کنید.
-5. سرویس PHP را با TLS معتبر داخلی، محدودیت دسترسی شبکه و document root پوشه public بالا بیاورید. در Apache، mod_rewrite و AllowOverride برای این پوشه فعال باشد؛ در Nginx، rewrite معادل را فقط در server block داخلی تنظیم کنید.
-6. ابتدا با داده آزمایشی محدود، جست‌وجو، resolve، replay و route را آزمایش کنید.
+4. graph مسیریابی را با `bash geo-service/import/build-valhalla-graph.sh` بسازید؛ این مرحله ابزارهای `valhalla_build_config`، `valhalla_build_timezones`، `valhalla_build_admins`، `valhalla_build_tiles` و `valhalla_build_extract` را لازم دارد. دیتابیس admin از PBF کامل ایران ساخته می‌شود تا مرزهای استان/کشور حفظ شوند؛ graph از همان PBF برش‌خورده PostGIS ساخته می‌شود.
+5. سرویس را با `valhalla_service /path/to/valhalla.json 1` روی loopback اجرا کنید و `FLEET_GEO_VALHALLA_URL=http://127.0.0.1:8002` قرار دهید. دسترسی مستقیم به پورت Valhalla را به شبکه عمومی باز نکنید.
+6. سرویس PHP را با TLS معتبر داخلی، محدودیت دسترسی شبکه و document root پوشه public بالا بیاورید. در Apache، mod_rewrite و AllowOverride برای این پوشه فعال باشد؛ در Nginx، rewrite معادل را فقط در server block داخلی تنظیم کنید.
+7. ابتدا با داده آزمایشی محدود، جست‌وجو، resolve، replay، tile و route را آزمایش کنید.
 
 ## قرارداد
 
@@ -57,10 +59,10 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 7. داده مقصدهای سازمانی و نقاط منزل که `geo_ref` آن‌ها از MariaDB آمده، باید با همان UUID و مختصات تأییدشده در CSV وارد شوند: `php geo-service/import/import-organization-places.php /path/to/approved-places.csv`
    قالب CSV در `geo-service/import/organization-places.template.csv` است. این CSV شامل اطلاعات حساس منازل است؛ آن را در Git یا پوشه عمومی قرار ندهید.
 
-منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. جست‌وجو حروف عربی/فارسی رایج (ي/ی، ك/ک و چند صورت الف/ه) را یکسان‌سازی می‌کند و روی عبارت نرمال‌شده index سه‌حرفی دارد. این pipeline نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ endpoint کاشی برداری MVT نیز از جداول OSM واردشده، لایه‌های راه/سطوح/نقاط را ارائه می‌دهد. آدرس‌دهی فارسی کامل، geocoding شماره پلاک، پوشش همه کوچه‌ها و ساخت Valhalla graph هنوز مراحل جداگانه‌اند.
+منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). راهنمای رسمی ساخت graph: [Valhalla Mjolnir](https://valhalla.github.io/valhalla/mjolnir/getting_started_guide/) و [Valhalla Installation](https://valhalla.github.io/valhalla/start/installation/). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. جست‌وجو حروف عربی/فارسی رایج (ي/ی، ك/ک و چند صورت الف/ه) را یکسان‌سازی می‌کند و روی عبارت نرمال‌شده index سه‌حرفی دارد. این pipeline نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ endpoint کاشی برداری MVT نیز از جداول OSM واردشده، لایه‌های راه/سطوح/نقاط را ارائه می‌دهد. graph Valhalla با script جداگانه ساخته می‌شود. آدرس‌دهی فارسی کامل، geocoding شماره پلاک و تضمین پوشش همه کوچه‌ها هنوز مراحل جداگانه‌اند.
 
 تا زمان import معتبر، search فقط نقاط موجود در `fleet_geo_places` را می‌یابد و route فقط وقتی پاسخ می‌دهد که Valhalla graph سازگار با همان نسخه PBF ساخته شده باشد.
 
 ## وضعیت آزمون
 
-این package و import pipeline هنوز روی PostgreSQL/PostGIS/Valhalla اجرا نشده‌اند. پیش از هر استفاده عملیاتی، lint PHP، اجرای SQL روی نسخه هدف، آزمون HMAC/replay/rate-limit، resolve، route چندتوقفی، مسیر ناممکن، محدودیت محدوده و آزمون بار الزامی است.
+این package و import pipeline هنوز روی PostgreSQL/PostGIS/Valhalla اجرا نشده‌اند. مستندات رسمی Valhalla می‌گویند پشتیبانی Windows کامل نیست؛ برای استقرار پایدار، سرویس مکانی را روی Linux داخلی جدا از XAMPP اجرا کنید و ارتباط را فقط روی شبکه خصوصی نگه دارید. پیش از هر استفاده عملیاتی، lint PHP، اجرای SQL روی نسخه هدف، آزمون HMAC/replay/rate-limit، resolve، route چندتوقفی، مسیر ناممکن، محدودیت محدوده و آزمون بار الزامی است.
