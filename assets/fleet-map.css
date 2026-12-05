@@ -38,3 +38,5 @@
 #fleetMapPinCard input:not([type=checkbox]),#fleetMapPinCard select{min-width:0;width:100%;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:9px;background:var(--input-bg,#fff);color:inherit}
 #fleetMapPinCard input[type=checkbox]{margin-left:7px}
 #fleetMapPinCard .button{margin-top:10px}
+
+#fleetMapPinCard textarea{min-width:0;width:100%;border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:9px;background:var(--input-bg,#fff);color:inherit;resize:vertical}
