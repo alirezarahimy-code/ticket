@@ -81,3 +81,5 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 - در زمان اجرای سامانه، tile، font، style و API فقط از دامنه داخلی و سرویس PostGIS/Valhalla داخل شبکه خوانده می‌شوند؛ هیچ CDN یا سرویس عمومی نقشه استفاده نمی‌شود.
 
 در clipping نهایی، relationهای boundary=administrative با strategy smart و گزینه‌های تکمیل relation نگه داشته می‌شوند تا خطوط مرزی استان/شهرستان ناقص نشوند.
+
+تمام مراحل import نقاط OSM، import CSV مقصد/خانه، جست‌وجو، resolve و route به coverage فعال tehran-alborz-v1 مقید هستند. لایه‌های MVT نیز به همین polygon clip می‌شوند؛ بنابراین داده‌های complete-way خارج از محدوده وارد نتایج یا tile نمی‌شوند.

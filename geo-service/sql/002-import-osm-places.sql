@@ -1,3 +1,16 @@
+DO $fleet_osm_import_preflight$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM fleet_geo_coverage
+        WHERE coverage_code = 'tehran-alborz-v1'
+          AND is_active = TRUE
+          AND ST_IsValid(geom)
+    ) THEN
+        RAISE EXCEPTION 'Active valid tehran-alborz-v1 coverage is required before importing OSM places';
+    END IF;
+END;
+$fleet_osm_import_preflight$;
+
 -- Run after osm2pgsql imports the clipped PBF with --prefix fleet_osm --hstore.
 -- The PBF must already be clipped by the approved Tehran/Alborz boundary polygon.
 -- osm2pgsql's default pgsql output stores geometry in EPSG:3857.
@@ -69,6 +82,13 @@ normalized AS (
     WHERE geom IS NOT NULL
       AND ST_X(geom) BETWEEN 44 AND 64
       AND ST_Y(geom) BETWEEN 24 AND 41
+      AND EXISTS (
+          SELECT 1
+          FROM fleet_geo_coverage coverage
+          WHERE coverage.coverage_code = 'tehran-alborz-v1'
+            AND coverage.is_active = TRUE
+            AND ST_Covers(coverage.geom, source_places.geom)
+      )
 )
 INSERT INTO fleet_geo_places
     (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags, updated_at)

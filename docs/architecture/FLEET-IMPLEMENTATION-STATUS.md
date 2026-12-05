@@ -127,3 +127,5 @@
 - MapLibre 6.20 uses the ESM bundle and its matching worker file; no separate shared-worker bundle is required. Persian labels use local font-faces and WOFF2 subsets.
 
 - importer CSV مقصدها و منازل اکنون پیش از هر درج، نقطه را با ST_Covers روی coverage فعال tehran-alborz-v1 کنترل می‌کند؛ وارد کردن نقاط صرفاً داخل bounding box ایران دیگر کافی نیست.
+
+- OSM search-place import، public search/resolve، internal route resolution و MVT tile query اکنون همه با coverage فعال tehran-alborz-v1 محدود می‌شوند؛ geometryهای خطوط/سطوح در tile به coverage بریده می‌شوند و tile خارج محدوده داده عملیاتی برنمی‌گرداند.

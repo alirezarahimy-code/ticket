@@ -155,7 +155,15 @@ function resolve_places(PDO $pdo, array $refs): array
 {
     $unique = array_values(array_unique($refs));
     $marks = implode(',', array_fill(0, count($unique), '?'));
-    $q = $pdo->prepare("SELECT geo_ref::text AS geo_ref, ST_Y(geom) AS latitude, ST_X(geom) AS longitude, label FROM fleet_geo_places WHERE is_active = TRUE AND geo_ref IN ($marks)");
+    $q = $pdo->prepare("SELECT p.geo_ref::text AS geo_ref, ST_Y(p.geom) AS latitude, ST_X(p.geom) AS longitude, p.label
+        FROM fleet_geo_places p
+        WHERE p.is_active = TRUE AND p.geo_ref IN ($marks)
+          AND EXISTS (
+              SELECT 1 FROM fleet_geo_coverage c
+              WHERE c.coverage_code = 'tehran-alborz-v1'
+                AND c.is_active = TRUE
+                AND ST_Covers(c.geom, p.geom)
+          )");
     $q->execute($unique);
     $found = [];
     foreach ($q->fetchAll() as $row) $found[strtolower($row['geo_ref'])] = $row;
@@ -276,22 +284,42 @@ try {
         if ($z < 0 || $z > 18 || $x < 0 || $y < 0 || $x >= (1 << $z) || $y >= (1 << $z)) {
             reply(404, ['error' => 'tile_out_of_range']);
         }
+        $coverageReady = (bool) $pdo->query(
+            "SELECT EXISTS (
+                SELECT 1 FROM fleet_geo_coverage
+                WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
+            )"
+        )->fetchColumn();
+        if (!$coverageReady) reply(503, ['error' => 'coverage_not_ready']);
         $tileQuery = $pdo->prepare(
             "WITH bounds AS (SELECT ST_TileEnvelope(:z, :x, :y) AS geom),
+             coverage AS (
+                SELECT ST_Transform(geom, 3857) AS geom
+                FROM fleet_geo_coverage
+                WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
+             ),
              roads AS (
                 SELECT l.osm_id, l.highway, l.waterway, l.railway, l.name,
                        l.tags->'name:fa' AS name_fa,
-                       ST_AsMVTGeom(l.way, b.geom, 4096, 64, TRUE) AS geom
-                FROM fleet_osm_line l CROSS JOIN bounds b
-                WHERE l.way && b.geom
+                       ST_AsMVTGeom(
+                           ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2),
+                           b.geom, 4096, 64, TRUE
+                       ) AS geom
+                FROM fleet_osm_line l CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE l.way && b.geom AND l.way && c.geom
+                  AND ST_Intersects(l.way, c.geom)
                   AND (l.highway IS NOT NULL OR l.waterway IS NOT NULL OR l.railway IS NOT NULL)
              ),
              areas AS (
                 SELECT a.osm_id, a.landuse, a.leisure, a.amenity, a.building, a.natural, a.name,
                        a.tags->'name:fa' AS name_fa,
-                       ST_AsMVTGeom(a.way, b.geom, 4096, 64, TRUE) AS geom
-                FROM fleet_osm_polygon a CROSS JOIN bounds b
-                WHERE a.way && b.geom
+                       ST_AsMVTGeom(
+                           ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3),
+                           b.geom, 4096, 64, TRUE
+                       ) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE a.way && b.geom AND a.way && c.geom
+                  AND ST_Intersects(a.way, c.geom)
                   AND (a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.amenity IS NOT NULL
                        OR a.building IS NOT NULL OR a.natural IS NOT NULL)
              ),
@@ -301,9 +329,13 @@ try {
                        a.tags->'admin_level' AS admin_level,
                        a.name,
                        a.tags->'name:fa' AS name_fa,
-                       ST_AsMVTGeom(a.way, b.geom, 4096, 64, TRUE) AS geom
-                FROM fleet_osm_polygon a CROSS JOIN bounds b
-                WHERE a.way && b.geom
+                       ST_AsMVTGeom(
+                           ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3),
+                           b.geom, 4096, 64, TRUE
+                       ) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE a.way && b.geom AND a.way && c.geom
+                  AND ST_Intersects(a.way, c.geom)
                   AND a.tags->'boundary' = 'administrative'
                   AND a.tags->'admin_level' IN ('4', '6', '8')
              ),
@@ -312,8 +344,8 @@ try {
                        p.tourism, p.leisure, p.place, p.name,
                        p.tags->'name:fa' AS name_fa,
                        ST_AsMVTGeom(p.way, b.geom, 4096, 64, TRUE) AS geom
-                FROM fleet_osm_point p CROSS JOIN bounds b
-                WHERE p.way && b.geom
+                FROM fleet_osm_point p CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE p.way && b.geom AND ST_Covers(c.geom, p.way)
                   AND (p.amenity IS NOT NULL OR p.shop IS NOT NULL OR p.office IS NOT NULL
                        OR p.railway IS NOT NULL OR p.public_transport IS NOT NULL
                        OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL)
@@ -335,12 +367,18 @@ try {
         $limit = max(1, min(25, (int) ($_GET['limit'] ?? 20)));
         if ($query === '' || mb_strlen($query, 'UTF-8') > 160) reply(422, ['error' => 'invalid_search_query']);
         $stmt = $pdo->prepare(
-            "SELECT geo_ref::text AS geo_ref, label, kind, display_address,
-                    CASE WHEN source_id LIKE 'osm:%' THEN 1 ELSE 0 END AS is_public_osm
-             FROM fleet_geo_places
-             WHERE is_active = TRUE AND visibility = 'public'
-               AND (source_id LIKE 'osm:%' OR source_id LIKE 'org:destination:%')
-               AND fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text) ILIKE :pattern
+            "SELECT p.geo_ref::text AS geo_ref, p.label, p.kind, p.display_address,
+                    CASE WHEN p.source_id LIKE 'osm:%' THEN 1 ELSE 0 END AS is_public_osm
+             FROM fleet_geo_places p
+             WHERE p.is_active = TRUE AND p.visibility = 'public'
+               AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
+               AND EXISTS (
+                   SELECT 1 FROM fleet_geo_coverage c
+                   WHERE c.coverage_code = 'tehran-alborz-v1'
+                     AND c.is_active = TRUE
+                     AND ST_Covers(c.geom, p.geom)
+               )
+               AND fleet_geo_normalize_fa(p.label || ' ' || p.display_address || ' ' || p.search_text) ILIKE :pattern
              ORDER BY similarity(
                  fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text),
                  fleet_geo_normalize_fa(:query)
@@ -363,10 +401,16 @@ try {
         $marks = implode(',', array_fill(0, count($unique), '?'));
         $query = $pdo->prepare(
             "SELECT geo_ref::text AS geo_ref, ST_Y(geom) AS latitude, ST_X(geom) AS longitude, label
-             FROM fleet_geo_places
-             WHERE is_active = TRUE AND visibility = 'public'
-               AND (source_id LIKE 'osm:%' OR source_id LIKE 'org:destination:%')
-               AND geo_ref IN ($marks)"
+             FROM fleet_geo_places p
+             WHERE p.is_active = TRUE AND p.visibility = 'public'
+               AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
+               AND geo_ref IN ($marks)
+               AND EXISTS (
+                   SELECT 1 FROM fleet_geo_coverage c
+                   WHERE c.coverage_code = 'tehran-alborz-v1'
+                     AND c.is_active = TRUE
+                     AND ST_Covers(c.geom, p.geom)
+               )"
         );
         $query->execute($unique);
         reply(200, ['items' => $query->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);

@@ -232,3 +232,5 @@ bash tests/fleet/run-geo-lint.sh
 - استخراج PBF باید relationهای boundary را نیز به‌صورت کامل نگه دارد؛ osmium extract با strategy smart و گزینه‌های types=multipolygon,boundary و tags=boundary=administrative اجرا می‌شود تا خطوط مرز اداری در MVT ناقص نشوند.
 
 - importer CSV باید بدون coverage فعال متوقف شود و هر ردیف خارج polygon فعال tehran-alborz-v1 را رد کند؛ نقاط داخل coverage با geo_ref ورودی حفظ و home همچنان private باقی بماند.
+
+- OSM place import، جست‌وجو، resolve عمومی، resolve مسیر و MVT باید فقط geometryهای پوشیده‌شده توسط coverage فعال tehran-alborz-v1 را بپذیرند؛ tileهای بیرون محدوده نباید عارضه OSM خارج از coverage نمایش دهند و عارضه‌های عبوری باید روی مرز coverage clip شوند.
