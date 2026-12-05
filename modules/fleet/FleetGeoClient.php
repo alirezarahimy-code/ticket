@@ -161,17 +161,66 @@ function fleet_geo_search(string $query, int $limit = 20): array
         throw new RuntimeException('عبارت جست‌وجوی مکان خالی یا بیش از حد طولانی است.');
     }
     $limit = max(1, min(25, $limit));
-    return fleet_geo_request('GET', '/internal/fleet/v1/places/search?' . http_build_query([
+    $response = fleet_geo_request('GET', '/internal/fleet/v1/places/search?' . http_build_query([
         'q' => $query,
         'limit' => $limit,
     ], '', '&', PHP_QUERY_RFC3986));
+    if (!isset($response['items']) || !is_array($response['items'])) {
+        throw new RuntimeException('ساختار نتایج جست‌وجوی سرویس مکانی معتبر نیست.');
+    }
+    $items = [];
+    foreach (array_slice($response['items'], 0, $limit) as $item) {
+        if (!is_array($item)
+            || !isset($item['geo_ref'], $item['label'])
+            || !is_string($item['geo_ref'])
+            || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $item['geo_ref']) !== 1
+            || !is_string($item['label'])
+            || trim($item['label']) === '') {
+            continue;
+        }
+        $items[] = [
+            'geo_ref' => strtolower($item['geo_ref']),
+            'label' => mb_substr(trim($item['label']), 0, 190, 'UTF-8'),
+            'kind' => isset($item['kind']) ? mb_substr((string) $item['kind'], 0, 40, 'UTF-8') : 'place',
+            'display_address' => isset($item['display_address']) ? mb_substr((string) $item['display_address'], 0, 500, 'UTF-8') : '',
+        ];
+    }
+    return [
+        'items' => $items,
+        'data_version' => isset($response['data_version']) ? (string) $response['data_version'] : '',
+    ];
 }
 
 function fleet_geo_resolve(array $geoRefs): array
 {
-    return fleet_geo_request('POST', '/internal/fleet/v1/places/resolve', [
-        'geo_refs' => fleet_geo_validate_refs($geoRefs),
+    $refs = fleet_geo_validate_refs($geoRefs);
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/places/resolve', [
+        'geo_refs' => $refs,
     ]);
+    if (!isset($response['items']) || !is_array($response['items'])) {
+        throw new RuntimeException('ساختار پاسخ resolve سرویس مکانی معتبر نیست.');
+    }
+    $resolved = [];
+    foreach ($response['items'] as $item) {
+        if (!is_array($item) || !isset($item['geo_ref'], $item['latitude'], $item['longitude'])) {
+            throw new RuntimeException('مختصات یکی از نقاط مکانی در پاسخ سرویس موجود نیست.');
+        }
+        $lat = filter_var($item['latitude'], FILTER_VALIDATE_FLOAT);
+        $lon = filter_var($item['longitude'], FILTER_VALIDATE_FLOAT);
+        if ($lat === false || $lon === false || $lat < -90 || $lat > 90 || $lon < -180 || $lon > 180) {
+            throw new RuntimeException('مختصات یکی از نقاط مکانی معتبر نیست.');
+        }
+        $resolved[] = [
+            'geo_ref' => strtolower((string) $item['geo_ref']),
+            'latitude' => (float) $lat,
+            'longitude' => (float) $lon,
+            'label' => isset($item['label']) ? mb_substr((string) $item['label'], 0, 190, 'UTF-8') : '',
+        ];
+    }
+    if (count($resolved) !== count(array_unique($refs))) {
+        throw new RuntimeException('سرویس مکانی همه نقاط درخواستی را resolve نکرد.');
+    }
+    return ['items' => $resolved, 'data_version' => (string) ($response['data_version'] ?? '')];
 }
 
 function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): array
@@ -179,8 +228,33 @@ function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): arra
     if (!in_array($profile, ['auto', 'bus', 'truck'], true)) {
         throw new RuntimeException('پروفایل مسیریابی خودرو معتبر نیست.');
     }
-    return fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
-        'geo_refs' => fleet_geo_validate_refs($geoRefs, 12),
+    $refs = fleet_geo_validate_refs($geoRefs, 12);
+    if (count($refs) < 2) {
+        throw new RuntimeException('برای محاسبه مسیر حداقل دو نقطه لازم است.');
+    }
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
+        'geo_refs' => $refs,
         'profile' => $profile,
     ]);
+    $distance = $response['distance_m'] ?? null;
+    $duration = $response['duration_s'] ?? null;
+    $expectedLegs = count($refs) - 1;
+    if (($response['status'] ?? '') !== 'ok'
+        || !is_numeric($distance) || !is_finite((float) $distance) || (float) $distance <= 0
+        || !is_numeric($duration) || !is_finite((float) $duration) || (float) $duration <= 0
+        || !isset($response['legs']) || !is_array($response['legs']) || count($response['legs']) !== $expectedLegs
+        || empty($response['data_version'])
+        || !array_key_exists('traffic_live', $response) || $response['traffic_live'] !== false) {
+        throw new RuntimeException('پاسخ مسیریابی معتبر نیست یا مسیر قابل محاسبه نیست.');
+    }
+    foreach ($response['legs'] as $leg) {
+        if (!is_array($leg)
+            || !isset($leg['distance_m'], $leg['duration_s'], $leg['shape'])
+            || !is_numeric($leg['distance_m']) || !is_numeric($leg['duration_s'])
+            || (float) $leg['distance_m'] <= 0 || (float) $leg['duration_s'] <= 0
+            || !is_string($leg['shape']) || $leg['shape'] === '') {
+            throw new RuntimeException('اطلاعات یکی از بخش‌های مسیر معتبر نیست.');
+        }
+    }
+    return $response;
 }
