@@ -8,10 +8,12 @@ FILES=(
   "modules/fleet/FleetGeoClient.php"
   "fleet-map-api.php"
   "geo-service/public/index.php"
+  "geo-service/import/import-organization-places.php"
   "tests/fleet/geo-client-smoke.php"
   "permissions.php"
   "lib/render.php"
 )
+bash -n "$ROOT/geo-service/import/import-osm-tehran-alborz.sh"
 for file in "${FILES[@]}"; do
   test -f "$ROOT/$file" || { echo "Missing file: $file" >&2; exit 2; }
   php -l "$ROOT/$file"
