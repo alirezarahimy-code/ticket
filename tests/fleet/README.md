@@ -162,3 +162,23 @@ bash ./tests/fleet/run-php-lint.sh
 - کلیک آزاد روی نقشه فقط مختصات موقت را نشان می‌دهد و آن را ذخیره نمی‌کند؛ endpoint ثبت pin تا زمان ورود و اعتبارسنجی polygon پوشش ایجاد نشده است.
 - متن برچسب‌های فارسی هنوز فعال نیست؛ برای آن باید glyph/font PBF محلی تهیه و روی سرویس داخلی ارائه شود. هیچ fallback اینترنتی مجاز نیست.
 - پس از نصب vendor assets، با قطع اینترنت مرورگر باید فقط به همان دامنه سامانه و سرویس مکانی داخلی درخواست بفرستد؛ این مورد باید در DevTools و آزمون شبکه تأیید شود.
+
+
+## تولید مرز واقعی تهران و البرز
+
+اسکریپت geo-service/import/extract-tehran-alborz-boundary.py مرزها را از همان PBF ایران استخراج می‌کند؛ منبع جداگانه یا فایل دستی لازم نیست. این اسکریپت فقط multipolygonهای boundary=administrative و admin_level=4 را می‌پذیرد، باید دقیقاً یک استان تهران و یک استان البرز را با نام‌های فارسی/انگلیسی تطبیق دهد، مساحت تجمیعی را در محدوده sanity-check کنترل کند، سپس ۲ کیلومتر حاشیه را در CRS متریک اضافه و خروجی poly را به WGS84 تبدیل می‌کند. فایل provenance شامل relation idهای OSM، checksum PBF، CRS و buffer distance تولید می‌شود.
+
+پیش‌نیازهای محیط import:
+- GDAL با ابزار ogr2ogr و OSM PBF driver
+- Python 3، بسته‌های shapely و pyproj
+- osmium-tool، osm2pgsql و کلاینت PostgreSQL
+
+اجرای دستی روی PBF staging:
+
+```bash
+python3 geo-service/import/extract-tehran-alborz-boundary.py \
+  geo-service/data/iran-latest.osm.pbf \
+  geo-service/data/tehran-alborz-buffer.poly --force
+```
+
+این pipeline هنوز روی یک PBF واقعی اجرا نشده است؛ پس تطبیق نام‌های واقعی OSM و صحت خروجی poly باید در staging تأیید شود. شکست در یافتن دقیق دو مرز یا بررسی مساحت باعث توقف می‌شود.

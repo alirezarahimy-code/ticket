@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 # Initial/staging import only. Never run this against a live geo database.
-# Required: osmium-tool, osm2pgsql, psql, curl, sha256sum.
-# The polygon file must be an approved, buffered Tehran+Alborz boundary.
+# Required: osmium-tool, osm2pgsql, GDAL/ogr2ogr, Python 3 + shapely/pyproj, psql, curl, sha256sum.
+# The boundary polygon is derived from admin_level=4 relations in the same OSM PBF.
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="${FLEET_GEO_DATA_DIR:-$SCRIPT_DIR/../data}"
@@ -14,7 +14,7 @@ CLIPPED_FILE="${FLEET_GEO_CLIPPED_PBF:-$DATA_DIR/tehran-alborz.osm.pbf}"
 CACHE_MB="${OSM2PGSQL_CACHE_MB:-2048}"
 PROCESSES="${OSM2PGSQL_PROCESSES:-4}"
 
-for cmd in curl osmium osm2pgsql psql sha256sum; do
+for cmd in curl osmium osm2pgsql ogr2ogr python3 psql sha256sum; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing required command: $cmd" >&2; exit 2; }
 done
 : "${PGDATABASE:?Set PGDATABASE to a dedicated staging database}"
@@ -22,7 +22,6 @@ done
 : "${PGUSER:?Set PGUSER}"
 : "${PGPORT:=5432}"
 [[ "$PGDATABASE" == *_fleet_geo_stage ]] || { echo "Refusing import: PGDATABASE must end with _fleet_geo_stage." >&2; exit 3; }
-[[ -r "$POLY_FILE" ]] || { echo "Approved boundary polygon not found: $POLY_FILE" >&2; exit 2; }
 mkdir -p "$DATA_DIR"
 
 # Never import into a database which already has this osm2pgsql prefix.
@@ -39,6 +38,11 @@ fi
 
 sha256sum "$PBF_FILE" | tee "$DATA_DIR/iran-latest.osm.pbf.sha256"
 osmium fileinfo --extended "$PBF_FILE" > "$DATA_DIR/iran-pbf-fileinfo.txt"
+
+# Generate a real, versioned province polygon from this exact PBF.
+python3 "$SCRIPT_DIR/extract-tehran-alborz-boundary.py" "$PBF_FILE" "$POLY_FILE" --force
+[[ -s "$POLY_FILE" && -s "${POLY_FILE}.metadata.json" ]] || { echo "Boundary polygon or provenance metadata is missing." >&2; exit 4; }
+sha256sum "$POLY_FILE" | tee "$DATA_DIR/tehran-alborz-boundary.poly.sha256"
 
 TMP_CLIPPED="$CLIPPED_FILE.part"
 rm -f "$TMP_CLIPPED"
