@@ -33,7 +33,6 @@ $mapFontsReady = is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-400-no
     && is_file(__DIR__ . '/assets/fonts/OFL-1.1.txt');
 $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-worker.mjs')
-    && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-shared.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.css');
 render_header('نقشه آفلاین ناوگان', $user);
 ?>

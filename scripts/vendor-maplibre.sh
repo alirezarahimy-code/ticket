@@ -17,7 +17,7 @@ ARCHIVE="$TMP/maplibre-gl-${VERSION}.tgz"
 test -s "$ARCHIVE" || { echo "Pinned MapLibre archive was not produced." >&2; exit 1; }
 tar -xzf "$ARCHIVE" -C "$TMP"
 DIST="$TMP/package/dist"
-for file in maplibre-gl.mjs maplibre-gl-worker.mjs maplibre-gl-shared.mjs maplibre-gl.css; do
+for file in maplibre-gl.mjs maplibre-gl-worker.mjs maplibre-gl.css; do
   test -s "$DIST/$file" || { echo "Missing required MapLibre asset: $file" >&2; exit 1; }
   install -m 0644 "$DIST/$file" "$DEST/$file"
 done
@@ -31,6 +31,6 @@ else
 fi
 (
   cd "$DEST"
-  sha256sum maplibre-gl.mjs maplibre-gl-worker.mjs maplibre-gl-shared.mjs maplibre-gl.css LICENSE.txt > SHA256SUMS
+  sha256sum maplibre-gl.mjs maplibre-gl-worker.mjs maplibre-gl.css LICENSE.txt > SHA256SUMS
 )
 echo "MapLibre GL JS ${VERSION} vendored into assets/vendor/maplibre-gl"

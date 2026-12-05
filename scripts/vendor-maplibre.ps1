@@ -13,7 +13,7 @@ try {
     & tar -xzf $Archive -C $Temp
     if ($LASTEXITCODE -ne 0) { throw 'Unable to extract MapLibre archive.' }
     $Dist = Join-Path $Temp 'package/dist'
-    $Files = @('maplibre-gl.mjs','maplibre-gl-worker.mjs','maplibre-gl-shared.mjs','maplibre-gl.css')
+    $Files = @('maplibre-gl.mjs','maplibre-gl-worker.mjs','maplibre-gl.css')
     New-Item -ItemType Directory -Force -Path $Destination | Out-Null
     foreach ($File in $Files) {
         $Source = Join-Path $Dist $File
