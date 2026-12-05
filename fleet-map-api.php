@@ -70,12 +70,12 @@ try {
     if ($action === 'resolve') {
         $result = fleet_geo_resolve($geoRefs);
     } else {
-        $result = fleet_geo_route($geoRefs, (string) ($input['profile'] ?? 'auto'));
+        $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
     }
     fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
 } catch (RuntimeException $e) {
     $message = $e->getMessage();
-    $status = str_contains($message, 'هنوز در تنظیمات') || str_contains($message, 'فعال نیست') || str_contains($message, 'cURL') ? 503 : 422;
+    $status = str_contains($message, 'ساختار ماژول ناوگان کامل نیست') || str_contains($message, 'هنوز در تنظیمات') || str_contains($message, 'فعال نیست') || str_contains($message, 'cURL') ? 503 : 422;
     fleet_map_api_reply($status, ['ok' => false, 'error' => $message]);
 } catch (Throwable $e) {
     try {
