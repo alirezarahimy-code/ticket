@@ -55,6 +55,17 @@ $rejected = false;
 try { fleet_geo_route_vehicle([$valid], 'walking'); } catch (RuntimeException) { $rejected = true; }
 check($rejected, 'unsupported route profiles are rejected');
 
+$rejected = false;
+try { fleet_geo_route_vehicle([$valid], 'auto'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'routes with fewer than two points are rejected');
+
+$originalBase = $testConfig['fleet_geo']['base_url'];
+$testConfig['fleet_geo']['base_url'] = 'http://fleet-geo.test';
+$rejected = false;
+try { fleet_geo_base_url(); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'non-HTTPS Geo service URLs are rejected');
+$testConfig['fleet_geo']['base_url'] = $originalBase;
+
 $headers = fleet_geo_signed_headers('POST', '/internal/fleet/v1/places/resolve', '{"geo_refs":["' . $valid . '"]}');
 $map = [];
 foreach ($headers as $header) {
