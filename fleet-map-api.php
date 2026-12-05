@@ -81,7 +81,6 @@ try {
         try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
         catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
         if (!is_array($input) || !is_array($input['geo_refs'] ?? null)) fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست نقاط مکانی معتبر نیست.']);
-        require_csrf(false);
         $refs = fleet_geo_validate_refs($input['geo_refs'], 1);
         $knownQuery = db()->prepare('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref = ?');
         $knownQuery->execute([$refs[0]]);

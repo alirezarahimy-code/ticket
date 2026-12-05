@@ -1,4 +1,4 @@
-import { Map, NavigationControl, Marker } from './vendor/maplibre-gl/maplibre-gl.mjs';
+import { Map, NavigationControl, Marker, LngLatBounds } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 const $ = (id) => document.getElementById(id);
 const csrf = $('fleetMapCsrf')?.value || '';
@@ -219,7 +219,7 @@ $('fleetMapCalculate').addEventListener('click', async () => {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#2563eb', 'line-width': 5, 'line-opacity': 0.88 } });
     }
-    const bounds = coordinates.reduce((b, point) => b.extend(point), new (await import('./vendor/maplibre-gl/maplibre-gl.mjs')).LngLatBounds(coordinates[0], coordinates[0]));
+    const bounds = coordinates.reduce((b, point) => b.extend(point), new LngLatBounds(coordinates[0], coordinates[0]));
     map.fitBounds(bounds, { padding: 70, maxZoom: 15 });
     const km = (Number(result.distance_m) / 1000).toFixed(1);
     const minutes = Math.round(Number(result.duration_s) / 60);

@@ -42,7 +42,8 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 ## قرارداد
 
 - `GET /internal/fleet/v1/places/search?q=...&limit=20`
-- `POST /internal/fleet/v1/places/resolve` (internal trusted refs only)
+- `POST /internal/fleet/v1/places/resolve`
+- `POST /internal/fleet/v1/places/resolve-public` (فقط مکان‌های عمومی OSM و مقصد سازمانی؛ نقاط منزل خصوصی را برنمی‌گرداند) (internal trusted refs only)
 - `POST /internal/fleet/v1/places/resolve-public` (only active public OSM/organization destination refs; never home/private refs)
 - `POST /internal/fleet/v1/route/vehicle`
 - `GET /internal/fleet/v1/tiles/{z}/{x}/{y}.pbf` (کاشی برداری MVT از لایه‌های OSM؛ zoom صفر تا ۱۸)
