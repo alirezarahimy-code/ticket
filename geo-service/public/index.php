@@ -61,7 +61,7 @@ function request_body(): string
     return $body;
 }
 
-function authenticate(PDO $pdo, string $body): void
+function authenticate(PDO $pdo, string $body, bool $isTileRequest = false): void
 {
     $secret = env_value('FLEET_GEO_HMAC_SECRET');
     if (strlen($secret) < 32) throw new RuntimeException('Geo HMAC secret is not configured.');
@@ -94,7 +94,9 @@ function authenticate(PDO $pdo, string $body): void
 
     $client = hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
     $minute = (int) floor(time() / 60) * 60;
-    $limit = max(10, min(600, (int) env_value('FLEET_GEO_RATE_LIMIT', '120')));
+    $limit = $isTileRequest
+        ? max(60, min(1800, (int) env_value('FLEET_GEO_TILE_RATE_LIMIT', '900')))
+        : max(10, min(600, (int) env_value('FLEET_GEO_RATE_LIMIT', '120')));
     $rate = $pdo->prepare(
         'INSERT INTO fleet_geo_rate_limits (bucket_key, window_started_at, request_count)
          VALUES (?, to_timestamp(?), 1)
@@ -110,6 +112,17 @@ function authenticate(PDO $pdo, string $body): void
         $pdo->exec("DELETE FROM fleet_geo_nonces WHERE received_at < now() - interval '10 minutes'");
         $pdo->exec("DELETE FROM fleet_geo_rate_limits WHERE window_started_at < now() - interval '2 hours'");
     }
+}
+
+function reply_mvt(string $tile): never
+{
+    if (strlen($tile) > 2000000) reply(413, ['error' => 'tile_too_large']);
+    http_response_code(200);
+    header('Content-Type: application/vnd.mapbox-vector-tile');
+    header('Cache-Control: private, max-age=300');
+    header('Content-Length: ' . strlen($tile));
+    echo $tile;
+    exit;
 }
 
 function decode_json_body(string $body): array
@@ -252,8 +265,57 @@ try {
     $target = (string) ($_SERVER['REQUEST_URI'] ?? '/');
     $path = (string) (parse_url($target, PHP_URL_PATH) ?? '');
     $body = request_body();
+    $isTileRequest = preg_match('#^/internal/fleet/v1/tiles/[0-9]+/[0-9]+/[0-9]+\\.pbf$#', $path) === 1;
     $pdo = db();
-    authenticate($pdo, $body);
+    authenticate($pdo, $body, $isTileRequest);
+
+    if ($method === 'GET' && preg_match('#^/internal/fleet/v1/tiles/([0-9]+)/([0-9]+)/([0-9]+)\\.pbf$#', $path, $tileMatch) === 1) {
+        $z = (int) $tileMatch[1];
+        $x = (int) $tileMatch[2];
+        $y = (int) $tileMatch[3];
+        if ($z < 0 || $z > 18 || $x < 0 || $y < 0 || $x >= (1 << $z) || $y >= (1 << $z)) {
+            reply(404, ['error' => 'tile_out_of_range']);
+        }
+        $tileQuery = $pdo->prepare(
+            "WITH bounds AS (SELECT ST_TileEnvelope(:z, :x, :y) AS geom),
+             roads AS (
+                SELECT l.osm_id, l.highway, l.waterway, l.railway, l.name,
+                       l.tags->'name:fa' AS name_fa,
+                       ST_AsMVTGeom(l.way, b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_line l CROSS JOIN bounds b
+                WHERE l.way && b.geom
+                  AND (l.highway IS NOT NULL OR l.waterway IS NOT NULL OR l.railway IS NOT NULL)
+             ),
+             areas AS (
+                SELECT a.osm_id, a.landuse, a.leisure, a.amenity, a.building, a.natural, a.name,
+                       a.tags->'name:fa' AS name_fa,
+                       ST_AsMVTGeom(a.way, b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b
+                WHERE a.way && b.geom
+                  AND (a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.amenity IS NOT NULL
+                       OR a.building IS NOT NULL OR a.natural IS NOT NULL)
+             ),
+             points AS (
+                SELECT p.osm_id, p.amenity, p.shop, p.office, p.railway, p.public_transport,
+                       p.tourism, p.leisure, p.place, p.name,
+                       p.tags->'name:fa' AS name_fa,
+                       ST_AsMVTGeom(p.way, b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_point p CROSS JOIN bounds b
+                WHERE p.way && b.geom
+                  AND (p.amenity IS NOT NULL OR p.shop IS NOT NULL OR p.office IS NOT NULL
+                       OR p.railway IS NOT NULL OR p.public_transport IS NOT NULL
+                       OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL)
+             )
+             SELECT
+                COALESCE((SELECT ST_AsMVT(roads, 'roads', 4096, 'geom') FROM roads), ''::bytea) ||
+                COALESCE((SELECT ST_AsMVT(areas, 'areas', 4096, 'geom') FROM areas), ''::bytea) ||
+                COALESCE((SELECT ST_AsMVT(points, 'points', 4096, 'geom') FROM points), ''::bytea)"
+        );
+        $tileQuery->execute(['z' => $z, 'x' => $x, 'y' => $y]);
+        $tile = $tileQuery->fetchColumn();
+        if (!is_string($tile)) throw new RuntimeException('Vector tile query failed.');
+        reply_mvt($tile);
+    }
 
     if ($method === 'GET' && $path === '/internal/fleet/v1/places/search') {
         $query = trim((string) ($_GET['q'] ?? ''));
