@@ -5,6 +5,7 @@
 ## اجزا
 
 - `public/index.php`: API داخلی PHP بدون Composer یا framework.
+- `public/.htaccess`: rewrite مسیرهای API به front controller برای Apache؛ در Nginx باید معادل `try_files $uri /index.php?$query_string;` فقط در virtual host خصوصی تنظیم شود.
 - `sql/001-fleet-geo.sql`: schema مرجع PostGIS، nonce replay protection و شمارنده نرخ.
 - PostGIS مرجع یگانه geo_ref و مختصات است.
 - Valhalla باید فقط روی loopback یا شبکه خصوصی قابل دسترسی باشد.
@@ -28,7 +29,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL و JSON را داشته با
 2. PostGIS و SQL این پوشه را اجرا کنید.
 3. متغیرهای محیطی را در secret store سرویس تنظیم کنید؛ secret را در Git یا فایل قابل دانلود قرار ندهید.
 4. Valhalla را با graph ساخته‌شده از همان نسخه OSM روی شبکه داخلی اجرا کنید.
-5. سرویس PHP را با TLS معتبر داخلی، محدودیت دسترسی شبکه و document root پوشه public بالا بیاورید.
+5. سرویس PHP را با TLS معتبر داخلی، محدودیت دسترسی شبکه و document root پوشه public بالا بیاورید. در Apache، mod_rewrite و AllowOverride برای این پوشه فعال باشد؛ در Nginx، rewrite معادل را فقط در server block داخلی تنظیم کنید.
 6. ابتدا با داده آزمایشی محدود، جست‌وجو، resolve، replay و route را آزمایش کنید.
 
 ## قرارداد
