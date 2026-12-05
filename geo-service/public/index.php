@@ -263,7 +263,7 @@ try {
             "SELECT geo_ref::text AS geo_ref, label, kind, display_address
              FROM fleet_geo_places
              WHERE is_active = TRUE
-               AND (label ILIKE :pattern OR display_address ILIKE :pattern OR search_text ILIKE :pattern
+               AND (label ILIKE :pattern_label OR display_address ILIKE :pattern_address OR search_text ILIKE :pattern_search
                     OR similarity(label, :query_filter) > 0.18)
              ORDER BY GREATEST(similarity(label, :query_sort_label), similarity(search_text, :query_sort_text)) DESC, label
              LIMIT :limit"
