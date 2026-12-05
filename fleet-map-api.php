@@ -72,6 +72,28 @@ try {
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
 
+    if ($method === 'POST' && $action === 'republish') {
+        if (!user_can($user, 'fleet.destination.manage')) {
+            security_log_access_denied($user, 'fleet.destination.manage', 'fleet-map-api-republish');
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز انتشار مقصد را ندارید.']);
+        }
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input)) fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+        $refs = fleet_geo_validate_refs([$input['geo_ref'] ?? null], 1);
+        $active = db()->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $active->execute([$refs[0]]);
+        $destinationId = (int) ($active->fetchColumn() ?: 0);
+        if ($destinationId <= 0) fleet_map_api_reply(404, ['ok' => false, 'error' => 'مقصد فعال پیدا نشد.']);
+        fleet_geo_publish_pin($refs[0]);
+        fleet_map_api_reply(200, ['ok' => true, 'result' => ['destination_id' => $destinationId, 'geo_ref' => $refs[0], 'published' => true]]);
+    }
+
     if ($method === 'POST' && $action === 'pin') {
         if (!user_can($user, 'fleet.destination.manage')) {
             security_log_access_denied($user, 'fleet.destination.manage', 'fleet-map-api-pin');

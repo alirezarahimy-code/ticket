@@ -209,3 +209,5 @@ bash tests/fleet/run-geo-lint.sh
 این سناریوها هنوز در محیط واقعی PostGIS اجرا نشده‌اند.
 
 - MVT باید علاوه بر roads/areas/points لایه boundaries را با admin_levelهای 4، 6 و 8 برگرداند؛ این لایه فقط از tags کامل hstore خوانده می‌شود و import جدید باید با --hstore-all اجرا شده باشد.
+
+- اگر درج مقصد در MariaDB موفق و publish در PostGIS ناموفق شد، مقصد در MariaDB باقی می‌ماند اما نقطه private می‌ماند؛ action=republish فقط پس از کنترل فعال‌بودن همان geo_ref در fleet_destinations اجازه انتشار مجدد می‌دهد.

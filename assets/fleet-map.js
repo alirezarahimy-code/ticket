@@ -282,6 +282,24 @@ if (canPin && $('fleetMapSavePin')) {
       status('fleetMapPinStatus', result.published
         ? 'مقصد ثبت و برای جست‌وجو منتشر شد. شناسه: ' + result.destination_id
         : (response.warning || 'مقصد ثبت شد اما انتشار نقطه کامل نشد.'));
+      if (!result.published) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'button secondary';
+        retry.textContent = 'تلاش دوباره برای انتشار مقصد';
+        retry.addEventListener('click', async () => {
+          retry.disabled = true;
+          try {
+            await api('fleet-map-api.php?action=republish', { method: 'POST', body: JSON.stringify({ geo_ref: result.geo_ref }) });
+            status('fleetMapPinStatus', 'انتشار مقصد با موفقیت انجام شد. شناسه: ' + result.destination_id);
+            retry.remove();
+          } catch (error) {
+            status('fleetMapPinStatus', error.message, true);
+            retry.disabled = false;
+          }
+        });
+        $('fleetMapPinStatus').append(document.createTextNode(' '), retry);
+      }
       $('fleetMapPinCode').value = '';
       $('fleetMapPinTitle').value = '';
       $('fleetMapPinAddress').value = '';

@@ -204,3 +204,5 @@ Resolve فقط ارتباط داخلی PHP با Geo service است و از در�
 ## ایجاد مقصد با کلیک روی نقشه
 
 ثبت نقطه از مرورگر فقط از مسیر PHP احراز هویت‌شده و دارای CSRF مجاز است. PHP مجوز fleet.destination.manage را بررسی می‌کند. سرویس مکانی ابتدا مختصات را با ST_Covers روی polygon فعال fleet_geo_coverage می‌سنجد؛ خارج محدوده یا نبود coverage رد می‌شود. نقطه با visibility خصوصی و source_id موقت ساخته می‌شود. فقط پس از درج موفق مقصد در MariaDB، publish-pin آن را با source_id سازمانی و visibility عمومی منتشر می‌کند. در صورت شکست درج MariaDB، discard-pin نقطه pending را غیرفعال می‌کند. نقاط pending/private هرگز در جست‌وجوی عمومی یا MVT منتشر نمی‌شوند.
+
+در صورت شکست موقت publish پس از ثبت MariaDB، لایه PHP می‌تواند با action=republish و پس از تأیید فعال‌بودن geo_ref در fleet_destinations، انتشار را idempotent تکرار کند؛ نقطه تا زمان موفقیت همچنان private است.
