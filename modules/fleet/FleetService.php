@@ -1653,27 +1653,31 @@ function fleet_add_executive_stop(array $user, array $input): int
         throw new RuntimeException('سرویس، نوع توقف یا شناسه مکانی معتبر نیست.');
     }
     $pdo = db();
-    $service = $pdo->prepare('SELECT id, service_period FROM fleet_executive_services WHERE id = ? AND is_active = 1 LIMIT 1');
-    $service->execute([$serviceId]);
-    $serviceRow = $service->fetch(PDO::FETCH_ASSOC);
-    if (!$serviceRow) throw new RuntimeException('سرویس فعال پیدا نشد.');
-    if ($memberId !== null) {
-        $member = $pdo->prepare('SELECT id, home_geo_ref FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1');
-        $member->execute([$memberId, $serviceId]);
-        $memberRow = $member->fetch(PDO::FETCH_ASSOC);
-        $expectedHomeType = $serviceRow['service_period'] === 'morning' ? 'pickup' : 'dropoff';
-        if (!$memberRow || (string) $memberRow['home_geo_ref'] !== $geoRef || $stopType !== $expectedHomeType) {
-            throw new RuntimeException('توقف عضو باید با شناسه منزل و جهت سرویس او مطابقت داشته باشد؛ توقف منزل هنگام افزودن عضو خودکار ایجاد می‌شود.');
-        }
-    } else {
-        $expectedOfficeType = $serviceRow['service_period'] === 'morning' ? 'dropoff' : 'pickup';
-        if ($stopType !== $expectedOfficeType) throw new RuntimeException('نوع توقف سازمانی با جهت سرویس صبح/عصر سازگار نیست.');
-        $place = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        $place->execute([$geoRef]);
-        if (!$place->fetchColumn()) throw new RuntimeException('توقف سازمانی باید به یک نقطه مکانی فعال در فهرست مقصدها متصل باشد.');
-    }
     $pdo->beginTransaction();
     try {
+        // Serialize stop edits with member additions and daily-run snapshots.
+        $service = $pdo->prepare('SELECT id, service_period FROM fleet_executive_services WHERE id = ? AND is_active = 1 FOR UPDATE');
+        $service->execute([$serviceId]);
+        $serviceRow = $service->fetch(PDO::FETCH_ASSOC);
+        if (!$serviceRow) throw new RuntimeException('سرویس فعال پیدا نشد.');
+        if ($memberId !== null) {
+            $member = $pdo->prepare('SELECT id, home_geo_ref FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE');
+            $member->execute([$memberId, $serviceId]);
+            $memberRow = $member->fetch(PDO::FETCH_ASSOC);
+            $expectedHomeType = $serviceRow['service_period'] === 'morning' ? 'pickup' : 'dropoff';
+            if (!$memberRow || (string) $memberRow['home_geo_ref'] !== $geoRef || $stopType !== $expectedHomeType) {
+                throw new RuntimeException('توقف عضو باید با شناسه منزل و جهت سرویس او مطابقت داشته باشد؛ توقف منزل هنگام افزودن عضو خودکار ایجاد می‌شود.');
+            }
+        } else {
+            $expectedOfficeType = $serviceRow['service_period'] === 'morning' ? 'dropoff' : 'pickup';
+            if ($stopType !== $expectedOfficeType) throw new RuntimeException('نوع توقف سازمانی با جهت سرویس صبح/عصر سازگار نیست.');
+            $place = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+            $place->execute([$geoRef]);
+            if (!$place->fetchColumn()) throw new RuntimeException('توقف سازمانی باید به یک نقطه مکانی فعال در فهرست مقصدها متصل باشد.');
+        }
+        $sequenceCheck = $pdo->prepare('SELECT id FROM fleet_executive_service_stops WHERE service_id = ? AND sequence_no = ? LIMIT 1 FOR UPDATE');
+        $sequenceCheck->execute([$serviceId, $sequence]);
+        if ($sequenceCheck->fetchColumn()) throw new RuntimeException('این شماره ترتیب قبلاً برای توقف دیگری استفاده شده است.');
         $insert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
         $insert->execute([$serviceId, $sequence, $memberId, $stopType, $geoRef]);
         $id = (int) $pdo->lastInsertId();
