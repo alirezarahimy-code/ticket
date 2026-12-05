@@ -626,7 +626,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
                 'route_duration_s' => $routeResult['duration_s'] ?? null,
                 'route_score' => null,
                 'note' => $routeStatus === 'ok'
-                    ? 'مسافت و زمان مسیر با موتور خودرو محاسبه و با پنجره زمانی کنترل شده است؛ رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
+                    ? 'زمان رانندگی مسیر با موتور خودرو محاسبه و فقط در صورت عبور از پنجره زمانی رد می‌شود؛ توقف و زمان سوار/پیاده‌شدن جداگانه در این برآورد نیست و رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
                     : 'سرویس مسیر در دسترس یا پیکربندی نیست؛ پیشنهاد فعلی فقط بر ظرفیت و رزرو منابع تکیه دارد.'
             ];
             $insert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v2-route-feasibility', $reasons ? 0 : 1, $reasons ? json_encode($reasons, JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
@@ -778,7 +778,7 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
                 'route_duration_s' => $routeResult['duration_s'] ?? null,
                 'route_score' => null,
                 'note' => $routeStatus === 'ok'
-                    ? 'مسافت و زمان مسیر مشترک با موتور خودرو محاسبه و با پنجره زمانی کنترل شده است؛ رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
+                    ? 'زمان رانندگی مسیر مشترک با موتور خودرو محاسبه و فقط در صورت عبور از پنجره زمانی رد می‌شود؛ زمان توقف و سوار/پیاده‌شدن جداگانه در این برآورد نیست و رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
                     : 'سرویس مسیر در دسترس یا پیکربندی نیست؛ پیشنهاد فعلی فقط بر ظرفیت و رزرو منابع تکیه دارد.'
             ];
             $candidateInsert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v2-shared-route-feasibility', $reasons ? 0 : 1, $reasons ? json_encode(array_values(array_unique($reasons)), JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
