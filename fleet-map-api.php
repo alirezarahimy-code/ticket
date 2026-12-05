@@ -32,7 +32,6 @@ if (!$allowed) {
 }
 
 try {
-    fleet_require_schema();
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
     check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 900 : 40, 60);
@@ -57,6 +56,8 @@ try {
         echo $tile;
         exit;
     }
+
+    fleet_require_schema();
 
     if ($method === 'GET' && $action === 'search') {
         $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
