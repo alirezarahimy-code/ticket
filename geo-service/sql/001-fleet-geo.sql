@@ -2,6 +2,15 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
+CREATE OR REPLACE FUNCTION fleet_geo_normalize_fa(input_text TEXT)
+RETURNS TEXT
+LANGUAGE SQL
+IMMUTABLE
+PARALLEL SAFE
+AS $
+    SELECT lower(translate(COALESCE(input_text, ''), 'كيىةۀؤإأآ', 'کییههوااا'));
+$;
+
 CREATE TABLE IF NOT EXISTS fleet_geo_places (
     geo_ref UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     source_id TEXT NULL,
@@ -25,7 +34,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS fleet_geo_places_source_id_uq
 CREATE INDEX IF NOT EXISTS fleet_geo_places_geom_gix
     ON fleet_geo_places USING GIST(geom);
 CREATE INDEX IF NOT EXISTS fleet_geo_places_search_trgm_gin
-    ON fleet_geo_places USING GIN ((label || ' ' || display_address || ' ' || search_text) gin_trgm_ops);
+    ON fleet_geo_places USING GIN (
+        (fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text)) gin_trgm_ops
+    );
 CREATE INDEX IF NOT EXISTS fleet_geo_places_active_idx
     ON fleet_geo_places(is_active, kind);
 
