@@ -154,7 +154,7 @@ POST /internal/fleet/v1/route/vehicle
 
 ## 5. درگاه سامانه PHP
 
-fleet-map-api.php از نشست موجود سامانه استفاده می‌کند و مجوزهای زیر را می‌پذیرد: fleet.request.create، fleet.destination.view، fleet.dispatch.view، fleet.mission.view، fleet.executive_service.view.
+fleet-map-api.php از نشست موجود سامانه استفاده می‌کند و مجوزهای زیر را می‌پذیرد: fleet.request.create، fleet.destination.view، fleet.dispatch.view، fleet.mission.view، fleet.executive_service.view و fleet.executive_service.manage.
 
 - GET fleet-map-api.php?action=search&q=...
 - POST fleet-map-api.php?action=route
