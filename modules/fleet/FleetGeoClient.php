@@ -104,8 +104,19 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
 
     $connectTimeout = max(1, min(10, (int) cfg('fleet_geo.connect_timeout', 2)));
     $timeout = max($connectTimeout, min(30, (int) cfg('fleet_geo.timeout', 8)));
+    $responseBody = '';
+    $responseTooLarge = false;
     curl_setopt_array($handle, [
-        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_RETURNTRANSFER => false,
+        CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use (&$responseBody, &$responseTooLarge): int {
+            $length = strlen($chunk);
+            if (strlen($responseBody) + $length > 2_000_000) {
+                $responseTooLarge = true;
+                return 0;
+            }
+            $responseBody .= $chunk;
+            return $length;
+        },
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_CONNECTTIMEOUT => $connectTimeout,
@@ -122,17 +133,17 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
         curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
     }
 
-    $responseBody = curl_exec($handle);
+    $transferOk = curl_exec($handle);
     $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
     $contentType = strtolower((string) curl_getinfo($handle, CURLINFO_CONTENT_TYPE));
     $curlError = curl_errno($handle);
     curl_close($handle);
 
-    if ($responseBody === false || $curlError !== 0) {
-        throw new RuntimeException('ارتباط با سرویس مکانی برقرار نشد یا زمان پاسخ به پایان رسید.');
-    }
-    if (strlen((string) $responseBody) > 2_000_000) {
+    if ($responseTooLarge) {
         throw new RuntimeException('پاسخ سرویس مکانی از اندازه مجاز بزرگ‌تر است.');
+    }
+    if ($transferOk === false || $curlError !== 0) {
+        throw new RuntimeException('ارتباط با سرویس مکانی برقرار نشد یا زمان پاسخ به پایان رسید.');
     }
     if ($status < 200 || $status >= 300) {
         throw new RuntimeException($status === 404
