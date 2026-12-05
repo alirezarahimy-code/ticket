@@ -25,9 +25,13 @@ if (!$canSearch) {
 }
 
 $csrf = function_exists('csrf_token') ? csrf_token() : '';
+$mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs')
+    && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-worker.mjs')
+    && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-shared.mjs')
+    && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.css');
 render_header('نقشه آفلاین ناوگان', $user);
 ?>
-<link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css">
+<?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css"><?php endif; ?>
 <link rel="stylesheet" href="assets/fleet-map.css">
 <main class="fleet-map-page" dir="rtl">
   <header class="fleet-map-heading">
@@ -36,8 +40,9 @@ render_header('نقشه آفلاین ناوگان', $user);
       <h1>نقشه آفلاین تهران و البرز</h1>
       <p>نقشه از کاشی‌های برداری سرویس داخلی بارگذاری می‌شود؛ هیچ tile یا منبع نقشه عمومی اینترنتی استفاده نمی‌شود.</p>
     </div>
-    <a class="button secondary" href="fleet.php?page=destinations">بازگشت به مقصدها</a>
+    <a class="button secondary" href="fleet.php">بازگشت به ناوگان</a>
   </header>
+  <?php if (!$mapAssetsReady): ?><div class="fleet-map-privacy" style="padding:12px;border:1px solid #d97706;border-radius:10px;margin-bottom:12px">فایل‌های محلی MapLibre هنوز نصب نشده‌اند. در پوشه ریشه مخزن، اسکریپت scripts/vendor-maplibre.sh یا scripts/vendor-maplibre.ps1 را اجرا و فایل‌های assets/vendor/maplibre-gl را همراه بسته منتشر کنید.</div><?php endif; ?>
   <section class="fleet-map-layout">
     <aside class="fleet-map-sidebar">
       <div class="fleet-map-card">
@@ -83,5 +88,5 @@ render_header('نقشه آفلاین ناوگان', $user);
   <input type="hidden" id="fleetMapCsrf" value="<?= e($csrf) ?>">
   <input type="hidden" id="fleetMapCanRoute" value="<?= $canRoute ? '1' : '0' ?>">
 </main>
-<script type="module" src="assets/fleet-map.js"></script>
+<?php if ($mapAssetsReady): ?><script type="module" src="assets/fleet-map.js"></script><?php endif; ?>
 <?php render_footer(); ?>
