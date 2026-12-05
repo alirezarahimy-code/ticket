@@ -56,7 +56,7 @@ WITH source_places AS (
         COALESCE(
             NULLIF(a.amenity,''), NULLIF(a.shop,''), NULLIF(a.office,''), NULLIF(a.railway,''),
             NULLIF(a.public_transport,''), NULLIF(a.tourism,''), NULLIF(a.leisure,''), NULLIF(a.place,''),
-            NULLIF(a.landuse,''),
+            NULLIF(a.landuse,''), NULLIF(a.building,''), NULLIF(a.natural,''),
             CASE WHEN NULLIF(a.tags->'addr:housenumber','') IS NOT NULL
                        OR NULLIF(a.tags->'addr:street','') IS NOT NULL THEN 'address' END,
             'place'
