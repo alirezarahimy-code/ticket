@@ -87,9 +87,29 @@ try {
     $query = db()->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
     $query->execute($uniqueRefs);
     $knownRefs = array_fill_keys(array_map('strval', $query->fetchAll(PDO::FETCH_COLUMN)), true);
+
+    // Executive-service home points are valid routing stops, but must never
+    // become generally searchable destinations. Only users already allowed
+    // to view executive services may route through active member home refs.
+    if (user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+        $homeQuery = db()->prepare(
+            "SELECT DISTINCT sm.home_geo_ref
+             FROM fleet_executive_service_members sm
+             JOIN fleet_executive_services es ON es.id = sm.service_id
+             WHERE sm.is_active = 1
+               AND es.is_active = 1
+               AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
+               AND sm.home_geo_ref IN ($marks)"
+        );
+        $homeQuery->execute($uniqueRefs);
+        foreach ($homeQuery->fetchAll(PDO::FETCH_COLUMN) as $homeRef) {
+            $knownRefs[strtolower((string) $homeRef)] = true;
+        }
+    }
+
     foreach ($geoRefs as $geoRef) {
         if (!isset($knownRefs[$geoRef])) {
-            fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان نیست.']);
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان یا سرویس مدیران نیست.']);
         }
     }
     $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
