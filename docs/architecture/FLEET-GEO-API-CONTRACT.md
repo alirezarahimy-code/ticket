@@ -126,6 +126,8 @@ POST /internal/fleet/v1/route/vehicle
 
 پروفایل‌های فعلی: auto، bus، truck. سرویس باید تعداد نقاط را حداکثر ۱۲ و شناسه‌ها را معتبر بداند، آن‌ها را در PostGIS resolve کند و به Valhalla بدهد. تکرار geo_ref در فهرست مجاز است؛ مسیر رفت‌وبرگشت ممکن است از یک نقطه عبور مجدد داشته باشد و ترتیب ورودی باید حفظ شود.
 
+درخواست Valhalla باید با آرایه locations شامل lat/lon مرتب، costing برابر پروفایل، units=kilometers و directions_type=maneuvers ساخته شود. خروجی Valhalla در قالب trip است: summary.length بر حسب کیلومتر به distance_m تبدیل می‌شود، summary.time همان duration_s است و برای هر leg، summary.length/time و shape به ساختار نرمال‌شده بالا تبدیل می‌شوند. در خروجی Valhalla، n نقطه توقف از نوع break برابر n-1 leg ایجاد می‌کند؛ سرویس wrapper باید این تطابق را پیش از پاسخ بررسی کند. مرجع: https://valhalla.github.io/valhalla/api/route/api-reference/.
+
 پاسخ مورد انتظار:
 
 ~~~json
