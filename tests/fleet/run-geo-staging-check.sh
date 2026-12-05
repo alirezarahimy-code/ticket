@@ -17,6 +17,8 @@ DO $fleet_geo_staging_check$
 DECLARE
     v_area_km2 DOUBLE PRECISION;
     v_count BIGINT;
+    v_boundary_count BIGINT;
+    v_public_places_count BIGINT;
     v_table TEXT;
     v_tables TEXT[] := ARRAY[
         'fleet_geo_places',
@@ -44,11 +46,11 @@ BEGIN
         RAISE EXCEPTION 'Active Tehran/Alborz coverage is missing, invalid, or implausible (area km2=%).', v_area_km2;
     END IF;
 
-    SELECT count(*) INTO v_count
+    SELECT count(*) INTO v_boundary_count
       FROM fleet_osm_polygon
      WHERE tags->'boundary' = 'administrative'
        AND tags->'admin_level' = '4';
-    IF v_count < 1 THEN
+    IF v_boundary_count < 1 THEN
         RAISE EXCEPTION 'No admin_level=4 administrative boundary polygons were imported.';
     END IF;
 
@@ -76,12 +78,12 @@ BEGIN
         RAISE EXCEPTION 'There are % executive home points marked public.', v_count;
     END IF;
 
-    SELECT count(*) INTO v_count
+    SELECT count(*) INTO v_public_places_count
       FROM fleet_geo_places
      WHERE is_active = TRUE
        AND visibility = 'public'
        AND source_id LIKE 'osm:%';
-    IF v_count < 1 THEN
+    IF v_public_places_count < 1 THEN
         RAISE EXCEPTION 'No public OSM places were imported.';
     END IF;
 
@@ -113,8 +115,8 @@ BEGIN
 
     RAISE NOTICE 'PASS: coverage area %.1f km2; admin-level-4 polygons %; public OSM places %; MVT bytes %.',
         v_area_km2,
-        (SELECT count(*) FROM fleet_osm_polygon WHERE tags->'boundary'='administrative' AND tags->'admin_level'='4'),
-        (SELECT count(*) FROM fleet_geo_places WHERE is_active=TRUE AND visibility='public' AND source_id LIKE 'osm:%'),
+        v_boundary_count,
+        v_public_places_count,
         v_mvt_bytes;
 END;
 $fleet_geo_staging_check$;
