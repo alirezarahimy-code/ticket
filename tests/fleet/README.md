@@ -199,7 +199,7 @@ bash tests/fleet/run-geo-lint.sh
 
 1. پس از import موفق staging، باید یک ردیف فعال در fleet_geo_coverage با coverage_code برابر tehran-alborz-v1 وجود داشته باشد.
 2. مختصات داخل polygon باید پذیرفته شود؛ مختصات خارج از polygon حتی اگر داخل bounding box کلی باشد باید با 422 رد شود.
-3. در نبود coverage فعال، endpoint pin باید 503 بدهد و هیچ نقطه‌ای نسازد.
+3. اگر coverage فعال `tehran-alborz-v1` وجود نداشته باشد، حتی با وجود coverage فعال دیگری، endpoint pin باید 503 بدهد و هیچ نقطه‌ای نسازد.
 4. نقطه تازه ابتدا با visibility=private و source_id از نوع pin:pending ساخته شود؛ جست‌وجو و resolve عمومی نباید آن را برگردانند.
 5. پس از ثبت موفق مقصد در MariaDB، publish-pin باید source_id را به org:destination تبدیل و visibility را public کند.
 6. اگر ثبت MariaDB شکست خورد، discard-pin باید نقطه pending را غیرفعال کند؛ شکست پاک‌سازی باید در log ثبت شود.
