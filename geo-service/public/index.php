@@ -429,13 +429,17 @@ try {
             || mb_strlen($address, 'UTF-8') > 500) {
             reply(422, ['error' => 'invalid_pin']);
         }
-        $coverageReady = (bool) $pdo->query('SELECT EXISTS(SELECT 1 FROM fleet_geo_coverage WHERE is_active = TRUE)')->fetchColumn();
+        $coverageReady = (bool) $pdo->query("SELECT EXISTS(
+            SELECT 1 FROM fleet_geo_coverage
+            WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
+        )")->fetchColumn();
         if (!$coverageReady) reply(503, ['error' => 'coverage_not_ready']);
         $coverage = $pdo->prepare(
-            'SELECT coverage_code FROM fleet_geo_coverage
-             WHERE is_active = TRUE
+            "SELECT coverage_code FROM fleet_geo_coverage
+             WHERE coverage_code = 'tehran-alborz-v1'
+               AND is_active = TRUE
                AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))
-             ORDER BY coverage_code LIMIT 1'
+             LIMIT 1"
         );
         $coverage->execute([(float) $longitude, (float) $latitude]);
         $coverageCode = $coverage->fetchColumn();
