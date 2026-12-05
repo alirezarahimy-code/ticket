@@ -1,0 +1,179 @@
+# قرارداد سرویس مکانی داخلی ناوگان
+
+وضعیت: قرارداد اجرایی سمت سامانه PHP؛ کلاینت PHP و درگاه داخلی در مخزن اضافه شده‌اند، اما سرویس سمت PostGIS/Valhalla هنوز باید جداگانه ساخته و نصب شود.
+
+## 1. اجزای تحویل‌شده
+
+- modules/fleet/FleetGeoClient.php: کلاینت HTTPS سمت سرور، امضای HMAC، اعتبارسنجی geo_ref و محدودیت timeout/response.
+- fleet-map-api.php: درگاه JSON پشت نشست سامانه، کنترل مجوز و CSRF.
+- config.sample.php: نمونه تنظیمات fleet_geo. مقادیر واقعی فقط در config.php محلی نصب مقصد قرار می‌گیرند.
+- مرورگر مستقیماً به سرویس مکانی وصل نمی‌شود؛ فقط با endpoint هم‌مبدأ سامانه PHP ارتباط می‌گیرد.
+
+## 2. تنظیمات
+
+~~~php
+'fleet_geo' => [
+    'enabled' => true,
+    'base_url' => 'https://fleet-geo.internal',
+    'hmac_secret' => 'GENERATE_AT_LEAST_32_RANDOM_BYTES',
+    'connect_timeout' => 2,
+    'timeout' => 8,
+],
+~~~
+
+- فقط HTTPS مجاز است؛ گواهی TLS باید با CA مورد اعتماد سیستم‌عامل/PHP اعتبارسنجی شود.
+- redirect دنبال نمی‌شود.
+- کلید HMAC در مرورگر، مخزن Git، گزارش یا لاگ قرار نمی‌گیرد.
+- برای هر درخواست، زمان Unix، nonce تصادفی ۱۶ بایتی و امضای HMAC-SHA256 ارسال می‌شود.
+- سمت سرویس، اختلاف ساعت حداکثر ۶۰ ثانیه و یکتایی nonce باید اتمیک کنترل شود. nonceهای پذیرفته‌شده حداقل ۱۲۰ ثانیه نگهداری شوند.
+
+## 3. امضای درخواست
+
+هدرها:
+- X-Fleet-Timestamp: زمان Unix بر حسب ثانیه.
+- X-Fleet-Nonce: ۳۲ رقم hex.
+- X-Fleet-Signature: امضای hex با HMAC-SHA256.
+- Accept: application/json
+- Content-Type: application/json; charset=utf-8
+
+رشته canonical دقیقاً با newline ساخته می‌شود:
+
+~~~text
+timestamp
+nonce
+HTTP_METHOD
+request-target
+sha256(raw-body)
+~~~
+
+request-target مسیر و query دقیق ارسال‌شده، بدون scheme/host است. برای GET بدنه خالی است. برای POST باید همان بایت‌های JSON دریافتی hash شوند؛ parse و serialize مجدد پیش از بررسی امضا مجاز نیست.
+
+امضا برابر hex(HMAC-SHA256(canonical, shared_secret)) است. سرویس باید مقایسه امضا را constant-time انجام دهد، nonce را در storage مشترک و اتمیک ثبت کند و درخواست تکراری را رد کند. کلید نامعتبر، timestamp خارج بازه یا nonce تکراری باید پاسخ 401/replay بدهد.
+
+## 4. APIهای سرویس مکانی
+
+### جست‌وجوی مکان
+
+GET /internal/fleet/v1/places/search?q=<urlencoded>&limit=20
+
+محدودیت‌ها: عبارت ۱ تا ۱۶۰ نویسه، حداکثر ۲۵ نتیجه.
+
+نمونه پاسخ:
+
+~~~json
+{
+  "items": [
+    {
+      "geo_ref": "550e8400-e29b-41d4-a716-446655440000",
+      "label": "نمونه مقصد سازمانی",
+      "kind": "organization",
+      "display_address": "تهران، ..."
+    }
+  ],
+  "data_version": "tehran-alborz-2026-01"
+}
+~~~
+
+هر نتیجه باید geo_ref پایدار و یکتا داشته باشد. داده خام مختصات نباید در پاسخ جست‌وجوی عمومی به مرورگر برگردد.
+
+### Resolve
+
+POST /internal/fleet/v1/places/resolve
+
+درخواست:
+
+~~~json
+{
+  "geo_refs": [
+    "550e8400-e29b-41d4-a716-446655440000"
+  ]
+}
+~~~
+
+پاسخ داخلی برای مصرف PHP:
+
+~~~json
+{
+  "items": [
+    {
+      "geo_ref": "550e8400-e29b-41d4-a716-446655440000",
+      "latitude": 35.7,
+      "longitude": 51.4,
+      "label": "نمونه مقصد سازمانی"
+    }
+  ],
+  "data_version": "tehran-alborz-2026-01"
+}
+~~~
+
+مختصات فقط بین PHP و سرویس مکانی/موتور مسیریابی ردوبدل می‌شود؛ در MariaDB عملیاتی ذخیره یا به کاربر نهایی ارسال نمی‌شود.
+
+### مسیر خودرو
+
+POST /internal/fleet/v1/route/vehicle
+
+درخواست:
+
+~~~json
+{
+  "geo_refs": [
+    "550e8400-e29b-41d4-a716-446655440000",
+    "550e8400-e29b-41d4-a716-446655440001"
+  ],
+  "profile": "auto"
+}
+~~~
+
+پروفایل‌های فعلی: auto، bus، truck. سرویس باید تعداد نقاط را حداکثر ۱۲ و شناسه‌ها را معتبر بداند، آن‌ها را در PostGIS resolve کند و به Valhalla بدهد.
+
+پاسخ مورد انتظار:
+
+~~~json
+{
+  "status": "ok",
+  "distance_m": 12400,
+  "duration_s": 1800,
+  "legs": [
+    {
+      "distance_m": 12400,
+      "duration_s": 1800,
+      "shape": "encoded-polyline",
+      "maneuvers": []
+    }
+  ],
+  "data_version": "tehran-alborz-2026-01",
+  "traffic_live": false
+}
+~~~
+
+زمان صرفاً تخمین مبتنی بر داده شبکه راه و costing موتور است؛ نباید به‌عنوان ترافیک زنده معرفی شود. مسیر ناممکن باید پاسخ دامنه‌ای روشن بدهد، نه خط مستقیم یا زمان ساختگی.
+
+## 5. درگاه سامانه PHP
+
+fleet-map-api.php از نشست موجود سامانه استفاده می‌کند و مجوزهای زیر را می‌پذیرد: fleet.request.create، fleet.destination.view، fleet.dispatch.view، fleet.mission.view، fleet.executive_service.view.
+
+- GET fleet-map-api.php?action=search&q=...
+- POST fleet-map-api.php?action=resolve
+- POST fleet-map-api.php?action=route
+
+برای POST، هدر X-CSRF-TOKEN با توکن نشست الزامی است. درخواست POST باید JSON باشد. بدنه حداکثر ۱۶ KiB است. پاسخ‌ها Cache-Control: no-store دارند. endpoint خطاهای داخلی سرویس را به مرورگر افشا نمی‌کند.
+
+## 6. الزامات پیاده‌سازی سرویس سمت نقشه
+
+1. سرویس جداگانه باید روی شبکه داخلی نصب شود و هیچ endpoint آن از اینترنت عمومی قابل دسترس نباشد.
+2. احراز هویت HMAC مطابق بخش ۳، rate limit بر اساس شناسه سرویس و ثبت audit فنی اجرا شود.
+3. PostGIS مرجع یگانه geo_ref، مختصات، جست‌وجو و داده‌های سازمانی است.
+4. Valhalla فقط موتور مسیریابی است؛ API باید نسخه داده و وضعیت خطا را برگرداند.
+5. پاسخ‌ها schema-version داشته باشند؛ حداکثر اندازه پاسخ و تعداد توقف‌ها محدود باشد.
+6. مسیرهای دارای مختصات خارج محدوده داده، نقطه ناموجود یا اتصال شبکه ناممکن باید صریحاً رد شوند.
+7. tile، glyph، font، sprite و style نمایشگر باید داخلی باشند؛ هیچ fallback اینترنتی مجاز نیست.
+
+## 7. مواردی که هنوز اجرا نشده‌اند
+
+- پیاده‌سازی server-side این API و middleware اعتبارسنجی HMAC/replay.
+- نصب PostgreSQL/PostGIS، Valhalla و tile server.
+- import داده تهران/البرز و ساخت graph/tile.
+- آزمون end-to-end و نمایش نقشه در UI.
+- تست گواهی CA داخلی و سنجش latency روی شبکه مقصد.
+
+وجود کلاینت و درگاه PHP به‌تنهایی به معنی فعال بودن نقشه یا مسیریابی نیست.
