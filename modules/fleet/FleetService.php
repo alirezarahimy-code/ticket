@@ -521,7 +521,7 @@ function fleet_set_presence(array $user, int $driverId, string $status, string $
 function fleet_request_rows(array $user, string $view = 'own'): array
 {
     $ownOnly = !user_can_any($user, ['fleet.request.view_all', 'fleet.dispatch.view']);
-    $sql = 'SELECT r.*, (SELECT COUNT(*) FROM fleet_request_passengers p WHERE p.request_id = r.id) AS passenger_total, (SELECT s.notes FROM fleet_request_stops s WHERE s.request_id = r.id AND s.sequence_no = 1 LIMIT 1) AS origin_snapshot, (SELECT s.notes FROM fleet_request_stops s WHERE s.request_id = r.id AND s.sequence_no = 2 LIMIT 1) AS destination_snapshot FROM fleet_requests r';
+    $sql = 'SELECT r.*, (SELECT COUNT(*) FROM fleet_request_passengers p WHERE p.request_id = r.id) AS passenger_total, (SELECT s.notes FROM fleet_request_stops s WHERE s.request_id = r.id AND s.stop_type = \'pickup\' ORDER BY s.sequence_no ASC LIMIT 1) AS origin_snapshot, (SELECT s.notes FROM fleet_request_stops s WHERE s.request_id = r.id AND s.stop_type = \'dropoff\' ORDER BY s.sequence_no ASC LIMIT 1) AS destination_snapshot FROM fleet_requests r';
     $params = [];
     if ($ownOnly || $view === 'own') {
         $sql .= ' WHERE r.requester_user_id = ?';
