@@ -20,6 +20,7 @@ $user = require_login();
 $allowed = user_can_any($user, [
     'fleet.request.create',
     'fleet.destination.view',
+    'fleet.destination.manage',
     'fleet.dispatch.view',
     'fleet.mission.view',
     'fleet.executive_service.view',
@@ -46,7 +47,7 @@ try {
         try {
             $tile = fleet_geo_tile($z, $x, $y);
         } catch (RuntimeException $e) {
-            http_response_code(502);
+            http_response_code(str_contains($e->getMessage(), 'هنوز در تنظیمات') ? 503 : 502);
             echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
             exit;
         }
