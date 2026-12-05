@@ -59,6 +59,21 @@ $rejected = false;
 try { fleet_geo_route_vehicle([$valid], 'auto'); } catch (RuntimeException) { $rejected = true; }
 check($rejected, 'routes with fewer than two points are rejected');
 
+$rejected = false;
+try { fleet_geo_tile(19, 0, 0); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'tiles above zoom 18 are rejected before network access');
+
+$rejected = false;
+try { fleet_geo_tile(2, 4, 0); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'tile x outside the zoom matrix is rejected');
+
+$rejected = false;
+try { fleet_geo_tile(2, 0, 4); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'tile y outside the zoom matrix is rejected');
+
+$tileHeaders = fleet_geo_signed_headers('GET', '/internal/fleet/v1/tiles/12/2200/1500.pbf', '', 'application/vnd.mapbox-vector-tile');
+check(in_array('Accept: application/vnd.mapbox-vector-tile', $tileHeaders, true), 'MVT requests use the vector tile accept header');
+
 $originalBase = $testConfig['fleet_geo']['base_url'];
 $testConfig['fleet_geo']['base_url'] = 'http://fleet-geo.test';
 $rejected = false;
