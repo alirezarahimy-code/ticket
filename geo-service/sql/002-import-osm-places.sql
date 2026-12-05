@@ -11,7 +11,7 @@ BEGIN
 END;
 $fleet_osm_import_preflight$;
 
--- Run after osm2pgsql imports the clipped PBF with --prefix fleet_osm --hstore.
+-- Run after osm2pgsql imports the clipped PBF with --prefix fleet_osm --hstore-all.
 -- The PBF must already be clipped by the approved Tehran/Alborz boundary polygon.
 -- osm2pgsql's default pgsql output stores geometry in EPSG:3857.
 

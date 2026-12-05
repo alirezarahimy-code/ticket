@@ -88,7 +88,7 @@
 ## رابط نقشه آفلاین — وضعیت کد
 
 - صفحه `fleet-map.php` و رابط `assets/fleet-map.js` / `assets/fleet-map.css` اضافه شده‌اند.
-- رابط از MVT داخلی برای roads/areas/points، جست‌وجوی فارسی، resolve عمومی مکان‌ها، نشانگرهای انتخابی و route چندتوقفی خودرو استفاده می‌کند.
+- رابط از MVT داخلی برای roads/areas/points/boundaries، جست‌وجوی فارسی، resolve عمومی مکان‌ها، نشانگرهای انتخابی و route چندتوقفی خودرو استفاده می‌کند.
 - نسخه MapLibre GL JS روی 6.20.0 pin شده و script دریافت/کپی ESM bundle، worker، CSS و license به‌صورت local اضافه شده است.
 - کلیک آزاد نقشه نقطه موقت را انتخاب می‌کند؛ ثبت pin از API محدودشده، کنترل coverage با ST_Covers و انتشار پس از ثبت موفق MariaDB پشتیبانی می‌شود. فعال‌سازی عملیاتی به import واقعی polygon وابسته است.
 - لایه‌های label فارسی و مسیر font محلی در کد تعریف شده‌اند؛ assetهای واقعی MapLibre و فونت باید با scriptهای vendor در محیط build تهیه شوند و رندر واقعی هنوز تأیید نشده است.

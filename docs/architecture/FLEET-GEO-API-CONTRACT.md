@@ -158,7 +158,7 @@ POST /internal/fleet/v1/route/vehicle
 GET /internal/fleet/v1/tiles/{z}/{x}/{y}.pbf
 
 - خروجی Mapbox Vector Tile از PostGIS و جداول واردشده با prefix برابر fleet_osm است.
-- لایه‌ها: roads، areas و points؛ ویژگی‌های اصلی راه، کاربری/ساختمان و POI در tile قرار می‌گیرند.
+- لایه‌ها: roads، areas، points و boundaries؛ ویژگی‌های اصلی راه، کاربری/ساختمان، POI و مرزهای اداری admin_levelهای 4/6/8 در tile قرار می‌گیرند. تمام هندسه‌ها به coverage فعال تهران/البرز clip می‌شوند.
 - zoom مجاز ۰ تا ۱۸ است؛ x و y باید در محدوده همان zoom باشند.
 - پاسخ حداکثر ۲ MB است و با Content-Type برابر application/vnd.mapbox-vector-tile برمی‌گردد.
 - این endpoint فقط داده OSM را منتشر می‌کند؛ نقاط منزل و داده سازمانی خصوصی وارد tile عمومی نمی‌شوند.
@@ -186,14 +186,15 @@ Resolve فقط ارتباط داخلی PHP با Geo service است و از در�
 
 ## 7. مواردی که هنوز اجرا نشده‌اند
 
-- پایه server-side این API در `geo-service/public/index.php` و schema اولیه PostGIS در `geo-service/sql/001-fleet-geo.sql` اضافه شده‌اند؛ اما هنوز روی موتور واقعی اجرا و آزمون نشده‌اند.
-- نصب واقعی PostgreSQL/PostGIS و Valhalla و اجرای pipeline ورود OSM.
-- تهیه polygon دقیق و نسخه‌دار تهران/البرز؛ این فایل ورودی عمداً حدس زده یا در مخزن جعل نشده است.
-- ساخت graph واقعی Valhalla، geocoding فارسی و اتصال MapLibre UI؛ endpoint MVT سمت سرویس و proxy نشست‌محور PHP اضافه شده‌اند.
-- آزمون end-to-end و نمایش نقشه در UI؛ در حال حاضر UI نقشه و اتصال آن به route API پیاده‌سازی نشده است.
-- تست گواهی CA داخلی و سنجش latency روی شبکه مقصد.
+- نصب واقعی PostgreSQL/PostGIS و اجرای schema روی نسخه هدف.
+- اجرای pipeline روی PBF واقعی، بررسی relationهای دقیق تهران/البرز، تأیید مساحت و QA داده‌های واردشده.
+- اجرای scriptهای vendor برای MapLibre و Noto Sans Arabic و آزمون رندر فارسی در مرورگر بدون اینترنت.
+- ساخت graph واقعی Valhalla و آزمون routeهای چندتوقفی، مسیر ناممکن، محدودیت وسیله نقلیه و تطابق نسخه graph با PBF.
+- آزمون end-to-end جست‌وجو، resolve، ثبت pin، انتشار/بازیابی pin، MVT و route در staging.
+- اجرای runnerهای PHP/JS/Bash و آزمون امنیت HMAC، replay، rate-limit، CSRF و privacy.
+- تست گواهی CA داخلی، بار tile، latency و آزمون عملیاتی در شبکه مقصد.
 
-وجود کلاینت و درگاه PHP به‌تنهایی به معنی فعال بودن نقشه یا مسیریابی نیست.
+وجود کد کلاینت، API و UI به‌تنهایی به معنی نصب یا تأیید runtime سرویس نقشه نیست.
 
 
 ## Resolve عمومی برای رابط نقشه
@@ -208,3 +209,6 @@ Resolve فقط ارتباط داخلی PHP با Geo service است و از در�
 در صورت شکست موقت publish پس از ثبت MariaDB، لایه PHP می‌تواند با action=republish و پس از تأیید فعال‌بودن geo_ref در fleet_destinations، انتشار را idempotent تکرار کند؛ نقطه تا زمان موفقیت همچنان private است.
 
 تمام مسیرهای OSM place import، search، resolve-public، route resolution و MVT tile به coverage فعال `tehran-alborz-v1` محدودند. خطوط و سطوح عبوری در MVT با هندسه coverage clip می‌شوند؛ نقاط بیرون coverage در tile منتشر نمی‌شوند. نبود coverage، import و tile را fail-closed متوقف می‌کند.
+
+
+runner فقط‌خواندنی پس از import داده: `bash tests/fleet/run-geo-staging-check.sh`. این runner فقط دیتابیس staging با پسوند `_fleet_geo_stage` را می‌پذیرد و coverage، مرز استان، داده عمومی خارج coverage، privacy خانه‌ها و MVT را بررسی می‌کند.

@@ -56,7 +56,7 @@ BEGIN
       FROM fleet_geo_places p
      WHERE p.is_active = TRUE
        AND p.visibility = 'public'
-       AND p.source_id LIKE 'osm:%'
+       AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
        AND NOT EXISTS (
            SELECT 1 FROM fleet_geo_coverage c
             WHERE c.coverage_code = 'tehran-alborz-v1'
@@ -64,7 +64,7 @@ BEGIN
               AND ST_Covers(c.geom, p.geom)
        );
     IF v_count > 0 THEN
-        RAISE EXCEPTION 'There are % public OSM places outside active operational coverage.', v_count;
+        RAISE EXCEPTION 'There are % public OSM or organization destination places outside active operational coverage.', v_count;
     END IF;
 
     SELECT count(*) INTO v_count

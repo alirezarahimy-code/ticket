@@ -10,6 +10,7 @@ bash -n geo-service/import/import-osm-tehran-alborz.sh
 bash -n geo-service/import/build-valhalla-graph.sh
 bash -n scripts/vendor-maplibre.sh
 bash -n scripts/vendor-map-fonts.sh
+bash -n tests/fleet/run-geo-staging-check.sh
 python3 - <<'PY'
 import ast
 from pathlib import Path
