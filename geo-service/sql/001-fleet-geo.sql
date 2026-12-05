@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS fleet_geo_places (
     search_text TEXT NOT NULL DEFAULT '',
     geom geometry(Point, 4326) NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    visibility VARCHAR(16) NOT NULL DEFAULT 'public',
     source_tags JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -28,6 +29,8 @@ CREATE TABLE IF NOT EXISTS fleet_geo_places (
         ST_X(geom) BETWEEN 44 AND 64 AND ST_Y(geom) BETWEEN 24 AND 41
     )
 );
+
+ALTER TABLE fleet_geo_places ADD COLUMN IF NOT EXISTS visibility VARCHAR(16) NOT NULL DEFAULT 'public';
 
 CREATE UNIQUE INDEX IF NOT EXISTS fleet_geo_places_source_id_uq
     ON fleet_geo_places(source_id) WHERE source_id IS NOT NULL;
@@ -38,7 +41,7 @@ CREATE INDEX IF NOT EXISTS fleet_geo_places_search_trgm_gin
         (fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text)) gin_trgm_ops
     );
 CREATE INDEX IF NOT EXISTS fleet_geo_places_active_idx
-    ON fleet_geo_places(is_active, kind);
+    ON fleet_geo_places(visibility, is_active, kind);
 
 CREATE TABLE IF NOT EXISTS fleet_geo_nonces (
     nonce CHAR(32) PRIMARY KEY,
