@@ -1234,15 +1234,20 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $requestStopRows = $requestStopsQ->fetchAll(PDO::FETCH_ASSOC);
             $startRequestSequence = 0;
             $destinationRequestSequence = 0;
+            $legStartGeo = trim((string) ($row['from_leg_start_geo_ref'] ?? ''));
             foreach ($requestStopRows as $requestStopRow) {
-                if ((string) $requestStopRow['geo_ref'] === (string) ($row['from_leg_start_geo_ref'] ?? '')
+                $requestSequence = (int) $requestStopRow['sequence_no'];
+                if ($legStartGeo !== ''
+                    && (string) $requestStopRow['geo_ref'] === $legStartGeo
                     && in_array($requestStopRow['stop_type'], ['pickup', 'waypoint'], true)) {
-                    $startRequestSequence = max($startRequestSequence, (int) $requestStopRow['sequence_no']);
+                    $startRequestSequence = max($startRequestSequence, $requestSequence);
+                } elseif ($legStartGeo === '' && $startRequestSequence === 0 && $requestStopRow['stop_type'] === 'pickup') {
+                    $startRequestSequence = $requestSequence;
                 }
-                if ((int) $requestStopRow['sequence_no'] > $startRequestSequence
+                if ($requestSequence > $startRequestSequence
                     && $requestStopRow['stop_type'] === 'dropoff'
                     && (string) $requestStopRow['geo_ref'] === $destinationGeo) {
-                    $destinationRequestSequence = (int) $requestStopRow['sequence_no'];
+                    $destinationRequestSequence = $requestSequence;
                     break;
                 }
             }
