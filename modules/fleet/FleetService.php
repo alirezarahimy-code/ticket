@@ -1300,10 +1300,13 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $fromRows[] = $row;
         }
         if ($driverId === $fromDriverId) throw new RuntimeException('راننده مرحله بعد باید با راننده فعلی متفاوت باشد.');
-        $handoverStopQuery = $pdo->prepare("SELECT id, geo_ref, sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? AND stop_type = 'waypoint' FOR UPDATE");
+        $handoverStopQuery = $pdo->prepare("SELECT id, geo_ref, sequence_no, status FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? AND stop_type = 'waypoint' FOR UPDATE");
         $handoverStopQuery->execute([$handoverStopId, $fromLegId]);
         $handoverStop = $handoverStopQuery->fetch(PDO::FETCH_ASSOC);
-        if (!$handoverStop || (string) $handoverStop['geo_ref'] !== $handoverGeo) throw new RuntimeException('محل تحویل باید یک توقف میانی معتبر در مرحله راننده فعلی باشد.');
+        if (!$handoverStop || (string) $handoverStop['geo_ref'] !== $handoverGeo
+            || in_array((string) $handoverStop['status'], ['completed', 'skipped'], true)) {
+            throw new RuntimeException('محل تحویل باید یک توقف میانی معتبر و تکمیل‌نشده در مرحله راننده فعلی باشد.');
+        }
         $sequenceCheck = $pdo->prepare('SELECT p.sequence_no AS pickup_sequence, d.sequence_no AS dropoff_sequence FROM fleet_mission_stops p JOIN fleet_mission_stops d ON d.id = ? WHERE p.id = ? AND p.mission_leg_id = ? AND d.mission_leg_id = ?');
         foreach ($fromRows as $fromRow) {
             $sequenceCheck->execute([(int) $fromRow['dropoff_mission_stop_id'], (int) $fromRow['pickup_mission_stop_id'], $fromLegId, $fromLegId]);
