@@ -42,7 +42,7 @@ try {
         }
         $allowedRefs = array_fill_keys(array_map('strval', db()->query('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN)), true);
         $result['items'] = array_values(array_filter($result['items'], static function ($item) use ($allowedRefs): bool {
-            return is_array($item) && isset($item['geo_ref']) && isset($allowedRefs[(string) $item['geo_ref']]);
+            return is_array($item) && isset($item['geo_ref']) && isset($allowedRefs[strtolower((string) $item['geo_ref'])]);
         }));
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
