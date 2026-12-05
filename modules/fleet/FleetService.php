@@ -1614,6 +1614,14 @@ function fleet_add_executive_member(array $user, array $input): int
         $serviceQuery->execute([$serviceId]);
         $service = $serviceQuery->fetch(PDO::FETCH_ASSOC);
         if (!$service) throw new RuntimeException('سرویس انتخاب‌شده فعال نیست.');
+        // In evening runs the organization pickup is stop 1; member home drop-offs
+        // follow it. pickup_sequence remains the manager's order (1..N), while the
+        // physical stop sequence is shifted by one.
+        $stopSequence = $service['service_period'] === 'evening' ? $sequence + 1 : $sequence;
+        if ($stopSequence > 999) throw new RuntimeException('ترتیب توقف منزل از محدوده مجاز خارج است؛ برای سرویس عصر حداکثر ۹۹۸ وارد کنید.');
+        $sequenceCheck = $pdo->prepare('SELECT id FROM fleet_executive_service_stops WHERE service_id = ? AND sequence_no = ? LIMIT 1 FOR UPDATE');
+        $sequenceCheck->execute([$serviceId, $stopSequence]);
+        if ($sequenceCheck->fetchColumn()) throw new RuntimeException('این شماره ترتیب قبلاً برای توقف دیگری استفاده شده است؛ ترتیب اعضا را اصلاح کنید.');
         $duplicate = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE service_id = ? AND user_id = ? AND is_active = 1 AND (valid_until IS NULL OR valid_until >= ?) AND (? IS NULL OR valid_from <= ?) LIMIT 1 FOR UPDATE');
         $duplicate->execute([$serviceId, $userId, $validFrom, $validUntil !== '' ? $validUntil : null, $validUntil !== '' ? $validUntil : '9999-12-31']);
         if ($duplicate->fetchColumn()) throw new RuntimeException('این کاربر در بازه انتخاب‌شده از قبل عضو فعال همین سرویس است.');
@@ -1622,7 +1630,7 @@ function fleet_add_executive_member(array $user, array $input): int
         $id = (int) $pdo->lastInsertId();
         $homeStopType = $service['service_period'] === 'morning' ? 'pickup' : 'dropoff';
         $stopInsert = $pdo->prepare('INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, ?, ?, ?, ?, 1)');
-        $stopInsert->execute([$serviceId, $sequence, $id, $homeStopType, $homeGeoRef]);
+        $stopInsert->execute([$serviceId, $stopSequence, $id, $homeStopType, $homeGeoRef]);
         fleet_audit($pdo, (int) $user['id'], 'executive_service_member', $id, 'executive_service_member_added', ['service_id' => $serviceId, 'user_id' => $userId, 'pickup_sequence' => $sequence, 'home_stop_type' => $homeStopType]);
         $pdo->commit();
         return $id;
