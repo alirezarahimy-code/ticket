@@ -7,6 +7,10 @@
 - `public/index.php`: API داخلی PHP بدون Composer یا framework.
 - `public/.htaccess`: rewrite مسیرهای API به front controller برای Apache؛ در Nginx باید معادل `try_files $uri /index.php?$query_string;` فقط در virtual host خصوصی تنظیم شود.
 - `sql/001-fleet-geo.sql`: schema مرجع PostGIS، nonce replay protection و شمارنده نرخ.
+- `sql/002-import-osm-places.sql`: ساخت فهرست جست‌وجوی مکان‌ها و خیابان‌های نام‌دار پس از import با osm2pgsql.
+- `import/import-osm-tehran-alborz.sh`: دریافت PBF ایران، برش با polygon مصوب تهران/البرز، import اولیه به PostGIS و اجرای SQL مکان‌ها.
+- `import/import-organization-places.php`: ورود مقصدهای سازمانی و نقاط منزل از CSV با حفظ `geo_ref` موجود در MariaDB.
+- `import/organization-places.template.csv`: قالب CSV نقاط سازمانی.
 - PostGIS مرجع یگانه geo_ref و مختصات است.
 - Valhalla باید فقط روی loopback یا شبکه خصوصی قابل دسترسی باشد.
 
@@ -21,7 +25,7 @@
 - `FLEET_GEO_MAX_CLOCK_SKEW`: اختیاری، پیش‌فرض ۶۰ ثانیه.
 - `FLEET_GEO_RATE_LIMIT`: اختیاری، پیش‌فرض ۱۲۰ درخواست در دقیقه برای هر شناسه کلاینت.
 
-PHP باید افزونه‌های PDO_PGSQL، cURL و JSON را داشته باشد. وب‌سرور باید document root را فقط روی پوشه public قرار دهد. فایل‌های SQL و مستندات نباید از وب قابل دریافت باشند.
+PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را داشته باشد. وب‌سرور باید document root را فقط روی پوشه public قرار دهد. فایل‌های SQL و مستندات نباید از وب قابل دریافت باشند.
 
 ## نصب پایه
 
@@ -40,10 +44,21 @@ PHP باید افزونه‌های PDO_PGSQL، cURL و JSON را داشته با
 
 امضای HMAC دقیقاً مطابق `docs/architecture/FLEET-GEO-API-CONTRACT.md` است. timestamp باید در بازه مجاز باشد؛ nonce با درج اتمیک در PostgreSQL فقط یک‌بار پذیرفته می‌شود. بدنه خام پیش از JSON decode امضا می‌شود.
 
-## ورود داده
+## ورود داده نقشه پایه
 
-این schema به‌تنهایی داده نقشه تولید نمی‌کند. importer OSM، استخراج معابر/POI، آدرس‌دهی فارسی، geocoding و ساخت graph/tile باید جداگانه تکمیل و با داده واقعی تهران و البرز آزمون شوند. تا آن زمان search فقط نقاطی را می‌یابد که به‌طور معتبر در `fleet_geo_places` وارد شده باشند و route فقط وقتی پاسخ می‌دهد که Valhalla graph مناسب داشته باشد.
+1. یک دیتابیس staging خالی و جدا از production بسازید و PostGIS را با `sql/001-fleet-geo.sql` فعال کنید.
+2. یک polygon معتبر و دارای منبع/نسخه برای مرز استان تهران و البرز به‌همراه حاشیه مسیر تهیه و در مسیر `data/tehran-alborz-buffer.poly` قرار دهید. این فایل عمداً در مخزن نیست؛ مرز تقریبی یا مستطیل دستی جایگزین قابل قبول نیست.
+3. `PGDATABASE`، `PGHOST`، `PGUSER` و مسیر polygon را تنظیم کنید. اعتبارنامه PostgreSQL را با `.pgpass` یا روش امن libpq بدهید؛ رمز را در خط فرمان ننویسید.
+4. روی دیتابیس staging خالی اجرا کنید: `bash geo-service/import/import-osm-tehran-alborz.sh`
+5. اسکریپت PBF ایران را از Geofabrik دریافت می‌کند، checksum و metadata نگه می‌دارد، با polygon برش می‌دهد، با `osm2pgsql --hstore` جداول `fleet_osm_*` را می‌سازد و سپس خیابان‌های نام‌دار و POIهای نام‌دار را در `fleet_geo_places` ثبت می‌کند.
+6. این اسکریپت import اولیه است و عمداً اگر جداول `fleet_osm_*` از قبل باشند متوقف می‌شود. برای نسخه داده جدید، دیتابیس staging جدید بسازید؛ داده موجود را درجا حذف یا overwrite نکنید.
+7. داده مقصدهای سازمانی و نقاط منزل که `geo_ref` آن‌ها از MariaDB آمده، باید با همان UUID و مختصات تأییدشده در CSV وارد شوند: `php geo-service/import/import-organization-places.php /path/to/approved-places.csv`
+   قالب CSV در `geo-service/import/organization-places.template.csv` است. این CSV شامل اطلاعات حساس منازل است؛ آن را در Git یا پوشه عمومی قرار ندهید.
+
+منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. این pipeline فقط نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ آدرس‌دهی فارسی کامل، geocoding شماره پلاک، پوشش همه کوچه‌ها، vector tiles و Valhalla graph هنوز مراحل جداگانه‌اند.
+
+تا زمان import معتبر، search فقط نقاط موجود در `fleet_geo_places` را می‌یابد و route فقط وقتی پاسخ می‌دهد که Valhalla graph سازگار با همان نسخه PBF ساخته شده باشد.
 
 ## وضعیت آزمون
 
-این package هنوز روی PostgreSQL/PostGIS/Valhalla اجرا نشده است. پیش از هر استفاده عملیاتی، lint PHP، اجرای SQL روی نسخه هدف، آزمون HMAC/replay/rate-limit، resolve، route چندتوقفی، مسیر ناممکن، محدودیت محدوده و آزمون بار الزامی است.
+این package و import pipeline هنوز روی PostgreSQL/PostGIS/Valhalla اجرا نشده‌اند. پیش از هر استفاده عملیاتی، lint PHP، اجرای SQL روی نسخه هدف، آزمون HMAC/replay/rate-limit، resolve، route چندتوقفی، مسیر ناممکن، محدودیت محدوده و آزمون بار الزامی است.
