@@ -640,7 +640,7 @@ if (user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'flee
         <div class="fleet-field full"><label>شناسه مکانی منزل در PostGIS</label><input name="home_geo_ref" required maxlength="36" placeholder="UUID مکانی؛ نشانی منزل در MariaDB ذخیره نمی‌شود"></div>
         <div class="fleet-field"><label>شروع عضویت</label><input type="date" name="valid_from" required value="<?= e(date('Y-m-d')) ?>"></div>
         <div class="fleet-field"><label>پایان عضویت (اختیاری)</label><input type="date" name="valid_until"></div>
-        <div class="fleet-field"><label>ترتیب توقف منزل</label><input type="number" name="pickup_sequence" min="1" max="999" value="1"></div>
+        <div class="fleet-field"><label>ترتیب منزل بین مدیران</label><input type="number" name="pickup_sequence" min="1" max="999" value="1"><small class="fleet-muted">صبح: از توقف ۱ شروع می‌شود و سازمان باید آخر مسیر باشد. عصر: توقف سازمانی به‌صورت توقف ۱ ثبت می‌شود و منزل مدیران از توقف ۲ به بعد قرار می‌گیرد.</small></div>
         <div class="fleet-actions fleet-field full"><button class="button" type="submit">افزودن عضو</button></div>
       </form></div>
       <div class="fleet-panel"><h2>تعریف توقف سازمانی</h2><p class="fleet-muted">توقف منزل هر عضو هنگام افزودن عضو به‌صورت خودکار ایجاد می‌شود؛ این فرم برای توقف سازمانی و سایر توقف‌های بدون عضو است.</p><form method="post" class="fleet-form-grid"><?= csrf_field() ?><input type="hidden" name="action" value="add_executive_stop"><input type="hidden" name="return_page" value="executive-services">
