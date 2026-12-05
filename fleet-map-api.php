@@ -1,0 +1,84 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/modules/fleet/FleetService.php';
+require_once __DIR__ . '/modules/fleet/FleetGeoClient.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, private');
+header('X-Content-Type-Options: nosniff');
+
+function fleet_map_api_reply(int $status, array $payload): never
+{
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+$user = require_login();
+$allowed = user_can_any($user, [
+    'fleet.request.create',
+    'fleet.destination.view',
+    'fleet.dispatch.view',
+    'fleet.mission.view',
+    'fleet.executive_service.view',
+]);
+if (!$allowed) {
+    security_log_access_denied($user, 'fleet.geo.search|resolve|route', 'fleet-map-api');
+    fleet_map_api_reply(403, ['ok' => false, 'error' => 'دسترسی به سرویس مکانی مجاز نیست.']);
+}
+
+try {
+    fleet_require_schema();
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $action = trim((string) ($_GET['action'] ?? ''));
+
+    if ($method === 'GET' && $action === 'search') {
+        $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
+        fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+    }
+
+    if ($method !== 'POST' || !in_array($action, ['resolve', 'route'], true)) {
+        fleet_map_api_reply(405, ['ok' => false, 'error' => 'روش یا عملیات درخواست پشتیبانی نمی‌شود.']);
+    }
+
+    require_csrf(false);
+    $raw = file_get_contents('php://input');
+    if (!is_string($raw) || strlen($raw) > 16384) {
+        fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+    }
+    try {
+        $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']);
+    }
+    if (!is_array($input)) {
+        fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+    }
+
+    $geoRefs = $input['geo_refs'] ?? null;
+    if (!is_array($geoRefs)) {
+        fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست شناسه‌های مکانی ارسال نشده است.']);
+    }
+
+    if ($action === 'resolve') {
+        $result = fleet_geo_resolve($geoRefs);
+    } else {
+        $result = fleet_geo_route($geoRefs, (string) ($input['profile'] ?? 'auto'));
+    }
+    fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+} catch (RuntimeException $e) {
+    $message = $e->getMessage();
+    $status = str_contains($message, 'هنوز در تنظیمات') || str_contains($message, 'فعال نیست') || str_contains($message, 'cURL') ? 503 : 422;
+    fleet_map_api_reply($status, ['ok' => false, 'error' => $message]);
+} catch (Throwable $e) {
+    try {
+        system_log('error', 'خطای سرویس مکانی ناوگان', 'درخواست سرویس مکانی با خطای داخلی روبه‌رو شد.', [
+            'cause' => get_class($e),
+            'action' => (string) ($_GET['action'] ?? ''),
+        ]);
+    } catch (Throwable) {
+    }
+    fleet_map_api_reply(502, ['ok' => false, 'error' => 'سرویس مکانی موقتاً در دسترس نیست.']);
+}
