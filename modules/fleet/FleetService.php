@@ -533,6 +533,51 @@ function fleet_request_rows(array $user, string $view = 'own'): array
     return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 
+/**
+ * Validate request stops against active fleet destinations or public OSM places.
+ * Private home points are intentionally excluded from ordinary request routing.
+ */
+function fleet_request_geo_refs_resolved(PDO $pdo, array $geoRefs): bool
+{
+    $refs = array_values(array_unique(array_filter(array_map(
+        static fn($ref): string => strtolower(trim((string) $ref)),
+        $geoRefs
+    ), static fn(string $ref): bool => $ref !== '')));
+    if (count($refs) < 2) return false;
+
+    $marks = implode(',', array_fill(0, count($refs), '?'));
+    $query = $pdo->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
+    $query->execute($refs);
+    $known = array_fill_keys(array_map(
+        static fn($ref): string => strtolower((string) $ref),
+        $query->fetchAll(PDO::FETCH_COLUMN)
+    ), true);
+
+    $unresolved = array_values(array_filter($refs, static fn(string $ref): bool => !isset($known[$ref])));
+    if ($unresolved !== []) {
+        if (!function_exists('fleet_geo_configured') || !fleet_geo_configured()
+            || !function_exists('fleet_geo_resolve_public')) {
+            return false;
+        }
+        try {
+            $public = fleet_geo_resolve_public($unresolved);
+        } catch (Throwable $e) {
+            error_log('[fleet] public route-stop validation unavailable: ' . $e->getMessage());
+            return false;
+        }
+        foreach (($public['items'] ?? []) as $item) {
+            if (is_array($item) && isset($item['geo_ref'])) {
+                $known[strtolower((string) $item['geo_ref'])] = true;
+            }
+        }
+    }
+
+    foreach ($refs as $ref) {
+        if (!isset($known[$ref])) return false;
+    }
+    return true;
+}
+
 function fleet_suggest_for_request(array $user, int $requestId): int
 {
     if (!user_can($user, 'fleet.dispatch.assign')) throw new RuntimeException('مجوز پیشنهاد تخصیص ندارید.');
@@ -553,13 +598,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     $requestStops = $stopsQ->fetchAll(PDO::FETCH_ASSOC);
     fleet_validate_request_stop_sequence($requestStops, (bool) $request['return_required']);
     $geoRefs = array_values(array_filter(array_map(static fn(array $stop): string => (string) $stop['geo_ref'], $requestStops)));
-    $geoRefsResolved = count($geoRefs) > 0;
-    $geoReferenceCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-    foreach ($geoRefs as $geoRef) {
-        if (trim($geoRef) === '') { $geoRefsResolved = false; continue; }
-        $geoReferenceCheck->execute([$geoRef]);
-        if (!$geoReferenceCheck->fetchColumn()) $geoRefsResolved = false;
-    }
+    $geoRefsResolved = fleet_request_geo_refs_resolved($pdo, $geoRefs);
     $routeResult = null;
     $routeStatus = 'unresolved';
     if ($geoRefsResolved && count($geoRefs) >= 2) {
@@ -706,10 +745,8 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
         $end = $returnRequired && $returnAt ? (string) $returnAt : date('Y-m-d H:i:s', strtotime($start . ' + 120 minutes'));
         if ($end <= $start) throw new RuntimeException('بازه زمانی مأموریت گروه معتبر نیست.');
         $allGeoRefs = array_values(array_unique($allGeoRefs));
-        $allGeoCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        foreach ($allGeoRefs as $geoRef) {
-            $allGeoCheck->execute([$geoRef]);
-            if (!$allGeoCheck->fetchColumn()) throw new RuntimeException('یکی از نقاط مسیر گروه در فهرست نقاط مکانی فعال ثبت نشده است.');
+        if (!fleet_request_geo_refs_resolved($pdo, $allGeoRefs)) {
+            throw new RuntimeException('یکی از نقاط مسیر گروه در مقصدهای فعال ناوگان یا مکان‌های عمومی نقشه ثبت نشده است.');
         }
         $routeGeoRefs = array_values(array_filter(array_map(
             static fn(array $stop): string => (string) $stop['geo_ref'],
