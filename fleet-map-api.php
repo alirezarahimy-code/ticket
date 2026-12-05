@@ -41,7 +41,7 @@ try {
         if (!isset($result['items']) || !is_array($result['items'])) {
             fleet_map_api_reply(502, ['ok' => false, 'error' => 'ساختار پاسخ جست‌وجوی مکان معتبر نیست.']);
         }
-        $allowedRefs = array_fill_keys(array_map('strval', db()->query('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN)), true);
+        $allowedRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), db()->query('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN)), true);
         $result['items'] = array_values(array_filter($result['items'], static function ($item) use ($allowedRefs): bool {
             return is_array($item) && isset($item['geo_ref']) && isset($allowedRefs[strtolower((string) $item['geo_ref'])]);
         }));
@@ -87,7 +87,7 @@ try {
     $uniqueRefs = array_values(array_unique($geoRefs));
     $query = db()->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
     $query->execute($uniqueRefs);
-    $knownRefs = array_fill_keys(array_map('strval', $query->fetchAll(PDO::FETCH_COLUMN)), true);
+    $knownRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), $query->fetchAll(PDO::FETCH_COLUMN)), true);
 
     // Executive-service home points are valid routing stops, but must never
     // become generally searchable destinations. Only users already allowed
@@ -111,6 +111,7 @@ try {
              WHERE sm.service_id = ?
                AND sm.is_active = 1
                AND es.is_active = 1
+               AND sm.valid_from <= CURRENT_DATE()
                AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
                AND sm.home_geo_ref IN ($homeMarks)"
         );
