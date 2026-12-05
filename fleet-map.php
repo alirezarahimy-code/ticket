@@ -29,7 +29,8 @@ $csrf = function_exists('csrf_token') ? csrf_token() : '';
 $mapFontsReady = is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-400-normal.woff2')
     && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-700-normal.woff2')
     && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-latin-400-normal.woff2')
-    && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-latin-700-normal.woff2');
+    && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-latin-700-normal.woff2')
+    && is_file(__DIR__ . '/assets/fonts/OFL-1.1.txt');
 $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-worker.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-shared.mjs')
