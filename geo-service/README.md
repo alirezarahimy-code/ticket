@@ -30,7 +30,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 
 ## نصب پایه
 
-1. یک دیتابیس PostgreSQL مستقل بسازید.
+1. یک دیتابیس PostgreSQL مستقل با PostGIS 3.0 یا جدیدتر بسازید؛ endpoint کاشی از ST_TileEnvelope و ST_AsMVT استفاده می‌کند.
 2. PostGIS و SQL این پوشه را اجرا کنید.
 3. متغیرهای محیطی را در secret store سرویس تنظیم کنید؛ secret را در Git یا فایل قابل دانلود قرار ندهید.
 4. Valhalla را با graph ساخته‌شده از همان نسخه OSM روی شبکه داخلی اجرا کنید.
@@ -57,7 +57,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 7. داده مقصدهای سازمانی و نقاط منزل که `geo_ref` آن‌ها از MariaDB آمده، باید با همان UUID و مختصات تأییدشده در CSV وارد شوند: `php geo-service/import/import-organization-places.php /path/to/approved-places.csv`
    قالب CSV در `geo-service/import/organization-places.template.csv` است. این CSV شامل اطلاعات حساس منازل است؛ آن را در Git یا پوشه عمومی قرار ندهید.
 
-منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. این pipeline نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ endpoint کاشی برداری MVT نیز از جداول OSM واردشده، لایه‌های راه/سطوح/نقاط را ارائه می‌دهد. آدرس‌دهی فارسی کامل، geocoding شماره پلاک، پوشش همه کوچه‌ها و ساخت Valhalla graph هنوز مراحل جداگانه‌اند.
+منبع PBF: [Geofabrik Iran](https://download.geofabrik.de/asia/iran/index.html). داده OpenStreetMap تحت ODbL است؛ attribution مناسب و رعایت شرایط انتشار داده مشتق‌شده الزامی است. جست‌وجو حروف عربی/فارسی رایج (ي/ی، ك/ک و چند صورت الف/ه) را یکسان‌سازی می‌کند و روی عبارت نرمال‌شده index سه‌حرفی دارد. این pipeline نقاط و خیابان‌های نام‌دار را برای search وارد می‌کند؛ endpoint کاشی برداری MVT نیز از جداول OSM واردشده، لایه‌های راه/سطوح/نقاط را ارائه می‌دهد. آدرس‌دهی فارسی کامل، geocoding شماره پلاک، پوشش همه کوچه‌ها و ساخت Valhalla graph هنوز مراحل جداگانه‌اند.
 
 تا زمان import معتبر، search فقط نقاط موجود در `fleet_geo_places` را می‌یابد و route فقط وقتی پاسخ می‌دهد که Valhalla graph سازگار با همان نسخه PBF ساخته شده باشد.
 
