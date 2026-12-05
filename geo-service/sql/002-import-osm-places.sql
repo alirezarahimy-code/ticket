@@ -18,35 +18,72 @@ $fleet_osm_import_preflight$;
 WITH source_places AS (
     SELECT
         'osm:node:' || p.osm_id::text AS source_id,
-        COALESCE(NULLIF(p.amenity,''), NULLIF(p.shop,''), NULLIF(p.office,''), NULLIF(p.railway,''), NULLIF(p.public_transport,''), NULLIF(p.tourism,''), NULLIF(p.leisure,''), NULLIF(p.place,''), 'place') AS kind,
-        btrim(p.name) AS label,
+        COALESCE(
+            NULLIF(p.amenity,''), NULLIF(p.shop,''), NULLIF(p.office,''), NULLIF(p.railway,''),
+            NULLIF(p.public_transport,''), NULLIF(p.tourism,''), NULLIF(p.leisure,''), NULLIF(p.place,''),
+            CASE WHEN NULLIF(p.tags->'addr:housenumber','') IS NOT NULL
+                       OR NULLIF(p.tags->'addr:street','') IS NOT NULL THEN 'address' END,
+            'place'
+        ) AS kind,
+        COALESCE(
+            NULLIF(btrim(p.name), ''),
+            NULLIF(concat_ws(' ', NULLIF(p.tags->'addr:street',''), NULLIF(p.tags->'addr:housenumber','')), ''),
+            NULLIF(p.tags->'addr:place',''),
+            NULLIF(p.tags->'addr:suburb','')
+        ) AS label,
         concat_ws('، ',
-            NULLIF(concat_ws(' ', p.tags->'addr:street', p.tags->'addr:housenumber'), ''),
+            NULLIF(concat_ws(' ', NULLIF(p.tags->'addr:street',''), NULLIF(p.tags->'addr:housenumber','')), ''),
+            NULLIF(p.tags->'addr:place',''),
             NULLIF(p.tags->'addr:suburb',''),
-            NULLIF(p.tags->'addr:city','')
+            NULLIF(p.tags->'addr:district',''),
+            NULLIF(p.tags->'addr:city',''),
+            NULLIF(p.tags->'addr:postcode','')
         ) AS display_address,
-        concat_ws(' ', p.name, p.tags->'name:fa', p.tags->'alt_name', p.tags->'official_name', p.tags->'name:en', p.tags->'ref') AS search_text,
+        concat_ws(' ', p.name, p.tags->'name:fa', p.tags->'alt_name', p.tags->'official_name',
+            p.tags->'name:en', p.tags->'ref', p.tags->'addr:street', p.tags->'addr:housenumber',
+            p.tags->'addr:place', p.tags->'addr:suburb', p.tags->'addr:district',
+            p.tags->'addr:city', p.tags->'addr:postcode') AS search_text,
         ST_Transform(p.way, 4326) AS geom,
         hstore_to_jsonb(p.tags) AS source_tags
     FROM fleet_osm_point p
-    WHERE p.name IS NOT NULL AND btrim(p.name) <> ''
+    WHERE (NULLIF(btrim(p.name),'') IS NOT NULL OR NULLIF(p.tags->'addr:housenumber','') IS NOT NULL
+           OR NULLIF(p.tags->'addr:street','') IS NOT NULL OR NULLIF(p.tags->'addr:place','') IS NOT NULL)
 
     UNION ALL
 
     SELECT
         'osm:area:' || a.osm_id::text,
-        COALESCE(NULLIF(a.amenity,''), NULLIF(a.shop,''), NULLIF(a.office,''), NULLIF(a.railway,''), NULLIF(a.public_transport,''), NULLIF(a.tourism,''), NULLIF(a.leisure,''), NULLIF(a.place,''), NULLIF(a.landuse,''), 'place'),
-        btrim(a.name),
-        concat_ws('، ',
-            NULLIF(concat_ws(' ', a.tags->'addr:street', a.tags->'addr:housenumber'), ''),
-            NULLIF(a.tags->'addr:suburb',''),
-            NULLIF(a.tags->'addr:city','')
+        COALESCE(
+            NULLIF(a.amenity,''), NULLIF(a.shop,''), NULLIF(a.office,''), NULLIF(a.railway,''),
+            NULLIF(a.public_transport,''), NULLIF(a.tourism,''), NULLIF(a.leisure,''), NULLIF(a.place,''),
+            NULLIF(a.landuse,''),
+            CASE WHEN NULLIF(a.tags->'addr:housenumber','') IS NOT NULL
+                       OR NULLIF(a.tags->'addr:street','') IS NOT NULL THEN 'address' END,
+            'place'
         ),
-        concat_ws(' ', a.name, a.tags->'name:fa', a.tags->'alt_name', a.tags->'official_name', a.tags->'name:en', a.tags->'ref'),
+        COALESCE(
+            NULLIF(btrim(a.name), ''),
+            NULLIF(concat_ws(' ', NULLIF(a.tags->'addr:street',''), NULLIF(a.tags->'addr:housenumber','')), ''),
+            NULLIF(a.tags->'addr:place',''),
+            NULLIF(a.tags->'addr:suburb','')
+        ),
+        concat_ws('، ',
+            NULLIF(concat_ws(' ', NULLIF(a.tags->'addr:street',''), NULLIF(a.tags->'addr:housenumber','')), ''),
+            NULLIF(a.tags->'addr:place',''),
+            NULLIF(a.tags->'addr:suburb',''),
+            NULLIF(a.tags->'addr:district',''),
+            NULLIF(a.tags->'addr:city',''),
+            NULLIF(a.tags->'addr:postcode','')
+        ),
+        concat_ws(' ', a.name, a.tags->'name:fa', a.tags->'alt_name', a.tags->'official_name',
+            a.tags->'name:en', a.tags->'ref', a.tags->'addr:street', a.tags->'addr:housenumber',
+            a.tags->'addr:place', a.tags->'addr:suburb', a.tags->'addr:district',
+            a.tags->'addr:city', a.tags->'addr:postcode'),
         ST_PointOnSurface(ST_Transform(a.way, 4326)),
         hstore_to_jsonb(a.tags)
     FROM fleet_osm_polygon a
-    WHERE a.name IS NOT NULL AND btrim(a.name) <> ''
+    WHERE (NULLIF(btrim(a.name),'') IS NOT NULL OR NULLIF(a.tags->'addr:housenumber','') IS NOT NULL
+           OR NULLIF(a.tags->'addr:street','') IS NOT NULL OR NULLIF(a.tags->'addr:place','') IS NOT NULL)
 
     UNION ALL
 

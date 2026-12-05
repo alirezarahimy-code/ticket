@@ -83,3 +83,5 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 در clipping نهایی، relationهای boundary=administrative با strategy smart و گزینه‌های تکمیل relation نگه داشته می‌شوند تا خطوط مرزی استان/شهرستان ناقص نشوند.
 
 تمام مراحل import نقاط OSM، import CSV مقصد/خانه، جست‌وجو، resolve و route به coverage فعال tehran-alborz-v1 مقید هستند. لایه‌های MVT نیز به همین polygon clip می‌شوند؛ بنابراین داده‌های complete-way خارج از محدوده وارد نتایج یا tile نمی‌شوند.
+
+در import OSM، نشانی‌های ثبت‌شده روی node و polygon نیز وارد جست‌وجو می‌شوند: addr:street، addr:housenumber، addr:place، suburb، district، city و postcode در label/display_address/search_text لحاظ می‌شوند. پوشش شماره پلاک وابسته به داده واقعی OSM است و برای تمام ساختمان‌ها تضمین نمی‌شود.

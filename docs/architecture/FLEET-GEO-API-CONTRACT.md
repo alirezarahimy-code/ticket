@@ -212,3 +212,5 @@ Resolve فقط ارتباط داخلی PHP با Geo service است و از در�
 
 
 runner فقط‌خواندنی پس از import داده: `bash tests/fleet/run-geo-staging-check.sh`. این runner فقط دیتابیس staging با پسوند `_fleet_geo_stage` را می‌پذیرد و coverage، مرز استان، داده عمومی خارج coverage، privacy خانه‌ها و MVT را بررسی می‌کند.
+
+جست‌وجو علاوه بر نام مکان و خیابان، node و polygonهای دارای تگ‌های نشانی OSM (خیابان، شماره پلاک، مکان، محله، منطقه، شهر و کدپستی) را نیز ایندکس می‌کند. این قابلیت geocoder شماره پلاک کامل یا interpolation نیست؛ فقط نشانی‌هایی را می‌یابد که در داده OSM ثبت شده باشند.
