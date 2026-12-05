@@ -49,11 +49,12 @@ try {
     ]);
     $stmt = $pdo->prepare(
         "INSERT INTO fleet_geo_places
-            (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, source_tags, updated_at)
+            (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags, updated_at)
          VALUES
-            (?::uuid, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), TRUE, ?::jsonb, now())
+            (?::uuid, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), TRUE, ?, ?::jsonb, now())
          ON CONFLICT (geo_ref) DO UPDATE SET
             source_id = COALESCE(fleet_geo_places.source_id, EXCLUDED.source_id),
+            visibility = CASE WHEN fleet_geo_places.visibility = 'private' OR EXCLUDED.visibility = 'private' THEN 'private' ELSE 'public' END,
             kind = EXCLUDED.kind,
             label = EXCLUDED.label,
             display_address = EXCLUDED.display_address,
@@ -94,6 +95,7 @@ try {
             fail("A text field exceeds its maximum length at CSV line $line.");
         }
         $sourceTags = json_encode(['source' => 'organization_csv', 'purpose' => $kind], JSON_THROW_ON_ERROR);
+        $visibility = $kind === 'home' ? 'private' : 'public';
         $stmt->execute([
             $ref,
             'org:' . $kind . ':' . $ref,
@@ -103,6 +105,7 @@ try {
             trim($label . ' ' . $search),
             $lon,
             $lat,
+            $visibility,
             $sourceTags,
         ]);
         $imported++;
