@@ -52,7 +52,7 @@ function fleet_geo_validate_refs(array $geoRefs, int $max = 25): array
     return $validated;
 }
 
-function fleet_geo_signed_headers(string $method, string $target, string $body): array
+function fleet_geo_signed_headers(string $method, string $target, string $body, string $accept = 'application/json'): array
 {
     $secret = (string) cfg('fleet_geo.hmac_secret', '');
     if (strlen($secret) < 32) {
@@ -72,12 +72,12 @@ function fleet_geo_signed_headers(string $method, string $target, string $body):
         'X-Fleet-Timestamp: ' . $timestamp,
         'X-Fleet-Nonce: ' . $nonce,
         'X-Fleet-Signature: ' . $signature,
-        'Accept: application/json',
+        'Accept: ' . $accept,
         'Content-Type: application/json; charset=utf-8',
     ];
 }
 
-function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload = null): array
+function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload = null, bool $expectMvt = false): array|string
 {
     if (!fleet_geo_configured()) {
         throw new RuntimeException('سرویس نقشه آفلاین هنوز در تنظیمات سامانه فعال نشده است.');
@@ -96,7 +96,7 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
         ? ''
         : json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     $url = fleet_geo_base_url() . $pathAndQuery;
-    $headers = fleet_geo_signed_headers($method, $pathAndQuery, $body);
+    $headers = fleet_geo_signed_headers($method, $pathAndQuery, $body, $expectMvt ? 'application/vnd.mapbox-vector-tile' : 'application/json');
     $handle = curl_init($url);
     if ($handle === false) {
         throw new RuntimeException('ایجاد اتصال به سرویس مکانی ممکن نشد.');
@@ -149,6 +149,12 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
         throw new RuntimeException($status === 404
             ? 'سرویس مکانی مسیر درخواستی را ارائه نمی‌کند.'
             : 'سرویس مکانی درخواست را نپذیرفت. وضعیت HTTP: ' . $status);
+    }
+    if ($expectMvt) {
+        if (!str_contains($contentType, 'application/vnd.mapbox-vector-tile')) {
+            throw new RuntimeException('پاسخ کاشی نقشه در قالب MVT معتبر نیست.');
+        }
+        return (string) $responseBody;
     }
     if (!str_contains($contentType, 'application/json')) {
         throw new RuntimeException('پاسخ سرویس مکانی JSON معتبر نیست.');
@@ -275,4 +281,18 @@ function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): arra
         }
     }
     return $response;
+}
+
+
+function fleet_geo_tile(int $z, int $x, int $y): string
+{
+    if ($z < 0 || $z > 18 || $x < 0 || $y < 0 || $x >= (1 << $z) || $y >= (1 << $z)) {
+        throw new RuntimeException('مختصات کاشی نقشه خارج از محدوده است.');
+    }
+    $path = '/internal/fleet/v1/tiles/' . $z . '/' . $x . '/' . $y . '.pbf';
+    $tile = fleet_geo_request('GET', $path, null, true);
+    if (!is_string($tile) || strlen($tile) > 2000000) {
+        throw new RuntimeException('اندازه یا قالب کاشی نقشه معتبر نیست.');
+    }
+    return $tile;
 }
