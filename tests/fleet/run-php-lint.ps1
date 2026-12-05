@@ -4,6 +4,9 @@ $php = Get-Command php -ErrorAction Stop
 $files = @(
     'fleet.php',
     'modules/fleet/FleetService.php',
+    'modules/fleet/FleetGeoClient.php',
+    'fleet-map-api.php',
+    'tests/fleet/geo-client-smoke.php',
     'permissions.php',
     'lib/render.php'
 )
