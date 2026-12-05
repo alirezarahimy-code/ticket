@@ -7,17 +7,24 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r2-cumulative-non-hwi-20261204.zip"
-REQUIRED_R2_FILES = {
+PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r3-cumulative-non-hwi-20261204.zip"
+REQUIRED_R3_FILES = {
     "asset-names.php",
     "chatbot.php",
     "help-guide.php",
     "lib/release-notes.php",
+    "lib/render.php",
+    "modules/request-center/Actions/service-actions.php",
     "modules/request-center/Actions/ticket-actions.php",
     "modules/request-center/Pages/create.php",
+    "modules/request-center/Pages/services.php",
     "modules/request-center/lib/client-assets.php",
+    "modules/request-center/lib/functions.php",
+    "modules/request-center/lib/http-errors.php",
+    "modules/request-center/post-handler.php",
+    "organization.php",
     "request-center.php",
-    "downloads/CHANGE-REPORT-FA-1.63.12-r2-cumulative-non-hwi.md",
+    "downloads/CHANGE-REPORT-FA-1.63.12-r3-cumulative-non-hwi.md",
     "tests/test_request_center_it_client_asset_static.py",
 }
 
@@ -34,7 +41,7 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
             self.assertEqual(manifest["release_status"], "RELEASE")
             self.assertFalse(any("hardware-inventory" in name.lower() for name in manifest["files"]))
             self.assertFalse(any("hardware-inventory" in name.lower() for name in archive.namelist()))
-            self.assertTrue(REQUIRED_R2_FILES.issubset(set(manifest["files"])))
+            self.assertTrue(REQUIRED_R3_FILES.issubset(set(manifest["files"])))
             self.assertEqual(archive.read("files/VERSION").decode().strip(), "1.63.12")
             for name, expected in manifest["sha256"].items():
                 self.assertEqual(hashlib.sha256(archive.read(f"files/{name}")).hexdigest(), expected, name)

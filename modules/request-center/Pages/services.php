@@ -35,20 +35,26 @@ if ($page === 'services') {
     $categories = db()->query('SELECT * FROM categories ORDER BY is_active DESC, service_group, name')->fetchAll();
     $handlingUnits = db()->query('SELECT id, code, name FROM handling_units WHERE is_active = 1 ORDER BY code')->fetchAll();
     $serviceDepartments = db()->query('SELECT id, name FROM departments WHERE is_active = 1 ORDER BY name')->fetchAll();
-    $categoryOptions = static function (int $selected) use ($categories): string {
+    $categoryOptions = static function (int $selected, string $forGroup = 'it') use ($categories): string {
         $html = '<option value="">بدون دسته</option>';
         foreach ($categories as $category) {
             if ((int) $category['is_active'] !== 1) {
                 continue;
             }
-            $html .= '<option value="' . (int) $category['id'] . '" ' . ($selected === (int) $category['id'] ? 'selected' : '') . '>' . e($category['name']) . '</option>';
+            $catGroup = (string) ($category['service_group'] ?? 'it');
+            $groupMatch = ($catGroup === $forGroup);
+            $isSelected = ($selected === (int) $category['id']) && $groupMatch;
+            $groupBadge = $catGroup === 'support' ? 'پشتیبانی' : 'IT';
+            $html .= '<option value="' . (int) $category['id'] . '" data-category-group="' . e($catGroup) . '"' . ($groupMatch ? '' : ' hidden disabled') . ($isSelected ? ' selected' : '') . '>' . e($category['name']) . ' (' . $groupBadge . ')</option>';
         }
         return $html;
     };
-    $handlingOptions = static function (int $selected) use ($handlingUnits): string {
+    $handlingOptions = static function (int $selected, string $forGroup = 'it') use ($handlingUnits): string {
         $html = '';
         foreach ($handlingUnits as $unit) {
-            $html .= '<option value="' . (int) $unit['id'] . '" ' . ($selected === (int) $unit['id'] ? 'selected' : '') . '>' . e($unit['name']) . '</option>';
+            $unitCode = (string) ($unit['code'] ?? '');
+            $isSelected = $selected > 0 ? ($selected === (int) $unit['id']) : ($unitCode === $forGroup);
+            $html .= '<option value="' . (int) $unit['id'] . '" data-unit-code="' . e($unitCode) . '" ' . ($isSelected ? 'selected' : '') . '>' . e($unit['name']) . '</option>';
         }
         return $html;
     };
@@ -78,12 +84,12 @@ if ($page === 'services') {
     // فرم مشترک ساخت/ویرایش خدمت (بدون تگ form، تا در مودال و فرم ایجاد استفاده شود)
     $serviceFormFields = static function (array $service) use ($categoryOptions, $handlingOptions, $departmentOptions, $ticketTypeOptions, $priorityOptions): string {
         $group = (string) ($service['service_group'] ?? 'it');
-        return '<div class="form-grid">'
+        return '<div class="form-grid" data-service-definition-grid>'
             . '<label>نام خدمت<input name="service_name" required value="' . e((string) ($service['name'] ?? '')) . '" placeholder="مثلاً دسترسی به سامانه داخلی"></label>'
             . '<label>کد خدمت انگلیسی<input name="service_code" required value="' . e((string) ($service['code'] ?? '')) . '" placeholder="IT-ACCESS"></label>'
             . '<label>حوزه خدمت<select name="service_group"><option value="it" ' . ($group === 'it' ? 'selected' : '') . '>IT</option><option value="support" ' . ($group === 'support' ? 'selected' : '') . '>پشتیبانی</option></select></label>'
-            . '<label>دسته‌بندی<select name="category_id">' . $categoryOptions((int) ($service['category_id'] ?? 0)) . '</select></label>'
-            . '<label>واحد رسیدگی<select name="handling_unit_id">' . $handlingOptions((int) ($service['handling_unit_id'] ?? 0)) . '</select></label>'
+            . '<label>دسته‌بندی<select name="category_id">' . $categoryOptions((int) ($service['category_id'] ?? 0), $group) . '</select></label>'
+            . '<label>واحد رسیدگی<select name="handling_unit_id">' . $handlingOptions((int) ($service['handling_unit_id'] ?? 0), $group) . '</select></label>'
             . '<label>معاونت مالک<select name="department_id">' . $departmentOptions((int) ($service['department_id'] ?? 0)) . '</select></label>'
             . '<label>نوع پیش‌فرض<select name="default_ticket_type">' . $ticketTypeOptions((string) ($service['default_ticket_type'] ?? 'incident')) . '</select></label>'
             . '<label>اولویت پیش‌فرض<select name="default_priority">' . $priorityOptions((string) ($service['default_priority'] ?? 'normal')) . '</select></label>'
@@ -270,6 +276,38 @@ if ($page === 'services') {
   var type=form.querySelector("[name=field_type]"),options=form.querySelector("[name=field_options]");
   function sync(){if(!type||!options)return;var active=type.value==="select";options.disabled=!active;options.required=active;options.closest("label").style.opacity=active?"1":".55";}
   if(type){type.addEventListener("change",sync);sync();}
+ });
+ document.querySelectorAll("[data-service-definition-grid]").forEach(function(grid){
+  var groupSel=grid.querySelector("[name=service_group]"),catSel=grid.querySelector("[name=category_id]"),unitSel=grid.querySelector("[name=handling_unit_id]"),typeSel=grid.querySelector("[name=default_ticket_type]");
+  function syncServiceGroup(){
+   if(!groupSel)return;
+   var g=groupSel.value||"it";
+   if(catSel){
+    Array.prototype.forEach.call(catSel.options,function(opt){
+     if(!opt.value)return;
+     var ok=(opt.dataset.categoryGroup||"it")===g;
+     opt.hidden=!ok;opt.disabled=!ok;
+     if(!ok&&opt.selected){catSel.value="";}
+    });
+   }
+   if(unitSel){
+    var matchedUnit=null;
+    Array.prototype.forEach.call(unitSel.options,function(opt){
+     var ok=(opt.dataset.unitCode||"")===g;
+     opt.hidden=!ok;opt.disabled=!ok;
+     if(ok&&!matchedUnit)matchedUnit=opt;
+    });
+    if(matchedUnit){unitSel.value=matchedUnit.value;}
+   }
+   if(typeSel){
+    Array.prototype.forEach.call(typeSel.options,function(opt){
+     var restricted=g==="support"&&(opt.value==="problem"||opt.value==="change");
+     opt.hidden=restricted;opt.disabled=restricted;
+     if(restricted&&opt.selected){typeSel.value="request";}
+    });
+   }
+  }
+  if(groupSel){groupSel.addEventListener("change",syncServiceGroup);syncServiceGroup();}
  });
 })();
 </script>'; 

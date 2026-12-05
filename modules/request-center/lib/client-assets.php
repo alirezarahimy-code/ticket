@@ -83,8 +83,10 @@ function request_center_sync_ad_computers_if_stale(bool $force = false, int $ttl
     if (!function_exists('ldap_cfg') || !function_exists('ldap_connect')) {
         return ['synced' => false, 'reason' => 'ldap_unavailable', 'added' => 0, 'updated' => 0];
     }
-    $cfg = ldap_cfg();
-    if (empty($cfg['enabled']) || trim((string) ($cfg['host'] ?? '')) === '' || trim((string) ($cfg['base_dn'] ?? '')) === '') {
+    $enabled = (bool) ldap_cfg('enabled', false);
+    $host = trim((string) ldap_cfg('host', ''));
+    $baseDn = trim((string) ldap_cfg('base_dn', ''));
+    if (!$enabled || $host === '' || $baseDn === '') {
         return ['synced' => false, 'reason' => 'ldap_disabled', 'added' => 0, 'updated' => 0];
     }
 
@@ -122,12 +124,11 @@ function request_center_sync_ad_computers_if_stale(bool $force = false, int $ttl
 
     $connection = null;
     try {
-        $host = trim((string) $cfg['host']);
-        $port = (int) ($cfg['port'] ?? 389);
-        $uri = str_starts_with($host, 'ldap://') || str_starts_with($host, 'ldaps://')
-            ? $host
-            : ('ldap://' . $host . ($port > 0 ? ':' . $port : ''));
-        $connection = @ldap_connect($uri);
+        $ssl = (bool) ldap_cfg('ssl', false);
+        $port = (int) ldap_cfg('port', $ssl ? 636 : 389);
+        $connection = str_starts_with($host, 'ldap://') || str_starts_with($host, 'ldaps://')
+            ? @ldap_connect($host)
+            : @ldap_connect(($ssl ? 'ldaps://' : 'ldap://') . $host, $port);
         if (!$connection) {
             return ['synced' => false, 'reason' => 'connect_failed', 'added' => 0, 'updated' => 0];
         }
@@ -139,22 +140,21 @@ function request_center_sync_ad_computers_if_stale(bool $force = false, int $ttl
         if (defined('LDAP_OPT_TIMELIMIT')) {
             @ldap_set_option($connection, LDAP_OPT_TIMELIMIT, 4);
         }
-        if (!empty($cfg['use_tls']) && function_exists('ldap_start_tls')) {
+        if ((bool) ldap_cfg('use_tls', false) && function_exists('ldap_start_tls')) {
             if (!@ldap_start_tls($connection)) {
                 @ldap_unbind($connection);
                 return ['synced' => false, 'reason' => 'tls_failed', 'added' => 0, 'updated' => 0];
             }
         }
-        $bindDn = trim((string) ($cfg['bind_dn'] ?? ''));
-        $bindPassword = (string) ($cfg['bind_password'] ?? '');
+        $bindDn = trim((string) ldap_cfg('bind_dn', ''));
+        $bindPassword = (string) ldap_cfg('bind_password', '');
         $bound = $bindDn !== '' ? @ldap_bind($connection, $bindDn, $bindPassword) : @ldap_bind($connection);
         if (!$bound) {
             @ldap_unbind($connection);
             return ['synced' => false, 'reason' => 'bind_failed', 'added' => 0, 'updated' => 0];
         }
 
-        $baseDn = trim((string) $cfg['base_dn']);
-        $extraFilter = trim((string) ($cfg['computer_filter'] ?? ''));
+        $extraFilter = trim((string) ldap_cfg('computer_filter', ''));
         $filter = $extraFilter !== ''
             ? '(&(objectCategory=computer)(objectClass=computer)' . $extraFilter . ')'
             : '(&(objectCategory=computer)(objectClass=computer))';
@@ -240,7 +240,7 @@ function request_center_sync_ad_computers_if_stale(bool $force = false, int $ttl
 
         $added = 0;
         $updated = 0;
-        $hasHostnameKeyCol = db_has_column('assets', 'hostname_key');
+        $hasHostnameKeyCol = db_column_present('assets', 'hostname_key');
         $updateSql = $hasHostnameKeyCol
             ? 'UPDATE assets SET hostname = ?, hostname_key = ?, updated_at = NOW() WHERE id = ?'
             : 'UPDATE assets SET hostname = ?, updated_at = NOW() WHERE id = ?';
@@ -345,7 +345,7 @@ function request_center_selectable_assets(int $includeAssetId = 0): array
 {
     $cols = ['id', 'asset_tag', 'hostname'];
     foreach (['hostname_key', 'asset_number', 'plaque_number', 'serial_number', 'owner_user_id', 'department_id', 'ip_address', 'domain_username', 'lifecycle_status', 'updated_at'] as $optionalCol) {
-        if (db_has_column('assets', $optionalCol)) {
+        if (db_column_present('assets', $optionalCol)) {
             $cols[] = $optionalCol;
         }
     }
@@ -394,7 +394,7 @@ function request_center_find_selectable_asset_by_id(int $assetId): ?array
         return null;
     }
     $cols = ['id', 'asset_tag', 'hostname'];
-    if (db_has_column('assets', 'lifecycle_status')) {
+    if (db_column_present('assets', 'lifecycle_status')) {
         $cols[] = 'lifecycle_status';
     }
     $stmt = db()->prepare('SELECT ' . implode(', ', $cols) . ' FROM assets WHERE id = ? LIMIT 1');
@@ -757,7 +757,7 @@ function request_center_detect_client_computer(array $user, string $clientIp, ar
             $matched = ($pKey !== '' ? ($byKey[$pKey] ?? null) : null) ?? ($pShort !== '' ? ($byShort[$pShort] ?? null) : null);
             if (is_array($matched)) {
                 $matchedId = (int) $matched['id'];
-                if ($allowNetworkProbe && db_has_column('assets', 'ip_address') && trim((string) ($matched['ip_address'] ?? '')) !== $clientIp) {
+                if ($allowNetworkProbe && db_column_present('assets', 'ip_address') && trim((string) ($matched['ip_address'] ?? '')) !== $clientIp) {
                     try {
                         db()->prepare('UPDATE assets SET ip_address = ?, updated_at = NOW() WHERE id = ?')->execute([$clientIp, $matchedId]);
                     } catch (Throwable) {
