@@ -43,7 +43,7 @@ WITH source_places AS (
         btrim(l.name),
         concat_ws('، ', NULLIF(l.tags->'addr:suburb',''), NULLIF(l.tags->'addr:city','')),
         concat_ws(' ', l.name, l.tags->'name:fa', l.tags->'alt_name', l.tags->'official_name', l.tags->'name:en', l.tags->'ref'),
-        ST_LineInterpolatePoint(ST_GeometryN(ST_LineMerge(ST_Transform(l.way, 4326)), 1), 0.5),
+        ST_PointOnSurface(ST_Transform(l.way, 4326)),
         hstore_to_jsonb(l.tags)
     FROM fleet_osm_line l
     WHERE l.highway IS NOT NULL
