@@ -33,6 +33,7 @@ try {
     fleet_require_schema();
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
+    check_api_rate_limit('fleet_geo_' . $action, 40, 60);
 
     if ($method === 'GET' && $action === 'search') {
         $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
@@ -44,6 +45,10 @@ try {
     }
 
     require_csrf(false);
+    $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+    if ($contentType !== 'application/json') {
+        fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+    }
     $raw = file_get_contents('php://input');
     if (!is_string($raw) || strlen($raw) > 16384) {
         fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
