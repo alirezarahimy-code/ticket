@@ -36,9 +36,8 @@ $valid = '550e8400-e29b-41d4-a716-446655440000';
 $refs = fleet_geo_validate_refs([$valid]);
 check($refs === [$valid], 'valid geo_ref is normalized and accepted');
 
-$rejected = false;
-try { fleet_geo_validate_refs([$valid, $valid]); } catch (RuntimeException) { $rejected = true; }
-check($rejected, 'duplicate geo_ref values are rejected');
+$repeated = fleet_geo_validate_refs([$valid, $valid]);
+check(count($repeated) === 2, 'repeated geo_ref values remain valid for return routes and revisited stops');
 
 $rejected = false;
 try { fleet_geo_validate_refs(['not-a-uuid']); } catch (RuntimeException) { $rejected = true; }
