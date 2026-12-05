@@ -268,7 +268,10 @@ try {
              ORDER BY GREATEST(similarity(label, :query_sort_label), similarity(search_text, :query_sort_text)) DESC, label
              LIMIT :limit"
         );
-        $stmt->bindValue(':pattern', '%' . addcslashes($query, '%_\\') . '%', PDO::PARAM_STR);
+        $pattern = '%' . addcslashes($query, '%_\\') . '%';
+        $stmt->bindValue(':pattern_label', $pattern, PDO::PARAM_STR);
+        $stmt->bindValue(':pattern_address', $pattern, PDO::PARAM_STR);
+        $stmt->bindValue(':pattern_search', $pattern, PDO::PARAM_STR);
         $stmt->bindValue(':query_filter', $query, PDO::PARAM_STR);
         $stmt->bindValue(':query_sort_label', $query, PDO::PARAM_STR);
         $stmt->bindValue(':query_sort_text', $query, PDO::PARAM_STR);
