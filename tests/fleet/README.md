@@ -101,7 +101,7 @@ PASS فقط اجرای 043 و اجرای مجدد آن را روی همان clon
 
 ## بررسی syntax فایل‌های PHP
 
-این آزمون مستقل از دیتابیس است و syntax فایل‌های اصلی ماژول و درگاه سرویس مکانی داخلی را بررسی می‌کند:
+این آزمون مستقل از دیتابیس است و syntax فایل‌های اصلی ماژول، درگاه مکانی، API داخلی و importer CSV را بررسی می‌کند؛ runner لینوکس همچنین syntax اسکریپت Bash ورود OSM را با bash -n کنترل می‌کند:
 
 Windows PowerShell:
 
@@ -115,15 +115,18 @@ Linux:
 bash ./tests/fleet/run-php-lint.sh
 ```
 
-این runner فقط وقتی PASS می‌دهد که PHP CLI در PATH باشد و هر چهار فایل از `php -l` عبور کنند. این آزمون، اجرای برنامه، اتصال DB، مجوزها یا رفتار تراکنش‌ها را تأیید نمی‌کند.
+این runner فقط وقتی PASS می‌دهد که PHP CLI در PATH باشد و همه فایل‌های فهرست‌شده از `php -l` عبور کنند. این آزمون، اجرای برنامه، اتصال DB، مجوزها یا رفتار تراکنش‌ها را تأیید نمی‌کند.
 
 
 ## سرویس مکانی داخلی
 
 پایه اجرایی سرویس در `geo-service/` قرار دارد:
 - `geo-service/sql/001-fleet-geo.sql`: جداول PostGIS، شناسه‌های مکانی، nonceهای ضد replay و شمارنده rate limit.
-- `geo-service/public/index.php`: API امضاشده HMAC برای search، resolve و route خودرو.
-- `geo-service/README.md`: تنظیمات و نصب خصوصی.
+- `geo-service/public/index.php`: API امضاشده HMAC برای search، resolve، route خودرو و vector tile.
+- `geo-service/sql/002-import-osm-places.sql`: انتقال خیابان‌های نام‌دار و POIهای OSM به فهرست جست‌وجو.
+- `geo-service/import/import-osm-tehran-alborz.sh`: دریافت، checksum، برش polygon، import osm2pgsql و index مکان‌ها.
+- `geo-service/import/import-organization-places.php`: همگام‌سازی مقصدها و نقاط منزل دارای geo_ref موجود از CSV.
+- `geo-service/README.md`: تنظیمات، نصب خصوصی و مراحل ورود داده.
 
 آزمون‌های پذیرش لازم پس از فراهم شدن PostgreSQL/PostGIS و Valhalla:
 1. امضای معتبر و timestamp در بازه مجاز پذیرفته شود.
@@ -135,5 +138,10 @@ bash ./tests/fleet/run-php-lint.sh
 7. مسیر ناممکن پاسخ خطای دامنه‌ای بدهد؛ خط مستقیم یا زمان ساختگی تولید نشود.
 8. پاسخ route دارای تعداد leg برابر تعداد نقاط منهای یک، نسخه داده و `traffic_live=false` باشد.
 9. پاسخ بیش از ۲ MB متوقف شود و خطای داخلی/secret در پاسخ عمومی افشا نشود.
+10. کاشی MVT برای z/x/y معتبر با سه لایه roads/areas/points برگردد؛ مختصات خارج zoom 0..18 با خطا رد شود.
+11. tile نباید نقاط منزل یا داده خصوصی سازمانی را منتشر کند؛ فقط جداول OSM در آن استفاده شوند.
+12. درخواست tile بدون HMAC معتبر، nonce یکتا یا پس از عبور از rate limit رد شود.
+13. import OSM فقط در دیتابیس staging خالی اجرا شود و اگر prefix fleet_osm از قبل وجود دارد متوقف شود.
+14. CSV سازمانی باید UUID تکراری، مختصات خارج محدوده، ستون ناقص و label خالی را رد کند؛ rollback باید کل فایل را اتمیک نگه دارد.
 
 این‌ها سناریوهای پذیرش‌اند و هنوز اجرای واقعی آن‌ها گزارش نشده است.
