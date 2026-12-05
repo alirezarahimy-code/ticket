@@ -1765,18 +1765,38 @@ function fleet_driver_complete_executive_stop(array $user, int $runId, int $stop
         $snapshotQ->execute([$runId]);
         $snapshot = json_decode((string) $snapshotQ->fetchColumn(), true) ?: [];
         $snapshotStops = is_array($snapshot['stops'] ?? null) ? $snapshot['stops'] : [];
-        $snapshotStopIds = array_map(static fn(array $item): int => (int) ($item['id'] ?? 0), $snapshotStops);
-        if (!in_array($stopId, $snapshotStopIds, true)) throw new RuntimeException('این توقف در Snapshot اجرای فعلی وجود ندارد.');
-        $stopQ = $pdo->prepare('SELECT id, sequence_no, stop_type FROM fleet_executive_service_stops WHERE id = ? AND service_id = ? LIMIT 1');
-        $stopQ->execute([$stopId, (int) $run['service_id']]);
-        $stop = $stopQ->fetch(PDO::FETCH_ASSOC);
-        if (!$stop) throw new RuntimeException('توقف انتخاب‌شده متعلق به این سرویس فعال نیست.');
-        $exists = $pdo->prepare("SELECT COUNT(*) FROM fleet_executive_run_events WHERE run_id = ? AND service_stop_id = ? AND event_code = 'stop_completed'");
-        $exists->execute([$runId, $stopId]);
-        if ((int) $exists->fetchColumn() > 0) throw new RuntimeException('این توقف قبلاً تکمیل شده است.');
+        $snapshotStops = array_values(array_filter($snapshotStops, 'is_array'));
+        usort($snapshotStops, static fn(array $a, array $b): int => ((int) ($a['sequence_no'] ?? 0)) <=> ((int) ($b['sequence_no'] ?? 0)));
+        $selectedStop = null;
+        $nextStop = null;
+        foreach ($snapshotStops as $snapshotStop) {
+            $snapshotStopId = (int) ($snapshotStop['id'] ?? 0);
+            if ($snapshotStopId <= 0) throw new RuntimeException('Snapshot شامل شناسه توقف نامعتبر است.');
+            $exists = $pdo->prepare("SELECT COUNT(*) FROM fleet_executive_run_events WHERE run_id = ? AND service_stop_id = ? AND event_code = 'stop_completed'");
+            $exists->execute([$runId, $snapshotStopId]);
+            if ((int) $exists->fetchColumn() === 0) {
+                $nextStop = $snapshotStop;
+                break;
+            }
+        }
+        foreach ($snapshotStops as $snapshotStop) {
+            if ((int) ($snapshotStop['id'] ?? 0) === $stopId) {
+                $selectedStop = $snapshotStop;
+                break;
+            }
+        }
+        if (!$selectedStop) throw new RuntimeException('این توقف در Snapshot اجرای فعلی وجود ندارد.');
+        if (!$nextStop || (int) ($nextStop['id'] ?? 0) !== $stopId) {
+            throw new RuntimeException('توقف‌ها باید به‌ترتیب برنامه ثبت شوند؛ ابتدا توقف بعدی مسیر را تکمیل کنید.');
+        }
+        $stopSequence = (int) ($selectedStop['sequence_no'] ?? 0);
+        $stopType = (string) ($selectedStop['stop_type'] ?? '');
+        if ($stopSequence <= 0 || !in_array($stopType, ['pickup', 'dropoff'], true)) {
+            throw new RuntimeException('اطلاعات توقف در Snapshot معتبر نیست.');
+        }
         $event = $pdo->prepare("INSERT INTO fleet_executive_run_events (run_id, service_stop_id, event_code, event_at, actor_user_id, reason, metadata_json) VALUES (?, ?, 'stop_completed', NOW(), ?, ?, ?)");
-        $event->execute([$runId, $stopId, (int) $user['id'], 'توقف توسط راننده تکمیل شد', json_encode(['sequence_no' => (int) $stop['sequence_no'], 'stop_type' => $stop['stop_type']], JSON_UNESCAPED_UNICODE)]);
-        fleet_audit($pdo, (int) $user['id'], 'executive_run', $runId, 'executive_stop_completed', ['service_stop_id' => $stopId, 'sequence_no' => (int) $stop['sequence_no']]);
+        $event->execute([$runId, $stopId, (int) $user['id'], 'توقف توسط راننده تکمیل شد', json_encode(['sequence_no' => $stopSequence, 'stop_type' => $stopType], JSON_UNESCAPED_UNICODE)]);
+        fleet_audit($pdo, (int) $user['id'], 'executive_run', $runId, 'executive_stop_completed', ['service_stop_id' => $stopId, 'sequence_no' => $stopSequence]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
