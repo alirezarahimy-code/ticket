@@ -34,7 +34,7 @@ if ($dsn === '' || $user === '' || !extension_loaded('pdo_pgsql')) {
 
 $handle = fopen($csvPath, 'rb');
 if ($handle === false) fail('Unable to open CSV.', 2);
-$header = fgetcsv($handle);
+$header = fgetcsv($handle, 0, ',', '"', '');
 if (!is_array($header)) fail('CSV header is missing.', 2);
 $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]);
 $expected = ['geo_ref', 'label', 'latitude', 'longitude', 'display_address', 'kind', 'search_text'];
@@ -68,7 +68,7 @@ try {
     $imported = 0;
     $seen = [];
     $pdo->beginTransaction();
-    while (($row = fgetcsv($handle)) !== false) {
+    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
         $line++;
         if ($row === [null] || $row === []) continue;
         if (count($row) !== count($expected)) fail("Invalid column count at CSV line $line.");
