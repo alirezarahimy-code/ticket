@@ -738,7 +738,9 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
             if ($requests) {
                 $baseline = $requests[0];
                 if ((int) $request['priority_snapshot'] !== (int) $baseline['priority_snapshot']
-                    || (int) $request['priority_rule_version'] !== (int) $baseline['priority_rule_version']) {
+                    || (int) $request['priority_rule_version'] !== (int) $baseline['priority_rule_version']
+                    || (int) ($request['org_unit_id'] ?? 0) !== (int) ($baseline['org_unit_id'] ?? 0)
+                    || (string) $request['urgency'] !== (string) $baseline['urgency']) {
                     throw new RuntimeException('درخواست‌هایی با اولویت یا نسخه قواعد اولویت متفاوت نباید در یک مأموریت مشترک ادغام شوند؛ حق درخواست با اولویت بالاتر باید محفوظ بماند.');
                 }
             }
@@ -899,7 +901,9 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
                 || (int) $request['return_required'] !== (int) $baselineRequest['return_required']
                 || (($request['return_at'] ?: null) !== ($baselineRequest['return_at'] ?: null))
                 || (int) $request['priority_snapshot'] !== (int) $baselineRequest['priority_snapshot']
-                || (int) $request['priority_rule_version'] !== (int) $baselineRequest['priority_rule_version']) {
+                || (int) $request['priority_rule_version'] !== (int) $baselineRequest['priority_rule_version']
+                || (int) ($request['org_unit_id'] ?? 0) !== (int) ($baselineRequest['org_unit_id'] ?? 0)
+                || (string) $request['urgency'] !== (string) $baselineRequest['urgency']) {
                 throw new RuntimeException('زمان، برنامه بازگشت یا اولویت درخواست‌های گروه از زمان پیشنهاد تغییر کرده است؛ پیشنهاد جدید بسازید.');
             }
             $requestIds[] = (int) $request['id'];
