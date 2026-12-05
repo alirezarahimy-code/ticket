@@ -37,11 +37,22 @@ try {
 
     if ($method === 'GET' && $action === 'search') {
         $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
+        if (!isset($result['items']) || !is_array($result['items'])) {
+            fleet_map_api_reply(502, ['ok' => false, 'error' => 'ساختار پاسخ جست‌وجوی مکان معتبر نیست.']);
+        }
+        $allowedRefs = array_fill_keys(array_map('strval', db()->query('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN)), true);
+        $result['items'] = array_values(array_filter($result['items'], static function ($item) use ($allowedRefs): bool {
+            return is_array($item) && isset($item['geo_ref']) && isset($allowedRefs[(string) $item['geo_ref']]);
+        }));
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
 
-    if ($method !== 'POST' || !in_array($action, ['resolve', 'route'], true)) {
+    if ($method !== 'POST' || $action !== 'route') {
         fleet_map_api_reply(405, ['ok' => false, 'error' => 'روش یا عملیات درخواست پشتیبانی نمی‌شود.']);
+    }
+    if (!user_can_any($user, ['fleet.dispatch.view', 'fleet.mission.view'])) {
+        security_log_access_denied($user, 'fleet.geo.route', 'fleet-map-api');
+        fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز محاسبه مسیر ناوگان را ندارید.']);
     }
 
     require_csrf(false);
@@ -66,12 +77,18 @@ try {
     if (!is_array($geoRefs)) {
         fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست شناسه‌های مکانی ارسال نشده است.']);
     }
-
-    if ($action === 'resolve') {
-        $result = fleet_geo_resolve($geoRefs);
-    } else {
-        $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
+    $geoRefs = fleet_geo_validate_refs($geoRefs, 12);
+    $marks = implode(',', array_fill(0, count(array_unique($geoRefs)), '?'));
+    $uniqueRefs = array_values(array_unique($geoRefs));
+    $query = db()->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
+    $query->execute($uniqueRefs);
+    $knownRefs = array_fill_keys(array_map('strval', $query->fetchAll(PDO::FETCH_COLUMN)), true);
+    foreach ($geoRefs as $geoRef) {
+        if (!isset($knownRefs[$geoRef])) {
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان نیست.']);
+        }
     }
+    $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
     fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
 } catch (RuntimeException $e) {
     $message = $e->getMessage();
