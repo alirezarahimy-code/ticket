@@ -325,18 +325,17 @@ try {
             "SELECT geo_ref::text AS geo_ref, label, kind, display_address
              FROM fleet_geo_places
              WHERE is_active = TRUE
-               AND (label ILIKE :pattern_label OR display_address ILIKE :pattern_address OR search_text ILIKE :pattern_search
-                    OR similarity(label, :query_filter) > 0.18)
-             ORDER BY GREATEST(similarity(label, :query_sort_label), similarity(search_text, :query_sort_text)) DESC, label
+               AND fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text) ILIKE :pattern
+             ORDER BY similarity(
+                 fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text),
+                 fleet_geo_normalize_fa(:query)
+             ) DESC, label
              LIMIT :limit"
         );
-        $pattern = '%' . addcslashes($query, '%_\\') . '%';
-        $stmt->bindValue(':pattern_label', $pattern, PDO::PARAM_STR);
-        $stmt->bindValue(':pattern_address', $pattern, PDO::PARAM_STR);
-        $stmt->bindValue(':pattern_search', $pattern, PDO::PARAM_STR);
-        $stmt->bindValue(':query_filter', $query, PDO::PARAM_STR);
-        $stmt->bindValue(':query_sort_label', $query, PDO::PARAM_STR);
-        $stmt->bindValue(':query_sort_text', $query, PDO::PARAM_STR);
+        $normalizedQuery = strtr($query, ['ك' => 'ک', 'ي' => 'ی', 'ى' => 'ی', 'ة' => 'ه', 'ۀ' => 'ه', 'ؤ' => 'و', 'إ' => 'ا', 'أ' => 'ا', 'آ' => 'ا']);
+        $pattern = '%' . addcslashes($normalizedQuery, '%_\\\\') . '%';
+        $stmt->bindValue(':pattern', $pattern, PDO::PARAM_STR);
+        $stmt->bindValue(':query', $normalizedQuery, PDO::PARAM_STR);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         reply(200, ['items' => $stmt->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
