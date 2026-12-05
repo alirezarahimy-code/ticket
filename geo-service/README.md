@@ -72,3 +72,10 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 لایه MVT با نام boundaries نیز مرزهای اداری OSM با admin_levelهای 4، 6 و 8 را از tags کامل hstore ارائه می‌کند؛ برای همین import اولیه از --hstore-all استفاده می‌کند.
 
 برای نمایش برچسب فارسی در MapLibre، Noto Sans Arabic از Fontsource به‌صورت فایل‌های محلی و با OFL-1.1 تهیه می‌شود؛ اسکریپت vendor fontها هیچ endpoint اینترنتی را در زمان اجرای سامانه استفاده نمی‌کند.
+
+
+### استقرار کاملاً آفلاین
+
+- اگر ماشین PostGIS به اینترنت دسترسی ندارد، فایل PBF ایران را از یک ماشین متصل و با checksum معتبر دریافت کنید و به مسیر FLEET_GEO_PBF_FILE منتقل کنید؛ اسکریپت در صورت وجود فایل، curl را لازم ندارد و از همان PBF محلی استفاده می‌کند.
+- اسکریپت‌های vendor-maplibre و vendor-map-fonts را روی یک ماشین build متصل اجرا کنید؛ سپس کل پوشه‌های assets/vendor/maplibre-gl و assets/fonts را به بسته استقرار آفلاین اضافه کنید.
+- در زمان اجرای سامانه، tile، font، style و API فقط از دامنه داخلی و سرویس PostGIS/Valhalla داخل شبکه خوانده می‌شوند؛ هیچ CDN یا سرویس عمومی نقشه استفاده نمی‌شود.

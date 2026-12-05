@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 # Initial/staging import only. Never run this against a live geo database.
-# Required: osmium-tool, osm2pgsql, GDAL/ogr2ogr, Python 3 + shapely/pyproj, psql, curl, sha256sum.
+# Required: osmium-tool, osm2pgsql, GDAL/ogr2ogr, Python 3 + shapely/pyproj, psql, sha256sum. curl is needed only if the PBF is not pre-staged.
 # The boundary polygon is derived from admin_level=4 relations in the same OSM PBF.
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +14,7 @@ CLIPPED_FILE="${FLEET_GEO_CLIPPED_PBF:-$DATA_DIR/tehran-alborz.osm.pbf}"
 CACHE_MB="${OSM2PGSQL_CACHE_MB:-2048}"
 PROCESSES="${OSM2PGSQL_PROCESSES:-4}"
 
-for cmd in curl osmium osm2pgsql ogr2ogr python3 psql sha256sum; do
+for cmd in osmium osm2pgsql ogr2ogr python3 psql sha256sum; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing required command: $cmd" >&2; exit 2; }
 done
 : "${PGDATABASE:?Set PGDATABASE to a dedicated staging database}"
@@ -29,11 +29,14 @@ EXISTING="$(psql -XAtqc "SELECT to_regclass('public.fleet_osm_point') IS NOT NUL
 [[ "$EXISTING" == "f" ]] || { echo "fleet_osm_* tables already exist. Use a fresh staging database for a clean import." >&2; exit 3; }
 
 if [[ ! -s "$PBF_FILE" ]]; then
+  command -v curl >/dev/null 2>&1 || { echo "Iran PBF is missing and curl is unavailable; copy a verified PBF to $PBF_FILE or install curl on a connected staging host." >&2; exit 2; }
   TMP="$PBF_FILE.part"
   rm -f "$TMP"
   curl --fail --location --retry 3 --connect-timeout 20 --output "$TMP" "$PBF_URL"
   [[ -s "$TMP" ]] || { echo "Downloaded PBF is empty." >&2; exit 4; }
   mv "$TMP" "$PBF_FILE"
+else
+  echo "Using pre-staged offline PBF: $PBF_FILE"
 fi
 
 sha256sum "$PBF_FILE" | tee "$DATA_DIR/iran-latest.osm.pbf.sha256"
