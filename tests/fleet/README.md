@@ -155,7 +155,7 @@ bash ./tests/fleet/run-php-lint.sh
 
 - صفحه `fleet-map.php` فقط برای کاربران دارای مجوزهای مکانی ناوگان در دسترس است.
 - `assets/fleet-map.js` و `assets/fleet-map.css` رابط جست‌وجو، انتخاب نقطه، مسیر چندتوقفی و نمایش MVT را فراهم می‌کنند.
-- فایل‌های MapLibre در زمان توسعه/استقرار با `bash scripts/vendor-maplibre.sh` و نسخه ثابت 6.20.0 در مسیر `assets/vendor/maplibre-gl/` قرار می‌گیرند؛ هیچ CDN در زمان اجرا استفاده نمی‌شود.
+- فایل‌های MapLibre در زمان توسعه/استقرار با `bash scripts/vendor-maplibre.sh` یا `pwsh -File .\\scripts\\vendor-maplibre.ps1` و نسخه ثابت 6.20.0 در مسیر `assets/vendor/maplibre-gl/` قرار می‌گیرند؛ هیچ CDN در زمان اجرا استفاده نمی‌شود.
 - endpoint جدید `POST /internal/fleet/v1/places/resolve-public` فقط رکوردهای فعال با `visibility=public` و source مجاز OSM یا مقصد سازمانی را resolve می‌کند؛ home/private ref نباید در پاسخ باشد.
 - `fleet-map-api.php?action=resolve` فقط یک نقطه در هر درخواست می‌پذیرد، CSRF را بررسی می‌کند و پیش از resolve عمومی، مقصد فعال MariaDB را کنترل می‌کند.
 - مسیر خودرو می‌تواند از نقاط عمومی OSM عبور کند؛ نقاط منزل همچنان فقط با مجوز سرویس مدیران، service_id و عضویت فعال همان سرویس قابل استفاده‌اند.

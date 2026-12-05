@@ -6,6 +6,8 @@ Run from the repository root:
 
 ```bash
 bash scripts/vendor-maplibre.sh
+# Windows PowerShell 7+
+pwsh -File .\\scripts\\vendor-maplibre.ps1
 ```
 
 The script uses npm only as a build-time acquisition tool, copies the ESM bundle, worker, worker shared module, CSS and license into this directory, and writes SHA-256 checksums. The worker and shared module must remain siblings. The app does not need npm, Node.js or internet access at runtime.

@@ -211,6 +211,7 @@ $('fleetMapCalculate').addEventListener('click', async () => {
     const coordinates = [];
     for (const leg of result.legs) coordinates.push(...decodePolyline6(leg.shape).filter((point, i) => coordinates.length === 0 || i > 0));
     const data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
+    if (!map.isStyleLoaded()) await new Promise((resolve) => map.once('load', resolve));
     const source = map.getSource('fleet-route');
     if (source) source.setData(data);
     else {
