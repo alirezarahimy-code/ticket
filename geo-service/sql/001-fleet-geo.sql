@@ -25,12 +25,26 @@ CREATE TABLE IF NOT EXISTS fleet_geo_places (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT fleet_geo_places_label_nonempty CHECK (length(btrim(label)) > 0),
+    CONSTRAINT fleet_geo_places_visibility_check CHECK (visibility IN ('public', 'private')),
     CONSTRAINT fleet_geo_places_geom_bounds CHECK (
         ST_X(geom) BETWEEN 44 AND 64 AND ST_Y(geom) BETWEEN 24 AND 41
     )
 );
 
 ALTER TABLE fleet_geo_places ADD COLUMN IF NOT EXISTS visibility VARCHAR(16) NOT NULL DEFAULT 'public';
+DO $fleet_visibility$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fleet_geo_places_visibility_check'
+          AND conrelid = 'fleet_geo_places'::regclass
+    ) THEN
+        ALTER TABLE fleet_geo_places
+            ADD CONSTRAINT fleet_geo_places_visibility_check
+            CHECK (visibility IN ('public', 'private'));
+    END IF;
+END
+$fleet_visibility$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS fleet_geo_places_source_id_uq
     ON fleet_geo_places(source_id) WHERE source_id IS NOT NULL;
