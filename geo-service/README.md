@@ -6,7 +6,7 @@
 
 - `public/index.php`: API داخلی PHP بدون Composer یا framework.
 - `public/.htaccess`: rewrite مسیرهای API به front controller برای Apache؛ در Nginx باید معادل `try_files $uri /index.php?$query_string;` فقط در virtual host خصوصی تنظیم شود.
-- `sql/001-fleet-geo.sql`: schema مرجع PostGIS، nonce replay protection و شمارنده نرخ.
+- `sql/001-fleet-geo.sql`: schema مرجع PostGIS شامل مکان‌ها، polygon پوشش فعال تهران/البرز، nonce replay protection و شمارنده نرخ.
 - `sql/002-import-osm-places.sql`: ساخت فهرست جست‌وجوی مکان‌ها و خیابان‌های نام‌دار پس از import با osm2pgsql.
 - `import/import-osm-tehran-alborz.sh`: دریافت PBF ایران، برش با polygon مصوب تهران/البرز، import اولیه به PostGIS و اجرای SQL مکان‌ها.
 - `import/import-organization-places.php`: ورود مقصدهای سازمانی و نقاط منزل از CSV با حفظ `geo_ref` موجود در MariaDB.
@@ -44,6 +44,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 - `GET /internal/fleet/v1/places/search?q=...&limit=20`
 - `POST /internal/fleet/v1/places/resolve`
 - `POST /internal/fleet/v1/places/resolve-public` (فقط مکان‌های فعال عمومی OSM و مقصد سازمانی؛ نقاط منزل خصوصی را برنمی‌گرداند)
+- `POST /internal/fleet/v1/places/pin`, `publish-pin`, `discard-pin` (ایجاد موقت، انتشار پس از ثبت MariaDB یا پاک‌سازی نقطه مقصد؛ فقط داخل coverage polygon)
 - `POST /internal/fleet/v1/route/vehicle`
 - `GET /internal/fleet/v1/tiles/{z}/{x}/{y}.pbf` (کاشی برداری MVT از لایه‌های OSM؛ zoom صفر تا ۱۸)
 
@@ -54,7 +55,7 @@ PHP باید افزونه‌های PDO_PGSQL، cURL، JSON و mbstring را دا
 1. یک دیتابیس staging خالی و جدا از production بسازید که نام آن به `_fleet_geo_stage` ختم شود (هر دو importer این پسوند را اجباری می‌کنند) و PostGIS را با `sql/001-fleet-geo.sql` فعال کنید.
 2. GDAL 3.1 یا جدیدتر با ابزار ogr2ogr و OSM PBF driver، Python 3 و بسته‌های shapely و pyproj را روی ماشین import نصب کنید. فایل polygon به‌صورت خودکار از مرزهای واقعی boundary=administrative و admin_level=4 در همان PBF ایران ساخته می‌شود؛ حاشیه ۲ کیلومتر و metadata شامل relation id و checksum ثبت می‌شود. اگر دو استان دقیقاً پیدا نشوند یا مساحت غیرمنطقی باشد، اسکریپت متوقف می‌شود؛ مستطیل یا مختصات حدسی تولید نمی‌شود.
 3. `PGDATABASE`، `PGHOST` و `PGUSER` را تنظیم کنید. اعتبارنامه PostgreSQL را با `.pgpass` یا روش امن libpq بدهید؛ رمز را در خط فرمان ننویسید. هر دو importer در این شاخه فقط روی دیتابیس دارای پسوند `_fleet_geo_stage` اجرا می‌شوند و برای دیتابیس عملیاتی عمداً متوقف خواهند شد.
-4. روی دیتابیس staging خالی اجرا کنید: `bash geo-service/import/import-osm-tehran-alborz.sh`. فایل tehran-alborz-buffer.poly.metadata.json و checksum آن در پوشه data ذخیره می‌شود.
+4. روی دیتابیس staging خالی اجرا کنید: `bash geo-service/import/import-osm-tehran-alborz.sh`. فایل‌های tehran-alborz-buffer.poly، tehran-alborz-buffer.geojson و metadata/checksum آن‌ها در پوشه data ذخیره می‌شوند؛ polygon نیز در fleet_geo_coverage با coverage_code نسخه‌دار ثبت می‌شود.
 5. اسکریپت PBF ایران را از Geofabrik دریافت می‌کند، مرز دو استان را از multipolygonهای admin_level=4 همان PBF استخراج می‌کند، checksum و metadata نگه می‌دارد، با polygon برش می‌دهد، با `osm2pgsql --hstore` جداول `fleet_osm_*` را می‌سازد و سپس خیابان‌های نام‌دار و POIهای نام‌دار را در `fleet_geo_places` ثبت می‌کند.
 6. این اسکریپت import اولیه است و عمداً اگر جداول `fleet_osm_*` از قبل باشند متوقف می‌شود. برای نسخه داده جدید، دیتابیس staging جدید بسازید؛ داده موجود را درجا حذف یا overwrite نکنید.
 7. داده مقصدهای سازمانی و نقاط منزل که `geo_ref` آن‌ها از MariaDB آمده، باید با همان UUID و مختصات تأییدشده در CSV وارد شوند: `php geo-service/import/import-organization-places.php /path/to/approved-places.csv`

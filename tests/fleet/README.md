@@ -193,3 +193,17 @@ bash tests/fleet/run-geo-lint.sh
 ```
 
 پیش‌نیازها: Bash، Python 3 و Node.js. این آزمون، نصب GDAL/Shapely/pyproj، استخراج واقعی مرز، صحت هندسه، import PostGIS یا اجرای Valhalla را تأیید نمی‌کند.
+
+
+## ثبت مقصد با کلیک روی نقشه و کنترل محدوده
+
+1. پس از import موفق staging، باید یک ردیف فعال در fleet_geo_coverage با coverage_code برابر tehran-alborz-v1 وجود داشته باشد.
+2. مختصات داخل polygon باید پذیرفته شود؛ مختصات خارج از polygon حتی اگر داخل bounding box کلی باشد باید با 422 رد شود.
+3. در نبود coverage فعال، endpoint pin باید 503 بدهد و هیچ نقطه‌ای نسازد.
+4. نقطه تازه ابتدا با visibility=private و source_id از نوع pin:pending ساخته شود؛ جست‌وجو و resolve عمومی نباید آن را برگردانند.
+5. پس از ثبت موفق مقصد در MariaDB، publish-pin باید source_id را به org:destination تبدیل و visibility را public کند.
+6. اگر ثبت MariaDB شکست خورد، discard-pin باید نقطه pending را غیرفعال کند؛ شکست پاک‌سازی باید در log ثبت شود.
+7. کاربر بدون fleet.destination.manage نباید بتواند action=pin را اجرا کند؛ CSRF، rate limit و HMAC سرویس مکانی نیز باید برقرار باشند.
+8. خطای publish پس از ثبت MariaDB باید به‌عنوان وضعیت نیازمند اصلاح ثبت شود؛ نقطه خصوصی باقی می‌ماند و در جست‌وجوی عمومی ظاهر نمی‌شود.
+
+این سناریوها هنوز در محیط واقعی PostGIS اجرا نشده‌اند.

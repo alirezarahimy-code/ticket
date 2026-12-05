@@ -199,3 +199,8 @@ Resolve فقط ارتباط داخلی PHP با Geo service است و از در�
 ## Resolve عمومی برای رابط نقشه
 
 برای نمایش نتیجه جست‌وجوی عمومی در مرورگر، مسیر `POST /internal/fleet/v1/places/resolve-public` اضافه شده است. این مسیر فقط رکوردهای فعال با `visibility='public'` و منبع `osm:%` یا `org:destination:%` را برمی‌گرداند. نقاط منزل حتی در صورت دانستن UUID از این مسیر resolve نمی‌شوند. لایه PHP سامانه ابتدا مقصد فعال را در MariaDB بررسی می‌کند و سپس برای سایر refs از resolve عمومی استفاده می‌کند. مسیر خودرو نیز همین اعتبارسنجی عمومی را پیش از پذیرش OSM refs انجام می‌دهد؛ home refs همچنان فقط با service_id و عضویت معتبر همان سرویس پذیرفته می‌شوند.
+
+
+## ایجاد مقصد با کلیک روی نقشه
+
+ثبت نقطه از مرورگر فقط از مسیر PHP احراز هویت‌شده و دارای CSRF مجاز است. PHP مجوز fleet.destination.manage را بررسی می‌کند. سرویس مکانی ابتدا مختصات را با ST_Covers روی polygon فعال fleet_geo_coverage می‌سنجد؛ خارج محدوده یا نبود coverage رد می‌شود. نقطه با visibility خصوصی و source_id موقت ساخته می‌شود. فقط پس از درج موفق مقصد در MariaDB، publish-pin آن را با source_id سازمانی و visibility عمومی منتشر می‌کند. در صورت شکست درج MariaDB، discard-pin نقطه pending را غیرفعال می‌کند. نقاط pending/private هرگز در جست‌وجوی عمومی یا MVT منتشر نمی‌شوند.
