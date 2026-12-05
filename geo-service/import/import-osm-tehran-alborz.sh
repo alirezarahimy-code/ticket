@@ -50,7 +50,7 @@ osmium fileinfo --extended "$CLIPPED_FILE" > "$DATA_DIR/tehran-alborz-pbf-filein
 # .pgpass or another libpq credential mechanism must be configured.
 # Use a dedicated empty staging database; do not put DB passwords on this command line.
 osm2pgsql \
-  --create --slim --hstore \
+  --create --slim --hstore --output=pgsql \
   --prefix fleet_osm \
   --database "$PGDATABASE" --host "$PGHOST" --port "$PGPORT" --username "$PGUSER" \
   --cache "$CACHE_MB" --number-processes "$PROCESSES" \
@@ -59,4 +59,4 @@ osm2pgsql \
 psql -X --set=ON_ERROR_STOP=1 --file "$SCRIPT_DIR/../sql/002-import-osm-places.sql"
 
 echo "OSM import completed. PBF checksums and file metadata are in $DATA_DIR."
-echo "This imports search places/streets into PostGIS; Valhalla graph and vector tiles are separate build steps."
+echo "This imports search places/streets into PostGIS; Valhalla graph generation remains a separate build step."
