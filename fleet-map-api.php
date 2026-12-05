@@ -112,7 +112,7 @@ try {
             $destinationId = fleet_save_destination($user, $destinationInput);
         } catch (Throwable $saveError) {
             try { fleet_geo_discard_pin($pin['geo_ref']); }
-            catch (Throwable $discardError) { app_error_log('[fleet-map] pending pin cleanup failed: ' . $discardError->getMessage()); }
+            catch (Throwable $discardError) { error_log('[fleet-map] pending pin cleanup failed: ' . $discardError->getMessage()); }
             throw $saveError;
         }
         $published = true;
@@ -120,7 +120,7 @@ try {
             fleet_geo_publish_pin($pin['geo_ref']);
         } catch (Throwable $publishError) {
             $published = false;
-            app_error_log('[fleet-map] destination saved but public pin publish failed: ' . $publishError->getMessage());
+            error_log('[fleet-map] destination saved but public pin publish failed: ' . $publishError->getMessage());
         }
         fleet_map_api_reply(201, [
             'ok' => true,

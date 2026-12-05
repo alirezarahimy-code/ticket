@@ -20,8 +20,7 @@ if (!$canSearch) {
     security_log_access_denied($user, 'fleet.geo.search', 'fleet-map');
     http_response_code(403);
     render_header('نقشه ناوگان', $user);
-    echo '<main class="container"><h1>دسترسی مجاز نیست</h1><p>برای مشاهده نقشه مکانی ناوگان مجوز لازم را ندارید.</p>  <input type="hidden" id="fleetMapCanPin" value="<?= $canManagePins ? '1' : '0' ?>">
-</main>';
+    echo '<main class="container"><h1>دسترسی مجاز نیست</h1><p>برای مشاهده نقشه مکانی ناوگان مجوز لازم را ندارید.</p></main>';
     render_footer();
     exit;
 }
@@ -105,6 +104,7 @@ render_header('نقشه آفلاین ناوگان', $user);
   </section>
   <input type="hidden" id="fleetMapCsrf" value="<?= e($csrf) ?>">
   <input type="hidden" id="fleetMapCanRoute" value="<?= $canRoute ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapCanPin" value="<?= $canManagePins ? '1' : '0' ?>">
 </main>
 <?php if ($mapAssetsReady): ?><script type="module" src="assets/fleet-map.js"></script><?php endif; ?>
 <?php render_footer(); ?>
