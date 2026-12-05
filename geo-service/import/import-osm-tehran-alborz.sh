@@ -21,11 +21,12 @@ done
 : "${PGHOST:?Set PGHOST}"
 : "${PGUSER:?Set PGUSER}"
 : "${PGPORT:=5432}"
+[[ "$PGDATABASE" == *_fleet_geo_stage ]] || { echo "Refusing import: PGDATABASE must end with _fleet_geo_stage." >&2; exit 3; }
 [[ -r "$POLY_FILE" ]] || { echo "Approved boundary polygon not found: $POLY_FILE" >&2; exit 2; }
 mkdir -p "$DATA_DIR"
 
 # Never import into a database which already has this osm2pgsql prefix.
-EXISTING="$(psql -XAtqc "SELECT to_regclass('public.fleet_osm_point') IS NOT NULL OR to_regclass('public.fleet_osm_line') IS NOT NULL" )"
+EXISTING="$(psql -XAtqc "SELECT to_regclass('public.fleet_osm_point') IS NOT NULL OR to_regclass('public.fleet_osm_line') IS NOT NULL OR to_regclass('public.fleet_osm_polygon') IS NOT NULL" )"
 [[ "$EXISTING" == "f" ]] || { echo "fleet_osm_* tables already exist. Use a fresh staging database for a clean import." >&2; exit 3; }
 
 if [[ ! -s "$PBF_FILE" ]]; then
