@@ -211,3 +211,12 @@ bash tests/fleet/run-geo-lint.sh
 - MVT باید علاوه بر roads/areas/points لایه boundaries را با admin_levelهای 4، 6 و 8 برگرداند؛ این لایه فقط از tags کامل hstore خوانده می‌شود و import جدید باید با --hstore-all اجرا شده باشد.
 
 - اگر درج مقصد در MariaDB موفق و publish در PostGIS ناموفق شد، مقصد در MariaDB باقی می‌ماند اما نقطه private می‌ماند؛ action=republish فقط پس از کنترل فعال‌بودن همان geo_ref در fleet_destinations اجازه انتشار مجدد می‌دهد.
+
+
+## برچسب‌های فارسی نقشه
+
+- نسخه MapLibre GL JS روی 6.20.0 ثابت است.
+- فونت Noto Sans Arabic از Fontsource 5.3.0 و با مجوز OFL-1.1 به‌صورت local vendor می‌شود.
+- چهار فایل WOFF2 برای Arabic/Latin و وزن‌های 400/700 لازم است؛ اسکریپت‌های Bash و PowerShell آن‌ها را همراه license و checksum در assets/fonts می‌گذارند.
+- در صورت موجودبودن فایل‌ها، style از font-faces محلی و لایه‌های label برای مرز استان، خیابان و نقاط استفاده می‌کند؛ glyph CDN یا RTL plugin بیرونی استفاده نمی‌شود.
+- این رفتار باید پس از vendor شدن فایل‌ها در مرورگر فارسی و با شبکه قطع‌شده بررسی شود؛ آزمون رندر واقعی هنوز اجرا نشده است.

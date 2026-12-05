@@ -8,6 +8,8 @@ command -v node >/dev/null 2>&1 || { echo "node is required" >&2; exit 2; }
 
 bash -n geo-service/import/import-osm-tehran-alborz.sh
 bash -n geo-service/import/build-valhalla-graph.sh
+bash -n scripts/vendor-maplibre.sh
+bash -n scripts/vendor-map-fonts.sh
 python3 - <<'PY'
 import ast
 from pathlib import Path
