@@ -824,7 +824,11 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
         foreach ($drivers as $driver) {
             $reasons = [];
             if ((int) $driver['operational_capacity'] < $passengerTotal) $reasons[] = 'capacity';
-            if ($routeStatus === 'ok' && (float) ($routeResult['duration_s'] ?? 0) > max(0, strtotime($end) - strtotime($start))) {
+            if ($routeStatus !== 'ok') {
+                // Shared-route dispatch must fail closed: without a successful
+                // vehicle-routing result, route feasibility cannot be asserted.
+                $reasons[] = 'route_feasibility_unverified';
+            } elseif ((float) ($routeResult['duration_s'] ?? 0) > max(0, strtotime($end) - strtotime($start))) {
                 $reasons[] = 'route_duration_exceeds_window';
             }
             if (substr($start, 0, 10) === date('Y-m-d')) {
