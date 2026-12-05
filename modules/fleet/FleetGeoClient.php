@@ -200,26 +200,33 @@ function fleet_geo_resolve(array $geoRefs): array
     if (!isset($response['items']) || !is_array($response['items'])) {
         throw new RuntimeException('ساختار پاسخ resolve سرویس مکانی معتبر نیست.');
     }
-    $resolved = [];
+    $resolvedByRef = [];
+    $expectedRefs = array_fill_keys(array_unique($refs), true);
     foreach ($response['items'] as $item) {
         if (!is_array($item) || !isset($item['geo_ref'], $item['latitude'], $item['longitude'])) {
             throw new RuntimeException('مختصات یکی از نقاط مکانی در پاسخ سرویس موجود نیست.');
+        }
+        $ref = strtolower((string) $item['geo_ref']);
+        if (!isset($expectedRefs[$ref]) || isset($resolvedByRef[$ref])) {
+            throw new RuntimeException('سرویس مکانی شناسه اضافی یا تکراری برگردانده است.');
         }
         $lat = filter_var($item['latitude'], FILTER_VALIDATE_FLOAT);
         $lon = filter_var($item['longitude'], FILTER_VALIDATE_FLOAT);
         if ($lat === false || $lon === false || $lat < -90 || $lat > 90 || $lon < -180 || $lon > 180) {
             throw new RuntimeException('مختصات یکی از نقاط مکانی معتبر نیست.');
         }
-        $resolved[] = [
-            'geo_ref' => strtolower((string) $item['geo_ref']),
+        $resolvedByRef[$ref] = [
+            'geo_ref' => $ref,
             'latitude' => (float) $lat,
             'longitude' => (float) $lon,
             'label' => isset($item['label']) ? mb_substr((string) $item['label'], 0, 190, 'UTF-8') : '',
         ];
     }
-    if (count($resolved) !== count(array_unique($refs))) {
+    if (count($resolvedByRef) !== count($expectedRefs)) {
         throw new RuntimeException('سرویس مکانی همه نقاط درخواستی را resolve نکرد.');
     }
+    $resolved = [];
+    foreach (array_keys($expectedRefs) as $ref) $resolved[] = $resolvedByRef[$ref];
     return ['items' => $resolved, 'data_version' => (string) ($response['data_version'] ?? '')];
 }
 
@@ -251,7 +258,7 @@ function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): arra
         if (!is_array($leg)
             || !isset($leg['distance_m'], $leg['duration_s'], $leg['shape'])
             || !is_numeric($leg['distance_m']) || !is_numeric($leg['duration_s'])
-            || (float) $leg['distance_m'] <= 0 || (float) $leg['duration_s'] <= 0
+            || (float) $leg['distance_m'] < 0 || (float) $leg['duration_s'] < 0
             || !is_string($leg['shape']) || $leg['shape'] === '') {
             throw new RuntimeException('اطلاعات یکی از بخش‌های مسیر معتبر نیست.');
         }
