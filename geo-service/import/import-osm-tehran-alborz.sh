@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Initial/staging import only. Never run this against a live geo database.
+# Required: osmium-tool, osm2pgsql, psql, curl, sha256sum.
+# The polygon file must be an approved, buffered Tehran+Alborz boundary.
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DATA_DIR="${FLEET_GEO_DATA_DIR:-$SCRIPT_DIR/../data}"
+PBF_URL="${FLEET_GEO_PBF_URL:-https://download.geofabrik.de/asia/iran-latest.osm.pbf}"
+POLY_FILE="${FLEET_GEO_BOUNDARY_POLY:-$DATA_DIR/tehran-alborz-buffer.poly}"
+PBF_FILE="${FLEET_GEO_PBF_FILE:-$DATA_DIR/iran-latest.osm.pbf}"
+CLIPPED_FILE="${FLEET_GEO_CLIPPED_PBF:-$DATA_DIR/tehran-alborz.osm.pbf}"
+CACHE_MB="${OSM2PGSQL_CACHE_MB:-2048}"
+PROCESSES="${OSM2PGSQL_PROCESSES:-4}"
+
+for cmd in curl osmium osm2pgsql psql sha256sum; do
+  command -v "$cmd" >/dev/null 2>&1 || { echo "Missing required command: $cmd" >&2; exit 2; }
+done
+: "${PGDATABASE:?Set PGDATABASE to a dedicated staging database}"
+: "${PGHOST:?Set PGHOST}"
+: "${PGUSER:?Set PGUSER}"
+: "${PGPORT:=5432}"
+[[ -r "$POLY_FILE" ]] || { echo "Approved boundary polygon not found: $POLY_FILE" >&2; exit 2; }
+mkdir -p "$DATA_DIR"
+
+# Never import into a database which already has this osm2pgsql prefix.
+EXISTING="$(psql -XAtqc "SELECT to_regclass('public.fleet_osm_point') IS NOT NULL OR to_regclass('public.fleet_osm_line') IS NOT NULL" )"
+[[ "$EXISTING" == "f" ]] || { echo "fleet_osm_* tables already exist. Use a fresh staging database for a clean import." >&2; exit 3; }
+
+if [[ ! -s "$PBF_FILE" ]]; then
+  TMP="$PBF_FILE.part"
+  rm -f "$TMP"
+  curl --fail --location --retry 3 --connect-timeout 20 --output "$TMP" "$PBF_URL"
+  [[ -s "$TMP" ]] || { echo "Downloaded PBF is empty." >&2; exit 4; }
+  mv "$TMP" "$PBF_FILE"
+fi
+
+sha256sum "$PBF_FILE" | tee "$DATA_DIR/iran-latest.osm.pbf.sha256"
+osmium fileinfo --extended "$PBF_FILE" > "$DATA_DIR/iran-pbf-fileinfo.txt"
+
+TMP_CLIPPED="$CLIPPED_FILE.part"
+rm -f "$TMP_CLIPPED"
+osmium extract --polygon="$POLY_FILE" --strategy=smart --output="$TMP_CLIPPED" "$PBF_FILE"
+[[ -s "$TMP_CLIPPED" ]] || { echo "Clipped PBF is empty." >&2; exit 5; }
+mv "$TMP_CLIPPED" "$CLIPPED_FILE"
+sha256sum "$CLIPPED_FILE" | tee "$DATA_DIR/tehran-alborz.osm.pbf.sha256"
+osmium fileinfo --extended "$CLIPPED_FILE" > "$DATA_DIR/tehran-alborz-pbf-fileinfo.txt"
+
+# .pgpass or another libpq credential mechanism must be configured.
+# Use a dedicated empty staging database; do not put DB passwords on this command line.
+osm2pgsql \
+  --create --slim --hstore \
+  --prefix fleet_osm \
+  --database "$PGDATABASE" --host "$PGHOST" --port "$PGPORT" --username "$PGUSER" \
+  --cache "$CACHE_MB" --number-processes "$PROCESSES" \
+  "$CLIPPED_FILE"
+
+psql -X --set=ON_ERROR_STOP=1 --file "$SCRIPT_DIR/../sql/002-import-osm-places.sql"
+
+echo "OSM import completed. PBF checksums and file metadata are in $DATA_DIR."
+echo "This imports search places/streets into PostGIS; Valhalla graph and vector tiles are separate build steps."
