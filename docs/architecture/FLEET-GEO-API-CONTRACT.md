@@ -173,10 +173,10 @@ Resolve فقط ارتباط داخلی PHP با Geo service است و از در�
 
 ## 7. مواردی که هنوز اجرا نشده‌اند
 
-- پیاده‌سازی server-side این API و middleware اعتبارسنجی HMAC/replay.
+- پایه server-side این API در `geo-service/public/index.php` و schema اولیه PostGIS در `geo-service/sql/001-fleet-geo.sql` اضافه شده‌اند؛ اما هنوز روی موتور واقعی اجرا و آزمون نشده‌اند.
 - نصب PostgreSQL/PostGIS، Valhalla و tile server.
-- import داده تهران/البرز و ساخت graph/tile.
-- آزمون end-to-end و نمایش نقشه در UI.
+- importer داده تهران/البرز، geocoding فارسی و ساخت graph/tile.
+- آزمون end-to-end و نمایش نقشه در UI؛ در حال حاضر UI نقشه و اتصال آن به route API پیاده‌سازی نشده است.
 - تست گواهی CA داخلی و سنجش latency روی شبکه مقصد.
 
 وجود کلاینت و درگاه PHP به‌تنهایی به معنی فعال بودن نقشه یا مسیریابی نیست.
