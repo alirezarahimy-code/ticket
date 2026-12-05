@@ -1,0 +1,290 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Private Fleet Geo API. Configure the web server document root to this
+ * directory and expose it only on the organization's private network.
+ */
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, private');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+
+function reply(int $status, array $data): never
+{
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function env_value(string $key, string $default = ''): string
+{
+    $value = getenv($key);
+    return $value === false ? $default : trim((string) $value);
+}
+
+function header_value(string $name): string
+{
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    foreach ($headers as $key => $value) {
+        if (strcasecmp((string) $key, $name) === 0) return trim((string) $value);
+    }
+    $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+    return trim((string) ($_SERVER[$serverKey] ?? ''));
+}
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) return $pdo;
+    $dsn = env_value('FLEET_GEO_PG_DSN');
+    $user = env_value('FLEET_GEO_PG_USER');
+    $password = env_value('FLEET_GEO_PG_PASSWORD');
+    if ($dsn === '' || $user === '' || !extension_loaded('pdo_pgsql')) {
+        throw new RuntimeException('Geo database is not configured.');
+    }
+    $pdo = new PDO($dsn, $user, $password, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+    return $pdo;
+}
+
+function request_body(): string
+{
+    $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($length > 16384) reply(413, ['error' => 'request_too_large']);
+    $body = file_get_contents('php://input', false, null, 0, 16385);
+    if (!is_string($body) || strlen($body) > 16384) reply(413, ['error' => 'request_too_large']);
+    return $body;
+}
+
+function authenticate(PDO $pdo, string $body): void
+{
+    $secret = env_value('FLEET_GEO_HMAC_SECRET');
+    if (strlen($secret) < 32) throw new RuntimeException('Geo HMAC secret is not configured.');
+    $timestamp = header_value('X-Fleet-Timestamp');
+    $nonce = strtolower(header_value('X-Fleet-Nonce'));
+    $signature = strtolower(header_value('X-Fleet-Signature'));
+    if (!ctype_digit($timestamp) || preg_match('/^[a-f0-9]{32}$/', $nonce) !== 1
+        || preg_match('/^[a-f0-9]{64}$/', $signature) !== 1) {
+        reply(401, ['error' => 'invalid_authentication']);
+    }
+    $skew = max(15, min(300, (int) env_value('FLEET_GEO_MAX_CLOCK_SKEW', '60')));
+    if (abs(time() - (int) $timestamp) > $skew) reply(401, ['error' => 'timestamp_out_of_window']);
+
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $target = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    if ($target === '' || $target[0] !== '/' || str_contains($target, '#')) {
+        reply(400, ['error' => 'invalid_request_target']);
+    }
+    $canonical = implode("\n", [$timestamp, $nonce, $method, $target, hash('sha256', $body)]);
+    $expected = hash_hmac('sha256', $canonical, $secret);
+    if (!hash_equals($expected, $signature)) reply(401, ['error' => 'invalid_signature']);
+
+    try {
+        $insert = $pdo->prepare('INSERT INTO fleet_geo_nonces (nonce) VALUES (?) ON CONFLICT (nonce) DO NOTHING');
+        $insert->execute([$nonce]);
+        if ($insert->rowCount() !== 1) reply(401, ['error' => 'replayed_request']);
+    } catch (PDOException $e) {
+        throw new RuntimeException('Geo replay protection storage failed.', 0, $e);
+    }
+
+    $client = hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $minute = (int) floor(time() / 60) * 60;
+    $limit = max(10, min(600, (int) env_value('FLEET_GEO_RATE_LIMIT', '120')));
+    $rate = $pdo->prepare(
+        'INSERT INTO fleet_geo_rate_limits (bucket_key, window_started_at, request_count)
+         VALUES (?, to_timestamp(?), 1)
+         ON CONFLICT (bucket_key, window_started_at)
+         DO UPDATE SET request_count = fleet_geo_rate_limits.request_count + 1
+         RETURNING request_count'
+    );
+    $rate->execute([$client, $minute]);
+    if ((int) $rate->fetchColumn() > $limit) reply(429, ['error' => 'rate_limit_exceeded']);
+
+    // Opportunistic bounded cleanup; old replay/rate records are not needed.
+    if (((int) $timestamp % 97) === 0) {
+        $pdo->exec("DELETE FROM fleet_geo_nonces WHERE received_at < now() - interval '10 minutes'");
+        $pdo->exec("DELETE FROM fleet_geo_rate_limits WHERE window_started_at < now() - interval '2 hours'");
+    }
+}
+
+function decode_json_body(string $body): array
+{
+    try {
+        $data = json_decode($body, true, 32, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        reply(400, ['error' => 'invalid_json']);
+    }
+    if (!is_array($data)) reply(400, ['error' => 'invalid_json_object']);
+    return $data;
+}
+
+function validate_refs(mixed $value, int $max = 12): array
+{
+    if (!is_array($value) || count($value) < 1 || count($value) > $max) {
+        reply(422, ['error' => 'invalid_geo_refs']);
+    }
+    $refs = [];
+    foreach ($value as $ref) {
+        if (!is_string($ref) || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', trim($ref)) !== 1) {
+            reply(422, ['error' => 'invalid_geo_ref']);
+        }
+        $refs[] = strtolower(trim($ref));
+    }
+    return $refs;
+}
+
+function resolve_places(PDO $pdo, array $refs): array
+{
+    $unique = array_values(array_unique($refs));
+    $marks = implode(',', array_fill(0, count($unique), '?'));
+    $q = $pdo->prepare("SELECT geo_ref::text AS geo_ref, ST_Y(geom) AS latitude, ST_X(geom) AS longitude, label FROM fleet_geo_places WHERE is_active = TRUE AND geo_ref IN ($marks)");
+    $q->execute($unique);
+    $found = [];
+    foreach ($q->fetchAll() as $row) $found[strtolower($row['geo_ref'])] = $row;
+    if (count($found) !== count($unique)) reply(422, ['error' => 'unknown_or_inactive_geo_ref']);
+    $ordered = [];
+    foreach ($refs as $ref) $ordered[] = $found[$ref];
+    return $ordered;
+}
+
+function valhalla_route(array $places, string $profile): array
+{
+    $base = rtrim(env_value('FLEET_GEO_VALHALLA_URL', 'http://127.0.0.1:8002'), '/');
+    $parts = parse_url($base);
+    if (!is_array($parts) || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+        || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+        throw new RuntimeException('Valhalla URL is invalid.');
+    }
+    $costing = ['auto' => 'auto', 'bus' => 'bus', 'truck' => 'truck'][$profile] ?? null;
+    if ($costing === null) reply(422, ['error' => 'invalid_vehicle_profile']);
+    $locations = [];
+    foreach ($places as $place) {
+        $locations[] = [
+            'lat' => (float) $place['latitude'],
+            'lon' => (float) $place['longitude'],
+            'type' => 'break',
+        ];
+    }
+    $payload = json_encode([
+        'locations' => $locations,
+        'costing' => $costing,
+        'units' => 'kilometers',
+        'directions_type' => 'maneuvers',
+    ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+    $ch = curl_init($base . '/route');
+    if ($ch === false) throw new RuntimeException('Unable to initialize Valhalla request.');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        CURLOPT_MAXFILESIZE => 2000000,
+    ]);
+    $raw = curl_exec($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $err = curl_errno($ch);
+    curl_close($ch);
+    if (!is_string($raw) || $err !== 0 || strlen($raw) > 2000000) {
+        throw new RuntimeException('Valhalla is unavailable or returned an oversized response.');
+    }
+    if ($status < 200 || $status >= 300) reply(422, ['error' => 'route_not_found']);
+    try {
+        $data = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        throw new RuntimeException('Valhalla returned invalid JSON.');
+    }
+    $trip = $data['trip'] ?? null;
+    $summary = is_array($trip) ? ($trip['summary'] ?? null) : null;
+    $legs = is_array($trip) ? ($trip['legs'] ?? null) : null;
+    if (!is_array($summary) || !is_array($legs) || count($legs) !== count($places) - 1
+        || !isset($summary['length'], $summary['time'])
+        || !is_numeric($summary['length']) || !is_numeric($summary['time'])
+        || (float) $summary['length'] <= 0 || (float) $summary['time'] <= 0) {
+        reply(422, ['error' => 'route_not_found']);
+    }
+    $normalizedLegs = [];
+    foreach ($legs as $leg) {
+        $legSummary = $leg['summary'] ?? null;
+        if (!is_array($legSummary) || !isset($legSummary['length'], $legSummary['time'], $leg['shape'])
+            || !is_numeric($legSummary['length']) || !is_numeric($legSummary['time'])
+            || (float) $legSummary['length'] <= 0 || (float) $legSummary['time'] <= 0
+            || !is_string($leg['shape']) || $leg['shape'] === '') {
+            reply(502, ['error' => 'invalid_route_response']);
+        }
+        $normalizedLegs[] = [
+            'distance_m' => (int) round((float) $legSummary['length'] * 1000),
+            'duration_s' => (int) round((float) $legSummary['time']),
+            'shape' => $leg['shape'],
+            'maneuvers' => is_array($leg['maneuvers'] ?? null) ? $leg['maneuvers'] : [],
+        ];
+    }
+    return [
+        'status' => 'ok',
+        'distance_m' => (int) round((float) $summary['length'] * 1000),
+        'duration_s' => (int) round((float) $summary['time']),
+        'legs' => $normalizedLegs,
+        'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        'traffic_live' => false,
+    ];
+}
+
+try {
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $target = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $path = (string) (parse_url($target, PHP_URL_PATH) ?? '');
+    $body = request_body();
+    $pdo = db();
+    authenticate($pdo, $body);
+
+    if ($method === 'GET' && $path === '/internal/fleet/v1/places/search') {
+        $query = trim((string) ($_GET['q'] ?? ''));
+        $limit = max(1, min(25, (int) ($_GET['limit'] ?? 20)));
+        if ($query === '' || mb_strlen($query, 'UTF-8') > 160) reply(422, ['error' => 'invalid_search_query']);
+        $stmt = $pdo->prepare(
+            "SELECT geo_ref::text AS geo_ref, label, kind, display_address
+             FROM fleet_geo_places
+             WHERE is_active = TRUE
+               AND (label ILIKE :pattern OR display_address ILIKE :pattern OR search_text ILIKE :pattern
+                    OR similarity(label, :query) > 0.18)
+             ORDER BY GREATEST(similarity(label, :query), similarity(search_text, :query)) DESC, label
+             LIMIT :limit"
+        );
+        $stmt->bindValue(':pattern', '%' . addcslashes($query, '%_\\') . '%', PDO::PARAM_STR);
+        $stmt->bindValue(':query', $query, PDO::PARAM_STR);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        reply(200, ['items' => $stmt->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
+    }
+
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/resolve') {
+        $input = decode_json_body($body);
+        $refs = validate_refs($input['geo_refs'] ?? null, 25);
+        $rows = resolve_places($pdo, $refs);
+        reply(200, ['items' => $rows, 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
+    }
+
+    if ($method === 'POST' && $path === '/internal/fleet/v1/route/vehicle') {
+        $input = decode_json_body($body);
+        $refs = validate_refs($input['geo_refs'] ?? null, 12);
+        if (count($refs) < 2) reply(422, ['error' => 'at_least_two_stops_required']);
+        $profile = (string) ($input['profile'] ?? 'auto');
+        if (!in_array($profile, ['auto', 'bus', 'truck'], true)) reply(422, ['error' => 'invalid_vehicle_profile']);
+        $places = resolve_places($pdo, $refs);
+        reply(200, valhalla_route($places, $profile));
+    }
+
+    reply(404, ['error' => 'not_found']);
+} catch (Throwable $e) {
+    error_log('Fleet Geo API failure: ' . get_class($e));
+    reply(503, ['error' => 'geo_service_unavailable']);
+}
