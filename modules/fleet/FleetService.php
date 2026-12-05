@@ -898,10 +898,8 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             }
         }
         $allGeoRefs = array_values(array_unique($allGeoRefs));
-        $allGeoCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        foreach ($allGeoRefs as $geoRef) {
-            $allGeoCheck->execute([$geoRef]);
-            if (!$allGeoCheck->fetchColumn()) throw new RuntimeException('یکی از نقاط مسیر در فهرست نقاط مکانی فعال نیست.');
+        if (!fleet_request_geo_refs_resolved($pdo, $allGeoRefs)) {
+            throw new RuntimeException('یکی از نقاط مسیر در مقصدهای فعال ناوگان یا مکان‌های عمومی نقشه ثبت نشده است.');
         }
         foreach ($allGeoRefs as $geoRef) {
             $destQ = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_restricted = 1 AND is_active = 1');
