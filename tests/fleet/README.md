@@ -228,3 +228,5 @@ bash tests/fleet/run-geo-lint.sh
 - route duration فعلی فقط زمان رانندگی Valhalla است؛ تست باید نشان دهد فقط مسیرهایی که به‌تنهایی از کل پنجره بیشترند رد می‌شوند. زمان توقف و dwell فعلاً وارد برآورد نیست و نباید به‌عنوان ETA کامل نمایش داده شود.
 
 - MapLibre v6 direct browser ESM auto-detects the matching same-origin worker; vendor package includes only maplibre-gl.mjs, maplibre-gl-worker.mjs, CSS and license. No extra shared-worker file is expected.
+
+- استخراج PBF باید relationهای boundary را نیز به‌صورت کامل نگه دارد؛ osmium extract با strategy smart و گزینه‌های types=multipolygon,boundary و tags=boundary=administrative اجرا می‌شود تا خطوط مرز اداری در MVT ناقص نشوند.

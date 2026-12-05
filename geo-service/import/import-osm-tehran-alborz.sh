@@ -76,7 +76,7 @@ SQL
 
 TMP_CLIPPED="$CLIPPED_FILE.part"
 rm -f "$TMP_CLIPPED"
-osmium extract --polygon="$POLY_FILE" --strategy=smart --output="$TMP_CLIPPED" "$PBF_FILE"
+osmium extract --polygon="$POLY_FILE" --strategy=smart -S types=multipolygon,boundary -S tags=boundary=administrative --output="$TMP_CLIPPED" "$PBF_FILE"
 [[ -s "$TMP_CLIPPED" ]] || { echo "Clipped PBF is empty." >&2; exit 5; }
 mv "$TMP_CLIPPED" "$CLIPPED_FILE"
 sha256sum "$CLIPPED_FILE" | tee "$DATA_DIR/tehran-alborz.osm.pbf.sha256"
