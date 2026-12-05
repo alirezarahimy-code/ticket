@@ -1117,10 +1117,13 @@ function fleet_create_transfer_leg(array $user, array $input): int
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $placeCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        foreach ([$handoverGeo, $destinationGeo] as $geoRef) {
-            $placeCheck->execute([$geoRef]);
-            if (!$placeCheck->fetchColumn()) throw new RuntimeException('محل تحویل و مقصد ادامه سفر باید نقاط مکانی فعال باشند.');
+        $destinationCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $destinationCheck->execute([$destinationGeo]);
+        if (!$destinationCheck->fetchColumn()) {
+            throw new RuntimeException('مقصد نهایی مرحله جدید باید در فهرست مقصدهای فعال ناوگان ثبت شده باشد.');
+        }
+        if (!fleet_request_geo_refs_resolved($pdo, [$handoverGeo, $destinationGeo])) {
+            throw new RuntimeException('محل تحویل باید یک مقصد فعال ناوگان یا مکان عمومی معتبر روی نقشه باشد.');
         }
         $missionLock = $pdo->prepare('SELECT id, status FROM fleet_missions WHERE id = ? FOR UPDATE');
         $missionLock->execute([$missionId]);
