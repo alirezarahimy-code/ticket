@@ -13,3 +13,8 @@ pwsh -File .\\scripts\\vendor-maplibre.ps1
 The script uses npm only as a build-time acquisition tool, copies the ESM bundle, worker, worker shared module, CSS and license into this directory, and writes SHA-256 checksums. The worker and shared module must remain siblings. The app does not need npm, Node.js or internet access at runtime.
 
 Until the script has been run and the resulting files have been deployed, the map UI will show an asset-load error. No third-party tiles, fonts, glyphs or styles are fetched from the internet. This first UI deliberately omits text labels until a locally hosted glyph/font pipeline is installed and tested.
+
+
+## Persian label fonts
+
+Noto Sans Arabic is pinned to Fontsource package 5.3.0 under SIL OFL-1.1. Run `bash scripts/vendor-map-fonts.sh` or `pwsh -File .\\scripts\\vendor-map-fonts.ps1` to copy Arabic and Latin 400/700 WOFF2 subsets and the license into `assets/fonts/`. MapLibre GL JS 6.7+ uses local `font-faces`; the map style adds Persian labels only when all four local font files exist. No glyph CDN or RTL plugin is used.
