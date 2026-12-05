@@ -322,9 +322,11 @@ try {
         $limit = max(1, min(25, (int) ($_GET['limit'] ?? 20)));
         if ($query === '' || mb_strlen($query, 'UTF-8') > 160) reply(422, ['error' => 'invalid_search_query']);
         $stmt = $pdo->prepare(
-            "SELECT geo_ref::text AS geo_ref, label, kind, display_address
+            "SELECT geo_ref::text AS geo_ref, label, kind, display_address,
+                    CASE WHEN source_id LIKE 'osm:%' THEN 1 ELSE 0 END AS is_public_osm
              FROM fleet_geo_places
              WHERE is_active = TRUE
+               AND (source_id LIKE 'osm:%' OR source_id LIKE 'org:destination:%')
                AND fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text) ILIKE :pattern
              ORDER BY similarity(
                  fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text),
