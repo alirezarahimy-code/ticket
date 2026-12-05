@@ -1661,12 +1661,13 @@ function fleet_add_executive_stop(array $user, array $input): int
         $serviceRow = $service->fetch(PDO::FETCH_ASSOC);
         if (!$serviceRow) throw new RuntimeException('سرویس فعال پیدا نشد.');
         if ($memberId !== null) {
-            $member = $pdo->prepare('SELECT id, home_geo_ref FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE');
+            $member = $pdo->prepare('SELECT id, home_geo_ref, pickup_sequence FROM fleet_executive_service_members WHERE id = ? AND service_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE');
             $member->execute([$memberId, $serviceId]);
             $memberRow = $member->fetch(PDO::FETCH_ASSOC);
             $expectedHomeType = $serviceRow['service_period'] === 'morning' ? 'pickup' : 'dropoff';
-            if (!$memberRow || (string) $memberRow['home_geo_ref'] !== $geoRef || $stopType !== $expectedHomeType) {
-                throw new RuntimeException('توقف عضو باید با شناسه منزل و جهت سرویس او مطابقت داشته باشد؛ توقف منزل هنگام افزودن عضو خودکار ایجاد می‌شود.');
+            $expectedSequence = (int) ($memberRow['pickup_sequence'] ?? 0) + ($serviceRow['service_period'] === 'evening' ? 1 : 0);
+            if (!$memberRow || (string) $memberRow['home_geo_ref'] !== $geoRef || $stopType !== $expectedHomeType || $sequence !== $expectedSequence) {
+                throw new RuntimeException('توقف عضو باید با منزل، جهت سرویس و ترتیب ثبت‌شده همان عضو مطابقت داشته باشد؛ توقف منزل هنگام افزودن عضو خودکار ایجاد می‌شود.');
             }
         } else {
             $expectedOfficeType = $serviceRow['service_period'] === 'morning' ? 'dropoff' : 'pickup';
@@ -1674,6 +1675,18 @@ function fleet_add_executive_stop(array $user, array $input): int
             $place = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
             $place->execute([$geoRef]);
             if (!$place->fetchColumn()) throw new RuntimeException('توقف سازمانی باید به یک نقطه مکانی فعال در فهرست مقصدها متصل باشد.');
+            $officeCount = $pdo->prepare('SELECT COUNT(*) FROM fleet_executive_service_stops WHERE service_id = ? AND member_id IS NULL AND is_active = 1');
+            $officeCount->execute([$serviceId]);
+            if ((int) $officeCount->fetchColumn() > 0) throw new RuntimeException('برای هر سرویس فقط یک توقف سازمانی فعال مجاز است.');
+            $memberBounds = $pdo->prepare('SELECT COUNT(*), COALESCE(MAX(sequence_no), 0) FROM fleet_executive_service_stops WHERE service_id = ? AND member_id IS NOT NULL AND is_active = 1');
+            $memberBounds->execute([$serviceId]);
+            [$memberStopCount, $maxMemberSequence] = $memberBounds->fetch(PDO::FETCH_NUM);
+            if ($serviceRow['service_period'] === 'evening' && ($sequence !== 1 || (int) $memberStopCount > 0)) {
+                throw new RuntimeException('توقف سازمان در سرویس عصر باید اولین توقف و پیش از منزل مدیران باشد.');
+            }
+            if ($serviceRow['service_period'] === 'morning' && $sequence <= (int) $maxMemberSequence) {
+                throw new RuntimeException('توقف سازمان در سرویس صبح باید پس از تمام توقف‌های منزل مدیران قرار گیرد.');
+            }
         }
         $sequenceCheck = $pdo->prepare('SELECT id FROM fleet_executive_service_stops WHERE service_id = ? AND sequence_no = ? LIMIT 1 FOR UPDATE');
         $sequenceCheck->execute([$serviceId, $sequence]);
@@ -1714,29 +1727,42 @@ function fleet_create_executive_run(array $user, array $input): int
         $earliestTarget = $targetTimestamp - ((int) $service['window_before_minutes'] * 60);
         $latestTarget = $targetTimestamp + ((int) $service['window_after_minutes'] * 60);
         if ($anchorTimestamp < $earliestTarget || $anchorTimestamp > $latestTarget) throw new RuntimeException('زمان اجرای سرویس با بازه هدف تعریف‌شده برای سرویس سازگار نیست.');
-        $stopsQ = $pdo->prepare('SELECT s.id, s.sequence_no, s.member_id, s.stop_type, s.geo_ref, m.member_name_snapshot, m.home_geo_ref, m.is_active AS member_active, m.valid_from, m.valid_until FROM fleet_executive_service_stops s LEFT JOIN fleet_executive_service_members m ON m.id = s.member_id WHERE s.service_id = ? AND s.is_active = 1 ORDER BY s.sequence_no');
+        $stopsQ = $pdo->prepare('SELECT s.id, s.sequence_no, s.member_id, s.stop_type, s.geo_ref, m.member_name_snapshot, m.home_geo_ref, m.pickup_sequence, m.is_active AS member_active, m.valid_from, m.valid_until FROM fleet_executive_service_stops s LEFT JOIN fleet_executive_service_members m ON m.id = s.member_id WHERE s.service_id = ? AND s.is_active = 1 ORDER BY s.sequence_no');
         $stopsQ->execute([$serviceId]);
         $stops = $stopsQ->fetchAll(PDO::FETCH_ASSOC);
         if (!$stops) throw new RuntimeException('پیش از برنامه‌ریزی اجرا، حداقل یک توقف فعال برای سرویس تعریف کنید.');
         $homeStopType = $service['service_period'] === 'morning' ? 'pickup' : 'dropoff';
-        foreach ($stops as $stop) {
+        $expectedOfficeType = $service['service_period'] === 'morning' ? 'dropoff' : 'pickup';
+        $officeStops = [];
+        $seenMembers = [];
+        foreach ($stops as $index => $stop) {
+            if ((int) $stop['sequence_no'] !== $index + 1) {
+                throw new RuntimeException('شماره توقف‌های سرویس باید پیوسته و بدون فاصله باشد؛ ترتیب را اصلاح کنید.');
+            }
             if ($stop['member_id'] !== null) {
+                $memberIdInStop = (int) $stop['member_id'];
+                if (isset($seenMembers[$memberIdInStop])) throw new RuntimeException('برای یک عضو بیش از یک توقف فعال تعریف شده است.');
+                $seenMembers[$memberIdInStop] = true;
+                $expectedMemberSequence = (int) ($stop['pickup_sequence'] ?? $stop['sequence_no']) + ($service['service_period'] === 'evening' ? 1 : 0);
                 if ((int) ($stop['member_active'] ?? 0) !== 1 || (string) $stop['valid_from'] > $serviceDate || (!empty($stop['valid_until']) && (string) $stop['valid_until'] < $serviceDate)) {
                     throw new RuntimeException('یکی از اعضای متصل به توقف در تاریخ اجرای سرویس معتبر نیست.');
                 }
-                if ($stop['stop_type'] === $homeStopType && (string) $stop['geo_ref'] !== (string) $stop['home_geo_ref']) {
-                    throw new RuntimeException('شناسه مکانی توقف منزل با محل ثبت‌شده عضو سرویس مطابقت ندارد.');
+                if ($stop['stop_type'] !== $homeStopType || (string) $stop['geo_ref'] !== (string) $stop['home_geo_ref'] || (int) $stop['sequence_no'] !== $expectedMemberSequence) {
+                    throw new RuntimeException('نوع، ترتیب یا شناسه مکانی توقف منزل با اطلاعات عضو سرویس مطابقت ندارد.');
                 }
             } else {
+                $officeStops[] = $stop;
+                if ($stop['stop_type'] !== $expectedOfficeType) throw new RuntimeException('نوع توقف سازمانی با جهت سرویس صبح/عصر سازگار نیست.');
                 $place = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
                 $place->execute([(string) $stop['geo_ref']]);
                 if (!$place->fetchColumn()) throw new RuntimeException('توقف سازمانی اجرای سرویس دیگر در فهرست نقاط مکانی فعال نیست.');
             }
         }
-        $officeStop = $service['service_period'] === 'morning' ? $stops[count($stops) - 1] : $stops[0];
-        $expectedOfficeType = $service['service_period'] === 'morning' ? 'dropoff' : 'pickup';
-        if ($officeStop['member_id'] !== null || $officeStop['stop_type'] !== $expectedOfficeType) {
-            throw new RuntimeException('توقف سازمانی باید در انتهای سرویس صبحگاهی یا ابتدای سرویس عصرگاهی تعریف شده باشد.');
+        if (count($officeStops) !== 1) throw new RuntimeException('هر اجرای سرویس باید دقیقاً یک توقف سازمانی داشته باشد.');
+        $officeStop = $officeStops[0];
+        $expectedOfficeSequence = $service['service_period'] === 'morning' ? count($stops) : 1;
+        if ((int) $officeStop['sequence_no'] !== $expectedOfficeSequence) {
+            throw new RuntimeException('توقف سازمانی باید در انتهای سرویس صبحگاهی یا ابتدای سرویس عصرگاهی قرار گیرد.');
         }
         $driverQ = $pdo->prepare('SELECT d.default_vehicle_id, d.is_active, u.is_active AS user_active FROM fleet_drivers d JOIN users u ON u.id = d.user_id WHERE d.id = ? FOR UPDATE');
         $driverQ->execute([$driverId]);
