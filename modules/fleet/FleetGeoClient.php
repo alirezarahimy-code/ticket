@@ -49,9 +49,6 @@ function fleet_geo_validate_refs(array $geoRefs, int $max = 25): array
         }
         $validated[] = strtolower(trim($geoRef));
     }
-    if (count(array_unique($validated)) !== count($validated)) {
-        throw new RuntimeException('یک نقطه مکانی در فهرست توقف‌ها تکرار شده است.');
-    }
     return $validated;
 }
 
