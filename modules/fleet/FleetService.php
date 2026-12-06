@@ -980,6 +980,27 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         if (!fleet_request_geo_refs_resolved($pdo, $allGeoRefs)) {
             throw new RuntimeException('یکی از نقاط مسیر در مقصدهای فعال ناوگان یا مکان‌های عمومی نقشه ثبت نشده است.');
         }
+        // Re-run the vehicle route at approval time. A candidate may have been
+        // generated before the routing service became unavailable or before its
+        // route graph/configuration changed; never approve from a stale snapshot.
+        $approvalRouteGeoRefs = array_values(array_filter(array_map(
+            static fn(array $stop): string => trim((string) ($stop['geo_ref'] ?? '')),
+            $baselineStops ?? []
+        )));
+        if (count($approvalRouteGeoRefs) < 2 || !function_exists('fleet_geo_configured') || !fleet_geo_configured()) {
+            throw new RuntimeException('موتور مسیریابی خودرو برای تأیید نهایی در دسترس یا پیکربندی نیست؛ پیشنهاد جدید را پس از رفع مشکل مسیر ایجاد کنید.');
+        }
+        try {
+            $approvalRoute = fleet_geo_route_vehicle($approvalRouteGeoRefs, 'auto');
+        } catch (Throwable $routeError) {
+            error_log('[fleet] route feasibility unavailable during approval for mission ' . $missionId . ': ' . $routeError->getMessage());
+            throw new RuntimeException('محاسبه مسیر خودرو هنگام تأیید ناموفق بود؛ تخصیص تا دسترس‌پذیری مجدد سرویس متوقف شد.');
+        }
+        if (!isset($approvalRoute['duration_s']) || !is_numeric($approvalRoute['duration_s'])
+            || (float) $approvalRoute['duration_s'] < 0
+            || (float) $approvalRoute['duration_s'] > max(0, strtotime($end) - strtotime($start))) {
+            throw new RuntimeException('مسیر خودرو در زمان تأیید معتبر نیست یا در پنجره زمانی مأموریت جا نمی‌شود.');
+        }
         foreach ($allGeoRefs as $geoRef) {
             $destQ = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_restricted = 1 AND is_active = 1');
             $destQ->execute([$geoRef]);
