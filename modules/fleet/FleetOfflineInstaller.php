@@ -113,23 +113,82 @@ function fleet_offline_stream_copy(string $srcPath, string $destPath, bool $move
         @chmod($destPath, 0644);
         return;
     }
-    $tmp = $destPath . '.part.' . bin2hex(random_bytes(6));
-    $in = @fopen($srcPath, 'rb');
-    if ($in === false) {
-        throw new RuntimeException('بازکردن فایل مبدأ ناموفق بود: ' . basename($srcPath));
-    }
-    $out = @fopen($tmp, 'wb');
-    if ($out === false) {
-        fclose($in);
-        throw new RuntimeException('ایجاد فایل موقت مقصد ناموفق بود: ' . basename($destPath));
-    }
-    $copied = stream_copy_to_stream($in, $out);
-    fclose($in);
-    fclose($out);
     $expected = @filesize($srcPath);
-    if ($copied === false || ($expected !== false && $copied !== $expected)) {
-        @unlink($tmp);
-        throw new RuntimeException('کپی فایل ناقص انجام شد (فضای دیسک را بررسی کنید): ' . basename($srcPath));
+    $free = @disk_free_space($dir);
+    if ($expected !== false && $expected > 0 && $free !== false && $free < ($expected + 8_388_608)) {
+        throw new RuntimeException(
+            'فضای خالی دیسک برای کپی «' . basename($srcPath) . '» کافی نیست (موردنیاز: '
+            . fleet_offline_format_bytes((int) $expected) . ' — فضای خالی: '
+            . fleet_offline_format_bytes((int) $free)
+            . '). می‌توانید در بخش «تنظیمات اختیاری» تیک «انتقال فایل بزرگ .osm.pbf به‌جای کپی» را بزنید.'
+        );
+    }
+    $tmp = $destPath . '.part.' . bin2hex(random_bytes(6));
+    $copiedOk = false;
+    $copiedBytes = 0;
+
+    // 1) Prefer OS-native file copy (Win32 CopyFileEx on Windows — avoids PHP stream_copy_to_stream mmap limits on >200 MB files)
+    if (@copy($srcPath, $tmp)) {
+        clearstatcache(true, $tmp);
+        $tmpSize = @filesize($tmp);
+        if ($tmpSize !== false && ($expected === false || $tmpSize === $expected)) {
+            $copiedOk = true;
+            $copiedBytes = (int) $tmpSize;
+        } else {
+            @unlink($tmp);
+        }
+    }
+
+    // 2) Fallback: strict 2 MB chunked streaming copy
+    if (!$copiedOk) {
+        $in = @fopen($srcPath, 'rb');
+        if ($in === false) {
+            throw new RuntimeException('بازکردن فایل مبدأ ناموفق بود: ' . basename($srcPath));
+        }
+        $out = @fopen($tmp, 'wb');
+        if ($out === false) {
+            fclose($in);
+            throw new RuntimeException('ایجاد فایل موقت مقصد ناموفق بود: ' . basename($destPath));
+        }
+        $copiedBytes = 0;
+        $writeErr = false;
+        while (!feof($in)) {
+            $buf = fread($in, 2_097_152);
+            if ($buf === false) {
+                $writeErr = true;
+                break;
+            }
+            if ($buf === '') {
+                continue;
+            }
+            $len = strlen($buf);
+            $writtenTotal = 0;
+            while ($writtenTotal < $len) {
+                $w = @fwrite($out, $writtenTotal === 0 ? $buf : substr($buf, $writtenTotal));
+                if ($w === false || $w === 0) {
+                    $writeErr = true;
+                    break 2;
+                }
+                $writtenTotal += $w;
+            }
+            $copiedBytes += $writtenTotal;
+        }
+        fflush($out);
+        fclose($in);
+        fclose($out);
+        clearstatcache(true, $tmp);
+        $tmpSize = @filesize($tmp);
+        if ($writeErr || ($expected !== false && $tmpSize !== $expected)) {
+            @unlink($tmp);
+            $freeNow = @disk_free_space($dir);
+            $detail = 'کپی‌شده: ' . fleet_offline_format_bytes($copiedBytes)
+                . ($expected !== false ? ' از ' . fleet_offline_format_bytes((int) $expected) : '')
+                . ($freeNow !== false ? ' · فضای خالی دیسک: ' . fleet_offline_format_bytes((int) $freeNow) : '');
+            throw new RuntimeException(
+                'کپی فایل ناقص انجام شد (' . $detail . '): ' . basename($srcPath)
+                . ' — پیشنهاد: در «تنظیمات اختیاری» تیک «انتقال فایل بزرگ .osm.pbf به‌جای کپی» را بزنید.'
+            );
+        }
     }
     @chmod($tmp, 0644);
     if (!@rename($tmp, $destPath)) {
@@ -874,11 +933,17 @@ function fleet_offline_generate_host_scripts(
     $certSlash = str_replace('\\', '/', $certDir . '/fleet-geo.crt');
     $keySlash = str_replace('\\', '/', $certDir . '/fleet-geo.key');
 
+    // Detect XAMPP/Apache root dynamically from APP_ROOT if hosted inside .../xampp/htdocs/...
+    $xamppHint = 'C:/xampp';
+    if (preg_match('#^([A-Za-z]:[/\\\\][^/\\\\]*xampp[^/\\\\]*)[/\\\\]htdocs#i', $root, $xm) === 1) {
+        $xamppHint = str_replace('\\', '/', $xm[1]);
+    }
+
     // Ready-to-include Apache VirtualHost (works on XAMPP, WAMP, Laragon, Apache24, Linux Apache — NO Docker!)
     $apacheConf = "# Fleet Offline Geo API — Native Apache HTTPS VirtualHost (NO Docker)\n"
         . "# 1. Make sure mod_ssl & mod_rewrite are enabled in Apache (httpd.conf).\n"
         . "# 2. Make sure extension=pdo_pgsql is enabled in php.ini.\n"
-        . "#    (On Windows XAMPP/mod_php, also add: LoadFile \"C:/xampp/php/libpq.dll\" before php_module)\n"
+        . "#    (On Windows XAMPP/mod_php, also add: LoadFile \"{$xamppHint}/php/libpq.dll\" before php_module)\n"
         . "# 3. Include this file at the bottom of httpd.conf (or sites-enabled) and restart Apache.\n\n"
         . "Listen 127.0.0.1:{$tlsPort}\n"
         . "<VirtualHost 127.0.0.1:{$tlsPort}>\n"
@@ -955,7 +1020,15 @@ function fleet_offline_generate_host_scripts(
         . "    exit 2\n"
         . "  fi\n"
         . "done\n\n"
-        . "[[ -s \"\$PBF_FILE\" ]] || { echo \"فایل نقشه یافت نشد: \$PBF_FILE — ابتدا در تنظیمات سامانه دکمهٔ نصب را بزنید.\" >&2; exit 3; }\n\n"
+        . "[[ -s \"\$PBF_FILE\" ]] || {\n"
+        . "  PBF_FALLBACK=\$(ls -1t \"\$OFFLINE_DIR\"/iran*.osm.pbf \"\$OFFLINE_DIR\"/*.osm.pbf 2>/dev/null | head -n1 || true)\n"
+        . "  if [[ -n \"\$PBF_FALLBACK\" && -s \"\$PBF_FALLBACK\" ]]; then\n"
+        . "    PBF_FILE=\"\$PBF_FALLBACK\"\n"
+        . "    echo \"استفاده مستقیم از فایل نقشه در پوشهٔ drop: \$PBF_FILE\"\n"
+        . "  else\n"
+        . "    echo \"فایل نقشه یافت نشد: \$PBF_FILE — ابتدا در تنظیمات سامانه دکمهٔ نصب را بزنید.\" >&2; exit 3;\n"
+        . "  fi\n"
+        . "}\n\n"
         . "run_pg_admin() {\n"
         . "  if [[ -n \"\${PGUSER:-}\" ]]; then\n"
         . "    psql -v ON_ERROR_STOP=1 -h \"\$DB_HOST\" -p \"\$DB_PORT\" \"\$@\"\n"
@@ -1029,6 +1102,7 @@ function fleet_offline_generate_host_scripts(
         . "  [string]\$PgSuperPassword = '',\n"
         . "  [int]\$CacheMB = 1024,\n"
         . "  [switch]\$WithRouting,\n"
+        . "  [switch]\$ConfigureApache,\n"
         . "  [switch]\$ForceReimport,\n"
         . "  [switch]\$KeepAllIran\n"
         . ")\n"
@@ -1045,6 +1119,12 @@ function fleet_offline_generate_host_scripts(
         . "\$DbPort     = '{$pgPort}'\n"
         . "\$DbName     = '{$pgDb}'\n"
         . "\$DbUser     = '{$pgUser}'\n\n"
+        . "# Detect XAMPP root automatically (e.g. D:\\xampp when running inside D:\\xampp\\htdocs\\ticket)\n"
+        . "\$XamppRoot = \$null\n"
+        . "if (\$AppRoot -match '^([A-Za-z]:\\\\[^\\\\]*xampp[^\\\\]*)\\\\htdocs') { \$XamppRoot = \$Matches[1] }\n"
+        . "if (-not \$XamppRoot) {\n"
+        . "  foreach (\$xc in @('C:\\xampp','D:\\xampp','E:\\xampp')) { if (Test-Path (Join-Path \$xc 'apache\\conf\\httpd.conf')) { \$XamppRoot = \$xc; break } }\n"
+        . "}\n\n"
         . "# Read generated DB password from .env.fleet\n"
         . "\$DbPass = ''\n"
         . "if (Test-Path \$EnvFile) {\n"
@@ -1052,14 +1132,26 @@ function fleet_offline_generate_host_scripts(
         . "    if (\$line -match '^FLEET_GEO_DB_PASSWORD=(.+)\$') { \$DbPass = \$Matches[1].Trim(); break }\n"
         . "  }\n"
         . "}\n"
-        . "if (-not \$DbPass) { throw 'FLEET_GEO_DB_PASSWORD not found in .env.fleet. Re-run installer from Fleet Settings.' }\n"
-        . "if (-not (Test-Path \$PbfFile)) { throw \"Map file missing: \$PbfFile. Click the Install button in Fleet Settings first.\" }\n\n"
+        . "if (-not \$DbPass) { throw 'FLEET_GEO_DB_PASSWORD not found in .env.fleet. Re-run installer from Fleet Settings.' }\n\n"
+        . "# Accept PBF in geo-service\\data\\ OR directly in storage\\fleet-offline\\iran-*.osm.pbf (saves 230 MB disk!)\n"
+        . "if (-not (Test-Path \$PbfFile) -or (Get-Item \$PbfFile).Length -le 0) {\n"
+        . "  \$dropPbf = Get-ChildItem -Path \$OfflineDir -Filter 'iran*.osm.pbf' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1\n"
+        . "  if (-not \$dropPbf) {\n"
+        . "    \$dropPbf = Get-ChildItem -Path \$OfflineDir -Filter '*.osm.pbf' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1\n"
+        . "  }\n"
+        . "  if (\$dropPbf) {\n"
+        . "    \$PbfFile = \$dropPbf.FullName\n"
+        . "    Write-Host \"Using PBF directly from drop folder: \$PbfFile\" -ForegroundColor Cyan\n"
+        . "  } else {\n"
+        . "    throw \"Map file (.osm.pbf) not found in geo-service\\data\\ or storage\\fleet-offline\\.\"\n"
+        . "  }\n"
+        . "}\n\n"
         . "# 1) Locate psql.exe (PostgreSQL 15-19)\n"
         . "\$Psql = \$null\n"
         . "\$cmdPsql = Get-Command psql.exe -ErrorAction SilentlyContinue\n"
         . "if (\$cmdPsql) { \$Psql = \$cmdPsql.Source }\n"
         . "if (-not \$Psql) {\n"
-        . "  foreach (\$drv in @('C:', 'D:', 'E:')) {\n"
+        . "  foreach (\$drv in @('C:', 'D:', 'E:', 'F:')) {\n"
         . "    foreach (\$ver in @('16','17','18','19','15')) {\n"
         . "      \$cand = \"\$drv\\Program Files\\PostgreSQL\\\$ver\\bin\\psql.exe\"\n"
         . "      if (Test-Path \$cand) { \$Psql = \$cand; break }\n"
@@ -1106,25 +1198,30 @@ function fleet_offline_generate_host_scripts(
         . "    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR(\$bstr) }\n"
         . "  }\n"
         . "}\n\n"
+        . "function Invoke-PsqlChecked([string[]]\$PsqlArgs) {\n"
+        . "  & \$Psql @PsqlArgs\n"
+        . "  if (\$LASTEXITCODE -ne 0) { throw \"psql failed with exit code \$LASTEXITCODE\" }\n"
+        . "}\n\n"
         . "\$oldPgPass = \$env:PGPASSWORD\n"
         . "try {\n"
         . "  Write-Host '==> 1) Creating PostgreSQL role/database & PostGIS extensions...' -ForegroundColor Yellow\n"
         . "  \$env:PGPASSWORD = \$PgSuperPassword\n"
-        . "  \$roleExists = (& \$Psql -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -XAtqc \"SELECT 1 FROM pg_roles WHERE rolname = '\$DbUser'\").Trim()\n"
-        . "  if (\$roleExists -ne '1') {\n"
-        . "    & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -c \"CREATE ROLE \"\"\$DbUser\"\" LOGIN PASSWORD '\$DbPass';\"\n"
+        . "  \$roleExists = (& \$Psql -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -XAtqc \"SELECT 1 FROM pg_roles WHERE rolname = '\$DbUser'\")\n"
+        . "  if (\$LASTEXITCODE -ne 0) { throw 'Cannot connect to PostgreSQL as superuser. Check service status and password.' }\n"
+        . "  if ((\$roleExists | Out-String).Trim() -ne '1') {\n"
+        . "    Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$PgSuperUser,'-d','postgres','-c',\"CREATE ROLE \"\"\$DbUser\"\" LOGIN PASSWORD '\$DbPass';\")\n"
         . "  } else {\n"
-        . "    & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -c \"ALTER ROLE \"\"\$DbUser\"\" WITH LOGIN PASSWORD '\$DbPass';\"\n"
+        . "    Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$PgSuperUser,'-d','postgres','-c',\"ALTER ROLE \"\"\$DbUser\"\" WITH LOGIN PASSWORD '\$DbPass';\")\n"
         . "  }\n"
-        . "  \$dbExists = (& \$Psql -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -XAtqc \"SELECT 1 FROM pg_database WHERE datname = '\$DbName'\").Trim()\n"
+        . "  \$dbExists = ((& \$Psql -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -XAtqc \"SELECT 1 FROM pg_database WHERE datname = '\$DbName'\") | Out-String).Trim()\n"
         . "  if (\$dbExists -ne '1') {\n"
-        . "    & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$PgSuperUser -d postgres -c \"CREATE DATABASE \"\"\$DbName\"\" OWNER \"\"\$DbUser\"\" ENCODING 'UTF8';\"\n"
+        . "    Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$PgSuperUser,'-d','postgres','-c',\"CREATE DATABASE \"\"\$DbName\"\" OWNER \"\"\$DbUser\"\" ENCODING 'UTF8';\")\n"
         . "  }\n"
-        . "  & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$PgSuperUser -d \$DbName -f (Join-Path \$AppRoot 'geo-service\\sql\\001-fleet-geo.sql')\n"
-        . "  & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$PgSuperUser -d \$DbName -c \"ALTER SCHEMA public OWNER TO \"\"\$DbUser\"\"; GRANT ALL ON ALL TABLES IN SCHEMA public TO \"\"\$DbUser\"\";\"\n\n"
+        . "  Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$PgSuperUser,'-d',\$DbName,'-f',(Join-Path \$AppRoot 'geo-service\\sql\\001-fleet-geo.sql'))\n"
+        . "  Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$PgSuperUser,'-d',\$DbName,'-c',\"ALTER SCHEMA public OWNER TO \"\"\$DbUser\"\"; GRANT ALL ON ALL TABLES IN SCHEMA public TO \"\"\$DbUser\"\";\")\n\n"
         . "  Write-Host '==> 2) Importing OSM PBF into PostGIS with osm2pgsql (NO Docker; may take 2-6 min)...' -ForegroundColor Yellow\n"
         . "  \$env:PGPASSWORD = \$DbPass\n"
-        . "  \$hasOsm = (& \$Psql -h \$DbHost -p \$DbPort -U \$DbUser -d \$DbName -XAtqc \"SELECT to_regclass('public.fleet_osm_line') IS NOT NULL\").Trim()\n"
+        . "  \$hasOsm = ((& \$Psql -h \$DbHost -p \$DbPort -U \$DbUser -d \$DbName -XAtqc \"SELECT to_regclass('public.fleet_osm_line') IS NOT NULL\") | Out-String).Trim()\n"
         . "  if (\$hasOsm -ne 't' -or \$ForceReimport) {\n"
         . "    \$osmArgs = @('--create','--slim','--drop','--hstore-all','--output=pgsql','--prefix','fleet_osm','-H',\$DbHost,'-P',\$DbPort,'-U',\$DbUser,'-d',\$DbName,'-C',\"\$CacheMB\")\n"
         . "    \$styleCand = Join-Path (Split-Path -Parent \$Osm2Pgsql) 'default.style'\n"
@@ -1138,15 +1235,15 @@ function fleet_offline_generate_host_scripts(
         . "  Write-Host '==> 3) Deriving Tehran & Alborz province coverage polygon in PostGIS...' -ForegroundColor Yellow\n"
         . "  \$pbfSha = if (Test-Path \$ShaFile) { ((Get-Content \$ShaFile -Raw).Trim() -split '\\s+')[0] } else { (Get-FileHash \$PbfFile -Algorithm SHA256).Hash.ToLower() }\n"
         . "  \$pruneFlag = if (\$KeepAllIran) { 'false' } else { 'true' }\n"
-        . "  & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$DbUser -d \$DbName -c \"SET fleet.pbf_sha256 = '\$pbfSha'; SET fleet.prune_outside = '\$pruneFlag';\" -f (Join-Path \$AppRoot 'geo-service\\sql\\003-derive-coverage-from-osm.sql')\n\n"
+        . "  Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$DbUser,'-d',\$DbName,'-c',\"SET fleet.pbf_sha256 = '\$pbfSha'; SET fleet.prune_outside = '\$pruneFlag';\",'-f',(Join-Path \$AppRoot 'geo-service\\sql\\003-derive-coverage-from-osm.sql'))\n\n"
         . "  Write-Host '==> 4) Indexing Persian streets, landmarks & POIs...' -ForegroundColor Yellow\n"
-        . "  & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$DbUser -d \$DbName -f (Join-Path \$AppRoot 'geo-service\\sql\\002-import-osm-places.sql')\n\n"
+        . "  Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$DbUser,'-d',\$DbName,'-f',(Join-Path \$AppRoot 'geo-service\\sql\\002-import-osm-places.sql'))\n\n"
         . "  if (\$WithRouting) {\n"
         . "    Write-Host '==> 4b) Building native pgRouting street-routing graph (may take several min)...' -ForegroundColor Yellow\n"
         . "    \$env:PGPASSWORD = \$PgSuperPassword\n"
-        . "    & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$PgSuperUser -d \$DbName -c 'CREATE EXTENSION IF NOT EXISTS pgrouting;'\n"
+        . "    Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$PgSuperUser,'-d',\$DbName,'-c','CREATE EXTENSION IF NOT EXISTS pgrouting;')\n"
         . "    \$env:PGPASSWORD = \$DbPass\n"
-        . "    & \$Psql -v ON_ERROR_STOP=1 -h \$DbHost -p \$DbPort -U \$DbUser -d \$DbName -f (Join-Path \$AppRoot 'geo-service\\sql\\004-build-pgrouting-network.sql')\n"
+        . "    Invoke-PsqlChecked @('-v','ON_ERROR_STOP=1','-h',\$DbHost,'-p',\$DbPort,'-U',\$DbUser,'-d',\$DbName,'-f',(Join-Path \$AppRoot 'geo-service\\sql\\004-build-pgrouting-network.sql'))\n"
         . "  }\n"
         . "} finally {\n"
         . "  \$env:PGPASSWORD = \$oldPgPass\n"
@@ -1157,11 +1254,18 @@ function fleet_offline_generate_host_scripts(
         . "\$Key = Join-Path \$CertDir 'fleet-geo.key'\n"
         . "if (-not (Test-Path \$Crt) -or -not (Test-Path \$Key)) {\n"
         . "  \$OpenSsl = \$null\n"
-        . "  \$cmdSsl = Get-Command openssl.exe -ErrorAction SilentlyContinue\n"
-        . "  if (\$cmdSsl) { \$OpenSsl = \$cmdSsl.Source }\n"
+        . "  if (\$XamppRoot) {\n"
+        . "    \$xSsl = Join-Path \$XamppRoot 'apache\\bin\\openssl.exe'\n"
+        . "    if (Test-Path \$xSsl) { \$OpenSsl = \$xSsl }\n"
+        . "  }\n"
+        . "  if (-not \$OpenSsl) {\n"
+        . "    \$cmdSsl = Get-Command openssl.exe -ErrorAction SilentlyContinue\n"
+        . "    if (\$cmdSsl) { \$OpenSsl = \$cmdSsl.Source }\n"
+        . "  }\n"
         . "  \$sslCandidates = @(\n"
         . "    'C:\\xampp\\apache\\bin\\openssl.exe',\n"
         . "    'D:\\xampp\\apache\\bin\\openssl.exe',\n"
+        . "    'E:\\xampp\\apache\\bin\\openssl.exe',\n"
         . "    'C:\\Apache24\\bin\\openssl.exe',\n"
         . "    'C:\\Program Files\\Git\\usr\\bin\\openssl.exe',\n"
         . "    'C:\\Program Files\\OpenSSL-Win64\\bin\\openssl.exe'\n"
@@ -1174,20 +1278,91 @@ function fleet_offline_generate_host_scripts(
         . "    if (\$dyn) { \$OpenSsl = \$dyn.FullName }\n"
         . "  }\n"
         . "  if (-not \$OpenSsl) { throw 'openssl.exe not found (check XAMPP/Apache/Git installation).' }\n"
-        . "  \$sslDir = Split-Path -Parent (Split-Path -Parent \$OpenSsl)\n"
-        . "  \$cnfCand = Join-Path \$sslDir 'conf\\openssl.cnf'\n"
-        . "  if ((Test-Path \$cnfCand) -and -not \$env:OPENSSL_CONF) { \$env:OPENSSL_CONF = \$cnfCand }\n"
-        . "  & \$OpenSsl req -x509 -nodes -newkey rsa:2048 -days 1825 -keyout \$Key -out \$Crt -subj '/CN=fleet-geo.internal' -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:fleet-geo.internal'\n"
+        . "  # Use standalone SAN config file so OpenSSL 1.0, 1.1 AND 3.x all work cleanly\n"
+        . "  \$sanCnf = Join-Path \$CertDir 'openssl-san.tmp.cnf'\n"
+        . "  @\"\n"
+        . "[req]\n"
+        . "distinguished_name = dn\n"
+        . "x509_extensions = v3_req\n"
+        . "prompt = no\n"
+        . "[dn]\n"
+        . "CN = fleet-geo.internal\n"
+        . "[v3_req]\n"
+        . "basicConstraints = CA:FALSE\n"
+        . "keyUsage = digitalSignature, keyEncipherment\n"
+        . "extendedKeyUsage = serverAuth\n"
+        . "subjectAltName = @alt_names\n"
+        . "[alt_names]\n"
+        . "IP.1 = 127.0.0.1\n"
+        . "DNS.1 = localhost\n"
+        . "DNS.2 = fleet-geo.internal\n"
+        . "\"@ | Set-Content -Path \$sanCnf -Encoding ASCII\n"
+        . "  try {\n"
+        . "    & \$OpenSsl req -x509 -nodes -newkey rsa:2048 -days 1825 -keyout \$Key -out \$Crt -config \$sanCnf\n"
+        . "    if (\$LASTEXITCODE -ne 0 -or -not (Test-Path \$Crt)) { throw 'openssl failed to generate certificate.' }\n"
+        . "  } finally {\n"
+        . "    Remove-Item -Path \$sanCnf -Force -ErrorAction SilentlyContinue\n"
+        . "  }\n"
         . "}\n\n"
         . "\$ApacheConf = (Join-Path \$ScriptDir 'apache-fleet-geo-native.conf') -replace '\\\\','/'\n"
+        . "\$XamppSlash = if (\$XamppRoot) { \$XamppRoot -replace '\\\\','/' } else { '{$xamppHint}' }\n"
+        . "if (\$ConfigureApache -and \$XamppRoot) {\n"
+        . "  Write-Host \"==> 6) Auto-configuring XAMPP at \$XamppRoot (with .bak backups)...\" -ForegroundColor Yellow\n"
+        . "  \$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'\n"
+        . "  \$phpIni = Join-Path \$XamppRoot 'php\\php.ini'\n"
+        . "  \$httpdConf = Join-Path \$XamppRoot 'apache\\conf\\httpd.conf'\n"
+        . "  \$utf8NoBom = New-Object System.Text.UTF8Encoding(\$false)\n"
+        . "  if (Test-Path \$phpIni) {\n"
+        . "    Copy-Item \$phpIni \"\$phpIni.bak.\$stamp\" -Force\n"
+        . "    \$iniTxt = [System.IO.File]::ReadAllText(\$phpIni, \$utf8NoBom)\n"
+        . "    if (\$iniTxt -match '(?m)^\\s*;\\s*extension\\s*=\\s*pdo_pgsql\\b') {\n"
+        . "      \$iniTxt = \$iniTxt -replace '(?m)^\\s*;\\s*(extension\\s*=\\s*pdo_pgsql\\b)', '\$1'\n"
+        . "    } elseif (\$iniTxt -notmatch '(?m)^\\s*extension\\s*=\\s*pdo_pgsql\\b') {\n"
+        . "      \$iniTxt += \"`r`nextension=pdo_pgsql`r`n\"\n"
+        . "    }\n"
+        . "    [System.IO.File]::WriteAllText(\$phpIni, \$iniTxt, \$utf8NoBom)\n"
+        . "    Write-Host '  Enabled extension=pdo_pgsql in php.ini' -ForegroundColor Green\n"
+        . "  }\n"
+        . "  if (Test-Path \$httpdConf) {\n"
+        . "    Copy-Item \$httpdConf \"\$httpdConf.bak.\$stamp\" -Force\n"
+        . "    \$hcTxt = [System.IO.File]::ReadAllText(\$httpdConf, \$utf8NoBom)\n"
+        . "    \$hcTxt = \$hcTxt -replace '(?m)^\\s*#\\s*(LoadModule\\s+ssl_module\\b)', '\$1'\n"
+        . "    \$hcTxt = \$hcTxt -replace '(?m)^\\s*#\\s*(LoadModule\\s+rewrite_module\\b)', '\$1'\n"
+        . "    \$libpqLine = \"LoadFile `\"\$XamppSlash/php/libpq.dll`\"\"\n"
+        . "    if ((Test-Path (Join-Path \$XamppRoot 'php\\libpq.dll')) -and \$hcTxt -notmatch 'libpq\\.dll') {\n"
+        . "      if (\$hcTxt -match '(?m)^\\s*Include\\s+.*httpd-xampp\\.conf') {\n"
+        . "        \$hcTxt = \$hcTxt -replace '(?m)(^\\s*Include\\s+.*httpd-xampp\\.conf)', (\"# Required for pdo_pgsql in XAMPP Apache`r`n\" + \$libpqLine + \"`r`n\" + '\$1')\n"
+        . "      } elseif (\$hcTxt -match '(?m)^\\s*LoadModule\\s+php') {\n"
+        . "        \$hcTxt = \$hcTxt -replace '(?m)(^\\s*LoadModule\\s+php)', (\"# Required for pdo_pgsql in XAMPP Apache`r`n\" + \$libpqLine + \"`r`n\" + '\$1')\n"
+        . "      } else {\n"
+        . "        \$hcTxt = \"# Required for pdo_pgsql in XAMPP Apache`r`n\$libpqLine`r`n\" + \$hcTxt\n"
+        . "      }\n"
+        . "    }\n"
+        . "    \$incLine = \"Include `\"\$ApacheConf`\"\"\n"
+        . "    if (\$hcTxt -notmatch [regex]::Escape(\$ApacheConf)) {\n"
+        . "      \$hcTxt += \"`r`n# Fleet Offline Geo API (loopback HTTPS only)`r`n\$incLine`r`n\"\n"
+        . "    }\n"
+        . "    [System.IO.File]::WriteAllText(\$httpdConf, \$hcTxt, \$utf8NoBom)\n"
+        . "    Write-Host '  Updated httpd.conf (mod_ssl, mod_rewrite, libpq.dll, Include vhost)' -ForegroundColor Green\n"
+        . "    \$httpdExe = Join-Path \$XamppRoot 'apache\\bin\\httpd.exe'\n"
+        . "    if (Test-Path \$httpdExe) {\n"
+        . "      & \$httpdExe -t\n"
+        . "      if (\$LASTEXITCODE -ne 0) { Write-Warning \"httpd.exe -t reported an issue; backup saved at \$httpdConf.bak.\$stamp\" }\n"
+        . "    }\n"
+        . "  }\n"
+        . "}\n\n"
         . "Write-Host ''\n"
         . "Write-Host '====================================================================' -ForegroundColor Green\n"
         . "Write-Host 'SUCCESS! Offline Tehran & Alborz map DB & cert are ready (NO Docker).' -ForegroundColor Green\n"
-        . "Write-Host 'Final step on your existing Apache (XAMPP / WAMP / Laragon):' -ForegroundColor Cyan\n"
-        . "Write-Host '  1) In php.ini enable:     extension=pdo_pgsql'\n"
-        . "Write-Host '     (XAMPP mod_php only, in httpd.conf add: LoadFile \"C:/xampp/php/libpq.dll\")'\n"
-        . "Write-Host \"  2) In httpd.conf add:     Include `\"\$ApacheConf`\"\"\n"
-        . "Write-Host '  3) Restart Apache, then open Fleet -> Settings and click:'\n"
+        . "if (\$ConfigureApache -and \$XamppRoot) {\n"
+        . "  Write-Host 'Now RESTART Apache from XAMPP Control Panel, then open Fleet -> Settings and click:' -ForegroundColor Cyan\n"
+        . "} else {\n"
+        . "  Write-Host 'Final step on your existing Apache (or re-run with -ConfigureApache for XAMPP):' -ForegroundColor Cyan\n"
+        . "  Write-Host '  1) In php.ini enable:     extension=pdo_pgsql'\n"
+        . "  Write-Host \"     (XAMPP mod_php, in httpd.conf add: LoadFile `\"\$XamppSlash/php/libpq.dll`\")\"\n"
+        . "  Write-Host \"  2) In httpd.conf add:     Include `\"\$ApacheConf`\"\"\n"
+        . "  Write-Host '  3) Restart Apache, then open Fleet -> Settings and click:'\n"
+        . "}\n"
         . "Write-Host '     [تست و فعال‌سازی اتصال سرویس نقشه]'\n"
         . "if (-not \$WithRouting) {\n"
         . "  Write-Host 'Tip: Re-run with -WithRouting once to enable exact street-by-street pgRouting!' -ForegroundColor DarkGray\n"

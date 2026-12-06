@@ -40,6 +40,10 @@
 - **استخراج خودکار مرز تهران/البرز داخل PostGIS (`geo-service/sql/003-derive-coverage-from-osm.sql`):** بدون نیاز به `osmium`، `ogr2ogr` یا Python/`shapely`؛ همچنین حذف رکوردهای خارج از تهران و البرز برای کاهش حجم دیتابیس.
 - **مسیریابی بومی سه‌لایه (`geo-service/public/index.php` + `004-build-pgrouting-network.sql`):** حالت `FLEET_GEO_ROUTE_MODE=auto` به‌صورت خودکار از Valhalla (در صورت وجود)، سپس **pgRouting** داخلی PostGIS (سازگار با pgRouting 3.x و 4.0.3 بدون نیاز به `pgr_createTopology`) و در نبود گراف از تخمین شهری (`1.32×` ضریب مسیر) استفاده می‌کند.
 
+## رفع خطای کپی فایل بزرگ PBF در XAMPP ویندوز و تنظیم خودکار Apache (`20261206-r5`)
+- **رفع خطای `stream_copy_to_stream()` روی فایل‌های >۲۰۰ مگابایت در PHP ویندوز (`modules/fleet/FleetOfflineInstaller.php`):** جایگزینی با کپی بومی سیستم‌عامل (`copy()` / Win32 `CopyFileEx`) و fallback جریانی در تکه‌های ۲ مگابایتی، همراه با بررسی اولیهٔ فضای خالی دیسک و پیام دقیق حجم.
+- **خواندن مستقیم از `storage/fleet-offline/` + سوییچ `-ConfigureApache` در `setup-native-windows.ps1`:** تشخیص خودکار مسیر XAMPP (مانند `D:\xampp`)، تنظیم خودکار `extension=pdo_pgsql` در `php.ini`، `libpq.dll`، `mod_ssl`، `mod_rewrite` و `Include` در `httpd.conf` با پشتیبان‌گیری `.bak`، اعتبارسنجی `httpd.exe -t`، صدور گواهی SAN سازگار با OpenSSL 1.0/1.1/3.x، و دکمهٔ «کپی دستور» در `fleet.php?page=settings`.
+
 ## نکات پیش و پس از نصب
 - پیش از ارتقا از پایگاه داده پشتیبان کامل بگیرید.
 - بستهٔ `1.63.12` قبلی در `downloads/` دست‌نخورده باقی مانده است.

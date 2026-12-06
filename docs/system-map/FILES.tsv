@@ -377,7 +377,7 @@ downloads/CHANGE-REPORT-FA-1.63.7-r1-cd-dvd-digits.md	history-downloads	23	2572
 downloads/CHANGE-REPORT-FA-1.63.8-r1-leftover-staff-list.md	history-downloads	24	2821
 downloads/CHANGE-REPORT-FA-1.63.9-r1-leftover-staff-route.md	history-downloads	26	2940
 downloads/CHANGE-REPORT-FA-1.63.md	history-downloads	455	126338
-downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	47	11978
+downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	51	13056
 downloads/CHANGE-REPORT-FA-asset-names.md	history-downloads	117	4741
 downloads/CHANGE-REPORT-FA-cd-org.md	history-downloads	235	11798
 downloads/CHANGE-REPORT-FA-manual-guest.md	history-downloads	166	6875
@@ -428,7 +428,7 @@ downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 fleet-map-api.php	core	392	23203
 fleet-map.php	core	190	15146
-fleet.php	core	3187	236534
+fleet.php	core	3197	237519
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -579,7 +579,7 @@ migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	488	21689
 modules/fleet/FleetHelpers.php	other	353	12762
-modules/fleet/FleetOfflineInstaller.php	other	1655	90136
+modules/fleet/FleetOfflineInstaller.php	other	1830	100178
 modules/fleet/FleetService.php	other	3908	278061
 modules/fleet/README.md	other	25	3727
 modules/request-center/.htaccess	config	11	484

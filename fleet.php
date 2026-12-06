@@ -572,7 +572,7 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r4';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r5';
 $fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
 
 // Live sidebar counters (lightweight indexed counts)
@@ -3087,16 +3087,26 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
         <div class="fleet-alert info" style="margin-top:12px">
           <strong>گام پایانی — ورود نقشه به PostGIS و فعال‌سازی بدون Docker:</strong>
           به‌دلیل محدودیت امنیتی مرورگر، PHP دستور سیستمی اجرا نمی‌کند. فایل پیکربندی <code>geo-service/.env.local.php</code>، تنظیم آمادهٔ Apache/Nginx و اسکریپت بومی با کلید HMAC همگام‌شده برای شما ساخته شدند. تنها <strong>یک بار</strong> روی سرور اجرا کنید، Apache/Nginx را restart کنید و سپس دکمهٔ <strong>«تست و فعال‌سازی اتصال سرویس نقشه»</strong> بالا را بزنید:
+          <?php
+              $winCmd = 'powershell -ExecutionPolicy Bypass -File "' . rtrim(APP_ROOT, "/\\") . '\\storage\\fleet-offline\\generated\\setup-native-windows.ps1" -ConfigureApache -WithRouting';
+              $linCmd = 'bash "' . rtrim(APP_ROOT, "/\\") . '/storage/fleet-offline/generated/setup-native-linux.sh" --with-routing';
+          ?>
           <div class="fleet-cmd-grid">
             <div>
-              <span class="fleet-muted">ویندوز (PowerShell — پس از نصب PostgreSQL 16 + PostGIS):</span>
-              <code class="fleet-path-code" dir="ltr">powershell -ExecutionPolicy Bypass -File storage\fleet-offline\generated\setup-native-windows.ps1</code>
-              <span class="fleet-muted" style="display:block;margin-top:3px">برای مسیریابی دقیق خیابانی (pgRouting): افزودن <code>-WithRouting</code></span>
+              <div class="fleet-inline" style="justify-content:space-between;margin-bottom:2px">
+                <span class="fleet-muted">ویندوز (PowerShell با دسترسی Administrator — تنظیم خودکار XAMPP + مسیریابی):</span>
+                <button type="button" class="button secondary fleet-btn-sm" data-copy-text="<?= e($winCmd) ?>">کپی دستور</button>
+              </div>
+              <code class="fleet-path-code" dir="ltr"><?= e($winCmd) ?></code>
+              <span class="fleet-muted" style="display:block;margin-top:3px">بدون <code>-WithRouting</code> سریع‌تر است (مسیر تخمینی)؛ با <code>-ConfigureApache</code> فایل‌های <code>php.ini</code> و <code>httpd.conf</code> XAMPP همراه بکاپ خودکار تنظیم می‌شوند.</span>
             </div>
             <div>
-              <span class="fleet-muted">لینوکس (Bash — پس از نصب postgresql + postgis + osm2pgsql):</span>
-              <code class="fleet-path-code" dir="ltr">bash storage/fleet-offline/generated/setup-native-linux.sh</code>
-              <span class="fleet-muted" style="display:block;margin-top:3px">برای مسیریابی دقیق خیابانی (pgRouting): افزودن <code>--with-routing</code></span>
+              <div class="fleet-inline" style="justify-content:space-between;margin-bottom:2px">
+                <span class="fleet-muted">لینوکس (Bash — پس از نصب postgresql + postgis + osm2pgsql):</span>
+                <button type="button" class="button secondary fleet-btn-sm" data-copy-text="<?= e($linCmd) ?>">کپی دستور</button>
+              </div>
+              <code class="fleet-path-code" dir="ltr"><?= e($linCmd) ?></code>
+              <span class="fleet-muted" style="display:block;margin-top:3px">برای اجرای سریع‌تر بدون گراف خیابانی pgRouting می‌توانید <code>--with-routing</code> را حذف کنید.</span>
             </div>
           </div>
           <div class="fleet-muted" style="margin-top:8px">
