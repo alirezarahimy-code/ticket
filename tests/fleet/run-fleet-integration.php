@@ -610,9 +610,9 @@ try {
     ok('fleet_datetime still accepts Gregorian datetime-local', fleet_datetime('2026-12-06T08:45', 'زمان تست') === '2026-12-06 08:45:00');
     $reqJalId = fleet_create_request($requester, [
         'origin_geo_ref' => $hqGeo,
-        'origin_label' => 'ساختمان مرکزی',
+        'origin' => 'ساختمان مرکزی',
         'destination_geo_ref' => fleet_uuid(),
-        'destination_label' => 'شعبه دوم',
+        'destination' => 'شعبه دوم',
         'required_at' => fleet_jalali_input_value(date('Y-m-d H:i', time() + 36000), true),
         'purpose' => 'درخواست با تاریخ شمسی',
         'passengers' => 'مسافر شمسی',
