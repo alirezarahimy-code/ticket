@@ -243,19 +243,38 @@ function food_ticket_selftest_run(array $opts = []): array
         $s['checks'][] = food_ticket_selftest_check('ضربان Worker (پایگاه‌داده)', 'warn', 'خواندن وضعیت: ' . $e->getMessage(), '');
     }
 
-    // فایل قفل نمونه (Worker در حال اجرا)
-    foreach (['storage/food-worker-process.lock', 'storage/food_ticket_queue.lock'] as $rel) {
-        $p = APP_ROOT . '/' . $rel;
-        if (!is_file($p)) {
-            continue;
-        }
-        $lockAge = max(0, time() - (int) @filemtime($p));
-        if ($lockAge > 600) {
+    // قفل فایل نمونهٔ Worker (storage/food-worker-process.lock)
+    //
+    // درس این بخش (گزارش کاربر: «هشدار قفل کهنه در حالی که Worker روشن است و
+    // چاپ می‌کند»): ملاک، قدمت فایل نیست؛ ملاک این است که قفل flock در اختیار
+    // فرآیندی زنده باشد یا نه. فایل قفل باقی‌ماندهٔ بدون قفل هیچ‌وقت مانع اجرای
+    // Worker نمی‌شود (worker دوباره flock می‌گیرد)، پس نباید هشدار ترسناک بدهد.
+    $lockRel = 'storage/food-worker-process.lock';
+    $lockPath = APP_ROOT . '/' . $lockRel;
+    if (is_file($lockPath)) {
+        $lockAge = max(0, time() - (int) @filemtime($lockPath));
+        $lockHeld = food_ticket_selftest_lock_is_held($lockPath);
+        if ($lockHeld === true) {
             $s['checks'][] = food_ticket_selftest_check(
-                'قفل کهنهٔ Worker',
-                'warn',
-                basename($rel) . ' از ' . food_ticket_selftest_age_label($lockAge) . ' پیش مانده است.',
-                'اگر Worker مطمئناً در حال اجرا نیست، فایل قفل را حذف کنید.'
+                'قفل فرآیند Worker',
+                'ok',
+                'قفل فرآیند در اختیار Worker زنده است (قدمت فایل ' . food_ticket_selftest_age_label($lockAge) . ' — قدمت فایل ملاک نیست).',
+                ''
+            );
+        } elseif ($lockHeld === false) {
+            $s['checks'][] = food_ticket_selftest_check(
+                'قفل فرآیند Worker',
+                $lockAge > 600 ? 'info' : 'ok',
+                'فایل ' . $lockRel . ' هست ولی قفل روی آن آزاد است؛ یعنی فرآیند زنده‌ای آن را نگه نداشته است (قدمت فایل: '
+                    . food_ticket_selftest_age_label($lockAge) . ').',
+                'این فایل به‌خودی‌خود مانع اجرای Worker نیست و حذفش هم لازم نیست؛ فقط اگر می‌خواهید پاک شود، وقتی مطمئن‌اید هیچ فرآیند php با worker در حال اجرا نیست، حذفش بی‌خطر است.'
+            );
+        } else {
+            $s['checks'][] = food_ticket_selftest_check(
+                'قفل فرآیند Worker',
+                'info',
+                'وضعیت قفل ' . $lockRel . ' قابل خواندن نبود (مجوز فایل).',
+                'مجوز پوشهٔ storage را بررسی کنید؛ اجرای چاپ به این فایل وابسته نیست.'
             );
         }
     }
@@ -959,6 +978,38 @@ function food_ticket_selftest_age_label(int $seconds): string
         return (string) round($seconds / 3600, 1) . ' ساعت';
     }
     return (int) round($seconds / 86400) . ' روز';
+}
+
+/**
+ * آیا فایل قفل واقعاً در اختیار یک فرآیند زنده است؟
+ *
+ * چرا لازم شد (گزارش کاربر روی سرور ۲): آزمون سلامت قدمت فایل
+ * storage/food-worker-process.lock را ملاک می‌گرفت و بعد از ۱۰ دقیقه هشدار
+ * «قفل کهنه مانده، فایل را حذف کنید» می‌داد، در حالی که Worker همان لحظه
+ * مشغول چاپ فیش بود. قفل با flock گرفته می‌شود و تا زنده‌بودن فرآیند معتبر است؛
+ * mtime فایل هیچ معنایی دربارهٔ کهنه‌بودن ندارد. پس به‌جای حدس، همان قفل
+ * را غیرمسدودکننده امتحان می‌کنیم:
+ *   true  = قفل در اختیار فرآیند دیگری است (Worker زنده)
+ *   false = قفل آزاد است (فایل باقی‌مانده) → این‌جا قدمت معنا پیدا می‌کند
+ *   null  = فایل باز نشد (مجوز/نبود فایل)
+ *
+ * نکته: قفل بلافاصله آزاد می‌شود تا آزمون هیچ اثری روی Worker نگذارد.
+ */
+function food_ticket_selftest_lock_is_held(string $path): ?bool
+{
+    if (!is_file($path) || !function_exists('flock')) {
+        return null;
+    }
+    $handle = @fopen($path, 'c');
+    if ($handle === false) {
+        return null;
+    }
+    $held = !@flock($handle, LOCK_EX | LOCK_NB);
+    if (!$held) {
+        @flock($handle, LOCK_UN);
+    }
+    @fclose($handle);
+    return $held;
 }
 
 /**

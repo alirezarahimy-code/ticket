@@ -273,16 +273,31 @@ if ($dbOk) {
         }
     }
 
-    // قفل صف: اگر فایل قفلی مانده باشد Worker نمی‌تواند کار کند
-    foreach (['storage/food_ticket_queue.lock', 'storage/food_ticket_worker.lock', 'storage/food_ticket.lock'] as $lockRel) {
+    // قفل Worker: ملاک، زنده‌بودن قفل flock است، نه قدمت فایل.
+    // (گزارش مالک: در حالی که Worker روشن بود و چاپ می‌کرد، این ابزار «قفل کهنه» می‌داد،
+    //  چون فایل قفل فقط یک‌بار در شروع Worker نوشته می‌شد.)
+    foreach (['storage/food-worker-process.lock', 'storage/food_ticket_queue.lock', 'storage/food_ticket_worker.lock', 'storage/food_ticket.lock'] as $lockRel) {
         $lockPath = $root . '/' . $lockRel;
-        if (is_file($lockPath)) {
-            $lockAge = time() - (int) @filemtime($lockPath);
-            if ($lockAge > 600) {
-                $bad('قفل کهنهٔ ' . $lockRel . ' (' . round($lockAge / 60) . ' دقیقه) مانده ⇒ ممکن است Worker نتواند صف را بردارد.');
-            } else {
-                $warn('فایل قفل ' . $lockRel . ' هست (' . $lockAge . ' ثانیه پیش) — معمولاً یعنی Worker همین حالا در حال کار است.');
+        if (!is_file($lockPath)) {
+            continue;
+        }
+        $lockAge = time() - (int) @filemtime($lockPath);
+        $lockHeld = null;
+        $lockHandle = @fopen($lockPath, 'c');
+        if ($lockHandle !== false) {
+            $lockHeld = !@flock($lockHandle, LOCK_EX | LOCK_NB);
+            if (!$lockHeld) {
+                @flock($lockHandle, LOCK_UN);
             }
+            @fclose($lockHandle);
+        }
+        if ($lockHeld === true) {
+            $ok('قفل ' . $lockRel . ' در اختیار فرآیند زندهٔ Worker است (قدمت فایل: ' . round($lockAge / 60) . ' دقیقه — ملاک نیست).');
+        } elseif ($lockAge > 600) {
+            // عبارت «قفل کهنه» عمداً حفظ شده است (قرارداد آزمون آفلاین ابزار).
+            $bad('قفل کهنهٔ ' . $lockRel . ' (' . round($lockAge / 60) . ' دقیقه) مانده است، ولی قفل flock روی آن آزاد است؛ این فایل به‌تنهایی مانع Worker نیست و حذفش اختیاری است.');
+        } else {
+            $info('فایل ' . $lockRel . ' هست (' . $lockAge . ' ثانیه پیش) و قفل آن آزاد است — اثری بر اجرای Worker ندارد.');
         }
     }
 }

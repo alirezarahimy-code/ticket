@@ -92,7 +92,7 @@ class FoodPrintFontStaticTests(unittest.TestCase):
         self.assertIn("food_print_font", chatbot)
         self.assertIn("FoodTicket-Worker", chatbot)
         notes = read("lib/release-notes.php")
-        self.assertIn("'rev' => '20261204-r4'", notes)
+        self.assertIn("'rev' => '20261204-r5'", notes)
         self.assertIn("FoodTicket-Worker", notes)
 
 
@@ -133,6 +133,32 @@ class FoodWorkerTaskStaticTests(unittest.TestCase):
         # شکست باید در لاگ دیده شود، نه بی‌صدا
         self.assertIn("FATAL php.exe not found", wrapper)
         self.assertIn("FATAL config not found", wrapper)
+
+    def test_worker_process_lock_warning_uses_real_flock_liveness(self) -> None:
+        code = read("food-ticket-selftest.php")
+        self.assertIn("function food_ticket_selftest_lock_is_held(", code)
+        self.assertIn("LOCK_EX | LOCK_NB", code)
+        # هشدار باید به «قفل آزاد است» گره خورده باشد، نه فقط به قدمت فایل
+        start = code.index("$lockRel = 'storage/food-worker-process.lock';")
+        body = code[start:start + 2600]
+        self.assertIn("$lockHeld === true", body)
+        self.assertIn("$lockHeld === false", body)
+        self.assertIn("'ok'", body.split("$lockHeld === true")[1].split("}")[0])
+        self.assertNotIn("فایل قفل را حذف کنید", code)
+        self.assertIn("قدمت فایل ملاک نیست", code)
+
+    def test_worker_refreshes_the_lock_timestamp_each_cycle(self) -> None:
+        worker = read("cron/food_ticket_worker.php")
+        self.assertIn("flock($instanceLock, LOCK_EX | LOCK_NB)", worker)
+        self.assertIn("touch($storageDir . '/food-worker-process.lock')", worker)
+        # قفل فلک نباید در چرخه آزاد شود
+        self.assertNotIn("flock($instanceLock, LOCK_UN)", worker)
+
+    def test_prewindow_check_also_probes_the_lock(self) -> None:
+        tool = read("tools/prewindow_check.php")
+        self.assertIn("flock($lockHandle, LOCK_EX | LOCK_NB)", tool)
+        self.assertIn("قفل کهنه", tool)  # قرارداد آزمون آفلاین ابزار
+        self.assertIn("این فایل به‌تنهایی مانع Worker نیست", tool)
 
     def test_selftest_surfaces_the_worker_wrapper_log(self) -> None:
         code = read("food-ticket-selftest.php")

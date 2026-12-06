@@ -308,6 +308,15 @@ function chatbot_answer(string $question, array $user): array
         ]);
     }
     // تسک زمان‌بند Worker و پیام «تسک پیدا نشد»
+    $asksWorkerLock = chatbot_has_any($norm, ['قفل', 'lock', 'food-worker-process', 'فایل قفل', 'کهنه'])
+        && chatbot_has_any($norm, ['ورکر', 'worker', 'کارگر', 'قفل', 'lock']);
+    if ($asksWorkerLock) {
+        $lockAnswer = 'هشدار «فایل قفل از … پیش مانده است» در حالی که Worker روشن است و چاپ می‌کند، یک هشدار نادرست بود؛ از ۱٫۶۳٫۱۲-r5 اصلاح شده است. قفل Worker با flock گرفته می‌شود و فایل storage/food-worker-process.lock فقط یک نگه‌دارنده است؛ ملاک «کهنه بودن» این است که خود قفل آزاد باشد، نه تاریخ فایل. آزمون سلامت اکنون همان قفل را امتحان می‌کند: اگر در اختیار Worker باشد «سالم» گزارش می‌دهد. حتی وقتی قفل آزاد است، باقی‌ماندن این فایل مانع چاپ نیست و حذف آن هم لازم نیست.';
+        return chatbot_reply($user, $question, $lockAnswer, true, null, 'food_worker_lock_warning', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به آزمون جامع کارگر و چاپ',
+        ]);
+    }
     $asksWorkerTask = chatbot_has_any($norm, ['ورکر', 'worker', 'کارگر', 'تسک', 'task scheduler', 'زمان‌بند'])
         && chatbot_has_any($norm, ['پیدا نشد', 'نصب', 'نام', 'اجرا', 'چاپ نمی', 'کار نمی', 'خطا']);
     if ($asksWorkerTask) {

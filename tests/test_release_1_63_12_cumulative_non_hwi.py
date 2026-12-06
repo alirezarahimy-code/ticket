@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r4-cumulative-non-hwi-20261204.zip"
+PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r5-cumulative-non-hwi-20261204.zip"
 REQUIRED_RELEASE_FILES = {
     "asset-names.php",
     "chatbot.php",
@@ -26,6 +26,7 @@ REQUIRED_RELEASE_FILES = {
     "request-center.php",
     "downloads/CHANGE-REPORT-FA-1.63.12-r3-cumulative-non-hwi.md",
     "downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md",
+    "downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md",
     "tests/test_request_center_it_client_asset_static.py",
     "tests/test_food_print_font_and_worker_task_static.py",
     "assets/fonts/Vazirmatn-Regular.ttf",
@@ -37,6 +38,8 @@ REQUIRED_RELEASE_FILES = {
     "food-ticket-selftest.php",
     "food-ticket-web/assets/food-designer.js",
     "run-food-worker-service.cmd",
+    "cron/food_ticket_worker.php",
+    "tools/prewindow_check.php",
     "tools/diagnose_food_worker.php",
     "tools/diagnose_food_full.php",
 }
