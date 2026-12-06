@@ -582,6 +582,49 @@ function food_ticket_selftest_run(array $opts = []): array
         $s['checks'][] = food_ticket_selftest_check('موتور رندر قالب طراحی', 'ok', 'چاپ شبکه از همان قالب طراحی و پیش‌نمایش استفاده می‌کند.', '');
     }
 
+    // حالت چاپ واقعی: «کاغذ» از کدام موتور می‌آید؟ (منبع اختلاف فونت کاغذ و پیش‌نمایش)
+    $printMode = function_exists('food_ticket_normalize_printer_mode')
+        ? (string) food_ticket_normalize_printer_mode((string) ($config['printer_mode'] ?? 'tcp_raw'))
+        : (string) ($config['printer_mode'] ?? 'tcp_raw');
+    $printModeLabel = $printMode === 'tcp_raw'
+        ? 'چاپگر شبکه (TCP/RAW): تصویر GD همان بایت‌هایی است که به چاپگر می‌رود، پس فونت کاغذ باید دقیقاً فونت پیش‌نمایش باشد.'
+        : 'صف ویندوز (GDI+): از r6 فونت‌های storage/fonts و assets/fonts به‌صورت خصوصی داخل اسکریپت بارگذاری می‌شوند (PrivateFontCollection) و نیازی به نصب فونت در ویندوز نیست.';
+    $s['checks'][] = food_ticket_selftest_check(
+        'حالت چاپ و منبع تصویر کاغذ',
+        'ok',
+        'حالت: ' . $printMode . ' — ' . $printModeLabel,
+        ''
+    );
+
+    // فونت‌های قابل بارگذاری برای هر دو موتور
+    $winFontFiles = function_exists('food_ticket_tpl_windows_font_files') ? food_ticket_tpl_windows_font_files() : [];
+    $s['checks'][] = food_ticket_selftest_check(
+        'فونت‌های قابل استفاده در چاپ',
+        $winFontFiles ? 'ok' : 'fail',
+        $winFontFiles
+            ? count($winFontFiles) . ' فایل TTF/OTF: ' . implode(' · ', array_map('basename', array_slice($winFontFiles, 0, 6)))
+            : 'هیچ فایل TTF/OTF در assets/fonts یا storage/fonts نیست؛ چاپ به فونت ویندوز (احتمالاً Tahoma) می‌افتد.',
+        $winFontFiles ? '' : 'فایل‌های assets/fonts/Vazirmatn-Regular.ttf و Vazirmatn-Bold.ttf را از بستهٔ به‌روزرسانی بازگردانید.'
+    );
+
+    // آخرین تصویر ارسالی به چاپگر (همان بایت‌های raster، مستقل از پیش‌نمایش طراحی)
+    $lastPrintFile = APP_ROOT . '/storage/food_ticket_prints/LAST_PRINT.txt';
+    if (is_file($lastPrintFile)) {
+        $lastLine = trim((string) @file_get_contents($lastPrintFile));
+        $lastPath = trim((string) strtok($lastLine, ' '));
+        if ($lastPath !== '' && is_file($lastPath)) {
+            $s['checks'][] = food_ticket_selftest_check(
+                'آخرین تصویر ارسالی به چاپگر',
+                'ok',
+                basename($lastPath) . ' — ' . food_ticket_selftest_age_label(max(0, time() - (int) @filemtime($lastPath))) . ' پیش · '
+                    . number_format((int) @filesize($lastPath)) . ' بایت. اگر این تصویر فونت درست دارد ولی کاغذ نه، ایراد از چاپگر/درایور است نه رندر فیش.',
+                ''
+            );
+        } else {
+            $s['checks'][] = food_ticket_selftest_check('آخرین تصویر ارسالی به چاپگر', 'warn', 'فایل ثبت‌شده در LAST_PRINT.txt پیدا نشد.', 'پوشهٔ storage/food_ticket_prints را بررسی کنید.');
+        }
+    }
+
     $netCfg = function_exists('food_ticket_tpl_net_cfg') ? food_ticket_tpl_net_cfg() : [];
     if ($netCfg) {
         $dpm = (float) ($netCfg['dots_per_mm'] ?? 8.0);

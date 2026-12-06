@@ -308,6 +308,15 @@ function chatbot_answer(string $question, array $user): array
         ]);
     }
     // تسک زمان‌بند Worker و پیام «تسک پیدا نشد»
+    $asksPaperFont = chatbot_has_any($norm, ['فونت', 'font', 'تاهوما', 'tahoma'])
+        && chatbot_has_any($norm, ['کاغذ', 'چاپ واقعی', 'چاپ نمی', 'چاپ گروهی', 'چاپ انفرادی', 'پرینت', 'پیش‌نمایش']);
+    if ($asksPaperFont) {
+        $paperFontAnswer = 'تفاوت فونت کاغذ با پیش‌نمایش دو علت دارد و از ۱٫۶۳٫۱۲-r6 هر دو بسته شده است: (۱) در چاپگر شبکه (TCP/RAW) همان تصویر GD به چاپگر می‌رود و باید یکسان باشد؛ (۲) در صف ویندوز، GDI+ فقط فونت‌های نصب‌شده را می‌دید و بی‌صدا Tahoma می‌کشید. اکنون فونت‌های assets/fonts و storage/fonts به‌صورت خصوصی داخل اسکریپت چاپ بارگذاری می‌شوند و نیازی به نصب فونت در ویندوز نیست. فونت دلخواه را در storage/fonts بگذارید. برای مقایسه، در «آزمون جامع کارگر/چاپ» ردیف «آخرین تصویر ارسالی به چاپگر» فایل PNG آخرین ارسال را نشان می‌دهد.';
+        return chatbot_reply($user, $question, $paperFontAnswer, true, null, 'food_print_paper_font', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به آزمون جامع کارگر و چاپ',
+        ]);
+    }
     $asksWorkerLock = chatbot_has_any($norm, ['قفل', 'lock', 'food-worker-process', 'فایل قفل', 'کهنه'])
         && chatbot_has_any($norm, ['ورکر', 'worker', 'کارگر', 'قفل', 'lock']);
     if ($asksWorkerLock) {

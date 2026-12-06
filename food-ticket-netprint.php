@@ -1308,15 +1308,39 @@ function food_ticket_np_image_payload(GdImage $im, array $cfg): string
     // تضمین: بالای فیش ≤ top_gap_mm و پایین فیش ≤ tail_mm سفید بماند (مستقل از قالب و چاپگر)
     $trim = food_ticket_np_trim_edges($im, $cfg);
     $im = $trim['image'];
+    $root = defined('APP_ROOT') ? APP_ROOT : dirname(__DIR__);
+    $dir = $root . '/storage/food_ticket_prints';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0750, true);
+    }
+    // همیشه آخرین تصویر ارسالی به چاپگر ذخیره می‌شود تا «فونت کاغذ» با «فونت
+    // پیش‌نمایش» قابل مقایسه باشد (گزارش: پیش‌نمایش درست، کاغذ با فونت دیگر).
+    // اگر این تصویر درست باشد ولی کاغذ نه، ایراد از مسیر/درایور چاپ است، نه رندر.
+    $lastId = date('Ymd_His') . '_' . bin2hex(random_bytes(2));
+    $lastPath = $dir . '/print_' . $lastId . '.png';
+    @imagepng($im, $lastPath);
+    @file_put_contents($dir . '/LAST_PRINT.txt', $lastPath . ' ' . date('c') . PHP_EOL, LOCK_EX);
+    food_ticket_np_prune_print_images($dir, 20);
     if (!empty($cfg['save_preview'])) {
-        $root = defined('APP_ROOT') ? APP_ROOT : dirname(__DIR__);
-        $dir = $root . '/storage/food_ticket_prints';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0750, true);
-        }
-        @imagepng($im, $dir . '/net_' . date('Ymd_His') . '_' . bin2hex(random_bytes(2)) . '.png');
+        @imagepng($im, $dir . '/net_' . $lastId . '.png');
     }
     return food_ticket_np_escpos($im, $cfg);
+}
+
+/**
+ * نگه‌داشتن فقط N تصویر آخرِ ارسال‌شده به چاپگر (جلوگیری از رشد پوشه روی سرور پرتردد).
+ * آخرین تصویر همیشه در storage/food_ticket_prints/LAST_PRINT.txt ثبت می‌شود.
+ */
+function food_ticket_np_prune_print_images(string $dir, int $keep = 20): void
+{
+    $files = (array) @glob($dir . '/print_*.png');
+    if (count($files) <= $keep) {
+        return;
+    }
+    usort($files, static fn (string $a, string $b): int => (int) @filemtime($a) <=> (int) @filemtime($b));
+    foreach (array_slice($files, 0, max(0, count($files) - $keep)) as $old) {
+        @unlink((string) $old);
+    }
 }
 
 /** چاپ فیش یک رویداد روی چاپگر شبکه (قالب کامل). */

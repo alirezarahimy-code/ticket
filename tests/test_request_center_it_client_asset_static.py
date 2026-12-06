@@ -183,7 +183,7 @@ class RequestCenterItClientAssetStaticTests(unittest.TestCase):
         self.assertIn("'computer' => ['سیستم مرتبط']", chatbot)
 
         notes = read("lib/release-notes.php")
-        self.assertIn("'rev' => '20261204-r5'", notes)
+        self.assertIn("'rev' => '20261204-r6'", notes)
         self.assertIn("NetBIOS UDP 137", notes)
 
 

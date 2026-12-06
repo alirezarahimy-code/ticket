@@ -92,7 +92,7 @@ class FoodPrintFontStaticTests(unittest.TestCase):
         self.assertIn("food_print_font", chatbot)
         self.assertIn("FoodTicket-Worker", chatbot)
         notes = read("lib/release-notes.php")
-        self.assertIn("'rev' => '20261204-r5'", notes)
+        self.assertIn("'rev' => '20261204-r6'", notes)
         self.assertIn("FoodTicket-Worker", notes)
 
 
@@ -133,6 +133,34 @@ class FoodWorkerTaskStaticTests(unittest.TestCase):
         # شکست باید در لاگ دیده شود، نه بی‌صدا
         self.assertIn("FATAL php.exe not found", wrapper)
         self.assertIn("FATAL config not found", wrapper)
+
+    def test_windows_spooler_loads_bundled_fonts_privately(self) -> None:
+        code = read("food-ticket-templates.php")
+        self.assertIn("function food_ticket_tpl_windows_font_files(", code)
+        self.assertIn("'font_files' => food_ticket_tpl_windows_font_files(),", code)
+        script_start = code.index("$installed = @((New-Object System.Drawing.Text.InstalledFontCollection)")
+        script = code[script_start:code.index("PS;", script_start)]
+        self.assertIn("PrivateFontCollection", script)
+        self.assertIn("AddFontFile", script)
+        # فونت خصوصی باید قبل از Tahoma بررسی شود
+        self.assertLess(script.index("privateNormMap.ContainsKey"), script.index("return @{ name = 'Tahoma'"))
+        # ساخت Font باید با FontFamily (نه فقط نام) انجام شود تا GDI+ فونت خصوصی را بردارد
+        self.assertIn("New-Object System.Drawing.Font($pick.family", script)
+        self.assertIn("font_private", script)
+        self.assertIn("font_files_loaded", script)
+
+    def test_last_printed_raster_is_saved_for_comparison(self) -> None:
+        code = read("food-ticket-netprint.php")
+        self.assertIn("LAST_PRINT.txt", code)
+        self.assertIn("function food_ticket_np_prune_print_images(", code)
+        selftest = read("food-ticket-selftest.php")
+        self.assertIn("آخرین تصویر ارسالی به چاپگر", selftest)
+        self.assertIn("حالت چاپ و منبع تصویر کاغذ", selftest)
+        self.assertIn("فونت‌های قابل استفاده در چاپ", selftest)
+        guide = read("help-guide.php")
+        self.assertIn("PrivateFontCollection", guide)
+        self.assertIn("LAST_PRINT", guide)
+        self.assertIn("food_print_paper_font", read("chatbot.php"))
 
     def test_worker_process_lock_warning_uses_real_flock_liveness(self) -> None:
         code = read("food-ticket-selftest.php")
