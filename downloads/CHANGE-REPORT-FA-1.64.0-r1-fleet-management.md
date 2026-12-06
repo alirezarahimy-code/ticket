@@ -42,7 +42,13 @@
 
 ## رفع خطای کپی فایل بزرگ PBF در XAMPP ویندوز و تنظیم خودکار Apache (`20261206-r5`)
 - **رفع خطای `stream_copy_to_stream()` روی فایل‌های >۲۰۰ مگابایت در PHP ویندوز (`modules/fleet/FleetOfflineInstaller.php`):** جایگزینی با کپی بومی سیستم‌عامل (`copy()` / Win32 `CopyFileEx`) و fallback جریانی در تکه‌های ۲ مگابایتی، همراه با بررسی اولیهٔ فضای خالی دیسک و پیام دقیق حجم.
-- **خواندن مستقیم از `storage/fleet-offline/` + سوییچ `-ConfigureApache` در `setup-native-windows.ps1`:** تشخیص خودکار مسیر XAMPP (مانند `D:\xampp`)، تنظیم خودکار `extension=pdo_pgsql` در `php.ini`، `libpq.dll`، `mod_ssl`، `mod_rewrite` و `Include` در `httpd.conf` با پشتیبان‌گیری `.bak`، اعتبارسنجی `httpd.exe -t`، صدور گواهی SAN سازگار با OpenSSL 1.0/1.1/3.x، و دکمهٔ «کپی دستور» در `fleet.php?page=settings`.
+- **خواندن مستقیم از `storage/fleet-offline/` + سوییچ `-ConfigureApache` در `setup-native-windows.ps1`:** تشخیص خودکار مسیر XAMPP (مانند `C:\xampp` یا `D:\xampp`)، تنظیم خودکار `extension=pdo_pgsql` در `php.ini`، `libpq.dll`، `mod_ssl`، `mod_rewrite` و `Include` در `httpd.conf` با پشتیبان‌گیری `.bak`، اعتبارسنجی `httpd.exe -t`، صدور گواهی SAN سازگار با OpenSSL 1.0/1.1/3.x، و دکمهٔ «کپی دستور» در `fleet.php?page=settings`.
+
+## رفع خطای پارسر PowerShell 5.1 و مقاوم‌سازی اجرای ویندوز (`20261206-r6`)
+- **رفع خطای `TerminatorExpectedAtEndOfString` در Windows PowerShell 5.1 (`modules/fleet/FleetOfflineInstaller.php`):** خط ۲۸۲ اسکریپت `setup-native-windows.ps1` دارای متن فارسی UTF-8 بدون BOM بود که در codepage ویندوز (`cp1252`/`cp1256`) بایت `0x82` حرف «ق» به‌عنوان `U+201A` (`‚` — پایان‌دهندهٔ رشتهٔ تکی در PowerShell 5.1) خوانده می‌شد. کل `setup-native-windows.ps1` به **ASCII خالص با پایان خط CRLF** تبدیل شد.
+- **حفظ کامل رشته‌های فارسی در `psql.exe` ویندوز:** تنظیم `PGCLIENTENCODING=UTF8` در زمان اجرا (با بازگردانی در `finally`) تا `fleet_geo_normalize_fa` و جست‌وجوی «تهران/البرز» و ویرگول فارسی در فایل‌های `001`/`002`/`003` هرگز با codepage کنسول ویندوز خراب نشوند.
+- **مقاوم‌سازی اجرای بومی و `-ConfigureApache`:** ارسال دستورات SQL مدیریتی از طریق فایل موقت UTF-8 بدون BOM (`Invoke-PsqlSql` برای حذف باگ حذف `"` در PowerShell 5.1)، پوشش `Invoke-NativeChecked` برای جلوگیری از خطای کاذب stderr در PowerShell ISE، انتقال مالکیت جداول `fleet_geo_*` به کاربر `fleet_geo` (حذف هشدار `ANALYZE`)، جست‌وجوی کامل‌تر `default.style` برای `osm2pgsql`، پشتیبانی از `php_pdo_pgsql.dll` در `php.ini` و بررسی `httpd-xampp.conf` پیش از افزودن `libpq.dll`.
+- **تست رگرسیون (`tests/fleet/offline-installer-smoke.php`):** بررسی ASCII خالص، CRLF، `PGCLIENTENCODING=UTF8` و اعتبارسنجی واقعی AST با `pwsh` در CI.
 
 ## نکات پیش و پس از نصب
 - پیش از ارتقا از پایگاه داده پشتیبان کامل بگیرید.

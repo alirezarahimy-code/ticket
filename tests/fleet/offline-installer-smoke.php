@@ -262,7 +262,8 @@ try {
 
     // 10. Verify generated native scripts require ZERO Docker & Apache conf binds strictly to 127.0.0.1
     $shBody = (string) file_get_contents($drop . '/generated/setup-native-linux.sh');
-    $psBody = (string) file_get_contents($drop . '/generated/setup-native-windows.ps1');
+    $psPath = $drop . '/generated/setup-native-windows.ps1';
+    $psBody = (string) file_get_contents($psPath);
     $apBody = (string) file_get_contents($drop . '/generated/apache-fleet-geo-native.conf');
     ok(
         !str_contains($shBody, 'docker ')
@@ -274,6 +275,39 @@ try {
             && str_contains($apBody, 'Require local'),
         'Generated native Windows/Linux scripts have ZERO Docker commands and Apache vhost is loopback-only'
     );
+
+    // 11. Verify setup-native-windows.ps1 is 100% pure ASCII with CRLF (Windows PowerShell 5.1 ANSI-safe)
+    //     and passes real PowerShell AST parser when pwsh is installed (e.g. GitHub Actions ubuntu-latest)
+    ok(
+        preg_match('/[^\x00-\x7F]/', $psBody) === 0
+            && str_contains($psBody, "\r\n")
+            && preg_match('/(?<!\r)\n/', $psBody) === 0
+            && str_contains($psBody, "PGCLIENTENCODING = 'UTF8'")
+            && str_contains($psBody, 'function Invoke-NativeChecked')
+            && str_contains($psBody, 'function Invoke-PsqlSql'),
+        'Generated setup-native-windows.ps1 is pure ASCII, CRLF, forces PGCLIENTENCODING=UTF8, and uses safe native wrappers'
+    );
+    if (is_executable('/usr/bin/pwsh') && function_exists('proc_open')) {
+        $psCmd = '$errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:FLEET_PS1_CHECK, [ref]$null, [ref]$errs); '
+            . 'if ($errs -and $errs.Count -gt 0) { $errs | ForEach-Object { [Console]::Error.WriteLine($_.ToString()) }; exit 1 }';
+        $childEnv = array_merge($_ENV, getenv() ?: [], ['FLEET_PS1_CHECK' => $psPath]);
+        $proc = proc_open(
+            ['/usr/bin/pwsh', '-NoProfile', '-NonInteractive', '-Command', $psCmd],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            null,
+            $childEnv
+        );
+        ok(is_resource($proc), 'Launched pwsh AST parser for setup-native-windows.ps1');
+        fclose($pipes[0]);
+        $pwOut = stream_get_contents($pipes[1]);
+        $pwErr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $pwCode = proc_close($proc);
+        ok($pwCode === 0, 'pwsh AST parser accepts setup-native-windows.ps1 with zero errors' . ($pwErr !== '' ? ': ' . trim($pwErr) : ''));
+        unset($pwOut);
+    }
 
     echo "All Fleet offline installer smoke tests passed.\n";
 } finally {

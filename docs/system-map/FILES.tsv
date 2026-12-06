@@ -377,7 +377,7 @@ downloads/CHANGE-REPORT-FA-1.63.7-r1-cd-dvd-digits.md	history-downloads	23	2572
 downloads/CHANGE-REPORT-FA-1.63.8-r1-leftover-staff-list.md	history-downloads	24	2821
 downloads/CHANGE-REPORT-FA-1.63.9-r1-leftover-staff-route.md	history-downloads	26	2940
 downloads/CHANGE-REPORT-FA-1.63.md	history-downloads	455	126338
-downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	51	13056
+downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	57	14978
 downloads/CHANGE-REPORT-FA-asset-names.md	history-downloads	117	4741
 downloads/CHANGE-REPORT-FA-cd-org.md	history-downloads	235	11798
 downloads/CHANGE-REPORT-FA-manual-guest.md	history-downloads	166	6875
@@ -579,7 +579,7 @@ migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	488	21689
 modules/fleet/FleetHelpers.php	other	353	12762
-modules/fleet/FleetOfflineInstaller.php	other	1830	100178
+modules/fleet/FleetOfflineInstaller.php	other	1890	103710
 modules/fleet/FleetService.php	other	3908	278061
 modules/fleet/README.md	other	25	3727
 modules/request-center/.htaccess	config	11	484
@@ -669,7 +669,7 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/offline-installer-smoke.php	tests	281	14582
+tests/fleet/offline-installer-smoke.php	tests	315	16487
 tests/fleet/run-fleet-http-smoke.php	tests	476	28301
 tests/fleet/run-fleet-integration.php	tests	788	47060
 tests/fleet/run-geo-integration.php	tests	419	23730
