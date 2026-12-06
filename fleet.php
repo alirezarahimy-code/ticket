@@ -1321,12 +1321,12 @@ render_header('مدیریت ناوگان', $user);
                       <span class="fleet-pill <?= e(fleet_status_pill_class((string) $it['status'])) ?>"><?= e(fleet_label_status((string) $it['status'])) ?></span>
                       <?php if ($a['assignment_status'] === 'started' && $it['status'] === 'planned'): ?>
                         <form method="post">
-                          <?= csrf_field() ?><input type="hidden" name="action" value="driver_passenger_event"><input type="hidden" name="assignment_id" value="<?= (int) $a['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int) $it['id'] ?>"><input type="hidden" name="event_code" value="passenger_boarded">
+                          <?= csrf_field() ?><input type="hidden" name="action" value="driver_passenger_event"><input type="hidden" name="assignment_id" value="<?= (int) $a['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int) $it['id'] ?>"><input type="hidden" name="event_code" value="board">
                           <button class="button fleet-btn-sm" type="submit">سوار شد</button>
                         </form>
                       <?php elseif ($a['assignment_status'] === 'started' && $it['status'] === 'boarded'): ?>
                         <form method="post">
-                          <?= csrf_field() ?><input type="hidden" name="action" value="driver_passenger_event"><input type="hidden" name="assignment_id" value="<?= (int) $a['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int) $it['id'] ?>"><input type="hidden" name="event_code" value="passenger_alighted">
+                          <?= csrf_field() ?><input type="hidden" name="action" value="driver_passenger_event"><input type="hidden" name="assignment_id" value="<?= (int) $a['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int) $it['id'] ?>"><input type="hidden" name="event_code" value="alight">
                           <button class="button secondary fleet-btn-sm" type="submit">پیاده شد</button>
                         </form>
                       <?php endif; ?>

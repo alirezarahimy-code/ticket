@@ -424,7 +424,7 @@ downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 fleet-map-api.php	core	354	20407
 fleet-map.php	core	172	12427
-fleet.php	core	2099	157396
+fleet.php	core	2099	157372
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -662,7 +662,7 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/run-fleet-integration.php	tests	547	31942
+tests/fleet/run-fleet-integration.php	tests	613	33637
 tests/fleet/run-geo-lint.sh	tests	21	873
 tests/fleet/run-geo-staging-check.sh	tests	125	4172
 tests/fleet/run-migration-043.ps1	tests	281	16006

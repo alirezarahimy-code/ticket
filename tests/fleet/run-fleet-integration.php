@@ -97,7 +97,6 @@ function connect_db(string $host, int $port, string $user, string $pass, ?string
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
-        PDO::MYSQL_ATTR_MULTI_STATEMENTS => true,
     ]);
     $pdo->exec("SET SESSION time_zone = '+00:00'");
     return $pdo;
@@ -173,13 +172,80 @@ function exec_sql_file(PDO $pdo, string $path): void
     if ($sql === false) {
         throw new RuntimeException("Cannot read SQL file: {$path}");
     }
-    // Strip single-line SQL comments and split safely on semicolon line endings.
-    $stmt = $pdo->query($sql);
-    if ($stmt instanceof PDOStatement) {
-        while ($stmt->nextRowset()) {
-            // drain all rowsets
+    $statements = [];
+    $buffer = '';
+    $inString = false;
+    $inLineComment = false;
+    $inBlockComment = false;
+    $length = strlen($sql);
+    for ($i = 0; $i < $length; $i++) {
+        $ch = $sql[$i];
+        $next = $i + 1 < $length ? $sql[$i + 1] : '';
+        if ($inLineComment) {
+            if ($ch === "\n") {
+                $inLineComment = false;
+                $buffer .= $ch;
+            }
+            continue;
         }
-        $stmt->closeCursor();
+        if ($inBlockComment) {
+            if ($ch === '*' && $next === '/') {
+                $inBlockComment = false;
+                $i++;
+            }
+            continue;
+        }
+        if ($inString) {
+            if ($ch === '\\' && $next !== '') {
+                $buffer .= $ch . $next;
+                $i++;
+                continue;
+            }
+            if ($ch === "'") {
+                if ($next === "'") {
+                    $buffer .= "''";
+                    $i++;
+                    continue;
+                }
+                $inString = false;
+            }
+            $buffer .= $ch;
+            continue;
+        }
+        if ($ch === '-' && $next === '-' && ($i + 2 >= $length || ctype_space($sql[$i + 2]))) {
+            $inLineComment = true;
+            $i++;
+            continue;
+        }
+        if ($ch === '/' && $next === '*' && ($i + 2 >= $length || $sql[$i + 2] !== '!')) {
+            $inBlockComment = true;
+            $i++;
+            continue;
+        }
+        if ($ch === "'") {
+            $inString = true;
+            $buffer .= $ch;
+            continue;
+        }
+        if ($ch === ';') {
+            $trimmed = trim($buffer);
+            if ($trimmed !== '') {
+                $statements[] = $trimmed;
+            }
+            $buffer = '';
+            continue;
+        }
+        $buffer .= $ch;
+    }
+    $trimmed = trim($buffer);
+    if ($trimmed !== '') {
+        $statements[] = $trimmed;
+    }
+    foreach ($statements as $stmt) {
+        if (preg_match('/^SOURCE\s+/i', $stmt)) {
+            continue;
+        }
+        $pdo->exec($stmt);
     }
 }
 
@@ -367,20 +433,20 @@ try {
     $wpRetId = (int) $pdo->query("SELECT id FROM fleet_mission_stops WHERE mission_leg_id = {$legId} AND stop_type = 'waypoint' ORDER BY sequence_no DESC LIMIT 1")->fetchColumn();
     foreach ($itins as $it) {
         if ((int) $it['sequence_no'] === 1) {
-            fleet_driver_passenger_event($drv2User, $assign2Id, (int) $it['id'], 'passenger_boarded');
+            fleet_driver_passenger_event($drv2User, $assign2Id, (int) $it['id'], 'board');
         }
     }
     fleet_driver_complete_mission_stop($drv2User, $assign2Id, $wpOutId);
     foreach ($itins as $it) {
         if ((int) $it['sequence_no'] === 1) {
-            fleet_driver_passenger_event($drv2User, $assign2Id, (int) $it['id'], 'passenger_alighted');
+            fleet_driver_passenger_event($drv2User, $assign2Id, (int) $it['id'], 'alight');
         }
     }
     // Board return segment and test return-leg transfer + transfer cancellation!
     $retItinIds = [];
     foreach ($itins as $it) {
         if ((int) $it['sequence_no'] === 2) {
-            fleet_driver_passenger_event($drv2User, $assign2Id, (int) $it['id'], 'passenger_boarded');
+            fleet_driver_passenger_event($drv2User, $assign2Id, (int) $it['id'], 'board');
             $retItinIds[] = (int) $it['id'];
         }
     }
@@ -410,7 +476,7 @@ try {
     // Finish return segment and complete assignment
     fleet_driver_complete_mission_stop($drv2User, $assign2Id, $wpRetId);
     foreach ($retItinIds as $rid) {
-        fleet_driver_passenger_event($drv2User, $assign2Id, $rid, 'passenger_alighted');
+        fleet_driver_passenger_event($drv2User, $assign2Id, $rid, 'alight');
     }
     fleet_driver_complete_assignment($drv2User, $assign2Id);
     $finalReqStatus = (string) $pdo->query("SELECT status FROM fleet_requests WHERE id = {$reqId}")->fetchColumn();
