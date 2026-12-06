@@ -663,8 +663,14 @@ function fleet_suggest_for_request(array $user, int $requestId): int
         $insert = $pdo->prepare('INSERT INTO fleet_assignment_candidates (mission_id, driver_id, vehicle_id, score, algorithm_version, eligible, rejection_codes_json, explanation_json, generated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach ($drivers as $driver) {
             $reasons = [];
-            if (!$geoRefsResolved) $reasons[] = 'route_point_unresolved_or_unregistered';
-            if ($routeStatus === 'ok' && (float) ($routeResult['duration_s'] ?? 0) > max(0, strtotime($end) - strtotime($start))) {
+            if (!$geoRefsResolved) {
+                $reasons[] = 'route_point_unresolved_or_unregistered';
+            }
+            if ($routeStatus !== 'ok') {
+                // A vehicle assignment must never be marked eligible without a
+                // successful route calculation. Capacity-only fallback is not safe.
+                $reasons[] = 'route_feasibility_unverified';
+            } elseif ((float) ($routeResult['duration_s'] ?? 0) > max(0, strtotime($end) - strtotime($start))) {
                 $reasons[] = 'route_duration_exceeds_window';
             }
             if ((int) $driver['operational_capacity'] < $passengers) $reasons[] = 'capacity';
@@ -702,7 +708,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
                 'route_score' => null,
                 'note' => $routeStatus === 'ok'
                     ? 'زمان رانندگی مسیر با موتور خودرو محاسبه و فقط در صورت عبور از پنجره زمانی رد می‌شود؛ توقف و زمان سوار/پیاده‌شدن جداگانه در این برآورد نیست و رتبه‌بندی راننده هنوز به موقعیت زنده خودرو وابسته است.'
-                    : 'سرویس مسیر در دسترس یا پیکربندی نیست؛ پیشنهاد فعلی فقط بر ظرفیت و رزرو منابع تکیه دارد.'
+                    : 'سرویس مسیر در دسترس یا پیکربندی نیست؛ این گزینه به‌دلیل نامشخص‌بودن امکان‌پذیری مسیر غیرقابل‌تأیید است.'
             ];
             $insert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, 'fleet-v2-route-feasibility', $reasons ? 0 : 1, $reasons ? json_encode($reasons, JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
         }
