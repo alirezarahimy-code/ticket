@@ -722,9 +722,9 @@ try {
 
     // Suggest & approve manual request under dual_graceful mode
     $manualMissionId = fleet_suggest_for_request($admin, $manualReqId);
-    $manualCandRow = $pdo->query("SELECT id, score_breakdown_json FROM fleet_assignment_candidates WHERE mission_id = {$manualMissionId} AND eligible = 1 ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    $manualCandRow = $pdo->query("SELECT id, explanation_json FROM fleet_assignment_candidates WHERE mission_id = {$manualMissionId} AND eligible = 1 ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
     $manualCandId = (int) ($manualCandRow['id'] ?? 0);
-    $manualBreakdown = json_decode((string) ($manualCandRow['score_breakdown_json'] ?? ''), true) ?: [];
+    $manualBreakdown = json_decode((string) ($manualCandRow['explanation_json'] ?? ''), true) ?: [];
     ok('fleet_suggest_for_request returns manual_address candidate cleanly', $manualCandId > 0 && ($manualBreakdown['route_status'] ?? '') === 'manual_address', 'cand=' . $manualCandId . ' status=' . (string) ($manualBreakdown['route_status'] ?? ''));
     $manualAssignId = fleet_approve_candidate($admin, $manualCandId, 'تأیید سفر با نشانی دستی');
     $manualMStopNull = (int) $pdo->query("SELECT COUNT(*) FROM fleet_mission_stops ms JOIN fleet_mission_legs l ON l.id = ms.mission_leg_id WHERE l.mission_id = {$manualMissionId} AND ms.geo_ref IS NULL")->fetchColumn();
