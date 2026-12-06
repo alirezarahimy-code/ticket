@@ -123,6 +123,35 @@ function permission_catalog(): array
             ],
         ],
         [
+            'key' => 'fleet',
+            'label' => 'مدیریت ناوگان',
+            'items' => [
+                ['code' => 'fleet.request.create', 'label' => 'ثبت درخواست خودرو'],
+                ['code' => 'fleet.request.view_own', 'label' => 'مشاهده درخواست‌های خود'],
+                ['code' => 'fleet.request.cancel_own', 'label' => 'لغو درخواست خود'],
+                ['code' => 'fleet.request.view_all', 'label' => 'مشاهده همه درخواست‌های ناوگان'],
+                ['code' => 'fleet.request.manage', 'label' => 'مدیریت درخواست‌ها'],
+                ['code' => 'fleet.request.urgency_override', 'label' => 'تعیین فوریت بالاتر درخواست'],
+                ['code' => 'fleet.dispatch.view', 'label' => 'مشاهده صف تخصیص'],
+                ['code' => 'fleet.dispatch.assign', 'label' => 'تولید پیشنهاد تخصیص'],
+                ['code' => 'fleet.dispatch.approve', 'label' => 'تأیید تخصیص راننده و خودرو'],
+                ['code' => 'fleet.driver.view', 'label' => 'مشاهده رانندگان'],
+                ['code' => 'fleet.driver.manage', 'label' => 'مدیریت رانندگان'],
+                ['code' => 'fleet.driver.presence', 'label' => 'ثبت حضور رانندگان'],
+                ['code' => 'fleet.vehicle.view', 'label' => 'مشاهده خودروها'],
+                ['code' => 'fleet.vehicle.manage', 'label' => 'مدیریت خودروها'],
+                ['code' => 'fleet.mission.view', 'label' => 'مشاهده مأموریت‌ها'],
+                ['code' => 'fleet.mission.execute', 'label' => 'اجرای مأموریت راننده'],
+                ['code' => 'fleet.destination.view', 'label' => 'مشاهده مقصدها'],
+                ['code' => 'fleet.destination.manage', 'label' => 'مدیریت مقصدها و مجوزها'],
+                ['code' => 'fleet.executive_service.view', 'label' => 'مشاهده سرویس‌های مدیران'],
+                ['code' => 'fleet.executive_service.manage', 'label' => 'مدیریت سرویس‌های مدیران'],
+                ['code' => 'fleet.report.view', 'label' => 'گزارش‌های ناوگان'],
+                ['code' => 'fleet.audit.view', 'label' => 'مشاهده ممیزی ناوگان'],
+                ['code' => 'fleet.settings.manage', 'label' => 'تنظیمات ناوگان'],
+            ],
+        ],
+        [
             'key' => 'reports',
             'label' => 'گزارش و تحلیل',
             'items' => [
@@ -277,6 +306,12 @@ function permission_edit_map(): array
         'queue.view' => 'ticket.bulk',
         'supervisor.panel' => 'supervisor.decide',
         'domain.scan' => 'asset.remote_extract',
+        'fleet.request.view_all' => 'fleet.request.manage',
+        'fleet.driver.view' => 'fleet.driver.manage',
+        'fleet.vehicle.view' => 'fleet.vehicle.manage',
+        'fleet.destination.view' => 'fleet.destination.manage',
+        'fleet.executive_service.view' => 'fleet.executive_service.manage',
+        'fleet.mission.view' => 'fleet.mission.execute',
     ];
 }
 
@@ -351,13 +386,13 @@ function user_default_removed_codes(): array
 
 function permission_defaults_raw(): array
 {
-    $all = ['dash.view', 'search.global', 'notif.view', 'profile.edit', 'chatbot.use', 'ticket.create', 'ticket.view_own', 'ticket.reply', 'ticket.rate', 'services.view', 'knowledge.view', 'cddvd.view', 'cddvd.submit_out', 'traffic.view', 'food.dashboard', 'food.monitor', 'food.orders', 'food.reports', 'foodorder.self', 'org.view', 'governance.manage'];
+    $all = ['dash.view', 'search.global', 'notif.view', 'profile.edit', 'chatbot.use', 'ticket.create', 'ticket.view_own', 'ticket.reply', 'ticket.rate', 'services.view', 'knowledge.view', 'cddvd.view', 'cddvd.submit_out', 'traffic.view', 'food.dashboard', 'food.monitor', 'food.orders', 'food.reports', 'foodorder.self', 'org.view', 'governance.manage', 'fleet.request.create', 'fleet.request.view_own', 'fleet.request.cancel_own', 'fleet.destination.view'];
     $common = array_merge($all, ['ticket.view_unit', 'queue.view', 'assets.view', 'assets.own_unit', 'asset.view', 'asset.history', 'reports.view', 'inventory.view', 'cddvd.history', 'cddvd.export', 'traffic.manage']);
     return [
         'primary_admin' => permission_all_codes(),
         // ۱.۳۷.۷ — پیش‌فرض نقش قدیمی «admin» (قابل ویرایش از تنظیمات ← نقش‌ها).
         'supervisor' => array_values(array_unique(array_merge($common, ['ticket.view_all', 'ticket.edit', 'supervisor.panel', 'supervisor.decide', 'supervisor.reopen', 'analytics.view', 'asset.edit', 'asset.extract', 'asset.ping', 'domain.import', 'domain.scan', 'knowledge.manage', 'cddvd.edit', 'cddvd.view_all', 'traffic.destinations', 'logs.activity', 'food.dashboard', 'food.monitor', 'food.orders', 'food.reports', 'food.employees', 'food.guest', 'food.groups', 'food.groups_override']))),
-        'support_manager' => array_values(array_unique(array_merge($common, ['ticket.edit', 'ticket.assign', 'ticket.bulk', 'ticket.attach_asset', 'services.manage', 'service_cat.manage', 'service_field.manage', 'knowledge.manage', 'cddvd.view_all', 'traffic.destinations', 'analytics.view', 'asset.edit', 'asset.extract', 'asset.ping', 'asset.remote_extract', 'asset.remote_prepare', 'inventory.diagnostics', 'domain.import', 'domain.scan', 'audit.view', 'logs.view', 'logs.activity', 'logs.activity_export', 'food.dashboard', 'food.monitor', 'food.orders', 'food.reports', 'food.employees', 'food.guest', 'food.groups', 'food.groups_override', 'food.menu', 'food.menu_edit', 'settings.general', 'settings.domain', 'holidays.manage']))),
+        'support_manager' => array_values(array_unique(array_merge($common, ['ticket.edit', 'ticket.assign', 'ticket.bulk', 'ticket.attach_asset', 'services.manage', 'service_cat.manage', 'service_field.manage', 'knowledge.manage', 'cddvd.view_all', 'traffic.destinations', 'analytics.view', 'asset.edit', 'asset.extract', 'asset.ping', 'asset.remote_extract', 'asset.remote_prepare', 'inventory.diagnostics', 'domain.import', 'domain.scan', 'audit.view', 'logs.view', 'logs.activity', 'logs.activity_export', 'food.dashboard', 'food.monitor', 'food.orders', 'food.reports', 'food.employees', 'food.guest', 'food.groups', 'food.groups_override', 'food.menu', 'food.menu_edit', 'settings.general', 'settings.domain', 'holidays.manage', 'fleet.request.view_all', 'fleet.request.manage', 'fleet.request.urgency_override', 'fleet.dispatch.view', 'fleet.dispatch.assign', 'fleet.dispatch.approve', 'fleet.driver.view', 'fleet.driver.manage', 'fleet.driver.presence', 'fleet.vehicle.view', 'fleet.vehicle.manage', 'fleet.mission.view', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.executive_service.view', 'fleet.executive_service.manage', 'fleet.report.view', 'fleet.audit.view', 'fleet.settings.manage']))),
         'inspector' => array_values(array_unique(array_merge($all, ['ticket.view_unit', 'ticket.view_all', 'ticket.edit', 'queue.view', 'assets.view', 'asset.view', 'asset.history', 'asset.ping', 'reports.view', 'analytics.view', 'audit.view', 'inventory.view', 'cddvd.submit_in', 'cddvd.edit', 'cddvd.view_all', 'cddvd.history', 'cddvd.export', 'traffic.manage']))),
         'manager' => array_values(array_unique(array_merge($common, ['ticket.edit', 'ticket.assign', 'ticket.bulk', 'ticket.attach_asset', 'knowledge.manage', 'asset.edit', 'asset.extract', 'asset.ping', 'analytics.view']))),
         'agent' => array_values(array_unique(array_merge($common, ['ticket.attach_asset', 'knowledge.manage', 'asset.edit', 'asset.extract', 'asset.ping']))),

@@ -1,0 +1,3 @@
+# Defense in depth when the repository checkout resides under an Apache web root.
+# In production, deploy geo-service on an isolated internal host with DocumentRoot set to geo-service/public.
+Require all denied

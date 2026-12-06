@@ -1,0 +1,354 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/modules/fleet/FleetService.php';
+require_once __DIR__ . '/modules/fleet/FleetGeoClient.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, private');
+header('X-Content-Type-Options: nosniff');
+
+function fleet_map_api_reply(int $status, array $payload): never
+{
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+$user = current_user();
+if (!$user || empty($user['id'])) {
+    fleet_map_api_reply(401, ['ok' => false, 'error' => 'نشست کاربری معتبر نیست؛ لطفاً دوباره وارد شوید.']);
+}
+$allowed = user_can_any($user, [
+    'fleet.request.create',
+    'fleet.destination.view',
+    'fleet.destination.manage',
+    'fleet.dispatch.view',
+    'fleet.mission.view',
+    'fleet.executive_service.view',
+    'fleet.executive_service.manage',
+]);
+if (!$allowed) {
+    security_log_access_denied($user, 'fleet.geo.search|resolve|route', 'fleet-map-api');
+    fleet_map_api_reply(403, ['ok' => false, 'error' => 'دسترسی به سرویس مکانی مجاز نیست.']);
+}
+
+try {
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $action = trim((string) ($_GET['action'] ?? ''));
+    $allowedActions = ['tile', 'destinations', 'search', 'republish', 'pin', 'resolve', 'route'];
+    if (!in_array($action, $allowedActions, true)) {
+        fleet_map_api_reply(400, ['ok' => false, 'error' => 'عملیات درخواستی معتبر نیست.']);
+    }
+    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 900 : 60, 60);
+
+    if ($method === 'GET' && $action === 'tile') {
+        $z = filter_var($_GET['z'] ?? null, FILTER_VALIDATE_INT);
+        $x = filter_var($_GET['x'] ?? null, FILTER_VALIDATE_INT);
+        $y = filter_var($_GET['y'] ?? null, FILTER_VALIDATE_INT);
+        if ($z === false || $x === false || $y === false) {
+            fleet_map_api_reply(400, ['ok' => false, 'error' => 'مختصات کاشی معتبر نیست.']);
+        }
+        try {
+            $tile = fleet_geo_tile($z, $x, $y);
+        } catch (RuntimeException $e) {
+            http_response_code(str_contains($e->getMessage(), 'هنوز در تنظیمات') ? 503 : 502);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        header('Content-Type: application/vnd.mapbox-vector-tile');
+        header('Cache-Control: private, max-age=300');
+        header('Content-Length: ' . strlen($tile));
+        echo $tile;
+        exit;
+    }
+
+    fleet_require_schema();
+
+    if ($method === 'GET' && $action === 'destinations') {
+        $rows = db()->query(
+            'SELECT id, destination_code, title, destination_type, geo_ref, address_snapshot, is_restricted
+             FROM fleet_destinations
+             WHERE is_active = 1
+             ORDER BY destination_type = \'office\' DESC, title ASC
+             LIMIT 300'
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $items = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'destination_code' => (string) $r['destination_code'],
+            'title' => (string) $r['title'],
+            'label' => (string) $r['title'],
+            'destination_type' => (string) $r['destination_type'],
+            'geo_ref' => strtolower((string) $r['geo_ref']),
+            'display_address' => (string) ($r['address_snapshot'] ?? ''),
+            'is_restricted' => (int) $r['is_restricted'] === 1,
+            'is_org_destination' => true,
+        ], $rows);
+        fleet_map_api_reply(200, [
+            'ok' => true,
+            'geo_enabled' => fleet_geo_configured(),
+            'result' => ['items' => $items],
+        ]);
+    }
+
+    if ($method === 'GET' && $action === 'search') {
+        $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
+        if (!isset($result['items']) || !is_array($result['items'])) {
+            fleet_map_api_reply(502, ['ok' => false, 'error' => 'ساختار پاسخ جست‌وجوی مکان معتبر نیست.']);
+        }
+        $allowedRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), db()->query('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN)), true);
+        $result['items'] = array_values(array_filter($result['items'], static function ($item) use ($allowedRefs): bool {
+            return is_array($item) && isset($item['geo_ref'])
+                && ((int) ($item['is_public_osm'] ?? 0) === 1 || isset($allowedRefs[strtolower((string) $item['geo_ref'])]));
+        }));
+        fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+    }
+
+    if ($method === 'POST' && $action === 'republish') {
+        if (!user_can($user, 'fleet.destination.manage')) {
+            security_log_access_denied($user, 'fleet.destination.manage', 'fleet-map-api-republish');
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز انتشار مقصد را ندارید.']);
+        }
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input)) fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+        $refs = fleet_geo_validate_refs([$input['geo_ref'] ?? null], 1);
+        $active = db()->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+        $active->execute([$refs[0]]);
+        $destinationId = (int) ($active->fetchColumn() ?: 0);
+        if ($destinationId <= 0) fleet_map_api_reply(404, ['ok' => false, 'error' => 'مقصد فعال پیدا نشد.']);
+        fleet_geo_publish_pin($refs[0]);
+        fleet_map_api_reply(200, ['ok' => true, 'result' => ['destination_id' => $destinationId, 'geo_ref' => $refs[0], 'published' => true]]);
+    }
+
+    if ($method === 'POST' && $action === 'pin') {
+        if (!user_can($user, 'fleet.destination.manage')) {
+            security_log_access_denied($user, 'fleet.destination.manage', 'fleet-map-api-pin');
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز ثبت نقطه مقصد را ندارید.']);
+        }
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input)) fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+        $code = strtoupper(trim((string) ($input['destination_code'] ?? '')));
+        $title = trim((string) ($input['title'] ?? ''));
+        $type = trim((string) ($input['destination_type'] ?? 'other'));
+        $address = trim((string) ($input['address_snapshot'] ?? ''));
+        $notes = trim((string) ($input['notes'] ?? ''));
+        $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        if (!preg_match('/^[A-Z0-9_-]{2,40}$/', $code) || $title === ''
+            || $latitude === false || $longitude === false
+            || !is_finite((float) $latitude) || !is_finite((float) $longitude)) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'کد، عنوان یا مختصات مقصد معتبر نیست.']);
+        }
+        $duplicate = db()->prepare('SELECT id FROM fleet_destinations WHERE destination_code = ? LIMIT 1');
+        $duplicate->execute([$code]);
+        if ($duplicate->fetchColumn()) fleet_map_api_reply(409, ['ok' => false, 'error' => 'کد مقصد قبلاً ثبت شده است.']);
+        $pin = fleet_geo_create_pin((float) $latitude, (float) $longitude, $title, $address);
+        $destinationInput = [
+            'destination_code' => $code,
+            'title' => $title,
+            'destination_type' => $type,
+            'geo_ref' => $pin['geo_ref'],
+            'address_snapshot' => $address,
+            'notes' => $notes,
+            'is_restricted' => !empty($input['is_restricted']) ? 1 : 0,
+        ];
+        try {
+            $destinationId = fleet_save_destination($user, $destinationInput, true);
+        } catch (Throwable $saveError) {
+            try { fleet_geo_discard_pin($pin['geo_ref']); }
+            catch (Throwable $discardError) { error_log('[fleet-map] pending pin cleanup failed: ' . $discardError->getMessage()); }
+            throw $saveError;
+        }
+        $published = true;
+        try {
+            fleet_geo_publish_pin($pin['geo_ref']);
+        } catch (Throwable $publishError) {
+            $published = false;
+            error_log('[fleet-map] destination saved but public pin publish failed: ' . $publishError->getMessage());
+        }
+        fleet_map_api_reply(201, [
+            'ok' => true,
+            'result' => ['destination_id' => $destinationId, 'geo_ref' => $pin['geo_ref'], 'published' => $published],
+            'warning' => $published ? null : 'مقصد ثبت شد اما انتشار نقطه برای جست‌وجوی عمومی کامل نشد؛ برای اصلاح، سرویس مکانی را بررسی کنید.',
+        ]);
+    }
+
+    if ($method === 'POST' && $action === 'resolve') {
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input) || !is_array($input['geo_refs'] ?? null)) fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست نقاط مکانی معتبر نیست.']);
+        $refs = fleet_geo_validate_refs($input['geo_refs'], 1);
+        $knownQuery = db()->prepare('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref = ?');
+        $knownQuery->execute([$refs[0]]);
+        $isActiveDestination = (bool) $knownQuery->fetchColumn();
+        if (!$isActiveDestination) {
+            $public = fleet_geo_resolve_public($refs);
+            if (empty($public['items'])) fleet_map_api_reply(403, ['ok' => false, 'error' => 'این نقطه عمومی یا مقصد فعال ناوگان نیست.']);
+            fleet_map_api_reply(200, ['ok' => true, 'result' => $public]);
+        }
+        $result = fleet_geo_resolve($refs);
+        fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+    }
+
+    if ($method !== 'POST' || $action !== 'route') {
+        fleet_map_api_reply(405, ['ok' => false, 'error' => 'روش یا عملیات درخواست پشتیبانی نمی‌شود.']);
+    }
+    if (!user_can_any($user, ['fleet.request.create', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+        security_log_access_denied($user, 'fleet.geo.route', 'fleet-map-api');
+        fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز محاسبه مسیر ناوگان را ندارید.']);
+    }
+
+    require_csrf(false);
+    $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+    if ($contentType !== 'application/json') {
+        fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+    }
+    $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($contentLength > 16384) {
+        fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+    }
+    $raw = file_get_contents('php://input', false, null, 0, 16385);
+    if (!is_string($raw) || strlen($raw) > 16384) {
+        fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+    }
+    try {
+        $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']);
+    }
+    if (!is_array($input)) {
+        fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+    }
+
+    $geoRefs = $input['geo_refs'] ?? null;
+    if (!is_array($geoRefs)) {
+        fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست شناسه‌های مکانی ارسال نشده است.']);
+    }
+    $geoRefs = fleet_geo_validate_refs($geoRefs, 12);
+    $marks = implode(',', array_fill(0, count(array_unique($geoRefs)), '?'));
+    $uniqueRefs = array_values(array_unique($geoRefs));
+    $query = db()->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
+    $query->execute($uniqueRefs);
+    $knownRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), $query->fetchAll(PDO::FETCH_COLUMN)), true);
+
+    // Executive-service home points are valid routing stops, but must never
+    // become generally searchable destinations. Only users already allowed
+    // to view executive services may route through active member home refs.
+    $unresolvedRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
+        return !isset($knownRefs[$ref]);
+    }));
+    if ($unresolvedRefs !== []) {
+        $publicPlaces = fleet_geo_resolve_public($unresolvedRefs);
+        foreach (($publicPlaces['items'] ?? []) as $publicPlace) {
+            if (isset($publicPlace['geo_ref'])) $knownRefs[strtolower((string) $publicPlace['geo_ref'])] = true;
+        }
+    }
+    $requestedHomeRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
+        return !isset($knownRefs[$ref]);
+    }));
+    if ($requestedHomeRefs !== []) {
+        if (!user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای استفاده از نقاط منزل سرویس مدیران مجوز لازم را ندارید.']);
+        }
+        $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($serviceId === false) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'شناسه سرویس مدیران برای مسیر دارای نقاط منزل الزامی است.']);
+        }
+        $homeMarks = implode(',', array_fill(0, count($requestedHomeRefs), '?'));
+        $homeQuery = db()->prepare(
+            "SELECT DISTINCT sm.home_geo_ref
+             FROM fleet_executive_service_members sm
+             JOIN fleet_executive_services es ON es.id = sm.service_id
+             WHERE sm.service_id = ?
+               AND sm.is_active = 1
+               AND es.is_active = 1
+               AND sm.valid_from <= CURRENT_DATE()
+               AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
+               AND sm.home_geo_ref IN ($homeMarks)"
+        );
+        $homeQuery->execute(array_merge([$serviceId], $requestedHomeRefs));
+        foreach ($homeQuery->fetchAll(PDO::FETCH_COLUMN) as $homeRef) {
+            $knownRefs[strtolower((string) $homeRef)] = true;
+        }
+    }
+
+    foreach ($geoRefs as $geoRef) {
+        if (!isset($knownRefs[$geoRef])) {
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان یا سرویس مدیران نیست.']);
+        }
+    }
+    $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
+    $distM = (int) round((float) ($result['distance_m'] ?? 0));
+    $durS = (int) round((float) ($result['duration_s'] ?? 0));
+    $result['distance_m'] = $distM;
+    $result['distance_km'] = round($distM / 1000, 2);
+    $result['duration_s'] = $durS;
+    $result['duration_min'] = (int) round($durS / 60);
+    $result['privacy_masked'] = false;
+
+    if ($requestedHomeRefs !== []) {
+        // Privacy protection: never expose exact residential polyline/turn-by-turn geometry
+        // when calculating routes involving executive home_geo_ref points.
+        $maskedLegs = [];
+        foreach (($result['legs'] ?? []) as $leg) {
+            if (!is_array($leg)) continue;
+            $maskedLegs[] = [
+                'distance_m' => (int) round((float) ($leg['distance_m'] ?? 0)),
+                'duration_s' => (int) round((float) ($leg['duration_s'] ?? 0)),
+            ];
+        }
+        $result['legs'] = $maskedLegs;
+        $result['privacy_masked'] = true;
+        try {
+            fleet_audit(
+                db(),
+                (int) $user['id'],
+                'executive_service',
+                (int) ($serviceId ?? 0),
+                'executive_home_route_calculated',
+                [
+                    'stop_count' => count($geoRefs),
+                    'home_ref_count' => count($requestedHomeRefs),
+                    'distance_m' => $distM,
+                    'duration_s' => $durS,
+                    'geometry_masked' => true,
+                ],
+                'محاسبه خلاصه مسافت/زمان سرویس مدیران با حذف هندسه منزل'
+            );
+        } catch (Throwable $auditErr) {
+            error_log('[fleet-map] failed to audit executive home route: ' . $auditErr->getMessage());
+        }
+    }
+    fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+} catch (RuntimeException $e) {
+    $message = $e->getMessage();
+    $status = str_contains($message, 'ساختار ماژول ناوگان کامل نیست') || str_contains($message, 'هنوز در تنظیمات') || str_contains($message, 'فعال نیست') || str_contains($message, 'cURL') ? 503 : ((str_contains($message, 'ارتباط با سرویس مکانی') || str_contains($message, 'پاسخ سرویس مکانی') || str_contains($message, 'سرویس مکانی درخواست را نپذیرفت')) ? 502 : 422);
+    fleet_map_api_reply($status, ['ok' => false, 'error' => $message]);
+} catch (Throwable $e) {
+    try {
+        system_log('error', 'خطای سرویس مکانی ناوگان', 'درخواست سرویس مکانی با خطای داخلی روبه‌رو شد.', [
+            'cause' => get_class($e),
+            'action' => (string) ($_GET['action'] ?? ''),
+        ]);
+    } catch (Throwable) {
+    }
+    fleet_map_api_reply(502, ['ok' => false, 'error' => 'سرویس مکانی موقتاً در دسترس نیست.']);
+}
