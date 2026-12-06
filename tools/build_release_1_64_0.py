@@ -38,6 +38,8 @@ RUNTIME_FILES = (
     "assets/fleet.js",
     "assets/fleet-map.css",
     "assets/fleet-map.js",
+    "assets/vendor/maplibre-gl/.htaccess",
+    "assets/vendor/maplibre-gl/README.md",
     "assets/fonts/README.md",
     "modules/fleet/.htaccess",
     "modules/fleet/README.md",

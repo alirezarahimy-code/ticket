@@ -1882,7 +1882,7 @@ render_header('مدیریت ناوگان', $user);
           <form method="post">
             <?= csrf_field() ?><input type="hidden" name="action" value="save_vehicle">
             <div class="fleet-grid">
-              <div class="fleet-field"><label>کد خودرو (انگلیسی) *</label><input name="vehicle_code" required placeholder="CAR-01" dir="ltr"></div>
+              <div class="fleet-field"><label>کد خودرو (انگلیسی) *</label><input name="vehicle_code" required placeholder="CAR-01" dir="ltr" data-fa-digits="off"></div>
               <div class="fleet-field"><label>شماره پلاک *</label><input name="plate_number" required placeholder="۱۲ب۳۴۵-۱۱"></div>
               <div class="fleet-field"><label>نوع خودرو *</label><input name="vehicle_type" required placeholder="سواری / ون / مینی‌بوس"></div>
               <div class="fleet-field"><label>برند</label><input name="make" placeholder="ایران‌خودرو"></div>
@@ -2010,10 +2010,10 @@ render_header('مدیریت ناوگان', $user);
           <form method="post">
             <?= csrf_field() ?><input type="hidden" name="action" value="save_destination">
             <div class="fleet-grid">
-              <div class="fleet-field"><label>کد مقصد (انگلیسی) *</label><input name="destination_code" required placeholder="HQ-TEH" dir="ltr"></div>
+              <div class="fleet-field"><label>کد مقصد (انگلیسی) *</label><input name="destination_code" required placeholder="HQ-TEH" dir="ltr" data-fa-digits="off"></div>
               <div class="fleet-field"><label>عنوان مقصد *</label><input name="title" required placeholder="ساختمان مرکزی"></div>
               <div class="fleet-field"><label>نوع مقصد</label><select name="destination_type"><option value="office">اداری / سازمانی</option><option value="city">شهری</option><option value="restricted">محدود</option><option value="other">سایر</option></select></div>
-              <div class="fleet-field"><label>شناسه مکانی (UUID) <?= $geoConfigured ? '*' : '(اختیاری در حالت بدون نقشه)' ?></label><input name="geo_ref" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'UUID از نقشه عمومی' : 'خالی = تولید خودکار UUID' ?>" dir="ltr"></div>
+              <div class="fleet-field"><label>شناسه مکانی (UUID) <?= $geoConfigured ? '*' : '(اختیاری در حالت بدون نقشه)' ?></label><input name="geo_ref" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'UUID از نقشه عمومی' : 'خالی = تولید خودکار UUID' ?>" dir="ltr" data-fa-digits="off"></div>
             </div>
             <div class="fleet-field" style="margin-top:8px"><label>نشانی نمایشی</label><input name="address_snapshot" maxlength="500"></div>
             <label class="fleet-check"><input type="checkbox" name="is_restricted" value="1"> مقصد محدود است (نیازمند مجوز راننده)</label>
@@ -2165,7 +2165,7 @@ render_header('مدیریت ناوگان', $user);
             <h3>۱) تعریف سرویس جدید</h3>
             <?= csrf_field() ?><input type="hidden" name="action" value="save_executive_service">
             <div class="fleet-grid">
-              <div class="fleet-field"><label>کد سرویس *</label><input name="service_code" required placeholder="EXEC-AM-1" dir="ltr"></div>
+              <div class="fleet-field"><label>کد سرویس *</label><input name="service_code" required placeholder="EXEC-AM-1" dir="ltr" data-fa-digits="off"></div>
               <div class="fleet-field"><label>عنوان *</label><input name="title" required placeholder="سرویس صبح شمال تهران"></div>
               <div class="fleet-field"><label>نوبت</label><select name="service_period"><option value="morning">صبح (منازل ← سازمان)</option><option value="evening">عصر (سازمان ← منازل)</option></select></div>
               <div class="fleet-field"><label>ساعت هدف *</label><input type="time" name="target_time" value="07:30" required dir="ltr"></div>
@@ -2182,7 +2182,7 @@ render_header('مدیریت ناوگان', $user);
             <div class="fleet-grid">
               <div class="fleet-field"><label>سرویس</label><select name="service_id" required><?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>"><?= e($s['title'] . ' (' . ($s['service_period'] === 'morning' ? 'صبح' : 'عصر') . ')') ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>کاربر / مدیر</label><select name="user_id" required><?php foreach ($execUsers as $eu): ?><option value="<?= (int) $eu['id'] ?>"><?= e($eu['full_name']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>شناسه منزل (home_geo_ref) <?= $geoConfigured ? '*' : '(اختیاری بدون نقشه)' ?></label><input name="home_geo_ref" value="<?= e($preHomeGeo) ?>" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'از دکمه نقشه انتخاب کنید یا UUID' : 'خالی = تولید خودکار UUID محرمانه' ?>" dir="ltr"></div>
+              <div class="fleet-field"><label>شناسه منزل (home_geo_ref) <?= $geoConfigured ? '*' : '(اختیاری بدون نقشه)' ?></label><input name="home_geo_ref" value="<?= e($preHomeGeo) ?>" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'از دکمه نقشه انتخاب کنید یا UUID' : 'خالی = تولید خودکار UUID محرمانه' ?>" dir="ltr" data-fa-digits="off"></div>
               <div class="fleet-field"><label>ترتیب عضو (1..N)</label><input type="number" name="pickup_sequence" min="1" max="998" value="1" required dir="ltr"></div>
               <div class="fleet-field"><label>شروع اعتبار (شمسی) *</label><input type="text" data-jalali name="valid_from" value="<?= e($todayJalali) ?>" required dir="ltr"></div>
               <div class="fleet-field"><label>پایان اعتبار (شمسی)</label><input type="text" data-jalali name="valid_until" dir="ltr"></div>
@@ -2418,7 +2418,7 @@ render_header('مدیریت ناوگان', $user);
             <option value="<?= e($et) ?>" <?= $fEntity === $et ? 'selected' : '' ?>><?= e($et) ?></option>
           <?php endforeach; ?>
         </select>
-        <input name="action_code" value="<?= e($fAction) ?>" placeholder="کد عملیات (مثلاً assignment_approved)" dir="ltr">
+        <input name="action_code" value="<?= e($fAction) ?>" placeholder="کد عملیات (مثلاً assignment_approved)" dir="ltr" data-fa-digits="off">
         <input type="text" data-jalali name="from" value="<?= e(fleet_jalali_input_value(fleet_date_input($fFrom), false)) ?>" placeholder="از تاریخ (شمسی)" dir="ltr">
         <input type="text" data-jalali name="to" value="<?= e(fleet_jalali_input_value(fleet_date_input($fTo), false)) ?>" placeholder="تا تاریخ (شمسی)" dir="ltr">
         <button class="button fleet-btn-sm" type="submit">فیلتر</button>

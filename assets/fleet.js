@@ -33,32 +33,14 @@
     syncSelectLabel('fOriginGeo', 'fOriginLabel');
     syncSelectLabel('fDestGeo', 'fDestLabel');
 
-    // 2. Toggle return-at requirement when round-trip checkbox changes.
-    var retCheck = document.getElementById('fRetCheck');
-    var retInput = document.getElementById('fRetAt');
-    if (retCheck && retInput) {
-      var syncRet = function () {
-        var on = Boolean(retCheck.checked);
-        retInput.required = on;
-        var wrap = retInput.nextElementSibling;
-        if (wrap && wrap.classList && wrap.classList.contains('fleet-dt-pair')) {
-          wrap.querySelectorAll('input').forEach(function (sub) {
-            sub.required = on;
-          });
-        }
-      };
-      retCheck.addEventListener('change', syncRet);
-      syncRet();
-    }
-
-    // 3. Auto-submit filter dropdowns (replaces inline onchange blocked by strict CSP).
+    // 2. Auto-submit filter dropdowns (replaces inline onchange blocked by strict CSP).
     document.querySelectorAll('select[data-auto-submit="1"]').forEach(function (sel) {
       sel.addEventListener('change', function () {
         if (sel.form) sel.form.submit();
       });
     });
 
-    // 4. Sync driver's default vehicle_id hidden field on transfer & executive-run forms (CSP-safe).
+    // 3. Sync driver's default vehicle_id hidden field on transfer & executive-run forms (CSP-safe).
     document.querySelectorAll('select[data-sync-vehicle="1"]').forEach(function (sel) {
       var applyVehicle = function () {
         var opt = sel.options[sel.selectedIndex];
@@ -70,14 +52,14 @@
       applyVehicle();
     });
 
-    // 5. Print trip voucher button (CSP-safe replacement for inline onclick="window.print()").
+    // 4. Print trip voucher button (CSP-safe replacement for inline onclick="window.print()").
     document.querySelectorAll('[data-print-btn="1"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         window.print();
       });
     });
 
-    // 6. Enhance [data-fleet-dt="1"] into paired Jalali calendar picker + HH:MM time selector.
+    // 5. Enhance [data-fleet-dt="1"] into paired Jalali calendar picker + HH:MM time selector.
     document.querySelectorAll('input[data-fleet-dt="1"]').forEach(function (orig) {
       if (orig.dataset.fleetDtBound === '1') return;
       orig.dataset.fleetDtBound = '1';
@@ -111,6 +93,11 @@
       dateInp.dir = 'ltr';
       dateInp.required = isReq;
       dateInp.setAttribute('aria-label', 'تاریخ شمسی');
+      if (orig.id) {
+        dateInp.id = orig.id + '_date';
+        var lbl = document.querySelector('label[for="' + orig.id + '"]');
+        if (lbl) lbl.setAttribute('for', dateInp.id);
+      }
 
       var trigger = document.createElement('button');
       trigger.type = 'button';
@@ -163,6 +150,26 @@
         window.ItsmJalali.bindPicker(pickerWrap);
       }
       syncCombined();
+    });
+
+    // 6. Toggle return-at requirement AFTER .fleet-dt-pair exists (supports both new-request & request-detail edit).
+    document.querySelectorAll('input[type="checkbox"][name="return_required"]').forEach(function (retCheck) {
+      var form = retCheck.form;
+      var retInput = form ? form.querySelector('input[name="return_at"]') : null;
+      if (!retInput) return;
+      var syncRet = function () {
+        var on = Boolean(retCheck.checked);
+        var wrap = retInput.nextElementSibling;
+        if (wrap && wrap.classList && wrap.classList.contains('fleet-dt-pair')) {
+          wrap.querySelectorAll('input').forEach(function (sub) {
+            sub.required = on;
+          });
+        } else if (retInput.type !== 'hidden') {
+          retInput.required = on;
+        }
+      };
+      retCheck.addEventListener('change', syncRet);
+      syncRet();
     });
   }
 

@@ -178,7 +178,7 @@ try {
         try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
         catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
         if (!is_array($input)) fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
-        $code = strtoupper(trim((string) ($input['destination_code'] ?? '')));
+        $code = strtoupper(trim(fleet_normalize_digits((string) ($input['destination_code'] ?? ''))));
         $title = trim((string) ($input['title'] ?? ''));
         $type = trim((string) ($input['destination_type'] ?? 'other'));
         $address = trim((string) ($input['address_snapshot'] ?? ''));

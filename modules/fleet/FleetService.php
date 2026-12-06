@@ -353,7 +353,7 @@ function fleet_create_request(array $user, array $input): int
 function fleet_save_vehicle(array $user, array $input): int
 {
     if (!user_can($user, 'fleet.vehicle.manage')) throw new RuntimeException('مجوز مدیریت خودروها را ندارید.');
-    $code = strtoupper(trim((string) ($input['vehicle_code'] ?? '')));
+    $code = strtoupper(trim(fleet_normalize_digits((string) ($input['vehicle_code'] ?? ''))));
     $plate = trim((string) ($input['plate_number'] ?? ''));
     $type = trim((string) ($input['vehicle_type'] ?? ''));
     $rawSeat = (int) ($input['seat_capacity'] ?? 0);
@@ -364,7 +364,7 @@ function fleet_save_vehicle(array $user, array $input): int
     if ($rawOperational < 1 || $rawOperational > $rawSeat) throw new RuntimeException('ظرفیت عملیاتی خودرو باید بین ۱ و حداکثر برابر ظرفیت صندلی باشد.');
     $seat = $rawSeat;
     $operational = $rawOperational;
-    $rawYear = trim((string) ($input['model_year'] ?? ''));
+    $rawYear = trim(fleet_normalize_digits((string) ($input['model_year'] ?? '')));
     $modelYear = null;
     if ($rawYear !== '') {
         if (!ctype_digit($rawYear) || (int) $rawYear < 1350 || (int) $rawYear > 2100) {
@@ -1406,13 +1406,13 @@ function fleet_cancel_request(array $user, int $requestId, string $reason): void
 function fleet_save_destination(array $user, array $input, bool $allowPendingPin = false): int
 {
     if (!user_can($user, 'fleet.destination.manage')) throw new RuntimeException('مجوز مدیریت مقصدها را ندارید.');
-    $code = strtoupper(trim((string) ($input['destination_code'] ?? '')));
+    $code = strtoupper(trim(fleet_normalize_digits((string) ($input['destination_code'] ?? ''))));
     $title = trim((string) ($input['title'] ?? ''));
     $type = trim((string) ($input['destination_type'] ?? 'other'));
     if (!in_array($type, ['office', 'city', 'restricted', 'other'], true)) {
         $type = 'other';
     }
-    $geoRef = strtolower(trim((string) ($input['geo_ref'] ?? '')));
+    $geoRef = strtolower(trim(fleet_normalize_digits((string) ($input['geo_ref'] ?? ''))));
     $geoConfigured = function_exists('fleet_geo_configured') && fleet_geo_configured();
     if ($geoRef === '' && !$geoConfigured && !$allowPendingPin) {
         $geoRef = fleet_uuid();
@@ -2045,7 +2045,7 @@ function fleet_driver_report_issue(array $user, int $assignmentId, string $reaso
 function fleet_save_executive_service(array $user, array $input): int
 {
     if (!user_can($user, 'fleet.executive_service.manage')) throw new RuntimeException('مجوز مدیریت سرویس مدیران را ندارید.');
-    $code = strtoupper(trim((string) ($input['service_code'] ?? '')));
+    $code = strtoupper(trim(fleet_normalize_digits((string) ($input['service_code'] ?? ''))));
     $title = trim((string) ($input['title'] ?? ''));
     $period = (string) ($input['service_period'] ?? '');
     $targetTime = trim(fleet_normalize_digits((string) ($input['target_time'] ?? '')));

@@ -112,10 +112,40 @@
 }
 .fleet-check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.87rem; cursor: pointer; margin: 6px 0; color: var(--ink, #1f2937); }
 
-/* Paired Jalali date + time widget */
+/* Paired Jalali date + time widget (inline flex trigger prevents overlap with style.css absolute .calendar-trigger) */
+.fleet-shell .jalali-picker {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.fleet-shell .jalali-picker input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 8px;
+}
+.fleet-shell .jalali-picker .calendar-trigger {
+  position: static;
+  flex: 0 0 34px;
+  width: 34px;
+  height: auto;
+  min-height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 8px;
+  background: var(--paper, #f8fafc);
+  color: var(--teal, #0f766e);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.fleet-shell .jalali-picker .calendar-trigger:hover { background: var(--teal-light, #e2f4e9); }
 .fleet-dt-pair {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) 108px;
+  grid-template-columns: minmax(150px, 1fr) 104px;
   gap: 6px;
   align-items: stretch;
   direction: ltr;
@@ -134,8 +164,8 @@
   font-size: 0.82rem;
   box-sizing: border-box;
 }
-.fleet-inline .fleet-dt-pair { max-width: 265px; }
-.fleet-inline .jalali-picker { display: inline-flex; max-width: 165px; }
+.fleet-inline .fleet-dt-pair { max-width: 280px; }
+.fleet-inline .jalali-picker { display: inline-flex; max-width: 185px; }
 
 .fleet-table-wrap { overflow-x: auto; }
 .fleet-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
@@ -253,6 +283,14 @@ html[data-theme-mode="dark"] .fleet-dt-pair .fleet-dt-time {
   border-color: var(--line, #344a40);
 }
 html[data-theme-mode="dark"] .fleet-json { background: #070d0a; border: 1px solid var(--line, #344a40); }
+html[data-theme-mode="dark"] .fleet-shell .jalali-picker .calendar-trigger { background: #16251f; color: var(--teal, #59bd8c); border-color: var(--line, #344a40); }
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar { background: #121c18; border-color: var(--line, #344a40); color: var(--ink, #e5eee8); }
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar .jc-select,
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar .jc-nav { background: #1b2b24; color: var(--ink, #e5eee8); border-color: var(--line, #344a40); }
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar .jc-day { background: rgba(89, 189, 140, 0.14); color: var(--ink, #e5eee8); }
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar .jc-day:hover { background: rgba(89, 189, 140, 0.28); }
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar .jc-day.jc-weekend { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+html[data-theme-mode="dark"] .fleet-shell .jalali-calendar .jc-day.jc-selected { background: var(--teal, #59bd8c); color: #0c1713; }
 
 /* Mobile & Driver Panel Responsive Polish */
 @media (max-width: 720px) {

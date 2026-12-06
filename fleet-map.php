@@ -114,7 +114,7 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
       <?php if ($pickHomeMode): ?>
       <div class="fleet-map-card fleet-map-home-card" id="fleetMapHomePinCard">
         <h2>ثبت محرمانهٔ منزل عضو سرویس مدیران</h2>
-        <p class="fleet-map-help">این نقطه فقط به‌صورت <strong>خصوصی (`private`)</strong> ذخیره می‌شود، هرگز در جست‌وجوی عمومی نقشه دیده نمی‌شود و هندسهٔ مسیر آن در مسیریابی ماسک می‌گردد.</p>
+        <p class="fleet-map-help">این نقطه فقط به‌صورت <strong>خصوصی (<code>private</code>)</strong> ذخیره می‌شود، هرگز در جست‌وجوی عمومی نقشه دیده نمی‌شود و هندسهٔ مسیر آن در مسیریابی ماسک می‌گردد.</p>
         <label for="fleetMapHomeLabel">برچسب داخلی (اختیاری)</label>
         <input id="fleetMapHomeLabel" maxlength="190" placeholder="مثلاً منزل عضو شمال تهران">
         <label for="fleetMapHomeAddress">نشانی/نشانه داخلی (اختیاری)</label>
@@ -129,7 +129,7 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
         <h2>ثبت مقصد سازمانی روی نقشه</h2>
         <p class="fleet-map-help">ابتدا روی نقشه کلیک کنید تا پین قرار گیرد؛ سپس کد و عنوان را ذخیره کنید.</p>
         <label for="fleetMapPinCode">کد مقصد (انگلیسی، مثلاً HQ-01)</label>
-        <input id="fleetMapPinCode" maxlength="40" placeholder="HQ-01" dir="ltr">
+        <input id="fleetMapPinCode" maxlength="40" placeholder="HQ-01" dir="ltr" data-fa-digits="off">
         <label for="fleetMapPinTitle">عنوان مقصد</label>
         <input id="fleetMapPinTitle" maxlength="190" placeholder="نام محل یا ساختمان">
         <label for="fleetMapPinType">نوع مقصد</label>

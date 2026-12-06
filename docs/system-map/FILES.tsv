@@ -143,9 +143,9 @@ assets/chatbot-drag.js	assets	173	7358
 assets/custom.css	assets	217	3678
 assets/fa-digits.js	assets	107	4983
 assets/fleet-map.css	assets	100	8161
-assets/fleet-map.js	assets	721	27876
-assets/fleet.css	assets	303	12315
-assets/fleet.js	assets	174	6223
+assets/fleet-map.js	assets	725	28060
+assets/fleet.css	assets	341	14167
+assets/fleet.js	assets	181	6628
 assets/fonts/README.md	assets	26	1838
 assets/food-menu.css	assets	475	46038
 assets/food-menu.js	assets	3101	240491
@@ -174,6 +174,7 @@ assets/traffic-records-1.62.69.css	assets	49	3219
 assets/traffic-report-1.62.70.css	assets	21	1427
 assets/triangle-mesh.js	assets	644	25195
 assets/triangle-settings.js	assets	266	10914
+assets/vendor/maplibre-gl/.htaccess	assets	5	244
 assets/vendor/maplibre-gl/README.md	assets	20	1340
 backup.php	core	441	20911
 benchmark-results/benchmark-250.json	benchmark	217	5221
@@ -425,9 +426,9 @@ downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
 downloads/index.html	history-downloads	21	3773
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
-fleet-map-api.php	core	392	23179
-fleet-map.php	core	189	14664
-fleet.php	core	2537	190777
+fleet-map-api.php	core	392	23203
+fleet-map.php	core	189	14696
+fleet.php	core	2537	190903
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -576,7 +577,7 @@ migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	421	19159
 modules/fleet/FleetHelpers.php	other	352	12711
-modules/fleet/FleetService.php	other	3809	273075
+modules/fleet/FleetService.php	other	3809	273195
 modules/fleet/README.md	other	25	3727
 modules/request-center/.htaccess	config	11	484
 modules/request-center/Actions/.htaccess	config	2	201
@@ -666,7 +667,7 @@ tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
 tests/fleet/run-fleet-http-smoke.php	tests	441	25709
-tests/fleet/run-fleet-integration.php	tests	698	40901
+tests/fleet/run-fleet-integration.php	tests	698	40960
 tests/fleet/run-geo-integration.php	tests	419	23730
 tests/fleet/run-geo-lint.sh	tests	21	873
 tests/fleet/run-geo-staging-check.sh	tests	125	4172
@@ -991,7 +992,7 @@ tools/build_release_1_63_6.py	tools	111	5894
 tools/build_release_1_63_7.py	tools	112	5925
 tools/build_release_1_63_8.py	tools	112	5383
 tools/build_release_1_63_9.py	tools	112	5380
-tools/build_release_1_64_0.py	tools	130	4572
+tools/build_release_1_64_0.py	tools	132	4658
 tools/build_system_map.py	tools	470	27141
 tools/build_update_1_62_88.py	tools	193	8725
 tools/ci_load_schema.php	tools	106	3555

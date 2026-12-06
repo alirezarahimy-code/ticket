@@ -1,11 +1,11 @@
 {
   "generated_by": "tools/build_system_map.py",
-  "total_files_indexed": 1600,
-  "total_lines_indexed": 354242,
+  "total_files_indexed": 1601,
+  "total_lines_indexed": 354298,
   "categories": {
     "actions": 17,
     "api": 2,
-    "assets": 40,
+    "assets": 41,
     "benchmark": 12,
     "client-agent": 1,
     "config": 15,

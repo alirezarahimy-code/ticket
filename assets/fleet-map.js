@@ -490,7 +490,11 @@ savePinBtn?.addEventListener('click', async () => {
     const data = await apiJson('fleet-map-api.php?action=pin', {
       method: 'POST',
       body: JSON.stringify({
-        destination_code: (codeEl?.value || '').trim().toUpperCase(),
+        destination_code: (codeEl?.value || '')
+          .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+          .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+          .trim()
+          .toUpperCase(),
         title: (titleEl?.value || '').trim(),
         destination_type: typeEl?.value || 'other',
         address_snapshot: (addrEl?.value || '').trim(),
