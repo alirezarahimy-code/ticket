@@ -85,13 +85,26 @@ function fleet_validate_request_stop_sequence(array $stops, bool $returnRequired
 
 function fleet_datetime(string $value, string $label): string
 {
-    $value = trim($value);
-    foreach (['Y-m-d\\TH:i', 'Y-m-d H:i:s', 'Y-m-d H:i'] as $format) {
+    $value = trim(fleet_normalize_digits($value));
+    if ($value === '') {
+        throw new RuntimeException($label . ' معتبر نیست.');
+    }
+    foreach (['Y-m-d\\TH:i', 'Y-m-d\\TH:i:s', 'Y-m-d H:i:s', 'Y-m-d H:i'] as $format) {
         $date = DateTimeImmutable::createFromFormat($format, $value);
         $errors = DateTimeImmutable::getLastErrors();
         if ($date && ($errors === false || ((int) $errors['warning_count'] === 0 && (int) $errors['error_count'] === 0))
             && $date->format($format) === $value) {
             return $date->format('Y-m-d H:i:s');
+        }
+    }
+    // Support Persian Jalali datetime input (e.g. 1405/09/15 14:30 or 1405-09-15T14:30:00)
+    if (preg_match('/^(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $value, $jm)) {
+        $gDate = fleet_date_input($jm[1]);
+        $hh = (int) $jm[2];
+        $mm = (int) $jm[3];
+        $ss = isset($jm[4]) && $jm[4] !== '' ? (int) $jm[4] : 0;
+        if ($gDate !== null && $hh >= 0 && $hh <= 23 && $mm >= 0 && $mm <= 59 && $ss >= 0 && $ss <= 59) {
+            return sprintf('%s %02d:%02d:%02d', $gDate, $hh, $mm, $ss);
         }
     }
     throw new RuntimeException($label . ' معتبر نیست.');
@@ -2035,7 +2048,7 @@ function fleet_save_executive_service(array $user, array $input): int
     $code = strtoupper(trim((string) ($input['service_code'] ?? '')));
     $title = trim((string) ($input['title'] ?? ''));
     $period = (string) ($input['service_period'] ?? '');
-    $targetTime = trim((string) ($input['target_time'] ?? ''));
+    $targetTime = trim(fleet_normalize_digits((string) ($input['target_time'] ?? '')));
     if (!preg_match('/^[A-Z0-9_-]{2,32}$/', $code) || $title === '' || !in_array($period, ['morning', 'evening'], true) || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $targetTime)) {
         throw new RuntimeException('کد، عنوان، نوع سرویس و ساعت هدف معتبر نیست.');
     }
@@ -2060,8 +2073,13 @@ function fleet_add_executive_member(array $user, array $input): int
     $serviceId = (int) ($input['service_id'] ?? 0);
     $userId = (int) ($input['user_id'] ?? 0);
     $homeGeoRef = strtolower(trim((string) ($input['home_geo_ref'] ?? '')));
-    $validFrom = trim((string) ($input['valid_from'] ?? ''));
-    $validUntil = trim((string) ($input['valid_until'] ?? ''));
+    if ($homeGeoRef === '' && function_exists('fleet_geo_configured') && !fleet_geo_configured()) {
+        $homeGeoRef = fleet_uuid();
+    }
+    $rawValidFrom = trim((string) ($input['valid_from'] ?? ''));
+    $rawValidUntil = trim((string) ($input['valid_until'] ?? ''));
+    $validFrom = fleet_date_input($rawValidFrom) ?? '';
+    $validUntil = $rawValidUntil !== '' ? (fleet_date_input($rawValidUntil) ?? 'INVALID') : '';
     $sequence = max(1, min(999, (int) ($input['pickup_sequence'] ?? 1)));
     if ($serviceId <= 0 || $userId <= 0 || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $homeGeoRef)
         || !fleet_is_valid_date($validFrom)
@@ -2182,7 +2200,7 @@ function fleet_create_executive_run(array $user, array $input): int
     $serviceId = (int) ($input['service_id'] ?? 0);
     $driverId = (int) ($input['driver_id'] ?? 0);
     $vehicleId = (int) ($input['vehicle_id'] ?? 0);
-    $serviceDate = trim((string) ($input['service_date'] ?? ''));
+    $serviceDate = fleet_date_input((string) ($input['service_date'] ?? '')) ?? '';
     $runNo = max(1, min(999, (int) ($input['run_no'] ?? 1)));
     if ($serviceId <= 0 || $driverId <= 0 || $vehicleId <= 0 || !fleet_is_valid_date($serviceDate)) throw new RuntimeException('سرویس، تاریخ، راننده یا خودرو معتبر نیست.');
     $start = fleet_datetime((string) ($input['planned_start'] ?? ''), 'شروع سرویس');
@@ -3019,6 +3037,10 @@ function fleet_deactivate_executive_member(array $user, int $memberId, string $r
                 $archStmt->execute([$nextArchiveSeq++, $sid]);
             }
         }
+        $svcPeriodQ = $pdo->prepare('SELECT service_period FROM fleet_executive_services WHERE id = ? FOR UPDATE');
+        $svcPeriodQ->execute([(int) $member['service_id']]);
+        $svcPeriod = (string) ($svcPeriodQ->fetchColumn() ?: 'morning');
+        fleet_resequence_executive_stops($pdo, (int) $member['service_id'], $svcPeriod);
         fleet_audit($pdo, (int) $user['id'], 'executive_service_member', $memberId, 'executive_member_deactivated', ['is_active' => 0], $reason, ['service_id' => (int) $member['service_id'], 'user_id' => (int) $member['user_id'], 'is_active' => 1]);
         $pdo->commit();
     } catch (Throwable $e) {
@@ -3210,12 +3232,12 @@ function fleet_audit_rows(array $user, array $filters = []): array
         $where[] = 'l.action_code = ?';
         $params[] = $action;
     }
-    $from = trim((string) ($filters['from'] ?? ''));
+    $from = fleet_date_input((string) ($filters['from'] ?? '')) ?? '';
     if ($from !== '' && fleet_is_valid_date($from)) {
         $where[] = 'l.created_at >= ?';
         $params[] = $from . ' 00:00:00';
     }
-    $to = trim((string) ($filters['to'] ?? ''));
+    $to = fleet_date_input((string) ($filters['to'] ?? '')) ?? '';
     if ($to !== '' && fleet_is_valid_date($to)) {
         $where[] = 'l.created_at < ?';
         $params[] = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
@@ -3229,4 +3251,559 @@ function fleet_audit_rows(array $user, array $filters = []): array
     $q = db()->prepare($sql);
     $q->execute($params);
     return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Rejects / dismisses a pending assignment candidate and records both
+ * fleet_approvals (decision='rejected') and immutable fleet_audit_logs.
+ */
+function fleet_reject_candidate(array $user, int $candidateId, string $reason = ''): void
+{
+    if (!user_can($user, 'fleet.dispatch.approve')) {
+        throw new RuntimeException('مجوز رد پیشنهاد تخصیص را ندارید.');
+    }
+    $reason = trim($reason);
+    if ($candidateId <= 0 || $reason === '') {
+        throw new RuntimeException('شناسه پیشنهاد و دلیل رد الزامی است.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT id, mission_id, driver_id, vehicle_id, decision_status FROM fleet_assignment_candidates WHERE id = ? FOR UPDATE');
+        $q->execute([$candidateId]);
+        $cand = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$cand) {
+            throw new RuntimeException('پیشنهاد تخصیص یافت نشد.');
+        }
+        if ((string) $cand['decision_status'] !== 'pending') {
+            throw new RuntimeException('این پیشنهاد قبلاً تعیین تکلیف شده است.');
+        }
+        $now = fleet_now();
+        $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = ? WHERE id = ?")
+            ->execute([(int) $user['id'], $now, $candidateId]);
+        $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('candidate', ?, 'dispatch', 'rejected', ?, ?, ?, ?)")
+            ->execute([
+                $candidateId,
+                (int) $user['id'],
+                $now,
+                mb_substr($reason, 0, 1000, 'UTF-8'),
+                json_encode(['mission_id' => (int) $cand['mission_id'], 'driver_id' => (int) $cand['driver_id'], 'vehicle_id' => (int) $cand['vehicle_id']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ]);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'assignment_candidate',
+            $candidateId,
+            'candidate_rejected',
+            ['decision_status' => 'rejected', 'mission_id' => (int) $cand['mission_id']],
+            $reason,
+            ['decision_status' => 'pending']
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/**
+ * Loads full details of a mission for the mission-detail view & printable trip voucher.
+ */
+function fleet_mission_detail(array $user, int $missionId): ?array
+{
+    if (!user_can_any($user, ['fleet.mission.view', 'fleet.dispatch.view', 'fleet.dispatch.approve', 'fleet.audit.view'])) {
+        throw new RuntimeException('مجوز مشاهده جزئیات مأموریت را ندارید.');
+    }
+    if ($missionId <= 0) return null;
+    $pdo = db();
+    $mq = $pdo->prepare('SELECT m.*, u.full_name AS creator_name FROM fleet_missions m LEFT JOIN users u ON u.id = m.created_by WHERE m.id = ? LIMIT 1');
+    $mq->execute([$missionId]);
+    $mission = $mq->fetch(PDO::FETCH_ASSOC);
+    if (!$mission) return null;
+
+    $reqQ = $pdo->prepare(
+        "SELECT mr.status AS link_status, mr.attached_at, mr.detached_at, mr.decision_reason,
+                r.id, r.request_no, r.requester_name_snapshot, r.org_unit_name_snapshot,
+                r.urgency, r.priority_snapshot, r.status, r.passenger_count, r.required_at, r.return_required, r.return_at, r.purpose
+         FROM fleet_mission_requests mr
+         JOIN fleet_requests r ON r.id = mr.request_id
+         WHERE mr.mission_id = ?
+         ORDER BY mr.id ASC"
+    );
+    $reqQ->execute([$missionId]);
+
+    $legQ = $pdo->prepare(
+        "SELECT l.*, a.id AS assignment_id, a.status AS assignment_status, a.starts_at, a.ends_at,
+                a.driver_id, a.vehicle_id, u.full_name AS driver_name,
+                v.vehicle_code, v.plate_number, v.make, v.model,
+                ap.full_name AS approver_name
+         FROM fleet_mission_legs l
+         LEFT JOIN fleet_assignments a ON a.mission_leg_id = l.id
+         LEFT JOIN fleet_drivers d ON d.id = a.driver_id
+         LEFT JOIN users u ON u.id = d.user_id
+         LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id
+         LEFT JOIN users ap ON ap.id = a.approved_by
+         WHERE l.mission_id = ?
+         ORDER BY l.sequence_no ASC, a.id ASC"
+    );
+    $legQ->execute([$missionId]);
+
+    $stopQ = $pdo->prepare(
+        "SELECT s.*, l.sequence_no AS leg_seq, d.title AS dest_title, d.destination_code, d.address_snapshot
+         FROM fleet_mission_stops s
+         JOIN fleet_mission_legs l ON l.id = s.mission_leg_id
+         LEFT JOIN fleet_destinations d ON LOWER(d.geo_ref) = LOWER(s.geo_ref) AND d.is_active = 1
+         WHERE l.mission_id = ?
+         ORDER BY l.sequence_no ASC, s.sequence_no ASC"
+    );
+    $stopQ->execute([$missionId]);
+
+    $paxQ = $pdo->prepare(
+        "SELECT pi.*, p.full_name_snapshot, p.passenger_kind, r.request_no, l.sequence_no AS leg_seq,
+                ps.sequence_no AS pickup_seq, ds.sequence_no AS dropoff_seq
+         FROM fleet_passenger_itinerary pi
+         JOIN fleet_request_passengers p ON p.id = pi.passenger_id
+         JOIN fleet_requests r ON r.id = pi.request_id
+         JOIN fleet_mission_legs l ON l.id = pi.mission_leg_id
+         JOIN fleet_mission_stops ps ON ps.id = pi.pickup_mission_stop_id
+         JOIN fleet_mission_stops ds ON ds.id = pi.dropoff_mission_stop_id
+         WHERE pi.mission_id = ?
+         ORDER BY l.sequence_no ASC, pi.sequence_no ASC, pi.id ASC"
+    );
+    $paxQ->execute([$missionId]);
+
+    $trQ = $pdo->prepare(
+        "SELECT t.*, p.full_name_snapshot, fu.full_name AS from_driver_name, tu.full_name AS to_driver_name
+         FROM fleet_passenger_transfers t
+         JOIN fleet_request_passengers p ON p.id = t.passenger_id
+         JOIN fleet_mission_legs fl ON fl.id = t.from_mission_leg_id
+         JOIN fleet_assignments fa ON fa.id = t.from_assignment_id
+         JOIN fleet_drivers fd ON fd.id = fa.driver_id
+         JOIN users fu ON fu.id = fd.user_id
+         JOIN fleet_assignments ta ON ta.id = t.to_assignment_id
+         JOIN fleet_drivers td ON td.id = ta.driver_id
+         JOIN users tu ON tu.id = td.user_id
+         WHERE fl.mission_id = ?
+         ORDER BY t.id DESC"
+    );
+    $trQ->execute([$missionId]);
+
+    $audQ = $pdo->prepare(
+        "SELECT l.*, u.full_name AS actor_name
+         FROM fleet_audit_logs l
+         LEFT JOIN users u ON u.id = l.actor_user_id
+         WHERE (l.entity_type = 'mission' AND l.entity_id = ?)
+            OR (l.entity_type = 'assignment' AND l.entity_id IN (
+                SELECT a.id FROM fleet_assignments a JOIN fleet_mission_legs ml ON ml.id = a.mission_leg_id WHERE ml.mission_id = ?
+            ))
+         ORDER BY l.id DESC LIMIT 60"
+    );
+    $audQ->execute([$missionId, $missionId]);
+
+    return [
+        'mission' => $mission,
+        'requests' => $reqQ->fetchAll(PDO::FETCH_ASSOC),
+        'legs' => $legQ->fetchAll(PDO::FETCH_ASSOC),
+        'stops' => $stopQ->fetchAll(PDO::FETCH_ASSOC),
+        'passengers' => $paxQ->fetchAll(PDO::FETCH_ASSOC),
+        'transfers' => $trQ->fetchAll(PDO::FETCH_ASSOC),
+        'audits' => $audQ->fetchAll(PDO::FETCH_ASSOC),
+    ];
+}
+
+/**
+ * Safely cancels a planning/assigned mission before execution, releases driver & vehicle
+ * reservations, cancels pending candidates, and returns linked requests back to 'submitted'.
+ */
+function fleet_cancel_mission(array $user, int $missionId, string $reason): void
+{
+    if (!user_can($user, 'fleet.dispatch.approve')) {
+        throw new RuntimeException('مجوز لغو مأموریت را ندارید.');
+    }
+    $reason = trim($reason);
+    if ($missionId <= 0 || $reason === '') {
+        throw new RuntimeException('شناسه مأموریت و علت لغو الزامی است.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $mq = $pdo->prepare('SELECT * FROM fleet_missions WHERE id = ? FOR UPDATE');
+        $mq->execute([$missionId]);
+        $mission = $mq->fetch(PDO::FETCH_ASSOC);
+        if (!$mission) {
+            throw new RuntimeException('مأموریت یافت نشد.');
+        }
+        $oldStatus = (string) $mission['status'];
+        if (!in_array($oldStatus, ['planning', 'assigned'], true)) {
+            throw new RuntimeException('فقط مأموریت‌های در حال برنامه‌ریزی یا تخصیص‌یافته (پیش از شروع) قابل لغو هستند.');
+        }
+        $boardedQ = $pdo->prepare("SELECT id FROM fleet_passenger_itinerary WHERE mission_id = ? AND status = 'boarded' LIMIT 1 FOR UPDATE");
+        $boardedQ->execute([$missionId]);
+        if ($boardedQ->fetchColumn()) {
+            throw new RuntimeException('مسافر سوارشده در این مأموریت وجود دارد و لغو مستقیم مجاز نیست.');
+        }
+
+        $now = fleet_now();
+        $asgQ = $pdo->prepare(
+            "SELECT a.id, a.driver_reservation_id, a.vehicle_reservation_id, a.status
+             FROM fleet_assignments a
+             JOIN fleet_mission_legs l ON l.id = a.mission_leg_id
+             WHERE l.mission_id = ? FOR UPDATE"
+        );
+        $asgQ->execute([$missionId]);
+        $assignments = $asgQ->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($assignments as $a) {
+            if ((string) $a['status'] === 'started') {
+                throw new RuntimeException('یکی از تخصیص‌های این مأموریت توسط راننده شروع شده است و قابل لغو نیست.');
+            }
+            if (!empty($a['driver_reservation_id'])) {
+                $pdo->prepare("UPDATE fleet_driver_reservations SET status = 'cancelled', note = CONCAT(COALESCE(note,''), ' | لغو مأموریت') WHERE id = ? AND status IN ('active','confirmed')")
+                    ->execute([(int) $a['driver_reservation_id']]);
+            }
+            if (!empty($a['vehicle_reservation_id'])) {
+                $pdo->prepare("UPDATE fleet_vehicle_reservations SET status = 'cancelled', note = CONCAT(COALESCE(note,''), ' | لغو مأموریت') WHERE id = ? AND status IN ('active','confirmed')")
+                    ->execute([(int) $a['vehicle_reservation_id']]);
+            }
+            $pdo->prepare("UPDATE fleet_assignments SET status = 'cancelled' WHERE id = ? AND status IN ('proposed','approved')")
+                ->execute([(int) $a['id']]);
+        }
+
+        $pdo->prepare("UPDATE fleet_mission_legs SET status = 'cancelled' WHERE mission_id = ? AND status NOT IN ('completed','cancelled')")
+            ->execute([$missionId]);
+        $pdo->prepare("UPDATE fleet_mission_stops s JOIN fleet_mission_legs l ON l.id = s.mission_leg_id SET s.status = 'cancelled' WHERE l.mission_id = ? AND s.status = 'planned'")
+            ->execute([$missionId]);
+        $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'cancelled' WHERE mission_id = ? AND status = 'planned'")
+            ->execute([$missionId]);
+        $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'superseded', decided_by = ?, decided_at = ? WHERE mission_id = ? AND decision_status = 'pending'")
+            ->execute([(int) $user['id'], $now, $missionId]);
+
+        $mrQ = $pdo->prepare("SELECT mr.id, mr.request_id, r.status AS req_status FROM fleet_mission_requests mr JOIN fleet_requests r ON r.id = mr.request_id WHERE mr.mission_id = ? AND mr.status IN ('active','proposed') FOR UPDATE");
+        $mrQ->execute([$missionId]);
+        $linkedReqs = $mrQ->fetchAll(PDO::FETCH_ASSOC);
+        $restoredIds = [];
+        foreach ($linkedReqs as $lr) {
+            $pdo->prepare("UPDATE fleet_mission_requests SET status = 'detached', detached_at = ?, decision_reason = ? WHERE id = ?")
+                ->execute([$now, mb_substr($reason, 0, 500, 'UTF-8'), (int) $lr['id']]);
+            if (in_array((string) $lr['req_status'], ['assigned', 'approved'], true)) {
+                $pdo->prepare("UPDATE fleet_requests SET status = 'submitted' WHERE id = ?")
+                    ->execute([(int) $lr['request_id']]);
+                fleet_request_event($pdo, (int) $lr['request_id'], (int) $user['id'], 'mission_cancelled_returned_to_queue', (string) $lr['req_status'], 'submitted', $reason, ['mission_id' => $missionId, 'mission_no' => $mission['mission_no']]);
+                $restoredIds[] = (int) $lr['request_id'];
+            }
+        }
+
+        $pdo->prepare("UPDATE fleet_missions SET status = 'cancelled', dispatcher_note = CONCAT(COALESCE(dispatcher_note,''), CASE WHEN COALESCE(dispatcher_note,'')='' THEN '' ELSE ' | ' END, 'لغو: ', ?) WHERE id = ?")
+            ->execute([mb_substr($reason, 0, 400, 'UTF-8'), $missionId]);
+        $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('mission', ?, 'cancel', 'cancelled', ?, ?, ?, ?)")
+            ->execute([
+                $missionId,
+                (int) $user['id'],
+                $now,
+                mb_substr($reason, 0, 1000, 'UTF-8'),
+                json_encode(['mission_no' => $mission['mission_no'], 'restored_request_ids' => $restoredIds], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ]);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'mission',
+            $missionId,
+            'mission_cancelled',
+            ['status' => 'cancelled', 'restored_request_ids' => $restoredIds],
+            $reason,
+            ['status' => $oldStatus]
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/**
+ * Packs active executive service stops into contiguous 1..N sequences respecting
+ * morning (members 1..M, then office stops) and evening (office stops first, then members).
+ * Uses a temporary high offset to avoid colliding with uq_fleet_exec_stop_sequence.
+ */
+function fleet_resequence_executive_stops(PDO $pdo, int $serviceId, string $period): void
+{
+    $activeStopsQ = $pdo->prepare(
+        "SELECT s.id, s.member_id, s.sequence_no, m.pickup_sequence
+         FROM fleet_executive_service_stops s
+         LEFT JOIN fleet_executive_service_members m ON m.id = s.member_id
+         WHERE s.service_id = ? AND s.is_active = 1
+         ORDER BY s.sequence_no ASC, s.id ASC FOR UPDATE"
+    );
+    $activeStopsQ->execute([$serviceId]);
+    $stops = $activeStopsQ->fetchAll(PDO::FETCH_ASSOC);
+    if (!$stops) return;
+
+    $office = [];
+    $members = [];
+    foreach ($stops as $st) {
+        if ($st['member_id'] === null) {
+            $office[] = $st;
+        } else {
+            $members[] = $st;
+        }
+    }
+    usort($members, static function (array $a, array $b): int {
+        $pa = (int) ($a['pickup_sequence'] ?? $a['sequence_no']);
+        $pb = (int) ($b['pickup_sequence'] ?? $b['sequence_no']);
+        return $pa !== $pb ? ($pa <=> $pb) : ((int) $a['id'] <=> (int) $b['id']);
+    });
+
+    // Normalize member pickup_sequence to 1..M
+    $updMem = $pdo->prepare('UPDATE fleet_executive_service_members SET pickup_sequence = ? WHERE id = ?');
+    foreach ($members as $i => $ms) {
+        $updMem->execute([$i + 1, (int) $ms['member_id']]);
+    }
+
+    $ordered = $period === 'evening' ? array_merge($office, $members) : array_merge($members, $office);
+
+    $maxSeqQ = $pdo->prepare('SELECT COALESCE(MAX(sequence_no), 0) FROM fleet_executive_service_stops WHERE service_id = ? FOR UPDATE');
+    $maxSeqQ->execute([$serviceId]);
+    $tempBase = max(20000, (int) $maxSeqQ->fetchColumn() + 10);
+    $updStop = $pdo->prepare('UPDATE fleet_executive_service_stops SET sequence_no = ? WHERE id = ?');
+    foreach ($ordered as $i => $st) {
+        $updStop->execute([$tempBase + $i, (int) $st['id']]);
+    }
+    foreach ($ordered as $i => $st) {
+        $updStop->execute([$i + 1, (int) $st['id']]);
+    }
+}
+
+function fleet_update_executive_service(array $user, int $serviceId, array $input): void
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) {
+        throw new RuntimeException('مجوز ویرایش سرویس مدیران را ندارید.');
+    }
+    $title = trim((string) ($input['title'] ?? ''));
+    $targetTime = trim(fleet_normalize_digits((string) ($input['target_time'] ?? '')));
+    if (preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$/', $targetTime)) {
+        $targetTime = substr($targetTime, 0, 5);
+    }
+    if ($serviceId <= 0 || $title === '' || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/', $targetTime)) {
+        throw new RuntimeException('عنوان یا ساعت هدف سرویس معتبر نیست.');
+    }
+    $beforeWin = max(0, min(240, (int) ($input['window_before_minutes'] ?? 30)));
+    $afterWin = max(0, min(240, (int) ($input['window_after_minutes'] ?? 60)));
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT * FROM fleet_executive_services WHERE id = ? FOR UPDATE');
+        $q->execute([$serviceId]);
+        $old = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$old) {
+            throw new RuntimeException('سرویس موردنظر یافت نشد.');
+        }
+        $pdo->prepare('UPDATE fleet_executive_services SET title = ?, target_time = ?, window_before_minutes = ?, window_after_minutes = ? WHERE id = ?')
+            ->execute([mb_substr($title, 0, 190, 'UTF-8'), $targetTime . ':00', $beforeWin, $afterWin, $serviceId]);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'executive_service',
+            $serviceId,
+            'executive_service_updated',
+            ['title' => $title, 'target_time' => $targetTime, 'window_before_minutes' => $beforeWin, 'window_after_minutes' => $afterWin],
+            trim((string) ($input['reason'] ?? '')),
+            ['title' => $old['title'], 'target_time' => $old['target_time'], 'window_before_minutes' => (int) $old['window_before_minutes'], 'window_after_minutes' => (int) $old['window_after_minutes']]
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_toggle_executive_service(array $user, int $serviceId, bool $active, string $reason = ''): void
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) {
+        throw new RuntimeException('مجوز تغییر وضعیت سرویس مدیران را ندارید.');
+    }
+    if ($serviceId <= 0) {
+        throw new RuntimeException('شناسه سرویس معتبر نیست.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT id, service_code, is_active FROM fleet_executive_services WHERE id = ? FOR UPDATE');
+        $q->execute([$serviceId]);
+        $old = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$old) {
+            throw new RuntimeException('سرویس یافت نشد.');
+        }
+        if (!$active) {
+            $openRun = $pdo->prepare("SELECT id FROM fleet_executive_service_runs WHERE service_id = ? AND status IN ('planned','in_progress') LIMIT 1 FOR UPDATE");
+            $openRun->execute([$serviceId]);
+            if ($openRun->fetchColumn()) {
+                throw new RuntimeException('این سرویس دارای اجرای فعال/برنامه‌ریزی‌شده است؛ ابتدا آن را لغو یا تکمیل کنید.');
+            }
+        }
+        $pdo->prepare('UPDATE fleet_executive_services SET is_active = ? WHERE id = ?')->execute([$active ? 1 : 0, $serviceId]);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'executive_service',
+            $serviceId,
+            $active ? 'executive_service_activated' : 'executive_service_deactivated',
+            ['is_active' => $active ? 1 : 0],
+            trim($reason),
+            ['is_active' => (int) $old['is_active']]
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_remove_executive_stop(array $user, int $stopId, string $reason = ''): void
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) {
+        throw new RuntimeException('مجوز حذف توقف سرویس مدیران را ندارید.');
+    }
+    if ($stopId <= 0) {
+        throw new RuntimeException('شناسه توقف معتبر نیست.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT s.*, sv.service_period FROM fleet_executive_service_stops s JOIN fleet_executive_services sv ON sv.id = s.service_id WHERE s.id = ? FOR UPDATE');
+        $q->execute([$stopId]);
+        $stop = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$stop || (int) $stop['is_active'] !== 1) {
+            throw new RuntimeException('توقف فعال یافت نشد.');
+        }
+        if ($stop['member_id'] !== null) {
+            throw new RuntimeException('توقف منزل عضو را از طریق غیرفعال‌سازی همان عضو حذف کنید.');
+        }
+        $maxSeqQ = $pdo->prepare('SELECT COALESCE(MAX(sequence_no), 1000) FROM fleet_executive_service_stops WHERE service_id = ? FOR UPDATE');
+        $maxSeqQ->execute([(int) $stop['service_id']]);
+        $archiveSeq = max(1000, (int) $maxSeqQ->fetchColumn()) + 1;
+        $pdo->prepare('UPDATE fleet_executive_service_stops SET is_active = 0, sequence_no = ? WHERE id = ?')
+            ->execute([$archiveSeq, $stopId]);
+        fleet_resequence_executive_stops($pdo, (int) $stop['service_id'], (string) $stop['service_period']);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'executive_service_stop',
+            $stopId,
+            'executive_stop_removed',
+            ['is_active' => 0],
+            trim($reason),
+            ['service_id' => (int) $stop['service_id'], 'sequence_no' => (int) $stop['sequence_no'], 'stop_type' => $stop['stop_type']]
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_reorder_executive_member(array $user, int $memberId, int $newSequence): void
+{
+    if (!user_can($user, 'fleet.executive_service.manage')) {
+        throw new RuntimeException('مجوز تغییر ترتیب اعضای سرویس مدیران را ندارید.');
+    }
+    if ($memberId <= 0 || $newSequence < 1 || $newSequence > 998) {
+        throw new RuntimeException('شناسه عضو یا ترتیب جدید معتبر نیست.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $q = $pdo->prepare('SELECT m.*, sv.service_period FROM fleet_executive_service_members m JOIN fleet_executive_services sv ON sv.id = m.service_id WHERE m.id = ? FOR UPDATE');
+        $q->execute([$memberId]);
+        $member = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$member || (int) $member['is_active'] !== 1) {
+            throw new RuntimeException('عضو فعال یافت نشد.');
+        }
+        $serviceId = (int) $member['service_id'];
+        $allQ = $pdo->prepare('SELECT id FROM fleet_executive_service_members WHERE service_id = ? AND is_active = 1 ORDER BY pickup_sequence ASC, id ASC FOR UPDATE');
+        $allQ->execute([$serviceId]);
+        $ids = array_values(array_map('intval', $allQ->fetchAll(PDO::FETCH_COLUMN)));
+        $others = array_values(array_filter($ids, static fn(int $x): bool => $x !== $memberId));
+        $targetIdx = max(0, min(count($others), $newSequence - 1));
+        array_splice($others, $targetIdx, 0, [$memberId]);
+        $upd = $pdo->prepare('UPDATE fleet_executive_service_members SET pickup_sequence = ? WHERE id = ?');
+        foreach ($others as $idx => $mid) {
+            $upd->execute([$idx + 1, $mid]);
+        }
+        fleet_resequence_executive_stops($pdo, $serviceId, (string) $member['service_period']);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'executive_service_member',
+            $memberId,
+            'executive_member_reordered',
+            ['pickup_sequence' => $targetIdx + 1, 'service_id' => $serviceId],
+            '',
+            ['pickup_sequence' => (int) $member['pickup_sequence']]
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function fleet_driver_vehicle_history_rows(array $user, int $limit = 60): array
+{
+    if (!user_can_any($user, ['fleet.driver.view', 'fleet.driver.manage', 'fleet.audit.view'])) {
+        return [];
+    }
+    $lim = max(1, min(200, $limit));
+    return db()->query(
+        "SELECT h.*, du.full_name AS driver_name, v.vehicle_code, v.plate_number, au.full_name AS actor_name
+         FROM fleet_driver_vehicle_history h
+         JOIN fleet_drivers d ON d.id = h.driver_id
+         JOIN users du ON du.id = d.user_id
+         JOIN fleet_vehicles v ON v.id = h.vehicle_id
+         LEFT JOIN users au ON au.id = COALESCE(h.approved_by, h.created_by)
+         ORDER BY h.id DESC LIMIT {$lim}"
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function fleet_driver_status_event_rows(array $user, int $limit = 60): array
+{
+    if (!user_can_any($user, ['fleet.driver.view', 'fleet.driver.manage', 'fleet.audit.view'])) {
+        return [];
+    }
+    $lim = max(1, min(200, $limit));
+    return db()->query(
+        "SELECT e.*, du.full_name AS driver_name, au.full_name AS actor_name
+         FROM fleet_driver_status_events e
+         JOIN fleet_drivers d ON d.id = e.driver_id
+         JOIN users du ON du.id = d.user_id
+         LEFT JOIN users au ON au.id = e.actor_user_id
+         ORDER BY e.id DESC LIMIT {$lim}"
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function fleet_vehicle_status_history_rows(array $user, int $limit = 60): array
+{
+    if (!user_can_any($user, ['fleet.vehicle.view', 'fleet.vehicle.manage', 'fleet.audit.view'])) {
+        return [];
+    }
+    $lim = max(1, min(200, $limit));
+    return db()->query(
+        "SELECT h.*, v.vehicle_code, v.plate_number, au.full_name AS actor_name
+         FROM fleet_vehicle_status_history h
+         JOIN fleet_vehicles v ON v.id = h.vehicle_id
+         LEFT JOIN users au ON au.id = h.changed_by
+         ORDER BY h.id DESC LIMIT {$lim}"
+    )->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function fleet_approval_rows(array $user, int $limit = 80): array
+{
+    if (!user_can_any($user, ['fleet.audit.view', 'fleet.dispatch.approve'])) {
+        return [];
+    }
+    $lim = max(1, min(200, $limit));
+    return db()->query(
+        "SELECT a.*, u.full_name AS actor_name, u.username AS actor_username
+         FROM fleet_approvals a
+         LEFT JOIN users u ON u.id = a.decided_by
+         ORDER BY a.id DESC LIMIT {$lim}"
+    )->fetchAll(PDO::FETCH_ASSOC);
 }

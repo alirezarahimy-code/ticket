@@ -264,6 +264,31 @@ function fleet_geo_create_pin(float $latitude, float $longitude, string $label, 
     return ['geo_ref' => $ref, 'coverage_code' => (string) ($response['coverage_code'] ?? '')];
 }
 
+function fleet_geo_create_home_pin(float $latitude, float $longitude, string $label, string $address = ''): array
+{
+    if (!is_finite($latitude) || !is_finite($longitude)
+        || $latitude < 24 || $latitude > 41 || $longitude < 44 || $longitude > 64) {
+        throw new RuntimeException('مختصات نقطه منزل خارج از محدوده معتبر است.');
+    }
+    $cleanLabel = mb_substr(trim($label), 0, 190, 'UTF-8');
+    if ($cleanLabel === '') {
+        $cleanLabel = 'منزل محرمانه عضو سرویس مدیران';
+    }
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/places/pin-home', [
+        'latitude' => $latitude,
+        'longitude' => $longitude,
+        'label' => $cleanLabel,
+        'display_address' => mb_substr(trim($address), 0, 500, 'UTF-8'),
+    ]);
+    $ref = strtolower((string) ($response['geo_ref'] ?? ''));
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $ref) !== 1
+        || ($response['visibility'] ?? '') !== 'private'
+        || ($response['kind'] ?? '') !== 'home') {
+        throw new RuntimeException('پاسخ ایجاد نقطه محرمانه منزل معتبر نیست.');
+    }
+    return ['geo_ref' => $ref, 'coverage_code' => (string) ($response['coverage_code'] ?? '')];
+}
+
 function fleet_geo_publish_pin(string $geoRef): void
 {
     $refs = fleet_geo_validate_refs([$geoRef], 1);

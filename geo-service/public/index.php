@@ -532,6 +532,54 @@ try {
         ]);
     }
 
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/pin-home') {
+        $input = decode_json_body($body);
+        $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $label = trim((string) ($input['label'] ?? ''));
+        $address = trim((string) ($input['display_address'] ?? ''));
+        if ($latitude === false || $longitude === false
+            || !is_finite((float) $latitude) || !is_finite((float) $longitude)
+            || $latitude < 24 || $latitude > 41 || $longitude < 44 || $longitude > 64
+            || $label === '' || mb_strlen($label, 'UTF-8') > 190
+            || mb_strlen($address, 'UTF-8') > 500) {
+            reply(422, ['error' => 'invalid_pin']);
+        }
+        $coverageReady = (bool) $pdo->query("SELECT EXISTS(
+            SELECT 1 FROM fleet_geo_coverage
+            WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
+        )")->fetchColumn();
+        if (!$coverageReady) reply(503, ['error' => 'coverage_not_ready']);
+        $coverage = $pdo->prepare(
+            "SELECT coverage_code FROM fleet_geo_coverage
+             WHERE coverage_code = 'tehran-alborz-v1'
+               AND is_active = TRUE
+               AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326))
+             LIMIT 1"
+        );
+        $coverage->execute([(float) $longitude, (float) $latitude]);
+        $coverageCode = $coverage->fetchColumn();
+        if (!$coverageCode) reply(422, ['error' => 'pin_outside_coverage']);
+        $geoRef = strtolower((string) $pdo->query('SELECT gen_random_uuid()::text')->fetchColumn());
+        $insert = $pdo->prepare(
+            "INSERT INTO fleet_geo_places
+                (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags)
+             VALUES (?::uuid, ?::text, 'home', ?::text, ?::text, '',
+                     ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326), TRUE, 'private',
+                     jsonb_build_object('coverage_code', ?::text, 'created_by', 'fleet-map-home', 'confidential', true))"
+        );
+        $insert->execute([
+            $geoRef, 'org:home:' . $geoRef, $label, $address,
+            (float) $longitude, (float) $latitude, (string) $coverageCode,
+        ]);
+        reply(201, [
+            'geo_ref' => $geoRef,
+            'kind' => 'home',
+            'visibility' => 'private',
+            'coverage_code' => (string) $coverageCode,
+        ]);
+    }
+
     if ($method === 'POST' && $path === '/internal/fleet/v1/places/publish-pin') {
         $input = decode_json_body($body);
         $refs = validate_refs([$input['geo_ref'] ?? null], 1);

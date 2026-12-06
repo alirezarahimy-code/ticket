@@ -52,8 +52,11 @@ function fleet_label_status(string $status): string
         'present' => 'حاضر',
         'absent' => 'غایب',
         'available' => 'آماده مأموریت',
-        'on_mission' => 'در مأموریت',
+        'on_mission', 'mission' => 'در مأموریت',
         'executive_service' => 'در سرویس مدیران',
+        'superseded' => 'منسوخ / جایگزین‌شده',
+        'detached' => 'جداشده (بازگشت به صف)',
+        'proposed' => 'پیشنهادشده',
         default => $status,
     };
 }
@@ -62,7 +65,8 @@ function fleet_status_pill_class(string $status): string
 {
     return match ($status) {
         'cancelled', 'rejected', 'absent', 'inactive' => 'bad',
-        'pending', 'planning', 'submitted', 'maintenance', 'reassigned', 'skipped' => 'warn',
+        'pending', 'planning', 'submitted', 'maintenance', 'reassigned', 'skipped', 'superseded', 'detached', 'proposed' => 'warn',
+        'on_mission', 'mission', 'executive_service', 'in_progress', 'started' => 'info',
         default => '',
     };
 }
@@ -166,7 +170,9 @@ function fleet_label_event_code(string $code): string
         'request_completed' => 'اتمام درخواست',
         'request_cancelled' => 'لغو درخواست',
         'assignment_driver_replaced' => 'جایگزینی راننده و خودرو',
-        'driver_issue_reported' => 'گزارش مشکل/تأخیر راننده',
+        'driver_issue', 'driver_issue_reported' => 'گزارش مشکل/تأخیر راننده',
+        'mission_cancelled', 'mission_cancelled_returned_to_queue' => 'لغو مأموریت و بازگشت به صف',
+        'candidate_rejected' => 'رد پیشنهاد تخصیص',
         'waypoint_completed' => 'تکمیل توقف میانی',
         'passenger_boarded' => 'سوارشدن مسافر',
         'passenger_alighted' => 'پیاده‌شدن مسافر',
@@ -245,6 +251,43 @@ function fleet_default_trip_minutes(): int
     return max(15, min(1440, $minutes));
 }
 
+function fleet_normalize_digits(string $value): string
+{
+    return strtr($value, [
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+        '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+    ]);
+}
+
+/**
+ * Parses either a Gregorian date (YYYY-MM-DD) or a Jalali date (1405/09/15 or 1405-09-15,
+ * with ASCII, Persian, or Arabic-Indic digits) and returns canonical Gregorian YYYY-MM-DD.
+ */
+function fleet_date_input(string $value): ?string
+{
+    $norm = trim(fleet_normalize_digits($value));
+    if ($norm === '') {
+        return null;
+    }
+    $slash = str_replace('-', '/', $norm);
+    if (!preg_match('/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/', $slash, $m)) {
+        return null;
+    }
+    $year = (int) $m[1];
+    $month = (int) $m[2];
+    $day = (int) $m[3];
+    if ($year >= 1300 && $year <= 1599 && function_exists('jalali_input_to_gregorian')) {
+        $g = jalali_input_to_gregorian($slash, false);
+        return $g !== null ? substr($g, 0, 10) : null;
+    }
+    if ($year >= 1900 && $year <= 2200 && checkdate($month, $day, $year)) {
+        return sprintf('%04d-%02d-%02d', $year, $month, $day);
+    }
+    return null;
+}
+
 function fleet_fmt_dt(?string $value, bool $withTime = true): string
 {
     $raw = trim((string) ($value ?? ''));
@@ -267,4 +310,43 @@ function fleet_fmt_dt(?string $value, bool $withTime = true): string
 function fleet_fmt_date(?string $value): string
 {
     return fleet_fmt_dt($value, false);
+}
+
+/**
+ * Formats a MySQL DATE/DATETIME (or Jalali string) as ASCII Jalali for form input values.
+ */
+function fleet_jalali_input_value(?string $value, bool $withTime = false): string
+{
+    $raw = trim((string) ($value ?? ''));
+    if ($raw === '' || str_starts_with($raw, '0000-00-00')) {
+        return '';
+    }
+    $formatted = fleet_fmt_dt($raw, $withTime);
+    return $formatted === '—' ? '' : fleet_normalize_digits($formatted);
+}
+
+/**
+ * Renders a CSP-safe Jalali datetime input auto-enhanced by assets/fleet.js into a
+ * paired Jalali calendar picker + HH:MM time selector. Accepts both Jalali and ISO
+ * Gregorian values server-side via fleet_datetime().
+ */
+function fleet_dt_picker_html(string $name, ?string $defaultMysqlDt = null, bool $required = false, string $id = '', string $extraClass = ''): string
+{
+    $val = fleet_jalali_input_value($defaultMysqlDt, true);
+    $attrs = 'type="text" name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"'
+        . ' value="' . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '"'
+        . ' data-fleet-dt="1"'
+        . ' autocomplete="off"'
+        . ' dir="ltr"'
+        . ' placeholder="1405/09/15 08:30"';
+    if ($id !== '') {
+        $attrs .= ' id="' . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"';
+    }
+    if ($extraClass !== '') {
+        $attrs .= ' class="' . htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8') . '"';
+    }
+    if ($required) {
+        $attrs .= ' required';
+    }
+    return '<input ' . $attrs . '>';
 }

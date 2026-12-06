@@ -37,7 +37,7 @@ if (!$allowed) {
 try {
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
-    $allowedActions = ['tile', 'destinations', 'search', 'republish', 'pin', 'resolve', 'route'];
+    $allowedActions = ['tile', 'destinations', 'search', 'republish', 'pin', 'pin_home', 'resolve', 'route'];
     if (!in_array($action, $allowedActions, true)) {
         fleet_map_api_reply(400, ['ok' => false, 'error' => 'عملیات درخواستی معتبر نیست.']);
     }
@@ -125,6 +125,44 @@ try {
         if ($destinationId <= 0) fleet_map_api_reply(404, ['ok' => false, 'error' => 'مقصد فعال پیدا نشد.']);
         fleet_geo_publish_pin($refs[0]);
         fleet_map_api_reply(200, ['ok' => true, 'result' => ['destination_id' => $destinationId, 'geo_ref' => $refs[0], 'published' => true]]);
+    }
+
+    if ($method === 'POST' && $action === 'pin_home') {
+        if (!user_can($user, 'fleet.executive_service.manage')) {
+            security_log_access_denied($user, 'fleet.executive_service.manage', 'fleet-map-api-pin-home');
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز ثبت نقطه محرمانه منزل مدیران را ندارید.']);
+        }
+        require_csrf(false);
+        $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+        if ($contentType !== 'application/json') fleet_map_api_reply(415, ['ok' => false, 'error' => 'نوع محتوای درخواست باید JSON باشد.']);
+        $raw = file_get_contents('php://input', false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) fleet_map_api_reply(413, ['ok' => false, 'error' => 'اندازه درخواست از حد مجاز بیشتر است.']);
+        try { $input = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+        catch (JsonException) { fleet_map_api_reply(400, ['ok' => false, 'error' => 'بدنه JSON معتبر نیست.']); }
+        if (!is_array($input)) fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
+        $label = trim((string) ($input['label'] ?? ''));
+        $address = trim((string) ($input['address_snapshot'] ?? ''));
+        $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        if ($latitude === false || $longitude === false
+            || !is_finite((float) $latitude) || !is_finite((float) $longitude)) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'مختصات نقطه منزل معتبر نیست.']);
+        }
+        $pin = fleet_geo_create_home_pin((float) $latitude, (float) $longitude, $label !== '' ? $label : 'منزل عضو سرویس مدیران', $address);
+        try {
+            fleet_audit(
+                db(),
+                (int) $user['id'],
+                'executive_home_pin',
+                0,
+                'executive_home_pin_created',
+                ['geo_ref' => $pin['geo_ref'], 'coverage_code' => $pin['coverage_code'], 'visibility' => 'private'],
+                'ثبت نقطه محرمانه منزل بدون انتشار در جست‌وجوی عمومی'
+            );
+        } catch (Throwable $auditErr) {
+            error_log('[fleet-map] failed to audit executive home pin: ' . $auditErr->getMessage());
+        }
+        fleet_map_api_reply(201, ['ok' => true, 'result' => ['geo_ref' => $pin['geo_ref'], 'coverage_code' => $pin['coverage_code'], 'visibility' => 'private']]);
     }
 
     if ($method === 'POST' && $action === 'pin') {

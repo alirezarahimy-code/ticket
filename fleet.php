@@ -47,6 +47,7 @@ function fleet_page_rules(): array
         'dispatch' => ['fleet.dispatch.view', 'fleet.dispatch.assign', 'fleet.dispatch.approve'],
         'candidates' => ['fleet.dispatch.assign', 'fleet.dispatch.approve'],
         'missions' => ['fleet.mission.view', 'fleet.dispatch.view'],
+        'mission-detail' => ['fleet.mission.view', 'fleet.dispatch.view', 'fleet.dispatch.approve', 'fleet.audit.view'],
         'my-missions' => [], // Authorized by active fleet_drivers row (or fleet.mission.execute)
         'destinations' => ['fleet.destination.view', 'fleet.destination.manage', 'fleet.destination.exception'],
         'executive-services' => ['fleet.executive_service.view', 'fleet.executive_service.manage'],
@@ -158,6 +159,20 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
                 fleet_approve_candidate($user, (int) ($_POST['candidate_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
                 flash('success', 'تخصیص راننده و خودرو با موفقیت تأیید و رزروها ثبت شدند.');
                 $redirectSub = 'missions';
+                break;
+
+            case 'reject_candidate':
+                fleet_reject_candidate($user, (int) ($_POST['candidate_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
+                flash('success', 'پیشنهاد تخصیص رد و در گزارش تأییدیه‌ها و ممیزی ثبت شد.');
+                $redirectSub = 'candidates';
+                break;
+
+            case 'cancel_mission':
+                $cancelMissionId = (int) ($_POST['mission_id'] ?? 0);
+                fleet_cancel_mission($user, $cancelMissionId, (string) ($_POST['reason'] ?? ''));
+                flash('success', 'مأموریت لغو شد، رزرو راننده/خودرو آزاد گردید و درخواست‌های متصل به صف برگشتند.');
+                $redirectSub = 'mission-detail';
+                $redirectExtra = ['id' => $cancelMissionId];
                 break;
 
             case 'reassign_assignment':
@@ -332,21 +347,46 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
                 $redirectSub = 'executive-services';
                 break;
 
+            case 'update_executive_service':
+                fleet_update_executive_service($user, (int) ($_POST['service_id'] ?? 0), $_POST);
+                flash('success', 'مشخصات سرویس مدیران به‌روزرسانی شد.');
+                $redirectSub = 'executive-services';
+                break;
+
+            case 'toggle_executive_service':
+                $isActiveSvc = (int) ($_POST['is_active'] ?? 0) === 1;
+                fleet_toggle_executive_service($user, (int) ($_POST['service_id'] ?? 0), $isActiveSvc, (string) ($_POST['reason'] ?? ''));
+                flash('success', $isActiveSvc ? 'سرویس مدیران فعال شد.' : 'سرویس مدیران غیرفعال شد.');
+                $redirectSub = 'executive-services';
+                break;
+
             case 'add_executive_member':
                 fleet_add_executive_member($user, $_POST);
                 flash('success', 'عضو و توقف منزل او با موفقیت اضافه شدند.');
                 $redirectSub = 'executive-services';
                 break;
 
+            case 'reorder_executive_member':
+                fleet_reorder_executive_member($user, (int) ($_POST['member_id'] ?? 0), (int) ($_POST['pickup_sequence'] ?? 1));
+                flash('success', 'ترتیب عضو و توقف‌های سرویس با موفقیت مرتب شد.');
+                $redirectSub = 'executive-services';
+                break;
+
             case 'deactivate_executive_member':
                 fleet_deactivate_executive_member($user, (int) ($_POST['member_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
-                flash('success', 'عضویت مدیر غیرفعال شد.');
+                flash('success', 'عضویت مدیر غیرفعال و ترتیب توقف‌ها بازتنظیم شد.');
                 $redirectSub = 'executive-services';
                 break;
 
             case 'add_executive_stop':
                 fleet_add_executive_stop($user, $_POST);
                 flash('success', 'توقف سرویس مدیران ثبت شد.');
+                $redirectSub = 'executive-services';
+                break;
+
+            case 'remove_executive_stop':
+                fleet_remove_executive_stop($user, (int) ($_POST['stop_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
+                flash('success', 'توقف سازمانی حذف و ترتیب توقف‌ها بازتنظیم شد.');
                 $redirectSub = 'executive-services';
                 break;
 
@@ -425,8 +465,8 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
 // =========================================================================
 $export = trim((string) ($_GET['export'] ?? ''));
 if ($sub === 'reports' && in_array($export, ['requests', 'drivers', 'vehicles'], true)) {
-    $from = fleet_is_valid_date((string) ($_GET['from'] ?? '')) ? (string) $_GET['from'] : date('Y-m-01');
-    $to = fleet_is_valid_date((string) ($_GET['to'] ?? '')) ? (string) $_GET['to'] : date('Y-m-d');
+    $from = fleet_date_input((string) ($_GET['from'] ?? '')) ?? date('Y-m-01');
+    $to = fleet_date_input((string) ($_GET['to'] ?? '')) ?? date('Y-m-d');
     if ($to < $from) [$from, $to] = [$to, $from];
     $fromStart = $from . ' 00:00:00';
     $toExclusive = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
@@ -540,7 +580,9 @@ render_header('مدیریت ناوگان', $user);
     ];
     foreach ($navItems as [$slug, $label, $visible]):
         if (!$visible) continue;
-        $isActive = $sub === $slug || ($sub === 'request-detail' && $slug === 'requests');
+        $isActive = $sub === $slug
+            || ($sub === 'request-detail' && $slug === 'requests')
+            || ($sub === 'mission-detail' && $slug === 'missions');
     ?>
       <a class="<?= $isActive ? 'active' : '' ?>" href="<?= e(fleet_page_url($slug)) ?>"><?= e($label) ?></a>
     <?php endforeach; ?>
@@ -649,12 +691,12 @@ render_header('مدیریت ناوگان', $user);
             <input id="fDestLabel" name="destination" maxlength="500" required placeholder="مثلاً اداره کل استان">
           </div>
           <div class="fleet-field">
-            <label for="fReqAt">تاریخ و ساعت رفت *</label>
-            <input id="fReqAt" type="datetime-local" name="required_at" value="<?= e($defaultReqAt) ?>" required dir="ltr">
+            <label for="fReqAt">تاریخ و ساعت رفت (شمسی) *</label>
+            <?= fleet_dt_picker_html('required_at', $defaultReqAt, true, 'fReqAt') ?>
           </div>
           <div class="fleet-field">
             <label for="fRetAt">تاریخ و ساعت بازگشت (در صورت رفت‌وبرگشت)</label>
-            <input id="fRetAt" type="datetime-local" name="return_at" dir="ltr">
+            <?= fleet_dt_picker_html('return_at', null, false, 'fRetAt') ?>
             <label class="fleet-check"><input type="checkbox" name="return_required" value="1" id="fRetCheck"> سفر رفت‌وبرگشت است</label>
           </div>
           <?php if (user_can($user, 'fleet.request.urgency_override')): ?>
@@ -716,9 +758,24 @@ render_header('مدیریت ناوگان', $user);
       $canSeeAll = user_can_any($user, ['fleet.request.view_all', 'fleet.request.manage', 'fleet.dispatch.view']);
       $view = ($canSeeAll && (string) ($_GET['view'] ?? 'all') === 'all') ? 'all' : 'own';
       $statusFilter = trim((string) ($_GET['status'] ?? ''));
+      $searchQ = trim((string) ($_GET['q'] ?? ''));
       $rows = fleet_request_rows($user, $view);
       if ($statusFilter !== '') {
           $rows = array_values(array_filter($rows, static fn(array $r): bool => (string) $r['status'] === $statusFilter));
+      }
+      if ($searchQ !== '') {
+          $needle = mb_strtolower(fleet_normalize_digits($searchQ), 'UTF-8');
+          $rows = array_values(array_filter($rows, static function (array $r) use ($needle): bool {
+              $hay = mb_strtolower(fleet_normalize_digits(implode(' ', [
+                  (string) ($r['request_no'] ?? ''),
+                  (string) ($r['requester_name_snapshot'] ?? ''),
+                  (string) ($r['org_unit_name_snapshot'] ?? ''),
+                  (string) ($r['origin_snapshot'] ?? ''),
+                  (string) ($r['destination_snapshot'] ?? ''),
+                  (string) ($r['purpose'] ?? ''),
+              ])), 'UTF-8');
+              return mb_strpos($hay, $needle) !== false;
+          }));
       }
       $canManageReq = user_can($user, 'fleet.request.manage');
       $canCancelOwn = user_can($user, 'fleet.request.cancel_own');
@@ -734,12 +791,14 @@ render_header('مدیریت ناوگان', $user);
           <form method="get" class="fleet-inline">
             <input type="hidden" name="page" value="requests">
             <input type="hidden" name="view" value="<?= e($view) ?>">
+            <input type="search" name="q" value="<?= e($searchQ) ?>" placeholder="جست‌وجو شماره، نام، مقصد...">
             <select name="status" data-auto-submit="1">
               <option value="">همه وضعیت‌ها</option>
               <?php foreach (['submitted','approved','assigned','in_progress','completed','cancelled'] as $st): ?>
                 <option value="<?= e($st) ?>" <?= $statusFilter === $st ? 'selected' : '' ?>><?= e(fleet_label_status($st)) ?></option>
               <?php endforeach; ?>
             </select>
+            <button class="button secondary fleet-btn-sm" type="submit">جست‌وجو</button>
           </form>
         </div>
       </div>
@@ -853,7 +912,13 @@ render_header('مدیریت ناوگان', $user);
           <tbody>
           <?php foreach ($detail['missions'] as $m): ?>
             <tr>
-              <td class="fleet-mono"><?= e((string) $m['mission_no']) ?></td>
+              <td class="fleet-mono">
+                <?php if (user_can_any($user, $rules['mission-detail'])): ?>
+                  <a href="<?= e(fleet_page_url('mission-detail', ['id' => (int) $m['id']])) ?>"><?= e((string) $m['mission_no']) ?></a>
+                <?php else: ?>
+                  <?= e((string) $m['mission_no']) ?>
+                <?php endif; ?>
+              </td>
               <td><?= e(fleet_label_status((string) $m['link_status'])) ?></td>
               <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $m['mission_status'])) ?>"><?= e(fleet_label_status((string) $m['mission_status'])) ?></span></td>
               <td><?= $m['assignment_status'] ? ('<span class="fleet-pill ' . e(fleet_status_pill_class((string) $m['assignment_status'])) . '">' . e(fleet_label_status((string) $m['assignment_status'])) . '</span>') : '—' ?></td>
@@ -885,8 +950,8 @@ render_header('مدیریت ناوگان', $user);
                 <?php endforeach; ?>
               </select></div>
               <div class="fleet-field"><label>عنوان مقصد</label><input name="destination" value="<?= e((string) ($firstDropoff['notes'] ?? '')) ?>" required></div>
-              <div class="fleet-field"><label>زمان رفت</label><input type="datetime-local" name="required_at" value="<?= e(fleet_dt_local_value((string) $r['required_at'])) ?>" required dir="ltr"></div>
-              <div class="fleet-field"><label>زمان برگشت</label><input type="datetime-local" name="return_at" value="<?= e(fleet_dt_local_value($r['return_at'] ?? null)) ?>" dir="ltr"><label class="fleet-check"><input type="checkbox" name="return_required" value="1" <?= (int) $r['return_required'] === 1 ? 'checked' : '' ?>> رفت‌وبرگشت</label></div>
+              <div class="fleet-field"><label>زمان رفت (شمسی)</label><?= fleet_dt_picker_html('required_at', (string) $r['required_at'], true) ?></div>
+              <div class="fleet-field"><label>زمان برگشت (شمسی)</label><?= fleet_dt_picker_html('return_at', $r['return_at'] ?? null, false) ?><label class="fleet-check"><input type="checkbox" name="return_required" value="1" <?= (int) $r['return_required'] === 1 ? 'checked' : '' ?>> رفت‌وبرگشت</label></div>
               <?php if (user_can($user, 'fleet.request.urgency_override')): ?>
               <div class="fleet-field"><label>فوریت</label><select name="urgency">
                 <?php foreach (['normal','urgent','critical'] as $ug): ?><option value="<?= e($ug) ?>" <?= $r['urgency'] === $ug ? 'selected' : '' ?>><?= e(fleet_label_urgency($ug)) ?></option><?php endforeach; ?>
@@ -1078,8 +1143,8 @@ render_header('مدیریت ناوگان', $user);
                 <?php endforeach; ?>
               </select>
               <input type="hidden" name="vehicle_id" value="">
-              <input type="datetime-local" name="transfer_at" required dir="ltr" title="زمان تحویل">
-              <input type="datetime-local" name="planned_end" required dir="ltr" title="پایان مرحله جدید">
+              <?= fleet_dt_picker_html('transfer_at', date('Y-m-d H:i'), true) ?>
+              <?= fleet_dt_picker_html('planned_end', date('Y-m-d H:i', time() + 3600), true) ?>
               <input name="reason" required placeholder="علت تحویل">
               <input name="passenger_condition" placeholder="وضعیت/توضیح">
               <button class="button fleet-btn-sm" type="submit">ثبت تحویل</button>
@@ -1146,14 +1211,26 @@ render_header('مدیریت ناوگان', $user);
                 <?php endif; ?>
               </td>
               <td>
-                <?php if ($canApprove && (int) $c['eligible'] === 1): ?>
-                  <form method="post" class="fleet-inline" data-confirm="<?= e($isFallback ? 'هشدار: سرویس نقشه خاموش است و این تخصیص در حالت ظرفیت‌محور تأیید می‌شود. ادامه می‌دهید؟' : 'این تخصیص به‌صورت نهایی تأیید و رزروها ثبت شوند؟') ?>">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="action" value="approve_candidate">
-                    <input type="hidden" name="candidate_id" value="<?= (int) $c['id'] ?>">
-                    <input name="reason" required placeholder="دلیل تأیید" value="<?= $isFallback ? 'تأیید ظرفیت‌محور (بدون Valhalla)' : '' ?>">
-                    <button class="button fleet-btn-sm" type="submit">تأیید و رزرو</button>
-                  </form>
+                <?php if ($canApprove): ?>
+                  <?php if ((int) $c['eligible'] === 1): ?>
+                    <form method="post" class="fleet-inline" style="margin-bottom:6px" data-confirm="<?= e($isFallback ? 'هشدار: سرویس نقشه خاموش است و این تخصیص در حالت ظرفیت‌محور تأیید می‌شود. ادامه می‌دهید؟' : 'این تخصیص به‌صورت نهایی تأیید و رزروها ثبت شوند؟') ?>">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="action" value="approve_candidate">
+                      <input type="hidden" name="candidate_id" value="<?= (int) $c['id'] ?>">
+                      <input name="reason" required placeholder="دلیل تأیید" value="<?= $isFallback ? 'تأیید ظرفیت‌محور (بدون Valhalla)' : '' ?>">
+                      <button class="button fleet-btn-sm" type="submit">تأیید و رزرو</button>
+                    </form>
+                  <?php endif; ?>
+                  <details class="fleet-details">
+                    <summary>رد / بایگانی پیشنهاد</summary>
+                    <form method="post" class="fleet-inline fleet-details-box" data-confirm="این پیشنهاد تخصیص رد شود؟">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="action" value="reject_candidate">
+                      <input type="hidden" name="candidate_id" value="<?= (int) $c['id'] ?>">
+                      <input name="reason" required placeholder="دلیل رد پیشنهاد">
+                      <button class="button fleet-btn-sm fleet-btn-danger" type="submit">رد پیشنهاد</button>
+                    </form>
+                  </details>
                 <?php else: ?>
                   <span class="fleet-muted">—</span>
                 <?php endif; ?>
@@ -1166,31 +1243,226 @@ render_header('مدیریت ناوگان', $user);
     </section>
 
   <?php elseif ($sub === 'missions'):
-      $missions = $pdo->query("SELECT m.id, m.mission_no, m.status, m.planned_start, m.planned_end, reqs.request_no, reqs.purpose, u.full_name AS driver_name, v.vehicle_code, v.plate_number, (SELECT COUNT(*) FROM fleet_mission_legs l2 WHERE l2.mission_id=m.id AND l2.status<>'cancelled') AS leg_count FROM fleet_missions m JOIN (SELECT mr.mission_id, GROUP_CONCAT(DISTINCT r.request_no ORDER BY r.request_no SEPARATOR ', ') AS request_no, GROUP_CONCAT(DISTINCT r.purpose ORDER BY r.purpose SEPARATOR ' / ') AS purpose FROM fleet_mission_requests mr JOIN fleet_requests r ON r.id = mr.request_id WHERE mr.status = 'active' GROUP BY mr.mission_id) reqs ON reqs.mission_id = m.id LEFT JOIN (SELECT mission_id, MAX(sequence_no) AS sequence_no FROM fleet_mission_legs WHERE status<>'cancelled' GROUP BY mission_id) latest_leg ON latest_leg.mission_id = m.id LEFT JOIN fleet_mission_legs l ON l.mission_id = latest_leg.mission_id AND l.sequence_no = latest_leg.sequence_no LEFT JOIN fleet_assignments a ON a.mission_leg_id = l.id AND a.status IN ('approved','started','completed') LEFT JOIN fleet_drivers d ON d.id = a.driver_id LEFT JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id ORDER BY m.planned_start DESC LIMIT 120")->fetchAll(PDO::FETCH_ASSOC);
+      $mStatus = trim((string) ($_GET['status'] ?? ''));
+      $mQuery = trim((string) ($_GET['q'] ?? ''));
+      $missions = $pdo->query("SELECT m.id, m.mission_no, m.status, m.planned_start, m.planned_end, reqs.request_no, reqs.purpose, u.full_name AS driver_name, v.vehicle_code, v.plate_number, (SELECT COUNT(*) FROM fleet_mission_legs l2 WHERE l2.mission_id=m.id AND l2.status<>'cancelled') AS leg_count FROM fleet_missions m LEFT JOIN (SELECT mr.mission_id, GROUP_CONCAT(DISTINCT r.request_no ORDER BY r.request_no SEPARATOR ', ') AS request_no, GROUP_CONCAT(DISTINCT r.purpose ORDER BY r.purpose SEPARATOR ' / ') AS purpose FROM fleet_mission_requests mr JOIN fleet_requests r ON r.id = mr.request_id GROUP BY mr.mission_id) reqs ON reqs.mission_id = m.id LEFT JOIN (SELECT mission_id, MAX(sequence_no) AS sequence_no FROM fleet_mission_legs WHERE status<>'cancelled' GROUP BY mission_id) latest_leg ON latest_leg.mission_id = m.id LEFT JOIN fleet_mission_legs l ON l.mission_id = latest_leg.mission_id AND l.sequence_no = latest_leg.sequence_no LEFT JOIN fleet_assignments a ON a.mission_leg_id = l.id AND a.status IN ('approved','started','completed','cancelled') LEFT JOIN fleet_drivers d ON d.id = a.driver_id LEFT JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id ORDER BY m.planned_start DESC, m.id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+      if ($mStatus !== '') {
+          $missions = array_values(array_filter($missions, static fn(array $m): bool => (string) $m['status'] === $mStatus));
+      }
+      if ($mQuery !== '') {
+          $needle = mb_strtolower(fleet_normalize_digits($mQuery), 'UTF-8');
+          $missions = array_values(array_filter($missions, static function (array $m) use ($needle): bool {
+              $hay = mb_strtolower(fleet_normalize_digits(implode(' ', [
+                  (string) ($m['mission_no'] ?? ''),
+                  (string) ($m['request_no'] ?? ''),
+                  (string) ($m['purpose'] ?? ''),
+                  (string) ($m['driver_name'] ?? ''),
+                  (string) ($m['vehicle_code'] ?? ''),
+                  (string) ($m['plate_number'] ?? ''),
+              ])), 'UTF-8');
+              return mb_strpos($hay, $needle) !== false;
+          }));
+      }
   ?>
     <section class="fleet-card">
-      <h2>مأموریت‌های تخصیص‌یافته و انجام‌شده (<?= count($missions) ?>)</h2>
+      <div class="fleet-card-head">
+        <h2>مأموریت‌های تخصیص‌یافته و انجام‌شده (<?= count($missions) ?>)</h2>
+        <form method="get" class="fleet-inline">
+          <input type="hidden" name="page" value="missions">
+          <input type="search" name="q" value="<?= e($mQuery) ?>" placeholder="شماره، راننده، پلاک، شرح...">
+          <select name="status" data-auto-submit="1">
+            <option value="">همه وضعیت‌ها</option>
+            <?php foreach (['planning','assigned','in_progress','completed','cancelled'] as $st): ?>
+              <option value="<?= e($st) ?>" <?= $mStatus === $st ? 'selected' : '' ?>><?= e(fleet_label_status($st)) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <button class="button secondary fleet-btn-sm" type="submit">جست‌وجو</button>
+        </form>
+      </div>
       <?php if (!$missions): ?>
-        <p class="fleet-muted">هنوز مأموریت تأییدشده‌ای ثبت نشده است.</p>
+        <p class="fleet-muted">مأموریتی مطابق این فیلتر یافت نشد.</p>
       <?php else: ?>
         <div class="fleet-table-wrap"><table class="fleet-table">
-          <thead><tr><th>شماره مأموریت</th><th>درخواست‌ها</th><th>شرح</th><th>مراحل</th><th>راننده / خودرو</th><th>بازه برنامه‌ای</th><th>وضعیت</th></tr></thead>
+          <thead><tr><th>شماره مأموریت</th><th>درخواست‌ها</th><th>شرح</th><th>مراحل</th><th>راننده / خودرو</th><th>بازه برنامه‌ای</th><th>وضعیت</th><th>عملیات</th></tr></thead>
           <tbody>
           <?php foreach ($missions as $m): ?>
             <tr>
-              <td class="fleet-mono"><?= e((string) $m['mission_no']) ?></td>
-              <td class="fleet-mono"><?= e((string) $m['request_no']) ?></td>
-              <td><?= e((string) $m['purpose']) ?></td>
+              <td class="fleet-mono"><a href="<?= e(fleet_page_url('mission-detail', ['id' => (int) $m['id']])) ?>"><?= e((string) $m['mission_no']) ?></a></td>
+              <td class="fleet-mono"><?= e((string) ($m['request_no'] ?? '—')) ?></td>
+              <td><?= e((string) ($m['purpose'] ?? '—')) ?></td>
               <td><?= (int) $m['leg_count'] ?></td>
               <td><?= e((string) ($m['driver_name'] ?? '—')) ?><br><span class="fleet-muted"><?= e(trim((string) (($m['vehicle_code'] ?? '') . ' ' . ($m['plate_number'] ?? '')))) ?></span></td>
               <td class="fleet-mono" dir="ltr" title="<?= e($m['planned_start'] . ' - ' . $m['planned_end']) ?>"><?= e(fleet_fmt_dt((string) $m['planned_start'])) ?><br><?= e(fleet_fmt_dt((string) $m['planned_end'])) ?></td>
               <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $m['status'])) ?>"><?= e(fleet_label_status((string) $m['status'])) ?></span></td>
+              <td><a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('mission-detail', ['id' => (int) $m['id']])) ?>">جزئیات / چاپ</a></td>
             </tr>
           <?php endforeach; ?>
           </tbody>
         </table></div>
       <?php endif; ?>
     </section>
+
+  <?php elseif ($sub === 'mission-detail'):
+      $mid = (int) ($_GET['id'] ?? 0);
+      $md = null;
+      try { $md = fleet_mission_detail($user, $mid); } catch (Throwable $me) { echo '<div class="fleet-alert bad">' . e($me->getMessage()) . '</div>'; }
+      if (!$md):
+  ?>
+      <div class="fleet-alert warn">مأموریت موردنظر یافت نشد. <a href="<?= e(fleet_page_url('missions')) ?>">بازگشت به فهرست مأموریت‌ها</a></div>
+  <?php else:
+      $ms = $md['mission'];
+      $canCancelMission = user_can($user, 'fleet.dispatch.approve') && in_array((string) $ms['status'], ['planning', 'assigned'], true);
+  ?>
+    <section class="fleet-card fleet-voucher">
+      <div class="fleet-print-header">
+        <strong><?= e(setting('app_name', (string) cfg('app.name', 'مرکز خدمات سازمان'))) ?> — برگ مأموریت و حوالهٔ خودرو</strong>
+        <span>تاریخ چاپ: <?= e(fleet_fmt_dt(date('Y-m-d H:i:s'))) ?></span>
+      </div>
+      <div class="fleet-card-head">
+        <h2>برگ مأموریت <span class="fleet-mono"><?= e((string) $ms['mission_no']) ?></span> <span class="fleet-pill <?= e(fleet_status_pill_class((string) $ms['status'])) ?>"><?= e(fleet_label_status((string) $ms['status'])) ?></span></h2>
+        <div class="fleet-inline fleet-no-print">
+          <button type="button" class="button fleet-btn-sm" data-print-btn="1">چاپ برگ مأموریت</button>
+          <a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('missions')) ?>">بازگشت به مأموریت‌ها</a>
+        </div>
+      </div>
+      <div class="fleet-grid">
+        <div><span class="fleet-muted">شروع برنامه‌ای</span><br><strong class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $ms['planned_start'])) ?></strong></div>
+        <div><span class="fleet-muted">پایان برنامه‌ای</span><br><strong class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt($ms['planned_end'] ?? null)) ?></strong></div>
+        <div><span class="fleet-muted">شروع واقعی</span><br><strong class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt($ms['actual_start'] ?? null)) ?></strong></div>
+        <div><span class="fleet-muted">پایان واقعی</span><br><strong class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt($ms['actual_end'] ?? null)) ?></strong></div>
+        <div><span class="fleet-muted">ایجادکننده</span><br><strong><?= e((string) ($ms['creator_name'] ?? 'سیستم')) ?></strong></div>
+        <div><span class="fleet-muted">تاریخ ایجاد</span><br><strong class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $ms['created_at'])) ?></strong></div>
+      </div>
+      <?php if (!empty($ms['dispatcher_note'])): ?>
+        <p style="margin-top:10px"><strong>یادداشت دیسپچ:</strong> <?= e((string) $ms['dispatcher_note']) ?></p>
+      <?php endif; ?>
+
+      <h3>مراحل و راننده / خودروی تخصیص‌یافته (<?= count($md['legs']) ?>)</h3>
+      <?php if (!$md['legs']): ?><p class="fleet-muted">هنوز مرحله و تخصیصی ثبت نشده است.</p><?php else: ?>
+        <div class="fleet-table-wrap"><table class="fleet-table">
+          <thead><tr><th>مرحله</th><th>راننده</th><th>خودرو / پلاک</th><th>بازه تخصیص</th><th>تأییدکننده</th><th>وضعیت</th></tr></thead>
+          <tbody>
+          <?php foreach ($md['legs'] as $lg): ?>
+            <tr>
+              <td>#<?= (int) $lg['sequence_no'] ?></td>
+              <td><?= e((string) ($lg['driver_name'] ?? '—')) ?></td>
+              <td><?= e(trim((string) (($lg['vehicle_code'] ?? '') . ' · ' . ($lg['plate_number'] ?? '') . ' ' . ($lg['make'] ?? '') . ' ' . ($lg['model'] ?? ''))) ?: '—') ?></td>
+              <td class="fleet-mono" dir="ltr"><?= e($lg['starts_at'] ? (fleet_fmt_dt((string) $lg['starts_at']) . ' تا ' . fleet_fmt_dt((string) $lg['ends_at'])) : '—') ?></td>
+              <td><?= e((string) ($lg['approver_name'] ?? '—')) ?></td>
+              <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) ($lg['assignment_status'] ?: $lg['status']))) ?>"><?= e(fleet_label_status((string) ($lg['assignment_status'] ?: $lg['status']))) ?></span></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table></div>
+      <?php endif; ?>
+
+      <div class="fleet-grid-2" style="margin-top:12px">
+        <div>
+          <h3>درخواست‌های متصل (<?= count($md['requests']) ?>)</h3>
+          <?php if (!$md['requests']): ?><p class="fleet-muted">درخواستی یافت نشد.</p><?php else: ?>
+            <ul class="fleet-stop-list">
+              <?php foreach ($md['requests'] as $mr): ?>
+                <li>
+                  <span><a class="fleet-mono" href="<?= e(fleet_page_url('request-detail', ['id' => (int) $mr['id']])) ?>"><?= e((string) $mr['request_no']) ?></a> — <strong><?= e((string) $mr['requester_name_snapshot']) ?></strong><br><span class="fleet-muted"><?= e((string) $mr['purpose']) ?> (<?= (int) $mr['passenger_count'] ?> نفر)</span></span>
+                  <span class="fleet-pill <?= e(fleet_status_pill_class((string) $mr['link_status'])) ?>"><?= e(fleet_label_status((string) $mr['link_status'])) ?></span>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          <?php endif; ?>
+        </div>
+        <div>
+          <h3>مسافران و برنامه سفر (<?= count($md['passengers']) ?>)</h3>
+          <?php if (!$md['passengers']): ?><p class="fleet-muted">مسافری در برنامه سفر ثبت نشده است.</p><?php else: ?>
+            <ul class="fleet-stop-list">
+              <?php foreach ($md['passengers'] as $px): ?>
+                <li>
+                  <span><strong><?= e((string) $px['full_name_snapshot']) ?></strong> <span class="fleet-muted">(مرحله #<?= (int) $px['leg_seq'] ?> · توقف <?= (int) $px['pickup_seq'] ?> → <?= (int) $px['dropoff_seq'] ?>)</span>
+                  <?php if (!empty($px['boarded_at']) || !empty($px['alighted_at'])): ?><br><span class="fleet-muted fleet-mono">سوار: <?= e(fleet_fmt_dt($px['boarded_at'] ?? null)) ?> | پیاده: <?= e(fleet_fmt_dt($px['alighted_at'] ?? null)) ?></span><?php endif; ?></span>
+                  <span class="fleet-pill <?= e(fleet_status_pill_class((string) $px['status'])) ?>"><?= e(fleet_label_status((string) $px['status'])) ?></span>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <h3>توقف‌های مسیر (<?= count($md['stops']) ?>)</h3>
+      <?php if (!$md['stops']): ?><p class="fleet-muted">توقفی ثبت نشده است.</p><?php else: ?>
+        <div class="fleet-table-wrap"><table class="fleet-table">
+          <thead><tr><th>مرحله / ترتیب</th><th>نوع</th><th>مقصد / نشانی</th><th>رسیدن برنامه‌ای</th><th>رسیدن / خروج واقعی</th><th>وضعیت</th></tr></thead>
+          <tbody>
+          <?php foreach ($md['stops'] as $st): ?>
+            <tr>
+              <td class="fleet-mono">L<?= (int) $st['leg_seq'] ?> #<?= (int) $st['sequence_no'] ?></td>
+              <td><?= e(fleet_label_stop_type((string) $st['stop_type'])) ?></td>
+              <td><strong><?= e((string) ($st['dest_title'] ?: ($st['note'] ?: 'نقطه مکانی'))) ?></strong><?php if (!empty($st['address_snapshot'])): ?><br><span class="fleet-muted"><?= e((string) $st['address_snapshot']) ?></span><?php endif; ?></td>
+              <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt($st['planned_arrival'] ?? null)) ?></td>
+              <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt($st['actual_arrival'] ?? null)) ?> / <?= e(fleet_fmt_dt($st['actual_departure'] ?? null)) ?></td>
+              <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $st['status'])) ?>"><?= e(fleet_label_status((string) $st['status'])) ?></span></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table></div>
+      <?php endif; ?>
+
+      <?php if ($md['transfers']): ?>
+        <h3>سوابق تحویل دوطرفه مسافر (<?= count($md['transfers']) ?>)</h3>
+        <div class="fleet-table-wrap"><table class="fleet-table">
+          <thead><tr><th>مسافر</th><th>از راننده</th><th>به راننده</th><th>زمان</th><th>علت</th><th>وضعیت</th></tr></thead>
+          <tbody>
+          <?php foreach ($md['transfers'] as $tr): ?>
+            <tr>
+              <td><?= e((string) $tr['full_name_snapshot']) ?></td>
+              <td><?= e((string) $tr['from_driver_name']) ?></td>
+              <td><?= e((string) $tr['to_driver_name']) ?></td>
+              <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $tr['transferred_at'])) ?></td>
+              <td><?= e((string) ($tr['reason'] ?? '—')) ?></td>
+              <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $tr['status'])) ?>"><?= e(fleet_label_status((string) $tr['status'])) ?></span></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table></div>
+      <?php endif; ?>
+
+      <div class="fleet-print-signatures">
+        <div><span>امضای مسئول دیسپچ / ناوگان</span><div class="fleet-sig-line"></div></div>
+        <div><span>امضای راننده</span><div class="fleet-sig-line"></div></div>
+        <div><span>امضای مسافر / تحویل‌گیرنده</span><div class="fleet-sig-line"></div></div>
+      </div>
+
+      <?php if ($canCancelMission): ?>
+        <details class="fleet-details fleet-no-print" style="margin-top:16px">
+          <summary>لغو مأموریت و بازگرداندن درخواست‌ها به صف</summary>
+          <form method="post" class="fleet-details-box fleet-inline" data-confirm="این مأموریت لغو شود، رزرو راننده و خودرو آزاد گردد و درخواست‌های متصل به صف برگردند؟">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="cancel_mission">
+            <input type="hidden" name="mission_id" value="<?= (int) $ms['id'] ?>">
+            <input name="reason" required placeholder="علت رسمی لغو مأموریت">
+            <button class="button fleet-btn-sm fleet-btn-danger" type="submit">تأیید لغو مأموریت</button>
+          </form>
+        </details>
+      <?php endif; ?>
+
+      <?php if ($md['audits']): ?>
+        <details class="fleet-details fleet-no-print" style="margin-top:14px">
+          <summary>تاریخچه رویدادها و ممیزی مأموریت (<?= count($md['audits']) ?>)</summary>
+          <div class="fleet-table-wrap fleet-details-box"><table class="fleet-table">
+            <thead><tr><th>زمان</th><th>کاربر</th><th>عملیات</th><th>دلیل</th></tr></thead>
+            <tbody>
+            <?php foreach ($md['audits'] as $al): ?>
+              <tr>
+                <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $al['created_at'])) ?></td>
+                <td><?= e((string) ($al['actor_name'] ?? 'سیستم')) ?></td>
+                <td class="fleet-mono"><?= e((string) $al['action_code']) ?></td>
+                <td><?= e((string) ($al['reason'] ?? '—')) ?></td>
+              </tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table></div>
+        </details>
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
 
   <?php elseif ($sub === 'my-missions'):
       $myAssignments = [];
@@ -1477,8 +1749,8 @@ render_header('مدیریت ناوگان', $user);
             <div class="fleet-grid">
               <div class="fleet-field"><label>راننده</label><select name="target_id" required><?php foreach ($drivers as $d): if ((int) $d['is_active'] !== 1) continue; ?><option value="<?= (int) $d['id'] ?>"><?= e((string) $d['full_name']) ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>نوع</label><select name="reservation_type"><option value="unavailable">عدم دسترسی / مرخصی</option><option value="manual">رزرو دستی</option></select></div>
-              <div class="fleet-field"><label>شروع</label><input type="datetime-local" name="starts_at" required dir="ltr"></div>
-              <div class="fleet-field"><label>پایان</label><input type="datetime-local" name="ends_at" required dir="ltr"></div>
+              <div class="fleet-field"><label>شروع (شمسی)</label><?= fleet_dt_picker_html('starts_at', date('Y-m-d H:i'), true) ?></div>
+              <div class="fleet-field"><label>پایان (شمسی)</label><?= fleet_dt_picker_html('ends_at', date('Y-m-d H:i', time() + 7200), true) ?></div>
             </div>
             <div class="fleet-field" style="margin-top:8px"><label>توضیح / علت *</label><input name="note" required placeholder="مثلاً مرخصی ساعتی"></div>
             <button class="button secondary" type="submit" style="margin-top:10px">ثبت بازه عدم دسترسی</button>
@@ -1497,6 +1769,57 @@ render_header('مدیریت ناوگان', $user);
         </section>
       <?php endif; ?>
     </div>
+
+    <?php
+      $dvhRows = fleet_driver_vehicle_history_rows($user, 50);
+      $dseRows = fleet_driver_status_event_rows($user, 50);
+    ?>
+    <section class="fleet-card">
+      <div class="fleet-grid-2">
+        <details class="fleet-details">
+          <summary>تاریخچهٔ تغییر خودروی ثابت رانندگان (<?= count($dvhRows) ?>)</summary>
+          <div class="fleet-table-wrap fleet-details-box">
+            <?php if (!$dvhRows): ?><p class="fleet-muted">سابقه‌ای ثبت نشده است.</p><?php else: ?>
+              <table class="fleet-table">
+                <thead><tr><th>راننده</th><th>خودرو / پلاک</th><th>شروع</th><th>پایان</th><th>علت / ثبت‌کننده</th></tr></thead>
+                <tbody>
+                <?php foreach ($dvhRows as $h): ?>
+                  <tr>
+                    <td><?= e((string) $h['driver_name']) ?></td>
+                    <td><?= e($h['vehicle_code'] . ' · ' . $h['plate_number']) ?></td>
+                    <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $h['starts_at'])) ?></td>
+                    <td class="fleet-mono" dir="ltr"><?= $h['ends_at'] ? e(fleet_fmt_dt((string) $h['ends_at'])) : '<span class="fleet-pill">جاری</span>' ?></td>
+                    <td><?= e((string) ($h['change_reason'] ?? '—')) ?><?php if (!empty($h['actor_name'])): ?><br><span class="fleet-muted"><?= e((string) $h['actor_name']) ?></span><?php endif; ?></td>
+                  </tr>
+                <?php endforeach; ?>
+                </tbody>
+              </table>
+            <?php endif; ?>
+          </div>
+        </details>
+        <details class="fleet-details">
+          <summary>تاریخچهٔ رویدادهای وضعیت عملیاتی رانندگان (<?= count($dseRows) ?>)</summary>
+          <div class="fleet-table-wrap fleet-details-box">
+            <?php if (!$dseRows): ?><p class="fleet-muted">رویدادی ثبت نشده است.</p><?php else: ?>
+              <table class="fleet-table">
+                <thead><tr><th>راننده</th><th>وضعیت</th><th>شروع</th><th>پایان</th><th>منبع / توضیح</th></tr></thead>
+                <tbody>
+                <?php foreach ($dseRows as $ev): ?>
+                  <tr>
+                    <td><?= e((string) $ev['driver_name']) ?></td>
+                    <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $ev['status'])) ?>"><?= e(fleet_label_status((string) $ev['status'])) ?></span></td>
+                    <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $ev['started_at'])) ?></td>
+                    <td class="fleet-mono" dir="ltr"><?= $ev['ended_at'] ? e(fleet_fmt_dt((string) $ev['ended_at'])) : '<span class="fleet-pill info">فعلی</span>' ?></td>
+                    <td><span class="fleet-mono"><?= e($ev['source_type'] . ($ev['source_id'] ? (' #' . $ev['source_id']) : '')) ?></span><br><span class="fleet-muted"><?= e((string) ($ev['reason'] ?? '')) ?></span></td>
+                  </tr>
+                <?php endforeach; ?>
+                </tbody>
+              </table>
+            <?php endif; ?>
+          </div>
+        </details>
+      </div>
+    </section>
 
   <?php elseif ($sub === 'vehicles'):
       $canManageVeh = user_can($user, 'fleet.vehicle.manage');
@@ -1582,8 +1905,8 @@ render_header('مدیریت ناوگان', $user);
             <div class="fleet-grid">
               <div class="fleet-field"><label>خودرو</label><select name="target_id" required><?php foreach ($vehicles as $v): if ((int) $v['is_active'] !== 1) continue; ?><option value="<?= (int) $v['id'] ?>"><?= e($v['vehicle_code'] . ' — ' . $v['plate_number']) ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>نوع</label><select name="reservation_type"><option value="maintenance">تعمیرات دوره‌ای</option><option value="unavailable">عدم دسترسی</option><option value="manual">رزرو دستی</option></select></div>
-              <div class="fleet-field"><label>شروع</label><input type="datetime-local" name="starts_at" required dir="ltr"></div>
-              <div class="fleet-field"><label>پایان</label><input type="datetime-local" name="ends_at" required dir="ltr"></div>
+              <div class="fleet-field"><label>شروع (شمسی)</label><?= fleet_dt_picker_html('starts_at', date('Y-m-d H:i'), true) ?></div>
+              <div class="fleet-field"><label>پایان (شمسی)</label><?= fleet_dt_picker_html('ends_at', date('Y-m-d H:i', time() + 7200), true) ?></div>
             </div>
             <div class="fleet-field" style="margin-top:8px"><label>توضیح / علت *</label><input name="note" required placeholder="مثلاً سرویس روغن و معاینه فنی"></div>
             <button class="button secondary" type="submit" style="margin-top:10px">ثبت رزرو دستی</button>
@@ -1602,6 +1925,31 @@ render_header('مدیریت ناوگان', $user);
         </section>
       <?php endif; ?>
     </div>
+
+    <?php $vshRows = fleet_vehicle_status_history_rows($user, 60); ?>
+    <section class="fleet-card">
+      <details class="fleet-details">
+        <summary>تاریخچهٔ تغییر وضعیت خودروها (<?= count($vshRows) ?>)</summary>
+        <div class="fleet-table-wrap fleet-details-box">
+          <?php if (!$vshRows): ?><p class="fleet-muted">سابقه‌ای ثبت نشده است.</p><?php else: ?>
+            <table class="fleet-table">
+              <thead><tr><th>خودرو / پلاک</th><th>وضعیت</th><th>شروع</th><th>پایان</th><th>یادداشت / ثبت‌کننده</th></tr></thead>
+              <tbody>
+              <?php foreach ($vshRows as $vh): ?>
+                <tr>
+                  <td><?= e($vh['vehicle_code'] . ' · ' . $vh['plate_number']) ?></td>
+                  <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $vh['status'])) ?>"><?= e(fleet_label_status((string) $vh['status'])) ?></span></td>
+                  <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $vh['started_at'])) ?></td>
+                  <td class="fleet-mono" dir="ltr"><?= $vh['ended_at'] ? e(fleet_fmt_dt((string) $vh['ended_at'])) : '<span class="fleet-pill">جاری</span>' ?></td>
+                  <td><?= e((string) ($vh['note'] ?? '—')) ?><?php if (!empty($vh['actor_name'])): ?><br><span class="fleet-muted"><?= e((string) $vh['actor_name']) ?></span><?php endif; ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          <?php endif; ?>
+        </div>
+      </details>
+    </section>
 
   <?php elseif ($sub === 'destinations'):
       $canManageDest = user_can($user, 'fleet.destination.manage');
@@ -1681,8 +2029,8 @@ render_header('مدیریت ناوگان', $user);
               <div class="fleet-grid">
                 <div class="fleet-field"><label>راننده</label><select name="driver_id" required><?php foreach ($activeDrivers as $ad): ?><option value="<?= (int) $ad['id'] ?>"><?= e((string) $ad['full_name']) ?></option><?php endforeach; ?></select></div>
                 <div class="fleet-field"><label>مقصد محدود</label><select name="destination_id" required><?php foreach ($restrictedDests as $rd): ?><option value="<?= (int) $rd['id'] ?>"><?= e((string) $rd['title']) ?></option><?php endforeach; ?></select></div>
-                <div class="fleet-field"><label>شروع اعتبار</label><input type="datetime-local" name="valid_from" value="<?= e(date('Y-m-d\TH:i')) ?>" required dir="ltr"></div>
-                <div class="fleet-field"><label>پایان اعتبار (اختیاری)</label><input type="datetime-local" name="valid_until" dir="ltr"></div>
+                <div class="fleet-field"><label>شروع اعتبار (شمسی)</label><?= fleet_dt_picker_html('valid_from', date('Y-m-d H:i'), true) ?></div>
+                <div class="fleet-field"><label>پایان اعتبار (اختیاری)</label><?= fleet_dt_picker_html('valid_until', null, false) ?></div>
               </div>
               <div class="fleet-field" style="margin-top:6px"><label>دلیل</label><input name="reason" placeholder="حکم/مجوز ورود"></div>
               <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">اعطای مجوز</button>
@@ -1713,8 +2061,8 @@ render_header('مدیریت ناوگان', $user);
             <div class="fleet-grid">
               <div class="fleet-field"><label>راننده</label><select name="driver_id" required><?php foreach ($activeDrivers as $ad): ?><option value="<?= (int) $ad['id'] ?>"><?= e((string) $ad['full_name']) ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>مقصد محدود</label><select name="destination_id" required><?php foreach ($restrictedDests as $rd): ?><option value="<?= (int) $rd['id'] ?>"><?= e((string) $rd['title']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>شروع استثنا *</label><input type="datetime-local" name="valid_from" value="<?= e(date('Y-m-d\TH:i')) ?>" required dir="ltr"></div>
-              <div class="fleet-field"><label>پایان استثنا *</label><input type="datetime-local" name="valid_until" value="<?= e(date('Y-m-d\TH:i', time() + 86400)) ?>" required dir="ltr"></div>
+              <div class="fleet-field"><label>شروع استثنا (شمسی) *</label><?= fleet_dt_picker_html('valid_from', date('Y-m-d H:i'), true) ?></div>
+              <div class="fleet-field"><label>پایان استثنا (شمسی) *</label><?= fleet_dt_picker_html('valid_until', date('Y-m-d H:i', time() + 86400), true) ?></div>
               <div class="fleet-field"><label>شناسه مأموریت (اختیاری)</label><input type="number" name="mission_id" min="1" placeholder="خالی = عمومی در بازه" dir="ltr"></div>
               <div class="fleet-field"><label>دلیل رسمی استثنا *</label><input name="reason" required placeholder="مجوز موردی مسئول حراست/ناوگان"></div>
             </div>
@@ -1757,10 +2105,60 @@ render_header('مدیریت ناوگان', $user);
       $execUsers = $pdo->query("SELECT id, full_name, username FROM users WHERE is_active=1 AND auth_source <> 'food' ORDER BY full_name LIMIT 400")->fetchAll(PDO::FETCH_ASSOC);
       $activeDrivers = $pdo->query("SELECT d.id, d.default_vehicle_id, u.full_name, v.plate_number, v.operational_capacity FROM fleet_drivers d JOIN users u ON u.id=d.user_id JOIN fleet_vehicles v ON v.id=d.default_vehicle_id WHERE d.is_active=1 AND u.is_active=1 AND v.is_active=1 AND v.status='active' ORDER BY u.full_name")->fetchAll(PDO::FETCH_ASSOC);
       $officeDests = $pdo->query("SELECT geo_ref, title, destination_code FROM fleet_destinations WHERE is_active=1 ORDER BY destination_type='office' DESC, title ASC")->fetchAll(PDO::FETCH_ASSOC);
+      $preHomeGeo = strtolower(trim((string) ($_GET['home_geo'] ?? '')));
+      if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $preHomeGeo)) {
+          $preHomeGeo = '';
+      }
+      $todayJalali = fleet_jalali_input_value(date('Y-m-d'), false);
   ?>
     <section class="fleet-card">
-      <h2>سرویس‌های رفت‌وآمد مدیران (<?= count($services) ?>)</h2>
+      <div class="fleet-card-head">
+        <h2>سرویس‌های رفت‌وآمد مدیران (<?= count($services) ?>)</h2>
+        <?php if ($canManageExec && $canViewMap): ?>
+          <a class="button secondary fleet-btn-sm" href="fleet-map.php?mode=pick-home">انتخاب محرمانه منزل روی نقشه</a>
+        <?php endif; ?>
+      </div>
       <div class="fleet-alert info">حریم خصوصی: شناسه‌های منزل مدیران (<code>home_geo_ref</code>) در نقشه عمومی جست‌وجو نمی‌شوند و هنگام مسیریابی سرویس مدیران، هندسه دقیق خیابان منزل (<code>shape</code> و <code>maneuvers</code>) حذف و تنها مسافت و زمان محاسبه و ممیزی می‌شود.</div>
+      <?php if ($preHomeGeo !== ''): ?>
+        <div class="fleet-alert ok" style="margin-top:8px">شناسه محرمانه منزل ثبت‌شده روی نقشه (<code class="fleet-mono"><?= e($preHomeGeo) ?></code>) به‌صورت خودکار در فرم افزودن عضو قرار گرفت.</div>
+      <?php endif; ?>
+      <?php if ($services): ?>
+        <div class="fleet-table-wrap" style="margin-top:12px"><table class="fleet-table">
+          <thead><tr><th>کد</th><th>عنوان سرویس</th><th>نوبت</th><th>ساعت هدف / پنجره</th><th>وضعیت</th><?php if ($canManageExec): ?><th>ویرایش / وضعیت</th><?php endif; ?></tr></thead>
+          <tbody>
+          <?php foreach ($services as $s): $sActive = (int) $s['is_active'] === 1; ?>
+            <tr>
+              <td class="fleet-mono"><?= e((string) $s['service_code']) ?></td>
+              <td><strong><?= e((string) $s['title']) ?></strong></td>
+              <td><?= $s['service_period'] === 'morning' ? 'صبح (منازل ← سازمان)' : 'عصر (سازمان ← منازل)' ?></td>
+              <td class="fleet-mono" dir="ltr"><?= e(substr((string) $s['target_time'], 0, 5)) ?> <span class="fleet-muted">(-<?= (int) $s['window_before_minutes'] ?>/+<?= (int) $s['window_after_minutes'] ?>m)</span></td>
+              <td><span class="fleet-pill <?= $sActive ? '' : 'bad' ?>"><?= $sActive ? 'فعال' : 'غیرفعال' ?></span></td>
+              <?php if ($canManageExec): ?>
+              <td>
+                <details class="fleet-details"><summary>ویرایش / وضعیت</summary>
+                  <div class="fleet-details-box">
+                    <form method="post" class="fleet-inline" style="margin-bottom:6px">
+                      <?= csrf_field() ?><input type="hidden" name="action" value="update_executive_service"><input type="hidden" name="service_id" value="<?= (int) $s['id'] ?>">
+                      <input name="title" value="<?= e((string) $s['title']) ?>" required placeholder="عنوان">
+                      <input type="time" name="target_time" value="<?= e(substr((string) $s['target_time'], 0, 5)) ?>" required dir="ltr">
+                      <input type="number" name="window_before_minutes" min="0" max="240" value="<?= (int) $s['window_before_minutes'] ?>" title="پنجره قبل (دقیقه)" style="max-width:74px" dir="ltr">
+                      <input type="number" name="window_after_minutes" min="0" max="240" value="<?= (int) $s['window_after_minutes'] ?>" title="پنجره بعد (دقیقه)" style="max-width:74px" dir="ltr">
+                      <button class="button fleet-btn-sm" type="submit">ذخیره</button>
+                    </form>
+                    <form method="post" class="fleet-inline" data-confirm="<?= $sActive ? 'این سرویس غیرفعال شود؟' : 'این سرویس دوباره فعال شود؟' ?>">
+                      <?= csrf_field() ?><input type="hidden" name="action" value="toggle_executive_service"><input type="hidden" name="service_id" value="<?= (int) $s['id'] ?>"><input type="hidden" name="is_active" value="<?= $sActive ? '0' : '1' ?>">
+                      <input name="reason" placeholder="توضیح / علت">
+                      <button class="button fleet-btn-sm <?= $sActive ? 'fleet-btn-danger' : 'secondary' ?>" type="submit"><?= $sActive ? 'غیرفعال‌سازی' : 'فعال‌سازی' ?></button>
+                    </form>
+                  </div>
+                </details>
+              </td>
+              <?php endif; ?>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table></div>
+      <?php endif; ?>
       <?php if ($canManageExec): ?>
         <div class="fleet-grid-2" style="margin-top:12px">
           <form method="post" class="fleet-details-box">
@@ -1771,6 +2169,8 @@ render_header('مدیریت ناوگان', $user);
               <div class="fleet-field"><label>عنوان *</label><input name="title" required placeholder="سرویس صبح شمال تهران"></div>
               <div class="fleet-field"><label>نوبت</label><select name="service_period"><option value="morning">صبح (منازل ← سازمان)</option><option value="evening">عصر (سازمان ← منازل)</option></select></div>
               <div class="fleet-field"><label>ساعت هدف *</label><input type="time" name="target_time" value="07:30" required dir="ltr"></div>
+              <div class="fleet-field"><label>پنجره قبل (دقیقه)</label><input type="number" name="window_before_minutes" min="0" max="240" value="30" dir="ltr"></div>
+              <div class="fleet-field"><label>پنجره بعد (دقیقه)</label><input type="number" name="window_after_minutes" min="0" max="240" value="60" dir="ltr"></div>
             </div>
             <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">ایجاد سرویس</button>
           </form>
@@ -1782,10 +2182,10 @@ render_header('مدیریت ناوگان', $user);
             <div class="fleet-grid">
               <div class="fleet-field"><label>سرویس</label><select name="service_id" required><?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>"><?= e($s['title'] . ' (' . ($s['service_period'] === 'morning' ? 'صبح' : 'عصر') . ')') ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>کاربر / مدیر</label><select name="user_id" required><?php foreach ($execUsers as $eu): ?><option value="<?= (int) $eu['id'] ?>"><?= e($eu['full_name']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>شناسه منزل (home_geo_ref UUID) *</label><input name="home_geo_ref" required placeholder="UUID محرمانه منزل" dir="ltr"></div>
+              <div class="fleet-field"><label>شناسه منزل (home_geo_ref) <?= $geoConfigured ? '*' : '(اختیاری بدون نقشه)' ?></label><input name="home_geo_ref" value="<?= e($preHomeGeo) ?>" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'از دکمه نقشه انتخاب کنید یا UUID' : 'خالی = تولید خودکار UUID محرمانه' ?>" dir="ltr"></div>
               <div class="fleet-field"><label>ترتیب عضو (1..N)</label><input type="number" name="pickup_sequence" min="1" max="998" value="1" required dir="ltr"></div>
-              <div class="fleet-field"><label>شروع اعتبار *</label><input type="date" name="valid_from" value="<?= e(date('Y-m-d')) ?>" required dir="ltr"></div>
-              <div class="fleet-field"><label>پایان اعتبار</label><input type="date" name="valid_until" dir="ltr"></div>
+              <div class="fleet-field"><label>شروع اعتبار (شمسی) *</label><input type="text" data-jalali name="valid_from" value="<?= e($todayJalali) ?>" required dir="ltr"></div>
+              <div class="fleet-field"><label>پایان اعتبار (شمسی)</label><input type="text" data-jalali name="valid_until" dir="ltr"></div>
             </div>
             <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">افزودن عضو</button>
           </form>
@@ -1808,11 +2208,11 @@ render_header('مدیریت ناوگان', $user);
             <?= csrf_field() ?><input type="hidden" name="action" value="create_executive_run">
             <div class="fleet-grid">
               <div class="fleet-field"><label>سرویس</label><select name="service_id" required><?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>"><?= e($s['title']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>تاریخ *</label><input type="date" name="service_date" value="<?= e(date('Y-m-d')) ?>" required dir="ltr"></div>
+              <div class="fleet-field"><label>تاریخ (شمسی) *</label><input type="text" data-jalali name="service_date" value="<?= e($todayJalali) ?>" required dir="ltr"></div>
               <div class="fleet-field"><label>راننده</label><select name="driver_id" required data-sync-vehicle="1"><option value="">انتخاب...</option><?php foreach ($activeDrivers as $ad): ?><option value="<?= (int) $ad['id'] ?>" data-vid="<?= (int) $ad['default_vehicle_id'] ?>"><?= e($ad['full_name'] . ' — ' . $ad['plate_number'] . ' (ظرفیت ' . $ad['operational_capacity'] . ')') ?></option><?php endforeach; ?></select><input type="hidden" name="vehicle_id" value=""></div>
               <div class="fleet-field"><label>شماره نوبت</label><input type="number" name="run_no" min="1" max="10" value="1" dir="ltr"></div>
-              <div class="fleet-field"><label>شروع برنامه‌ای *</label><input type="datetime-local" name="planned_start" required dir="ltr"></div>
-              <div class="fleet-field"><label>پایان برنامه‌ای *</label><input type="datetime-local" name="planned_end" required dir="ltr"></div>
+              <div class="fleet-field"><label>شروع برنامه‌ای (شمسی) *</label><?= fleet_dt_picker_html('planned_start', date('Y-m-d H:i', time() + 1800), true) ?></div>
+              <div class="fleet-field"><label>پایان برنامه‌ای (شمسی) *</label><?= fleet_dt_picker_html('planned_end', date('Y-m-d H:i', time() + 5400), true) ?></div>
             </div>
             <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">ایجاد اجرا و رزرو</button>
           </form>
@@ -1830,7 +2230,14 @@ render_header('مدیریت ناوگان', $user);
               <li>
                 <span><strong><?= e((string) $m['member_name_snapshot']) ?></strong> — <?= e($m['service_title'] . ' (ترتیب ' . $m['pickup_sequence'] . ')') ?><br><span class="fleet-muted fleet-mono">اعتبار: <?= e(fleet_fmt_date((string) $m['valid_from']) . ' تا ' . ($m['valid_until'] ? fleet_fmt_date((string) $m['valid_until']) : 'نامحدود')) ?></span></span>
                 <?php if ($canManageExec): ?>
-                  <form method="post" class="fleet-inline" data-confirm="عضویت این مدیر غیرفعال شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="deactivate_executive_member"><input type="hidden" name="member_id" value="<?= (int) $m['id'] ?>"><input name="reason" required placeholder="علت"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">حذف عضویت</button></form>
+                  <div class="fleet-inline">
+                    <form method="post" class="fleet-inline" title="تغییر ترتیب عضو">
+                      <?= csrf_field() ?><input type="hidden" name="action" value="reorder_executive_member"><input type="hidden" name="member_id" value="<?= (int) $m['id'] ?>">
+                      <input type="number" name="pickup_sequence" min="1" max="998" value="<?= (int) $m['pickup_sequence'] ?>" style="max-width:64px" dir="ltr">
+                      <button class="button secondary fleet-btn-sm" type="submit">ترتیب</button>
+                    </form>
+                    <form method="post" class="fleet-inline" data-confirm="عضویت این مدیر غیرفعال و توقف‌ها بازتنظیم شوند؟"><?= csrf_field() ?><input type="hidden" name="action" value="deactivate_executive_member"><input type="hidden" name="member_id" value="<?= (int) $m['id'] ?>"><input name="reason" required placeholder="علت"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">حذف عضویت</button></form>
+                  </div>
                 <?php endif; ?>
               </li>
             <?php endforeach; ?>
@@ -1842,7 +2249,18 @@ render_header('مدیریت ناوگان', $user);
         <?php if (!$stops): ?><p class="fleet-muted">توقفی ثبت نشده است.</p><?php else: ?>
           <ul class="fleet-stop-list">
             <?php foreach ($stops as $st): ?>
-              <li><span><strong><?= e((string) $st['service_title']) ?></strong> — #<?= (int) $st['sequence_no'] ?> · <?= e(fleet_label_stop_type((string) $st['stop_type'])) ?></span><span><?= $st['member_id'] ? e((string) $st['member_name_snapshot']) : '<span class="fleet-pill info">سازمان</span>' ?></span></li>
+              <li>
+                <span><strong><?= e((string) $st['service_title']) ?></strong> — #<?= (int) $st['sequence_no'] ?> · <?= e(fleet_label_stop_type((string) $st['stop_type'])) ?></span>
+                <span class="fleet-inline">
+                  <?= $st['member_id'] ? e((string) $st['member_name_snapshot']) : '<span class="fleet-pill info">سازمان</span>' ?>
+                  <?php if ($canManageExec && !$st['member_id']): ?>
+                    <form method="post" class="fleet-inline" data-confirm="این توقف سازمانی حذف شود؟">
+                      <?= csrf_field() ?><input type="hidden" name="action" value="remove_executive_stop"><input type="hidden" name="stop_id" value="<?= (int) $st['id'] ?>">
+                      <button class="button fleet-btn-sm fleet-btn-danger" type="submit">حذف</button>
+                    </form>
+                  <?php endif; ?>
+                </span>
+              </li>
             <?php endforeach; ?>
           </ul>
         <?php endif; ?>
@@ -1889,8 +2307,8 @@ render_header('مدیریت ناوگان', $user);
     </section>
 
   <?php elseif ($sub === 'reports'):
-      $from = fleet_is_valid_date((string) ($_GET['from'] ?? '')) ? (string) $_GET['from'] : date('Y-m-01');
-      $to = fleet_is_valid_date((string) ($_GET['to'] ?? '')) ? (string) $_GET['to'] : date('Y-m-d');
+      $from = fleet_date_input((string) ($_GET['from'] ?? '')) ?? date('Y-m-01');
+      $to = fleet_date_input((string) ($_GET['to'] ?? '')) ?? date('Y-m-d');
       if ($to < $from) [$from, $to] = [$to, $from];
       $fromStart = $from . ' 00:00:00';
       $toExclusive = date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00';
@@ -1945,8 +2363,8 @@ render_header('مدیریت ناوگان', $user);
       </div>
       <form method="get" class="fleet-inline" style="margin-bottom:14px">
         <input type="hidden" name="page" value="reports">
-        <label>از: <input type="date" name="from" value="<?= e($from) ?>" dir="ltr"></label>
-        <label>تا: <input type="date" name="to" value="<?= e($to) ?>" dir="ltr"></label>
+        <label class="fleet-inline">از: <input type="text" data-jalali name="from" value="<?= e(fleet_jalali_input_value($from, false)) ?>" dir="ltr"></label>
+        <label class="fleet-inline">تا: <input type="text" data-jalali name="to" value="<?= e(fleet_jalali_input_value($to, false)) ?>" dir="ltr"></label>
         <button class="button fleet-btn-sm" type="submit">اعمال بازه</button>
       </form>
       <div class="fleet-kpis" style="margin-bottom:14px">
@@ -1996,13 +2414,13 @@ render_header('مدیریت ناوگان', $user);
         <input type="hidden" name="page" value="audit">
         <select name="entity_type">
           <option value="">همه موجودیت‌ها</option>
-          <?php foreach (['request','mission','assignment','driver','vehicle','destination','driver_destination_permission','destination_exception','driver_reservation','vehicle_reservation','passenger_transfer','executive_service','executive_service_member','executive_run','priority_rule','settings'] as $et): ?>
+          <?php foreach (['request','mission','assignment','assignment_candidate','driver','vehicle','destination','driver_destination_permission','destination_exception','driver_reservation','vehicle_reservation','passenger_transfer','executive_service','executive_service_member','executive_service_stop','executive_run','executive_home_pin','priority_rule','settings'] as $et): ?>
             <option value="<?= e($et) ?>" <?= $fEntity === $et ? 'selected' : '' ?>><?= e($et) ?></option>
           <?php endforeach; ?>
         </select>
         <input name="action_code" value="<?= e($fAction) ?>" placeholder="کد عملیات (مثلاً assignment_approved)" dir="ltr">
-        <input type="date" name="from" value="<?= e($fFrom) ?>" dir="ltr">
-        <input type="date" name="to" value="<?= e($fTo) ?>" dir="ltr">
+        <input type="text" data-jalali name="from" value="<?= e(fleet_jalali_input_value(fleet_date_input($fFrom), false)) ?>" placeholder="از تاریخ (شمسی)" dir="ltr">
+        <input type="text" data-jalali name="to" value="<?= e(fleet_jalali_input_value(fleet_date_input($fTo), false)) ?>" placeholder="تا تاریخ (شمسی)" dir="ltr">
         <button class="button fleet-btn-sm" type="submit">فیلتر</button>
       </form>
       <div class="fleet-table-wrap"><table class="fleet-table">
@@ -2027,6 +2445,32 @@ render_header('مدیریت ناوگان', $user);
         <?php endforeach; if (!$auditRows): ?><tr><td colspan="6" class="fleet-muted">رکورد ممیزی یافت نشد.</td></tr><?php endif; ?>
         </tbody>
       </table></div>
+    </section>
+
+    <?php $approvalRows = fleet_approval_rows($user, 80); ?>
+    <section class="fleet-card">
+      <details class="fleet-details">
+        <summary>جدول رسمی تأییدیه‌ها، ردها و لغوهای دیسپچ (<?= count($approvalRows) ?>)</summary>
+        <div class="fleet-table-wrap fleet-details-box">
+          <?php if (!$approvalRows): ?><p class="fleet-muted">هنوز تصمیم تأیید/رد رسمی ثبت نشده است.</p><?php else: ?>
+            <table class="fleet-table">
+              <thead><tr><th>زمان</th><th>تصمیم‌گیرنده</th><th>موجودیت</th><th>نوع</th><th>تصمیم</th><th>دلیل</th></tr></thead>
+              <tbody>
+              <?php foreach ($approvalRows as $ap): ?>
+                <tr>
+                  <td class="fleet-mono" dir="ltr"><?= e(fleet_fmt_dt((string) $ap['decided_at'])) ?></td>
+                  <td><?= e((string) ($ap['actor_name'] ?: ($ap['actor_username'] ?: 'سیستم'))) ?></td>
+                  <td class="fleet-mono"><?= e($ap['entity_type'] . ' #' . $ap['entity_id']) ?></td>
+                  <td class="fleet-mono"><?= e((string) $ap['approval_type']) ?></td>
+                  <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $ap['decision'])) ?>"><?= e(fleet_label_status((string) $ap['decision'])) ?></span></td>
+                  <td><?= e((string) ($ap['reason'] ?? '—')) ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          <?php endif; ?>
+        </div>
+      </details>
     </section>
 
   <?php elseif ($sub === 'settings'):

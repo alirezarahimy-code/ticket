@@ -31,6 +31,10 @@ const coordsEl = document.getElementById('fleetMapCoordinates');
 const savePinBtn = document.getElementById('fleetMapSavePin');
 const pinStatus = document.getElementById('fleetMapPinStatus');
 const pinRetryWrap = document.getElementById('fleetMapPinRetryWrap');
+const pickHomeMode = document.getElementById('fleetMapPickHome')?.value === '1';
+const saveHomePinBtn = document.getElementById('fleetMapSaveHomePin');
+const homePinStatus = document.getElementById('fleetMapHomePinStatus');
+const useHomeLink = document.getElementById('fleetMapUseHomeLink');
 
 const routeStops = []; // { geo_ref, label, is_org_destination, longitude?, latitude? }
 let orgDestinations = [];
@@ -669,11 +673,48 @@ async function initVectorMap() {
         savePinBtn.disabled = false;
         setStatus(pinStatus, 'نقطه انتخاب شد؛ کد و عنوان را وارد کرده و ذخیره کنید.');
       }
+      if (saveHomePinBtn && pickHomeMode) {
+        saveHomePinBtn.disabled = false;
+        setStatus(homePinStatus, 'نقطه محرمانه انتخاب شد؛ برای ثبت و دریافت UUID کلیک کنید.');
+      }
     });
   } catch (err) {
     canvasEl.textContent = `بارگذاری موتور نقشه آفلاین ممکن نشد: ${err.message}`;
   }
 }
+
+saveHomePinBtn?.addEventListener('click', async () => {
+  if (!pendingPinCoords || !pickHomeMode) return;
+  const labelEl = document.getElementById('fleetMapHomeLabel');
+  const addrEl = document.getElementById('fleetMapHomeAddress');
+  saveHomePinBtn.disabled = true;
+  if (useHomeLink) useHomeLink.hidden = true;
+  setStatus(homePinStatus, 'در حال ثبت محرمانه نقطه منزل...');
+  try {
+    const data = await apiJson('fleet-map-api.php?action=pin_home', {
+      method: 'POST',
+      body: JSON.stringify({
+        label: (labelEl?.value || '').trim() || 'منزل عضو سرویس مدیران',
+        address_snapshot: (addrEl?.value || '').trim(),
+        latitude: pendingPinCoords.lat,
+        longitude: pendingPinCoords.lng,
+      }),
+    });
+    const ref = data.result?.geo_ref || '';
+    if (!ref) throw new Error('شناسه مکانی بازگردانده نشد.');
+    pendingPinCoords = null;
+    if (selectedMarker) { selectedMarker.remove(); selectedMarker = null; }
+    if (coordsEl) coordsEl.textContent = `UUID محرمانه: ${ref}`;
+    if (useHomeLink) {
+      useHomeLink.href = `fleet.php?page=executive-services&home_geo=${encodeURIComponent(ref)}`;
+      useHomeLink.hidden = false;
+    }
+    setStatus(homePinStatus, `نقطه محرمانه منزل ذخیره شد (در جست‌وجوی عمومی نمایش داده نمی‌شود). شناسه: ${ref}`, 'ok');
+  } catch (err) {
+    saveHomePinBtn.disabled = !pendingPinCoords;
+    setStatus(homePinStatus, err.message, 'error');
+  }
+});
 
 loadOrgDestinations();
 renderRouteStops();

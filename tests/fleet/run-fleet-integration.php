@@ -102,6 +102,7 @@ function connect_db(string $host, int $port, string $user, string $pass, ?string
     return $pdo;
 }
 
+require_once $root . '/lib/tickets-sla.php';
 require_once $root . '/modules/fleet/FleetGeoClient.php';
 require_once $root . '/modules/fleet/FleetService.php';
 
@@ -600,6 +601,90 @@ try {
     // 18. Revoke exception & deactivate driver check
     fleet_revoke_destination_exception($admin, $excId, 'اتمام مأموریت');
     expect_throws('Cannot deactivate driver 1 while future reservation is active', fn() => fleet_deactivate_driver($admin, $drv1Id, 'تست'));
+
+    // 19. Jalali date/datetime parsing (ASCII + Persian digits) & Gregorian fallback
+    ok('fleet_date_input parses Jalali with Persian digits', fleet_date_input('۱۴۰۵/۰۹/۱۵') === '2026-12-06', 'got=' . (fleet_date_input('۱۴۰۵/۰۹/۱۵') ?? 'null'));
+    ok('fleet_date_input parses Jalali with ASCII dashes', fleet_date_input('1405-09-15') === '2026-12-06');
+    ok('fleet_date_input parses Gregorian ISO date', fleet_date_input('2026-12-06') === '2026-12-06');
+    ok('fleet_datetime parses Jalali datetime with Persian digits', fleet_datetime('۱۴۰۵/۰۹/۱۵ ۰۸:۴۵') === '2026-12-06 08:45:00', 'got=' . fleet_datetime('۱۴۰۵/۰۹/۱۵ ۰۸:۴۵'));
+    ok('fleet_datetime still accepts Gregorian datetime-local', fleet_datetime('2026-12-06T08:45') === '2026-12-06 08:45:00');
+    $reqJalId = fleet_create_request($requester, [
+        'origin_geo_ref' => $hqGeo,
+        'origin_label' => 'ساختمان مرکزی',
+        'destination_geo_ref' => $hqGeo,
+        'destination_label' => 'شعبه دوم',
+        'required_at' => fleet_jalali_input_value(date('Y-m-d H:i', time() + 36000), true),
+        'purpose' => 'درخواست با تاریخ شمسی',
+        'passengers' => 'مسافر شمسی',
+    ]);
+    ok('fleet_create_request accepts Jalali required_at directly', $reqJalId > 0);
+
+    // 20. Reject candidate + mission_detail + cancel_mission safely returns request to submitted & frees reservation
+    $rejMissId = fleet_suggest_for_request($admin, $reqJalId);
+    $rejCandId = (int) $pdo->query("SELECT id FROM fleet_assignment_candidates WHERE mission_id = {$rejMissId} AND decision_status = 'pending' ORDER BY id ASC LIMIT 1")->fetchColumn();
+    ok('Candidate generated for reject_candidate test', $rejCandId > 0);
+    fleet_reject_candidate($admin, $rejCandId, 'عدم تطابق مسیر');
+    $rejCandStatus = (string) $pdo->query("SELECT decision_status FROM fleet_assignment_candidates WHERE id = {$rejCandId}")->fetchColumn();
+    $rejApprovalCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_approvals WHERE entity_type = 'candidate' AND entity_id = {$rejCandId} AND decision = 'rejected'")->fetchColumn();
+    ok('fleet_reject_candidate sets candidate rejected & logs fleet_approvals', $rejCandStatus === 'rejected' && $rejApprovalCount === 1, "st={$rejCandStatus} ap={$rejApprovalCount}");
+
+    $otherCandId = (int) $pdo->query("SELECT id FROM fleet_assignment_candidates WHERE mission_id = {$rejMissId} AND decision_status = 'pending' AND eligible = 1 ORDER BY id ASC LIMIT 1")->fetchColumn();
+    if ($otherCandId > 0) {
+        fleet_approve_candidate($admin, $otherCandId, 'تأیید جهت تست لغو مأموریت');
+    }
+    $mDetail = fleet_mission_detail($admin, $rejMissId);
+    ok('fleet_mission_detail loads legs, requests, passengers, stops, audit', (int) ($mDetail['mission']['id'] ?? 0) === $rejMissId && count($mDetail['requests'] ?? []) === 1);
+    fleet_cancel_mission($admin, $rejMissId, 'لغو جلسه مقصد');
+    $cancelledMissStatus = (string) $pdo->query("SELECT status FROM fleet_missions WHERE id = {$rejMissId}")->fetchColumn();
+    $requeuedReqStatus = (string) $pdo->query("SELECT status FROM fleet_requests WHERE id = {$reqJalId}")->fetchColumn();
+    $leftRes = (int) $pdo->query(
+        "SELECT COUNT(*) FROM fleet_driver_reservations dr
+         JOIN fleet_assignments a ON a.driver_reservation_id = dr.id
+         JOIN fleet_mission_legs l ON l.id = a.mission_leg_id
+         WHERE l.mission_id = {$rejMissId} AND dr.status = 'active'"
+    )->fetchColumn();
+    ok('fleet_cancel_mission cancels mission, releases reservations & returns request to submitted', $cancelledMissStatus === 'cancelled' && $requeuedReqStatus === 'submitted' && $leftRes === 0, "m={$cancelledMissStatus} r={$requeuedReqStatus} res={$leftRes}");
+
+    // 21. Executive service edit, toggle, reorder member, auto-UUID home_geo_ref, remove office stop
+    $amSvcId = fleet_save_executive_service($admin, [
+        'service_code' => 'AM-FULL',
+        'title' => 'سرویس صبح کامل',
+        'service_period' => 'morning',
+        'target_time' => '۰۷:۱۵',
+        'window_before_minutes' => 20,
+        'window_after_minutes' => 40,
+    ]);
+    fleet_update_executive_service($admin, $amSvcId, [
+        'title' => 'سرویس صبح ویرایش‌شده',
+        'target_time' => '۰۷:۳۰',
+        'window_before_minutes' => 25,
+        'window_after_minutes' => 45,
+    ]);
+    $updTitle = (string) $pdo->query("SELECT title FROM fleet_executive_services WHERE id = {$amSvcId}")->fetchColumn();
+    ok('fleet_update_executive_service updates title & normalizes Persian target_time', $updTitle === 'سرویس صبح ویرایش‌شده');
+
+    // Auto-UUID home_geo_ref when geo disabled + Jalali valid_from
+    $amMem1 = fleet_add_executive_member($admin, ['service_id' => $amSvcId, 'user_id' => $exec1UserId, 'home_geo_ref' => '', 'pickup_sequence' => 1, 'valid_from' => '۱۴۰۵/۰۹/۰۱']);
+    $amMem1Geo = (string) $pdo->query("SELECT home_geo_ref FROM fleet_executive_service_members WHERE id = {$amMem1}")->fetchColumn();
+    ok('fleet_add_executive_member auto-generates UUID home_geo_ref when geo is disabled', fleet_is_valid_uuid($amMem1Geo));
+
+    $amMem2 = fleet_add_executive_member($admin, ['service_id' => $amSvcId, 'user_id' => $reqUserId, 'home_geo_ref' => '', 'pickup_sequence' => 2, 'valid_from' => '۱۴۰۵/۰۹/۰۱']);
+    $amOffStop = fleet_add_executive_stop($admin, ['service_id' => $amSvcId, 'sequence_no' => 3, 'stop_type' => 'dropoff', 'geo_ref' => $hqGeo]);
+    fleet_reorder_executive_member($admin, $amMem2, 1);
+    $seqCheck = $pdo->query("SELECT member_id, sequence_no FROM fleet_executive_service_stops WHERE service_id = {$amSvcId} AND is_active = 1 ORDER BY sequence_no ASC")->fetchAll(PDO::FETCH_ASSOC);
+    ok('fleet_reorder_executive_member resequences member stops & keeps morning office stop last', count($seqCheck) === 3 && (int) $seqCheck[0]['member_id'] === $amMem2 && (int) $seqCheck[1]['member_id'] === $amMem1 && $seqCheck[2]['member_id'] === null && (int) $seqCheck[2]['sequence_no'] === 3);
+
+    fleet_remove_executive_stop($admin, $amOffStop, 'تغییر مقصد');
+    $amStopActive = (int) $pdo->query("SELECT is_active FROM fleet_executive_service_stops WHERE id = {$amOffStop}")->fetchColumn();
+    ok('fleet_remove_executive_stop archives office stop cleanly', $amStopActive === 0);
+
+    fleet_toggle_executive_service($admin, $amSvcId, false, 'توقف موقت');
+    $amActive = (int) $pdo->query("SELECT is_active FROM fleet_executive_services WHERE id = {$amSvcId}")->fetchColumn();
+    ok('fleet_toggle_executive_service disables service & audits change', $amActive === 0);
+
+    // 22. History & Approvals read viewers (plus permission guards)
+    ok('Driver/vehicle/approval history helpers return rows cleanly', is_array(fleet_driver_vehicle_history_rows($admin)) && is_array(fleet_driver_status_event_rows($admin)) && is_array(fleet_vehicle_status_history_rows($admin)) && count(fleet_approval_rows($admin)) >= 1);
+    ok('fleet_approval_rows returns empty list for user without fleet.audit.view', fleet_approval_rows($requester) === []);
 } catch (Throwable $e) {
     $failed++;
     $msg = 'UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();

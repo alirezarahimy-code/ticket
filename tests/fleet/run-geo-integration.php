@@ -372,7 +372,31 @@ PY;
     $rj = json_decode($route['body'], true);
     ok('POST /route/vehicle accepts 0-length leg & returns distance_km + duration_min (P0 #5 fixed)', $route['status'] === 200 && isset($rj['distance_km'], $rj['duration_min']) && (float) $rj['distance_km'] > 5.0 && (int) $rj['duration_min'] === 12, "status={$route['status']} body={$route['body']}");
 
-    // 15. Verify separate tile: and api: rate-limit buckets exist!
+    // 15. Private executive home pin (POST /places/pin-home): created as kind=home, visibility=private, NEVER leaked by search or resolve-public!
+    $homePin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/pin-home', (string) json_encode([
+        'latitude' => 35.762,
+        'longitude' => 51.418,
+        'label' => 'منزل محرمانه تستیکتا',
+        'address_snapshot' => 'تهران محرمانه',
+    ]));
+    $homePinJson = json_decode($homePin['body'], true);
+    $homePinRef = (string) ($homePinJson['geo_ref'] ?? '');
+    ok('POST /places/pin-home inside coverage returns 201 + private UUID', $homePin['status'] === 201 && $homePinRef !== '' && ($homePinJson['visibility'] ?? '') === 'private' && ($homePinJson['kind'] ?? '') === 'home', "status={$homePin['status']} body={$homePin['body']}");
+
+    $homeSearch = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode('تستیکتا'));
+    ok('Private home pin is NEVER returned in public /places/search', $homeSearch['status'] === 200 && !str_contains($homeSearch['body'], $homePinRef), "body={$homeSearch['body']}");
+
+    $homeResolve = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/resolve-public', (string) json_encode(['geo_refs' => [$homePinRef]]));
+    ok('Private home pin is NEVER returned in /places/resolve-public', $homeResolve['status'] === 200 && !str_contains($homeResolve['body'], $homePinRef), "body={$homeResolve['body']}");
+
+    $homeOutPin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/pin-home', (string) json_encode([
+        'latitude' => 29.5918,
+        'longitude' => 52.5837,
+        'label' => 'شیراز خارج محدوده',
+    ]));
+    ok('POST /places/pin-home outside Tehran-Alborz coverage rejected (422)', $homeOutPin['status'] === 422, "status={$homeOutPin['status']} body={$homeOutPin['body']}");
+
+    // 16. Verify separate tile: and api: rate-limit buckets exist!
     $tileBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'tile:%'")->fetchColumn();
     $apiBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'api:%'")->fetchColumn();
     ok('Rate limits stored in separate tile: and api: buckets', $tileBuckets === 1 && $apiBuckets === 1, "tile={$tileBuckets} api={$apiBuckets}");

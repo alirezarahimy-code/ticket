@@ -14,6 +14,8 @@ $canSearch = user_can_any($user, [
 ]);
 $canCreateRequest = user_can($user, 'fleet.request.create');
 $canManagePins = user_can($user, 'fleet.destination.manage');
+$canManageExec = user_can($user, 'fleet.executive_service.manage');
+$pickHomeMode = $canManageExec && trim((string) ($_GET['mode'] ?? '')) === 'pick-home';
 $canRoute = user_can_any($user, [
     'fleet.request.create', 'fleet.dispatch.view', 'fleet.mission.view',
     'fleet.executive_service.view', 'fleet.executive_service.manage',
@@ -109,7 +111,20 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
         <div id="fleetMapRouteStatus" class="fleet-map-status" role="status"><?= $canRoute ? 'حداقل دو نقطه (مبدأ و مقصد) انتخاب کنید.' : 'مجوز محاسبه مسیر برای حساب شما فعال نیست.' ?></div>
       </div>
 
-      <?php if ($canManagePins): ?>
+      <?php if ($pickHomeMode): ?>
+      <div class="fleet-map-card fleet-map-home-card" id="fleetMapHomePinCard">
+        <h2>ثبت محرمانهٔ منزل عضو سرویس مدیران</h2>
+        <p class="fleet-map-help">این نقطه فقط به‌صورت <strong>خصوصی (`private`)</strong> ذخیره می‌شود، هرگز در جست‌وجوی عمومی نقشه دیده نمی‌شود و هندسهٔ مسیر آن در مسیریابی ماسک می‌گردد.</p>
+        <label for="fleetMapHomeLabel">برچسب داخلی (اختیاری)</label>
+        <input id="fleetMapHomeLabel" maxlength="190" placeholder="مثلاً منزل عضو شمال تهران">
+        <label for="fleetMapHomeAddress">نشانی/نشانه داخلی (اختیاری)</label>
+        <input id="fleetMapHomeAddress" maxlength="500" placeholder="توضیح کوتاه داخلی">
+        <div id="fleetMapCoordinates" class="fleet-map-coords">برای انتخاب محل منزل، روی نقشه کلیک کنید.</div>
+        <button id="fleetMapSaveHomePin" class="button" type="button" disabled>ثبت نقطه محرمانه و دریافت شناسه</button>
+        <a id="fleetMapUseHomeLink" class="button fleet-map-prefill-link" href="fleet.php?page=executive-services" hidden>بازگشت و پرکردن شناسه منزل در سرویس مدیران</a>
+        <div id="fleetMapHomePinStatus" class="fleet-map-status" role="status"><?= $geoConfigured ? 'ابتدا روی نقشه کلیک کنید.' : 'برای ثبت پین روی نقشه، سرویس مکانی باید فعال باشد؛ در غیر این صورت در فرم سرویس مدیران فیلد شناسه منزل را خالی بگذارید تا UUID محرمانه خودکار ساخته شود.' ?></div>
+      </div>
+      <?php elseif ($canManagePins): ?>
       <div class="fleet-map-card" id="fleetMapPinCard">
         <h2>ثبت مقصد سازمانی روی نقشه</h2>
         <p class="fleet-map-help">ابتدا روی نقشه کلیک کنید تا پین قرار گیرد؛ سپس کد و عنوان را ذخیره کنید.</p>
@@ -164,6 +179,7 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
   <input type="hidden" id="fleetMapCsrf" value="<?= e($csrf) ?>">
   <input type="hidden" id="fleetMapCanRoute" value="<?= $canRoute ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapCanPin" value="<?= $canManagePins ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapPickHome" value="<?= $pickHomeMode ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapCanCreateReq" value="<?= $canCreateRequest ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapGeoConfigured" value="<?= $geoConfigured ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapAssetsReady" value="<?= $mapAssetsReady ? '1' : '0' ?>">

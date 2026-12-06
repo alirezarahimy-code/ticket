@@ -373,9 +373,30 @@ try {
     $auditCsv = http_req($baseUrl . '/fleet.php?page=audit&export=audit_csv', 'GET', $cookieAdmin);
     ok('CSV export audit_csv', $auditCsv['status'] === 200 && str_contains($auditCsv['headers']['content-type'] ?? '', 'text/csv') && str_starts_with($auditCsv['body'], "\xEF\xBB\xBF"));
 
-    // 6. fleet-map.php & fleet-map-api.php
+    // 6. fleet-map.php (standard + ?mode=pick-home) & fleet-map-api.php
     $mapRes = http_req($baseUrl . '/fleet-map.php', 'GET', $cookieAdmin);
     assert_clean_html('GET fleet-map.php', $mapRes);
+    $mapPickRes = http_req($baseUrl . '/fleet-map.php?mode=pick-home', 'GET', $cookieAdmin);
+    assert_clean_html('GET fleet-map.php?mode=pick-home', $mapPickRes);
+    ok('fleet-map.php?mode=pick-home shows confidential home pin card', str_contains($mapPickRes['body'], 'fleetMapSaveHomePin'));
+
+    // Also smoke-test mission-detail voucher view, search filters, Jalali reports filter & pick-home prefill
+    $pdo->prepare("INSERT INTO fleet_missions (mission_no, status, planned_start, planned_end, created_by) VALUES ('MS-SMOKE-1', 'planning', DATE_ADD(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 3 HOUR), ?)")->execute([$mgrId]);
+    $smokeMissId = (int) $pdo->lastInsertId();
+    $mDetailRes = http_req($baseUrl . "/fleet.php?page=mission-detail&id={$smokeMissId}", 'GET', $cookieAdmin);
+    assert_clean_html('GET fleet.php?page=mission-detail', $mDetailRes);
+    $mDetailNorm = strtr($mDetailRes['body'], ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
+    ok('mission-detail renders trip voucher & print button', str_contains($mDetailNorm, 'MS-SMOKE-1') && str_contains($mDetailRes['body'], 'data-print-btn="1"'));
+    assert_clean_html('GET fleet.php?page=requests with search q', http_req($baseUrl . '/fleet.php?page=requests&q=FL-SMOKE', 'GET', $cookieAdmin));
+    assert_clean_html('GET fleet.php?page=missions with search q', http_req($baseUrl . '/fleet.php?page=missions&q=MS-SMOKE', 'GET', $cookieAdmin));
+    assert_clean_html('GET fleet.php?page=reports with Jalali from/to', http_req($baseUrl . '/fleet.php?page=reports&from=1405%2F09%2F01&to=1405%2F09%2F29', 'GET', $cookieAdmin));
+    $execPrefill = http_req($baseUrl . "/fleet.php?page=executive-services&home_geo={$homeGeo}", 'GET', $cookieAdmin);
+    assert_clean_html('GET fleet.php?page=executive-services with home_geo prefill', $execPrefill);
+    $execPrefillNorm = strtolower(strtr($execPrefill['body'], ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']));
+    ok('executive-services prefills home_geo & uses Jalali picker (zero datetime-local)', str_contains($execPrefillNorm, $homeGeo) && !str_contains($execPrefill['body'], 'type="datetime-local"'));
+
+    $badHomeCsrf = http_req($baseUrl . '/fleet-map-api.php?action=pin_home', 'POST', $cookieAdmin, json_encode(['latitude' => 35.75, 'longitude' => 51.41, 'label' => 'منزل تست']), ['Content-Type: application/json']);
+    ok('POST fleet-map-api.php?action=pin_home without CSRF rejected (419)', $badHomeCsrf['status'] === 419, "status={$badHomeCsrf['status']}");
 
     $destApi = http_req($baseUrl . '/fleet-map-api.php?action=destinations', 'GET', $cookieAdmin);
     $destJson = json_decode($destApi['body'], true);
