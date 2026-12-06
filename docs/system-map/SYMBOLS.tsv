@@ -2904,9 +2904,9 @@ ci_err	function	tests/fleet/run-fleet-http-smoke.php	37	tests
 ok	function	tests/fleet/run-fleet-http-smoke.php	48	tests
 exec_sql_file	function	tests/fleet/run-fleet-http-smoke.php	61	tests
 http_req	function	tests/fleet/run-fleet-http-smoke.php	96	tests
-extract_csrf	function	tests/fleet/run-fleet-http-smoke.php	131	tests
-assert_clean_html	function	tests/fleet/run-fleet-http-smoke.php	138	tests
-login_as	function	tests/fleet/run-fleet-http-smoke.php	154	tests
+extract_csrf	function	tests/fleet/run-fleet-http-smoke.php	138	tests
+assert_clean_html	function	tests/fleet/run-fleet-http-smoke.php	145	tests
+login_as	function	tests/fleet/run-fleet-http-smoke.php	161	tests
 APP_ROOT	const	tests/fleet/run-fleet-integration.php	58	tests
 cfg	function	tests/fleet/run-fleet-integration.php	60	tests
 db	function	tests/fleet/run-fleet-integration.php	73	tests

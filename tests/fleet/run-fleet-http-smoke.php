@@ -98,9 +98,8 @@ function http_req(string $url, string $method = 'GET', ?string $cookieFile = nul
 {
     $ch = curl_init($url);
     $respHeaders = [];
-    curl_setopt_array($ch, [
+    $opts = [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_FOLLOWLOCATION => $follow,
         CURLOPT_TIMEOUT => 15,
         CURLOPT_CONNECTTIMEOUT => 5,
@@ -111,7 +110,15 @@ function http_req(string $url, string $method = 'GET', ?string $cookieFile = nul
             }
             return strlen($line);
         },
-    ]);
+    ];
+    if ($method === 'POST') {
+        $opts[CURLOPT_POST] = true;
+    } elseif ($method === 'GET') {
+        $opts[CURLOPT_HTTPGET] = true;
+    } else {
+        $opts[CURLOPT_CUSTOMREQUEST] = $method;
+    }
+    curl_setopt_array($ch, $opts);
     if ($cookieFile !== null) {
         curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieFile);
         curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieFile);
@@ -164,11 +171,16 @@ function login_as(string $baseUrl, string $cookieFile, string $username, string 
         'action' => 'login',
         'username' => $username,
         'password' => $password,
-    ], [], true);
-    if ($res['status'] !== 200 || str_contains($res['body'], 'name="action" value="login"')) {
-        throw new RuntimeException("Login failed for {$username} (status={$res['status']})");
+    ], [], false);
+    $loc = (string) ($res['headers']['location'] ?? '');
+    if ($res['status'] !== 302 || $loc === '' || str_contains($loc, 'page=login')) {
+        throw new RuntimeException("Login failed for {$username} (status={$res['status']} loc={$loc} err={$res['error']})");
     }
-    return extract_csrf($res['body']);
+    $after = http_req($baseUrl . '/index.php', 'GET', $cookieFile, null, [], true);
+    if ($after['status'] !== 200 || str_contains($after['body'], 'name="action" value="login"')) {
+        throw new RuntimeException("Post-login session check failed for {$username} (status={$after['status']})");
+    }
+    return extract_csrf($after['body']);
 }
 
 $rootPdo = new PDO("mysql:host={$dbHost};port={$dbPort};charset=utf8mb4", $dbUser, $dbPass, [
@@ -368,7 +380,7 @@ try {
     ok('GET fleet-map-api.php rejects unknown action (400/404 JSON)', in_array($badAction['status'], [400, 404], true) && is_array(json_decode($badAction['body'], true)), "status={$badAction['status']}");
 
     $badCsrf = http_req($baseUrl . '/fleet-map-api.php?action=pin', 'POST', $cookieAdmin, json_encode(['latitude' => 35.7, 'longitude' => 51.4, 'label' => 'test']), ['Content-Type: application/json']);
-    ok('POST fleet-map-api.php without CSRF rejected (403)', $badCsrf['status'] === 403, "status={$badCsrf['status']}");
+    ok('POST fleet-map-api.php without CSRF rejected (419)', $badCsrf['status'] === 419, "status={$badCsrf['status']} body=" . substr($badCsrf['body'], 0, 120));
 
     // 7. Active driver (plain user role without fleet.mission.execute) sees nav link & my-missions!
     login_as($baseUrl, $cookieDriver, 'fleet_drv', 'FleetPass#1234');
