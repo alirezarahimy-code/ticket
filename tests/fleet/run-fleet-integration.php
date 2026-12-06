@@ -606,12 +606,12 @@ try {
     ok('fleet_date_input parses Jalali with Persian digits', fleet_date_input('۱۴۰۵/۰۹/۱۵') === '2026-12-06', 'got=' . (fleet_date_input('۱۴۰۵/۰۹/۱۵') ?? 'null'));
     ok('fleet_date_input parses Jalali with ASCII dashes', fleet_date_input('1405-09-15') === '2026-12-06');
     ok('fleet_date_input parses Gregorian ISO date', fleet_date_input('2026-12-06') === '2026-12-06');
-    ok('fleet_datetime parses Jalali datetime with Persian digits', fleet_datetime('۱۴۰۵/۰۹/۱۵ ۰۸:۴۵') === '2026-12-06 08:45:00', 'got=' . fleet_datetime('۱۴۰۵/۰۹/۱۵ ۰۸:۴۵'));
-    ok('fleet_datetime still accepts Gregorian datetime-local', fleet_datetime('2026-12-06T08:45') === '2026-12-06 08:45:00');
+    ok('fleet_datetime parses Jalali datetime with Persian digits', fleet_datetime('۱۴۰۵/۰۹/۱۵ ۰۸:۴۵', 'زمان تست') === '2026-12-06 08:45:00', 'got=' . fleet_datetime('۱۴۰۵/۰۹/۱۵ ۰۸:۴۵', 'زمان تست'));
+    ok('fleet_datetime still accepts Gregorian datetime-local', fleet_datetime('2026-12-06T08:45', 'زمان تست') === '2026-12-06 08:45:00');
     $reqJalId = fleet_create_request($requester, [
         'origin_geo_ref' => $hqGeo,
         'origin_label' => 'ساختمان مرکزی',
-        'destination_geo_ref' => $hqGeo,
+        'destination_geo_ref' => fleet_uuid(),
         'destination_label' => 'شعبه دوم',
         'required_at' => fleet_jalali_input_value(date('Y-m-d H:i', time() + 36000), true),
         'purpose' => 'درخواست با تاریخ شمسی',
