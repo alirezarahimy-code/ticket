@@ -664,7 +664,7 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/run-fleet-http-smoke.php	tests	414	22574
+tests/fleet/run-fleet-http-smoke.php	tests	420	23005
 tests/fleet/run-fleet-integration.php	tests	613	33637
 tests/fleet/run-geo-integration.php	tests	395	21799
 tests/fleet/run-geo-lint.sh	tests	21	873

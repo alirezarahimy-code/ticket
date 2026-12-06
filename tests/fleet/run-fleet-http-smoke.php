@@ -332,7 +332,12 @@ try {
     ok('Non-driver support_manager receives 403 on fleet.php?page=my-missions', $mgrMyMissions['status'] === 403, "status={$mgrMyMissions['status']}");
     $detailRes = http_req($baseUrl . "/fleet.php?page=request-detail&id={$reqId}", 'GET', $cookieAdmin);
     assert_clean_html('GET fleet.php?page=request-detail', $detailRes);
-    ok('request-detail shows Jalali year (14xx) & request_no', str_contains($detailRes['body'], 'FL-SMOKE-1') && preg_match('/14[0-9]{2}\/[01][0-9]\/[0-3][0-9]/', $detailRes['body']) === 1);
+    $detailNorm = strtr($detailRes['body'], ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
+    ok(
+        'request-detail shows Jalali year (14xx) & request_no',
+        str_contains($detailNorm, 'FL-SMOKE-1') && preg_match('/14[0-9]{2}\/[01][0-9]\/[0-3][0-9]/', $detailNorm) === 1,
+        'hasReq=' . (str_contains($detailNorm, 'FL-SMOKE-1') ? '1' : '0') . ' hasJalali=' . (preg_match('/14[0-9]{2}\/[01][0-9]\/[0-3][0-9]/', $detailNorm) === 1 ? '1' : '0')
+    );
 
     $prefillRes = http_req($baseUrl . "/fleet.php?page=new-request&origin_geo={$hqGeo}&dest_geo={$siteGeo}", 'GET', $cookieAdmin);
     assert_clean_html('GET fleet.php?page=new-request with map pre-fill', $prefillRes);
@@ -374,7 +379,8 @@ try {
 
     $destApi = http_req($baseUrl . '/fleet-map-api.php?action=destinations', 'GET', $cookieAdmin);
     $destJson = json_decode($destApi['body'], true);
-    ok('GET fleet-map-api.php?action=destinations returns 200 + org places when geo is off', $destApi['status'] === 200 && is_array($destJson['items'] ?? null) && count($destJson['items']) === 2, "status={$destApi['status']} body=" . substr($destApi['body'], 0, 180));
+    $destItems = $destJson['result']['items'] ?? null;
+    ok('GET fleet-map-api.php?action=destinations returns 200 + org places when geo is off', $destApi['status'] === 200 && ($destJson['ok'] ?? false) === true && is_array($destItems) && count($destItems) === 2, "status={$destApi['status']} body=" . substr($destApi['body'], 0, 180));
 
     $badAction = http_req($baseUrl . '/fleet-map-api.php?action=not_allowed_xyz', 'GET', $cookieAdmin);
     ok('GET fleet-map-api.php rejects unknown action (400/404 JSON)', in_array($badAction['status'], [400, 404], true) && is_array(json_decode($badAction['body'], true)), "status={$badAction['status']}");
