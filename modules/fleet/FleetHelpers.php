@@ -57,6 +57,7 @@ function fleet_label_status(string $status): string
         'superseded' => 'منسوخ / جایگزین‌شده',
         'detached' => 'جداشده (بازگشت به صف)',
         'proposed' => 'پیشنهادشده',
+        'manual_address' => 'نشانی دستی',
         default => $status,
     };
 }

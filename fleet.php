@@ -543,60 +543,196 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0';
-render_header('مدیریت ناوگان', $user);
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r2';
+$fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
+
+// Live sidebar counters (lightweight indexed counts)
+$navQueueCount = user_can_any($user, $rules['dispatch'])
+    ? (int) $pdo->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn()
+    : 0;
+$navActiveMissions = user_can_any($user, $rules['missions'])
+    ? (int) $pdo->query("SELECT COUNT(*) FROM fleet_missions WHERE status IN ('assigned','in_progress')")->fetchColumn()
+    : 0;
+$navCandCount = user_can_any($user, $rules['candidates'])
+    ? (int) $pdo->query("SELECT COUNT(*) FROM fleet_assignments WHERE status='proposed'")->fetchColumn()
+    : 0;
+$navMyMissions = ($currentDriverId > 0)
+    ? (function () use ($pdo, $currentDriverId): int {
+        $q = $pdo->prepare("SELECT COUNT(*) FROM fleet_assignments a JOIN fleet_mission_legs l ON l.id=a.mission_leg_id JOIN fleet_missions m ON m.id=l.mission_id WHERE a.driver_id=? AND a.status='approved' AND m.status IN ('assigned','in_progress')");
+        $q->execute([$currentDriverId]);
+        return (int) $q->fetchColumn();
+    })()
+    : 0;
+
+$pageMeta = [
+    'dashboard' => ['داشبورد ناوگان', 'نمای کلی درخواست‌های باز، مأموریت‌های فعال و آماده‌به‌کاری رانندگان و خودروها'],
+    'new-request' => ['ثبت درخواست خودرو', 'نشانی مبدأ و مقصد را به‌صورت دستی بنویسید یا از مکان‌های ثبت‌شده انتخاب کنید'],
+    'requests' => ['درخواست‌های خودرو', 'پیگیری وضعیت درخواست‌ها، جزئیات مسیر و سوابق سفر'],
+    'request-detail' => ['جزئیات درخواست خودرو', 'بررسی توقف‌ها، مسافران، وضعیت تخصیص و تاریخچهٔ درخواست'],
+    'dispatch' => ['صف اعزام و تخصیص', 'بررسی درخواست‌های در انتظار، جایگزینی راننده و تحویل مسافر'],
+    'candidates' => ['پیشنهادهای تخصیص', 'مقایسه و تأیید خودرو و رانندهٔ پیشنهادی برای مأموریت‌ها'],
+    'missions' => ['مأموریت‌های ناوگان', 'مشاهده و مدیریت مأموریت‌های تخصیص‌یافته، در حال انجام و تکمیل‌شده'],
+    'mission-detail' => ['جزئیات مأموریت و برگهٔ سفر', 'مشاهدهٔ مسیر، توقف‌ها و چاپ برگهٔ رسمی مأموریت'],
+    'my-missions' => ['پنل راننده', 'مأموریت‌های امروز و ثبت وضعیت سوار و پیاده شدن مسافران'],
+    'drivers' => ['رانندگان و حضور روزانه', 'مدیریت رانندگان، ثبت حضور امروز و بازه‌های مرخصی یا عدم دسترسی'],
+    'vehicles' => ['خودروهای ناوگان', 'مدیریت مشخصات خودروها، ظرفیت، وضعیت فنی و تعمیرات'],
+    'destinations' => ['مکان‌های سازمانی و مجوزها', 'ثبت مکان‌های پرتکرار و مدیریت مجوزهای ورود به مکان‌های محدود'],
+    'executive-services' => ['سرویس مدیران', 'برنامه‌ریزی سرویس‌های رفت‌وآمد روزانه، اعضا و اجراهای نوبتی'],
+    'reports' => ['گزارش‌ها و خروجی اکسل', 'گزارش عملکرد درخواست‌ها، رانندگان و خودروها با خروجی CSV'],
+    'audit' => ['گزارش ممیزی', 'ثبت تغییرناپذیر تمامی تغییرات و عملیات‌های انجام‌شده در ناوگان'],
+    'settings' => ['تنظیمات و اولویت‌بندی', 'پیکربندی حالت مسیریابی، زمان پیش‌فرض سفر و رتبه‌بندی واحدها'],
+];
+[$pageTitle, $pageDesc] = $pageMeta[$sub] ?? ['مدیریت ناوگان', 'سامانهٔ هماهنگی درخواست خودرو و مأموریت‌های سازمانی'];
+
+$fleetIcon = static function (string $name): string {
+    $paths = [
+        'home' => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+        'list' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+        'send' => '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>',
+        'sparkles' => '<path d="M12 3v18M3 12h18M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+        'flag' => '<path d="M4 21V4h12l-2 5 2 5H4"/>',
+        'wheel' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M3.5 10.5 9.6 11.6M20.5 10.5l-6.1 1.1"/>',
+        'users' => '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M16 3.5a3.5 3.5 0 0 1 0 7M22 21v-2a4 4 0 0 0-3-3.85"/>',
+        'car' => '<path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M9.5 17.5h5"/>',
+        'pin' => '<path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
+        'briefcase' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+        'chart' => '<path d="M3 20h18"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+        'shield' => '<path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5Z"/>',
+        'sliders' => '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
+        'map' => '<path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/>',
+    ];
+    return '<svg class="fleet-nav-ico" viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$name] ?? '') . '</svg>';
+};
+
+$navGroups = [
+    [
+        'title' => 'سفرهای من',
+        'items' => [
+            ['dashboard', 'داشبورد', 'home', $hasAnyFleetPerm, 0, ''],
+            ['requests', 'درخواست‌های خودرو', 'list', user_can_any($user, $rules['requests']), 0, ''],
+            ['my-missions', 'پنل راننده', 'wheel', $currentDriverId > 0 || user_can($user, 'fleet.mission.execute'), $navMyMissions, ''],
+        ],
+    ],
+    [
+        'title' => 'اعزام و عملیات',
+        'items' => [
+            ['dispatch', 'صف اعزام و تخصیص', 'send', user_can_any($user, $rules['dispatch']), $navQueueCount, 'warn'],
+            ['candidates', 'پیشنهادهای تخصیص', 'sparkles', user_can_any($user, $rules['candidates']), $navCandCount, ''],
+            ['missions', 'مأموریت‌ها', 'flag', user_can_any($user, $rules['missions']), $navActiveMissions, ''],
+        ],
+    ],
+    [
+        'title' => 'منابع ناوگان',
+        'items' => [
+            ['drivers', 'رانندگان و حضور', 'users', user_can_any($user, $rules['drivers']), 0, ''],
+            ['vehicles', 'خودروها', 'car', user_can_any($user, $rules['vehicles']), 0, ''],
+            ['destinations', 'مکان‌های سازمانی', 'pin', user_can_any($user, $rules['destinations']), 0, ''],
+            ['executive-services', 'سرویس مدیران', 'briefcase', user_can_any($user, $rules['executive-services']), 0, ''],
+        ],
+    ],
+    [
+        'title' => 'گزارش و تنظیمات',
+        'items' => [
+            ['reports', 'گزارش‌ها و اکسل', 'chart', user_can_any($user, $rules['reports']), 0, ''],
+            ['audit', 'گزارش ممیزی', 'shield', user_can_any($user, $rules['audit']), 0, ''],
+            ['settings', 'تنظیمات و اولویت', 'sliders', user_can_any($user, $rules['settings']), 0, ''],
+        ],
+    ],
+];
+
+render_header($pageTitle . ' · مدیریت ناوگان', $user);
 ?>
 <link rel="stylesheet" href="assets/fleet.css?v=<?= e($assetVer) ?>">
 <main class="fleet-shell" dir="rtl">
-  <header class="fleet-banner">
-    <div>
-      <span class="fleet-eyebrow">ماژول مستقل مدیریت ناوگان · v<?= e(trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0') ?></span>
-      <h1>سامانه مدیریت ناوگان و تردد سازمانی</h1>
-      <p>ثبت و اولویت‌بندی درخواست خودرو، تخصیص و جایگزینی امن بدون تداخل رزرو، تحویل دوطرفه مسافر، سرویس روزانه مدیران، نقشه و مسیریابی آفلاین تهران و البرز و گزارش‌گیری ممیزی.</p>
-    </div>
-    <div class="fleet-banner-actions">
-      <?php if ($canViewMap): ?><a class="button secondary" href="fleet-map.php">نقشه و مسیریابی آفلاین</a><?php endif; ?>
-      <?php if (user_can($user, 'fleet.request.create')): ?><a class="button" href="<?= e(fleet_page_url('new-request')) ?>">+ درخواست خودرو</a><?php endif; ?>
-    </div>
-  </header>
-
-  <nav class="fleet-nav" aria-label="منوی ناوگان">
-    <?php
-    $navItems = [
-        ['dashboard', 'داشبورد', $hasAnyFleetPerm],
-        ['new-request', 'ثبت درخواست', user_can($user, 'fleet.request.create')],
-        ['requests', 'درخواست‌ها', user_can_any($user, $rules['requests'])],
-        ['dispatch', 'دیسپچ و تخصیص', user_can_any($user, $rules['dispatch'])],
-        ['candidates', 'پیشنهادها', user_can_any($user, $rules['candidates'])],
-        ['missions', 'مأموریت‌ها', user_can_any($user, $rules['missions'])],
-        ['my-missions', 'پنل راننده', $currentDriverId > 0 || user_can($user, 'fleet.mission.execute')],
-        ['drivers', 'رانندگان و حضور', user_can_any($user, $rules['drivers'])],
-        ['vehicles', 'خودروها', user_can_any($user, $rules['vehicles'])],
-        ['destinations', 'مقصدها و مجوزها', user_can_any($user, $rules['destinations'])],
-        ['executive-services', 'سرویس مدیران', user_can_any($user, $rules['executive-services'])],
-        ['reports', 'گزارش‌ها و CSV', user_can_any($user, $rules['reports'])],
-        ['audit', 'گزارش ممیزی', user_can_any($user, $rules['audit'])],
-        ['settings', 'تنظیمات و اولویت', user_can_any($user, $rules['settings'])],
-    ];
-    foreach ($navItems as [$slug, $label, $visible]):
-        if (!$visible) continue;
-        $isActive = $sub === $slug
-            || ($sub === 'request-detail' && $slug === 'requests')
-            || ($sub === 'mission-detail' && $slug === 'missions');
-    ?>
-      <a class="<?= $isActive ? 'active' : '' ?>" href="<?= e(fleet_page_url($slug)) ?>"><?= e($label) ?></a>
-    <?php endforeach; ?>
-  </nav>
-
-  <?php if (!$geoConfigured): ?>
-    <div class="fleet-alert <?= $strictRouting ? 'bad' : 'warn' ?>">
-      <?php if ($strictRouting): ?>
-        <strong>حالت مسیریابی سخت‌گیرانه فعال است اما سرویس نقشه آفلاین خاموش است:</strong> پیشنهادها تا فعال‌سازی <code>fleet_geo</code> قابل تأیید نخواهند بود (یا از بخش تنظیمات حالت دوگانه ظرفیت‌محور را فعال کنید).
+  <aside class="fleet-sidebar fleet-no-print" aria-label="ناوبری مدیریت ناوگان">
+    <div class="fleet-side-brand">
+      <div class="fleet-side-brand-title">
+        <span>مدیریت ناوگان</span>
+        <span class="fleet-side-ver">v<?= e($fleetVer) ?></span>
+      </div>
+      <?php
+        $statusDot = $geoConfigured ? '' : ($strictRouting ? 'bad' : 'muted');
+        $statusTxt = $geoConfigured ? 'نقشه آفلاین متصل' : ($strictRouting ? 'نقشه قطع (حالت سخت‌گیرانه)' : 'ثبت دستی و ظرفیت‌محور');
+      ?>
+      <?php if (user_can_any($user, $rules['settings'])): ?>
+        <a class="fleet-side-status" href="<?= e(fleet_page_url('settings')) ?>" title="مدیریت وضعیت نقشه و مسیریابی">
+          <span class="fleet-dot <?= e($statusDot) ?>"></span>
+          <span><?= e($statusTxt) ?></span>
+        </a>
       <?php else: ?>
-        <strong>حالت دوگانه فعال (ظرفیت‌محور با هشدار):</strong> سرویس نقشه و Valhalla فعلاً خاموش است؛ ثبت مقصد، پیشنهاد و تأیید تخصیص بر اساس ظرفیت، حضور امروز، عدم تداخل رزرو و مجوز مقصدهای محدود انجام می‌شود و در ممیزی با برچسب <code>capacity_fallback</code> ثبت می‌گردد.
+        <span class="fleet-side-status">
+          <span class="fleet-dot <?= e($statusDot) ?>"></span>
+          <span><?= e($statusTxt) ?></span>
+        </span>
       <?php endif; ?>
     </div>
-  <?php endif; ?>
+
+    <?php if (user_can($user, 'fleet.request.create')): ?>
+      <a class="button fleet-side-cta" href="<?= e(fleet_page_url('new-request')) ?>">+ ثبت درخواست خودرو</a>
+    <?php endif; ?>
+
+    <nav class="fleet-nav" aria-label="منوی بخش‌های ناوگان">
+      <?php foreach ($navGroups as $grp):
+          $visibleItems = array_values(array_filter($grp['items'], static fn(array $it): bool => (bool) $it[3]));
+          if (!$visibleItems) continue;
+      ?>
+        <div class="fleet-nav-group">
+          <div class="fleet-nav-group-title"><?= e($grp['title']) ?></div>
+          <?php foreach ($visibleItems as [$slug, $label, $ico, , $badgeCount, $badgeCls]):
+              $isActive = $sub === $slug
+                  || ($sub === 'request-detail' && $slug === 'requests')
+                  || ($sub === 'mission-detail' && $slug === 'missions');
+          ?>
+            <a class="<?= $isActive ? 'active' : '' ?>" href="<?= e(fleet_page_url($slug)) ?>">
+              <span class="fleet-nav-label"><?= $fleetIcon($ico) ?><span><?= e($label) ?></span></span>
+              <?php if ($badgeCount > 0): ?><span class="fleet-badge <?= e($badgeCls) ?>"><?= (int) $badgeCount ?></span><?php endif; ?>
+            </a>
+          <?php endforeach; ?>
+        </div>
+      <?php endforeach; ?>
+      <?php if ($canViewMap && $geoConfigured): ?>
+        <div class="fleet-nav-group">
+          <a href="fleet-map.php">
+            <span class="fleet-nav-label"><?= $fleetIcon('map') ?><span>نقشه آفلاین</span></span>
+          </a>
+        </div>
+      <?php endif; ?>
+    </nav>
+  </aside>
+
+  <div class="fleet-main">
+    <header class="fleet-page-head fleet-no-print">
+      <div>
+        <h1><?= e($pageTitle) ?></h1>
+        <p><?= e($pageDesc) ?></p>
+      </div>
+      <div class="fleet-page-actions">
+        <?php if ($sub === 'drivers' && user_can($user, 'fleet.driver.manage')): ?>
+          <button type="button" class="button fleet-btn-sm" data-open-drawer="drawerAddDriver">+ ثبت راننده جدید</button>
+        <?php elseif ($sub === 'vehicles' && user_can($user, 'fleet.vehicle.manage')): ?>
+          <button type="button" class="button fleet-btn-sm" data-open-drawer="drawerAddVehicle">+ ثبت خودرو جدید</button>
+        <?php elseif ($sub === 'destinations' && user_can($user, 'fleet.destination.manage')): ?>
+          <button type="button" class="button fleet-btn-sm" data-open-drawer="drawerAddDest">+ ثبت مکان جدید</button>
+        <?php elseif ($sub === 'executive-services' && user_can($user, 'fleet.executive_service.manage')): ?>
+          <button type="button" class="button fleet-btn-sm" data-open-drawer="drawerAddExec">+ تعریف سرویس جدید</button>
+        <?php endif; ?>
+        <?php if ($canViewMap && in_array($sub, ['dashboard', 'new-request', 'destinations', 'executive-services'], true)): ?>
+          <a class="button secondary fleet-btn-sm" href="<?= $sub === 'executive-services' ? 'fleet-map.php?mode=pick-home' : 'fleet-map.php' ?>"><?= $sub === 'executive-services' ? 'انتخاب منزل روی نقشه' : 'نقشه آفلاین' ?></a>
+        <?php endif; ?>
+        <?php if ($sub !== 'new-request' && user_can($user, 'fleet.request.create') && in_array($sub, ['dashboard', 'requests', 'request-detail'], true)): ?>
+          <a class="button fleet-btn-sm" href="<?= e(fleet_page_url('new-request')) ?>">+ درخواست خودرو</a>
+        <?php endif; ?>
+      </div>
+    </header>
+
+    <?php if (!$geoConfigured && $strictRouting): ?>
+      <div class="fleet-alert bad">
+        <strong>حالت مسیریابی سخت‌گیرانه فعال است اما سرویس نقشه آفلاین متصل نیست:</strong>
+        تا زمان اتصال نقشه، تأیید تخصیص مسدود است. در صورت نیاز می‌توانید از بخش
+        <a href="<?= e(fleet_page_url('settings')) ?>">تنظیمات</a>
+        حالت ظرفیت‌محور را فعال کنید.
+      </div>
+    <?php endif; ?>
 
   <?php if ($sub === 'dashboard'):
       $openReqCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_requests WHERE status IN ('submitted','approved')")->fetchColumn();
@@ -608,15 +744,72 @@ render_header('مدیریت ناوگان', $user);
       $vehTotal = (int) $pdo->query("SELECT COUNT(*) FROM fleet_vehicles WHERE is_active=1")->fetchColumn();
       $destCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_destinations WHERE is_active=1")->fetchColumn();
       $todayExecRuns = (int) $pdo->query("SELECT COUNT(*) FROM fleet_executive_service_runs WHERE service_date=CURRENT_DATE() AND status IN ('planned','in_progress','completed')")->fetchColumn();
+      $canManageSetup = user_can_any($user, ['fleet.vehicle.manage', 'fleet.driver.manage', 'fleet.destination.manage']);
       $recentReqs = array_slice(fleet_request_rows($user, user_can_any($user, ['fleet.request.view_all', 'fleet.dispatch.view']) ? 'all' : 'own'), 0, 10);
   ?>
     <section class="fleet-kpis">
-      <div class="fleet-kpi"><span>درخواست‌های در انتظار</span><strong><?= $openReqCount ?></strong><small>ثبت‌شده / تأییدشده</small></div>
-      <div class="fleet-kpi"><span>مأموریت‌های فعال</span><strong><?= $activeMissionCount ?></strong><small>تخصیص‌یافته / در حال انجام</small></div>
-      <div class="fleet-kpi"><span>رانندگان حاضر امروز</span><strong><?= $presentDrivers ?> / <?= $totalDrivers ?></strong><small>رانندگان فعال</small></div>
-      <div class="fleet-kpi"><span>خودروهای آماده</span><strong><?= $vehActive ?> / <?= $vehTotal ?></strong><small><?= $vehMaint ?> خودرو در تعمیرات</small></div>
-      <div class="fleet-kpi"><span>مقصدهای فعال</span><strong><?= $destCount ?></strong><small>سرویس مدیران امروز: <?= $todayExecRuns ?></small></div>
+      <a class="fleet-kpi kpi-amber" href="<?= e(fleet_page_url(user_can_any($user, $rules['dispatch']) ? 'dispatch' : 'requests')) ?>">
+        <span>درخواست‌های در انتظار</span>
+        <strong><?= $openReqCount ?></strong>
+        <small>نیازمند بررسی و اعزام</small>
+      </a>
+      <a class="fleet-kpi kpi-blue" href="<?= e(fleet_page_url(user_can_any($user, $rules['missions']) ? 'missions' : 'requests')) ?>">
+        <span>مأموریت‌های فعال</span>
+        <strong><?= $activeMissionCount ?></strong>
+        <small>تخصیص‌یافته یا در حال انجام</small>
+      </a>
+      <a class="fleet-kpi" href="<?= e(fleet_page_url(user_can_any($user, $rules['drivers']) ? 'drivers' : 'dashboard')) ?>">
+        <span>رانندگان حاضر امروز</span>
+        <strong><?= $presentDrivers ?> / <?= $totalDrivers ?></strong>
+        <small>از کل رانندگان فعال</small>
+      </a>
+      <a class="fleet-kpi" href="<?= e(fleet_page_url(user_can_any($user, $rules['vehicles']) ? 'vehicles' : 'dashboard')) ?>">
+        <span>خودروهای آماده</span>
+        <strong><?= $vehActive ?> / <?= $vehTotal ?></strong>
+        <small><?= $vehMaint > 0 ? ($vehMaint . ' خودرو در تعمیرات') : 'بدون خودرو در تعمیر' ?></small>
+      </a>
+      <a class="fleet-kpi kpi-slate" href="<?= e(fleet_page_url(user_can_any($user, $rules['destinations']) ? 'destinations' : 'dashboard')) ?>">
+        <span>مکان‌های ثبت‌شده</span>
+        <strong><?= $destCount ?></strong>
+        <small>سرویس مدیران امروز: <?= $todayExecRuns ?></small>
+      </a>
     </section>
+
+    <?php if ($canManageSetup && ($vehTotal === 0 || $totalDrivers === 0)): ?>
+      <section class="fleet-onboard">
+        <h2>راهنمای راه‌اندازی سریع ناوگان</h2>
+        <p>ثبت درخواست خودرو با نشانی دستی همین الان فعال است. برای امکان تخصیص خودرو و راننده، این مراحل را تکمیل کنید:</p>
+        <div class="fleet-onboard-steps">
+          <div class="fleet-onboard-item <?= $vehTotal > 0 ? 'is-done' : '' ?>">
+            <div>
+              <strong>۱. ثبت خودروهای ناوگان <?= $vehTotal > 0 ? '✓' : '' ?></strong>
+              <span>پلاک، نوع خودرو و ظرفیت مسافر هر خودرو را ثبت کنید (<?= $vehTotal ?> مورد ثبت‌شده).</span>
+            </div>
+            <?php if (user_can($user, 'fleet.vehicle.manage')): ?>
+              <a class="button <?= $vehTotal > 0 ? 'secondary' : '' ?> fleet-btn-sm" href="<?= e(fleet_page_url('vehicles')) ?>"><?= $vehTotal > 0 ? 'مشاهده خودروها' : 'ثبت اولین خودرو' ?></a>
+            <?php endif; ?>
+          </div>
+          <div class="fleet-onboard-item <?= $totalDrivers > 0 ? 'is-done' : '' ?>">
+            <div>
+              <strong>۲. معرفی رانندگان <?= $totalDrivers > 0 ? '✓' : '' ?></strong>
+              <span>کاربر راننده را به خودروی ثابت متصل کرده و حضور روزانه را ثبت کنید (<?= $totalDrivers ?> مورد).</span>
+            </div>
+            <?php if (user_can($user, 'fleet.driver.manage')): ?>
+              <a class="button <?= $totalDrivers > 0 ? 'secondary' : '' ?> fleet-btn-sm" href="<?= e(fleet_page_url('drivers')) ?>"><?= $totalDrivers > 0 ? 'مشاهده رانندگان' : 'ثبت اولین راننده' ?></a>
+            <?php endif; ?>
+          </div>
+          <div class="fleet-onboard-item <?= $destCount > 0 ? 'is-done' : '' ?>">
+            <div>
+              <strong>۳. مکان‌های پرتکرار (اختیاری) <?= $destCount > 0 ? '✓' : '' ?></strong>
+              <span>برای انتخاب سریع‌تر یا کنترل مجوز اماکن محدود، مکان‌های سازمانی را ثبت کنید (<?= $destCount ?> مورد).</span>
+            </div>
+            <?php if (user_can($user, 'fleet.destination.manage')): ?>
+              <a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('destinations')) ?>">مدیریت مکان‌ها</a>
+            <?php endif; ?>
+          </div>
+        </div>
+      </section>
+    <?php endif; ?>
 
     <section class="fleet-card">
       <div class="fleet-card-head">
@@ -624,18 +817,24 @@ render_header('مدیریت ناوگان', $user);
         <a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('requests')) ?>">مشاهده همه</a>
       </div>
       <?php if (!$recentReqs): ?>
-        <p class="fleet-muted">هنوز درخواستی ثبت نشده است.</p>
+        <div class="fleet-empty">
+          <strong>هنوز درخواست خودرویی ثبت نشده است</strong>
+          <p>می‌توانید همین حالا با واردکردن نشانی مبدأ و مقصد، اولین درخواست خود را ثبت کنید.</p>
+          <?php if (user_can($user, 'fleet.request.create')): ?>
+            <a class="button fleet-btn-sm" href="<?= e(fleet_page_url('new-request')) ?>">+ ثبت درخواست خودرو</a>
+          <?php endif; ?>
+        </div>
       <?php else: ?>
         <div class="fleet-table-wrap"><table class="fleet-table">
-          <thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>مبدأ → مقصد</th><th>زمان رفت</th><th>مسافر</th><th>فوریت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+          <thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>مسیر (مبدأ ← مقصد)</th><th>زمان رفت</th><th>مسافر</th><th>فوریت</th><th>وضعیت</th><th></th></tr></thead>
           <tbody>
           <?php foreach ($recentReqs as $r): ?>
             <tr>
               <td class="fleet-mono"><?= e((string) $r['request_no']) ?></td>
-              <td><?= e((string) $r['requester_name_snapshot']) ?><br><span class="fleet-muted"><?= e((string) ($r['org_unit_name_snapshot'] ?? '')) ?></span></td>
-              <td><?= e((string) ($r['origin_snapshot'] ?? '—')) ?> → <?= e((string) ($r['destination_snapshot'] ?? '—')) ?></td>
+              <td><strong><?= e((string) $r['requester_name_snapshot']) ?></strong><?php if (!empty($r['org_unit_name_snapshot'])): ?><br><span class="fleet-muted"><?= e((string) $r['org_unit_name_snapshot']) ?></span><?php endif; ?></td>
+              <td><span class="fleet-route-cell"><span><?= e((string) ($r['origin_snapshot'] ?? '—')) ?></span><span class="fleet-sep">←</span><span><?= e((string) ($r['destination_snapshot'] ?? '—')) ?></span></span></td>
               <td class="fleet-mono" dir="ltr" title="<?= e((string) $r['required_at']) ?>"><?= e(fleet_fmt_dt((string) $r['required_at'])) ?></td>
-              <td><?= (int) $r['passenger_count'] ?></td>
+              <td><?= (int) $r['passenger_count'] ?> نفر</td>
               <td><?= e(fleet_label_urgency((string) $r['urgency'])) ?></td>
               <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $r['status'])) ?>"><?= e(fleet_label_status((string) $r['status'])) ?></span></td>
               <td><a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('request-detail', ['id' => (int) $r['id']])) ?>">جزئیات</a></td>
@@ -650,57 +849,153 @@ render_header('مدیریت ناوگان', $user);
       $destinations = $pdo->query("SELECT id, destination_code, title, destination_type, geo_ref, is_restricted FROM fleet_destinations WHERE is_active = 1 ORDER BY destination_type='office' DESC, title ASC")->fetchAll(PDO::FETCH_ASSOC);
       $preOrigin = strtolower(trim((string) ($_GET['origin_geo'] ?? '')));
       $preDest = strtolower(trim((string) ($_GET['dest_geo'] ?? '')));
+      $preOriginTitle = '';
+      $preDestTitle = '';
+      foreach ($destinations as $d) {
+          $g = strtolower((string) $d['geo_ref']);
+          if ($preOrigin !== '' && $g === $preOrigin) $preOriginTitle = (string) $d['title'];
+          if ($preDest !== '' && $g === $preDest) $preDestTitle = (string) $d['title'];
+      }
       $defaultReqAt = date('Y-m-d\TH:i', time() + 3600);
   ?>
-    <section class="fleet-card">
-      <div class="fleet-card-head">
-        <h2>ثبت درخواست جدید خودرو</h2>
-        <?php if ($canViewMap): ?><a class="button secondary fleet-btn-sm" href="fleet-map.php">انتخاب از روی نقشه آفلاین</a><?php endif; ?>
-      </div>
-      <?php if (count($destinations) < 2): ?>
-        <div class="fleet-alert warn">برای ثبت درخواست، حداقل ۲ مقصد فعال در بخش «مقصدها و مجوزها» باید ثبت شده باشد.</div>
-      <?php endif; ?>
-      <form method="post" action="<?= e(fleet_page_url('new-request')) ?>" id="fleetNewReqForm">
-        <?= csrf_field() ?>
-        <input type="hidden" name="action" value="create_request">
-        <div class="fleet-grid">
-          <div class="fleet-field">
-            <label for="fOriginGeo">مبدأ (از مقصدهای فعال) *</label>
-            <select id="fOriginGeo" name="origin_geo_ref" required>
-              <option value="">انتخاب کنید...</option>
-              <?php foreach ($destinations as $d): $g = strtolower((string) $d['geo_ref']); ?>
-                <option value="<?= e($g) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $preOrigin === $g ? 'selected' : '' ?>><?= e($d['title'] . ' (' . $d['destination_code'] . ')') ?></option>
-              <?php endforeach; ?>
-            </select>
+    <form method="post" action="<?= e(fleet_page_url('new-request')) ?>" id="fleetNewReqForm" class="fleet-steps">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="create_request">
+
+      <section class="fleet-step-card">
+        <div class="fleet-step-head">
+          <span class="fleet-step-num">۱</span>
+          <div>
+            <h2>مسیر سفر (مبدأ و مقصد)</h2>
+            <small>نشانی یا نام مبدأ و مقصد را آزادانه بنویسید؛ انتخاب از مکان‌های ثبت‌شده اختیاری است.</small>
           </div>
-          <div class="fleet-field">
-            <label for="fOriginLabel">عنوان/توضیح مبدأ *</label>
-            <input id="fOriginLabel" name="origin" maxlength="500" required placeholder="مثلاً ساختمان مرکزی - درب اصلی">
+        </div>
+
+        <div class="fleet-route-grid">
+          <div class="fleet-route-box">
+            <div class="fleet-route-box-title">
+              <span>مبدأ حرکت</span>
+              <span class="fleet-pill soft">الزامی</span>
+            </div>
+            <div class="fleet-field">
+              <label for="fOriginLabel">نام یا نشانی مبدأ *</label>
+              <input id="fOriginLabel" name="origin" value="<?= e($preOriginTitle) ?>" maxlength="500" required placeholder="مثلاً ساختمان مرکزی، درب اصلی">
+            </div>
+            <?php if ($destinations): ?>
+              <div class="fleet-field">
+                <label for="fOriginGeo">انتخاب سریع از مکان‌های ثبت‌شده (اختیاری)</label>
+                <select id="fOriginGeo" name="origin_geo_ref" data-place-target="fOriginLabel">
+                  <option value="">— واردکردن دستی نشانی —</option>
+                  <?php foreach ($destinations as $d): $g = strtolower((string) $d['geo_ref']); ?>
+                    <option value="<?= e($g) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $preOrigin === $g ? 'selected' : '' ?>><?= e($d['title'] . ' (' . $d['destination_code'] . ')') ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            <?php else: ?>
+              <input type="hidden" name="origin_geo_ref" value="">
+            <?php endif; ?>
           </div>
-          <div class="fleet-field">
-            <label for="fDestGeo">مقصد نهایی (از مقصدهای فعال) *</label>
-            <select id="fDestGeo" name="destination_geo_ref" required>
-              <option value="">انتخاب کنید...</option>
-              <?php foreach ($destinations as $d): $g = strtolower((string) $d['geo_ref']); ?>
-                <option value="<?= e($g) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $preDest === $g ? 'selected' : '' ?>><?= e($d['title'] . ' (' . $d['destination_code'] . ')' . ((int) $d['is_restricted'] === 1 ? ' [محدود]' : '')) ?></option>
-              <?php endforeach; ?>
-            </select>
+
+          <div class="fleet-route-arrow" aria-hidden="true">←</div>
+
+          <div class="fleet-route-box">
+            <div class="fleet-route-box-title">
+              <span>مقصد نهایی</span>
+              <span class="fleet-pill soft">الزامی</span>
+            </div>
+            <div class="fleet-field">
+              <label for="fDestLabel">نام یا نشانی مقصد *</label>
+              <input id="fDestLabel" name="destination" value="<?= e($preDestTitle) ?>" maxlength="500" required placeholder="مثلاً اداره کل استان، خیابان ولیعصر">
+            </div>
+            <?php if ($destinations): ?>
+              <div class="fleet-field">
+                <label for="fDestGeo">انتخاب سریع از مکان‌های ثبت‌شده (اختیاری)</label>
+                <select id="fDestGeo" name="destination_geo_ref" data-place-target="fDestLabel">
+                  <option value="">— واردکردن دستی نشانی —</option>
+                  <?php foreach ($destinations as $d): $g = strtolower((string) $d['geo_ref']); ?>
+                    <option value="<?= e($g) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $preDest === $g ? 'selected' : '' ?>><?= e($d['title'] . ' (' . $d['destination_code'] . ')' . ((int) $d['is_restricted'] === 1 ? ' [نیازمند مجوز]' : '')) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+            <?php else: ?>
+              <input type="hidden" name="destination_geo_ref" value="">
+            <?php endif; ?>
           </div>
-          <div class="fleet-field">
-            <label for="fDestLabel">عنوان/توضیح مقصد *</label>
-            <input id="fDestLabel" name="destination" maxlength="500" required placeholder="مثلاً اداره کل استان">
+        </div>
+
+        <details class="fleet-details" style="margin-top:14px">
+          <summary>+ افزودن توقف‌های بین‌راهی (اختیاری — تا ۳ توقف در رفت و ۳ توقف در برگشت)</summary>
+          <div class="fleet-details-box">
+            <div class="fleet-grid-even-2">
+              <div>
+                <h3 style="margin-top:0">توقف‌های مسیر رفت</h3>
+                <?php for ($w = 1; $w <= 3; $w++): ?>
+                  <div class="fleet-field" style="margin-bottom:10px">
+                    <label for="fOutWpTxt<?= $w ?>">توقف رفت <?= $w ?></label>
+                    <div class="<?= $destinations ? 'fleet-wp-row' : '' ?>">
+                      <input id="fOutWpTxt<?= $w ?>" name="outbound_waypoint_texts[]" maxlength="500" placeholder="نام یا نشانی توقف (اختیاری)">
+                      <?php if ($destinations): ?>
+                        <select name="outbound_waypoints[]" data-place-target="fOutWpTxt<?= $w ?>" aria-label="انتخاب مکان برای توقف رفت <?= $w ?>">
+                          <option value="">دستی / بدون انتخاب</option>
+                          <?php foreach ($destinations as $d): ?>
+                            <option value="<?= e(strtolower((string) $d['geo_ref'])) ?>" data-title="<?= e((string) $d['title']) ?>"><?= e($d['title']) ?></option>
+                          <?php endforeach; ?>
+                        </select>
+                      <?php else: ?>
+                        <input type="hidden" name="outbound_waypoints[]" value="">
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                <?php endfor; ?>
+              </div>
+              <div>
+                <h3 style="margin-top:0">توقف‌های مسیر برگشت</h3>
+                <?php for ($w = 1; $w <= 3; $w++): ?>
+                  <div class="fleet-field" style="margin-bottom:10px">
+                    <label for="fRetWpTxt<?= $w ?>">توقف برگشت <?= $w ?></label>
+                    <div class="<?= $destinations ? 'fleet-wp-row' : '' ?>">
+                      <input id="fRetWpTxt<?= $w ?>" name="return_waypoint_texts[]" maxlength="500" placeholder="فقط در سفر رفت‌وبرگشت">
+                      <?php if ($destinations): ?>
+                        <select name="return_waypoints[]" data-place-target="fRetWpTxt<?= $w ?>" aria-label="انتخاب مکان برای توقف برگشت <?= $w ?>">
+                          <option value="">دستی / بدون انتخاب</option>
+                          <?php foreach ($destinations as $d): ?>
+                            <option value="<?= e(strtolower((string) $d['geo_ref'])) ?>" data-title="<?= e((string) $d['title']) ?>"><?= e($d['title']) ?></option>
+                          <?php endforeach; ?>
+                        </select>
+                      <?php else: ?>
+                        <input type="hidden" name="return_waypoints[]" value="">
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                <?php endfor; ?>
+              </div>
+            </div>
           </div>
+        </details>
+      </section>
+
+      <section class="fleet-step-card">
+        <div class="fleet-step-head">
+          <span class="fleet-step-num">۲</span>
+          <div>
+            <h2>زمان حرکت و نوع سفر</h2>
+            <small>تاریخ شمسی و ساعت حرکت را مشخص کنید.</small>
+          </div>
+        </div>
+        <div class="fleet-grid-even-2">
           <div class="fleet-field">
-            <label for="fReqAt">تاریخ و ساعت رفت (شمسی) *</label>
+            <label for="fReqAt">تاریخ و ساعت رفت *</label>
             <?= fleet_dt_picker_html('required_at', $defaultReqAt, true, 'fReqAt') ?>
+            <span class="fleet-hint">حداقل زمان مورد نیاز برای هماهنگی راننده را در نظر بگیرید.</span>
           </div>
-          <div class="fleet-field">
-            <label for="fRetAt">تاریخ و ساعت بازگشت (در صورت رفت‌وبرگشت)</label>
+          <div class="fleet-field fleet-return-box">
+            <label for="fRetAt">تاریخ و ساعت بازگشت</label>
             <?= fleet_dt_picker_html('return_at', null, false, 'fRetAt') ?>
-            <label class="fleet-check"><input type="checkbox" name="return_required" value="1" id="fRetCheck"> سفر رفت‌وبرگشت است</label>
+            <label class="fleet-check"><input type="checkbox" name="return_required" value="1" id="fRetCheck"> این سفر رفت‌وبرگشت است</label>
           </div>
-          <?php if (user_can($user, 'fleet.request.urgency_override')): ?>
-          <div class="fleet-field">
+        </div>
+        <?php if (user_can($user, 'fleet.request.urgency_override')): ?>
+          <div class="fleet-field" style="margin-top:14px;max-width:300px">
             <label for="fUrgency">درجه فوریت</label>
             <select id="fUrgency" name="urgency">
               <option value="normal">عادی</option>
@@ -708,51 +1003,38 @@ render_header('مدیریت ناوگان', $user);
               <option value="critical">بحرانی</option>
             </select>
           </div>
-          <?php endif; ?>
+        <?php endif; ?>
+      </section>
+
+      <section class="fleet-step-card">
+        <div class="fleet-step-head">
+          <span class="fleet-step-num">۳</span>
+          <div>
+            <h2>شرح سفر و مسافران</h2>
+            <small>موضوع مأموریت و فهرست همراهان (در صورت وجود) را وارد کنید.</small>
+          </div>
         </div>
-        <div class="fleet-grid" style="margin-top:12px">
+        <div class="fleet-grid-even-2">
           <div class="fleet-field">
             <label for="fPurpose">علت / شرح سفر *</label>
-            <textarea id="fPurpose" name="purpose" rows="3" maxlength="500" required placeholder="مثلاً شرکت در جلسه هماهنگی فنی"></textarea>
+            <textarea id="fPurpose" name="purpose" rows="3" maxlength="500" required placeholder="مثلاً شرکت در جلسهٔ هماهنگی فنی یا تحویل مدارک"></textarea>
           </div>
           <div class="fleet-field">
-            <label for="fPassengers">نام مسافران (هر نفر در یک خط — خالی = خود درخواست‌کننده، حداکثر ۳۰ نفر)</label>
+            <label for="fPassengers">نام مسافران (هر نفر در یک خط)</label>
             <textarea id="fPassengers" name="passengers" rows="3" placeholder="<?= e((string) ($user['full_name'] ?? '')) ?>"></textarea>
+            <span class="fleet-hint">اگر خالی بماند، نام خودتان به‌عنوان تنها مسافر ثبت می‌شود (حداکثر ۳۰ نفر).</span>
           </div>
         </div>
-        <details class="fleet-details">
-          <summary>+ افزودن توقف‌های میانی اختیاری (حداکثر ۳ توقف رفت و ۳ توقف برگشت)</summary>
-          <div class="fleet-details-box fleet-grid">
-            <?php for ($w = 1; $w <= 3; $w++): ?>
-              <div class="fleet-field">
-                <label>توقف میانی رفت <?= $w ?></label>
-                <select name="outbound_waypoints[]">
-                  <option value="">— بدون توقف —</option>
-                  <?php foreach ($destinations as $d): ?>
-                    <option value="<?= e(strtolower((string) $d['geo_ref'])) ?>"><?= e($d['title'] . ' (' . $d['destination_code'] . ')') ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-            <?php endfor; ?>
-            <?php for ($w = 1; $w <= 3; $w++): ?>
-              <div class="fleet-field">
-                <label>توقف میانی برگشت <?= $w ?></label>
-                <select name="return_waypoints[]">
-                  <option value="">— بدون توقف —</option>
-                  <?php foreach ($destinations as $d): ?>
-                    <option value="<?= e(strtolower((string) $d['geo_ref'])) ?>"><?= e($d['title'] . ' (' . $d['destination_code'] . ')') ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-            <?php endfor; ?>
-          </div>
-        </details>
-        <div class="fleet-actions-bar">
-          <button class="button" type="submit">ثبت درخواست خودرو</button>
+      </section>
+
+      <div class="fleet-submit-bar">
+        <span class="fleet-muted">پس از ثبت، درخواست در صف اعزام ناوگان قرار می‌گیرد و تا پیش از تخصیص قابل ویرایش است.</span>
+        <div class="fleet-inline">
           <a class="button secondary" href="<?= e(fleet_page_url('requests')) ?>">انصراف</a>
+          <button class="button" type="submit">ثبت درخواست خودرو</button>
         </div>
-      </form>
-    </section>
+      </div>
+    </form>
 
   <?php elseif ($sub === 'requests'):
       $canSeeAll = user_can_any($user, ['fleet.request.view_all', 'fleet.request.manage', 'fleet.dispatch.view']);
@@ -806,7 +1088,7 @@ render_header('مدیریت ناوگان', $user);
         <p class="fleet-muted">درخواستی مطابق این فیلتر یافت نشد.</p>
       <?php else: ?>
         <div class="fleet-table-wrap"><table class="fleet-table">
-          <thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>اولویت</th><th>مبدأ → مقصد</th><th>زمان رفت</th><th>مسافر</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+          <thead><tr><th>شماره</th><th>درخواست‌کننده</th><th>اولویت</th><th>مسیر (مبدأ ← مقصد)</th><th>زمان رفت</th><th>مسافر</th><th>وضعیت</th><th>عملیات</th></tr></thead>
           <tbody>
           <?php foreach ($rows as $r):
               $isOwn = (int) $r['requester_user_id'] === (int) $user['id'];
@@ -816,7 +1098,7 @@ render_header('مدیریت ناوگان', $user);
               <td class="fleet-mono"><?= e((string) $r['request_no']) ?></td>
               <td><?= e((string) $r['requester_name_snapshot']) ?><br><span class="fleet-muted"><?= e((string) ($r['org_unit_name_snapshot'] ?? '')) ?></span></td>
               <td class="fleet-mono"><?= (int) $r['priority_snapshot'] ?><br><span class="fleet-muted"><?= e(fleet_label_urgency((string) $r['urgency'])) ?></span></td>
-              <td><?= e((string) ($r['origin_snapshot'] ?? '—')) ?> → <?= e((string) ($r['destination_snapshot'] ?? '—')) ?><?php if ((int) $r['return_required'] === 1): ?> <span class="fleet-pill info">رفت‌وبرگشت</span><?php endif; ?></td>
+              <td><span class="fleet-route-cell"><span><?= e((string) ($r['origin_snapshot'] ?? '—')) ?></span><span class="fleet-sep">←</span><span><?= e((string) ($r['destination_snapshot'] ?? '—')) ?></span></span><?php if ((int) $r['return_required'] === 1): ?> <span class="fleet-pill info">رفت‌وبرگشت</span><?php endif; ?></td>
               <td class="fleet-mono" dir="ltr" title="<?= e((string) $r['required_at']) ?>"><?= e(fleet_fmt_dt((string) $r['required_at'])) ?></td>
               <td><?= (int) $r['passenger_count'] ?></td>
               <td><span class="fleet-pill <?= e(fleet_status_pill_class((string) $r['status'])) ?>"><?= e(fleet_label_status((string) $r['status'])) ?></span></td>
@@ -931,27 +1213,34 @@ render_header('مدیریت ناوگان', $user);
       <?php endif; ?>
 
       <?php if ($canEdit): ?>
-        <details class="fleet-details" style="margin-top:14px">
+        <details class="fleet-drawer" style="margin-top:14px">
           <summary>ویرایش این درخواست (پیش از تخصیص)</summary>
-          <form method="post" class="fleet-details-box" data-confirm="تغییرات ذخیره شود؟ پیشنهادهای باز قبلی لغو خواهند شد.">
+          <form method="post" class="fleet-drawer-body" data-confirm="تغییرات ذخیره شود؟ پیشنهادهای باز قبلی لغو خواهند شد.">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="update_request">
             <input type="hidden" name="request_id" value="<?= (int) $r['id'] ?>">
-            <div class="fleet-grid">
-              <div class="fleet-field"><label>مبدأ</label><select name="origin_geo_ref" required>
+            <div class="fleet-grid-even-2">
+              <div class="fleet-field"><label for="fEditOrigin">نشانی / عنوان مبدأ *</label><input id="fEditOrigin" name="origin" value="<?= e((string) ($firstPickup['notes'] ?? '')) ?>" required></div>
+              <div class="fleet-field"><label for="fEditDest">نشانی / عنوان مقصد *</label><input id="fEditDest" name="destination" value="<?= e((string) ($firstDropoff['notes'] ?? '')) ?>" required></div>
+              <?php if ($destinations): ?>
+              <div class="fleet-field"><label>مکان ثبت‌شده مبدأ (اختیاری)</label><select name="origin_geo_ref" data-place-target="fEditOrigin">
+                <option value="">— نشانی دستی —</option>
                 <?php foreach ($destinations as $d): $g = strtolower((string) $d['geo_ref']); ?>
-                  <option value="<?= e($g) ?>" <?= strtolower((string) ($firstPickup['geo_ref'] ?? '')) === $g ? 'selected' : '' ?>><?= e($d['title']) ?></option>
+                  <option value="<?= e($g) ?>" data-title="<?= e((string) $d['title']) ?>" <?= strtolower((string) ($firstPickup['geo_ref'] ?? '')) === $g ? 'selected' : '' ?>><?= e($d['title']) ?></option>
                 <?php endforeach; ?>
               </select></div>
-              <div class="fleet-field"><label>عنوان مبدأ</label><input name="origin" value="<?= e((string) ($firstPickup['notes'] ?? '')) ?>" required></div>
-              <div class="fleet-field"><label>مقصد</label><select name="destination_geo_ref" required>
+              <div class="fleet-field"><label>مکان ثبت‌شده مقصد (اختیاری)</label><select name="destination_geo_ref" data-place-target="fEditDest">
+                <option value="">— نشانی دستی —</option>
                 <?php foreach ($destinations as $d): $g = strtolower((string) $d['geo_ref']); ?>
-                  <option value="<?= e($g) ?>" <?= strtolower((string) ($firstDropoff['geo_ref'] ?? '')) === $g ? 'selected' : '' ?>><?= e($d['title']) ?></option>
+                  <option value="<?= e($g) ?>" data-title="<?= e((string) $d['title']) ?>" <?= strtolower((string) ($firstDropoff['geo_ref'] ?? '')) === $g ? 'selected' : '' ?>><?= e($d['title']) ?></option>
                 <?php endforeach; ?>
               </select></div>
-              <div class="fleet-field"><label>عنوان مقصد</label><input name="destination" value="<?= e((string) ($firstDropoff['notes'] ?? '')) ?>" required></div>
+              <?php else: ?>
+                <input type="hidden" name="origin_geo_ref" value="">
+                <input type="hidden" name="destination_geo_ref" value="">
+              <?php endif; ?>
               <div class="fleet-field"><label>زمان رفت (شمسی)</label><?= fleet_dt_picker_html('required_at', (string) $r['required_at'], true) ?></div>
-              <div class="fleet-field"><label>زمان برگشت (شمسی)</label><?= fleet_dt_picker_html('return_at', $r['return_at'] ?? null, false) ?><label class="fleet-check"><input type="checkbox" name="return_required" value="1" <?= (int) $r['return_required'] === 1 ? 'checked' : '' ?>> رفت‌وبرگشت</label></div>
+              <div class="fleet-field fleet-return-box"><label>زمان برگشت (شمسی)</label><?= fleet_dt_picker_html('return_at', $r['return_at'] ?? null, false) ?><label class="fleet-check"><input type="checkbox" name="return_required" value="1" <?= (int) $r['return_required'] === 1 ? 'checked' : '' ?>> رفت‌وبرگشت</label></div>
               <?php if (user_can($user, 'fleet.request.urgency_override')): ?>
               <div class="fleet-field"><label>فوریت</label><select name="urgency">
                 <?php foreach (['normal','urgent','critical'] as $ug): ?><option value="<?= e($ug) ?>" <?= $r['urgency'] === $ug ? 'selected' : '' ?>><?= e(fleet_label_urgency($ug)) ?></option><?php endforeach; ?>
@@ -959,11 +1248,11 @@ render_header('مدیریت ناوگان', $user);
               <?php endif; ?>
               <div class="fleet-field"><label>علت ویرایش</label><input name="edit_reason" placeholder="اختیاری" maxlength="400"></div>
             </div>
-            <div class="fleet-grid" style="margin-top:8px">
+            <div class="fleet-grid-even-2" style="margin-top:12px">
               <div class="fleet-field"><label>شرح سفر</label><textarea name="purpose" rows="2" required><?= e((string) $r['purpose']) ?></textarea></div>
               <div class="fleet-field"><label>مسافران (هر نفر در یک خط)</label><textarea name="passengers" rows="2"><?= e(implode("\n", array_column($detail['passengers'], 'full_name_snapshot'))) ?></textarea></div>
             </div>
-            <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">ذخیره ویرایش</button>
+            <button class="button fleet-btn-sm" type="submit" style="margin-top:12px">ذخیره ویرایش</button>
           </form>
         </details>
       <?php endif; ?>
@@ -998,19 +1287,34 @@ render_header('مدیریت ناوگان', $user);
       $pendingTransfers = $pdo->query("SELECT t.id, t.transferred_at, t.reason, t.passenger_condition, t.from_driver_confirmed_at, t.to_driver_confirmed_at, p.full_name_snapshot, m.mission_no, fu.full_name AS from_driver_name, tu.full_name AS to_driver_name FROM fleet_passenger_transfers t JOIN fleet_request_passengers p ON p.id=t.passenger_id JOIN fleet_mission_legs fl ON fl.id=t.from_mission_leg_id JOIN fleet_missions m ON m.id=fl.mission_id JOIN fleet_assignments fa ON fa.id=t.from_assignment_id JOIN fleet_drivers fd ON fd.id=fa.driver_id JOIN users fu ON fu.id=fd.user_id JOIN fleet_assignments ta ON ta.id=t.to_assignment_id JOIN fleet_drivers td ON td.id=ta.driver_id JOIN users tu ON tu.id=td.user_id WHERE t.status='pending' ORDER BY t.transferred_at")->fetchAll(PDO::FETCH_ASSOC);
       $activeDrivers = $pdo->query("SELECT d.id, d.default_vehicle_id, u.full_name, v.vehicle_code, v.plate_number, v.operational_capacity FROM fleet_drivers d JOIN users u ON u.id=d.user_id JOIN fleet_vehicles v ON v.id=d.default_vehicle_id WHERE d.is_active=1 AND u.is_active=1 AND v.is_active=1 AND v.status='active' ORDER BY u.full_name")->fetchAll(PDO::FETCH_ASSOC);
   ?>
-    <section class="fleet-card">
+    <div class="fleet-tabs fleet-no-print" data-fleet-tabs="1" role="tablist" aria-label="بخش‌های صف اعزام">
+      <button type="button" class="fleet-tab-btn active" role="tab" aria-selected="true" data-fleet-tab="queue">
+        <span>صف انتظار</span>
+        <?php if ($queue): ?><span class="fleet-badge warn"><?= count($queue) ?></span><?php endif; ?>
+      </button>
+      <button type="button" class="fleet-tab-btn" role="tab" aria-selected="false" data-fleet-tab="replace">
+        <span>جایگزینی راننده</span>
+        <?php if ($approvedAssignments): ?><span class="fleet-badge"><?= count($approvedAssignments) ?></span><?php endif; ?>
+      </button>
+      <button type="button" class="fleet-tab-btn" role="tab" aria-selected="false" data-fleet-tab="transfer">
+        <span>تحویل مسافر</span>
+        <?php if ($pendingTransfers): ?><span class="fleet-badge warn"><?= count($pendingTransfers) ?></span><?php endif; ?>
+      </button>
+    </div>
+
+    <section class="fleet-card fleet-tab-panel" data-fleet-panel="queue">
       <div class="fleet-card-head">
-        <h2>صف درخواست‌های منتظر تخصیص (مرتب‌شده بر اساس اولویت سازمانی)</h2>
+        <h2>صف درخواست‌های در انتظار اعزام (مرتب‌شده بر اساس اولویت سازمانی)</h2>
         <?php if ($canAssign || $canApprove): ?><a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('candidates')) ?>">مشاهده پیشنهادهای باز</a><?php endif; ?>
       </div>
       <?php if (!$queue): ?>
-        <p class="fleet-muted">صف درخواست‌ها خالی است.</p>
+        <div class="fleet-empty"><strong>صف درخواست‌ها خالی است</strong><p>در حال حاضر درخواست بررسی‌نشده‌ای برای اعزام وجود ندارد.</p></div>
       <?php else: ?>
         <form method="post" id="fleetGroupForm">
           <?= csrf_field() ?>
           <input type="hidden" name="action" value="suggest_grouped_requests">
           <div class="fleet-table-wrap"><table class="fleet-table">
-            <thead><tr><th>تجمیع</th><th>اولویت</th><th>شماره</th><th>درخواست‌کننده</th><th>مبدأ → مقصد</th><th>زمان رفت</th><th>مسافر</th><th>عملیات</th></tr></thead>
+            <thead><tr><th>تجمیع</th><th>اولویت</th><th>شماره</th><th>درخواست‌کننده</th><th>مسیر (مبدأ ← مقصد)</th><th>زمان رفت</th><th>مسافر</th><th>عملیات</th></tr></thead>
             <tbody>
             <?php foreach ($queue as $r): ?>
               <tr>
@@ -1018,7 +1322,7 @@ render_header('مدیریت ناوگان', $user);
                 <td class="fleet-mono"><?= (int) $r['priority_snapshot'] ?><br><span class="fleet-muted"><?= e(fleet_label_urgency((string) $r['urgency'])) ?></span></td>
                 <td class="fleet-mono"><a href="<?= e(fleet_page_url('request-detail', ['id' => (int) $r['id']])) ?>"><?= e((string) $r['request_no']) ?></a></td>
                 <td><?= e((string) $r['requester_name_snapshot']) ?><br><span class="fleet-muted"><?= e((string) ($r['org_unit_name_snapshot'] ?? '')) ?></span></td>
-                <td><?= e((string) ($r['origin_snapshot'] ?? '—')) ?> → <?= e((string) ($r['destination_snapshot'] ?? '—')) ?></td>
+                <td><span class="fleet-route-cell"><span><?= e((string) ($r['origin_snapshot'] ?? '—')) ?></span><span class="fleet-sep">←</span><span><?= e((string) ($r['destination_snapshot'] ?? '—')) ?></span></span></td>
                 <td class="fleet-mono" dir="ltr" title="<?= e((string) $r['required_at']) ?>"><?= e(fleet_fmt_dt((string) $r['required_at'])) ?></td>
                 <td><?= (int) $r['passenger_count'] ?></td>
                 <td>
@@ -1042,8 +1346,8 @@ render_header('مدیریت ناوگان', $user);
       <?php endif; ?>
     </section>
 
-    <section class="fleet-card">
-      <h2>تخصیص‌های تأییدشده (جایگزینی امن راننده بدون حذف سابقه)</h2>
+    <section class="fleet-card fleet-tab-panel" data-fleet-panel="replace" hidden>
+      <h2>تخصیص‌های تأییدشده (جایگزینی امن راننده با حفظ سابقه)</h2>
       <?php if (!$approvedAssignments): ?>
         <p class="fleet-muted">تخصیص شروع‌نشده‌ای برای جایگزینی وجود ندارد.</p>
       <?php else: ?>
@@ -1087,8 +1391,8 @@ render_header('مدیریت ناوگان', $user);
       <?php endif; ?>
     </section>
 
-    <section class="fleet-card">
-      <h2>تحویل دوطرفه مسافر بین رانندگان (Transfer)</h2>
+    <section class="fleet-card fleet-tab-panel" data-fleet-panel="transfer" hidden>
+      <h2>تحویل دوطرفه مسافر بین رانندگان</h2>
       <?php if ($pendingTransfers): ?>
         <h3>تحویل‌های در انتظار تأیید</h3>
         <div class="fleet-table-wrap"><table class="fleet-table">
@@ -1376,7 +1680,7 @@ render_header('مدیریت ناوگان', $user);
             <ul class="fleet-stop-list">
               <?php foreach ($md['passengers'] as $px): ?>
                 <li>
-                  <span><strong><?= e((string) $px['full_name_snapshot']) ?></strong> <span class="fleet-muted">(مرحله #<?= (int) $px['leg_seq'] ?> · توقف <?= (int) $px['pickup_seq'] ?> → <?= (int) $px['dropoff_seq'] ?>)</span>
+                  <span><strong><?= e((string) $px['full_name_snapshot']) ?></strong> <span class="fleet-muted">(مرحله #<?= (int) $px['leg_seq'] ?> · توقف <?= (int) $px['pickup_seq'] ?> ← <?= (int) $px['dropoff_seq'] ?>)</span>
                   <?php if (!empty($px['boarded_at']) || !empty($px['alighted_at'])): ?><br><span class="fleet-muted fleet-mono">سوار: <?= e(fleet_fmt_dt($px['boarded_at'] ?? null)) ?> | پیاده: <?= e(fleet_fmt_dt($px['alighted_at'] ?? null)) ?></span><?php endif; ?></span>
                   <span class="fleet-pill <?= e(fleet_status_pill_class((string) $px['status'])) ?>"><?= e(fleet_label_status((string) $px['status'])) ?></span>
                 </li>
@@ -1728,45 +2032,52 @@ render_header('مدیریت ناوگان', $user);
       </table></div>
     </section>
 
-    <div class="fleet-grid-2">
+    <div class="fleet-drawer-row">
       <?php if ($canManageDrivers): ?>
-        <section class="fleet-card">
-          <h2>ثبت راننده جدید</h2>
-          <form method="post">
-            <?= csrf_field() ?><input type="hidden" name="action" value="save_driver">
-            <div class="fleet-field"><label>کاربر سامانه (غیراز حساب‌های صرفاً غذا)</label><select name="user_id" required><option value="">انتخاب کاربر...</option><?php foreach ($candidateUsers as $cu): ?><option value="<?= (int) $cu['id'] ?>"><?= e($cu['full_name'] . ' (' . $cu['username'] . ')') ?></option><?php endforeach; ?></select></div>
-            <div class="fleet-field" style="margin-top:8px"><label>خودروی ثابت آزاد</label><select name="vehicle_id" required><option value="">انتخاب خودرو...</option><?php foreach ($freeVehicles as $fv): ?><option value="<?= (int) $fv['id'] ?>"><?= e($fv['vehicle_code'] . ' — ' . $fv['plate_number'] . ' (ظرفیت ' . $fv['operational_capacity'] . ')') ?></option><?php endforeach; ?></select></div>
-            <button class="button" type="submit" style="margin-top:10px">ثبت راننده</button>
-          </form>
-        </section>
+        <details class="fleet-drawer" id="drawerAddDriver"<?= !$drivers ? ' open' : '' ?>>
+          <summary>ثبت راننده جدید</summary>
+          <div class="fleet-drawer-body">
+            <form method="post">
+              <?= csrf_field() ?><input type="hidden" name="action" value="save_driver">
+              <div class="fleet-grid-even-2">
+                <div class="fleet-field"><label>کاربر سامانه</label><select name="user_id" required><option value="">انتخاب کاربر...</option><?php foreach ($candidateUsers as $cu): ?><option value="<?= (int) $cu['id'] ?>"><?= e($cu['full_name'] . ' (' . $cu['username'] . ')') ?></option><?php endforeach; ?></select></div>
+                <div class="fleet-field"><label>خودروی ثابت آزاد</label><select name="vehicle_id" required><option value="">انتخاب خودرو...</option><?php foreach ($freeVehicles as $fv): ?><option value="<?= (int) $fv['id'] ?>"><?= e($fv['vehicle_code'] . ' — ' . $fv['plate_number'] . ' (ظرفیت ' . $fv['operational_capacity'] . ')') ?></option><?php endforeach; ?></select></div>
+              </div>
+              <?php if (!$freeVehicles): ?><p class="fleet-muted" style="margin-top:8px">خودروی آزاد برای اتصال وجود ندارد؛ ابتدا از بخش «خودروها» خودروی جدید ثبت کنید.</p><?php endif; ?>
+              <button class="button" type="submit" style="margin-top:12px">ثبت راننده</button>
+            </form>
+          </div>
+        </details>
       <?php endif; ?>
 
       <?php if ($canManualRes): ?>
-        <section class="fleet-card">
-          <h2>ثبت مرخصی / عدم دسترسی دستی راننده</h2>
-          <form method="post">
-            <?= csrf_field() ?><input type="hidden" name="action" value="create_manual_reservation"><input type="hidden" name="target_type" value="driver">
-            <div class="fleet-grid">
-              <div class="fleet-field"><label>راننده</label><select name="target_id" required><?php foreach ($drivers as $d): if ((int) $d['is_active'] !== 1) continue; ?><option value="<?= (int) $d['id'] ?>"><?= e((string) $d['full_name']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>نوع</label><select name="reservation_type"><option value="unavailable">عدم دسترسی / مرخصی</option><option value="manual">رزرو دستی</option></select></div>
-              <div class="fleet-field"><label>شروع (شمسی)</label><?= fleet_dt_picker_html('starts_at', date('Y-m-d H:i'), true) ?></div>
-              <div class="fleet-field"><label>پایان (شمسی)</label><?= fleet_dt_picker_html('ends_at', date('Y-m-d H:i', time() + 7200), true) ?></div>
-            </div>
-            <div class="fleet-field" style="margin-top:8px"><label>توضیح / علت *</label><input name="note" required placeholder="مثلاً مرخصی ساعتی"></div>
-            <button class="button secondary" type="submit" style="margin-top:10px">ثبت بازه عدم دسترسی</button>
-          </form>
-          <?php if ($manualDriverRes): ?>
-            <h3>بازه رزروهای دستی فعال</h3>
-            <ul class="fleet-stop-list">
-              <?php foreach ($manualDriverRes as $mr): ?>
-                <li>
-                  <span><strong><?= e((string) $mr['driver_name']) ?></strong> · <span class="fleet-mono" title="<?= e($mr['starts_at'] . ' - ' . $mr['ends_at']) ?>"><?= e(fleet_fmt_dt((string) $mr['starts_at']) . ' تا ' . fleet_fmt_dt((string) $mr['ends_at'])) ?></span> — <?= e((string) $mr['note']) ?></span>
-                  <form method="post" class="fleet-inline" data-confirm="این رزرو دستی لغو شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_manual_reservation"><input type="hidden" name="target_type" value="driver"><input type="hidden" name="reservation_id" value="<?= (int) $mr['id'] ?>"><input name="reason" required placeholder="علت"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">لغو</button></form>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          <?php endif; ?>
-        </section>
+        <details class="fleet-drawer"<?= $manualDriverRes ? ' open' : '' ?>>
+          <summary>ثبت مرخصی یا عدم دسترسی راننده<?= $manualDriverRes ? ' (' . count($manualDriverRes) . ' مورد فعال)' : '' ?></summary>
+          <div class="fleet-drawer-body">
+            <form method="post">
+              <?= csrf_field() ?><input type="hidden" name="action" value="create_manual_reservation"><input type="hidden" name="target_type" value="driver">
+              <div class="fleet-grid">
+                <div class="fleet-field"><label>راننده</label><select name="target_id" required><?php foreach ($drivers as $d): if ((int) $d['is_active'] !== 1) continue; ?><option value="<?= (int) $d['id'] ?>"><?= e((string) $d['full_name']) ?></option><?php endforeach; ?></select></div>
+                <div class="fleet-field"><label>نوع</label><select name="reservation_type"><option value="unavailable">عدم دسترسی / مرخصی</option><option value="manual">رزرو دستی</option></select></div>
+                <div class="fleet-field"><label>شروع (شمسی)</label><?= fleet_dt_picker_html('starts_at', date('Y-m-d H:i'), true) ?></div>
+                <div class="fleet-field"><label>پایان (شمسی)</label><?= fleet_dt_picker_html('ends_at', date('Y-m-d H:i', time() + 7200), true) ?></div>
+              </div>
+              <div class="fleet-field" style="margin-top:10px"><label>توضیح / علت *</label><input name="note" required placeholder="مثلاً مرخصی ساعتی"></div>
+              <button class="button secondary" type="submit" style="margin-top:10px">ثبت بازه عدم دسترسی</button>
+            </form>
+            <?php if ($manualDriverRes): ?>
+              <h3>بازه‌های فعال</h3>
+              <ul class="fleet-stop-list">
+                <?php foreach ($manualDriverRes as $mr): ?>
+                  <li>
+                    <span><strong><?= e((string) $mr['driver_name']) ?></strong> · <span class="fleet-mono" title="<?= e($mr['starts_at'] . ' - ' . $mr['ends_at']) ?>"><?= e(fleet_fmt_dt((string) $mr['starts_at']) . ' تا ' . fleet_fmt_dt((string) $mr['ends_at'])) ?></span> — <?= e((string) $mr['note']) ?></span>
+                    <form method="post" class="fleet-inline" data-confirm="این رزرو دستی لغو شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_manual_reservation"><input type="hidden" name="target_type" value="driver"><input type="hidden" name="reservation_id" value="<?= (int) $mr['id'] ?>"><input name="reason" required placeholder="علت"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">لغو</button></form>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+          </div>
+        </details>
       <?php endif; ?>
     </div>
 
@@ -1875,54 +2186,58 @@ render_header('مدیریت ناوگان', $user);
       </table></div>
     </section>
 
-    <div class="fleet-grid-2">
+    <div class="fleet-drawer-row">
       <?php if ($canManageVeh): ?>
-        <section class="fleet-card">
-          <h2>ثبت خودروی جدید</h2>
-          <form method="post">
-            <?= csrf_field() ?><input type="hidden" name="action" value="save_vehicle">
-            <div class="fleet-grid">
-              <div class="fleet-field"><label>کد خودرو (انگلیسی) *</label><input name="vehicle_code" required placeholder="CAR-01" dir="ltr" data-fa-digits="off"></div>
-              <div class="fleet-field"><label>شماره پلاک *</label><input name="plate_number" required placeholder="۱۲ب۳۴۵-۱۱"></div>
-              <div class="fleet-field"><label>نوع خودرو *</label><input name="vehicle_type" required placeholder="سواری / ون / مینی‌بوس"></div>
-              <div class="fleet-field"><label>برند</label><input name="make" placeholder="ایران‌خودرو"></div>
-              <div class="fleet-field"><label>مدل</label><input name="model" placeholder="دنا / پژو"></div>
-              <div class="fleet-field"><label>سال ساخت (۱۳۵۰ تا ۲۱۰۰)</label><input name="model_year" type="number" min="1350" max="2100" placeholder="1403" dir="ltr"></div>
-              <div class="fleet-field"><label>ظرفیت کل صندلی *</label><input name="seat_capacity" type="number" min="1" max="60" value="4" required dir="ltr"></div>
-              <div class="fleet-field"><label>ظرفیت عملیاتی مسافر *</label><input name="operational_capacity" type="number" min="1" max="60" value="3" required dir="ltr"></div>
-            </div>
-            <div class="fleet-field" style="margin-top:8px"><label>یادداشت</label><input name="notes" maxlength="1000"></div>
-            <button class="button" type="submit" style="margin-top:10px">ثبت خودرو</button>
-          </form>
-        </section>
+        <details class="fleet-drawer" id="drawerAddVehicle"<?= !$vehicles ? ' open' : '' ?>>
+          <summary>ثبت خودروی جدید</summary>
+          <div class="fleet-drawer-body">
+            <form method="post">
+              <?= csrf_field() ?><input type="hidden" name="action" value="save_vehicle">
+              <div class="fleet-grid">
+                <div class="fleet-field"><label>کد خودرو (انگلیسی) *</label><input name="vehicle_code" required placeholder="CAR-01" dir="ltr" data-fa-digits="off"></div>
+                <div class="fleet-field"><label>شماره پلاک *</label><input name="plate_number" required placeholder="۱۲ب۳۴۵-۱۱"></div>
+                <div class="fleet-field"><label>نوع خودرو *</label><input name="vehicle_type" required placeholder="سواری / ون / مینی‌بوس"></div>
+                <div class="fleet-field"><label>برند</label><input name="make" placeholder="ایران‌خودرو"></div>
+                <div class="fleet-field"><label>مدل</label><input name="model" placeholder="دنا / پژو"></div>
+                <div class="fleet-field"><label>سال ساخت (۱۳۵۰ تا ۲۱۰۰)</label><input name="model_year" type="number" min="1350" max="2100" placeholder="1403" dir="ltr"></div>
+                <div class="fleet-field"><label>ظرفیت کل صندلی *</label><input name="seat_capacity" type="number" min="1" max="60" value="4" required dir="ltr"></div>
+                <div class="fleet-field"><label>ظرفیت عملیاتی مسافر *</label><input name="operational_capacity" type="number" min="1" max="60" value="3" required dir="ltr"></div>
+              </div>
+              <div class="fleet-field" style="margin-top:10px"><label>یادداشت</label><input name="notes" maxlength="1000"></div>
+              <button class="button" type="submit" style="margin-top:12px">ثبت خودرو</button>
+            </form>
+          </div>
+        </details>
       <?php endif; ?>
 
       <?php if ($canManualVeh): ?>
-        <section class="fleet-card">
-          <h2>رزرو دستی / تعمیرات زمان‌بندی‌شده خودرو</h2>
-          <form method="post">
-            <?= csrf_field() ?><input type="hidden" name="action" value="create_manual_reservation"><input type="hidden" name="target_type" value="vehicle">
-            <div class="fleet-grid">
-              <div class="fleet-field"><label>خودرو</label><select name="target_id" required><?php foreach ($vehicles as $v): if ((int) $v['is_active'] !== 1) continue; ?><option value="<?= (int) $v['id'] ?>"><?= e($v['vehicle_code'] . ' — ' . $v['plate_number']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>نوع</label><select name="reservation_type"><option value="maintenance">تعمیرات دوره‌ای</option><option value="unavailable">عدم دسترسی</option><option value="manual">رزرو دستی</option></select></div>
-              <div class="fleet-field"><label>شروع (شمسی)</label><?= fleet_dt_picker_html('starts_at', date('Y-m-d H:i'), true) ?></div>
-              <div class="fleet-field"><label>پایان (شمسی)</label><?= fleet_dt_picker_html('ends_at', date('Y-m-d H:i', time() + 7200), true) ?></div>
-            </div>
-            <div class="fleet-field" style="margin-top:8px"><label>توضیح / علت *</label><input name="note" required placeholder="مثلاً سرویس روغن و معاینه فنی"></div>
-            <button class="button secondary" type="submit" style="margin-top:10px">ثبت رزرو دستی</button>
-          </form>
-          <?php if ($manualVehRes): ?>
-            <h3>رزروهای دستی فعال</h3>
-            <ul class="fleet-stop-list">
-              <?php foreach ($manualVehRes as $mr): ?>
-                <li>
-                  <span><strong><?= e($mr['vehicle_code'] . ' · ' . $mr['plate_number']) ?></strong> · <span class="fleet-mono" title="<?= e($mr['starts_at'] . ' - ' . $mr['ends_at']) ?>"><?= e(fleet_fmt_dt((string) $mr['starts_at']) . ' تا ' . fleet_fmt_dt((string) $mr['ends_at'])) ?></span> — <?= e((string) $mr['note']) ?></span>
-                  <form method="post" class="fleet-inline" data-confirm="این رزرو دستی لغو شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_manual_reservation"><input type="hidden" name="target_type" value="vehicle"><input type="hidden" name="reservation_id" value="<?= (int) $mr['id'] ?>"><input name="reason" required placeholder="علت"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">لغو</button></form>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          <?php endif; ?>
-        </section>
+        <details class="fleet-drawer"<?= $manualVehRes ? ' open' : '' ?>>
+          <summary>ثبت تعمیرات زمان‌بندی‌شده یا رزرو دستی خودرو<?= $manualVehRes ? ' (' . count($manualVehRes) . ' مورد فعال)' : '' ?></summary>
+          <div class="fleet-drawer-body">
+            <form method="post">
+              <?= csrf_field() ?><input type="hidden" name="action" value="create_manual_reservation"><input type="hidden" name="target_type" value="vehicle">
+              <div class="fleet-grid">
+                <div class="fleet-field"><label>خودرو</label><select name="target_id" required><?php foreach ($vehicles as $v): if ((int) $v['is_active'] !== 1) continue; ?><option value="<?= (int) $v['id'] ?>"><?= e($v['vehicle_code'] . ' — ' . $v['plate_number']) ?></option><?php endforeach; ?></select></div>
+                <div class="fleet-field"><label>نوع</label><select name="reservation_type"><option value="maintenance">تعمیرات دوره‌ای</option><option value="unavailable">عدم دسترسی</option><option value="manual">رزرو دستی</option></select></div>
+                <div class="fleet-field"><label>شروع (شمسی)</label><?= fleet_dt_picker_html('starts_at', date('Y-m-d H:i'), true) ?></div>
+                <div class="fleet-field"><label>پایان (شمسی)</label><?= fleet_dt_picker_html('ends_at', date('Y-m-d H:i', time() + 7200), true) ?></div>
+              </div>
+              <div class="fleet-field" style="margin-top:10px"><label>توضیح / علت *</label><input name="note" required placeholder="مثلاً سرویس روغن و معاینه فنی"></div>
+              <button class="button secondary" type="submit" style="margin-top:10px">ثبت رزرو دستی</button>
+            </form>
+            <?php if ($manualVehRes): ?>
+              <h3>رزروهای فعال</h3>
+              <ul class="fleet-stop-list">
+                <?php foreach ($manualVehRes as $mr): ?>
+                  <li>
+                    <span><strong><?= e($mr['vehicle_code'] . ' · ' . $mr['plate_number']) ?></strong> · <span class="fleet-mono" title="<?= e($mr['starts_at'] . ' - ' . $mr['ends_at']) ?>"><?= e(fleet_fmt_dt((string) $mr['starts_at']) . ' تا ' . fleet_fmt_dt((string) $mr['ends_at'])) ?></span> — <?= e((string) $mr['note']) ?></span>
+                    <form method="post" class="fleet-inline" data-confirm="این رزرو دستی لغو شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_manual_reservation"><input type="hidden" name="target_type" value="vehicle"><input type="hidden" name="reservation_id" value="<?= (int) $mr['id'] ?>"><input name="reason" required placeholder="علت"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">لغو</button></form>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+          </div>
+        </details>
       <?php endif; ?>
     </div>
 
@@ -1962,18 +2277,23 @@ render_header('مدیریت ناوگان', $user);
   ?>
     <section class="fleet-card">
       <div class="fleet-card-head">
-        <h2>مقصدهای سازمانی و نقاط مکانی (<?= count($destinations) ?>)</h2>
-        <?php if ($canViewMap): ?><a class="button secondary fleet-btn-sm" href="fleet-map.php">ثبت مقصد با کلیک روی نقشه</a><?php endif; ?>
+        <h2>مکان‌های ثبت‌شده (<?= count($destinations) ?>)</h2>
+        <?php if ($canViewMap): ?><a class="button secondary fleet-btn-sm" href="fleet-map.php">ثبت مکان با کلیک روی نقشه</a><?php endif; ?>
       </div>
+      <div class="fleet-alert info" style="margin-bottom:14px">
+        ثبت مکان در این بخش <strong>اختیاری</strong> است؛ کاربران می‌توانند هنگام ثبت درخواست خودرو، مبدأ و مقصد را به‌صورت دستی تایپ کنند. ثبت مکان‌های پرتکرار صرفاً برای انتخاب سریع‌تر، محاسبهٔ مسیر روی نقشه و کنترل مجوز مکان‌های محدود کاربرد دارد.
+      </div>
+      <?php if (!$destinations): ?>
+        <div class="fleet-empty"><strong>هنوز مکانی ثبت نشده است</strong><p>برای دسترسی سریع کاربران به ساختمان‌ها و مقاصد پرتکرار، اولین مکان را از فرم زیر اضافه کنید.</p></div>
+      <?php else: ?>
       <div class="fleet-table-wrap"><table class="fleet-table">
-        <thead><tr><th>کد</th><th>عنوان / نشانی</th><th>نوع</th><th>شناسه مکانی (geo_ref)</th><th>وضعیت</th><th>مدیریت</th></tr></thead>
+        <thead><tr><th>کد</th><th>عنوان / نشانی</th><th>نوع</th><th>وضعیت</th><th>مدیریت</th></tr></thead>
         <tbody>
         <?php foreach ($destinations as $d): ?>
           <tr>
             <td class="fleet-mono"><?= e((string) $d['destination_code']) ?></td>
-            <td><strong><?= e((string) $d['title']) ?></strong><?php if ((int) $d['is_restricted'] === 1): ?> <span class="fleet-pill bad">محدود</span><?php endif; ?><br><span class="fleet-muted"><?= e((string) ($d['address_snapshot'] ?? '')) ?></span></td>
+            <td><strong><?= e((string) $d['title']) ?></strong><?php if ((int) $d['is_restricted'] === 1): ?> <span class="fleet-pill bad">نیازمند مجوز</span><?php endif; ?><br><span class="fleet-muted"><?= e((string) ($d['address_snapshot'] ?? '')) ?></span></td>
             <td><?= e(fleet_label_destination_type((string) $d['destination_type'])) ?></td>
-            <td class="fleet-mono" style="font-size:0.75rem"><?= e((string) $d['geo_ref']) ?></td>
             <td><span class="fleet-pill <?= (int) $d['is_active'] === 1 ? '' : 'bad' ?>"><?= (int) $d['is_active'] === 1 ? 'فعال' : 'غیرفعال' ?></span></td>
             <td>
               <?php if ($canManageDest): ?>
@@ -1988,7 +2308,7 @@ render_header('مدیریت ناوگان', $user);
                       <label class="fleet-check"><input type="checkbox" name="is_restricted" value="1" <?= (int) $d['is_restricted'] === 1 ? 'checked' : '' ?>> محدود</label>
                       <button class="button fleet-btn-sm" type="submit">ذخیره</button>
                     </form>
-                    <form method="post" class="fleet-inline" data-confirm="وضعیت فعال/غیرفعال این مقصد تغییر کند؟">
+                    <form method="post" class="fleet-inline" data-confirm="وضعیت فعال/غیرفعال این مکان تغییر کند؟">
                       <?= csrf_field() ?><input type="hidden" name="action" value="toggle_destination_active"><input type="hidden" name="destination_id" value="<?= (int) $d['id'] ?>"><input type="hidden" name="is_active" value="<?= (int) $d['is_active'] === 1 ? '0' : '1' ?>">
                       <input name="reason" placeholder="توضیح (اختیاری)">
                       <button class="button secondary fleet-btn-sm" type="submit"><?= (int) $d['is_active'] === 1 ? 'غیرفعال‌کردن' : 'فعال‌کردن' ?></button>
@@ -2001,66 +2321,71 @@ render_header('مدیریت ناوگان', $user);
         <?php endforeach; ?>
         </tbody>
       </table></div>
+      <?php endif; ?>
     </section>
 
-    <div class="fleet-grid-2">
+    <div class="fleet-drawer-row">
       <?php if ($canManageDest): ?>
-        <section class="fleet-card">
-          <h2>ثبت مقصد جدید</h2>
-          <form method="post">
-            <?= csrf_field() ?><input type="hidden" name="action" value="save_destination">
-            <div class="fleet-grid">
-              <div class="fleet-field"><label>کد مقصد (انگلیسی) *</label><input name="destination_code" required placeholder="HQ-TEH" dir="ltr" data-fa-digits="off"></div>
-              <div class="fleet-field"><label>عنوان مقصد *</label><input name="title" required placeholder="ساختمان مرکزی"></div>
-              <div class="fleet-field"><label>نوع مقصد</label><select name="destination_type"><option value="office">اداری / سازمانی</option><option value="city">شهری</option><option value="restricted">محدود</option><option value="other">سایر</option></select></div>
-              <div class="fleet-field"><label>شناسه مکانی (UUID) <?= $geoConfigured ? '*' : '(اختیاری در حالت بدون نقشه)' ?></label><input name="geo_ref" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'UUID از نقشه عمومی' : 'خالی = تولید خودکار UUID' ?>" dir="ltr" data-fa-digits="off"></div>
-            </div>
-            <div class="fleet-field" style="margin-top:8px"><label>نشانی نمایشی</label><input name="address_snapshot" maxlength="500"></div>
-            <label class="fleet-check"><input type="checkbox" name="is_restricted" value="1"> مقصد محدود است (نیازمند مجوز راننده)</label>
-            <button class="button" type="submit" style="margin-top:8px">ثبت مقصد</button>
-          </form>
-        </section>
-
-        <section class="fleet-card">
-          <h2>مجوزهای رانندگان برای مقصدهای محدود</h2>
-          <?php if ($restrictedDests): ?>
-            <form method="post" style="margin-bottom:12px">
-              <?= csrf_field() ?><input type="hidden" name="action" value="grant_destination_permission">
+        <details class="fleet-drawer" id="drawerAddDest"<?= !$destinations ? ' open' : '' ?>>
+          <summary>ثبت مکان سازمانی جدید</summary>
+          <div class="fleet-drawer-body">
+            <form method="post">
+              <?= csrf_field() ?><input type="hidden" name="action" value="save_destination">
               <div class="fleet-grid">
-                <div class="fleet-field"><label>راننده</label><select name="driver_id" required><?php foreach ($activeDrivers as $ad): ?><option value="<?= (int) $ad['id'] ?>"><?= e((string) $ad['full_name']) ?></option><?php endforeach; ?></select></div>
-                <div class="fleet-field"><label>مقصد محدود</label><select name="destination_id" required><?php foreach ($restrictedDests as $rd): ?><option value="<?= (int) $rd['id'] ?>"><?= e((string) $rd['title']) ?></option><?php endforeach; ?></select></div>
-                <div class="fleet-field"><label>شروع اعتبار (شمسی)</label><?= fleet_dt_picker_html('valid_from', date('Y-m-d H:i'), true) ?></div>
-                <div class="fleet-field"><label>پایان اعتبار (اختیاری)</label><?= fleet_dt_picker_html('valid_until', null, false) ?></div>
+                <div class="fleet-field"><label>کد مکان (انگلیسی) *</label><input name="destination_code" required placeholder="HQ-TEH" dir="ltr" data-fa-digits="off"></div>
+                <div class="fleet-field"><label>عنوان مکان *</label><input name="title" required placeholder="ساختمان مرکزی"></div>
+                <div class="fleet-field"><label>نوع مکان</label><select name="destination_type"><option value="office">اداری / سازمانی</option><option value="city">شهری</option><option value="restricted">محدود (نیازمند مجوز)</option><option value="other">سایر</option></select></div>
+                <div class="fleet-field"><label>شناسه نقشه <?= $geoConfigured ? '*' : '(اختیاری — تولید خودکار)' ?></label><input name="geo_ref" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'شناسه از نقشه آفلاین' : 'خالی بگذارید' ?>" dir="ltr" data-fa-digits="off"></div>
               </div>
-              <div class="fleet-field" style="margin-top:6px"><label>دلیل</label><input name="reason" placeholder="حکم/مجوز ورود"></div>
-              <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">اعطای مجوز</button>
+              <div class="fleet-field" style="margin-top:10px"><label>نشانی نمایشی</label><input name="address_snapshot" maxlength="500" placeholder="مثلاً خیابان آزادی، ساختمان شماره ۱"></div>
+              <label class="fleet-check"><input type="checkbox" name="is_restricted" value="1"> مکان محدود است (ورود نیازمند مجوز راننده)</label>
+              <button class="button" type="submit" style="margin-top:10px">ثبت مکان</button>
             </form>
-          <?php else: ?><p class="fleet-muted">مقصد محدود فعالی تعریف نشده است.</p><?php endif; ?>
-          <?php if ($perms): ?>
-            <ul class="fleet-stop-list">
-              <?php foreach ($perms as $p): ?>
-                <li>
-                  <span><strong><?= e((string) $p['driver_name']) ?></strong> ← <?= e((string) $p['destination_title']) ?> <span class="fleet-pill <?= (int) $p['is_active'] === 1 ? '' : 'bad' ?>"><?= (int) $p['is_active'] === 1 ? 'فعال' : 'لغوشده' ?></span><br><span class="fleet-muted fleet-mono"><?= e(fleet_fmt_dt((string) $p['valid_from']) . ' تا ' . ($p['valid_until'] ? fleet_fmt_dt((string) $p['valid_until']) : 'نامحدود')) ?></span></span>
-                  <?php if ((int) $p['is_active'] === 1): ?>
-                    <form method="post" class="fleet-inline" data-confirm="این مجوز لغو شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="revoke_destination_permission"><input type="hidden" name="permission_id" value="<?= (int) $p['id'] ?>"><input name="reason" required placeholder="علت لغو"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">لغو</button></form>
-                  <?php endif; ?>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          <?php endif; ?>
-        </section>
+          </div>
+        </details>
+
+        <details class="fleet-drawer"<?= $perms ? ' open' : '' ?>>
+          <summary>مجوزهای دائمی رانندگان برای مکان‌های محدود<?= $perms ? ' (' . count($perms) . ')' : '' ?></summary>
+          <div class="fleet-drawer-body">
+            <?php if ($restrictedDests): ?>
+              <form method="post" style="margin-bottom:12px">
+                <?= csrf_field() ?><input type="hidden" name="action" value="grant_destination_permission">
+                <div class="fleet-grid">
+                  <div class="fleet-field"><label>راننده</label><select name="driver_id" required><?php foreach ($activeDrivers as $ad): ?><option value="<?= (int) $ad['id'] ?>"><?= e((string) $ad['full_name']) ?></option><?php endforeach; ?></select></div>
+                  <div class="fleet-field"><label>مکان محدود</label><select name="destination_id" required><?php foreach ($restrictedDests as $rd): ?><option value="<?= (int) $rd['id'] ?>"><?= e((string) $rd['title']) ?></option><?php endforeach; ?></select></div>
+                  <div class="fleet-field"><label>شروع اعتبار (شمسی)</label><?= fleet_dt_picker_html('valid_from', date('Y-m-d H:i'), true) ?></div>
+                  <div class="fleet-field"><label>پایان اعتبار (اختیاری)</label><?= fleet_dt_picker_html('valid_until', null, false) ?></div>
+                </div>
+                <div class="fleet-field" style="margin-top:8px"><label>دلیل</label><input name="reason" placeholder="حکم یا مجوز ورود"></div>
+                <button class="button fleet-btn-sm" type="submit" style="margin-top:10px">اعطای مجوز</button>
+              </form>
+            <?php else: ?><p class="fleet-muted">مکان محدود فعالی تعریف نشده است.</p><?php endif; ?>
+            <?php if ($perms): ?>
+              <ul class="fleet-stop-list">
+                <?php foreach ($perms as $p): ?>
+                  <li>
+                    <span><strong><?= e((string) $p['driver_name']) ?></strong> ← <?= e((string) $p['destination_title']) ?> <span class="fleet-pill <?= (int) $p['is_active'] === 1 ? '' : 'bad' ?>"><?= (int) $p['is_active'] === 1 ? 'فعال' : 'لغوشده' ?></span><br><span class="fleet-muted fleet-mono"><?= e(fleet_fmt_dt((string) $p['valid_from']) . ' تا ' . ($p['valid_until'] ? fleet_fmt_dt((string) $p['valid_until']) : 'نامحدود')) ?></span></span>
+                    <?php if ((int) $p['is_active'] === 1): ?>
+                      <form method="post" class="fleet-inline" data-confirm="این مجوز لغو شود؟"><?= csrf_field() ?><input type="hidden" name="action" value="revoke_destination_permission"><input type="hidden" name="permission_id" value="<?= (int) $p['id'] ?>"><input name="reason" required placeholder="علت لغو"><button class="button fleet-btn-sm fleet-btn-danger" type="submit">لغو</button></form>
+                    <?php endif; ?>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+          </div>
+        </details>
       <?php endif; ?>
-    </div>
 
     <?php if ($canException): ?>
-      <section class="fleet-card">
-        <h2>استثناهای موقت مقصدهای محدود (<code>fleet_destination_exceptions</code>)</h2>
+      <details class="fleet-drawer"<?= $exceptions ? ' open' : '' ?>>
+        <summary>مجوزهای موقت (استثنا) برای مکان‌های محدود<?= $exceptions ? ' (' . count($exceptions) . ')' : '' ?></summary>
+        <div class="fleet-drawer-body">
         <?php if ($restrictedDests): ?>
           <form method="post" style="margin-bottom:12px">
             <?= csrf_field() ?><input type="hidden" name="action" value="grant_destination_exception">
             <div class="fleet-grid">
               <div class="fleet-field"><label>راننده</label><select name="driver_id" required><?php foreach ($activeDrivers as $ad): ?><option value="<?= (int) $ad['id'] ?>"><?= e((string) $ad['full_name']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>مقصد محدود</label><select name="destination_id" required><?php foreach ($restrictedDests as $rd): ?><option value="<?= (int) $rd['id'] ?>"><?= e((string) $rd['title']) ?></option><?php endforeach; ?></select></div>
+              <div class="fleet-field"><label>مکان محدود</label><select name="destination_id" required><?php foreach ($restrictedDests as $rd): ?><option value="<?= (int) $rd['id'] ?>"><?= e((string) $rd['title']) ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>شروع استثنا (شمسی) *</label><?= fleet_dt_picker_html('valid_from', date('Y-m-d H:i'), true) ?></div>
               <div class="fleet-field"><label>پایان استثنا (شمسی) *</label><?= fleet_dt_picker_html('valid_until', date('Y-m-d H:i', time() + 86400), true) ?></div>
               <div class="fleet-field"><label>شناسه مأموریت (اختیاری)</label><input type="number" name="mission_id" min="1" placeholder="خالی = عمومی در بازه" dir="ltr"></div>
@@ -2092,8 +2417,10 @@ render_header('مدیریت ناوگان', $user);
             </tbody>
           </table></div>
         <?php endif; ?>
-      </section>
+        </div>
+      </details>
     <?php endif; ?>
+    </div>
 
   <?php elseif ($sub === 'executive-services'):
       $canManageExec = user_can($user, 'fleet.executive_service.manage');
@@ -2118,7 +2445,7 @@ render_header('مدیریت ناوگان', $user);
           <a class="button secondary fleet-btn-sm" href="fleet-map.php?mode=pick-home">انتخاب محرمانه منزل روی نقشه</a>
         <?php endif; ?>
       </div>
-      <div class="fleet-alert info">حریم خصوصی: شناسه‌های منزل مدیران (<code>home_geo_ref</code>) در نقشه عمومی جست‌وجو نمی‌شوند و هنگام مسیریابی سرویس مدیران، هندسه دقیق خیابان منزل (<code>shape</code> و <code>maneuvers</code>) حذف و تنها مسافت و زمان محاسبه و ممیزی می‌شود.</div>
+      <div class="fleet-alert info" style="margin-bottom:12px">حفاظت از حریم خصوصی: نشانی منزل مدیران در نقشهٔ عمومی نمایش یا جست‌وجو نمی‌شود و هنگام محاسبهٔ مسیر تنها مسافت و زمان تقریبی ثبت می‌گردد.</div>
       <?php if ($preHomeGeo !== ''): ?>
         <div class="fleet-alert ok" style="margin-top:8px">شناسه محرمانه منزل ثبت‌شده روی نقشه (<code class="fleet-mono"><?= e($preHomeGeo) ?></code>) به‌صورت خودکار در فرم افزودن عضو قرار گرفت.</div>
       <?php endif; ?>
@@ -2160,7 +2487,10 @@ render_header('مدیریت ناوگان', $user);
         </table></div>
       <?php endif; ?>
       <?php if ($canManageExec): ?>
-        <div class="fleet-grid-2" style="margin-top:12px">
+        <details class="fleet-drawer" id="drawerAddExec" style="margin-top:14px"<?= (!$services || $preHomeGeo !== '') ? ' open' : '' ?>>
+          <summary>مدیریت و تنظیم سرویس‌ها (تعریف سرویس، اعضا، توقف‌ها و اجرای روزانه)</summary>
+          <div class="fleet-drawer-body">
+          <div class="fleet-grid-2">
           <form method="post" class="fleet-details-box">
             <h3>۱) تعریف سرویس جدید</h3>
             <?= csrf_field() ?><input type="hidden" name="action" value="save_executive_service">
@@ -2182,7 +2512,7 @@ render_header('مدیریت ناوگان', $user);
             <div class="fleet-grid">
               <div class="fleet-field"><label>سرویس</label><select name="service_id" required><?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>"><?= e($s['title'] . ' (' . ($s['service_period'] === 'morning' ? 'صبح' : 'عصر') . ')') ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>کاربر / مدیر</label><select name="user_id" required><?php foreach ($execUsers as $eu): ?><option value="<?= (int) $eu['id'] ?>"><?= e($eu['full_name']) ?></option><?php endforeach; ?></select></div>
-              <div class="fleet-field"><label>شناسه منزل (home_geo_ref) <?= $geoConfigured ? '*' : '(اختیاری بدون نقشه)' ?></label><input name="home_geo_ref" value="<?= e($preHomeGeo) ?>" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'از دکمه نقشه انتخاب کنید یا UUID' : 'خالی = تولید خودکار UUID محرمانه' ?>" dir="ltr" data-fa-digits="off"></div>
+              <div class="fleet-field"><label>شناسه محرمانه منزل <?= $geoConfigured ? '*' : '(اختیاری — تولید خودکار)' ?></label><input name="home_geo_ref" value="<?= e($preHomeGeo) ?>" <?= $geoConfigured ? 'required' : '' ?> placeholder="<?= $geoConfigured ? 'از نقشه انتخاب کنید' : 'خالی بگذارید' ?>" dir="ltr" data-fa-digits="off"></div>
               <div class="fleet-field"><label>ترتیب عضو (1..N)</label><input type="number" name="pickup_sequence" min="1" max="998" value="1" required dir="ltr"></div>
               <div class="fleet-field"><label>شروع اعتبار (شمسی) *</label><input type="text" data-jalali name="valid_from" value="<?= e($todayJalali) ?>" required dir="ltr"></div>
               <div class="fleet-field"><label>پایان اعتبار (شمسی)</label><input type="text" data-jalali name="valid_until" dir="ltr"></div>
@@ -2198,13 +2528,13 @@ render_header('مدیریت ناوگان', $user);
               <div class="fleet-field"><label>سرویس</label><select name="service_id" required><?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>"><?= e($s['title'] . ' (' . ($s['service_period'] === 'morning' ? 'صبح' : 'عصر') . ')') ?></option><?php endforeach; ?></select></div>
               <div class="fleet-field"><label>نوع توقف</label><select name="stop_type"><option value="dropoff">پیاده‌کردن (سرویس صبح)</option><option value="pickup">سوارکردن (سرویس عصر)</option></select></div>
               <div class="fleet-field"><label>شماره ترتیب *</label><input type="number" name="sequence_no" min="1" max="999" value="1" required dir="ltr"></div>
-              <div class="fleet-field"><label>مقصد سازمانی</label><select name="geo_ref" required><?php foreach ($officeDests as $od): ?><option value="<?= e(strtolower((string) $od['geo_ref'])) ?>"><?= e($od['title'] . ' (' . $od['destination_code'] . ')') ?></option><?php endforeach; ?></select></div>
+              <div class="fleet-field"><label>مکان سازمانی</label><select name="geo_ref" required><?php foreach ($officeDests as $od): ?><option value="<?= e(strtolower((string) $od['geo_ref'])) ?>"><?= e($od['title'] . ' (' . $od['destination_code'] . ')') ?></option><?php endforeach; ?></select></div>
             </div>
             <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">ثبت توقف سازمانی</button>
           </form>
 
           <form method="post" class="fleet-details-box">
-            <h3>۴) ایجاد اجرای روزانه سرویس (با Snapshot)</h3>
+            <h3>۴) ایجاد اجرای روزانه سرویس</h3>
             <?= csrf_field() ?><input type="hidden" name="action" value="create_executive_run">
             <div class="fleet-grid">
               <div class="fleet-field"><label>سرویس</label><select name="service_id" required><?php foreach ($services as $s): ?><option value="<?= (int) $s['id'] ?>"><?= e($s['title']) ?></option><?php endforeach; ?></select></div>
@@ -2217,7 +2547,9 @@ render_header('مدیریت ناوگان', $user);
             <button class="button fleet-btn-sm" type="submit" style="margin-top:8px">ایجاد اجرا و رزرو</button>
           </form>
           <?php endif; ?>
-        </div>
+          </div>
+          </div>
+        </details>
       <?php endif; ?>
     </section>
 
@@ -2354,7 +2686,7 @@ render_header('مدیریت ناوگان', $user);
   ?>
     <section class="fleet-card">
       <div class="fleet-card-head">
-        <h2>گزارش عملکرد ناوگان و خروجی CSV (ایمن در برابر فرمول اکسل)</h2>
+        <h2>گزارش عملکرد ناوگان و دریافت فایل اکسل (CSV)</h2>
         <div class="fleet-inline">
           <a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('reports', ['from' => $from, 'to' => $to, 'export' => 'requests'])) ?>">CSV درخواست‌ها</a>
           <a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('reports', ['from' => $from, 'to' => $to, 'export' => 'drivers'])) ?>">CSV کارکرد رانندگان</a>
@@ -2532,6 +2864,7 @@ render_header('مدیریت ناوگان', $user);
       </section>
     </div>
   <?php endif; ?>
+  </div>
 </main>
 <script src="assets/fleet.js?v=<?= e($assetVer) ?>" defer></script>
 <?php render_footer(); ?>

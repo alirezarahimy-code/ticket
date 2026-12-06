@@ -1,37 +1,63 @@
+/**
+ * Fleet Management UI behaviors (external script — 100% compatible with strict CSP).
+ * Handles:
+ *  - Optional saved-place quick-picker <-> manual text input sync
+ *  - Paired Jalali calendar date picker + HH:MM time selector for [data-fleet-dt="1"]
+ *  - Round-trip checkbox toggling return-at requirement & visual state
+ *  - Internal page sub-tabs ([data-fleet-tab])
+ *  - Drawer jump buttons ([data-open-drawer])
+ *  - Auto-submit filter dropdowns ([data-auto-submit="1"])
+ *  - Driver default vehicle sync on transfer / executive run forms ([data-sync-vehicle="1"])
+ *  - Printable trip voucher button ([data-print-btn="1"])
+ */
 (function () {
   'use strict';
 
-  function normDigits(s) {
-    return String(s || '').replace(/[۰-۹٠-٩]/g, function (d) {
-      var fa = '۰۱۲۳۴۵۶۷۸۹'.indexOf(d);
-      if (fa !== -1) return String(fa);
-      var ar = '٠١٢٣٤٥٦٧٨٩'.indexOf(d);
-      return ar !== -1 ? String(ar) : d;
-    });
+  function normDigits(val) {
+    return String(val || '')
+      .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+      .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
   }
 
-  function initFleetUi() {
-    // 1. Auto-fill Persian origin/destination labels when selecting a saved destination on new-request.
-    function syncSelectLabel(selId, inpId) {
-      var sel = document.getElementById(selId);
-      var inp = document.getElementById(inpId);
-      if (!sel || !inp) return;
-      var apply = function () {
+  function ready(fn) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', fn, { once: true });
+    } else {
+      fn();
+    }
+  }
+
+  ready(function () {
+    // 1. Optional saved-place quick-picker <-> manual text sync (origin, destination, waypoints, edit form).
+    document.querySelectorAll('select[data-place-target]').forEach(function (sel) {
+      var targetId = sel.getAttribute('data-place-target');
+      var inp = targetId ? document.getElementById(targetId) : null;
+      if (!inp) return;
+      var applyFromSelect = function (overwriteIfManual) {
         var opt = sel.options[sel.selectedIndex];
-        if (opt && opt.dataset && opt.dataset.title && (!inp.value || inp.dataset.auto === '1')) {
-          inp.value = opt.dataset.title;
-          inp.dataset.auto = '1';
+        var title = (opt && opt.dataset && opt.dataset.title) ? opt.dataset.title : '';
+        if (sel.value && title) {
+          if (overwriteIfManual || inp.value.trim() === '' || inp.dataset.autoFilled === '1') {
+            inp.value = title;
+            inp.dataset.autoFilled = '1';
+          }
+        } else if (overwriteIfManual && inp.dataset.autoFilled === '1') {
+          inp.value = '';
+          inp.dataset.autoFilled = '0';
         }
       };
-      sel.addEventListener('change', apply);
+      sel.addEventListener('change', function () { applyFromSelect(true); });
       inp.addEventListener('input', function () {
-        inp.dataset.auto = '0';
+        var opt = sel.options[sel.selectedIndex];
+        var title = (opt && opt.dataset && opt.dataset.title) ? opt.dataset.title : '';
+        if (sel.value && inp.value.trim() !== title) {
+          inp.dataset.autoFilled = '0';
+        }
       });
-      apply();
-    }
-
-    syncSelectLabel('fOriginGeo', 'fOriginLabel');
-    syncSelectLabel('fDestGeo', 'fDestLabel');
+      if (sel.value && inp.value.trim() === '') {
+        applyFromSelect(false);
+      }
+    });
 
     // 2. Auto-submit filter dropdowns (replaces inline onchange blocked by strict CSP).
     document.querySelectorAll('select[data-auto-submit="1"]').forEach(function (sel) {
@@ -40,7 +66,7 @@
       });
     });
 
-    // 3. Sync driver's default vehicle_id hidden field on transfer & executive-run forms (CSP-safe).
+    // 3. Sync driver's default vehicle_id hidden field on transfer & executive-run forms.
     document.querySelectorAll('select[data-sync-vehicle="1"]').forEach(function (sel) {
       var applyVehicle = function () {
         var opt = sel.options[sel.selectedIndex];
@@ -52,14 +78,48 @@
       applyVehicle();
     });
 
-    // 4. Print trip voucher button (CSP-safe replacement for inline onclick="window.print()").
+    // 4. Print trip voucher button (CSP-safe replacement for inline onclick).
     document.querySelectorAll('[data-print-btn="1"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         window.print();
       });
     });
 
-    // 5. Enhance [data-fleet-dt="1"] into paired Jalali calendar picker + HH:MM time selector.
+    // 5. Header buttons that open & scroll to a collapsible drawer (<details>).
+    document.querySelectorAll('[data-open-drawer]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-open-drawer');
+        var el = id ? document.getElementById(id) : null;
+        if (!el) return;
+        el.open = true;
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        var firstInput = el.querySelector('input:not([type="hidden"]), select, textarea');
+        if (firstInput) firstInput.focus({ preventScroll: true });
+      });
+    });
+
+    // 6. Lightweight internal sub-tabs ([data-fleet-tabs]).
+    document.querySelectorAll('[data-fleet-tabs]').forEach(function (bar) {
+      var buttons = bar.querySelectorAll('[data-fleet-tab]');
+      if (!buttons.length) return;
+      var activate = function (tabName) {
+        buttons.forEach(function (b) {
+          var isOn = b.getAttribute('data-fleet-tab') === tabName;
+          b.classList.toggle('active', isOn);
+          b.setAttribute('aria-selected', isOn ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-fleet-panel]').forEach(function (p) {
+          p.hidden = p.getAttribute('data-fleet-panel') !== tabName;
+        });
+      };
+      buttons.forEach(function (b) {
+        b.addEventListener('click', function () {
+          activate(b.getAttribute('data-fleet-tab'));
+        });
+      });
+    });
+
+    // 7. Enhance [data-fleet-dt="1"] into paired Jalali calendar picker + HH:MM time selector.
     document.querySelectorAll('input[data-fleet-dt="1"]').forEach(function (orig) {
       if (orig.dataset.fleetDtBound === '1') return;
       orig.dataset.fleetDtBound = '1';
@@ -152,11 +212,12 @@
       syncCombined();
     });
 
-    // 6. Toggle return-at requirement AFTER .fleet-dt-pair exists (supports both new-request & request-detail edit).
+    // 8. Toggle return-at requirement & visual dim state AFTER .fleet-dt-pair exists.
     document.querySelectorAll('input[type="checkbox"][name="return_required"]').forEach(function (retCheck) {
       var form = retCheck.form;
       var retInput = form ? form.querySelector('input[name="return_at"]') : null;
       if (!retInput) return;
+      var retBox = retInput.closest('.fleet-return-box');
       var syncRet = function () {
         var on = Boolean(retCheck.checked);
         var wrap = retInput.nextElementSibling;
@@ -167,15 +228,12 @@
         } else if (retInput.type !== 'hidden') {
           retInput.required = on;
         }
+        if (retBox) {
+          retBox.classList.toggle('is-disabled', !on);
+        }
       };
       retCheck.addEventListener('change', syncRet);
       syncRet();
     });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initFleetUi);
-  } else {
-    initFleetUi();
-  }
+  });
 })();

@@ -344,6 +344,36 @@ try {
     ok('support_manager sees fleet.destination.exception form', str_contains(http_req($baseUrl . '/fleet.php?page=destinations', 'GET', $cookieAdmin)['body'], 'grant_destination_exception'));
     ok('CSP-safe external assets/fleet.js is linked', str_contains($detailRes['body'], 'assets/fleet.js?v='));
 
+    // 3b. Standalone topbar chrome integrity (food menu restored + logout/search point to index.php + grouped sidebar)
+    ok(
+        'Food management menu link is visible on standalone fleet.php for authorized user',
+        str_contains($detailRes['body'], 'index.php?page=food-ticket') && str_contains($detailRes['body'], 'سامانه مدیریت غذا')
+    );
+    ok(
+        'Standalone fleet.php header logout & global search forms target index.php',
+        str_contains($detailRes['body'], 'action="index.php" class="logout-form"') && str_contains($detailRes['body'], 'class="global-search header-search" method="get" action="index.php"')
+    );
+    ok('Grouped RTL sidebar renders on fleet.php', str_contains($detailRes['body'], 'class="fleet-sidebar'));
+
+    // 3c. Manual free-text trip request via real HTTP POST (empty geo_refs + manual waypoint)
+    $newReqBody = http_req($baseUrl . '/fleet.php?page=new-request', 'GET', $cookieAdmin)['body'];
+    $csrfManual = extract_csrf($newReqBody);
+    $manualPost = http_req($baseUrl . '/fleet.php?page=new-request', 'POST', $cookieAdmin, [
+        'csrf' => $csrfManual,
+        'action' => 'create_request',
+        'origin_geo_ref' => '',
+        'origin' => 'خیابان آزادی، ساختمان مرکزی',
+        'destination_geo_ref' => '',
+        'destination' => 'اداره کل فناوری اطلاعات',
+        'required_at' => '1405/10/10 09:30',
+        'purpose' => 'تست ثبت درخواست با نشانی دستی از مرورگر',
+        'outbound_waypoints' => [''],
+        'outbound_waypoint_texts' => ['میدان ولیعصر'],
+    ]);
+    $manualSavedCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_request_stops WHERE geo_ref IS NULL AND notes = 'اداره کل فناوری اطلاعات'")->fetchColumn();
+    $manualWpSaved = (int) $pdo->query("SELECT COUNT(*) FROM fleet_request_stops WHERE geo_ref IS NULL AND stop_type = 'waypoint' AND notes = 'میدان ولیعصر'")->fetchColumn();
+    ok('HTTP POST creates manual free-text trip request + waypoint with NULL geo_ref', $manualPost['status'] === 302 && $manualSavedCount === 1 && $manualWpSaved === 1, "status={$manualPost['status']} saved={$manualSavedCount} wp={$manualWpSaved}");
+
     // 4. Test real POST without vehicle_id (proving server-side default_vehicle_id fallback works without JS!)
     $execPage = http_req($baseUrl . '/fleet.php?page=executive-services', 'GET', $cookieAdmin);
     $csrf = extract_csrf($execPage['body']);

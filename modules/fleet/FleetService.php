@@ -50,20 +50,31 @@ function fleet_is_valid_date(string $value): bool
     return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
 }
 
+function fleet_stop_identity_key(array $stop): string
+{
+    $geoRef = strtolower(trim((string) ($stop['geo_ref'] ?? '')));
+    if ($geoRef !== '') {
+        return 'geo:' . $geoRef;
+    }
+    $notes = trim((string) ($stop['notes'] ?? ''));
+    $norm = preg_replace('/\s+/u', ' ', mb_strtolower($notes, 'UTF-8')) ?? mb_strtolower($notes, 'UTF-8');
+    return $norm !== '' ? ('txt:' . $norm) : '';
+}
+
 function fleet_validate_request_stop_sequence(array $stops, bool $returnRequired): void
 {
     if (count($stops) < ($returnRequired ? 4 : 2) || count($stops) > 12) throw new RuntimeException('تعداد توقف‌های درخواست خارج از محدوده مجاز است.');
     $types = [];
-    $geoRefs = [];
+    $keys = [];
     foreach (array_values($stops) as $index => $stop) {
         $sequence = (int) ($stop['sequence_no'] ?? 0);
         $type = (string) ($stop['stop_type'] ?? '');
-        $geoRef = trim((string) ($stop['geo_ref'] ?? ''));
-        if ($sequence !== $index + 1 || !in_array($type, ['pickup', 'dropoff', 'waypoint'], true) || $geoRef === '') {
-            throw new RuntimeException('ترتیب یا نوع یکی از توقف‌های درخواست معتبر نیست.');
+        $key = fleet_stop_identity_key($stop);
+        if ($sequence !== $index + 1 || !in_array($type, ['pickup', 'dropoff', 'waypoint'], true) || $key === '') {
+            throw new RuntimeException('ترتیب، نوع یا نشانی یکی از توقف‌های درخواست معتبر نیست.');
         }
         $types[] = $type;
-        $geoRefs[] = $geoRef;
+        $keys[] = $key;
     }
     if ($types[0] !== 'pickup' || $types[count($types) - 1] !== 'dropoff') throw new RuntimeException('اولین توقف باید مبدأ و آخرین توقف باید مقصد نهایی باشد.');
     $pickupIndexes = array_keys($types, 'pickup', true);
@@ -75,7 +86,7 @@ function fleet_validate_request_stop_sequence(array $stops, bool $returnRequired
         if (count($pickupIndexes) !== 2 || count($dropoffIndexes) !== 2 || $pickupIndexes[0] !== 0 || $dropoffIndexes[1] !== count($types) - 1 || $pickupIndexes[1] !== $dropoffIndexes[0] + 1) {
             throw new RuntimeException('ساختار رفت‌وبرگشت باید شامل مبدأ، توقف‌های میانی رفت، مقصد، شروع بازگشت و مقصد نهایی بازگشت باشد.');
         }
-        if ($geoRefs[$dropoffIndexes[0]] !== $geoRefs[$pickupIndexes[1]] || $geoRefs[$pickupIndexes[0]] !== $geoRefs[$dropoffIndexes[1]]) {
+        if ($keys[$dropoffIndexes[0]] !== $keys[$pickupIndexes[1]] || $keys[$pickupIndexes[0]] !== $keys[$dropoffIndexes[1]]) {
             throw new RuntimeException('مبدأ/مقصد مسیر بازگشت با مسیر رفت یکسان نیست.');
         }
         for ($i = 1; $i < $dropoffIndexes[0]; $i++) if ($types[$i] !== 'waypoint') throw new RuntimeException('بین مبدأ و مقصد رفت فقط توقف میانی مجاز است.');
@@ -162,17 +173,25 @@ function fleet_driver_has_restricted_access(PDO $pdo, int $driverId, int $destin
 /**
  * Run vehicle routing HTTP call strictly OUTSIDE any InnoDB FOR UPDATE transaction.
  */
-function fleet_evaluate_route_feasibility(array $geoRefs, bool $geoRefsResolved, string $logContext = '', string $profile = 'auto'): array
+function fleet_evaluate_route_feasibility(array $geoRefs, bool $geoRefsResolved, string $logContext = '', string $profile = 'auto', bool $hasManualStops = false): array
 {
-    if (!$geoRefsResolved || count($geoRefs) < 2) {
-        return ['route_status' => 'unresolved', 'route_result' => null, 'route_mode' => 'unresolved', 'warning' => 'یک یا چند نقطه مکانی معتبر یا فعال نیست.'];
+    if (!$geoRefsResolved) {
+        return ['route_status' => 'unresolved', 'route_result' => null, 'route_mode' => 'unresolved', 'warning' => 'یک یا چند مکان ثبت‌شده در مسیر دیگر معتبر یا فعال نیست.'];
+    }
+    if ($hasManualStops || count($geoRefs) < 2) {
+        return [
+            'route_status' => 'manual_address',
+            'route_result' => null,
+            'route_mode' => 'capacity_fallback',
+            'warning' => 'یک یا چند نقطهٔ مسیر به‌صورت دستی وارد شده است؛ بررسی بر اساس ظرفیت خودرو، حضور راننده، رزرو و مجوز انجام شد.',
+        ];
     }
     if (!function_exists('fleet_geo_configured') || !fleet_geo_configured() || !function_exists('fleet_geo_route_vehicle')) {
         return [
             'route_status' => 'not_configured',
             'route_result' => null,
             'route_mode' => 'capacity_fallback',
-            'warning' => 'سرویس مسیریابی آفلاین (fleet_geo) فعال نیست؛ بررسی بر اساس ظرفیت، حضور، رزرو و مجوز مقصد انجام شد.',
+            'warning' => 'سرویس نقشه و مسیریابی آفلاین فعال نیست؛ بررسی بر اساس ظرفیت، حضور، رزرو و مجوز انجام شد.',
         ];
     }
     try {
@@ -198,13 +217,16 @@ function fleet_stops_signature(array $stops): string
 {
     $normalized = [];
     foreach ($stops as $stop) {
+        $notes = trim((string) ($stop['notes'] ?? ''));
+        $notesNorm = preg_replace('/\s+/u', ' ', mb_strtolower($notes, 'UTF-8')) ?? mb_strtolower($notes, 'UTF-8');
         $normalized[] = [
             (int) ($stop['sequence_no'] ?? 0),
             (string) ($stop['stop_type'] ?? ''),
             strtolower(trim((string) ($stop['geo_ref'] ?? ''))),
+            $notesNorm,
         ];
     }
-    return hash('sha256', json_encode($normalized, JSON_UNESCAPED_SLASHES) ?: '');
+    return hash('sha256', json_encode($normalized, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '');
 }
 
 function fleet_request_event(PDO $pdo, int $requestId, int $actorId, string $code, ?string $from, ?string $to, string $reason = '', array $meta = []): void
@@ -258,39 +280,72 @@ function fleet_create_request(array $user, array $input): int
     $purpose = mb_substr($purpose, 0, 500, 'UTF-8');
     $origin = mb_substr($origin, 0, 500, 'UTF-8');
     $destination = mb_substr($destination, 0, 500, 'UTF-8');
-    $originGeo = strtolower(trim((string) ($input['origin_geo_ref'] ?? '')));
-    $destGeo = strtolower(trim((string) ($input['destination_geo_ref'] ?? '')));
-    if ($destGeo === '' || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $destGeo)) {
-        throw new RuntimeException('برای ثبت درخواست، مقصد باید از فهرست مقصدهای ثبت‌شده انتخاب شود.');
-    }
-    if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $originGeo)) {
-        throw new RuntimeException('مبدأ باید از فهرست نقاط مکانی ثبت‌شده انتخاب شود.');
-    }
-    if ($originGeo === $destGeo) throw new RuntimeException('مبدأ و مقصد نمی‌توانند یک نقطه مکانی باشند.');
-    $readWaypoints = static function (string $key) use ($input): array {
-        $raw = $input[$key] ?? [];
-        if (!is_array($raw)) throw new RuntimeException('فهرست توقف‌های میانی معتبر نیست.');
-        $values = [];
-        foreach ($raw as $rawValue) {
-            if (!is_scalar($rawValue)) throw new RuntimeException('مقدار یکی از توقف‌های میانی معتبر نیست.');
-            $value = strtolower(trim((string) $rawValue));
-            if ($value !== '') $values[] = $value;
+    $originGeoRaw = strtolower(trim(fleet_normalize_digits((string) ($input['origin_geo_ref'] ?? ''))));
+    $destGeoRaw = strtolower(trim(fleet_normalize_digits((string) ($input['destination_geo_ref'] ?? ''))));
+    $uuidPattern = '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/';
+    $originGeo = null;
+    if ($originGeoRaw !== '') {
+        if (!preg_match($uuidPattern, $originGeoRaw)) {
+            throw new RuntimeException('شناسهٔ مکان انتخاب‌شده برای مبدأ معتبر نیست.');
         }
-        if (count($values) > 3 || count($values) !== count(array_unique($values))) throw new RuntimeException('برای هر مسیر حداکثر سه توقف میانی یکتا مجاز است.');
-        foreach ($values as $value) {
-            if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $value)) throw new RuntimeException('شناسه یکی از توقف‌های میانی معتبر نیست.');
+        $originGeo = $originGeoRaw;
+    }
+    $destGeo = null;
+    if ($destGeoRaw !== '') {
+        if (!preg_match($uuidPattern, $destGeoRaw)) {
+            throw new RuntimeException('شناسهٔ مکان انتخاب‌شده برای مقصد معتبر نیست.');
         }
-        return $values;
+        $destGeo = $destGeoRaw;
+    }
+    $normOrigin = preg_replace('/\s+/u', ' ', mb_strtolower($origin, 'UTF-8')) ?? mb_strtolower($origin, 'UTF-8');
+    $normDest = preg_replace('/\s+/u', ' ', mb_strtolower($destination, 'UTF-8')) ?? mb_strtolower($destination, 'UTF-8');
+    if (($originGeo !== null && $destGeo !== null && $originGeo === $destGeo)
+        || (($originGeo === null || $destGeo === null) && $normOrigin === $normDest)) {
+        throw new RuntimeException('مبدأ و مقصد نمی‌توانند یکسان باشند.');
+    }
+    $readWaypoints = static function (string $geoKey, string $textKey) use ($input, $uuidPattern): array {
+        $rawGeos = $input[$geoKey] ?? [];
+        $rawTexts = $input[$textKey] ?? [];
+        if (!is_array($rawGeos) || !is_array($rawTexts)) throw new RuntimeException('فهرست توقف‌های میانی معتبر نیست.');
+        $slotCount = max(count($rawGeos), count($rawTexts));
+        $items = [];
+        $seenKeys = [];
+        for ($i = 0; $i < $slotCount; $i++) {
+            $gRaw = $rawGeos[$i] ?? '';
+            $tRaw = $rawTexts[$i] ?? '';
+            if (!is_scalar($gRaw) || !is_scalar($tRaw)) throw new RuntimeException('مقدار یکی از توقف‌های میانی معتبر نیست.');
+            $g = strtolower(trim(fleet_normalize_digits((string) $gRaw)));
+            $t = trim((string) $tRaw);
+            if ($g === '' && $t === '') continue;
+            if ($g !== '') {
+                if (!preg_match($uuidPattern, $g)) throw new RuntimeException('شناسهٔ یکی از توقف‌های میانی معتبر نیست.');
+                $idKey = 'geo:' . $g;
+            } else {
+                $tNorm = preg_replace('/\s+/u', ' ', mb_strtolower($t, 'UTF-8')) ?? mb_strtolower($t, 'UTF-8');
+                $idKey = 'txt:' . $tNorm;
+            }
+            if (isset($seenKeys[$idKey])) throw new RuntimeException('توقف‌های میانی هر مسیر باید یکتا باشند.');
+            $seenKeys[$idKey] = true;
+            $items[] = ['geo_ref' => $g !== '' ? $g : null, 'label' => $t !== '' ? mb_substr($t, 0, 500, 'UTF-8') : null, 'key' => $idKey];
+        }
+        if (count($items) > 3) throw new RuntimeException('برای هر مسیر حداکثر سه توقف میانی مجاز است.');
+        return $items;
     };
-    $outboundWaypoints = $readWaypoints('outbound_waypoints');
-    $returnWaypoints = $returnRequired ? $readWaypoints('return_waypoints') : [];
-    $allWaypoints = array_values(array_unique(array_merge($outboundWaypoints, $returnWaypoints)));
-    if (in_array($originGeo, $allWaypoints, true) || in_array($destGeo, $allWaypoints, true)) {
-        throw new RuntimeException('توقف میانی نباید با مبدأ یا مقصد نهایی یکسان باشد.');
+    $outboundWaypoints = $readWaypoints('outbound_waypoints', 'outbound_waypoint_texts');
+    $returnWaypoints = $returnRequired ? $readWaypoints('return_waypoints', 'return_waypoint_texts') : [];
+    $originKey = $originGeo !== null ? ('geo:' . $originGeo) : ('txt:' . $normOrigin);
+    $destKey = $destGeo !== null ? ('geo:' . $destGeo) : ('txt:' . $normDest);
+    $allWaypointGeos = [];
+    foreach (array_merge($outboundWaypoints, $returnWaypoints) as $wp) {
+        if ($wp['key'] === $originKey || $wp['key'] === $destKey) {
+            throw new RuntimeException('توقف میانی نباید با مبدأ یا مقصد نهایی یکسان باشد.');
+        }
+        if ($wp['geo_ref'] !== null) $allWaypointGeos[] = $wp['geo_ref'];
     }
+    $allWaypointGeos = array_values(array_unique($allWaypointGeos));
     $pdo = db();
     // Resolve any public OSM waypoint labels OUTSIDE the database transaction.
-    $waypointTitles = fleet_request_geo_labels($pdo, $allWaypoints);
+    $waypointTitles = $allWaypointGeos ? fleet_request_geo_labels($pdo, $allWaypointGeos) : [];
     $orgId = (int) ($user['org_unit_id'] ?? 0);
     if ($orgId <= 0) {
         $userOrg = $pdo->prepare('SELECT org_unit_id FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
@@ -307,12 +362,16 @@ function fleet_create_request(array $user, array $input): int
     [$priority, $ruleVersion] = fleet_priority_snapshot($orgId, $urgency);
     $pdo->beginTransaction();
     try {
-        $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        $destCheck->execute([$destGeo]);
-        if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد انتخاب‌شده فعال یا ثبت‌شده نیست.');
-        $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
-        $originCheck->execute([$originGeo]);
-        if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ انتخاب‌شده در فهرست نقاط مکانی فعال ثبت نشده است.');
+        if ($destGeo !== null) {
+            $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+            $destCheck->execute([$destGeo]);
+            if (!$destCheck->fetchColumn()) throw new RuntimeException('مقصد انتخاب‌شده فعال یا ثبت‌شده نیست.');
+        }
+        if ($originGeo !== null) {
+            $originCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
+            $originCheck->execute([$originGeo]);
+            if (!$originCheck->fetchColumn()) throw new RuntimeException('مبدأ انتخاب‌شده در فهرست مکان‌های سازمانی فعال ثبت نشده است.');
+        }
         $requestNo = 'FL-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
         $q = $pdo->prepare('INSERT INTO fleet_requests (request_no, requester_user_id, requester_name_snapshot, org_unit_id, org_unit_name_snapshot, priority_snapshot, priority_rule_version, urgency, required_at, return_required, return_at, purpose, passenger_count, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $q->execute([$requestNo, (int) $user['id'], (string) ($user['full_name'] ?? $user['username']), $orgId, $orgName, $priority, $ruleVersion, $urgency, $requiredAt, $returnRequired, $returnAt, $purpose, count($passengerNames), 'submitted']);
@@ -320,21 +379,23 @@ function fleet_create_request(array $user, array $input): int
         $stopRows = [];
         $sequence = 1;
         $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'pickup', 'geo_ref' => $originGeo, 'target_at' => $requiredAt, 'notes' => $origin];
-        foreach ($outboundWaypoints as $waypointGeo) {
-            $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $waypointGeo, 'target_at' => null, 'notes' => $waypointTitles[$waypointGeo]];
+        foreach ($outboundWaypoints as $wp) {
+            $wpLabel = $wp['label'] ?? ($wp['geo_ref'] !== null ? ($waypointTitles[$wp['geo_ref']] ?? 'توقف میانی') : 'توقف میانی');
+            $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $wp['geo_ref'], 'target_at' => null, 'notes' => $wpLabel];
         }
         $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'dropoff', 'geo_ref' => $destGeo, 'target_at' => null, 'notes' => $destination];
         if ($returnRequired) {
             $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'pickup', 'geo_ref' => $destGeo, 'target_at' => $returnAt, 'notes' => $destination];
-            foreach ($returnWaypoints as $waypointGeo) {
-                $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $waypointGeo, 'target_at' => null, 'notes' => $waypointTitles[$waypointGeo]];
+            foreach ($returnWaypoints as $wp) {
+                $wpLabel = $wp['label'] ?? ($wp['geo_ref'] !== null ? ($waypointTitles[$wp['geo_ref']] ?? 'توقف میانی') : 'توقف میانی');
+                $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'waypoint', 'geo_ref' => $wp['geo_ref'], 'target_at' => null, 'notes' => $wpLabel];
             }
             $stopRows[] = ['sequence_no' => $sequence++, 'stop_type' => 'dropoff', 'geo_ref' => $originGeo, 'target_at' => null, 'notes' => $origin];
         }
         fleet_validate_request_stop_sequence($stopRows, (bool) $returnRequired);
         $sq = $pdo->prepare('INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, target_at, notes) VALUES (?, ?, ?, ?, ?, ?)');
         foreach ($stopRows as $stopRow) {
-            $sq->execute([$requestId, (int) $stopRow['sequence_no'], (string) $stopRow['stop_type'], (string) $stopRow['geo_ref'], $stopRow['target_at'], (string) $stopRow['notes']]);
+            $sq->execute([$requestId, (int) $stopRow['sequence_no'], (string) $stopRow['stop_type'], $stopRow['geo_ref'], $stopRow['target_at'], (string) $stopRow['notes']]);
         }
         $pq = $pdo->prepare('INSERT INTO fleet_request_passengers (request_id, user_id, full_name_snapshot, passenger_kind, status) VALUES (?, ?, ?, ?, ?)');
         foreach ($passengerNames as $i => $name) {
@@ -694,13 +755,17 @@ function fleet_request_rows(array $user, string $view = 'own'): array
  * Validate request stops against active fleet destinations or public OSM places.
  * Private home points are intentionally excluded from ordinary request routing.
  */
-function fleet_request_geo_refs_resolved(PDO $pdo, array $geoRefs): bool
+function fleet_request_geo_refs_resolved(PDO $pdo, array $geoRefs, bool $allowManual = false): bool
 {
     $refs = array_values(array_unique(array_filter(array_map(
         static fn($ref): string => strtolower(trim((string) $ref)),
         $geoRefs
     ), static fn(string $ref): bool => $ref !== '')));
-    if (count($refs) < 2) return false;
+    if ($allowManual) {
+        if ($refs === []) return true;
+    } elseif (count($refs) < 2) {
+        return false;
+    }
 
     $marks = implode(',', array_fill(0, count($refs), '?'));
     $query = $pdo->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
@@ -794,9 +859,15 @@ function fleet_suggest_for_request(array $user, int $requestId): int
     $preStops = $preStopsQ->fetchAll(PDO::FETCH_ASSOC);
     fleet_validate_request_stop_sequence($preStops, (bool) $preReq['return_required']);
     $preSignature = fleet_stops_signature($preStops);
-    $preGeoRefs = array_values(array_filter(array_map(static fn(array $stop): string => strtolower(trim((string) $stop['geo_ref'])), $preStops)));
-    $geoRefsResolved = fleet_request_geo_refs_resolved($pdo, $preGeoRefs);
-    $routeEval = fleet_evaluate_route_feasibility($preGeoRefs, $geoRefsResolved, 'request ' . $requestId);
+    $preHasManual = false;
+    $preGeoRefs = [];
+    foreach ($preStops as $stop) {
+        $g = strtolower(trim((string) ($stop['geo_ref'] ?? '')));
+        if ($g === '') $preHasManual = true;
+        else $preGeoRefs[] = $g;
+    }
+    $geoRefsResolved = fleet_request_geo_refs_resolved($pdo, $preGeoRefs, $preHasManual);
+    $routeEval = fleet_evaluate_route_feasibility($preGeoRefs, $geoRefsResolved, 'request ' . $requestId, 'auto', $preHasManual);
     $routeStatus = $routeEval['route_status'];
     $routeResult = $routeEval['route_result'];
     $strictRouting = fleet_is_strict_routing();
@@ -823,7 +894,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
         if (fleet_stops_signature($requestStops) !== $preSignature) {
             throw new RuntimeException('مسیر درخواست هم‌زمان ویرایش شد؛ لطفاً دوباره پیشنهاد تخصیص بگیرید.');
         }
-        $geoRefs = array_values(array_filter(array_map(static fn(array $stop): string => strtolower(trim((string) $stop['geo_ref'])), $requestStops)));
+        $geoRefs = array_values(array_filter(array_map(static fn(array $stop): string => strtolower(trim((string) ($stop['geo_ref'] ?? ''))), $requestStops)));
         $driversQ = $pdo->query("SELECT d.id AS driver_id, d.user_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id");
         $drivers = $driversQ->fetchAll(PDO::FETCH_ASSOC);
         $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
@@ -886,9 +957,13 @@ function fleet_suggest_for_request(array $user, int $requestId): int
                 'route_score' => null,
                 'note' => $routeStatus === 'ok'
                     ? 'مسافت و زمان رانندگی با موتور آفلاین Valhalla محاسبه شد.'
-                    : ($strictRouting
-                        ? 'سرویس مسیر در دسترس نیست و حالت مسیریابی سخت‌گیرانه فعال است؛ گزینه غیرقابل‌تأیید علامت‌گذاری شد.'
-                        : 'هشدار: سرویس مسیر آفلاین فعال/در دسترس نیست؛ این پیشنهاد بر اساس ظرفیت، حضور، رزرو و مجوز مقصدها ایجاد شده است.')
+                    : ($routeStatus === 'manual_address'
+                        ? ($strictRouting
+                            ? 'نشانی دستی دارد و حالت مسیریابی سخت‌گیرانه فعال است؛ گزینه غیرقابل‌تأیید علامت‌گذاری شد.'
+                            : 'نشانی دستی: پیشنهاد بر اساس ظرفیت خودرو، حضور راننده، عدم تداخل رزرو و مجوزها بررسی شده است.')
+                        : ($strictRouting
+                            ? 'سرویس مسیر در دسترس نیست و حالت مسیریابی سخت‌گیرانه فعال است؛ گزینه غیرقابل‌تأیید علامت‌گذاری شد.'
+                            : 'بدون نقشه آفلاین: پیشنهاد بر اساس ظرفیت خودرو، حضور راننده، عدم تداخل رزرو و مجوزها بررسی شده است.'))
             ];
             $algoVersion = $routeStatus === 'ok' ? 'fleet-v3-valhalla' : 'fleet-v3-capacity-fallback';
             $insert->execute([$missionId, (int) $driver['driver_id'], (int) $driver['default_vehicle_id'], $score, $algoVersion, $reasons ? 0 : 1, $reasons ? json_encode(array_values(array_unique($reasons)), JSON_UNESCAPED_UNICODE) : null, json_encode($explanation, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), fleet_now()]);
@@ -920,11 +995,17 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
     $preFirstStopsQ->execute([$requestIds[0]]);
     $preFirstStops = $preFirstStopsQ->fetchAll(PDO::FETCH_ASSOC);
     $preSignature = fleet_stops_signature($preFirstStops);
-    $preRouteRefs = array_values(array_filter(array_map(static fn(array $s): string => strtolower(trim((string) ($s['geo_ref'] ?? ''))), $preFirstStops)));
-    if (!fleet_request_geo_refs_resolved($pdo, $preRouteRefs)) {
-        throw new RuntimeException('یکی از نقاط مسیر گروه در مقصدهای فعال ناوگان یا مکان‌های عمومی نقشه ثبت نشده است.');
+    $preHasManual = false;
+    $preRouteRefs = [];
+    foreach ($preFirstStops as $s) {
+        $g = strtolower(trim((string) ($s['geo_ref'] ?? '')));
+        if ($g === '') $preHasManual = true;
+        else $preRouteRefs[] = $g;
     }
-    $routeEval = fleet_evaluate_route_feasibility($preRouteRefs, true, 'grouped requests ' . implode(',', $requestIds));
+    if (!fleet_request_geo_refs_resolved($pdo, $preRouteRefs, $preHasManual)) {
+        throw new RuntimeException('یکی از مکان‌های ثبت‌شدهٔ مسیر گروه دیگر فعال یا معتبر نیست.');
+    }
+    $routeEval = fleet_evaluate_route_feasibility($preRouteRefs, true, 'grouped requests ' . implode(',', $requestIds), 'auto', $preHasManual);
     $routeStatus = $routeEval['route_status'];
     $routeResult = $routeEval['route_result'];
     $strictRouting = fleet_is_strict_routing();
@@ -994,9 +1075,9 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
         if ($passengerTotal > 60) throw new RuntimeException('تعداد مسافران گروه از سقف ظرفیت قابل پشتیبانی ناوگان بیشتر است.');
         $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
         foreach ($dropoffGeoRefs as $dropoffGeo) {
-            if ($dropoffGeo === '') throw new RuntimeException('یکی از توقف‌های مقصد گروه شناسه مکانی ندارد.');
+            if ($dropoffGeo === '') continue;
             $destCheck->execute([$dropoffGeo]);
-            if (!$destCheck->fetchColumn()) throw new RuntimeException('یکی از مقصدهای گروه در فهرست مقصدهای فعال ثبت نشده است.');
+            if (!$destCheck->fetchColumn()) throw new RuntimeException('یکی از مقصدهای ثبت‌شدهٔ گروه دیگر در فهرست مکان‌های فعال نیست.');
         }
         $end = $returnRequired && $returnAt
             ? (string) $returnAt
@@ -1106,23 +1187,23 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
     if (!$preReqIds) {
         throw new RuntimeException('درخواست‌های مرتبط با پیشنهاد پیدا نشدند.');
     }
-    $preStopsQ = $pdo->prepare('SELECT id, sequence_no, stop_type, geo_ref FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no ASC');
+    $preStopsQ = $pdo->prepare('SELECT id, sequence_no, stop_type, geo_ref, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no ASC');
     $preStopsQ->execute([$preReqIds[0]]);
     $preStops = $preStopsQ->fetchAll(PDO::FETCH_ASSOC);
     $preSignature = fleet_stops_signature($preStops);
-    $preAllGeoRefs = array_values(array_unique(array_filter(array_map(
-        static fn(array $s): string => strtolower(trim((string) ($s['geo_ref'] ?? ''))),
-        $preStops
-    ))));
-    $preRouteRefs = array_values(array_filter(array_map(
-        static fn(array $s): string => strtolower(trim((string) ($s['geo_ref'] ?? ''))),
-        $preStops
-    )));
-    $geoRefsResolved = fleet_request_geo_refs_resolved($pdo, $preAllGeoRefs);
-    if (!$geoRefsResolved) {
-        throw new RuntimeException('یکی از نقاط مسیر در مقصدهای فعال ناوگان یا مکان‌های عمومی نقشه ثبت نشده است.');
+    $preHasManual = false;
+    $preRouteRefs = [];
+    foreach ($preStops as $s) {
+        $g = strtolower(trim((string) ($s['geo_ref'] ?? '')));
+        if ($g === '') $preHasManual = true;
+        else $preRouteRefs[] = $g;
     }
-    $routeEval = fleet_evaluate_route_feasibility($preRouteRefs, true, 'approval mission ' . $preMissionId);
+    $preAllGeoRefs = array_values(array_unique($preRouteRefs));
+    $geoRefsResolved = fleet_request_geo_refs_resolved($pdo, $preAllGeoRefs, $preHasManual);
+    if (!$geoRefsResolved) {
+        throw new RuntimeException('یکی از مکان‌های ثبت‌شدهٔ مسیر دیگر فعال یا معتبر نیست.');
+    }
+    $routeEval = fleet_evaluate_route_feasibility($preRouteRefs, true, 'approval mission ' . $preMissionId, 'auto', $preHasManual);
     $routeStatus = $routeEval['route_status'];
     $approvalRoute = $routeEval['route_result'];
     $strictRouting = fleet_is_strict_routing();
@@ -1198,7 +1279,7 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         }
         $allGeoRefs = [];
         $requestStopIdsByRequest = [];
-        $stopsStmt = $pdo->prepare('SELECT id, sequence_no, stop_type, geo_ref FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no ASC');
+        $stopsStmt = $pdo->prepare('SELECT id, sequence_no, stop_type, geo_ref, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no ASC');
         $destCheck = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
         foreach ($requests as $request) {
             $reqId = (int) $request['id'];
@@ -1216,7 +1297,7 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
                     $currentStop = $rows[$stopIndex];
                     if ((int) $currentStop['sequence_no'] !== (int) $baselineStop['sequence_no']
                         || (string) $currentStop['stop_type'] !== (string) $baselineStop['stop_type']
-                        || strtolower((string) ($currentStop['geo_ref'] ?? '')) !== strtolower((string) ($baselineStop['geo_ref'] ?? ''))) {
+                        || fleet_stop_identity_key($currentStop) !== fleet_stop_identity_key($baselineStop)) {
                         throw new RuntimeException('مسیر درخواست‌های گروه پس از پیشنهاد یکسان نمانده است؛ پیشنهاد جدید بسازید.');
                     }
                 }
@@ -1226,17 +1307,21 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             $dropoffGeos = [];
             foreach ($rows as $stop) {
                 $stopGeo = strtolower(trim((string) ($stop['geo_ref'] ?? '')));
-                if ($stopGeo === '') throw new RuntimeException('یکی از توقف‌های درخواست شناسه مکانی ندارد.');
-                $allGeoRefs[] = $stopGeo;
+                if ($stopGeo === '' && trim((string) ($stop['notes'] ?? '')) === '') {
+                    throw new RuntimeException('یکی از توقف‌های درخواست بدون نشانی و مکان است.');
+                }
+                if ($stopGeo !== '') {
+                    $allGeoRefs[] = $stopGeo;
+                }
                 if ($stop['stop_type'] === 'pickup' && $pickupReqStopId === null) {
                     $pickupReqStopId = (int) $stop['id'];
                 }
                 if ($stop['stop_type'] === 'dropoff') {
                     if ($dropoffReqStopId === null) $dropoffReqStopId = (int) $stop['id'];
-                    $dropoffGeos[] = $stopGeo;
+                    if ($stopGeo !== '') $dropoffGeos[] = $stopGeo;
                 }
             }
-            if ($pickupReqStopId === null || $dropoffReqStopId === null || !$dropoffGeos) {
+            if ($pickupReqStopId === null || $dropoffReqStopId === null) {
                 throw new RuntimeException('مبدأ یا مقصد یکی از درخواست‌ها کامل نیست.');
             }
             $requestStopIdsByRequest[$reqId] = [
@@ -1245,7 +1330,7 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             ];
             foreach ($dropoffGeos as $dropoffGeo) {
                 $destCheck->execute([$dropoffGeo]);
-                if (!$destCheck->fetchColumn()) throw new RuntimeException('یکی از مقصدهای درخواست در فهرست مقصدهای فعال نیست.');
+                if (!$destCheck->fetchColumn()) throw new RuntimeException('یکی از مقصدهای ثبت‌شدهٔ درخواست دیگر فعال نیست.');
             }
         }
         $allGeoRefs = array_values(array_unique($allGeoRefs));
@@ -1291,7 +1376,8 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
         $insertStop = $pdo->prepare('INSERT INTO fleet_mission_stops (mission_leg_id, sequence_no, stop_type, geo_ref, planned_arrival, note) VALUES (?, ?, ?, ?, ?, ?)');
         foreach ($requestStopRows as $stop) {
             $sequenceNo = (int) $stop['sequence_no'];
-            $insertStop->execute([(int) $candidate['leg_id'], $sequenceNo, (string) $stop['stop_type'], strtolower((string) $stop['geo_ref']), $stop['target_at'], $stop['notes']]);
+            $stopGeo = strtolower(trim((string) ($stop['geo_ref'] ?? '')));
+            $insertStop->execute([(int) $candidate['leg_id'], $sequenceNo, (string) $stop['stop_type'], $stopGeo !== '' ? $stopGeo : null, $stop['target_at'], $stop['notes']]);
             $missionStopIds[$sequenceNo] = (int) $pdo->lastInsertId();
             if ($stop['stop_type'] === 'dropoff') {
                 if ($firstDropoffSequence === null) $firstDropoffSequence = $sequenceNo;
@@ -2523,10 +2609,23 @@ function fleet_update_request(array $user, int $requestId, array $input): void
     $origin = trim((string) ($input['origin'] ?? ''));
     $destination = trim((string) ($input['destination'] ?? ''));
     if ($purpose === '' || $origin === '' || $destination === '') throw new RuntimeException('علت سفر، مبدأ و مقصد الزامی هستند.');
-    $originGeo = strtolower(trim((string) ($input['origin_geo_ref'] ?? '')));
-    $destGeo = strtolower(trim((string) ($input['destination_geo_ref'] ?? '')));
-    if (!fleet_is_valid_uuid($originGeo) || !fleet_is_valid_uuid($destGeo) || $originGeo === $destGeo) {
-        throw new RuntimeException('مبدأ و مقصد معتبر و متفاوت انتخاب کنید.');
+    $originGeoRaw = strtolower(trim(fleet_normalize_digits((string) ($input['origin_geo_ref'] ?? ''))));
+    $destGeoRaw = strtolower(trim(fleet_normalize_digits((string) ($input['destination_geo_ref'] ?? ''))));
+    $originGeo = null;
+    if ($originGeoRaw !== '') {
+        if (!fleet_is_valid_uuid($originGeoRaw)) throw new RuntimeException('شناسهٔ مکان انتخاب‌شده برای مبدأ معتبر نیست.');
+        $originGeo = $originGeoRaw;
+    }
+    $destGeo = null;
+    if ($destGeoRaw !== '') {
+        if (!fleet_is_valid_uuid($destGeoRaw)) throw new RuntimeException('شناسهٔ مکان انتخاب‌شده برای مقصد معتبر نیست.');
+        $destGeo = $destGeoRaw;
+    }
+    $normOrigin = preg_replace('/\s+/u', ' ', mb_strtolower($origin, 'UTF-8')) ?? mb_strtolower($origin, 'UTF-8');
+    $normDest = preg_replace('/\s+/u', ' ', mb_strtolower($destination, 'UTF-8')) ?? mb_strtolower($destination, 'UTF-8');
+    if (($originGeo !== null && $destGeo !== null && $originGeo === $destGeo)
+        || (($originGeo === null || $destGeo === null) && $normOrigin === $normDest)) {
+        throw new RuntimeException('مبدأ و مقصد نمی‌توانند یکسان باشند.');
     }
     $passengerLines = preg_split('/\R/u', trim((string) ($input['passengers'] ?? ''))) ?: [];
     $passengerNames = [];
@@ -2552,10 +2651,10 @@ function fleet_update_request(array $user, int $requestId, array $input): void
         if (!in_array((string) $existing['status'], ['submitted', 'approved'], true)) {
             throw new RuntimeException('فقط درخواست‌های ثبت‌شده یا تأییدشده (پیش از تخصیص) قابل ویرایش هستند.');
         }
-        foreach ([$originGeo, $destGeo] as $g) {
+        foreach (array_filter([$originGeo, $destGeo]) as $g) {
             $dc = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
             $dc->execute([$g]);
-            if (!$dc->fetchColumn()) throw new RuntimeException('مبدأ یا مقصد انتخاب‌شده در فهرست مقصدهای فعال نیست.');
+            if (!$dc->fetchColumn()) throw new RuntimeException('مکان انتخاب‌شده در فهرست مکان‌های سازمانی فعال نیست.');
         }
         $requestedUrgency = (string) ($input['urgency'] ?? $existing['urgency']);
         $urgency = user_can($user, 'fleet.request.urgency_override') && in_array($requestedUrgency, ['normal', 'urgent', 'critical'], true)

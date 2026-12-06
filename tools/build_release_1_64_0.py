@@ -34,6 +34,7 @@ RUNTIME_FILES = (
     "fleet.php",
     "fleet-map.php",
     "fleet-map-api.php",
+    "assets/topbar-chrome.css",
     "assets/fleet.css",
     "assets/fleet.js",
     "assets/fleet-map.css",

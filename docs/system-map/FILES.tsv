@@ -144,8 +144,8 @@ assets/custom.css	assets	217	3678
 assets/fa-digits.js	assets	107	4983
 assets/fleet-map.css	assets	100	8161
 assets/fleet-map.js	assets	725	28060
-assets/fleet.css	assets	341	14167
-assets/fleet.js	assets	181	6628
+assets/fleet.css	assets	868	29271
+assets/fleet.js	assets	239	9406
 assets/fonts/README.md	assets	26	1838
 assets/food-menu.css	assets	475	46038
 assets/food-menu.js	assets	3101	240491
@@ -166,7 +166,7 @@ assets/server-sort.js	assets	66	2983
 assets/style.css	assets	1872	204507
 assets/system-alarm.js	assets	120	4978
 assets/theme-mode.css	assets	251	22017
-assets/topbar-chrome.css	assets	20	1768
+assets/topbar-chrome.css	assets	25	2075
 assets/traffic-control.js	assets	487	23802
 assets/traffic-history-1.62.72.css	assets	6	614
 assets/traffic-records-1.62.68.css	assets	20	1497
@@ -377,7 +377,7 @@ downloads/CHANGE-REPORT-FA-1.63.7-r1-cd-dvd-digits.md	history-downloads	23	2572
 downloads/CHANGE-REPORT-FA-1.63.8-r1-leftover-staff-list.md	history-downloads	24	2821
 downloads/CHANGE-REPORT-FA-1.63.9-r1-leftover-staff-route.md	history-downloads	26	2940
 downloads/CHANGE-REPORT-FA-1.63.md	history-downloads	455	126338
-downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	31	5608
+downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	36	8249
 downloads/CHANGE-REPORT-FA-asset-names.md	history-downloads	117	4741
 downloads/CHANGE-REPORT-FA-cd-org.md	history-downloads	235	11798
 downloads/CHANGE-REPORT-FA-manual-guest.md	history-downloads	166	6875
@@ -428,7 +428,7 @@ downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 fleet-map-api.php	core	392	23203
 fleet-map.php	core	189	14696
-fleet.php	core	2537	190903
+fleet.php	core	2870	213379
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -523,8 +523,8 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	566	71833
-lib/render.php	lib	303	24276
+lib/release-notes.php	lib	566	71886
+lib/render.php	lib	310	24741
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
 lib/tickets-sla.php	lib	890	42454
@@ -576,8 +576,8 @@ migrations/042-food-invoice-finalization-state.sql	migrations	27	1406
 migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	421	19159
-modules/fleet/FleetHelpers.php	other	352	12711
-modules/fleet/FleetService.php	other	3809	273195
+modules/fleet/FleetHelpers.php	other	353	12762
+modules/fleet/FleetService.php	other	3908	278061
 modules/fleet/README.md	other	25	3727
 modules/request-center/.htaccess	config	11	484
 modules/request-center/Actions/.htaccess	config	2	201
@@ -666,8 +666,8 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/run-fleet-http-smoke.php	tests	441	25709
-tests/fleet/run-fleet-integration.php	tests	698	40960
+tests/fleet/run-fleet-http-smoke.php	tests	471	27969
+tests/fleet/run-fleet-integration.php	tests	788	47068
 tests/fleet/run-geo-integration.php	tests	419	23730
 tests/fleet/run-geo-lint.sh	tests	21	873
 tests/fleet/run-geo-staging-check.sh	tests	125	4172
@@ -992,7 +992,7 @@ tools/build_release_1_63_6.py	tools	111	5894
 tools/build_release_1_63_7.py	tools	112	5925
 tools/build_release_1_63_8.py	tools	112	5383
 tools/build_release_1_63_9.py	tools	112	5380
-tools/build_release_1_64_0.py	tools	132	4658
+tools/build_release_1_64_0.py	tools	133	4690
 tools/build_system_map.py	tools	470	27141
 tools/build_update_1_62_88.py	tools	193	8725
 tools/ci_load_schema.php	tools	106	3555

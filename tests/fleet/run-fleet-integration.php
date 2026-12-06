@@ -685,6 +685,96 @@ try {
     // 22. History & Approvals read viewers (plus permission guards)
     ok('Driver/vehicle/approval history helpers return rows cleanly', is_array(fleet_driver_vehicle_history_rows($admin)) && is_array(fleet_driver_status_event_rows($admin)) && is_array(fleet_vehicle_status_history_rows($admin)) && count(fleet_approval_rows($admin)) >= 1);
     ok('fleet_approval_rows returns empty list for user without fleet.audit.view', fleet_approval_rows($requester) === []);
+
+    // 23. Optional geo_ref: full manual free-text trip lifecycle (create -> edit -> suggest -> approve -> complete) + mixed + validation
+    $manualStart = date('Y-m-d H:i', time() + 6 * 86400);
+    $manualRet = date('Y-m-d H:i', time() + 6 * 86400 + 7200);
+    $manualReqId = fleet_create_request($requester, [
+        'origin_geo_ref' => '',
+        'origin' => 'خیابان آزادی، ساختمان شماره ۳',
+        'destination_geo_ref' => '',
+        'destination' => 'میدان انقلاب، دفتر هماهنگی',
+        'required_at' => $manualStart,
+        'return_required' => 1,
+        'return_at' => $manualRet,
+        'purpose' => 'تحویل حضوری پرونده‌های فنی (نشانی دستی)',
+        'outbound_waypoints' => [''],
+        'outbound_waypoint_texts' => ['چهارراه ولیعصر، دبیرخانه'],
+        'return_waypoints' => [''],
+        'return_waypoint_texts' => ['میدان فردوسی'],
+    ]);
+    $manualStops = $pdo->query("SELECT sequence_no, stop_type, geo_ref, notes FROM fleet_request_stops WHERE request_id = {$manualReqId} ORDER BY sequence_no")->fetchAll(PDO::FETCH_ASSOC);
+    ok('Manual round-trip creates 6 stops with NULL geo_ref and preserved Persian notes', count($manualStops) === 6 && $manualStops[0]['geo_ref'] === null && $manualStops[1]['notes'] === 'چهارراه ولیعصر، دبیرخانه' && $manualStops[4]['notes'] === 'میدان فردوسی');
+
+    // Update manual request to one-way and preserve NULL geo_ref
+    fleet_update_request($requester, $manualReqId, [
+        'origin_geo_ref' => '',
+        'origin' => 'ساختمان مرکزی (درب غربی)',
+        'destination_geo_ref' => '',
+        'destination' => 'اداره کل استاندارد تهران',
+        'required_at' => $manualStart,
+        'return_required' => 0,
+        'purpose' => 'جلسه فنی استاندارد (ویرایش‌شده)',
+        'edit_reason' => 'تغییر به یک‌طرفه',
+    ]);
+    $manualUpdStops = $pdo->query("SELECT geo_ref, notes FROM fleet_request_stops WHERE request_id = {$manualReqId} ORDER BY sequence_no")->fetchAll(PDO::FETCH_ASSOC);
+    ok('fleet_update_request updates manual request cleanly with NULL geo_ref', count($manualUpdStops) === 2 && $manualUpdStops[0]['geo_ref'] === null && $manualUpdStops[1]['notes'] === 'اداره کل استاندارد تهران');
+
+    // Suggest & approve manual request under dual_graceful mode
+    $manualMissionId = fleet_suggest_for_request($admin, $manualReqId);
+    $manualCandRow = $pdo->query("SELECT id, score_breakdown_json FROM fleet_assignment_candidates WHERE mission_id = {$manualMissionId} AND eligible = 1 ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    $manualCandId = (int) ($manualCandRow['id'] ?? 0);
+    $manualBreakdown = json_decode((string) ($manualCandRow['score_breakdown_json'] ?? ''), true) ?: [];
+    ok('fleet_suggest_for_request returns manual_address candidate cleanly', $manualCandId > 0 && ($manualBreakdown['route_status'] ?? '') === 'manual_address', 'cand=' . $manualCandId . ' status=' . (string) ($manualBreakdown['route_status'] ?? ''));
+    $manualAssignId = fleet_approve_candidate($admin, $manualCandId, 'تأیید سفر با نشانی دستی');
+    $manualMStopNull = (int) $pdo->query("SELECT COUNT(*) FROM fleet_mission_stops ms JOIN fleet_mission_legs l ON l.id = ms.mission_leg_id WHERE l.mission_id = {$manualMissionId} AND ms.geo_ref IS NULL")->fetchColumn();
+    ok('fleet_approve_candidate approves manual request and stores NULL geo_ref on mission stops', $manualAssignId > 0 && $manualMStopNull === 2, "assign={$manualAssignId} nullStops={$manualMStopNull}");
+
+    // Mixed manual origin + saved destination (non-restricted wpGeo)
+    $mixedReqId = fleet_create_request($requester, [
+        'origin_geo_ref' => '',
+        'origin' => 'خیابان مطهری، پلاک ۱۲',
+        'destination_geo_ref' => $wpGeo,
+        'destination' => 'میدان ونک',
+        'required_at' => date('Y-m-d H:i', time() + 7 * 86400),
+        'purpose' => 'سفر ترکیبی دستی و ثبت‌شده',
+    ]);
+    $mixedRows = $pdo->query("SELECT sequence_no, geo_ref FROM fleet_request_stops WHERE request_id = {$mixedReqId} ORDER BY sequence_no")->fetchAll(PDO::FETCH_ASSOC);
+    ok('Mixed manual origin + saved destination stores NULL and UUID respectively', count($mixedRows) === 2 && $mixedRows[0]['geo_ref'] === null && $mixedRows[1]['geo_ref'] === strtolower($wpGeo));
+
+    // Reject identical manual origin & destination text
+    expect_throws('Rejects identical manual origin and destination text', static function () use ($requester, $manualStart): void {
+        fleet_create_request($requester, [
+            'origin_geo_ref' => '',
+            'origin' => 'ساختمان   مرکزی',
+            'destination_geo_ref' => '',
+            'destination' => 'ساختمان مرکزی',
+            'required_at' => $manualStart,
+            'purpose' => 'تست نامعتبر',
+        ]);
+    });
+
+    // Reject invalid or unregistered non-empty destination_geo_ref UUID
+    expect_throws('Rejects malformed non-empty destination_geo_ref', static function () use ($requester, $manualStart): void {
+        fleet_create_request($requester, [
+            'origin_geo_ref' => '',
+            'origin' => 'ساختمان مرکزی',
+            'destination_geo_ref' => 'not-a-uuid',
+            'destination' => 'مقصد نامعتبر',
+            'required_at' => $manualStart,
+            'purpose' => 'تست UUID خراب',
+        ]);
+    });
+    expect_throws('Rejects unregistered non-empty destination_geo_ref UUID', static function () use ($requester, $manualStart): void {
+        fleet_create_request($requester, [
+            'origin_geo_ref' => '',
+            'origin' => 'ساختمان مرکزی',
+            'destination_geo_ref' => fleet_uuid(),
+            'destination' => 'مقصد ثبت‌نشده',
+            'required_at' => $manualStart,
+            'purpose' => 'تست UUID جعلی',
+        ]);
+    });
 } catch (Throwable $e) {
     $failed++;
     $msg = 'UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();
