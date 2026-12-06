@@ -486,11 +486,11 @@ geo-service/.htaccess	config	3	211
 geo-service/README.md	other	87	13958
 geo-service/import/build-valhalla-graph.sh	other	49	2443
 geo-service/import/extract-tehran-alborz-boundary.py	other	209	9767
-geo-service/import/import-organization-places.php	other	148	6160
+geo-service/import/import-organization-places.php	other	148	6232
 geo-service/import/import-osm-tehran-alborz.sh	other	97	5011
 geo-service/import/organization-places.template.csv	other	1	66
 geo-service/public/.htaccess	config	4	102
-geo-service/public/index.php	other	579	27896
+geo-service/public/index.php	other	580	28027
 geo-service/sql/001-fleet-geo.sql	other	87	3368
 geo-service/sql/002-import-osm-places.sql	other	136	6100
 global-search.php	core	122	12781
@@ -664,7 +664,7 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/run-fleet-http-smoke.php	tests	402	21912
+tests/fleet/run-fleet-http-smoke.php	tests	402	21958
 tests/fleet/run-fleet-integration.php	tests	613	33637
 tests/fleet/run-geo-integration.php	tests	395	21799
 tests/fleet/run-geo-lint.sh	tests	21	873

@@ -504,7 +504,7 @@ try {
             "SELECT coverage_code FROM fleet_geo_coverage
              WHERE coverage_code = 'tehran-alborz-v1'
                AND is_active = TRUE
-               AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+               AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326))
              LIMIT 1"
         );
         $coverage->execute([(float) $longitude, (float) $latitude]);
@@ -514,8 +514,9 @@ try {
         $insert = $pdo->prepare(
             "INSERT INTO fleet_geo_places
                 (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags)
-             VALUES (?::uuid, ?, 'destination', ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), TRUE, 'private',
-                     jsonb_build_object('coverage_code', ?, 'created_by', 'fleet-map'))"
+             VALUES (?::uuid, ?::text, 'destination', ?::text, ?::text, ?::text,
+                     ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326), TRUE, 'private',
+                     jsonb_build_object('coverage_code', ?::text, 'created_by', 'fleet-map'))"
         );
         $insert->execute([
             $geoRef, 'pin:pending:' . $geoRef, $label, $address,
@@ -544,7 +545,7 @@ try {
         );
         $publish->execute([$refs[0], 'pin:pending:' . $refs[0]]);
         if ($publish->rowCount() !== 1) {
-            $check = $pdo->prepare("SELECT 1 FROM fleet_geo_places WHERE geo_ref=?::uuid AND source_id='org:destination:' || ? AND visibility='public' AND is_active=TRUE");
+            $check = $pdo->prepare("SELECT 1 FROM fleet_geo_places WHERE geo_ref=?::uuid AND source_id=('org:destination:' || ?::text) AND visibility='public' AND is_active=TRUE");
             $check->execute([$refs[0], $refs[0]]);
             if (!$check->fetchColumn()) reply(404, ['error' => 'pending_pin_not_found']);
         }

@@ -228,10 +228,10 @@ try {
     $vehId = (int) $pdo->lastInsertId();
     $pdo->prepare("INSERT INTO fleet_drivers (user_id, default_vehicle_id, is_active, created_by) VALUES (?, ?, 1, ?)")->execute([$drvUserId, $vehId, $mgrId]);
     $drvId = (int) $pdo->lastInsertId();
-    $pdo->prepare("INSERT INTO fleet_driver_presence (driver_id, work_date, status, note, recorded_by) VALUES (?, CURRENT_DATE(), 'present', 'حاضر', ?)")->execute([$drvId, $mgrId]);
+    $pdo->prepare("INSERT INTO fleet_driver_presence (driver_id, work_date, status, reported_at, reported_by, note) VALUES (?, CURRENT_DATE(), 'present', NOW(), ?, 'حاضر')")->execute([$drvId, $mgrId]);
     $pdo->prepare("INSERT INTO fleet_destinations (destination_code, title, destination_type, geo_ref, address_snapshot, is_restricted, is_active, created_by) VALUES ('HQ','ساختمان مرکزی','office',?,'تهران، ولیعصر',0,1,?), ('SITE-R','سایت محدود کرج','restricted',?,'کرج',1,1,?)")->execute([$hqGeo, $mgrId, $siteGeo, $mgrId]);
     $siteDestId = (int) $pdo->query("SELECT id FROM fleet_destinations WHERE destination_code='SITE-R'")->fetchColumn();
-    $pdo->prepare("INSERT INTO fleet_destination_exceptions (driver_id, destination_id, valid_from, valid_until, reason, status, granted_by) VALUES (?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY), 'استثنای آزمایشی', 'active', ?)")->execute([$drvId, $siteDestId, $mgrId]);
+    $pdo->prepare("INSERT INTO fleet_destination_exceptions (driver_id, destination_id, valid_from, valid_until, reason, approved_by, created_by) VALUES (?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY), 'استثنای آزمایشی', ?, ?)")->execute([$drvId, $siteDestId, $mgrId, $mgrId]);
 
     // Seed an executive service (evening) with office stop + member for POST fallback test
     $svcStartTs = time() + 300;
@@ -248,10 +248,10 @@ try {
     $memId = (int) $pdo->lastInsertId();
     $pdo->prepare("INSERT INTO fleet_executive_service_stops (service_id, sequence_no, member_id, stop_type, geo_ref, is_active) VALUES (?, 1, NULL, 'pickup', ?, 1), (?, 2, ?, 'dropoff', ?, 1)")->execute([$svcId, $hqGeo, $svcId, $memId, $homeGeo]);
 
-    // Seed a request & audit record
-    $pdo->prepare("INSERT INTO fleet_requests (request_no, requester_user_id, requester_name_snapshot, org_unit_id, org_unit_name_snapshot, urgency, status, passenger_count, required_at, return_required, purpose) VALUES ('FL-SMOKE-1', ?, 'مدیر پشتیبانی ناوگان', ?, 'واحد فناوری اطلاعات', 'normal', 'submitted', 1, DATE_ADD(NOW(), INTERVAL 2 HOUR), 0, 'سفر تست HTTP')")->execute([$mgrId, $orgId]);
+    // Seed a request & stops & passenger
+    $pdo->prepare("INSERT INTO fleet_requests (request_no, requester_user_id, requester_name_snapshot, org_unit_id, org_unit_name_snapshot, priority_snapshot, urgency, status, passenger_count, required_at, return_required, purpose) VALUES ('FL-SMOKE-1', ?, 'مدیر پشتیبانی ناوگان', ?, 'واحد فناوری اطلاعات', 100, 'normal', 'submitted', 1, DATE_ADD(NOW(), INTERVAL 2 HOUR), 0, 'سفر تست HTTP')")->execute([$mgrId, $orgId]);
     $reqId = (int) $pdo->lastInsertId();
-    $pdo->prepare("INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, label_snapshot) VALUES (?, 1, 'pickup', ?, 'ساختمان مرکزی'), (?, 2, 'dropoff', ?, 'سایت محدود کرج')")->execute([$reqId, $hqGeo, $reqId, $siteGeo]);
+    $pdo->prepare("INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, notes) VALUES (?, 1, 'pickup', ?, 'ساختمان مرکزی'), (?, 2, 'dropoff', ?, 'سایت محدود کرج')")->execute([$reqId, $hqGeo, $reqId, $siteGeo]);
     $s1 = (int) $pdo->query("SELECT id FROM fleet_request_stops WHERE request_id={$reqId} AND sequence_no=1")->fetchColumn();
     $s2 = (int) $pdo->query("SELECT id FROM fleet_request_stops WHERE request_id={$reqId} AND sequence_no=2")->fetchColumn();
     $pdo->prepare("INSERT INTO fleet_request_passengers (request_id, full_name_snapshot, pickup_stop_id, dropoff_stop_id) VALUES (?, 'مسافر نمونه', ?, ?)")->execute([$reqId, $s1, $s2]);

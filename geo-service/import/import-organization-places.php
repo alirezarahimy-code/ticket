@@ -66,7 +66,7 @@ try {
             SELECT 1 FROM fleet_geo_coverage
             WHERE coverage_code = 'tehran-alborz-v1'
               AND is_active = TRUE
-              AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+              AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326))
         )"
     );
 
@@ -74,7 +74,7 @@ try {
         "INSERT INTO fleet_geo_places
             (geo_ref, source_id, kind, label, display_address, search_text, geom, is_active, visibility, source_tags, updated_at)
          VALUES
-            (?::uuid, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), TRUE, ?, ?::jsonb, now())
+            (?::uuid, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326), TRUE, ?, ?::jsonb, now())
          ON CONFLICT (geo_ref) DO UPDATE SET
             source_id = EXCLUDED.source_id,
             visibility = CASE WHEN fleet_geo_places.visibility = 'private' OR EXCLUDED.visibility = 'private' THEN 'private' ELSE 'public' END,

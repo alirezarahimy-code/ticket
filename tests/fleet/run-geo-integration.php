@@ -241,9 +241,9 @@ try {
     $execHomeRef = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     $csvRows = [
         'geo_ref,label,latitude,longitude,display_address,kind,search_text',
-        "{$orgHqRef},دفتر مرکزی سازمان,35.7010,51.3910,تهران خیابان ولیعصر,office,مرکزی ستاد",
-        "{$execHomeRef},منزل مدیر ارشد,35.7600,51.4200,منطقه محرمانه,executive_home,محرمانه",
-        "{$osmGeoRef},تلاش بازنویسی OSM,35.7020,51.3920,نباید بازنویسی شود,office,hack",
+        "{$orgHqRef},دفتر مرکزی سازمان,35.7010,51.3910,تهران خیابان ولیعصر,destination,مرکزی ستاد",
+        "{$execHomeRef},منزل مدیر ارشد,35.7600,51.4200,منطقه محرمانه,home,محرمانه",
+        "{$osmGeoRef},تلاش بازنویسی OSM,35.7020,51.3920,نباید بازنویسی شود,destination,hack",
     ];
     file_put_contents($csvFile, implode("\n", $csvRows) . "\n");
     $impCmd = sprintf(
