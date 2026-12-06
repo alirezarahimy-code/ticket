@@ -148,54 +148,89 @@ try {
     ok($za->open($drop . '/ticket-arena-8b25ac53-ticket.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 'Created branch test ZIP');
     $za->addFromString('ticket-arena-8b25ac53-ticket/geo-service/public/index.php', '<?php echo "geo";');
     $za->addFromString('ticket-arena-8b25ac53-ticket/geo-service/sql/001-fleet-geo.sql', '-- sql');
+    $za->addFromString('ticket-arena-8b25ac53-ticket/geo-service/sql/002-import-osm-places.sql', '-- sql2');
     $za->addFromString('ticket-arena-8b25ac53-ticket/docker/fleet/Dockerfile.geo', 'FROM php:8.2-apache');
     $za->addFromString('ticket-arena-8b25ac53-ticket/docker-compose.fleet.yml', 'name: ticket-fleet');
     $za->addFromString('ticket-arena-8b25ac53-ticket/config.php', '<?php // MUST BE IGNORED');
     $za->addFromString('ticket-arena-8b25ac53-ticket/index.php', '<?php // MUST BE IGNORED');
     $za->close();
 
-    $pbfBytes = 'FAKE-OSM-PBF-CONTENT-' . str_repeat('X', 2048);
-    file_put_contents($drop . '/iran-latest.osm.pbf', $pbfBytes);
-    file_put_contents($drop . '/iran-latest.osm.pbf.md5', md5($pbfBytes) . "  iran-latest.osm.pbf\n");
+    // Stage optional Windows osm2pgsql ZIP (PHP must detect it, NOT extract .exe files)
+    $oz = new ZipArchive();
+    $oz->open($drop . '/osm2pgsql-2.3.1-x64.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    $oz->addFromString('osm2pgsql.exe', 'MZ-fake');
+    $oz->close();
 
-    // 4. Scan detects all 4 artifacts
+    // Use Geofabrik's real date-stamped filename iran-261205.osm.pbf paired with iran-latest.osm.pbf.md5
+    $pbfBytes = 'FAKE-OSM-PBF-CONTENT-' . str_repeat('X', 2048);
+    file_put_contents($drop . '/iran-261205.osm.pbf', $pbfBytes);
+    file_put_contents($drop . '/iran-latest.osm.pbf.md5', md5($pbfBytes) . "  iran-261205.osm.pbf\n");
+
+    // 4. Scan detects all 4 artifacts + osm2pgsql ZIP
     $scanBefore = fleet_offline_scan($stage, $drop);
     ok(
         $scanBefore['found_count'] === 4
             && $scanBefore['maplibre']['found']
             && $scanBefore['fonts']['found']
             && $scanBefore['geo_bundle']['found']
+            && $scanBefore['osm2pgsql']['found']
             && $scanBefore['iran_pbf']['found']
-            && $scanBefore['iran_pbf']['md5_file'] !== null,
-        'fleet_offline_scan detects all 4 staged offline artifacts + md5 sidecar',
+            && $scanBefore['iran_pbf']['file']['name'] === 'iran-261205.osm.pbf'
+            && $scanBefore['iran_pbf']['md5_file']['name'] === 'iran-latest.osm.pbf.md5',
+        'fleet_offline_scan detects maplibre, fonts, fallback zip, osm2pgsql zip & iran-261205.osm.pbf + iran-latest.osm.pbf.md5',
         'found=' . $scanBefore['found_count']
     );
 
-    // 5. One-click install
-    $rep = fleet_offline_install_bundle($admin, ['geo_base_url' => 'https://127.0.0.1:8443'], $stage, $drop, true);
+    // 5. One-click install (native non-Docker mode)
+    $rep = fleet_offline_install_bundle($admin, [
+        'geo_base_url' => 'https://127.0.0.1:8443',
+        'pg_host' => '127.0.0.1',
+        'pg_port' => '5432',
+        'pg_db' => 'fleet_geo',
+        'pg_user' => 'fleet_geo',
+    ], $stage, $drop, true);
     ok($rep['error_count'] === 0 && $rep['ok_count'] === 4, 'One-click installer completes all 4 artifact steps with 0 errors', json_encode($rep['steps'], JSON_UNESCAPED_UNICODE));
     ok(is_file($stage . '/assets/vendor/maplibre-gl/maplibre-gl.mjs') && is_file($stage . '/assets/vendor/maplibre-gl/SHA256SUMS') && is_file($stage . '/assets/vendor/maplibre-gl/.htaccess'), 'MapLibre assets + SHA256SUMS + .htaccess installed');
     ok(is_file($stage . '/assets/fonts/noto-sans-arabic-arabic-700-normal.woff2') && is_file($stage . '/assets/fonts/OFL-1.1.txt') && is_file($stage . '/assets/fonts/NOTO-SANS-ARABIC-SHA256SUMS'), 'Noto Sans Arabic fonts (PAX tar.gz) + OFL + checksums installed');
-    ok(is_file($stage . '/geo-service/public/index.php') && is_file($stage . '/geo-service/.htaccess') && is_file($stage . '/docker-compose.fleet.yml'), 'Branch ZIP extracted geo-service/ + docker-compose.fleet.yml + .htaccess');
-    ok(!is_file($stage . '/config.php') && !is_file($stage . '/index.php'), 'Branch ZIP NEVER extracts core config.php or index.php');
-    ok(is_file($stage . '/geo-service/data/iran-latest.osm.pbf') && is_file($stage . '/geo-service/data/iran-latest.osm.pbf.sha256') && is_file($stage . '/geo-service/data/.htaccess'), 'Iran PBF verified by MD5 and staged with SHA-256 + .htaccess');
+    ok(is_file($stage . '/geo-service/public/index.php') && is_file($stage . '/geo-service/.htaccess'), 'Fallback ZIP extracted geo-service/ + .htaccess');
+    ok(!is_file($stage . '/config.php') && !is_file($stage . '/index.php'), 'Fallback ZIP NEVER extracts core config.php or index.php');
+    ok(!is_file($drop . '/tools/osm2pgsql/osm2pgsql.exe'), 'PHP NEVER extracts osm2pgsql.exe (handled safely by PowerShell script)');
+    ok(is_file($stage . '/geo-service/data/iran-latest.osm.pbf') && is_file($stage . '/geo-service/data/iran-latest.osm.pbf.sha256') && is_file($stage . '/geo-service/data/.htaccess'), 'iran-261205.osm.pbf verified by iran-latest.osm.pbf.md5 and staged with SHA-256 + .htaccess');
     ok(
         is_file($drop . '/generated/.env.fleet')
-            && is_file($drop . '/generated/docker-compose.geo-tls.yml')
-            && is_file($drop . '/generated/geo-ssl.conf')
-            && is_file($drop . '/generated/activate-fleet-geo.sh')
-            && is_file($drop . '/generated/activate-fleet-geo.ps1')
+            && is_file($drop . '/generated/apache-fleet-geo-native.conf')
+            && is_file($drop . '/generated/nginx-fleet-geo-native.conf')
+            && is_file($drop . '/generated/setup-native-windows.ps1')
+            && is_file($drop . '/generated/setup-native-linux.sh')
+            && is_file($stage . '/geo-service/.env.local.php')
             && is_file($drop . '/fleet-geo.local.php'),
-        'Generated .env.fleet, TLS Compose override, Linux/Windows activation scripts, and local config'
+        'Generated native .env.fleet, geo-service/.env.local.php, Apache/Nginx configs, Linux/Windows non-Docker scripts & local config'
     );
     $localCfg = require $drop . '/fleet-geo.local.php';
-    ok($localCfg['enabled'] === false && strlen((string) $localCfg['hmac_secret']) === 64, 'Local config stays safely disabled when geo-service is offline and has 64-char HMAC secret');
+    $geoEnv = require $stage . '/geo-service/.env.local.php';
+    ok(
+        $localCfg['enabled'] === false
+            && strlen((string) $localCfg['hmac_secret']) === 64
+            && $geoEnv['FLEET_GEO_HMAC_SECRET'] === $localCfg['hmac_secret']
+            && $geoEnv['FLEET_GEO_ROUTE_MODE'] === 'auto',
+        'Local config stays safely disabled offline and geo-service/.env.local.php shares exact 64-char HMAC secret + route_mode=auto'
+    );
 
-    // 6. Verify MD5 mismatch is rejected
-    file_put_contents($drop . '/iran-latest.osm.pbf.md5', str_repeat('0', 32) . "  iran-latest.osm.pbf\n");
+    // 5b. When geo-service/ is already installed (bundled in 1.64.0 update ZIP), no ZIP or docker-compose.fleet.yml is required!
+    @unlink($stage . '/docker-compose.fleet.yml');
+    @unlink($drop . '/ticket-arena-8b25ac53-ticket.zip');
+    $scanInstalled = fleet_offline_scan($stage, $drop);
+    ok($scanInstalled['geo_bundle']['installed'] === true && $scanInstalled['geo_bundle']['found'] === false, 'Bundled geo-service/ is recognized as installed without docker-compose.fleet.yml or extra ZIP');
+
+    // 6. Verify MD5 mismatch is rejected with date-mismatch hint, and skip_pbf_md5 override succeeds
+    file_put_contents($drop . '/iran-latest.osm.pbf.md5', str_repeat('0', 32) . "  iran-261206.osm.pbf\n");
     $repBadMd5 = fleet_offline_install_bundle($admin, ['configure_geo' => 0], $stage, $drop, true);
     $pbfStep = array_values(array_filter($repBadMd5['steps'], static fn(array $s): bool => $s['key'] === 'iran_pbf'))[0] ?? [];
-    ok(($pbfStep['status'] ?? '') === 'error', 'Rejects corrupted PBF when MD5 does not match');
+    ok(($pbfStep['status'] ?? '') === 'error' && str_contains((string) ($pbfStep['detail'] ?? ''), 'iran-261206.osm.pbf'), 'Rejects mismatched MD5 and surfaces adjacent-day filename hint');
+
+    $repSkipMd5 = fleet_offline_install_bundle($admin, ['configure_geo' => 0, 'skip_pbf_md5' => 1], $stage, $drop, true);
+    $pbfSkip = array_values(array_filter($repSkipMd5['steps'], static fn(array $s): bool => $s['key'] === 'iran_pbf'))[0] ?? [];
+    ok(($pbfSkip['status'] ?? '') === 'ok', 'skip_pbf_md5 option allows staging iran-261205.osm.pbf when .md5 rotated a day later');
 
     // 7. Verify corrupt TAR checksum is rejected
     file_put_contents($drop . '/bad.tgz', gzencode(str_repeat('Z', 1024)));
@@ -225,13 +260,19 @@ try {
     $gnuOut = fleet_offline_extract_targz_members($drop . '/gnu-long.tgz', [$longPath => 'font']);
     ok(($gnuOut['font'] ?? '') === 'wOF2-gnu', 'Extracts GNU LongName (type L) TAR member > 100 chars');
 
-    // 10. Verify generated override YAML uses APP_ROOT-anchored volume paths & bash -n valid shell script
-    $yml = (string) file_get_contents($drop . '/generated/docker-compose.geo-tls.yml');
+    // 10. Verify generated native scripts require ZERO Docker & Apache conf binds strictly to 127.0.0.1
+    $shBody = (string) file_get_contents($drop . '/generated/setup-native-linux.sh');
+    $psBody = (string) file_get_contents($drop . '/generated/setup-native-windows.ps1');
+    $apBody = (string) file_get_contents($drop . '/generated/apache-fleet-geo-native.conf');
     ok(
-        str_contains($yml, './storage/fleet-offline/certs:/etc/fleet-geo-certs:ro')
-            && str_contains($yml, './geo-service/data:/fleet-data:ro')
-            && !str_contains($yml, '../'),
-        'Generated docker-compose.geo-tls.yml uses clean APP_ROOT-anchored relative volume paths'
+        !str_contains($shBody, 'docker ')
+            && !str_contains($psBody, 'docker ')
+            && str_contains($shBody, '003-derive-coverage-from-osm.sql')
+            && str_contains($psBody, '003-derive-coverage-from-osm.sql')
+            && str_contains($psBody, 'osm2pgsql*.zip')
+            && str_contains($apBody, 'Listen 127.0.0.1:8443')
+            && str_contains($apBody, 'Require local'),
+        'Generated native Windows/Linux scripts have ZERO Docker commands and Apache vhost is loopback-only'
     );
 
     echo "All Fleet offline installer smoke tests passed.\n";

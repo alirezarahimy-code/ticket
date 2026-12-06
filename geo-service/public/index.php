@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+if (!defined('FLEET_GEO_ENTRY')) {
+    define('FLEET_GEO_ENTRY', true);
+}
+
 /*
  * Private Fleet Geo API. Configure the web server document root to this
  * directory and expose it only on the organization's private network.
@@ -18,10 +22,33 @@ function reply(int $status, array $data): never
     exit;
 }
 
+function env_local_map(): array
+{
+    static $map = null;
+    if (is_array($map)) return $map;
+    $map = [];
+    $localFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . '.env.local.php';
+    if (is_file($localFile) && is_readable($localFile)) {
+        $loaded = @include $localFile;
+        if (is_array($loaded)) {
+            $map = $loaded;
+        }
+    }
+    return $map;
+}
+
 function env_value(string $key, string $default = ''): string
 {
     $value = getenv($key);
-    return $value === false ? $default : trim((string) $value);
+    if ($value !== false && trim((string) $value) !== '') {
+        return trim((string) $value);
+    }
+    $local = env_local_map();
+    if (array_key_exists($key, $local) && is_scalar($local[$key])) {
+        $lv = trim((string) $local[$key]);
+        if ($lv !== '') return $lv;
+    }
+    return $default;
 }
 
 function header_value(string $name): string
@@ -270,6 +297,217 @@ function valhalla_route(array $places, string $profile): array
         'legs' => $normalizedLegs,
         'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
         'traffic_live' => false,
+        'routing_engine' => 'valhalla',
+        'estimated' => false,
+    ];
+}
+
+/**
+ * Encode [lat, lon] pairs as precision-6 Google Polyline (matches decodePolyline6 in assets/fleet-map.js).
+ * @param array<int, array{0: float, 1: float}> $latLngs
+ */
+function encode_polyline6(array $latLngs): string
+{
+    $out = '';
+    $prevLat = 0;
+    $prevLng = 0;
+    foreach ($latLngs as $pair) {
+        $lat = (int) round(((float) $pair[0]) * 1e6);
+        $lng = (int) round(((float) $pair[1]) * 1e6);
+        foreach ([$lat - $prevLat, $lng - $prevLng] as $delta) {
+            $v = $delta < 0 ? ~($delta << 1) : ($delta << 1);
+            while ($v >= 0x20) {
+                $out .= chr((0x20 | ($v & 0x1f)) + 63);
+                $v >>= 5;
+            }
+            $out .= chr($v + 63);
+        }
+        $prevLat = $lat;
+        $prevLng = $lng;
+    }
+    return $out;
+}
+
+function haversine_meters(float $lat1, float $lon1, float $lat2, float $lon2): float
+{
+    $r = 6371000.0;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLon = deg2rad($lon2 - $lon1);
+    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * (sin($dLon / 2) ** 2);
+    return 2.0 * $r * asin(min(1.0, sqrt($a)));
+}
+
+/**
+ * Native PostgreSQL + pgRouting shortest/fastest road route (NO Docker, NO Valhalla).
+ * Returns null if fleet_geo_road_edges is not built yet.
+ */
+function pgrouting_route(PDO $pdo, array $places, string $profile): ?array
+{
+    $hasGraph = (bool) $pdo->query(
+        "SELECT to_regclass('public.fleet_geo_road_edges') IS NOT NULL
+            AND to_regclass('public.fleet_geo_road_vertices') IS NOT NULL
+            AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pgrouting')"
+    )->fetchColumn();
+    if (!$hasGraph) return null;
+
+    $speedFactor = ['auto' => 1.0, 'bus' => 1.28, 'truck' => 1.38][$profile] ?? 1.0;
+    $nearStmt = $pdo->prepare(
+        "SELECT id,
+                ST_Y(geom) AS lat,
+                ST_X(geom) AS lon,
+                ST_Distance(geom::geography, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)::geography) AS dist_m
+         FROM fleet_geo_road_vertices
+         ORDER BY geom <-> ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)
+         LIMIT 1"
+    );
+
+    $snapped = [];
+    foreach ($places as $p) {
+        $lon = (float) $p['longitude'];
+        $lat = (float) $p['latitude'];
+        $nearStmt->execute([$lon, $lat, $lon, $lat]);
+        $row = $nearStmt->fetch();
+        if (!$row || (float) $row['dist_m'] > 3500.0) {
+            return null;
+        }
+        $snapped[] = [
+            'vid' => (int) $row['id'],
+            'lat' => (float) $row['lat'],
+            'lon' => (float) $row['lon'],
+            'orig_lat' => $lat,
+            'orig_lon' => $lon,
+            'snap_m' => (float) $row['dist_m'],
+        ];
+    }
+
+    $legs = [];
+    $totalM = 0;
+    $totalS = 0;
+    for ($i = 0, $n = count($snapped) - 1; $i < $n; $i++) {
+        $a = $snapped[$i];
+        $b = $snapped[$i + 1];
+        if ($a['vid'] === $b['vid']) {
+            $dM = (int) round(haversine_meters($a['orig_lat'], $a['orig_lon'], $b['orig_lat'], $b['orig_lon']));
+            $dS = $dM > 0 ? max(1, (int) round($dM / (25.0 / 3.6))) : 0;
+            $legs[] = [
+                'distance_m' => $dM,
+                'duration_s' => $dS,
+                'shape' => encode_polyline6([[$a['orig_lat'], $a['orig_lon']], [$b['orig_lat'], $b['orig_lon']]]),
+                'maneuvers' => [],
+            ];
+            $totalM += $dM;
+            $totalS += $dS;
+            continue;
+        }
+        $pad = max(0.06, min(0.65, max(abs($a['lon'] - $b['lon']), abs($a['lat'] - $b['lat'])) * 0.6));
+        $minLon = sprintf('%.6F', min($a['lon'], $b['lon']) - $pad);
+        $minLat = sprintf('%.6F', min($a['lat'], $b['lat']) - $pad);
+        $maxLon = sprintf('%.6F', max($a['lon'], $b['lon']) + $pad);
+        $maxLat = sprintf('%.6F', max($a['lat'], $b['lat']) + $pad);
+        $edgeSql = "SELECT id, source, target, cost_s AS cost, reverse_cost_s AS reverse_cost "
+            . "FROM fleet_geo_road_edges "
+            . "WHERE geom && ST_MakeEnvelope({$minLon}, {$minLat}, {$maxLon}, {$maxLat}, 4326)";
+        $q = $pdo->prepare(
+            "SELECT d.seq, d.node, d.edge, e.source, e.length_m, e.cost_s, e.reverse_cost_s,
+                    ST_Y(ST_StartPoint(e.geom)) AS sy, ST_X(ST_StartPoint(e.geom)) AS sx,
+                    ST_Y(ST_EndPoint(e.geom)) AS ey, ST_X(ST_EndPoint(e.geom)) AS ex
+             FROM pgr_dijkstra(?, ?::bigint, ?::bigint, TRUE) d
+             JOIN fleet_geo_road_edges e ON e.id = d.edge
+             WHERE d.edge > 0
+             ORDER BY d.seq ASC"
+        );
+        $q->execute([$edgeSql, $a['vid'], $b['vid']]);
+        $rows = $q->fetchAll();
+        if (!$rows) {
+            return null;
+        }
+        $pts = [[$a['orig_lat'], $a['orig_lon']]];
+        $legM = $a['snap_m'] + $b['snap_m'];
+        $legS = ($a['snap_m'] + $b['snap_m']) / (20.0 / 3.6);
+        foreach ($rows as $r) {
+            $forward = ((int) $r['node'] === (int) $r['source']);
+            $p1 = $forward ? [(float) $r['sy'], (float) $r['sx']] : [(float) $r['ey'], (float) $r['ex']];
+            $p2 = $forward ? [(float) $r['ey'], (float) $r['ex']] : [(float) $r['sy'], (float) $r['sx']];
+            $last = $pts[count($pts) - 1];
+            if (abs($last[0] - $p1[0]) > 1e-6 || abs($last[1] - $p1[1]) > 1e-6) {
+                $pts[] = $p1;
+            }
+            $pts[] = $p2;
+            $legM += (float) $r['length_m'];
+            $edgeCost = $forward ? (float) $r['cost_s'] : (float) $r['reverse_cost_s'];
+            $legS += max(0.05, $edgeCost) * $speedFactor;
+        }
+        $pts[] = [$b['orig_lat'], $b['orig_lon']];
+        $legMInt = max(1, (int) round($legM));
+        $legSInt = max(1, (int) round($legS));
+        $legs[] = [
+            'distance_m' => $legMInt,
+            'duration_s' => $legSInt,
+            'shape' => encode_polyline6($pts),
+            'maneuvers' => [],
+        ];
+        $totalM += $legMInt;
+        $totalS += $legSInt;
+    }
+
+    if ($totalM <= 0 || $totalS <= 0) {
+        return null;
+    }
+    return [
+        'status' => 'ok',
+        'distance_m' => $totalM,
+        'distance_km' => round($totalM / 1000, 2),
+        'duration_s' => $totalS,
+        'duration_min' => max(1, (int) round($totalS / 60)),
+        'legs' => $legs,
+        'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        'traffic_live' => false,
+        'routing_engine' => 'pgrouting',
+        'estimated' => false,
+    ];
+}
+
+/**
+ * Pure urban-detour estimate fallback used in native non-Docker setups before pgRouting/Valhalla is built.
+ */
+function estimate_route(array $places, string $profile): array
+{
+    $speedKmh = ['auto' => 34.0, 'bus' => 26.0, 'truck' => 24.0][$profile] ?? 34.0;
+    $detour = 1.32;
+    $legs = [];
+    $totalM = 0;
+    $totalS = 0;
+    for ($i = 0, $n = count($places) - 1; $i < $n; $i++) {
+        $lat1 = (float) $places[$i]['latitude'];
+        $lon1 = (float) $places[$i]['longitude'];
+        $lat2 = (float) $places[$i + 1]['latitude'];
+        $lon2 = (float) $places[$i + 1]['longitude'];
+        $straight = haversine_meters($lat1, $lon1, $lat2, $lon2);
+        $dM = $straight < 1.0 ? 0 : (int) round($straight * $detour);
+        $dS = $dM === 0 ? 0 : max(60, (int) round($dM / ($speedKmh / 3.6)));
+        $legs[] = [
+            'distance_m' => $dM,
+            'duration_s' => $dS,
+            'shape' => encode_polyline6([[$lat1, $lon1], [$lat2, $lon2]]),
+            'maneuvers' => [],
+        ];
+        $totalM += $dM;
+        $totalS += $dS;
+    }
+    if ($totalM <= 0) {
+        reply(422, ['error' => 'route_not_found']);
+    }
+    return [
+        'status' => 'ok',
+        'distance_m' => $totalM,
+        'distance_km' => round($totalM / 1000, 2),
+        'duration_s' => $totalS,
+        'duration_min' => max(1, (int) round($totalS / 60)),
+        'legs' => $legs,
+        'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        'traffic_live' => false,
+        'routing_engine' => 'estimate',
+        'estimated' => true,
     ];
 }
 
@@ -618,6 +856,32 @@ try {
         $profile = (string) ($input['profile'] ?? 'auto');
         if (!in_array($profile, ['auto', 'bus', 'truck'], true)) reply(422, ['error' => 'invalid_vehicle_profile']);
         $places = resolve_places($pdo, $refs);
+        $routeMode = strtolower(env_value('FLEET_GEO_ROUTE_MODE', 'valhalla'));
+        if ($routeMode === 'estimate') {
+            reply(200, estimate_route($places, $profile));
+        }
+        if ($routeMode === 'pgrouting') {
+            $pgr = pgrouting_route($pdo, $places, $profile);
+            if ($pgr === null) reply(422, ['error' => 'route_not_found']);
+            reply(200, $pgr);
+        }
+        if ($routeMode === 'auto') {
+            $valUrl = env_value('FLEET_GEO_VALHALLA_URL', '');
+            if ($valUrl !== '') {
+                try {
+                    reply(200, valhalla_route($places, $profile));
+                } catch (Throwable) {
+                    // Valhalla not running locally; fall through to native pgRouting / estimate
+                }
+            }
+            try {
+                $pgr = pgrouting_route($pdo, $places, $profile);
+                if ($pgr !== null) reply(200, $pgr);
+            } catch (Throwable) {
+                // pgRouting extension or road graph not installed yet
+            }
+            reply(200, estimate_route($places, $profile));
+        }
         reply(200, valhalla_route($places, $profile));
     }
 

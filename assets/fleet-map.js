@@ -221,7 +221,7 @@ function renderRouteStops() {
   if (routeStops.length < 2) {
     setStatus(routeStatus, 'حداقل دو نقطه (مبدأ و مقصد) انتخاب کنید.');
   } else if (!geoConfigured) {
-    setStatus(routeStatus, 'مبدأ و مقصد انتخاب شدند. برای محاسبه مسافت/زمان با Valhalla سرویس نقشه را فعال کنید.');
+    setStatus(routeStatus, 'مبدأ و مقصد انتخاب شدند. برای محاسبه مسافت و زمان، سرویس نقشه را از تنظیمات فعال کنید.');
   } else {
     setStatus(routeStatus, `${routeStops.length} نقطه آماده محاسبه مسیر است.`);
   }
@@ -382,7 +382,7 @@ calcBtn?.addEventListener('click', async () => {
     return;
   }
   calcBtn.disabled = true;
-  setStatus(routeStatus, 'در حال محاسبه مسیر و زمان با Valhalla...');
+  setStatus(routeStatus, 'در حال محاسبه مسیر و زمان...');
   try {
     const data = await apiJson('fleet-map-api.php?action=route', {
       method: 'POST',
@@ -420,7 +420,9 @@ calcBtn?.addEventListener('click', async () => {
         map.fitBounds(bounds, { padding: 48, maxZoom: 15 });
       }
     }
-    const suffix = res.privacy_masked ? ' (هندسه مسیر به‌دلیل حفظ حریم خصوصی منزل مخفی شده است)' : ' (بدون ترافیک زنده)';
+    const suffix = res.privacy_masked
+      ? ' (هندسه مسیر به‌دلیل حفظ حریم خصوصی منزل مخفی شده است)'
+      : (res.estimated ? ' (تخمین شهری — بدون گراف مسیریابی)' : (res.routing_engine === 'pgrouting' ? ' (مسیریابی بومی PostGIS · بدون ترافیک زنده)' : ' (بدون ترافیک زنده)'));
     setStatus(routeStatus, `مسیر محاسبه شد: ${formatDistanceFa(distM)} · ${formatDurationFa(durS)}${suffix}`, 'ok');
   } catch (err) {
     clearRouteLayer();

@@ -34,6 +34,12 @@
 - **نصب یک‌کلیک از داخل «تنظیمات و اولویت» (`modules/fleet/FleetOfflineInstaller.php`, `fleet.php`, `fleet-map.php`):** بدون نیاز به `npm`، اینترنت یا اجرای دستور سیستمی (`exec`)، با یک دکمه فایل‌های `maplibre-gl-6.20.0.tgz`، `noto-sans-arabic-5.3.0.tgz` (استخراج‌کنندهٔ جریانی خالص PHP با پشتیبانی از USTAR/PAX/GNU-LongName و بررسی SHA-512)، بایگانی ZIP حاوی `geo-service/` و `docker/` (فقط مسیرهای مجاز و مقاوم در برابر zip-slip/symlink)، و `iran-latest.osm.pbf` (با کنترل خودکار `.md5` و تولید `.sha256`) را در مسیرهای نهایی نصب و آماده می‌کند.
 - **پیکربندی ایمن محلی و اسکریپت آمادهٔ Docker/HTTPS (`FleetGeoClient.php`):** تولید خودکار کلید ۶۴کاراکتری HMAC، ذخیرهٔ امن در `storage/fleet-offline/fleet-geo.local.php` (`chmod 0600`؛ اولویت همچنان با `config.php` در صورت فعال‌بودن)، پشتیبانی از گواهی CA محلی داخل `storage/fleet-offline/certs/` با حفظ کامل `CURLOPT_SSL_VERIFYPEER=true`، و تولید اسکریپت‌های تک‌دستوری `activate-fleet-geo.ps1` (ویندوز) و `activate-fleet-geo.sh` (لینوکس) به همراه دکمهٔ «تست و فعال‌سازی اتصال سرویس نقشه».
 
+## نصب‌کنندهٔ بومی بدون Docker و گنجاندن `geo-service` در بستهٔ آپدیت (`20261206-r4`)
+- **حذف نیاز به Docker و حذف دانلود `arena-8b25ac53-ticket.zip`:** کل پوشهٔ `geo-service/` (با حفاظت `.htaccess` `Require all denied`) مستقیماً درون بستهٔ آپدیت `1.64.0` گنجانده شد تا به هیچ ZIP جداگانه یا Docker نیاز نباشد.
+- **اسکریپت‌های بومی ویندوز و لینوکس (`setup-native-windows.ps1`، `setup-native-linux.sh`):** همراه با فایل آمادهٔ `geo-service/.env.local.php` (`chmod 0600`، بدون نیاز به متغیر محیطی سیستم‌عامل)، `apache-fleet-geo-native.conf` (برای XAMPP/WAMP/Laragon/Apache با `Require local` روی `127.0.0.1:8443`) و `nginx-fleet-geo-native.conf`. شناسایی خودکار `iran-261205.osm.pbf` (فایل‌های تاریخ‌دار Geofabrik) + `iran-latest.osm.pbf.md5` و `osm2pgsql-*.zip` در ویندوز.
+- **استخراج خودکار مرز تهران/البرز داخل PostGIS (`geo-service/sql/003-derive-coverage-from-osm.sql`):** بدون نیاز به `osmium`، `ogr2ogr` یا Python/`shapely`؛ همچنین حذف رکوردهای خارج از تهران و البرز برای کاهش حجم دیتابیس.
+- **مسیریابی بومی سه‌لایه (`geo-service/public/index.php` + `004-build-pgrouting-network.sql`):** حالت `FLEET_GEO_ROUTE_MODE=auto` به‌صورت خودکار از Valhalla (در صورت وجود)، سپس **pgRouting** داخلی PostGIS (سازگار با pgRouting 3.x و 4.0.3 بدون نیاز به `pgr_createTopology`) و در نبود گراف از تخمین شهری (`1.32×` ضریب مسیر) استفاده می‌کند.
+
 ## نکات پیش و پس از نصب
 - پیش از ارتقا از پایگاه داده پشتیبان کامل بگیرید.
 - بستهٔ `1.63.12` قبلی در `downloads/` دست‌نخورده باقی مانده است.

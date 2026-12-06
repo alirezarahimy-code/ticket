@@ -16,7 +16,7 @@ path	category	lines	bytes
 .github/workflows/request-center-package-preview.yml	workflows	226	10325
 .github/workflows/request-center-t12-characterization.yml	workflows	93	2897
 .github/workflows/request-center-t12-scenarios.yml	workflows	128	4459
-.gitignore	config	33	552
+.gitignore	config	35	599
 .htaccess	config	24	788
 00-FULL-PACKAGE-1.62.73-FA.md	root-misc	27	3236
 00_APPLY_PATCH_FA.txt	root-misc	35	2629
@@ -143,7 +143,7 @@ assets/chatbot-drag.js	assets	173	7358
 assets/custom.css	assets	217	3678
 assets/fa-digits.js	assets	107	4983
 assets/fleet-map.css	assets	100	8161
-assets/fleet-map.js	assets	725	28060
+assets/fleet-map.js	assets	727	28267
 assets/fleet.css	assets	947	31202
 assets/fleet.js	assets	270	10824
 assets/fonts/README.md	assets	26	1838
@@ -377,7 +377,7 @@ downloads/CHANGE-REPORT-FA-1.63.7-r1-cd-dvd-digits.md	history-downloads	23	2572
 downloads/CHANGE-REPORT-FA-1.63.8-r1-leftover-staff-list.md	history-downloads	24	2821
 downloads/CHANGE-REPORT-FA-1.63.9-r1-leftover-staff-route.md	history-downloads	26	2940
 downloads/CHANGE-REPORT-FA-1.63.md	history-downloads	455	126338
-downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	41	10165
+downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	47	11978
 downloads/CHANGE-REPORT-FA-asset-names.md	history-downloads	117	4741
 downloads/CHANGE-REPORT-FA-cd-org.md	history-downloads	235	11798
 downloads/CHANGE-REPORT-FA-manual-guest.md	history-downloads	166	6875
@@ -428,7 +428,7 @@ downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 fleet-map-api.php	core	392	23203
 fleet-map.php	core	190	15146
-fleet.php	core	3150	233508
+fleet.php	core	3187	236534
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -492,9 +492,11 @@ geo-service/import/import-organization-places.php	other	148	6232
 geo-service/import/import-osm-tehran-alborz.sh	other	97	5011
 geo-service/import/organization-places.template.csv	other	1	66
 geo-service/public/.htaccess	config	4	102
-geo-service/public/index.php	other	628	30634
+geo-service/public/index.php	other	892	40630
 geo-service/sql/001-fleet-geo.sql	other	87	3368
 geo-service/sql/002-import-osm-places.sql	other	136	6100
+geo-service/sql/003-derive-coverage-from-osm.sql	other	117	4879
+geo-service/sql/004-build-pgrouting-network.sql	other	144	5007
 global-search.php	core	122	12781
 help-guide.php	core	756	152563
 holiday-board.php	core	75	8205
@@ -523,7 +525,7 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	566	72087
+lib/release-notes.php	lib	566	72146
 lib/render.php	lib	310	24741
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
@@ -577,7 +579,7 @@ migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	488	21689
 modules/fleet/FleetHelpers.php	other	353	12762
-modules/fleet/FleetOfflineInstaller.php	other	1336	70571
+modules/fleet/FleetOfflineInstaller.php	other	1655	90136
 modules/fleet/FleetService.php	other	3908	278061
 modules/fleet/README.md	other	25	3727
 modules/request-center/.htaccess	config	11	484
@@ -667,7 +669,7 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/offline-installer-smoke.php	tests	240	11778
+tests/fleet/offline-installer-smoke.php	tests	281	14582
 tests/fleet/run-fleet-http-smoke.php	tests	476	28301
 tests/fleet/run-fleet-integration.php	tests	788	47060
 tests/fleet/run-geo-integration.php	tests	419	23730
@@ -994,7 +996,7 @@ tools/build_release_1_63_6.py	tools	111	5894
 tools/build_release_1_63_7.py	tools	112	5925
 tools/build_release_1_63_8.py	tools	112	5383
 tools/build_release_1_63_9.py	tools	112	5380
-tools/build_release_1_64_0.py	tools	134	4737
+tools/build_release_1_64_0.py	tools	146	5319
 tools/build_system_map.py	tools	470	27141
 tools/build_update_1_62_88.py	tools	193	8725
 tools/ci_load_schema.php	tools	106	3555
