@@ -244,3 +244,27 @@ function fleet_default_trip_minutes(): int
     $minutes = is_int($stored) ? $stored : 120;
     return max(15, min(1440, $minutes));
 }
+
+function fleet_fmt_dt(?string $value, bool $withTime = true): string
+{
+    $raw = trim((string) ($value ?? ''));
+    if ($raw === '' || str_starts_with($raw, '0000-00-00')) {
+        return '—';
+    }
+    if (function_exists('jalali_date')) {
+        $formatted = jalali_date($raw, $withTime);
+        if ($formatted !== '') {
+            return $formatted;
+        }
+    }
+    $ts = strtotime($raw);
+    if ($ts === false) {
+        return $raw;
+    }
+    return $withTime ? date('Y-m-d H:i', $ts) : date('Y-m-d', $ts);
+}
+
+function fleet_fmt_date(?string $value): string
+{
+    return fleet_fmt_dt($value, false);
+}

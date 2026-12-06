@@ -202,6 +202,18 @@ jobs:
     - name: Run Fleet MariaDB 10.11 integration and concurrency tests
       run: php tests/fleet/run-fleet-integration.php
 
+    - name: Run Fleet live HTTP smoke tests (all 15 pages, CSV, map API, CSP, Docker config)
+      run: php tests/fleet/run-fleet-http-smoke.php
+
+    - name: Verify 1.64.0 Fleet update ZIP builder
+      run: |
+        python -m py_compile tools/build_release_1_64_0.py
+        python tools/build_release_1_64_0.py --out-dir /tmp/fleet-release-check
+        cd /tmp/fleet-release-check
+        sha256sum -c ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip.sha256
+        unzip -t ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip
+        rm -rf /tmp/fleet-release-check
+
     - name: Verify official non-HWI 1.63.12 release source and package
       run: |
         python tests/test_version_source_of_truth_static.py
@@ -238,3 +250,41 @@ jobs:
           downloads/ticket-update-1.62.94-to-1.62.95-food-auto-receipts-cddvd-20261111.zip
           downloads/ticket-update-1.62.94-to-1.62.95-food-auto-receipts-cddvd-20261111.zip.sha256
         if-no-files-found: error
+
+  fleet-geo-postgis:
+    name: Fleet Geo Service (PostGIS 16 + Mock Valhalla)
+    runs-on: ubuntu-latest
+
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_PASSWORD: ci-ephemeral-pg-password
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup PHP 8.2 with pdo_pgsql and curl
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        extensions: pdo, pdo_pgsql, curl, mbstring, json
+
+    - name: Run live PostGIS + Mock Valhalla geo-service integration test
+      run: php tests/fleet/run-geo-integration.php
+      env:
+        PG_HOST: 127.0.0.1
+        PG_PORT: '5432'
+        PG_USER: postgres
+        PG_PASS: ci-ephemeral-pg-password
+        FLEET_GEO_TEST_DB: ci_fleet_geo_stage

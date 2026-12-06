@@ -133,7 +133,7 @@ function render_header(string $title, ?array $user = null): void
             'fleet.driver.view', 'fleet.driver.manage', 'fleet.driver.presence',
             'fleet.vehicle.view', 'fleet.vehicle.manage',
             'fleet.mission.view', 'fleet.mission.execute',
-            'fleet.destination.view', 'fleet.destination.manage',
+            'fleet.destination.view', 'fleet.destination.manage', 'fleet.destination.exception',
             'fleet.executive_service.view', 'fleet.executive_service.manage',
             'fleet.report.view', 'fleet.audit.view', 'fleet.settings.manage',
         ]);

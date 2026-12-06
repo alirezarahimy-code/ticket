@@ -1,0 +1,395 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Live PostgreSQL 16 + PostGIS 3.4 + Mock Valhalla Integration Test for geo-service/.
+ *
+ * Verifies:
+ *   - geo-service/sql/001-fleet-geo.sql schema & extensions
+ *   - geo-service/sql/002-import-osm-places.sql (DISTINCT ON duplicate osm_id, quoted a."natural", bus_stop, idempotent re-run)
+ *   - geo-service/import/import-organization-places.php (org:% upsert + OSM geo_ref overwrite guard)
+ *   - geo-service/public/index.php over real HTTP with HMAC-SHA256 + nonce auth:
+ *       GET  /internal/fleet/v1/health
+ *       GET  /internal/fleet/v1/places/search
+ *       POST /internal/fleet/v1/places/resolve
+ *       POST /internal/fleet/v1/places/resolve-public (private executive home excluded)
+ *       POST /internal/fleet/v1/places/pin (inside coverage 201, outside coverage 422)
+ *       POST /internal/fleet/v1/places/publish-pin (200)
+ *       POST /internal/fleet/v1/places/discard-pin (200)
+ *       GET  /internal/fleet/v1/tiles/12/2631/1605.pbf (MVT BYTEA stream -> binary bytes, dual :tol_road/:tol_area)
+ *       POST /internal/fleet/v1/route/vehicle (accepts 0-length intermediate leg, returns distance_km & duration_min)
+ *       Invalid signature -> 401; replayed nonce -> 401
+ *       Separate tile: and api: buckets in fleet_geo_rate_limits
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("CLI only.\n");
+}
+
+if (!extension_loaded('pdo_pgsql') || !extension_loaded('curl')) {
+    fwrite(STDERR, "pdo_pgsql and curl PHP extensions are required.\n");
+    exit(2);
+}
+
+$root = dirname(__DIR__, 2);
+$pgHost = getenv('PG_HOST') ?: '127.0.0.1';
+$pgPort = (int) (getenv('PG_PORT') ?: 5432);
+$pgUser = getenv('PG_USER') ?: 'postgres';
+$pgPass = getenv('PG_PASS');
+if ($pgPass === false) {
+    $pgPass = 'ci-ephemeral-pg-password';
+}
+// Must end with _fleet_geo_stage so import-organization-places.php safety guard accepts it.
+$pgDb = getenv('FLEET_GEO_TEST_DB') ?: 'ci_fleet_geo_stage';
+if (!preg_match('/^[a-z0-9_]+_fleet_geo_stage$/', $pgDb)) {
+    fwrite(STDERR, "FLEET_GEO_TEST_DB must match /^[a-z0-9_]+_fleet_geo_stage$/.\n");
+    exit(2);
+}
+$hmacSecret = 'ci-test-fleet-geo-hmac-secret-at-least-64-chars-long-0123456789abcdef';
+
+function ci_err(string $msg): void
+{
+    if (getenv('GITHUB_ACTIONS') === 'true') {
+        $enc = str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], $msg);
+        echo '::error title=fleet-geo-postgis::' . substr($enc, 0, 900) . "\n";
+    }
+}
+
+$passed = 0;
+$failed = 0;
+function ok(string $label, bool $cond, string $detail = ''): void
+{
+    global $passed, $failed;
+    if ($cond) {
+        $passed++;
+        echo "PASS  {$label}\n";
+    } else {
+        $failed++;
+        $m = "FAIL  {$label}" . ($detail !== '' ? " — {$detail}" : '');
+        fwrite(STDERR, $m . "\n");
+        ci_err($m);
+    }
+}
+
+function alloc_port(): int
+{
+    $s = stream_socket_server('tcp://127.0.0.1:0', $e, $es);
+    if (!$s) throw new RuntimeException("Cannot allocate TCP port: {$es}");
+    $addr = stream_socket_get_name($s, false);
+    fclose($s);
+    return (int) explode(':', (string) $addr)[1];
+}
+
+function wait_port(int $port): bool
+{
+    for ($i = 0; $i < 60; $i++) {
+        $p = @fsockopen('127.0.0.1', $port, $e1, $e2, 0.2);
+        if ($p) { fclose($p); return true; }
+        usleep(100000);
+    }
+    return false;
+}
+
+function signed_req(string $baseUrl, string $secret, string $method, string $target, string $body = '', ?string $nonceOverride = null, ?string $sigOverride = null, string $accept = 'application/json'): array
+{
+    $ts = (string) time();
+    $nonce = $nonceOverride ?? bin2hex(random_bytes(16));
+    $canonical = implode("\n", [$ts, $nonce, strtoupper($method), $target, hash('sha256', $body)]);
+    $sig = $sigOverride ?? hash_hmac('sha256', $canonical, $secret);
+    $headers = [
+        'Accept: ' . $accept,
+        'X-Fleet-Timestamp: ' . $ts,
+        'X-Fleet-Nonce: ' . $nonce,
+        'X-Fleet-Signature: ' . $sig,
+    ];
+    if ($body !== '') {
+        $headers[] = 'Content-Type: application/json';
+    }
+    $respHeaders = [];
+    $ch = curl_init($baseUrl . $target);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST => strtoupper($method),
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$respHeaders): int {
+            $parts = explode(':', $line, 2);
+            if (count($parts) === 2) $respHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+            return strlen($line);
+        },
+    ]);
+    if ($body !== '' || strtoupper($method) === 'POST') {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    }
+    $raw = curl_exec($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    return ['status' => $status, 'headers' => $respHeaders, 'body' => is_string($raw) ? $raw : '', 'nonce' => $nonce];
+}
+
+$adminPdo = new PDO("pgsql:host={$pgHost};port={$pgPort};dbname=postgres", $pgUser, $pgPass, [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+]);
+$adminPdo->exec("DROP DATABASE IF EXISTS \"{$pgDb}\" WITH (FORCE)");
+$adminPdo->exec("CREATE DATABASE \"{$pgDb}\"");
+
+$geoPort = alloc_port();
+$valPort = alloc_port();
+$geoProc = null;
+$valProc = null;
+$routerFile = sys_get_temp_dir() . '/fleet-geo-router-' . $geoPort . '.php';
+$valScript = sys_get_temp_dir() . '/fleet-mock-valhalla-' . $valPort . '.py';
+$csvFile = sys_get_temp_dir() . '/fleet-org-places-' . $geoPort . '.csv';
+$geoLog = sys_get_temp_dir() . '/fleet-geo-srv-' . $geoPort . '.log';
+
+try {
+    $dsn = "pgsql:host={$pgHost};port={$pgPort};dbname={$pgDb}";
+    $pdo = new PDO($dsn, $pgUser, $pgPass, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+
+    // 1. Load 001-fleet-geo.sql
+    $sql001 = file_get_contents($root . '/geo-service/sql/001-fleet-geo.sql');
+    $pdo->exec((string) $sql001);
+    ok('Loaded 001-fleet-geo.sql (PostGIS + tables + trigram index)', true);
+
+    // 2. Insert active Tehran & Alborz coverage MultiPolygon (50.2..53.2, 34.8..36.4)
+    $pdo->exec("
+        INSERT INTO fleet_geo_coverage (coverage_code, geom, source_pbf_sha256, is_active)
+        VALUES (
+            'tehran-alborz-v1',
+            ST_Multi(ST_MakeEnvelope(50.2, 34.8, 53.2, 36.4, 4326)),
+            repeat('a', 64),
+            TRUE
+        )
+    ");
+
+    // 3. Create minimal osm2pgsql --prefix fleet_osm --hstore-all tables with realistic Tehran rows
+    $pdo->exec("
+        CREATE TABLE fleet_osm_point (
+            osm_id BIGINT,
+            name TEXT,
+            amenity TEXT,
+            office TEXT,
+            railway TEXT,
+            public_transport TEXT,
+            place TEXT,
+            tourism TEXT,
+            leisure TEXT,
+            shop TEXT,
+            highway TEXT,
+            tags hstore,
+            way geometry(Point, 3857)
+        );
+        CREATE TABLE fleet_osm_line (
+            osm_id BIGINT,
+            name TEXT,
+            highway TEXT,
+            waterway TEXT,
+            railway TEXT,
+            tags hstore,
+            way geometry(LineString, 3857)
+        );
+        CREATE TABLE fleet_osm_polygon (
+            osm_id BIGINT,
+            name TEXT,
+            amenity TEXT,
+            office TEXT,
+            railway TEXT,
+            public_transport TEXT,
+            place TEXT,
+            tourism TEXT,
+            leisure TEXT,
+            shop TEXT,
+            landuse TEXT,
+            building TEXT,
+            \"natural\" TEXT,
+            tags hstore,
+            way geometry(Polygon, 3857)
+        );
+    ");
+
+    // Tehran coords around Azadi / Valiasr / Vanak (51.389, 35.689 -> tile z=12, x=2632, y=1610)
+    $pdo->exec("
+        INSERT INTO fleet_osm_point (osm_id, name, highway, tags, way) VALUES
+            (1001, 'ایستگاه اتوبوس ونک', 'bus_stop', hstore('name:fa', 'ایستگاه اتوبوس ونک'), ST_Transform(ST_SetSRID(ST_MakePoint(51.409, 35.757), 4326), 3857)),
+            (1001, 'ایستگاه اتوبوس ونک تکراری', 'bus_stop', hstore('name:fa', 'ایستگاه اتوبوس ونک'), ST_Transform(ST_SetSRID(ST_MakePoint(51.409, 35.757), 4326), 3857));
+        INSERT INTO fleet_osm_point (osm_id, name, place, tags, way) VALUES
+            (1002, 'تهران', 'city', hstore('name:fa', 'تهران'), ST_Transform(ST_SetSRID(ST_MakePoint(51.389, 35.689), 4326), 3857));
+        INSERT INTO fleet_osm_line (osm_id, name, highway, tags, way) VALUES
+            (2001, 'خیابان ولیعصر', 'primary', hstore('name:fa', 'خیابان ولیعصر'), ST_Transform(ST_SetSRID(ST_MakeLine(ST_MakePoint(51.405, 35.680), ST_MakePoint(51.412, 35.760)), 4326), 3857)),
+            (2001, 'خیابان ولیعصر قطعه ۲', 'primary', hstore('name:fa', 'خیابان ولیعصر'), ST_Transform(ST_SetSRID(ST_MakeLine(ST_MakePoint(51.412, 35.760), ST_MakePoint(51.420, 35.790)), 4326), 3857));
+        INSERT INTO fleet_osm_polygon (osm_id, name, leisure, \"natural\", tags, way) VALUES
+            (3001, 'پارک ملت', 'park', 'wood', hstore('name:fa', 'پارک ملت'), ST_Transform(ST_Buffer(ST_SetSRID(ST_MakePoint(51.409, 35.778), 4326), 0.004), 3857));
+        INSERT INTO fleet_osm_polygon (osm_id, name, office, tags, way) VALUES
+            (3002, 'ساختمان مرکزی نمونه', 'government', hstore('name:fa', 'ساختمان مرکزی نمونه'), ST_Transform(ST_Buffer(ST_SetSRID(ST_MakePoint(51.390, 35.700), 4326), 0.002), 3857));
+    ");
+
+    // 4. Run 002-import-osm-places.sql TWICE (verifies DISTINCT ON, quoted a."natural", bus_stop, idempotency!)
+    $sql002 = (string) file_get_contents($root . '/geo-service/sql/002-import-osm-places.sql');
+    $pdo->exec($sql002);
+    $pdo->exec($sql002);
+    $osmCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_places WHERE source_id LIKE 'osm:%'")->fetchColumn();
+    ok('002-import-osm-places.sql ran twice cleanly (DISTINCT ON + quoted natural + bus_stop)', $osmCount === 5, "osmCount={$osmCount}");
+
+    // 5. Test import-organization-places.php (insert, update, and guard against overwriting OSM row!)
+    $osmGeoRef = (string) $pdo->query("SELECT geo_ref::text FROM fleet_geo_places WHERE source_id = 'osm:street:2001'")->fetchColumn();
+    $orgHqRef = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    $execHomeRef = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    $csvRows = [
+        'geo_ref,label,latitude,longitude,display_address,kind,search_text',
+        "{$orgHqRef},دفتر مرکزی سازمان,35.7010,51.3910,تهران خیابان ولیعصر,office,مرکزی ستاد",
+        "{$execHomeRef},منزل مدیر ارشد,35.7600,51.4200,منطقه محرمانه,executive_home,محرمانه",
+        "{$osmGeoRef},تلاش بازنویسی OSM,35.7020,51.3920,نباید بازنویسی شود,office,hack",
+    ];
+    file_put_contents($csvFile, implode("\n", $csvRows) . "\n");
+    $impCmd = sprintf(
+        'FLEET_GEO_PG_DSN=%s FLEET_GEO_PG_USER=%s FLEET_GEO_PG_PASSWORD=%s %s %s %s 2>&1',
+        escapeshellarg($dsn),
+        escapeshellarg($pgUser),
+        escapeshellarg($pgPass),
+        escapeshellarg(PHP_BINARY),
+        escapeshellarg($root . '/geo-service/import/import-organization-places.php'),
+        escapeshellarg($csvFile)
+    );
+    exec($impCmd, $impOut, $impCode);
+    $osmLabelAfter = (string) $pdo->query("SELECT label FROM fleet_geo_places WHERE geo_ref = '{$osmGeoRef}'::uuid")->fetchColumn();
+    $orgHqLabel = (string) $pdo->query("SELECT label FROM fleet_geo_places WHERE geo_ref = '{$orgHqRef}'::uuid")->fetchColumn();
+    $execVis = (string) $pdo->query("SELECT visibility FROM fleet_geo_places WHERE geo_ref = '{$execHomeRef}'::uuid")->fetchColumn();
+    ok('import-organization-places.php imports org HQ & private home without overwriting OSM row', $impCode === 0 && $orgHqLabel === 'دفتر مرکزی سازمان' && $execVis === 'private' && $osmLabelAfter === 'خیابان ولیعصر', "code={$impCode} osmLabel={$osmLabelAfter} vis={$execVis} out=" . implode(' | ', $impOut));
+
+    // 6. Start mock Valhalla server returning a 2-leg route with a 0-length intermediate leg!
+    $mockPy = <<<'PY'
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import sys
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', '0'))
+        _ = self.rfile.read(length)
+        payload = {
+            "trip": {
+                "summary": {"length": 5.4, "time": 720},
+                "legs": [
+                    {"summary": {"length": 0.0, "time": 0}, "shape": "??", "maneuvers": []},
+                    {"summary": {"length": 5.4, "time": 720}, "shape": "_p~iF~ps|U_ulLnnqC", "maneuvers": [{"instruction": "مستقیم بروید", "length": 5.4, "time": 720}]},
+                ],
+            }
+        }
+        data = json.dumps(payload).encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+    def log_message(self, format, *args):
+        pass
+
+HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
+PY;
+    file_put_contents($valScript, $mockPy);
+    $valProc = proc_open('python3 ' . escapeshellarg($valScript) . ' ' . $valPort, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $vp);
+    ok('Mock Valhalla HTTP server started', wait_port($valPort));
+
+    // 7. Start geo-service/public/index.php via php -S with router script
+    file_put_contents($routerFile, "<?php\nrequire " . var_export($root . '/geo-service/public/index.php', true) . ";\n");
+    $geoEnv = array_merge($_ENV, [
+        'FLEET_GEO_PG_DSN' => $dsn,
+        'FLEET_GEO_PG_USER' => $pgUser,
+        'FLEET_GEO_PG_PASSWORD' => $pgPass,
+        'FLEET_GEO_HMAC_SECRET' => $hmacSecret,
+        'FLEET_GEO_VALHALLA_URL' => "http://127.0.0.1:{$valPort}",
+        'FLEET_GEO_DATA_VERSION' => 'tehran-alborz-ci-v1',
+        'PATH' => getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin',
+    ]);
+    $geoCmd = sprintf('%s -S 127.0.0.1:%d %s', escapeshellarg(PHP_BINARY), $geoPort, escapeshellarg($routerFile));
+    $geoProc = proc_open($geoCmd, [0 => ['file', '/dev/null', 'r'], 1 => ['file', $geoLog, 'w'], 2 => ['file', $geoLog, 'a']], $gp, $root, $geoEnv);
+    ok('geo-service php -S started', wait_port($geoPort));
+
+    $baseUrl = "http://127.0.0.1:{$geoPort}";
+
+    // 8. /health
+    $health = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/health');
+    $hj = json_decode($health['body'], true);
+    ok('GET /internal/fleet/v1/health returns 200 ok', $health['status'] === 200 && ($hj['status'] ?? '') === 'ok', "status={$health['status']} body={$health['body']}");
+
+    // 9. Bad HMAC & nonce replay rejection
+    $badSig = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/health', '', null, str_repeat('0', 64));
+    ok('Invalid HMAC signature rejected with 401', $badSig['status'] === 401, "status={$badSig['status']}");
+    $replay = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/health', '', $health['nonce']);
+    ok('Replayed nonce rejected with 401', $replay['status'] === 401, "status={$replay['status']}");
+
+    // 10. /places/search (never leaks private executive home!)
+    $search = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode('ولیعصر'));
+    $sj = json_decode($search['body'], true);
+    ok('GET /places/search finds Valiasr OSM road & org HQ', $search['status'] === 200 && count($sj['items'] ?? []) >= 1, "status={$search['status']} body={$search['body']}");
+    $privSearch = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode('محرمانه'));
+    $psj = json_decode($privSearch['body'], true);
+    ok('GET /places/search excludes private executive home', $privSearch['status'] === 200 && count($psj['items'] ?? []) === 0, "body={$privSearch['body']}");
+
+    // 11. /places/resolve vs /places/resolve-public
+    $resAll = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/resolve', (string) json_encode(['geo_refs' => [$orgHqRef, $execHomeRef]]));
+    $raj = json_decode($resAll['body'], true);
+    ok('POST /places/resolve resolves both public & private refs (P0 #4 fixed)', $resAll['status'] === 200 && count($raj['items'] ?? []) === 2, "status={$resAll['status']} body={$resAll['body']}");
+
+    $resPub = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/resolve-public', (string) json_encode(['geo_refs' => [$orgHqRef, $execHomeRef]]));
+    $rpj = json_decode($resPub['body'], true);
+    ok('POST /places/resolve-public returns ONLY public place', $resPub['status'] === 200 && count($rpj['items'] ?? []) === 1 && ($rpj['items'][0]['geo_ref'] ?? '') === $orgHqRef, "body={$resPub['body']}");
+
+    // 12. /places/pin (outside coverage rejected, inside coverage 201 -> publish-pin 200 & discard-pin 200)
+    $outPin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/pin', (string) json_encode(['latitude' => 36.2605, 'longitude' => 59.6168, 'label' => 'مشهد خارج پوشش']));
+    ok('POST /places/pin outside Tehran/Alborz coverage rejected (422)', $outPin['status'] === 422, "status={$outPin['status']} body={$outPin['body']}");
+
+    $inPin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/pin', (string) json_encode(['latitude' => 35.720, 'longitude' => 51.400, 'label' => 'شعبه جدید تست', 'display_address' => 'تهران']));
+    $ipj = json_decode($inPin['body'], true);
+    $pinRef = (string) ($ipj['geo_ref'] ?? '');
+    ok('POST /places/pin inside coverage returns 201 + UUID', $inPin['status'] === 201 && $pinRef !== '', "status={$inPin['status']} body={$inPin['body']}");
+
+    $pubPin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/publish-pin', (string) json_encode(['geo_ref' => $pinRef]));
+    ok('POST /places/publish-pin succeeds (200)', $pubPin['status'] === 200, "status={$pubPin['status']} body={$pubPin['body']}");
+
+    $tmpPin = json_decode(signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/pin', (string) json_encode(['latitude' => 35.715, 'longitude' => 51.405, 'label' => 'پین موقت']))['body'], true);
+    $discPin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/discard-pin', (string) json_encode(['geo_ref' => $tmpPin['geo_ref'] ?? '']));
+    ok('POST /places/discard-pin succeeds (200)', $discPin['status'] === 200, "status={$discPin['status']} body={$discPin['body']}");
+
+    // 13. MVT tile BYTEA stream conversion at z=12 (with simplifyTolerance > 0) & z=14 (simplifyTolerance = 0)
+    // Exact slippy tile for lon=51.409, lat=35.757 -> z=12: x=2632, y=1611; z=14: x=10531, y=6447
+    $tile12 = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/tiles/12/2632/1611.pbf', '', null, null, 'application/vnd.mapbox-vector-tile');
+    ok('GET /tiles/12/2632/1611.pbf returns binary MVT (P0 #6 BYTEA stream + :tol_road/:tol_area)', $tile12['status'] === 200 && str_contains($tile12['headers']['content-type'] ?? '', 'mapbox-vector-tile') && strlen($tile12['body']) > 0 && !str_starts_with($tile12['body'], 'Resource id'), "status={$tile12['status']} len=" . strlen($tile12['body']) . ' ct=' . ($tile12['headers']['content-type'] ?? ''));
+
+    $tile14 = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/tiles/14/10531/6447.pbf', '', null, null, 'application/vnd.mapbox-vector-tile');
+    ok('GET /tiles/14/10531/6447.pbf (no simplification) returns 200 MVT', $tile14['status'] === 200 && str_contains($tile14['headers']['content-type'] ?? '', 'mapbox-vector-tile') && strlen($tile14['body']) > 0, "status={$tile14['status']} len=" . strlen($tile14['body']));
+
+    // 14. /route/vehicle with zero-length intermediate leg (P0 #5 fixed!)
+    $route = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+        'geo_refs' => [$orgHqRef, $orgHqRef, $pinRef],
+        'profile' => 'auto',
+    ]));
+    $rj = json_decode($route['body'], true);
+    ok('POST /route/vehicle accepts 0-length leg & returns distance_km + duration_min (P0 #5 fixed)', $route['status'] === 200 && isset($rj['distance_km'], $rj['duration_min']) && (float) $rj['distance_km'] > 5.0 && (int) $rj['duration_min'] === 12, "status={$route['status']} body={$route['body']}");
+
+    // 15. Verify separate tile: and api: rate-limit buckets exist!
+    $tileBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'tile:%'")->fetchColumn();
+    $apiBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'api:%'")->fetchColumn();
+    ok('Rate limits stored in separate tile: and api: buckets', $tileBuckets === 1 && $apiBuckets === 1, "tile={$tileBuckets} api={$apiBuckets}");
+} catch (Throwable $e) {
+    $failed++;
+    $msg = 'UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();
+    fwrite(STDERR, $msg . "\n");
+    ci_err($msg);
+} finally {
+    if (is_resource($geoProc)) { proc_terminate($geoProc); proc_close($geoProc); }
+    if (is_resource($valProc)) { proc_terminate($valProc); proc_close($valProc); }
+    @unlink($routerFile);
+    @unlink($valScript);
+    @unlink($csvFile);
+    @unlink($geoLog);
+    $adminPdo->exec("DROP DATABASE IF EXISTS \"{$pgDb}\" WITH (FORCE)");
+}
+
+echo "\nGeo PostGIS Summary: {$passed} passed, {$failed} failed.\n";
+exit($failed === 0 ? 0 : 1);

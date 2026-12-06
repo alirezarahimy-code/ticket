@@ -313,13 +313,13 @@ try {
                 ? "(p.place IN ('city','town','suburb','neighbourhood') OR p.railway IN ('station','subway_entrance') OR p.amenity IN ('bus_station','hospital','university','townhall'))"
                 : "(p.amenity IS NOT NULL OR p.shop IS NOT NULL OR p.office IS NOT NULL OR p.railway IS NOT NULL OR p.public_transport IS NOT NULL OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL OR p.highway = 'bus_stop')");
         $roadGeomExpr = $simplifyTolerance > 0
-            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2), :tol)"
+            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2), CAST(:tol_road AS double precision))"
             : "ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2)";
         $areaGeomExpr = $simplifyTolerance > 0
-            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3), :tol)"
+            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3), CAST(:tol_area AS double precision))"
             : "ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3)";
         $tileQuery = $pdo->prepare(
-            "WITH bounds AS (SELECT ST_TileEnvelope(:z, :x, :y) AS geom),
+            "WITH bounds AS (SELECT ST_TileEnvelope(CAST(:z AS integer), CAST(:x AS integer), CAST(:y AS integer)) AS geom),
              coverage AS (
                 SELECT ST_Transform(geom, 3857) AS geom
                 FROM fleet_geo_coverage
@@ -382,7 +382,10 @@ try {
                 COALESCE((SELECT ST_AsMVT(points, 'points', 4096, 'geom') FROM points), ''::bytea)"
         );
         $tileParams = ['z' => $z, 'x' => $x, 'y' => $y];
-        if ($simplifyTolerance > 0) $tileParams['tol'] = $simplifyTolerance;
+        if ($simplifyTolerance > 0) {
+            $tileParams['tol_road'] = $simplifyTolerance;
+            $tileParams['tol_area'] = $simplifyTolerance;
+        }
         $tileQuery->execute($tileParams);
         $tile = $tileQuery->fetchColumn();
         if (is_resource($tile)) {

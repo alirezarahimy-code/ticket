@@ -14,6 +14,8 @@ services:
       DB_NAME: "${MARIADB_DATABASE:-persian_ticketing}"
       DB_USER: "${MARIADB_USER:-ticket}"
       DB_PASS: "${MARIADB_PASSWORD:-change-me-in-env}"
+      APP_KEY: "${APP_KEY:-}"
+      INVENTORY_TOKEN: "${INVENTORY_TOKEN:-}"
       FLEET_GEO_ENABLED: "${FLEET_GEO_ENABLED:-false}"
       FLEET_GEO_STRICT_ROUTING: "${FLEET_GEO_STRICT_ROUTING:-false}"
       FLEET_GEO_BASE_URL: "${FLEET_GEO_BASE_URL:-https://geo-proxy.internal}"
@@ -75,9 +77,9 @@ services:
       dockerfile: docker/fleet/Dockerfile.geo
     profiles: ["geo"]
     environment:
-      FLEET_GEO_DSN: "pgsql:host=postgis;port=5432;dbname=${FLEET_GEO_DB:-fleet_geo}"
-      FLEET_GEO_DB_USER: "${FLEET_GEO_DB_USER:-fleet_geo}"
-      FLEET_GEO_DB_PASS: "${FLEET_GEO_DB_PASSWORD:-change-geo-db-in-env}"
+      FLEET_GEO_PG_DSN: "pgsql:host=postgis;port=5432;dbname=${FLEET_GEO_DB:-fleet_geo}"
+      FLEET_GEO_PG_USER: "${FLEET_GEO_DB_USER:-fleet_geo}"
+      FLEET_GEO_PG_PASSWORD: "${FLEET_GEO_DB_PASSWORD:-change-geo-db-in-env}"
       FLEET_GEO_HMAC_SECRET: "${FLEET_GEO_HMAC_SECRET:-replace-with-at-least-32-random-bytes-secret}"
       FLEET_GEO_VALHALLA_URL: "http://valhalla:8002"
       FLEET_GEO_DATA_VERSION: "${FLEET_GEO_DATA_VERSION:-tehran-alborz-local}"

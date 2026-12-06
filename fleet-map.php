@@ -37,10 +37,11 @@ $mapFontsReady = is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-400-no
 $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-worker.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.css');
+$assetVer = function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0';
 render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
 ?>
-<?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css"><?php endif; ?>
-<link rel="stylesheet" href="assets/fleet-map.css">
+<?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css?v=<?= e($assetVer) ?>"><?php endif; ?>
+<link rel="stylesheet" href="assets/fleet-map.css?v=<?= e($assetVer) ?>">
 <main class="fleet-map-page" dir="rtl">
   <header class="fleet-map-heading">
     <div>
@@ -168,5 +169,5 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
   <input type="hidden" id="fleetMapAssetsReady" value="<?= $mapAssetsReady ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapFontsReady" value="<?= $mapFontsReady ? '1' : '0' ?>">
 </main>
-<script type="module" src="assets/fleet-map.js"></script>
+<script type="module" src="assets/fleet-map.js?v=<?= e($assetVer) ?>"></script>
 <?php render_footer(); ?>
