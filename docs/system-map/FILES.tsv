@@ -495,7 +495,7 @@ global-search.php	core	122	12781
 help-guide.php	core	756	152563
 holiday-board.php	core	75	8205
 index.php	core	2559	258959
-install-empty-db.sql	sql-root	2404	127311
+install-empty-db.sql	sql-root	2404	127317
 install-food-worker-SERVICE.bat	root-misc	40	857
 install-food-worker-SERVICE.ps1	root-misc	352	18384
 install.php	core	368	33486
@@ -569,7 +569,7 @@ migrations/039-liaison-manager-role-sync.sql	migrations	22	1678
 migrations/040-org-routing-departments.sql	migrations	7	1066
 migrations/041-food-monthly-prices-and-leftover-allocations.sql	migrations	43	2411
 migrations/042-food-invoice-finalization-state.sql	migrations	27	1406
-migrations/043-fleet-core.sql	migrations	676	38309
+migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	396	17847
 modules/fleet/FleetHelpers.php	other	246	8758
@@ -633,7 +633,7 @@ request-center.php	core	260	13663
 restart-food-worker-SERVICE.bat	root-misc	25	741
 rollback-1.38-food-orders.sql	sql-root	9	584
 run-food-worker-service.cmd	root-misc	21	999
-schema.sql	sql-root	2356	123727
+schema.sql	sql-root	2356	123733
 scripts/.htaccess	config	1	19
 scripts/vendor-map-fonts.ps1	other	37	2212
 scripts/vendor-map-fonts.sh	other	34	1382
@@ -662,7 +662,7 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/run-fleet-integration.php	tests	532	31369
+tests/fleet/run-fleet-integration.php	tests	547	31942
 tests/fleet/run-geo-lint.sh	tests	21	873
 tests/fleet/run-geo-staging-check.sh	tests	125	4172
 tests/fleet/run-migration-043.ps1	tests	281	16006

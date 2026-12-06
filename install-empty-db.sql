@@ -1730,7 +1730,7 @@ CREATE TABLE IF NOT EXISTS food_reconciliation_change_audit (
 -- Fleet Management core schema for ticket 1.63.12 baseline.
 -- Additive, rerunnable migration. No seed data, role changes, or core-table alterations.
 -- MariaDB 10.4+ / MySQL 5.7+, InnoDB, utf8mb4.
--- Spatial data is stored in the separate PostGIS service; MariaDB stores geo_ref only.
+-- Spatial data is stored in the separate PostGIS service, while MariaDB stores geo_ref only.
 -- Application services must enforce interval overlap and state-machine rules transactionally.
 
 CREATE TABLE IF NOT EXISTS fleet_vehicles (

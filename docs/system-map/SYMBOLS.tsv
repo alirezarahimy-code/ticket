@@ -2902,9 +2902,10 @@ db	function	tests/fleet/run-fleet-integration.php	73	tests
 user_can	function	tests/fleet/run-fleet-integration.php	78	tests
 user_can_any	function	tests/fleet/run-fleet-integration.php	84	tests
 connect_db	function	tests/fleet/run-fleet-integration.php	92	tests
-ok	function	tests/fleet/run-fleet-integration.php	134	tests
-expect_throws	function	tests/fleet/run-fleet-integration.php	145	tests
-exec_sql_file	function	tests/fleet/run-fleet-integration.php	159	tests
+ci_annotation	function	tests/fleet/run-fleet-integration.php	131	tests
+ok	function	tests/fleet/run-fleet-integration.php	142	tests
+expect_throws	function	tests/fleet/run-fleet-integration.php	155	tests
+exec_sql_file	function	tests/fleet/run-fleet-integration.php	169	tests
 Invoke-MySql	invoke-mysql	tests/fleet/run-migration-043.ps1	113	tests
 Invoke-Query	invoke-query	tests/fleet/run-migration-043.ps1	149	tests
 Invoke-Migration	invoke-migration	tests/fleet/run-migration-043.ps1	156	tests

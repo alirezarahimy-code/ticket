@@ -129,6 +129,14 @@ if ($workerMode === 'approve') {
     }
 }
 
+function ci_annotation(string $message): void
+{
+    if (getenv('GITHUB_ACTIONS') === 'true') {
+        $encoded = str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], $message);
+        echo '::error title=fleet-integration::' . substr($encoded, 0, 900) . "\n";
+    }
+}
+
 $passed = 0;
 $failed = 0;
 function ok(string $label, bool $cond, string $detail = ''): void
@@ -139,7 +147,9 @@ function ok(string $label, bool $cond, string $detail = ''): void
         echo "PASS  {$label}\n";
     } else {
         $failed++;
-        fwrite(STDERR, "FAIL  {$label}" . ($detail !== '' ? " — {$detail}" : '') . "\n");
+        $msg = "FAIL  {$label}" . ($detail !== '' ? " — {$detail}" : '');
+        fwrite(STDERR, $msg . "\n");
+        ci_annotation($msg);
     }
 }
 
@@ -188,7 +198,7 @@ try {
     $fleetTables = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet\\_%'")->fetchColumn();
     ok('Fresh schema.sql creates all 32 fleet_* tables', (int) $fleetTables === 32, "got {$fleetTables}");
 
-    $has043 = $pdo->query("SELECT COUNT(*) FROM schema_updates WHERE update_file = '043-fleet-core.sql'")->fetchColumn();
+    $has043 = $pdo->query("SELECT COUNT(*) FROM schema_updates WHERE migration = '043-fleet-core.sql'")->fetchColumn();
     ok('schema_updates records 043-fleet-core.sql', (int) $has043 === 1);
 
     $redundantIdx = $pdo->query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'fleet_drivers' AND index_name = 'idx_fleet_drivers_vehicle'")->fetchColumn();
@@ -524,6 +534,11 @@ try {
     // 18. Revoke exception & deactivate driver check
     fleet_revoke_destination_exception($admin, $excId, 'اتمام مأموریت');
     expect_throws('Cannot deactivate driver 1 while future reservation is active', fn() => fleet_deactivate_driver($admin, $drv1Id, 'تست'));
+} catch (Throwable $e) {
+    $failed++;
+    $msg = 'UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();
+    fwrite(STDERR, $msg . "\n" . $e->getTraceAsString() . "\n");
+    ci_annotation($msg);
 } finally {
     $rootPdo->exec("DROP DATABASE IF EXISTS `{$testDb}`");
 }
