@@ -142,7 +142,9 @@ assets/cd-dvd.js	assets	500	24460
 assets/chatbot-drag.js	assets	173	7358
 assets/custom.css	assets	217	3678
 assets/fa-digits.js	assets	107	4983
-assets/fonts/README.md	assets	10	767
+assets/fonts/README.md	assets	24	2171
+assets/fonts/Vazirmatn-Bold.ttf	assets	1063	123036
+assets/fonts/Vazirmatn-Regular.ttf	assets	958	122752
 assets/food-menu.css	assets	475	46038
 assets/food-menu.js	assets	3101	240491
 assets/food-order-calendar.js	assets	102	4186
@@ -188,7 +190,7 @@ calendar-template.csv	root-misc	4	119
 calendar-template.ics	root-misc	14	297
 cd-dvd.php	core	1050	81305
 chatbot-tts-lexicon.php	core	14	472
-chatbot.php	core	3430	183587
+chatbot.php	core	3450	186332
 client-agent/Collect-Inventory.ps1	client-agent	147	7378
 config.sample.php	config	56	2332
 cron/.htaccess	cron	1	19
@@ -343,6 +345,7 @@ downloads/CHANGE-REPORT-FA-1.63.11-r1-leftover-people-completeness.md	history-do
 downloads/CHANGE-REPORT-FA-1.63.12-r1-cumulative-non-hwi.md	history-downloads	32	3546
 downloads/CHANGE-REPORT-FA-1.63.12-r2-cumulative-non-hwi.md	history-downloads	41	8276
 downloads/CHANGE-REPORT-FA-1.63.12-r3-cumulative-non-hwi.md	history-downloads	32	7068
+downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	127	12993
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -403,7 +406,7 @@ downloads/TICKET-HARDENING-1.62.87-UPDATE-NOTE-fa.txt	history-downloads	113	7178
 downloads/TICKET-NUMBER-REPAIR-1.62.83-CHANGE-REPORT-fa.md	history-downloads	172	10838
 downloads/TICKET-NUMBER-REPAIR-1.62.83-UPDATE-NOTE-fa.txt	history-downloads	91	7839
 downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
-downloads/index.html	history-downloads	21	4120
+downloads/index.html	history-downloads	21	4620
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 food-order-import.php	core	480	26762
@@ -416,12 +419,12 @@ food-ticket-env.php	core	266	14645
 food-ticket-final-test-guide-fa.html	root-misc	148	26426
 food-ticket-groups.php	core	3861	211387
 food-ticket-import.php	core	573	28748
-food-ticket-netprint.php	core	1298	61422
+food-ticket-netprint.php	core	1335	63665
 food-ticket-order-source.php	core	175	9394
 food-ticket-release-notes.php	core	75	8036
-food-ticket-runtime.php	core	1424	71841
-food-ticket-selftest.php	core	773	41726
-food-ticket-templates.php	core	2398	110181
+food-ticket-runtime.php	core	1443	73690
+food-ticket-selftest.php	core	997	54847
+food-ticket-templates.php	core	2529	116289
 food-ticket-web-host.php	core	200	10756
 food-ticket-web/PACKAGE-MANIFEST-fa.txt	food-web	12	1209
 food-ticket-web/README-fa.md	food-web	58	8708
@@ -441,7 +444,7 @@ food-ticket-web/assets/food-capitalio-dashboard-r41.js	food-web	359	1206512
 food-ticket-web/assets/food-capitalio-dashboard-r42.css	food-web	45	104671
 food-ticket-web/assets/food-capitalio-dashboard-r42.js	food-web	359	1207096
 food-ticket-web/assets/food-capitalio-dashboard.css	food-web	335	25896
-food-ticket-web/assets/food-designer.js	food-web	896	70670
+food-ticket-web/assets/food-designer.js	food-web	922	72682
 food-ticket-web/assets/food-groups.js	food-web	590	39750
 food-ticket-web/assets/food-manual-attendance.js	food-web	525	36516
 food-ticket-web/assets/food-menu.css	food-web	475	46038
@@ -462,7 +465,7 @@ food-ticket-window.php	core	335	15488
 food-ticket-worker-install-fa.html	root-misc	176	23682
 food-ticket.php	core	6372	321208
 global-search.php	core	122	12781
-help-guide.php	core	756	153689
+help-guide.php	core	770	157904
 holiday-board.php	core	75	8205
 index.php	core	2559	258959
 install-empty-db.sql	sql-root	1725	88872
@@ -489,7 +492,7 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	552	70208
+lib/release-notes.php	lib	555	71728
 lib/render.php	lib	279	22479
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
@@ -597,7 +600,7 @@ preview/food-release-download/vite.config.js	preview	92	4388
 request-center.php	core	269	14065
 restart-food-worker-SERVICE.bat	root-misc	25	741
 rollback-1.38-food-orders.sql	sql-root	9	584
-run-food-worker-service.cmd	root-misc	21	999
+run-food-worker-service.cmd	root-misc	69	3037
 schema.sql	sql-root	1677	85288
 session_bootstrap.php	core	161	9349
 status-food-worker-SERVICE.bat	root-misc	9	214
@@ -699,6 +702,7 @@ tests/test_food_orders_static.py	tests	859	52537
 tests/test_food_panel_full_node.js	tests	4	3269
 tests/test_food_permissions_all_roles_static.py	tests	47	2297
 tests/test_food_personnel_link_local_accounts_static.py	tests	74	5763
+tests/test_food_print_font_and_worker_task_static.py	tests	149	7898
 tests/test_food_printed_delivery_report_static.py	tests	68	3721
 tests/test_food_queue_reconciliation_unit.php	tests	63	6719
 tests/test_food_reconciliation_1_63_4_static.py	tests	162	7802
@@ -804,7 +808,7 @@ tests/test_release_1_62_94_static.py	tests	233	12513
 tests/test_release_1_62_9_manual_ticket_date_guest_static.py	tests	170	8680
 tests/test_release_1_63_10_leftover_route_compat.py	tests	36	1959
 tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
-tests/test_release_1_63_12_cumulative_non_hwi.py	tests	80	4079
+tests/test_release_1_63_12_cumulative_non_hwi.py	tests	93	4611
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
 tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
@@ -932,7 +936,7 @@ tools/build_manual_guest_package.py	tools	327	13423
 tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
-tools/build_release_1_63_12.py	tools	114	5186
+tools/build_release_1_63_12.py	tools	129	6041
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
@@ -956,8 +960,8 @@ tools/diag_food_ticket.php	tools	102	4258
 tools/diag_netprint.php	tools	111	5091
 tools/diag_print_margin.php	tools	312	18601
 tools/diag_source_row_delete.php	tools	127	6751
-tools/diagnose_food_full.php	tools	1149	69925
-tools/diagnose_food_worker.php	tools	894	50535
+tools/diagnose_food_full.php	tools	1158	70294
+tools/diagnose_food_worker.php	tools	903	50904
 tools/diagnose_ldap.php	tools	110	5733
 tools/diagnose_login_and_assets.php	tools	209	12641
 tools/explain_alarms.php	tools	218	12509

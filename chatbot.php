@@ -297,6 +297,26 @@ function chatbot_answer(string $question, array $user): array
             'label' => 'رفتن به سفارش غذا',
         ]);
     }
+    // فونت چاپ فیش: تفاوت فونت سرور و رایانهٔ کاربر، جانشینی خودکار، و مسیر storage/fonts
+    $asksPrintFont = chatbot_has_any($norm, ['فونت', 'قلم', 'تایپوگرافی'])
+        && chatbot_has_any($norm, ['چاپ', 'فیش', 'پرینت', 'طراحی', 'قالب', 'درشت', 'به‌هم', 'به هم']);
+    if ($asksPrintFont) {
+        $fontAnswer = 'چاپ فیش، تصویری است که خودِ سرور با فونت‌های همان سرور می‌سازد؛ پس فونتِ انتخاب‌شده در «طراحی فیش» باید روی سرور هم موجود باشد. از ۱٫۶۳٫۱۲-r4 فونت فارسی همراه سامانه در assets/fonts قرار دارد و اگر فونت قالب روی سرور نصب نباشد، به‌جای Tahoma همین فونت جانشین می‌شود. برای همان ظاهر قبلی، فایل TTF فونت دلخواه را در پوشهٔ storage/fonts کپی کنید. زیر «پیش‌نمایش واقعی» هم فونت واقعی سرور نوشته می‌شود (مثلاً «B Nazanin ← Vazirmatn») و بوم طراحی همان فونت را نشان می‌دهد.';
+        return chatbot_reply($user, $question, $fontAnswer, true, null, 'food_print_font', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به طراحی فیش',
+        ]);
+    }
+    // تسک زمان‌بند Worker و پیام «تسک پیدا نشد»
+    $asksWorkerTask = chatbot_has_any($norm, ['ورکر', 'worker', 'کارگر', 'تسک', 'task scheduler', 'زمان‌بند'])
+        && chatbot_has_any($norm, ['پیدا نشد', 'نصب', 'نام', 'اجرا', 'چاپ نمی', 'کار نمی', 'خطا']);
+    if ($asksWorkerTask) {
+        $workerAnswer = 'نام رسمی تسک Worker در Task Scheduler، «FoodTicket-Worker» است. پیام «تسک food-ticket-worker پیدا نشد» در نسخه‌های پیشین یک هشدار نادرست بود و از ۱٫۶۳٫۱۲-r4 اصلاح شده است: آزمون سلامت اکنون نام رسمی و نام‌های قدیمی را می‌گردد و اگر نام دیگری باشد آن را فهرست می‌کند. برای نصب یا ترمیم، روی سرور با دسترسی Administrator فایل install-food-worker-SERVICE.bat را اجرا کنید و سپس status-food-worker-SERVICE.bat را ببینید.';
+        return chatbot_reply($user, $question, $workerAnswer, true, null, 'food_worker_task_name', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به آزمون جامع کارگر و چاپ',
+        ]);
+    }
     $mentionsOrgChart = chatbot_has_any($norm, ['چارت', 'ساختار سازمان', 'ساختار سازمانی', 'نفرات سازمان']);
     $asksOrgExperts = $mentionsOrgChart && chatbot_has_any($norm, ['کارشناس', 'اداره', 'معاونت', 'محلی', 'دامینی', 'نفرات']);
     if ($mentionsOrgChart || $asksOrgExperts) {
