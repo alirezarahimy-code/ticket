@@ -14,11 +14,49 @@ if (!defined('APP_ROOT')) {
  * The Geo service must enforce timestamp skew and persist nonces atomically.
  */
 
-function fleet_geo_configured(): bool
+/**
+ * Read optional installer-managed local override stored strictly inside
+ * `storage/fleet-offline/fleet-geo.local.php` (denied from web via .htaccess).
+ * An explicit enabled configuration in `config.php` always takes precedence.
+ *
+ * @return array<string, mixed>
+ */
+function fleet_geo_local_config(bool $reload = false): array
 {
-    return (bool) cfg('fleet_geo.enabled', false)
+    static $cached = null;
+    if ($reload || $cached === null) {
+        $cached = [];
+        $path = rtrim(APP_ROOT, "/\\") . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'fleet-offline' . DIRECTORY_SEPARATOR . 'fleet-geo.local.php';
+        if (is_file($path) && is_readable($path)) {
+            $loaded = @include $path;
+            if (is_array($loaded)) {
+                $cached = $loaded;
+            }
+        }
+    }
+    return $cached;
+}
+
+function fleet_geo_setting(string $key, mixed $default = null): mixed
+{
+    $cfgEnabled = (bool) cfg('fleet_geo.enabled', false)
         && trim((string) cfg('fleet_geo.base_url', '')) !== ''
         && strlen((string) cfg('fleet_geo.hmac_secret', '')) >= 32;
+    if ($cfgEnabled) {
+        return cfg('fleet_geo.' . $key, $default);
+    }
+    $local = fleet_geo_local_config();
+    if (!empty($local['enabled']) && array_key_exists($key, $local)) {
+        return $local[$key];
+    }
+    return cfg('fleet_geo.' . $key, $default);
+}
+
+function fleet_geo_configured(): bool
+{
+    return (bool) fleet_geo_setting('enabled', false)
+        && trim((string) fleet_geo_setting('base_url', '')) !== ''
+        && strlen((string) fleet_geo_setting('hmac_secret', '')) >= 32;
 }
 
 function fleet_geo_strict_routing(): bool
@@ -28,7 +66,7 @@ function fleet_geo_strict_routing(): bool
 
 function fleet_geo_base_url(): string
 {
-    $base = rtrim(trim((string) cfg('fleet_geo.base_url', '')), '/');
+    $base = rtrim(trim((string) fleet_geo_setting('base_url', '')), '/');
     $parts = parse_url($base);
     if (!is_array($parts)
         || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
@@ -40,6 +78,30 @@ function fleet_geo_base_url(): string
         throw new RuntimeException('نشانی سرویس مکانی باید یک نشانی HTTPS معتبر و بدون اطلاعات ورود باشد.');
     }
     return $base;
+}
+
+function fleet_geo_trusted_ca_path(): ?string
+{
+    $rel = trim((string) fleet_geo_setting('ca_cert', ''));
+    if ($rel === '' || str_contains($rel, "\0") || str_contains($rel, '..')) {
+        return null;
+    }
+    $certsDir = realpath(rtrim(APP_ROOT, "/\\") . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'fleet-offline' . DIRECTORY_SEPARATOR . 'certs');
+    if ($certsDir === false || !is_dir($certsDir)) {
+        return null;
+    }
+    $candidate = str_starts_with($rel, 'storage/')
+        ? (rtrim(APP_ROOT, "/\\") . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel))
+        : ($certsDir . DIRECTORY_SEPARATOR . basename($rel));
+    $real = realpath($candidate);
+    if ($real === false || !is_file($real) || !is_readable($real)) {
+        return null;
+    }
+    if (!str_starts_with($real, $certsDir . DIRECTORY_SEPARATOR)) {
+        return null;
+    }
+    $ext = strtolower(pathinfo($real, PATHINFO_EXTENSION));
+    return in_array($ext, ['crt', 'pem'], true) ? $real : null;
 }
 
 function fleet_geo_validate_refs(array $geoRefs, int $max = 25): array
@@ -59,7 +121,7 @@ function fleet_geo_validate_refs(array $geoRefs, int $max = 25): array
 
 function fleet_geo_signed_headers(string $method, string $target, string $body, string $accept = 'application/json'): array
 {
-    $secret = (string) cfg('fleet_geo.hmac_secret', '');
+    $secret = (string) fleet_geo_setting('hmac_secret', '');
     if (strlen($secret) < 32) {
         throw new RuntimeException('کلید ارتباط سرویس مکانی تنظیم نشده است.');
     }
@@ -107,11 +169,11 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
         throw new RuntimeException('ایجاد اتصال به سرویس مکانی ممکن نشد.');
     }
 
-    $connectTimeout = max(1, min(10, (int) cfg('fleet_geo.connect_timeout', 2)));
-    $timeout = max($connectTimeout, min(30, (int) cfg('fleet_geo.timeout', 12)));
+    $connectTimeout = max(1, min(10, (int) fleet_geo_setting('connect_timeout', 2)));
+    $timeout = max($connectTimeout, min(30, (int) fleet_geo_setting('timeout', 12)));
     $responseBody = '';
     $responseTooLarge = false;
-    curl_setopt_array($handle, [
+    $curlOpts = [
         CURLOPT_RETURNTRANSFER => false,
         CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use (&$responseBody, &$responseTooLarge): int {
             $length = strlen($chunk);
@@ -133,7 +195,12 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
         CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
         CURLOPT_HEADER => false,
-    ]);
+    ];
+    $caPath = fleet_geo_trusted_ca_path();
+    if ($caPath !== null) {
+        $curlOpts[CURLOPT_CAINFO] = $caPath;
+    }
+    curl_setopt_array($handle, $curlOpts);
     if ($method === 'POST') {
         curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
     }

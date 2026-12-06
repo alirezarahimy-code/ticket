@@ -56,13 +56,14 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
       <a class="button secondary" href="fleet.php">بازگشت به ناوگان</a>
     </div>
   </header>
+  <?php $canManageSettings = user_can($user, 'fleet.settings.manage'); ?>
   <?php if (!$geoConfigured): ?>
-    <div class="fleet-map-alert warn">سرویس مکانی آفلاین (<code>fleet_geo.enabled</code>) در <code>config.php</code> خاموش است. همچنان می‌توانید مقصدهای سازمانی ثبت‌شده را در پایین ببینید و درخواست خودرو را در حالت ظرفیت‌محور ثبت کنید؛ برای نمایش کاشی‌های نقشه و محاسبه مسافت/زمان با Valhalla، سرویس <code>geo-service</code> را فعال کنید.</div>
+    <div class="fleet-map-alert warn">سرویس نقشهٔ آفلاین هنوز فعال نیست. همچنان می‌توانید مکان‌های سازمانی ثبت‌شده را در پایین ببینید و درخواست خودرو را به‌صورت دستی ثبت کنید.<?php if ($canManageSettings): ?> برای نصب و فعال‌سازی یک‌کلیک به <a href="fleet.php?page=settings#offline-installer"><strong>تنظیمات ناوگان ← نصب بستهٔ نقشه آفلاین</strong></a> بروید.<?php endif; ?></div>
   <?php endif; ?>
   <?php if (!$mapAssetsReady): ?>
-    <div class="fleet-map-alert warn">فایل‌های محلی MapLibre هنوز نصب نشده‌اند. در ریشه مخزن، اسکریپت <code>scripts/vendor-maplibre.sh</code> یا <code>scripts/vendor-maplibre.ps1</code> را اجرا کنید.</div>
+    <div class="fleet-map-alert warn">فایل‌های محلی نمایشگر نقشه (MapLibre) هنوز نصب نشده‌اند.<?php if ($canManageSettings): ?> فایل‌های دانلودشده را در <code>storage/fleet-offline/</code> قرار داده و از <a href="fleet.php?page=settings#offline-installer"><strong>تنظیمات ناوگان</strong></a> با یک کلیک نصب کنید.<?php else: ?> لطفاً با مدیر سامانه هماهنگ کنید.<?php endif; ?></div>
   <?php elseif (!$mapFontsReady): ?>
-    <div class="fleet-map-alert info">فونت محلی برچسب نقشه (<code>Noto Sans Arabic</code>) نصب نشده است؛ نقشه بدون برچسب متنی نمایش داده می‌شود (اختیاری: <code>scripts/vendor-map-fonts.sh</code>).</div>
+    <div class="fleet-map-alert info">فونت فارسی برچسب نقشه (<code>Noto Sans Arabic</code>) نصب نشده است؛ نقشه بدون برچسب متنی نمایش داده می‌شود.<?php if ($canManageSettings): ?> <a href="fleet.php?page=settings#offline-installer">نصب از تنظیمات ناوگان</a><?php endif; ?></div>
   <?php endif; ?>
   <section class="fleet-map-layout">
     <aside class="fleet-map-sidebar">

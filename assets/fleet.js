@@ -85,6 +85,37 @@
       });
     });
 
+    // 4b. Copy-to-clipboard buttons (e.g. offline drop folder path in settings).
+    document.querySelectorAll('[data-copy-text]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy-text') || '';
+        if (!text) return;
+        var orig = btn.textContent;
+        var showDone = function () {
+          btn.textContent = 'کپی شد ✓';
+          window.setTimeout(function () { btn.textContent = orig; }, 1800);
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(showDone, function () {
+            window.prompt('مسیر پوشه را کپی کنید:', text);
+          });
+        } else {
+          window.prompt('مسیر پوشه را کپی کنید:', text);
+        }
+      });
+    });
+
+    // 4c. Long-running offline installer submit button feedback (prevents double-submit).
+    document.querySelectorAll('form[data-busy-form="1"]').forEach(function (form) {
+      form.addEventListener('submit', function () {
+        var btn = form.querySelector('button[type="submit"][data-busy-text]');
+        if (!btn || btn.dataset.submitted === '1') return;
+        btn.dataset.submitted = '1';
+        btn.disabled = true;
+        btn.textContent = btn.getAttribute('data-busy-text') || 'در حال اجرا...';
+      });
+    });
+
     // 5. Header buttons that open & scroll to a collapsible drawer (<details>).
     document.querySelectorAll('[data-open-drawer]').forEach(function (btn) {
       btn.addEventListener('click', function () {

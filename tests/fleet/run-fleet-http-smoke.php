@@ -354,6 +354,11 @@ try {
         str_contains($detailRes['body'], 'action="index.php" class="logout-form"') && str_contains($detailRes['body'], 'class="global-search header-search" method="get" action="index.php"')
     );
     ok('Grouped RTL sidebar renders on fleet.php', str_contains($detailRes['body'], 'class="fleet-sidebar'));
+    $settingsHtml = http_req($baseUrl . '/fleet.php?page=settings', 'GET', $cookieAdmin)['body'];
+    ok(
+        'Settings page renders one-click offline map installer panel for storage/fleet-offline',
+        str_contains($settingsHtml, 'install_offline_map_bundle') && str_contains($settingsHtml, 'storage/fleet-offline')
+    );
 
     // 3c. Manual free-text trip request via real HTTP POST (empty geo_refs + manual waypoint)
     $newReqBody = http_req($baseUrl . '/fleet.php?page=new-request', 'GET', $cookieAdmin)['body'];

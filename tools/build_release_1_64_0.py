@@ -46,6 +46,7 @@ RUNTIME_FILES = (
     "modules/fleet/README.md",
     "modules/fleet/FleetHelpers.php",
     "modules/fleet/FleetGeoClient.php",
+    "modules/fleet/FleetOfflineInstaller.php",
     "modules/fleet/FleetService.php",
     "geo-service/.htaccess",
     "scripts/.htaccess",

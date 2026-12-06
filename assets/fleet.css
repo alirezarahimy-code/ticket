@@ -700,6 +700,85 @@ a.fleet-kpi:hover {
 .fleet-print-header,
 .fleet-print-signatures { display: none; }
 
+/* ── Offline Map One-Click Installer (settings) ──────────────────── */
+.fleet-path-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--paper, #f8fafc);
+  border: 1px dashed var(--teal, #1f7a5c);
+}
+.fleet-path-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--white, #fff);
+  border: 1px solid var(--line, #cbd5e1);
+  color: var(--ink, #0f172a);
+  font-family: var(--font-code, "Vazir Code", ui-monospace, monospace);
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+.fleet-installer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fleet-installer-cta {
+  padding: 11px 20px !important;
+  font-size: 0.9rem !important;
+  font-weight: 800 !important;
+  border-radius: 11px !important;
+}
+.fleet-cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.fleet-cmd-grid .fleet-path-code {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.76rem;
+}
+.fleet-report-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fleet-report-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--paper, #f8fafc);
+  border: 1px solid var(--line, #e2e8f0);
+  font-size: 0.84rem;
+}
+.fleet-report-list li > .fleet-pill { flex: 0 0 auto; margin-top: 2px; }
+html[data-theme-mode="dark"] .fleet-path-bar,
+html[data-theme-mode="dark"] .fleet-report-list li {
+  background: #0f1814;
+  border-color: #2f453b;
+}
+html[data-theme-mode="dark"] .fleet-path-code {
+  background: #08100c;
+  border-color: #344a40;
+  color: #e5eee8;
+}
+
 /* ── Dark Mode (aligned with assets/theme-mode.css) ──────────────── */
 html[data-theme-mode="dark"] .fleet-shell { color: var(--ink, #e5eee8); }
 html[data-theme-mode="dark"] .fleet-sidebar,

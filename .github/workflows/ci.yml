@@ -198,6 +198,7 @@ jobs:
         bash tests/fleet/run-php-lint.sh
         bash tests/fleet/run-geo-lint.sh
         php tests/fleet/geo-client-smoke.php
+        php tests/fleet/offline-installer-smoke.php
 
     - name: Run Fleet MariaDB 10.11 integration and concurrency tests
       run: php tests/fleet/run-fleet-integration.php

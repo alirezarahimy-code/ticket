@@ -5,6 +5,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/render.php';
 require_once __DIR__ . '/modules/fleet/FleetGeoClient.php';
 require_once __DIR__ . '/modules/fleet/FleetService.php';
+require_once __DIR__ . '/modules/fleet/FleetOfflineInstaller.php';
 
 $page = 'fleet';
 $user = require_login();
@@ -450,6 +451,34 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
                 $redirectSub = 'settings';
                 break;
 
+            case 'install_offline_map_bundle':
+                $rep = fleet_offline_install_bundle($user, $_POST);
+                if ((int) ($rep['error_count'] ?? 0) > 0) {
+                    flash('error', 'نصب با ' . (int) $rep['error_count'] . ' خطا به پایان رسید (' . (int) $rep['ok_count'] . ' مورد موفق). جزئیات هر مرحله را در گزارش پایین ببینید.');
+                } elseif (!empty($rep['geo_activated'])) {
+                    flash('success', 'همهٔ موارد یافت‌شده نصب و سرویس نقشهٔ آفلاین با موفقیت فعال شد! (' . (int) $rep['ok_count'] . ' مرحله موفق)');
+                } else {
+                    flash('success', (int) $rep['ok_count'] . ' مورد با موفقیت نصب و آماده شد. جزئیات راه‌اندازی سرویس Docker را در گزارش پایین ببینید.');
+                }
+                $redirectSub = 'settings';
+                break;
+
+            case 'test_fleet_geo_connection':
+                $probe = fleet_offline_test_and_enable_geo(
+                    $user,
+                    (string) ($_POST['geo_base_url'] ?? ''),
+                    (string) ($_POST['geo_hmac_secret'] ?? '')
+                );
+                flash($probe['ok'] ? 'success' : 'error', (string) $probe['message']);
+                $redirectSub = 'settings';
+                break;
+
+            case 'disable_local_fleet_geo':
+                fleet_offline_disable_local_geo($user);
+                flash('success', 'اتصال محلی سرویس نقشه غیرفعال شد (حالت ظرفیت‌محور بدون نقشه فعال است).');
+                $redirectSub = 'settings';
+                break;
+
             default:
                 throw new RuntimeException('عملیات درخواستی پشتیبانی نمی‌شود.');
         }
@@ -543,7 +572,7 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r2';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r3';
 $fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
 
 // Live sidebar counters (lightweight indexed counts)
@@ -2810,18 +2839,269 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
       $ruleCfg = $activeRule ? (json_decode((string) $activeRule['config_json'], true) ?: []) : [];
       $orgRanks = is_array($ruleCfg['org_unit_rank'] ?? null) ? $ruleCfg['org_unit_rank'] : [];
       $orgUnits = $pdo->query('SELECT id, name FROM org_units WHERE is_active=1 ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
+      try {
+          fleet_offline_ensure_dir();
+      } catch (Throwable) {
+          // Shown gracefully via drop_dir_writable status below
+      }
+      $offlineScan = fleet_offline_scan();
       $geoHealth = fleet_geo_health();
       $defMin = fleet_default_trip_minutes();
+      $cfgGeoLocked = (bool) cfg('fleet_geo.enabled', false) && strlen((string) cfg('fleet_geo.hmac_secret', '')) >= 32;
+      $defaultGeoUrl = $offlineScan['local_config_base_url'] !== ''
+          ? $offlineScan['local_config_base_url']
+          : 'https://127.0.0.1:8443';
+      $lastRep = is_array($offlineScan['last_report']) ? $offlineScan['last_report'] : null;
   ?>
+    <section class="fleet-card" id="offline-installer">
+      <div class="fleet-card-head">
+        <div>
+          <h2>نصب و فعال‌سازی یک‌کلیک نقشهٔ آفلاین و ابزارهای جانبی</h2>
+          <p class="fleet-muted" style="margin:3px 0 0">فایل‌های دانلودشده را داخل پوشهٔ زیر قرار دهید و سپس دکمهٔ نصب را بزنید؛ بدون نیاز به اینترنت یا <code>npm</code>.</p>
+        </div>
+        <div class="fleet-inline">
+          <a class="button secondary fleet-btn-sm" href="<?= e(fleet_page_url('settings')) ?>#offline-installer">بروزرسانی فهرست پوشه</a>
+          <?php if ($offlineScan['maplibre']['installed']): ?>
+            <a class="button secondary fleet-btn-sm" href="fleet-map.php">بازکردن نقشه آفلاین</a>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <div class="fleet-path-bar">
+        <div style="min-width:0">
+          <span class="fleet-muted" style="display:block;font-weight:700;margin-bottom:2px">مسیر پوشهٔ قرار دادن فایل‌ها روی سرور (محافظت‌شده از وب و امن هنگام آپدیت):</span>
+          <code class="fleet-path-code" dir="ltr"><?= e((string) $offlineScan['drop_dir']) ?></code>
+          <span class="fleet-muted" style="display:block;margin-top:3px">مسیر نسبی داخل پوشهٔ سامانه: <code dir="ltr"><?= e((string) $offlineScan['drop_dir_rel']) ?>/</code></span>
+        </div>
+        <button type="button" class="button secondary fleet-btn-sm" data-copy-text="<?= e((string) $offlineScan['drop_dir']) ?>">کپی مسیر</button>
+      </div>
+
+      <?php if (!$offlineScan['drop_dir_exists'] || !$offlineScan['drop_dir_writable']): ?>
+        <div class="fleet-alert warn" style="margin-top:12px">
+          پوشهٔ <code dir="ltr"><?= e((string) $offlineScan['drop_dir_rel']) ?>/</code> هنوز قابل نوشتن نیست. لطفاً این پوشه را ایجاد کنید و دسترسی نوشتن وب‌سرور (PHP/Apache) را روی آن بدهید.
+        </div>
+      <?php endif; ?>
+
+      <div class="fleet-table-wrap" style="margin-top:14px">
+        <table class="fleet-table">
+          <thead>
+            <tr>
+              <th>مؤلفه</th>
+              <th>نام فایل موردانتظار در پوشه</th>
+              <th>وضعیت در پوشه</th>
+              <th>وضعیت نصب در سامانه</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>۱. نمایشگر نقشه (MapLibre GL)</strong><br><span class="fleet-muted">الزامی برای نمایش نقشه برداری</span></td>
+              <td class="fleet-mono" dir="ltr">maplibre-gl-6.20.0.tgz</td>
+              <td>
+                <?php if ($offlineScan['maplibre']['mode'] === 'tgz' && $offlineScan['maplibre']['file']): ?>
+                  <span class="fleet-pill info">یافت شد · <?= e(fleet_offline_format_bytes((int) $offlineScan['maplibre']['file']['size'])) ?></span>
+                  <div class="fleet-muted fleet-mono" dir="ltr"><?= e((string) $offlineScan['maplibre']['file']['name']) ?></div>
+                <?php elseif ($offlineScan['maplibre']['mode'] === 'raw'): ?>
+                  <span class="fleet-pill info">فایل‌های استخراج‌شده یافت شد</span>
+                <?php else: ?>
+                  <span class="fleet-pill soft">در پوشه نیست</span>
+                <?php endif; ?>
+              </td>
+              <td><span class="fleet-pill <?= $offlineScan['maplibre']['installed'] ? '' : 'warn' ?>"><?= $offlineScan['maplibre']['installed'] ? 'نصب‌شده ✓' : 'نصب‌نشده' ?></span></td>
+            </tr>
+            <tr>
+              <td><strong>۲. فونت فارسی نقشه</strong><br><span class="fleet-muted">اختیاری · نمایش برچسب فارسی</span></td>
+              <td class="fleet-mono" dir="ltr">noto-sans-arabic-5.3.0.tgz</td>
+              <td>
+                <?php if ($offlineScan['fonts']['mode'] === 'tgz' && $offlineScan['fonts']['file']): ?>
+                  <span class="fleet-pill info">یافت شد · <?= e(fleet_offline_format_bytes((int) $offlineScan['fonts']['file']['size'])) ?></span>
+                  <div class="fleet-muted fleet-mono" dir="ltr"><?= e((string) $offlineScan['fonts']['file']['name']) ?></div>
+                <?php elseif ($offlineScan['fonts']['mode'] === 'raw'): ?>
+                  <span class="fleet-pill info">فایل‌های woff2 یافت شد</span>
+                <?php else: ?>
+                  <span class="fleet-pill soft">در پوشه نیست</span>
+                <?php endif; ?>
+              </td>
+              <td><span class="fleet-pill <?= $offlineScan['fonts']['installed'] ? '' : 'soft' ?>"><?= $offlineScan['fonts']['installed'] ? 'نصب‌شده ✓' : 'نصب‌نشده' ?></span></td>
+            </tr>
+            <tr>
+              <td><strong>۳. بستهٔ سرویس نقشه و Docker</strong><br><span class="fleet-muted">پوشه‌های geo-service و docker</span></td>
+              <td class="fleet-mono" dir="ltr">arena-8b25ac53-ticket.zip</td>
+              <td>
+                <?php if ($offlineScan['geo_bundle']['found'] && $offlineScan['geo_bundle']['file']): ?>
+                  <span class="fleet-pill info">یافت شد · <?= e(fleet_offline_format_bytes((int) $offlineScan['geo_bundle']['file']['size'])) ?></span>
+                  <div class="fleet-muted fleet-mono" dir="ltr"><?= e((string) $offlineScan['geo_bundle']['file']['name']) ?></div>
+                <?php else: ?>
+                  <span class="fleet-pill soft"><?= $offlineScan['geo_bundle']['installed'] ? 'نیاز نیست (موجود است)' : 'در پوشه نیست' ?></span>
+                <?php endif; ?>
+              </td>
+              <td><span class="fleet-pill <?= $offlineScan['geo_bundle']['installed'] ? '' : 'warn' ?>"><?= $offlineScan['geo_bundle']['installed'] ? 'آماده ✓' : 'نصب‌نشده' ?></span></td>
+            </tr>
+            <tr>
+              <td><strong>۴. دادهٔ نقشهٔ ایران (OSM PBF)</strong><br><span class="fleet-muted">همراه فایل اختیاری .md5 برای کنترل سلامت</span></td>
+              <td class="fleet-mono" dir="ltr">iran-latest.osm.pbf<br><span class="fleet-muted">iran-latest.osm.pbf.md5</span></td>
+              <td>
+                <?php if ($offlineScan['iran_pbf']['found'] && $offlineScan['iran_pbf']['file']): ?>
+                  <span class="fleet-pill info">یافت شد · <?= e(fleet_offline_format_bytes((int) $offlineScan['iran_pbf']['file']['size'])) ?></span>
+                  <div class="fleet-muted fleet-mono" dir="ltr"><?= e((string) $offlineScan['iran_pbf']['file']['name']) ?><?= $offlineScan['iran_pbf']['md5_file'] ? ' + .md5 ✓' : '' ?></div>
+                <?php else: ?>
+                  <span class="fleet-pill soft">در پوشه نیست</span>
+                <?php endif; ?>
+              </td>
+              <td>
+                <?php if ($offlineScan['iran_pbf']['installed']): ?>
+                  <span class="fleet-pill">آماده در geo-service/data ✓</span>
+                  <div class="fleet-muted fleet-mono" dir="ltr"><?= e(fleet_offline_format_bytes((int) $offlineScan['iran_pbf']['installed_size'])) ?></div>
+                <?php else: ?>
+                  <span class="fleet-pill warn">منتقل‌نشده</span>
+                <?php endif; ?>
+              </td>
+            </tr>
+            <?php if ($offlineScan['clipped_pbf']['found'] || $offlineScan['clipped_pbf']['installed'] || $offlineScan['valhalla_tiles']['found'] || $offlineScan['valhalla_tiles']['installed'] || $offlineScan['docker_images']): ?>
+            <tr>
+              <td><strong>۵. فایل‌های تکمیلی و ایمیج‌های Docker</strong><br><span class="fleet-muted">برش تهران/البرز، گراف Valhalla یا فایل‌های .tar</span></td>
+              <td class="fleet-mono" dir="ltr">tehran-alborz.osm.pbf<br>valhalla_tiles.tar · *.tar</td>
+              <td>
+                <?php if ($offlineScan['clipped_pbf']['found']): ?><span class="fleet-pill info">tehran-alborz.osm.pbf</span> <?php endif; ?>
+                <?php if ($offlineScan['valhalla_tiles']['found']): ?><span class="fleet-pill info">valhalla_tiles.tar</span> <?php endif; ?>
+                <?php if ($offlineScan['docker_images']): ?><span class="fleet-pill info"><?= count($offlineScan['docker_images']) ?> ایمیج Docker (.tar)</span><?php endif; ?>
+              </td>
+              <td>
+                <?php if ($offlineScan['clipped_pbf']['installed']): ?><span class="fleet-pill">برش آماده ✓</span> <?php endif; ?>
+                <?php if ($offlineScan['valhalla_tiles']['installed']): ?><span class="fleet-pill">Valhalla آماده ✓</span> <?php endif; ?>
+                <?php if ($offlineScan['docker_images']): ?><span class="fleet-pill soft">بارگذاری با اسکریپت</span><?php endif; ?>
+              </td>
+            </tr>
+            <?php endif; ?>
+            <tr>
+              <td><strong>۶. اتصال زنده به سرویس نقشه</strong><br><span class="fleet-muted">PostGIS + geo-service + Valhalla (HTTPS)</span></td>
+              <td class="fleet-mono" dir="ltr"><?= e($cfgGeoLocked ? (string) cfg('fleet_geo.base_url', '') : $defaultGeoUrl) ?></td>
+              <td>
+                <?php if ($offlineScan['scripts_generated']): ?>
+                  <span class="fleet-pill info">اسکریپت راه‌اندازی آماده است</span>
+                <?php else: ?>
+                  <span class="fleet-pill soft">هنگام نصب ساخته می‌شود</span>
+                <?php endif; ?>
+              </td>
+              <td>
+                <?php if ($geoHealth['status'] === 'ok'): ?>
+                  <span class="fleet-pill">متصل و فعال ✓</span>
+                <?php elseif ($geoHealth['configured']): ?>
+                  <span class="fleet-pill warn">فعال ولی بدون پاسخ</span>
+                <?php else: ?>
+                  <span class="fleet-pill soft">غیرفعال</span>
+                <?php endif; ?>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <form method="post" action="<?= e(fleet_page_url('settings')) ?>#offline-installer" class="fleet-installer-form" data-busy-form="1" style="margin-top:14px">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="install_offline_map_bundle">
+        <input type="hidden" name="configure_geo" value="1">
+
+        <details class="fleet-details" style="margin-bottom:12px">
+          <summary>گزینه‌های اختیاری نصب و نشانی سرویس نقشه (پیش‌فرض آماده است)</summary>
+          <div class="fleet-details-box">
+            <div class="fleet-grid-even-2">
+              <div class="fleet-field">
+                <label for="fGeoUrl">نشانی HTTPS سرویس نقشه (geo-service)</label>
+                <input id="fGeoUrl" name="geo_base_url" value="<?= e($defaultGeoUrl) ?>" placeholder="https://127.0.0.1:8443" dir="ltr" data-fa-digits="off" <?= $cfgGeoLocked ? 'disabled' : '' ?>>
+                <span class="fleet-hint"><?= $cfgGeoLocked ? 'در حال حاضر از config.php خوانده می‌شود.' : 'فقط نشانی HTTPS داخلی مجاز است (پیش‌فرض محلی: https://127.0.0.1:8443).' ?></span>
+              </div>
+              <div class="fleet-field">
+                <label for="fGeoSecret">کلید محرمانه HMAC (اختیاری — حداقل ۳۲ کاراکتر)</label>
+                <input id="fGeoSecret" type="password" name="geo_hmac_secret" value="" placeholder="<?= $offlineScan['local_config_has_secret'] ? 'کلید ذخیره شده است (خالی = بدون تغییر)' : 'خالی = تولید خودکار امن ۶۴ کاراکتری' ?>" dir="ltr" autocomplete="new-password" data-fa-digits="off" <?= $cfgGeoLocked ? 'disabled' : '' ?>>
+              </div>
+            </div>
+            <label class="fleet-check" style="margin-top:8px">
+              <input type="checkbox" name="move_pbf" value="1">
+              انتقال فایل بزرگ <code>.osm.pbf</code> به‌جای کپی (صرفه‌جویی ~۲۲۰ مگابایت در فضای دیسک)
+            </label>
+            <?php if (!$cfgGeoLocked): ?>
+              <br>
+              <label class="fleet-check">
+                <input type="checkbox" name="force_enable_geo" value="1">
+                فعال‌سازی تنظیم اتصال حتی اگر سرویس Docker هنوز روشن نشده باشد (پیشنهاد: خاموش)
+              </label>
+            <?php endif; ?>
+          </div>
+        </details>
+
+        <div class="fleet-installer-actions">
+          <button type="submit" class="button fleet-installer-cta" data-busy-text="در حال استخراج و بررسی سلامت فایل‌ها... لطفاً صفحه را نبندید">
+            نصب و فعال‌سازی همهٔ موارد یافت‌شده<?= $offlineScan['found_count'] > 0 ? ' (' . (int) $offlineScan['found_count'] . ' فایل)' : '' ?>
+          </button>
+          <span class="fleet-muted">افزونه‌های PHP: zlib <?= $offlineScan['zlib_ready'] ? '✓' : '✗' ?> · ZipArchive <?= $offlineScan['zip_ready'] ? '✓' : '✗' ?> · cURL <?= $offlineScan['curl_ready'] ? '✓' : '✗' ?></span>
+        </div>
+      </form>
+
+      <?php if ($offlineScan['scripts_generated'] || $offlineScan['local_config_exists'] || $cfgGeoLocked): ?>
+        <div class="fleet-inline" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#e2e8f0)">
+          <form method="post" action="<?= e(fleet_page_url('settings')) ?>#offline-installer" class="fleet-inline">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="test_fleet_geo_connection">
+            <button type="submit" class="button secondary fleet-btn-sm">تست و فعال‌سازی اتصال سرویس نقشه</button>
+          </form>
+          <?php if ($offlineScan['local_config_enabled'] && !$cfgGeoLocked): ?>
+            <form method="post" action="<?= e(fleet_page_url('settings')) ?>#offline-installer" class="fleet-inline" data-confirm="اتصال محلی سرویس نقشه غیرفعال شود؟">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="disable_local_fleet_geo">
+              <button type="submit" class="button secondary fleet-btn-sm">غیرفعال‌کردن اتصال محلی</button>
+            </form>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($offlineScan['scripts_generated'] && $geoHealth['status'] !== 'ok'): ?>
+        <div class="fleet-alert info" style="margin-top:12px">
+          <strong>گام پایانی برای روشن‌کردن سرویس نقشه (Docker / PostGIS / Valhalla):</strong>
+          راه‌اندازی کانتینرهای Docker و صدور گواهی HTTPS محلی به‌دلیل محدودیت‌های امنیتی از داخل مرورگر اجرا نمی‌شود؛ فایل‌های آماده با کلید HMAC همگام‌شده برای شما ساخته شدند. تنها <strong>یک بار</strong> روی سرور اجرا کنید و سپس دکمهٔ <strong>«تست و فعال‌سازی اتصال سرویس نقشه»</strong> بالا را بزنید:
+          <div class="fleet-cmd-grid">
+            <div>
+              <span class="fleet-muted">ویندوز (PowerShell):</span>
+              <code class="fleet-path-code" dir="ltr">powershell -ExecutionPolicy Bypass -File storage\fleet-offline\generated\activate-fleet-geo.ps1</code>
+            </div>
+            <div>
+              <span class="fleet-muted">لینوکس (Bash):</span>
+              <code class="fleet-path-code" dir="ltr">bash storage/fleet-offline/generated/activate-fleet-geo.sh</code>
+            </div>
+          </div>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($lastRep && !empty($lastRep['steps']) && is_array($lastRep['steps'])): ?>
+        <div style="margin-top:14px">
+          <h3 style="margin:0 0 8px">گزارش آخرین نصب <span class="fleet-muted" style="font-weight:400">(<?= e(fleet_fmt_dt((string) ($lastRep['ran_at'] ?? ''))) ?><?= !empty($lastRep['actor_name']) ? ' · ' . e((string) $lastRep['actor_name']) : '' ?>)</span></h3>
+          <ul class="fleet-report-list">
+            <?php foreach ($lastRep['steps'] as $st):
+                $sCode = (string) ($st['status'] ?? 'info');
+                $pCls = $sCode === 'ok' ? '' : ($sCode === 'error' ? 'bad' : ($sCode === 'warn' ? 'warn' : 'info'));
+                $pLbl = $sCode === 'ok' ? 'موفق' : ($sCode === 'error' ? 'خطا' : ($sCode === 'warn' ? 'نیازمند اقدام' : 'اطلاع'));
+            ?>
+              <li>
+                <span class="fleet-pill <?= e($pCls) ?>"><?= e($pLbl) ?></span>
+                <div>
+                  <strong><?= e((string) ($st['title'] ?? '')) ?></strong>
+                  <div class="fleet-muted"><?= e((string) ($st['detail'] ?? '')) ?></div>
+                </div>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+    </section>
+
     <div class="fleet-grid-2">
       <section class="fleet-card">
         <h2>تنظیمات مسیریابی و زمان پیش‌فرض سفر</h2>
         <div class="fleet-alert <?= $geoHealth['status'] === 'ok' ? 'ok' : ($geoHealth['configured'] ? 'warn' : 'info') ?>" style="margin-bottom:12px">
           <strong>وضعیت سرویس نقشه آفلاین (<code>geo-service</code>):</strong>
           <?php if (!$geoHealth['configured']): ?>
-            خاموش در <code>config.php</code> (<code>fleet_geo.enabled = false</code>)
+            خاموش (در حالت دوگانهٔ ظرفیت‌محور بدون نقشه)
           <?php elseif ($geoHealth['status'] === 'ok'): ?>
-            متصل و آماده · پوشش تهران/البرز: <?= $geoHealth['coverage_ready'] ? 'تأییدشده' : 'بارگذاری‌نشده' ?> · نسخه داده: <span class="fleet-mono"><?= e((string) ($geoHealth['data_version'] ?: '—')) ?></span>
+            متصل و آماده (<?= $cfgGeoLocked ? '<code>config.php</code>' : 'تنظیم محلی نصب‌کننده' ?>) · پوشش تهران/البرز: <?= $geoHealth['coverage_ready'] ? 'تأییدشده' : 'بارگذاری‌نشده' ?> · نسخه داده: <span class="fleet-mono"><?= e((string) ($geoHealth['data_version'] ?: '—')) ?></span>
           <?php else: ?>
             پیکربندی‌شده اما در دسترس نیست (<?= e((string) ($geoHealth['error'] ?? $geoHealth['status'])) ?>)
           <?php endif; ?>

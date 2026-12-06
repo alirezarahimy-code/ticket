@@ -5,7 +5,7 @@ path	category	lines	bytes
 .github/copilot-instructions.md	workflows	24	1765
 .github/workflows/benchmark-250.yml	workflows	116	4154
 .github/workflows/benchmark-operations.yml	workflows	368	15911
-.github/workflows/ci.yml	workflows	290	12738
+.github/workflows/ci.yml	workflows	291	12790
 .github/workflows/critical-system-stress.yml	workflows	54	1926
 .github/workflows/food-system-stress.yml	workflows	223	10114
 .github/workflows/logging-acceptance.yml	workflows	169	6563
@@ -144,8 +144,8 @@ assets/custom.css	assets	217	3678
 assets/fa-digits.js	assets	107	4983
 assets/fleet-map.css	assets	100	8161
 assets/fleet-map.js	assets	725	28060
-assets/fleet.css	assets	868	29271
-assets/fleet.js	assets	239	9406
+assets/fleet.css	assets	947	31202
+assets/fleet.js	assets	270	10824
 assets/fonts/README.md	assets	26	1838
 assets/food-menu.css	assets	475	46038
 assets/food-menu.js	assets	3101	240491
@@ -377,7 +377,7 @@ downloads/CHANGE-REPORT-FA-1.63.7-r1-cd-dvd-digits.md	history-downloads	23	2572
 downloads/CHANGE-REPORT-FA-1.63.8-r1-leftover-staff-list.md	history-downloads	24	2821
 downloads/CHANGE-REPORT-FA-1.63.9-r1-leftover-staff-route.md	history-downloads	26	2940
 downloads/CHANGE-REPORT-FA-1.63.md	history-downloads	455	126338
-downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	36	8249
+downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	41	10165
 downloads/CHANGE-REPORT-FA-asset-names.md	history-downloads	117	4741
 downloads/CHANGE-REPORT-FA-cd-org.md	history-downloads	235	11798
 downloads/CHANGE-REPORT-FA-manual-guest.md	history-downloads	166	6875
@@ -427,8 +427,8 @@ downloads/index.html	history-downloads	21	3773
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 fleet-map-api.php	core	392	23203
-fleet-map.php	core	189	14696
-fleet.php	core	2870	213379
+fleet-map.php	core	190	15146
+fleet.php	core	3150	233508
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -523,7 +523,7 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	566	71886
+lib/release-notes.php	lib	566	72087
 lib/render.php	lib	310	24741
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
@@ -575,8 +575,9 @@ migrations/041-food-monthly-prices-and-leftover-allocations.sql	migrations	43	24
 migrations/042-food-invoice-finalization-state.sql	migrations	27	1406
 migrations/043-fleet-core.sql	migrations	676	38315
 modules/fleet/.htaccess	config	1	19
-modules/fleet/FleetGeoClient.php	other	421	19159
+modules/fleet/FleetGeoClient.php	other	488	21689
 modules/fleet/FleetHelpers.php	other	353	12762
+modules/fleet/FleetOfflineInstaller.php	other	1336	70571
 modules/fleet/FleetService.php	other	3908	278061
 modules/fleet/README.md	other	25	3727
 modules/request-center/.htaccess	config	11	484
@@ -666,14 +667,15 @@ tests/fixtures/request-center-session-seed.php	tests	20	486
 tests/fixtures/request-center-t12-session-seed.php	tests	29	864
 tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	101	3941
-tests/fleet/run-fleet-http-smoke.php	tests	471	27969
+tests/fleet/offline-installer-smoke.php	tests	240	11778
+tests/fleet/run-fleet-http-smoke.php	tests	476	28301
 tests/fleet/run-fleet-integration.php	tests	788	47060
 tests/fleet/run-geo-integration.php	tests	419	23730
 tests/fleet/run-geo-lint.sh	tests	21	873
 tests/fleet/run-geo-staging-check.sh	tests	125	4172
 tests/fleet/run-migration-043.ps1	tests	281	16006
 tests/fleet/run-php-lint.ps1	tests	30	916
-tests/fleet/run-php-lint.sh	tests	29	919
+tests/fleet/run-php-lint.sh	tests	31	1007
 tests/food-engine-checklist.md	tests	59	4865
 tests/js/food-absent-lunch-runtime.test.js	tests	177	11571
 tests/js/food-absent-lunch-tab.test.js	tests	74	6226
@@ -992,7 +994,7 @@ tools/build_release_1_63_6.py	tools	111	5894
 tools/build_release_1_63_7.py	tools	112	5925
 tools/build_release_1_63_8.py	tools	112	5383
 tools/build_release_1_63_9.py	tools	112	5380
-tools/build_release_1_64_0.py	tools	133	4690
+tools/build_release_1_64_0.py	tools	134	4737
 tools/build_system_map.py	tools	470	27141
 tools/build_update_1_62_88.py	tools	193	8725
 tools/ci_load_schema.php	tools	106	3555
