@@ -131,8 +131,8 @@ function http_req(string $url, string $method = 'GET', ?string $cookieFile = nul
 
 function extract_csrf(string $html): string
 {
-    if (preg_match('/name=["\']csrf_token["\']\s+value=["\']([^"\']+)["\']/i', $html, $m)) return $m[1];
-    if (preg_match('/value=["\']([^"\']+)["\']\s+name=["\']csrf_token["\']/i', $html, $m)) return $m[1];
+    if (preg_match('/name=["\'](?:csrf|csrf_token)["\']\s+value=["\']([^"\']+)["\']/i', $html, $m)) return $m[1];
+    if (preg_match('/value=["\']([^"\']+)["\']\s+name=["\'](?:csrf|csrf_token)["\']/i', $html, $m)) return $m[1];
     return '';
 }
 
@@ -160,7 +160,7 @@ function login_as(string $baseUrl, string $cookieFile, string $username, string 
         throw new RuntimeException("Could not find csrf_token on login page for {$username} (status={$page['status']})");
     }
     $res = http_req($baseUrl . '/index.php?page=login', 'POST', $cookieFile, [
-        'csrf_token' => $csrf,
+        'csrf' => $csrf,
         'action' => 'login',
         'username' => $username,
         'password' => $password,
@@ -331,7 +331,7 @@ try {
     $execPage = http_req($baseUrl . '/fleet.php?page=executive-services', 'GET', $cookieAdmin);
     $csrf = extract_csrf($execPage['body']);
     $postExec = http_req($baseUrl . '/fleet.php?page=executive-services', 'POST', $cookieAdmin, [
-        'csrf_token' => $csrf,
+        'csrf' => $csrf,
         'action' => 'create_executive_run',
         'service_id' => $svcId,
         'service_date' => $svcDate,
