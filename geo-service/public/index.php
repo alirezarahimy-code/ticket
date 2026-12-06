@@ -92,7 +92,8 @@ function authenticate(PDO $pdo, string $body, bool $isTileRequest = false): void
         throw new RuntimeException('Geo replay protection storage failed.', 0, $e);
     }
 
-    $client = hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $clientHash = hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $bucketKey = ($isTileRequest ? 'tile:' : 'api:') . $clientHash;
     $minute = (int) floor(time() / 60) * 60;
     $limit = $isTileRequest
         ? max(60, min(1800, (int) env_value('FLEET_GEO_TILE_RATE_LIMIT', '900')))
@@ -104,7 +105,7 @@ function authenticate(PDO $pdo, string $body, bool $isTileRequest = false): void
          DO UPDATE SET request_count = fleet_geo_rate_limits.request_count + 1
          RETURNING request_count'
     );
-    $rate->execute([$client, $minute]);
+    $rate->execute([$bucketKey, $minute]);
     if ((int) $rate->fetchColumn() > $limit) reply(429, ['error' => 'rate_limit_exceeded']);
 
     // Opportunistic bounded cleanup; old replay/rate records are not needed.
@@ -216,7 +217,7 @@ function valhalla_route(array $places, string $profile): array
             return strlen($chunk);
         },
         CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT => 15,
+        CURLOPT_TIMEOUT => 10,
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     ]);
@@ -247,7 +248,7 @@ function valhalla_route(array $places, string $profile): array
         $legSummary = $leg['summary'] ?? null;
         if (!is_array($legSummary) || !isset($legSummary['length'], $legSummary['time'], $leg['shape'])
             || !is_numeric($legSummary['length']) || !is_numeric($legSummary['time'])
-            || (float) $legSummary['length'] <= 0 || (float) $legSummary['time'] <= 0
+            || (float) $legSummary['length'] < 0 || (float) $legSummary['time'] < 0
             || !is_string($leg['shape']) || $leg['shape'] === '') {
             reply(502, ['error' => 'invalid_route_response']);
         }
@@ -258,10 +259,14 @@ function valhalla_route(array $places, string $profile): array
             'maneuvers' => is_array($leg['maneuvers'] ?? null) ? $leg['maneuvers'] : [],
         ];
     }
+    $totalDistanceM = (int) round((float) $summary['length'] * 1000);
+    $totalDurationS = (int) round((float) $summary['time']);
     return [
         'status' => 'ok',
-        'distance_m' => (int) round((float) $summary['length'] * 1000),
-        'duration_s' => (int) round((float) $summary['time']),
+        'distance_m' => $totalDistanceM,
+        'distance_km' => round($totalDistanceM / 1000, 2),
+        'duration_s' => $totalDurationS,
+        'duration_min' => (int) round($totalDurationS / 60),
         'legs' => $normalizedLegs,
         'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
         'traffic_live' => false,
@@ -291,6 +296,28 @@ try {
             )"
         )->fetchColumn();
         if (!$coverageReady) reply(503, ['error' => 'coverage_not_ready']);
+        $simplifyTolerance = $z <= 8 ? 250.0 : ($z <= 10 ? 60.0 : ($z <= 12 ? 15.0 : 0.0));
+        $roadFilter = $z <= 8
+            ? "l.highway IN ('motorway','trunk','primary')"
+            : ($z <= 11
+                ? "l.highway IN ('motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link') OR l.railway IN ('subway','rail')"
+                : "(l.highway IS NOT NULL OR l.waterway IS NOT NULL OR l.railway IS NOT NULL)");
+        $areaFilter = $z <= 10
+            ? "(a.landuse IN ('forest','park','industrial','commercial','residential') OR a.leisure = 'park' OR a.\"natural\" IN ('water','wood'))"
+            : ($z <= 12
+                ? "(a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.\"natural\" IS NOT NULL OR a.amenity IS NOT NULL OR a.office IS NOT NULL OR a.railway IS NOT NULL OR a.public_transport IS NOT NULL)"
+                : "(a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.amenity IS NOT NULL OR a.building IS NOT NULL OR a.\"natural\" IS NOT NULL OR a.office IS NOT NULL OR a.railway IS NOT NULL OR a.public_transport IS NOT NULL)");
+        $pointFilter = $z <= 10
+            ? "p.place IN ('city','town','province')"
+            : ($z <= 12
+                ? "(p.place IN ('city','town','suburb','neighbourhood') OR p.railway IN ('station','subway_entrance') OR p.amenity IN ('bus_station','hospital','university','townhall'))"
+                : "(p.amenity IS NOT NULL OR p.shop IS NOT NULL OR p.office IS NOT NULL OR p.railway IS NOT NULL OR p.public_transport IS NOT NULL OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL OR p.highway = 'bus_stop')");
+        $roadGeomExpr = $simplifyTolerance > 0
+            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2), :tol)"
+            : "ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2)";
+        $areaGeomExpr = $simplifyTolerance > 0
+            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3), :tol)"
+            : "ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3)";
         $tileQuery = $pdo->prepare(
             "WITH bounds AS (SELECT ST_TileEnvelope(:z, :x, :y) AS geom),
              coverage AS (
@@ -302,26 +329,26 @@ try {
                 SELECT l.osm_id, l.highway, l.waterway, l.railway, l.name,
                        l.tags->'name:fa' AS name_fa,
                        ST_AsMVTGeom(
-                           ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2),
+                           $roadGeomExpr,
                            b.geom, 4096, 64, TRUE
                        ) AS geom
                 FROM fleet_osm_line l CROSS JOIN bounds b CROSS JOIN coverage c
                 WHERE l.way && b.geom AND l.way && c.geom
                   AND ST_Intersects(l.way, c.geom)
-                  AND (l.highway IS NOT NULL OR l.waterway IS NOT NULL OR l.railway IS NOT NULL)
+                  AND ($roadFilter)
              ),
              areas AS (
-                SELECT a.osm_id, a.landuse, a.leisure, a.amenity, a.building, a.natural, a.name,
+                SELECT a.osm_id, a.landuse, a.leisure, a.amenity, a.building, a.\"natural\",
+                       a.office, a.railway, a.public_transport, a.name,
                        a.tags->'name:fa' AS name_fa,
                        ST_AsMVTGeom(
-                           ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3),
+                           $areaGeomExpr,
                            b.geom, 4096, 64, TRUE
                        ) AS geom
                 FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
                 WHERE a.way && b.geom AND a.way && c.geom
                   AND ST_Intersects(a.way, c.geom)
-                  AND (a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.amenity IS NOT NULL
-                       OR a.building IS NOT NULL OR a.natural IS NOT NULL)
+                  AND ($areaFilter)
              ),
              boundaries AS (
                 SELECT a.osm_id,
@@ -341,14 +368,12 @@ try {
              ),
              points AS (
                 SELECT p.osm_id, p.amenity, p.shop, p.office, p.railway, p.public_transport,
-                       p.tourism, p.leisure, p.place, p.name,
+                       p.tourism, p.leisure, p.place, p.highway, p.name,
                        p.tags->'name:fa' AS name_fa,
                        ST_AsMVTGeom(p.way, b.geom, 4096, 64, TRUE) AS geom
                 FROM fleet_osm_point p CROSS JOIN bounds b CROSS JOIN coverage c
                 WHERE p.way && b.geom AND ST_Covers(c.geom, p.way)
-                  AND (p.amenity IS NOT NULL OR p.shop IS NOT NULL OR p.office IS NOT NULL
-                       OR p.railway IS NOT NULL OR p.public_transport IS NOT NULL
-                       OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL)
+                  AND ($pointFilter)
              )
              SELECT
                 COALESCE((SELECT ST_AsMVT(boundaries, 'boundaries', 4096, 'geom') FROM boundaries), ''::bytea) ||
@@ -356,8 +381,13 @@ try {
                 COALESCE((SELECT ST_AsMVT(roads, 'roads', 4096, 'geom') FROM roads), ''::bytea) ||
                 COALESCE((SELECT ST_AsMVT(points, 'points', 4096, 'geom') FROM points), ''::bytea)"
         );
-        $tileQuery->execute(['z' => $z, 'x' => $x, 'y' => $y]);
+        $tileParams = ['z' => $z, 'x' => $x, 'y' => $y];
+        if ($simplifyTolerance > 0) $tileParams['tol'] = $simplifyTolerance;
+        $tileQuery->execute($tileParams);
         $tile = $tileQuery->fetchColumn();
+        if (is_resource($tile)) {
+            $tile = stream_get_contents($tile);
+        }
         if (!is_string($tile)) throw new RuntimeException('Vector tile query failed.');
         reply_mvt($tile);
     }
@@ -392,6 +422,39 @@ try {
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         reply(200, ['items' => $stmt->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
+    }
+
+    if ($method === 'GET' && $path === '/internal/fleet/v1/health') {
+        $coverageReady = (bool) $pdo->query(
+            "SELECT EXISTS(
+                SELECT 1 FROM fleet_geo_coverage
+                WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE AND ST_IsValid(geom)
+            )"
+        )->fetchColumn();
+        reply(200, [
+            'status' => 'ok',
+            'coverage_ready' => $coverageReady,
+            'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/internal/fleet/v1/places/resolve') {
+        $input = decode_json_body($body);
+        $refs = validate_refs($input['geo_refs'] ?? null, 25);
+        $places = resolve_places($pdo, $refs);
+        $uniqueItems = [];
+        foreach ($places as $place) {
+            $ref = strtolower((string) $place['geo_ref']);
+            if (!isset($uniqueItems[$ref])) {
+                $uniqueItems[$ref] = [
+                    'geo_ref' => $ref,
+                    'latitude' => (float) $place['latitude'],
+                    'longitude' => (float) $place['longitude'],
+                    'label' => (string) $place['label'],
+                ];
+            }
+        }
+        reply(200, ['items' => array_values($uniqueItems), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
     }
 
     if ($method === 'POST' && $path === '/internal/fleet/v1/places/resolve-public') {

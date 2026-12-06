@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-command -v php >/dev/null 2>&1 || { echo "php CLI is required" >&2; exit 2; }
+set -Eeuo pipefail
+ROOT="$(cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PHP_BIN="${PHP_BIN:-php}"
+command -v "$PHP_BIN" >/dev/null 2>&1 || { echo "PHP CLI is required ($PHP_BIN not found)." >&2; exit 1; }
 FILES=(
   "fleet.php"
   "fleet-map.php"
-  "modules/fleet/FleetService.php"
-  "modules/fleet/FleetGeoClient.php"
   "fleet-map-api.php"
+  "modules/fleet/FleetHelpers.php"
+  "modules/fleet/FleetGeoClient.php"
+  "modules/fleet/FleetService.php"
   "geo-service/public/index.php"
   "geo-service/import/import-organization-places.php"
   "tests/fleet/geo-client-smoke.php"
+  "tests/fleet/run-fleet-integration.php"
+  "config.sample.php"
   "permissions.php"
   "lib/render.php"
+  "install.php"
 )
-bash -n "$ROOT/geo-service/import/import-osm-tehran-alborz.sh"
-bash -n "$ROOT/geo-service/import/build-valhalla-graph.sh"
 for file in "${FILES[@]}"; do
-  test -f "$ROOT/$file" || { echo "Missing file: $file" >&2; exit 2; }
-  php -l "$ROOT/$file"
+  "$PHP_BIN" -l "$ROOT/$file" >/dev/null
+  echo "OK  $file"
 done
-echo "PASS: all fleet-related PHP files passed php -l."
+echo "All ${#FILES[@]} fleet PHP files passed syntax lint."

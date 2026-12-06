@@ -126,8 +126,27 @@ function render_header(string $title, ?array $user = null): void
         if (user_can_any($user, ['ticket.create', 'ticket.view_own', 'ticket.edit', 'queue.view', 'ticket.view_unit', 'ticket.view_all', 'supervisor.panel']) || user_is_primary_admin($user)) {
             $menuItems[] = '<li>' . $menuLink('request-center.php', 'مرکز درخواست‌ها', 'ticket') . '</li>';
         }
-        // ماژول مستقل مدیریت ناوگان؛ مجوزهای آن از کاتالوگ ناوگان کنترل می‌شوند.
-        if (user_can_any($user, ['fleet.request.create', 'fleet.dispatch.view', 'fleet.driver.view', 'fleet.mission.view', 'fleet.mission.execute'])) {
+        // ماژول مستقل مدیریت ناوگان؛ مجوزهای آن از کاتالوگ ناوگان کنترل می‌شوند و رانندگان فعال نیز به برنامه خود دسترسی دارند.
+        $showFleetMenu = user_can_any($user, [
+            'fleet.request.create', 'fleet.request.view_own', 'fleet.request.view_all', 'fleet.request.manage',
+            'fleet.dispatch.view', 'fleet.dispatch.assign', 'fleet.dispatch.approve',
+            'fleet.driver.view', 'fleet.driver.manage', 'fleet.driver.presence',
+            'fleet.vehicle.view', 'fleet.vehicle.manage',
+            'fleet.mission.view', 'fleet.mission.execute',
+            'fleet.destination.view', 'fleet.destination.manage',
+            'fleet.executive_service.view', 'fleet.executive_service.manage',
+            'fleet.report.view', 'fleet.audit.view', 'fleet.settings.manage',
+        ]);
+        if (!$showFleetMenu && !empty($user['id']) && function_exists('db_table_exists') && db_table_exists('fleet_drivers')) {
+            try {
+                $fleetDriverCheck = db()->prepare('SELECT 1 FROM fleet_drivers WHERE user_id = ? AND is_active = 1 LIMIT 1');
+                $fleetDriverCheck->execute([(int) $user['id']]);
+                $showFleetMenu = (bool) $fleetDriverCheck->fetchColumn();
+            } catch (Throwable) {
+                $showFleetMenu = false;
+            }
+        }
+        if ($showFleetMenu) {
             $menuItems[] = '<li>' . $menuLink('fleet.php', 'مدیریت ناوگان', 'fleet') . '</li>';
         }
         // ورودی رسمی «مرکز درخواست‌ها» — خانهٔ اصلی همهٔ صفحات چرخهٔ درخواست (تصمیم مالک ۲۰۲۶-۱۱-۱۰)؛

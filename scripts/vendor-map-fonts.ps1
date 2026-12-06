@@ -28,9 +28,10 @@ try {
     if (-not (Test-Path $License)) { $License = Join-Path $Temp 'package/LICENSE.txt' }
     if (-not (Test-Path $License)) { throw 'OFL license missing from font package.' }
     Copy-Item -LiteralPath $License -Destination (Join-Path $Destination 'OFL-1.1.txt') -Force
-    Get-FileHash -Algorithm SHA256 -Path ((Get-ChildItem -LiteralPath $Destination -Filter '*.woff2').FullName + (Join-Path $Destination 'OFL-1.1.txt')) |
+    $HashTargets = ($Files + @('OFL-1.1.txt')) | ForEach-Object { Join-Path $Destination $_ }
+    Get-FileHash -Algorithm SHA256 -Path $HashTargets |
       ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } |
-      Set-Content -Encoding ascii (Join-Path $Destination 'SHA256SUMS')
+      Set-Content -Encoding ascii (Join-Path $Destination 'NOTO-SANS-ARABIC-SHA256SUMS')
     Write-Host "Noto Sans Arabic $Version vendored into assets/fonts"
 }
 finally { Remove-Item -LiteralPath $Temp -Recurse -Force -ErrorAction SilentlyContinue }

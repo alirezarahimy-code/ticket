@@ -21,6 +21,11 @@ function fleet_geo_configured(): bool
         && strlen((string) cfg('fleet_geo.hmac_secret', '')) >= 32;
 }
 
+function fleet_geo_strict_routing(): bool
+{
+    return (bool) cfg('fleet_geo.strict_routing', false);
+}
+
 function fleet_geo_base_url(): string
 {
     $base = rtrim(trim((string) cfg('fleet_geo.base_url', '')), '/');
@@ -103,7 +108,7 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
     }
 
     $connectTimeout = max(1, min(10, (int) cfg('fleet_geo.connect_timeout', 2)));
-    $timeout = max($connectTimeout, min(30, (int) cfg('fleet_geo.timeout', 8)));
+    $timeout = max($connectTimeout, min(30, (int) cfg('fleet_geo.timeout', 12)));
     $responseBody = '';
     $responseTooLarge = false;
     curl_setopt_array($handle, [
@@ -364,4 +369,28 @@ function fleet_geo_tile(int $z, int $x, int $y): string
         throw new RuntimeException('اندازه یا قالب کاشی نقشه معتبر نیست.');
     }
     return $tile;
+}
+
+function fleet_geo_health(): array
+{
+    if (!fleet_geo_configured()) {
+        return ['configured' => false, 'status' => 'disabled', 'coverage_ready' => false, 'data_version' => ''];
+    }
+    try {
+        $resp = fleet_geo_request('GET', '/internal/fleet/v1/health');
+        return [
+            'configured' => true,
+            'status' => ($resp['status'] ?? '') === 'ok' ? 'ok' : 'degraded',
+            'coverage_ready' => !empty($resp['coverage_ready']),
+            'data_version' => (string) ($resp['data_version'] ?? ''),
+        ];
+    } catch (Throwable $e) {
+        return [
+            'configured' => true,
+            'status' => 'unreachable',
+            'coverage_ready' => false,
+            'data_version' => '',
+            'error' => mb_substr($e->getMessage(), 0, 200, 'UTF-8'),
+        ];
+    }
 }

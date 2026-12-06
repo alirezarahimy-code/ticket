@@ -193,11 +193,22 @@ jobs:
     - name: Test 1.62.88 package builder contracts
       run: python -m pytest -q tests/test_release_1_62_88_package_integrity.py
 
+    - name: Run Fleet module lint and smoke tests
+      run: |
+        bash tests/fleet/run-php-lint.sh
+        bash tests/fleet/run-geo-lint.sh
+        php tests/fleet/geo-client-smoke.php
+
+    - name: Run Fleet MariaDB 10.11 integration and concurrency tests
+      run: php tests/fleet/run-fleet-integration.php
+
     - name: Verify official non-HWI 1.63.12 release source and package
       run: |
         python tests/test_version_source_of_truth_static.py
         python tests/test_release_1_63_12_cumulative_non_hwi.py
-        python tools/build_release_1_63_12.py
+        if [ "$(tr -d '[:space:]' < VERSION)" = "1.63.12" ]; then
+          python tools/build_release_1_63_12.py
+        fi
         git diff --exit-code -- downloads/ticket-update-1.63.12-r1-cumulative-non-hwi-20261119.zip downloads/ticket-update-1.63.12-r1-cumulative-non-hwi-20261119.zip.sha256
         cd downloads
         sha256sum -c ticket-update-1.63.12-r1-cumulative-non-hwi-20261119.zip.sha256

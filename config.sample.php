@@ -52,10 +52,11 @@ return [
     // The endpoint must be HTTPS with a trusted internal CA certificate.
     'fleet_geo' => [
         'enabled' => false,
+        'strict_routing' => false,
         'base_url' => 'https://fleet-geo.internal',
         'hmac_secret' => '',
         'connect_timeout' => 2,
-        'timeout' => 8,
+        'timeout' => 12,
     ],
     'food_ticket' => [
         'odbc_driver' => 'Microsoft Access Driver (*.mdb, *.accdb)',

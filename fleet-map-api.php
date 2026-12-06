@@ -16,7 +16,10 @@ function fleet_map_api_reply(int $status, array $payload): never
     exit;
 }
 
-$user = require_login();
+$user = current_user();
+if (!$user || empty($user['id'])) {
+    fleet_map_api_reply(401, ['ok' => false, 'error' => 'نشست کاربری معتبر نیست؛ لطفاً دوباره وارد شوید.']);
+}
 $allowed = user_can_any($user, [
     'fleet.request.create',
     'fleet.destination.view',
@@ -34,7 +37,11 @@ if (!$allowed) {
 try {
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
-    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 900 : 40, 60);
+    $allowedActions = ['tile', 'destinations', 'search', 'republish', 'pin', 'resolve', 'route'];
+    if (!in_array($action, $allowedActions, true)) {
+        fleet_map_api_reply(400, ['ok' => false, 'error' => 'عملیات درخواستی معتبر نیست.']);
+    }
+    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 900 : 60, 60);
 
     if ($method === 'GET' && $action === 'tile') {
         $z = filter_var($_GET['z'] ?? null, FILTER_VALIDATE_INT);
@@ -58,6 +65,32 @@ try {
     }
 
     fleet_require_schema();
+
+    if ($method === 'GET' && $action === 'destinations') {
+        $rows = db()->query(
+            'SELECT id, destination_code, title, destination_type, geo_ref, address_snapshot, is_restricted
+             FROM fleet_destinations
+             WHERE is_active = 1
+             ORDER BY destination_type = \'office\' DESC, title ASC
+             LIMIT 300'
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $items = array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'],
+            'destination_code' => (string) $r['destination_code'],
+            'title' => (string) $r['title'],
+            'label' => (string) $r['title'],
+            'destination_type' => (string) $r['destination_type'],
+            'geo_ref' => strtolower((string) $r['geo_ref']),
+            'display_address' => (string) ($r['address_snapshot'] ?? ''),
+            'is_restricted' => (int) $r['is_restricted'] === 1,
+            'is_org_destination' => true,
+        ], $rows);
+        fleet_map_api_reply(200, [
+            'ok' => true,
+            'geo_enabled' => fleet_geo_configured(),
+            'result' => ['items' => $items],
+        ]);
+    }
 
     if ($method === 'GET' && $action === 'search') {
         $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
@@ -133,7 +166,7 @@ try {
             'is_restricted' => !empty($input['is_restricted']) ? 1 : 0,
         ];
         try {
-            $destinationId = fleet_save_destination($user, $destinationInput);
+            $destinationId = fleet_save_destination($user, $destinationInput, true);
         } catch (Throwable $saveError) {
             try { fleet_geo_discard_pin($pin['geo_ref']); }
             catch (Throwable $discardError) { error_log('[fleet-map] pending pin cleanup failed: ' . $discardError->getMessage()); }
@@ -169,6 +202,7 @@ try {
         if (!$isActiveDestination) {
             $public = fleet_geo_resolve_public($refs);
             if (empty($public['items'])) fleet_map_api_reply(403, ['ok' => false, 'error' => 'این نقطه عمومی یا مقصد فعال ناوگان نیست.']);
+            fleet_map_api_reply(200, ['ok' => true, 'result' => $public]);
         }
         $result = fleet_geo_resolve($refs);
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
@@ -177,7 +211,7 @@ try {
     if ($method !== 'POST' || $action !== 'route') {
         fleet_map_api_reply(405, ['ok' => false, 'error' => 'روش یا عملیات درخواست پشتیبانی نمی‌شود.']);
     }
-    if (!user_can_any($user, ['fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+    if (!user_can_any($user, ['fleet.request.create', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage'])) {
         security_log_access_denied($user, 'fleet.geo.route', 'fleet-map-api');
         fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز محاسبه مسیر ناوگان را ندارید.']);
     }
@@ -262,6 +296,47 @@ try {
         }
     }
     $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
+    $distM = (int) round((float) ($result['distance_m'] ?? 0));
+    $durS = (int) round((float) ($result['duration_s'] ?? 0));
+    $result['distance_m'] = $distM;
+    $result['distance_km'] = round($distM / 1000, 2);
+    $result['duration_s'] = $durS;
+    $result['duration_min'] = (int) round($durS / 60);
+    $result['privacy_masked'] = false;
+
+    if ($requestedHomeRefs !== []) {
+        // Privacy protection: never expose exact residential polyline/turn-by-turn geometry
+        // when calculating routes involving executive home_geo_ref points.
+        $maskedLegs = [];
+        foreach (($result['legs'] ?? []) as $leg) {
+            if (!is_array($leg)) continue;
+            $maskedLegs[] = [
+                'distance_m' => (int) round((float) ($leg['distance_m'] ?? 0)),
+                'duration_s' => (int) round((float) ($leg['duration_s'] ?? 0)),
+            ];
+        }
+        $result['legs'] = $maskedLegs;
+        $result['privacy_masked'] = true;
+        try {
+            fleet_audit(
+                db(),
+                (int) $user['id'],
+                'executive_service',
+                (int) ($serviceId ?? 0),
+                'executive_home_route_calculated',
+                [
+                    'stop_count' => count($geoRefs),
+                    'home_ref_count' => count($requestedHomeRefs),
+                    'distance_m' => $distM,
+                    'duration_s' => $durS,
+                    'geometry_masked' => true,
+                ],
+                'محاسبه خلاصه مسافت/زمان سرویس مدیران با حذف هندسه منزل'
+            );
+        } catch (Throwable $auditErr) {
+            error_log('[fleet-map] failed to audit executive home route: ' . $auditErr->getMessage());
+        }
+    }
     fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
 } catch (RuntimeException $e) {
     $message = $e->getMessage();

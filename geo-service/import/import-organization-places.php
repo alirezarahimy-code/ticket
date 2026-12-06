@@ -76,7 +76,7 @@ try {
          VALUES
             (?::uuid, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326), TRUE, ?, ?::jsonb, now())
          ON CONFLICT (geo_ref) DO UPDATE SET
-            source_id = CASE WHEN fleet_geo_places.source_id LIKE 'org:%' OR fleet_geo_places.source_id IS NULL THEN EXCLUDED.source_id ELSE fleet_geo_places.source_id END,
+            source_id = EXCLUDED.source_id,
             visibility = CASE WHEN fleet_geo_places.visibility = 'private' OR EXCLUDED.visibility = 'private' THEN 'private' ELSE 'public' END,
             kind = EXCLUDED.kind,
             label = EXCLUDED.label,
@@ -85,7 +85,8 @@ try {
             geom = EXCLUDED.geom,
             is_active = TRUE,
             source_tags = EXCLUDED.source_tags,
-            updated_at = now()"
+            updated_at = now()
+         WHERE fleet_geo_places.source_id LIKE 'org:%' OR fleet_geo_places.source_id IS NULL"
     );
 
     $line = 1;

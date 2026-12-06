@@ -24,7 +24,8 @@ try {
     if (-not (Test-Path $License)) { $License = Join-Path $Temp 'package/LICENSE' }
     if (-not (Test-Path $License)) { throw 'MapLibre license file missing from npm package.' }
     Copy-Item -LiteralPath $License -Destination (Join-Path $Destination 'LICENSE.txt') -Force
-    Get-FileHash -Algorithm SHA256 (Join-Path $Destination '*') |
+    $HashTargets = ($Files + @('LICENSE.txt')) | ForEach-Object { Join-Path $Destination $_ }
+    Get-FileHash -Algorithm SHA256 -Path $HashTargets |
         ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } |
         Set-Content -Encoding ascii (Join-Path $Destination 'SHA256SUMS')
     Write-Host "MapLibre GL JS $Version vendored into assets/vendor/maplibre-gl"

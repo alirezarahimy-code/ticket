@@ -30,5 +30,5 @@ else
   echo "OFL license missing from font package." >&2
   exit 1
 fi
-(cd "$DEST" && sha256sum *.woff2 OFL-1.1.txt > SHA256SUMS)
+(cd "$DEST" && sha256sum "${FILES[@]}" OFL-1.1.txt > NOTO-SANS-ARABIC-SHA256SUMS)
 echo "Noto Sans Arabic 5.3.0 vendored into assets/fonts"

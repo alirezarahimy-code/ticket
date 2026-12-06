@@ -1,363 +1,680 @@
-import { Map, NavigationControl, Marker, LngLatBounds } from './vendor/maplibre-gl/maplibre-gl.mjs';
+// Offline Tehran & Alborz Fleet Map UI
+// Focused strictly on: viewing org destinations & main roads/landmarks,
+// picking origin / waypoints / destination, computing vehicle route + distance/duration,
+// sending origin/destination to the request form, and saving destination pins.
 
-const $ = (id) => document.getElementById(id);
-const csrf = $('fleetMapCsrf')?.value || '';
-const canRoute = $('fleetMapCanRoute')?.value === '1';
-const canPin = $('fleetMapCanPin')?.value === '1';
-let selectedPin = null;
-const status = (id, message, error = false) => {
-  const node = $(id);
-  if (!node) return;
-  node.textContent = message;
-  node.classList.toggle('is-error', error);
-};
-const api = async (url, options = {}) => {
-  const headers = new Headers(options.headers || {});
-  if (options.body) {
-    headers.set('Content-Type', 'application/json');
-    headers.set('X-CSRF-Token', csrf);
-  }
-  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options, headers });
-  const type = response.headers.get('content-type') || '';
-  if (!response.ok) {
-    let message = 'درخواست نقشه ناموفق بود.';
-    if (type.includes('application/json')) {
-      const body = await response.json().catch(() => ({}));
-      message = body.error || message;
-    }
-    throw new Error(message);
-  }
-  if (!type.includes('application/json')) throw new Error('پاسخ سرویس نقشه قالب معتبر ندارد.');
-  return response.json();
-};
+const csrf = document.getElementById('fleetMapCsrf')?.value || '';
+const canRoute = document.getElementById('fleetMapCanRoute')?.value === '1';
+const canPin = document.getElementById('fleetMapCanPin')?.value === '1';
+const canCreateReq = document.getElementById('fleetMapCanCreateReq')?.value === '1';
+const geoConfigured = document.getElementById('fleetMapGeoConfigured')?.value === '1';
+const assetsReady = document.getElementById('fleetMapAssetsReady')?.value === '1';
+const fontsReady = document.getElementById('fleetMapFontsReady')?.value === '1';
 
-const fontsReady = $('fleetMapFontsReady')?.value === '1';
-const fontFaces = {
-  'Noto Sans Arabic': [
-    { url: new URL('assets/fonts/noto-sans-arabic-arabic-400-normal.woff2', document.baseURI).href,
-      'unicode-range': ['U+0600-06FF', 'U+0750-077F', 'U+08A0-08FF', 'U+FB50-FDFF', 'U+FE70-FEFF'] },
-    { url: new URL('assets/fonts/noto-sans-arabic-latin-400-normal.woff2', document.baseURI).href,
-      'unicode-range': ['U+0000-00FF', 'U+0100-024F'] }
-  ],
-  'Noto Sans Arabic Bold': [
-    { url: new URL('assets/fonts/noto-sans-arabic-arabic-700-normal.woff2', document.baseURI).href,
-      'unicode-range': ['U+0600-06FF', 'U+0750-077F', 'U+08A0-08FF', 'U+FB50-FDFF', 'U+FE70-FEFF'] },
-    { url: new URL('assets/fonts/noto-sans-arabic-latin-700-normal.woff2', document.baseURI).href,
-      'unicode-range': ['U+0000-00FF', 'U+0100-024F'] }
-  ]
-};
-const mapStyle = {
-  version: 8,
-  sources: {
-    fleet: {
-      type: 'vector',
-      tiles: ['fleet-map-api.php?action=tile&z={z}&x={x}&y={y}'],
-      minzoom: 0,
-      maxzoom: 18,
-      attribution: '© OpenStreetMap contributors'
-    }
-  },
-  layers: [
-    { id: 'background', type: 'background', paint: { 'background-color': '#edf1ee' } },
-    { id: 'landuse', type: 'fill', source: 'fleet', 'source-layer': 'areas',
-      filter: ['any', ['has', 'landuse'], ['has', 'leisure'], ['has', 'natural']],
-      paint: { 'fill-color': '#cbd8c5', 'fill-opacity': 0.48 } },
-    { id: 'buildings', type: 'fill', source: 'fleet', 'source-layer': 'areas',
-      filter: ['has', 'building'],
-      paint: { 'fill-color': '#c7cbd0', 'fill-opacity': 0.62, 'fill-outline-color': '#aeb6bf' } },
-    { id: 'admin-boundaries', type: 'line', source: 'fleet', 'source-layer': 'boundaries',
-      minzoom: 4,
-      paint: {
-        'line-color': ['match', ['get', 'admin_level'], '4', '#8795a7', '6', '#aab4c1', '8', '#c4cbd3', '#aab4c1'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 4, ['match', ['get', 'admin_level'], '4', 1.1, '6', 0.55, '8', 0.35, 0.5], 12, ['match', ['get', 'admin_level'], '4', 1.8, '6', 1.0, '8', 0.65, 0.8]],
-        'line-opacity': 0.62,
-        'line-dasharray': [2, 2]
-      } },
-    { id: 'roads-minor', type: 'line', source: 'fleet', 'source-layer': 'roads',
-      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.35, 14, 1.6, 18, 4] } },
-    { id: 'roads-major', type: 'line', source: 'fleet', 'source-layer': 'roads',
-      filter: ['in', ['get', 'highway'], ['literal', ['motorway','trunk','primary','secondary','tertiary']]],
-      paint: { 'line-color': '#e5a84c', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 11, 1.8, 16, 4.5] } },
-    { id: 'places', type: 'circle', source: 'fleet', 'source-layer': 'points',
-      minzoom: 11,
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 5],
-        'circle-color': '#b45309', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }
-  ]
-};
-if (fontsReady) {
-  mapStyle['font-faces'] = fontFaces;
-  mapStyle.layers.push(
-    { id: 'boundary-labels', type: 'symbol', source: 'fleet', 'source-layer': 'boundaries',
-      minzoom: 5, filter: ['==', ['get', 'admin_level'], '4'],
-      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name_fa'], ['get', 'name']],
-        'text-font': ['Noto Sans Arabic Bold'], 'text-size': 12, 'text-max-angle': 30,
-        'text-allow-overlap': false },
-      paint: { 'text-color': '#526174', 'text-halo-color': '#edf1ee', 'text-halo-width': 1.4 } },
-    { id: 'road-labels', type: 'symbol', source: 'fleet', 'source-layer': 'roads',
-      minzoom: 12, filter: ['any', ['has', 'name'], ['has', 'name_fa']],
-      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name_fa'], ['get', 'name']],
-        'text-font': ['Noto Sans Arabic'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 17, 13],
-        'text-max-angle': 30, 'text-allow-overlap': false },
-      paint: { 'text-color': '#475569', 'text-halo-color': '#ffffff', 'text-halo-width': 1.1 } },
-    { id: 'place-labels', type: 'symbol', source: 'fleet', 'source-layer': 'points',
-      minzoom: 13, filter: ['any', ['has', 'name'], ['has', 'name_fa']],
-      layout: { 'text-field': ['coalesce', ['get', 'name_fa'], ['get', 'name']],
-        'text-font': ['Noto Sans Arabic'], 'text-size': 11, 'text-offset': [0, 1.1],
-        'text-anchor': 'top', 'text-allow-overlap': false },
-      paint: { 'text-color': '#713f12', 'text-halo-color': '#ffffff', 'text-halo-width': 1.2 } }
-  );
-}
-const map = new Map({
-  container: 'fleetMapCanvas',
-  center: [51.3890, 35.6892],
-  zoom: 10,
-  minZoom: 5,
-  maxZoom: 18,
-  attributionControl: true,
-  style: mapStyle
-});
-map.addControl(new NavigationControl(), 'top-left');
+const destFilterEl = document.getElementById('fleetMapDestFilter');
+const destListEl = document.getElementById('fleetMapDestList');
+const searchForm = document.getElementById('fleetMapSearchForm');
+const queryInput = document.getElementById('fleetMapQuery');
+const searchStatus = document.getElementById('fleetMapSearchStatus');
+const resultsEl = document.getElementById('fleetMapResults');
+const routeStopsEl = document.getElementById('fleetMapRouteStops');
+const routeStatus = document.getElementById('fleetMapRouteStatus');
+const metricsEl = document.getElementById('fleetMapMetrics');
+const distanceEl = document.getElementById('fleetMapDistance');
+const durationEl = document.getElementById('fleetMapDuration');
+const profileSelect = document.getElementById('fleetMapProfile');
+const calcBtn = document.getElementById('fleetMapCalculate');
+const swapBtn = document.getElementById('fleetMapSwap');
+const clearBtn = document.getElementById('fleetMapClear');
+const prefillLink = document.getElementById('fleetMapUseInRequest');
+const coordsEl = document.getElementById('fleetMapCoordinates');
+const savePinBtn = document.getElementById('fleetMapSavePin');
+const pinStatus = document.getElementById('fleetMapPinStatus');
+const pinRetryWrap = document.getElementById('fleetMapPinRetryWrap');
 
-const selected = [];
-const selectedMarkers = new Map();
-const searchMarkers = new Map();
-let temporaryMarker = null;
+const routeStops = []; // { geo_ref, label, is_org_destination, longitude?, latitude? }
+let orgDestinations = [];
+let pendingPinCoords = null;
+let lastUnpublishedRef = null;
+let map = null;
+let maplibregl = null;
+let selectedMarker = null;
+const savedMarkers = [];
+const stopMarkers = [];
+const resolvedCache = new Map();
 
-function drawStops() {
-  const list = $('fleetMapRouteStops');
-  list.replaceChildren();
-  selected.forEach((item, index) => {
-    const li = document.createElement('li');
-    const label = document.createElement('span');
-    label.textContent = (index + 1) + '. ' + item.label;
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'حذف';
-    remove.setAttribute('aria-label', 'حذف ' + item.label);
-    remove.addEventListener('click', () => {
-      selected.splice(index, 1);
-      if (!selected.some((stop) => stop.geo_ref === item.geo_ref)) {
-        const marker = selectedMarkers.get(item.geo_ref);
-        if (marker) marker.remove();
-        selectedMarkers.delete(item.geo_ref);
-      }
-      drawStops();
-    });
-    li.append(label, remove);
-    list.append(li);
-  });
+function setStatus(el, text, state = '') {
+  if (!el) return;
+  el.textContent = text;
+  if (state) el.dataset.state = state;
+  else delete el.dataset.state;
 }
 
 function decodePolyline6(encoded) {
-  let index = 0, lat = 0, lon = 0;
-  const coordinates = [];
-  const read = () => {
-    let result = 0, shift = 0, byte;
+  if (typeof encoded !== 'string' || encoded.length === 0) return [];
+  const coords = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  const len = encoded.length;
+  while (index < len) {
+    let result = 0;
+    let shift = 0;
+    let byte = 0;
     do {
-      if (index >= encoded.length) throw new Error('هندسه مسیر ناقص است.');
+      if (index >= len) return coords;
       byte = encoded.charCodeAt(index++) - 63;
       result |= (byte & 0x1f) << shift;
       shift += 5;
+      if (shift > 35) return coords;
     } while (byte >= 0x20);
-    return (result & 1) ? ~(result >> 1) : (result >> 1);
-  };
-  while (index < encoded.length) {
-    lat += read();
-    lon += read();
-    coordinates.push([lon / 1e6, lat / 1e6]);
-  }
-  if (coordinates.length < 2) throw new Error('هندسه مسیر معتبر نیست.');
-  return coordinates;
-}
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
 
-async function locate(item, addToRoute = false) {
-  const response = await api('fleet-map-api.php?action=resolve', {
-    method: 'POST',
-    body: JSON.stringify({ geo_refs: [item.geo_ref] })
-  });
-  const point = response.result?.items?.[0];
-  if (!point) throw new Error('مختصات مکان پیدا نشد.');
-  const lngLat = [Number(point.longitude), Number(point.latitude)];
-  if (!lngLat.every(Number.isFinite)) throw new Error('مختصات مکان معتبر نیست.');
-  map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 15), essential: true });
-  const old = searchMarkers.get(item.geo_ref);
-  if (old) old.remove();
-  const marker = new Marker({ color: '#b45309' }).setLngLat(lngLat).addTo(map);
-  searchMarkers.set(item.geo_ref, marker);
-  if (addToRoute && canRoute) {
-    if (selected.length >= 12) throw new Error('حداکثر ۱۲ توقف در هر مسیر مجاز است.');
-    selected.push({ geo_ref: item.geo_ref, label: item.label });
-    if (!selectedMarkers.has(item.geo_ref)) {
-      selectedMarkers.set(item.geo_ref, new Marker({ color: '#2563eb' }).setLngLat(lngLat).addTo(map));
+    result = 0;
+    shift = 0;
+    do {
+      if (index >= len) return coords;
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+      if (shift > 35) return coords;
+    } while (byte >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+    const lonDeg = lng / 1e6;
+    const latDeg = lat / 1e6;
+    if (Number.isFinite(lonDeg) && Number.isFinite(latDeg) && Math.abs(latDeg) <= 90 && Math.abs(lonDeg) <= 180) {
+      coords.push([lonDeg, latDeg]);
     }
-    drawStops();
+  }
+  return coords;
+}
+
+function formatDistanceFa(meters) {
+  if (!Number.isFinite(meters) || meters < 0) return '—';
+  if (meters < 1000) return `${Math.round(meters)} متر`;
+  return `${(meters / 1000).toFixed(1)} کیلومتر`;
+}
+
+function formatDurationFa(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '—';
+  const mins = Math.max(1, Math.round(seconds / 60));
+  if (mins < 60) return `${mins} دقیقه`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? `${h} ساعت و ${m} دقیقه` : `${h} ساعت`;
+}
+
+async function apiJson(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.method && options.method !== 'GET') {
+    headers['Content-Type'] = 'application/json';
+    headers['X-CSRF-Token'] = csrf;
+  }
+  const resp = await fetch(url, { credentials: 'same-origin', ...options, headers });
+  let payload = null;
+  try { payload = await resp.json(); } catch { payload = null; }
+  if (!resp.ok || !payload || payload.ok === false) {
+    throw new Error(payload?.error || `خطا در ارتباط با سرور (کد ${resp.status})`);
+  }
+  return payload;
+}
+
+async function resolvePointCoords(geoRef) {
+  const key = String(geoRef || '').toLowerCase();
+  if (!key || !geoConfigured) return null;
+  if (resolvedCache.has(key)) return resolvedCache.get(key);
+  try {
+    const data = await apiJson('fleet-map-api.php?action=resolve', {
+      method: 'POST',
+      body: JSON.stringify({ geo_refs: [key] }),
+    });
+    const item = data?.result?.items?.[0];
+    if (item && Number.isFinite(Number(item.longitude)) && Number.isFinite(Number(item.latitude))) {
+      const point = { longitude: Number(item.longitude), latitude: Number(item.latitude), label: item.label || '' };
+      resolvedCache.set(key, point);
+      return point;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function clearRouteLayer() {
+  if (!map || !map.getSource('fleet-route')) return;
+  map.getSource('fleet-route').setData({ type: 'FeatureCollection', features: [] });
+}
+
+function syncStopMarkers() {
+  while (stopMarkers.length) {
+    const m = stopMarkers.pop();
+    try { m.remove(); } catch {}
+  }
+  if (!map || !maplibregl) return;
+  routeStops.forEach((stop, idx) => {
+    if (!Number.isFinite(stop.longitude) || !Number.isFinite(stop.latitude)) return;
+    const isFirst = idx === 0;
+    const isLast = routeStops.length >= 2 && idx === routeStops.length - 1;
+    const color = isFirst ? '#16a34a' : (isLast ? '#dc2626' : '#d97706');
+    const marker = new maplibregl.Marker({ color })
+      .setLngLat([stop.longitude, stop.latitude])
+      .setPopup(new maplibregl.Popup({ offset: 18 }).setText(`${isFirst ? 'مبدأ' : (isLast ? 'مقصد' : `توقف ${idx}`)}: ${stop.label}`))
+      .addTo(map);
+    stopMarkers.push(marker);
+  });
+}
+
+function updatePrefillLink() {
+  if (!prefillLink || !canCreateReq) return;
+  if (routeStops.length >= 2 && routeStops[0].is_org_destination && routeStops[routeStops.length - 1].is_org_destination) {
+    const origin = routeStops[0];
+    const dest = routeStops[routeStops.length - 1];
+    const params = new URLSearchParams({
+      page: 'new-request',
+      origin_geo: origin.geo_ref,
+      dest_geo: dest.geo_ref,
+    });
+    prefillLink.href = `fleet.php?${params.toString()}`;
+    prefillLink.hidden = false;
+  } else {
+    prefillLink.hidden = true;
   }
 }
 
-function renderResults(items) {
-  const root = $('fleetMapResults');
-  root.replaceChildren();
-  if (!items.length) {
-    const empty = document.createElement('p');
-    empty.className = 'fleet-map-help';
-    empty.textContent = 'مکانی با این عبارت پیدا نشد.';
-    root.append(empty);
+function renderRouteStops() {
+  if (!routeStopsEl) return;
+  routeStopsEl.replaceChildren();
+  routeStops.forEach((stop, idx) => {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    const isFirst = idx === 0;
+    const isLast = routeStops.length >= 2 && idx === routeStops.length - 1;
+    const tag = document.createElement('span');
+    tag.className = `fleet-map-stop-tag ${isFirst ? 'origin' : (isLast ? 'dest' : 'wp')}`;
+    tag.textContent = isFirst ? 'مبدأ' : (isLast ? 'مقصد' : `توقف ${idx}`);
+    const label = document.createElement('span');
+    label.textContent = ` ${stop.label}`;
+    info.append(tag, label);
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'button secondary';
+    removeBtn.textContent = 'حذف';
+    removeBtn.style.padding = '3px 7px';
+    removeBtn.style.fontSize = '0.75rem';
+    removeBtn.addEventListener('click', () => {
+      routeStops.splice(idx, 1);
+      clearRouteLayer();
+      if (metricsEl) metricsEl.hidden = true;
+      renderRouteStops();
+    });
+    li.append(info, removeBtn);
+    routeStopsEl.append(li);
+  });
+  syncStopMarkers();
+  updatePrefillLink();
+  if (calcBtn) calcBtn.disabled = !(canRoute && geoConfigured && routeStops.length >= 2);
+  if (routeStops.length < 2) {
+    setStatus(routeStatus, 'حداقل دو نقطه (مبدأ و مقصد) انتخاب کنید.');
+  } else if (!geoConfigured) {
+    setStatus(routeStatus, 'مبدأ و مقصد انتخاب شدند. برای محاسبه مسافت/زمان با Valhalla سرویس نقشه را فعال کنید.');
+  } else {
+    setStatus(routeStatus, `${routeStops.length} نقطه آماده محاسبه مسیر است.`);
+  }
+}
+
+async function addRouteStop(item, mode = 'append') {
+  if (routeStops.length >= 12 && mode === 'append') {
+    setStatus(routeStatus, 'حداکثر ۱۲ نقطه در یک مسیر مجاز است.', 'error');
     return;
   }
-  for (const item of items) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'fleet-map-result';
-    const title = document.createElement('strong');
-    title.textContent = item.label;
-    const detail = document.createElement('small');
-    detail.textContent = item.display_address || item.kind || 'مکان نقشه';
-    const action = document.createElement('small');
-    action.textContent = canRoute ? 'انتخاب برای نمایش یا افزودن به مسیر' : 'برای نمایش روی نقشه انتخاب کنید';
-    button.append(title, detail, action);
-    button.addEventListener('click', async () => {
-      try {
-        await locate(item, false);
-        if (canRoute) {
-          const add = document.createElement('button');
-          add.type = 'button';
-          add.className = 'fleet-map-result';
-          add.textContent = 'افزودن «' + item.label + '» به مسیر';
-          add.addEventListener('click', async () => {
-            try { await locate(item, true); status('fleetMapRouteStatus', 'نقطه به مسیر افزوده شد.'); }
-            catch (error) { status('fleetMapRouteStatus', error.message, true); }
-          });
-          button.after(add);
-        }
-        status('fleetMapSearchStatus', 'مکان روی نقشه مشخص شد.');
-      } catch (error) { status('fleetMapSearchStatus', error.message, true); }
-    });
-    root.append(button);
+  const ref = String(item.geo_ref || '').toLowerCase();
+  const stopObj = {
+    geo_ref: ref,
+    label: item.label || item.title || ref,
+    is_org_destination: Boolean(item.is_org_destination),
+    longitude: Number.isFinite(Number(item.longitude)) ? Number(item.longitude) : undefined,
+    latitude: Number.isFinite(Number(item.latitude)) ? Number(item.latitude) : undefined,
+  };
+  if (mode === 'origin') {
+    if (routeStops.length === 0) routeStops.push(stopObj);
+    else routeStops[0] = stopObj;
+  } else if (mode === 'dest') {
+    if (routeStops.length === 0) routeStops.push(stopObj);
+    else if (routeStops.length === 1) routeStops.push(stopObj);
+    else routeStops[routeStops.length - 1] = stopObj;
+  } else {
+    routeStops.push(stopObj);
+  }
+  clearRouteLayer();
+  if (metricsEl) metricsEl.hidden = true;
+  renderRouteStops();
+
+  if (stopObj.longitude === undefined && geoConfigured) {
+    const pt = await resolvePointCoords(ref);
+    if (pt) {
+      stopObj.longitude = pt.longitude;
+      stopObj.latitude = pt.latitude;
+      syncStopMarkers();
+      if (map) map.flyTo({ center: [pt.longitude, pt.latitude], zoom: Math.max(map.getZoom(), 13) });
+    }
+  } else if (stopObj.longitude !== undefined && map) {
+    map.flyTo({ center: [stopObj.longitude, stopObj.latitude], zoom: Math.max(map.getZoom(), 13) });
   }
 }
 
-$('fleetMapSearchForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const query = $('fleetMapQuery').value.trim();
-  if (!query) { status('fleetMapSearchStatus', 'عبارت جست‌وجو را وارد کنید.', true); return; }
-  status('fleetMapSearchStatus', 'در حال جست‌وجو…');
-  try {
-    const response = await api('fleet-map-api.php?action=search&q=' + encodeURIComponent(query) + '&limit=20');
-    renderResults(response.result?.items || []);
-    status('fleetMapSearchStatus', (response.result?.items?.length || 0) + ' نتیجه پیدا شد.');
-  } catch (error) { status('fleetMapSearchStatus', error.message, true); }
-});
+function buildPlaceCard(item) {
+  const card = document.createElement('div');
+  card.className = 'fleet-map-result';
+  const title = document.createElement('strong');
+  title.textContent = item.label || item.title || 'مکان';
+  if (item.destination_code) {
+    const codeBadge = document.createElement('span');
+    codeBadge.className = 'fleet-map-badge';
+    codeBadge.textContent = item.destination_code;
+    title.append(codeBadge);
+  }
+  if (item.is_restricted) {
+    const rBadge = document.createElement('span');
+    rBadge.className = 'fleet-map-badge restricted';
+    rBadge.textContent = 'محدود';
+    title.append(rBadge);
+  }
+  card.append(title);
+  if (item.display_address) {
+    const small = document.createElement('small');
+    small.textContent = item.display_address;
+    card.append(small);
+  }
+  const actions = document.createElement('div');
+  actions.className = 'fleet-map-result-actions';
 
-$('fleetMapCalculate').addEventListener('click', async () => {
-  if (!canRoute) return;
-  if (selected.length < 2) { status('fleetMapRouteStatus', 'برای محاسبه مسیر حداقل دو نقطه انتخاب کنید.', true); return; }
-  status('fleetMapRouteStatus', 'در حال محاسبه مسیر خودرو…');
+  const btnOrigin = document.createElement('button');
+  btnOrigin.type = 'button';
+  btnOrigin.className = 'button secondary';
+  btnOrigin.textContent = 'تنظیم مبدأ';
+  btnOrigin.addEventListener('click', () => addRouteStop(item, 'origin'));
+
+  const btnDest = document.createElement('button');
+  btnDest.type = 'button';
+  btnDest.className = 'button';
+  btnDest.textContent = 'تنظیم مقصد';
+  btnDest.addEventListener('click', () => addRouteStop(item, 'dest'));
+
+  const btnAdd = document.createElement('button');
+  btnAdd.type = 'button';
+  btnAdd.className = 'button secondary';
+  btnAdd.textContent = '+ توقف';
+  btnAdd.addEventListener('click', () => addRouteStop(item, 'append'));
+
+  actions.append(btnOrigin, btnDest, btnAdd);
+  card.append(actions);
+  return card;
+}
+
+function renderOrgDestinations(filterText = '') {
+  if (!destListEl) return;
+  const q = filterText.trim().toLowerCase();
+  const filtered = q
+    ? orgDestinations.filter((d) =>
+        (d.title || '').toLowerCase().includes(q)
+        || (d.destination_code || '').toLowerCase().includes(q)
+        || (d.display_address || '').toLowerCase().includes(q))
+    : orgDestinations;
+  destListEl.replaceChildren();
+  if (!filtered.length) {
+    const p = document.createElement('p');
+    p.className = 'fleet-map-help';
+    p.textContent = orgDestinations.length ? 'مقصدی با این فیلتر پیدا نشد.' : 'هنوز مقصد سازمانی فعالی ثبت نشده است.';
+    destListEl.append(p);
+    return;
+  }
+  filtered.forEach((item) => destListEl.append(buildPlaceCard(item)));
+}
+
+async function loadOrgDestinations() {
+  if (!destListEl) return;
   try {
-    const response = await api('fleet-map-api.php?action=route', {
-      method: 'POST',
-      body: JSON.stringify({ geo_refs: selected.map((x) => x.geo_ref), profile: $('fleetMapProfile').value })
+    const data = await apiJson('fleet-map-api.php?action=destinations');
+    orgDestinations = Array.isArray(data?.result?.items) ? data.result.items : [];
+    renderOrgDestinations(destFilterEl?.value || '');
+  } catch (err) {
+    destListEl.textContent = err.message || 'بارگذاری مقصدهای سازمانی ناموفق بود.';
+  }
+}
+
+destFilterEl?.addEventListener('input', () => renderOrgDestinations(destFilterEl.value));
+
+searchForm?.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const q = (queryInput?.value || '').trim();
+  if (q.length < 2) {
+    setStatus(searchStatus, 'حداقل دو حرف وارد کنید.', 'error');
+    return;
+  }
+  setStatus(searchStatus, 'در حال جست‌وجو...');
+  resultsEl?.replaceChildren();
+  try {
+    const data = await apiJson(`fleet-map-api.php?action=search&q=${encodeURIComponent(q)}&limit=15`);
+    const items = Array.isArray(data?.result?.items) ? data.result.items : [];
+    if (!items.length) {
+      setStatus(searchStatus, 'نتیجه‌ای داخل محدوده تهران و البرز یافت نشد.');
+      return;
+    }
+    const orgSet = new Set(orgDestinations.map((d) => d.geo_ref));
+    items.forEach((it) => {
+      const normalized = { ...it, is_org_destination: orgSet.has(String(it.geo_ref || '').toLowerCase()) };
+      resultsEl?.append(buildPlaceCard(normalized));
     });
-    const result = response.result;
-    if (!result || !Array.isArray(result.legs) || result.legs.length !== selected.length - 1) {
-      throw new Error('پاسخ موتور مسیریابی کامل نیست.');
-    }
-    const coordinates = [];
-    for (const leg of result.legs) coordinates.push(...decodePolyline6(leg.shape).filter((point, i) => coordinates.length === 0 || i > 0));
-    const data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
-    if (!map.isStyleLoaded()) await new Promise((resolve) => map.once('load', resolve));
-    const source = map.getSource('fleet-route');
-    if (source) source.setData(data);
-    else {
-      map.addSource('fleet-route', { type: 'geojson', data });
-      map.addLayer({ id: 'fleet-route-line', type: 'line', source: 'fleet-route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#2563eb', 'line-width': 5, 'line-opacity': 0.88 } });
-    }
-    const bounds = coordinates.reduce((b, point) => b.extend(point), new LngLatBounds(coordinates[0], coordinates[0]));
-    map.fitBounds(bounds, { padding: 70, maxZoom: 15 });
-    const km = (Number(result.distance_m) / 1000).toFixed(1);
-    const minutes = Math.round(Number(result.duration_s) / 60);
-    status('fleetMapRouteStatus', 'مسیر معتبر محاسبه شد: ' + km + ' کیلومتر، حدود ' + minutes + ' دقیقه. ترافیک زنده لحاظ نشده است.');
-  } catch (error) { status('fleetMapRouteStatus', error.message, true); }
+    setStatus(searchStatus, `${items.length} نتیجه یافت شد.`, 'ok');
+  } catch (err) {
+    setStatus(searchStatus, err.message, 'error');
+  }
 });
 
-$('fleetMapClear').addEventListener('click', () => {
-  selected.splice(0, selected.length);
-  for (const marker of selectedMarkers.values()) marker.remove();
-  selectedMarkers.clear();
-  drawStops();
-  const source = map.getSource('fleet-route');
-  if (source) source.setData({ type: 'FeatureCollection', features: [] });
-  status('fleetMapRouteStatus', 'فهرست مسیر پاک شد.');
-});
+calcBtn?.addEventListener('click', async () => {
+  if (routeStops.length < 2) {
+    setStatus(routeStatus, 'حداقل دو نقطه برای محاسبه مسیر لازم است.', 'error');
+    return;
+  }
+  calcBtn.disabled = true;
+  setStatus(routeStatus, 'در حال محاسبه مسیر و زمان با Valhalla...');
+  try {
+    const data = await apiJson('fleet-map-api.php?action=route', {
+      method: 'POST',
+      body: JSON.stringify({
+        geo_refs: routeStops.map((s) => s.geo_ref),
+        profile: profileSelect?.value || 'auto',
+      }),
+    });
+    const res = data.result || {};
+    const distM = Number(res.distance_m);
+    const durS = Number(res.duration_s);
+    if (distanceEl) distanceEl.textContent = formatDistanceFa(distM);
+    if (durationEl) durationEl.textContent = formatDurationFa(durS);
+    if (metricsEl) metricsEl.hidden = false;
 
-map.on('click', (event) => {
-  const { lng, lat } = event.lngLat;
-  selectedPin = { longitude: lng, latitude: lat };
-  if (temporaryMarker) temporaryMarker.remove();
-  temporaryMarker = new Marker({ color: canPin ? '#0f766e' : '#64748b' }).setLngLat([lng, lat]).addTo(map);
-  $('fleetMapCoordinates').textContent = 'lon ' + lng.toFixed(6) + ' · lat ' + lat.toFixed(6) + (canPin ? ' — آماده ثبت مقصد' : ' — موقت، ذخیره‌نشده');
-  const saveButton = $('fleetMapSavePin');
-  if (saveButton) saveButton.disabled = false;
-  if ($('fleetMapPinStatus')) status('fleetMapPinStatus', canPin ? 'نقطه انتخاب شد؛ اطلاعات مقصد را تکمیل و ثبت کنید.' : 'این نقطه فقط برای مشاهده انتخاب شده است.');
-});
-
-if (canPin && $('fleetMapSavePin')) {
-  $('fleetMapSavePin').addEventListener('click', async () => {
-    if (!selectedPin) { status('fleetMapPinStatus', 'ابتدا روی نقشه نقطه‌ای انتخاب کنید.', true); return; }
-    const payload = {
-      latitude: selectedPin.latitude,
-      longitude: selectedPin.longitude,
-      destination_code: $('fleetMapPinCode').value.trim(),
-      title: $('fleetMapPinTitle').value.trim(),
-      destination_type: $('fleetMapPinType').value,
-      address_snapshot: $('fleetMapPinAddress').value.trim(),
-      notes: $('fleetMapPinNotes').value.trim(),
-      is_restricted: $('fleetMapPinRestricted').checked ? 1 : 0
-    };
-    if (!payload.destination_code || !payload.title) { status('fleetMapPinStatus', 'کد و عنوان مقصد الزامی است.', true); return; }
-    const button = $('fleetMapSavePin');
-    button.disabled = true;
-    status('fleetMapPinStatus', 'در حال بررسی پوشش و ثبت مقصد…');
-    try {
-      const response = await api('fleet-map-api.php?action=pin', { method: 'POST', body: JSON.stringify(payload) });
-      const result = response.result || {};
-      if (!result.geo_ref || !result.destination_id) throw new Error('پاسخ ثبت مقصد کامل نیست.');
-      status('fleetMapPinStatus', result.published
-        ? 'مقصد ثبت و برای جست‌وجو منتشر شد. شناسه: ' + result.destination_id
-        : (response.warning || 'مقصد ثبت شد اما انتشار نقطه کامل نشد.'));
-      if (!result.published) {
-        const retry = document.createElement('button');
-        retry.type = 'button';
-        retry.className = 'button secondary';
-        retry.textContent = 'تلاش دوباره برای انتشار مقصد';
-        retry.addEventListener('click', async () => {
-          retry.disabled = true;
-          try {
-            await api('fleet-map-api.php?action=republish', { method: 'POST', body: JSON.stringify({ geo_ref: result.geo_ref }) });
-            status('fleetMapPinStatus', 'انتشار مقصد با موفقیت انجام شد. شناسه: ' + result.destination_id);
-            retry.remove();
-          } catch (error) {
-            status('fleetMapPinStatus', error.message, true);
-            retry.disabled = false;
-          }
-        });
-        $('fleetMapPinStatus').append(document.createTextNode(' '), retry);
+    const features = [];
+    const bounds = maplibregl ? new maplibregl.LngLatBounds() : null;
+    let hasBounds = false;
+    (Array.isArray(res.legs) ? res.legs : []).forEach((leg, i) => {
+      if (typeof leg.shape !== 'string' || !leg.shape) return;
+      const lineCoords = decodePolyline6(leg.shape);
+      if (lineCoords.length < 2) return;
+      features.push({
+        type: 'Feature',
+        properties: { leg: i + 1 },
+        geometry: { type: 'LineString', coordinates: lineCoords },
+      });
+      if (bounds) {
+        lineCoords.forEach((c) => { bounds.extend(c); hasBounds = true; });
       }
-      $('fleetMapPinCode').value = '';
-      $('fleetMapPinTitle').value = '';
-      $('fleetMapPinAddress').value = '';
-      $('fleetMapPinNotes').value = '';
-      $('fleetMapPinRestricted').checked = false;
-      selectedPin = null;
-      $('fleetMapCoordinates').textContent = 'مقصد ثبت شد؛ نشانگر روی نقشه باقی ماند.';
-    } catch (error) {
-      status('fleetMapPinStatus', error.message, true);
-      button.disabled = false;
+    });
+    if (map && map.getSource('fleet-route')) {
+      map.getSource('fleet-route').setData({ type: 'FeatureCollection', features });
+      if (hasBounds && bounds) {
+        map.fitBounds(bounds, { padding: 48, maxZoom: 15 });
+      }
+    }
+    const suffix = res.privacy_masked ? ' (هندسه مسیر به‌دلیل حفظ حریم خصوصی منزل مخفی شده است)' : ' (بدون ترافیک زنده)';
+    setStatus(routeStatus, `مسیر محاسبه شد: ${formatDistanceFa(distM)} · ${formatDurationFa(durS)}${suffix}`, 'ok');
+  } catch (err) {
+    clearRouteLayer();
+    if (metricsEl) metricsEl.hidden = true;
+    setStatus(routeStatus, err.message, 'error');
+  } finally {
+    calcBtn.disabled = !(canRoute && geoConfigured && routeStops.length >= 2);
+  }
+});
+
+swapBtn?.addEventListener('click', () => {
+  if (routeStops.length < 2) return;
+  routeStops.reverse();
+  clearRouteLayer();
+  if (metricsEl) metricsEl.hidden = true;
+  renderRouteStops();
+});
+
+clearBtn?.addEventListener('click', () => {
+  routeStops.length = 0;
+  clearRouteLayer();
+  if (metricsEl) metricsEl.hidden = true;
+  renderRouteStops();
+});
+
+function renderRetryPublishButton(geoRef) {
+  if (!pinRetryWrap) return;
+  pinRetryWrap.replaceChildren();
+  if (!geoRef) return;
+  const retryBtn = document.createElement('button');
+  retryBtn.type = 'button';
+  retryBtn.className = 'button secondary';
+  retryBtn.textContent = 'تلاش مجدد برای انتشار عمومی نقطه';
+  retryBtn.style.marginTop = '6px';
+  retryBtn.addEventListener('click', async () => {
+    retryBtn.disabled = true;
+    setStatus(pinStatus, 'در حال انتشار عمومی نقطه...');
+    try {
+      await apiJson('fleet-map-api.php?action=republish', {
+        method: 'POST',
+        body: JSON.stringify({ geo_ref: geoRef }),
+      });
+      lastUnpublishedRef = null;
+      pinRetryWrap.replaceChildren();
+      setStatus(pinStatus, 'انتشار عمومی مقصد با موفقیت کامل شد.', 'ok');
+    } catch (err) {
+      retryBtn.disabled = false;
+      setStatus(pinStatus, err.message, 'error');
     }
   });
+  pinRetryWrap.append(retryBtn);
 }
-map.on('error', (event) => {
-  const message = event?.error?.message || '';
-  if (message) status('fleetMapSearchStatus', 'خطای بارگذاری نقشه: ' + message, true);
+
+savePinBtn?.addEventListener('click', async () => {
+  if (!canPin || !pendingPinCoords) return;
+  const codeEl = document.getElementById('fleetMapPinCode');
+  const titleEl = document.getElementById('fleetMapPinTitle');
+  const typeEl = document.getElementById('fleetMapPinType');
+  const addrEl = document.getElementById('fleetMapPinAddress');
+  const notesEl = document.getElementById('fleetMapPinNotes');
+  const restEl = document.getElementById('fleetMapPinRestricted');
+
+  savePinBtn.disabled = true;
+  pinRetryWrap?.replaceChildren();
+  setStatus(pinStatus, 'در حال ثبت مقصد جدید...');
+  try {
+    const data = await apiJson('fleet-map-api.php?action=pin', {
+      method: 'POST',
+      body: JSON.stringify({
+        destination_code: (codeEl?.value || '').trim().toUpperCase(),
+        title: (titleEl?.value || '').trim(),
+        destination_type: typeEl?.value || 'other',
+        address_snapshot: (addrEl?.value || '').trim(),
+        notes: (notesEl?.value || '').trim(),
+        is_restricted: Boolean(restEl?.checked),
+        latitude: pendingPinCoords.lat,
+        longitude: pendingPinCoords.lng,
+      }),
+    });
+    const saved = data.result || {};
+    const savedTitle = (titleEl?.value || '').trim();
+    // Keep a persistent saved marker on the map so the user sees the recorded destination.
+    if (map && maplibregl) {
+      const m = new maplibregl.Marker({ color: '#0f766e' })
+        .setLngLat([pendingPinCoords.lng, pendingPinCoords.lat])
+        .setPopup(new maplibregl.Popup({ offset: 18 }).setText(savedTitle || saved.geo_ref || 'مقصد ثبت‌شده'))
+        .addTo(map);
+      savedMarkers.push(m);
+    }
+    if (selectedMarker) { selectedMarker.remove(); selectedMarker = null; }
+    pendingPinCoords = null;
+    if (coordsEl) coordsEl.textContent = 'مقصد ذخیره شد؛ برای نقطه بعدی روی نقشه کلیک کنید.';
+    if (codeEl) codeEl.value = '';
+    if (titleEl) titleEl.value = '';
+    if (addrEl) addrEl.value = '';
+    if (notesEl) notesEl.value = '';
+    if (restEl) restEl.checked = false;
+
+    if (saved.published === false && saved.geo_ref) {
+      lastUnpublishedRef = saved.geo_ref;
+      setStatus(pinStatus, data.warning || 'مقصد ذخیره شد اما انتشار عمومی کامل نشد.', 'error');
+      renderRetryPublishButton(lastUnpublishedRef);
+    } else {
+      setStatus(pinStatus, `مقصد «${savedTitle}» با موفقیت ثبت و منتشر شد.`, 'ok');
+    }
+    await loadOrgDestinations();
+  } catch (err) {
+    savePinBtn.disabled = !pendingPinCoords;
+    setStatus(pinStatus, err.message, 'error');
+  }
 });
+
+async function initVectorMap() {
+  if (!assetsReady || !geoConfigured) return;
+  const canvasEl = document.getElementById('fleetMapCanvas');
+  if (!canvasEl) return;
+  try {
+    const mod = await import('./vendor/maplibre-gl/maplibre-gl.mjs');
+    maplibregl = mod.default || mod;
+    const workerUrl = new URL('./vendor/maplibre-gl/maplibre-gl-worker.mjs', import.meta.url).href;
+    if (typeof maplibregl.setWorkerUrl === 'function') {
+      maplibregl.setWorkerUrl(workerUrl);
+    } else {
+      maplibregl.workerUrl = workerUrl;
+    }
+    // Use an absolute URL because MapLibre fetches tiles inside a Web Worker;
+    // append {z}/{x}/{y} literally after URL resolution so braces are not percent-encoded.
+    const tileBase = new URL('fleet-map-api.php', window.location.href);
+    tileBase.search = '';
+    tileBase.hash = '';
+    const tileTemplate = `${tileBase.href}?action=tile&z={z}&x={x}&y={y}`;
+
+    const layers = [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#f1f5f9' } },
+      {
+        id: 'areas-fill',
+        type: 'fill',
+        source: 'tehran',
+        'source-layer': 'areas',
+        paint: {
+          'fill-color': [
+            'case',
+            ['==', ['get', 'natural'], 'water'], '#bfdbfe',
+            ['in', ['get', 'landuse'], ['literal', ['park', 'forest', 'grass']]], '#bbf7d0',
+            ['==', ['get', 'leisure'], 'park'], '#bbf7d0',
+            ['has', 'building'], '#cbd5e1',
+            '#e2e8f0',
+          ],
+          'fill-opacity': 0.85,
+        },
+      },
+      {
+        id: 'boundaries-line',
+        type: 'line',
+        source: 'tehran',
+        'source-layer': 'boundaries',
+        paint: { 'line-color': '#64748b', 'line-width': 1.2, 'line-dasharray': [3, 2] },
+      },
+      {
+        id: 'roads-minor',
+        type: 'line',
+        source: 'tehran',
+        'source-layer': 'roads',
+        minzoom: 12,
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 4] },
+      },
+      {
+        id: 'roads-major',
+        type: 'line',
+        source: 'tehran',
+        'source-layer': 'roads',
+        filter: ['in', ['get', 'highway'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']]],
+        paint: {
+          'line-color': [
+            'match', ['get', 'highway'],
+            'motorway', '#f97316',
+            'trunk', '#fb923c',
+            'primary', '#facc15',
+            'secondary', '#fde047',
+            '#cbd5e1',
+          ],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 3.5, 16, 7],
+        },
+      },
+      {
+        id: 'points-circle',
+        type: 'circle',
+        source: 'tehran',
+        'source-layer': 'points',
+        minzoom: 12,
+        paint: { 'circle-radius': 3, 'circle-color': '#0f766e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
+      },
+    ];
+
+    const style = {
+      version: 8,
+      sources: {
+        tehran: {
+          type: 'vector',
+          tiles: [tileTemplate],
+          minzoom: 7,
+          maxzoom: 16,
+          bounds: [50.15, 34.85, 53.25, 36.35],
+        },
+      },
+      layers,
+    };
+
+    if (fontsReady) {
+      // Optional text labels only when local font files exist (never fetches remote glyphs).
+      style.sources.tehran.attribution = '© OpenStreetMap contributors';
+    }
+
+    canvasEl.replaceChildren();
+    map = new maplibregl.Map({
+      container: 'fleetMapCanvas',
+      style,
+      center: [51.389, 35.6892], // Tehran
+      zoom: 11,
+      minZoom: 7,
+      maxZoom: 17,
+      maxBounds: [[49.8, 34.6], [53.6, 36.6]],
+    });
+    map.addControl(new maplibregl.NavigationControl(), 'top-left');
+
+    map.on('load', () => {
+      map.addSource('fleet-route', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+      map.addLayer({
+        id: 'fleet-route-line',
+        type: 'line',
+        source: 'fleet-route',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#0284c7', 'line-width': 5, 'line-opacity': 0.9 },
+      });
+      syncStopMarkers();
+    });
+
+    map.on('click', (ev) => {
+      const { lng, lat } = ev.lngLat;
+      pendingPinCoords = { lng, lat };
+      if (coordsEl) coordsEl.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      if (selectedMarker) selectedMarker.remove();
+      selectedMarker = new maplibregl.Marker({ color: '#2563eb' })
+        .setLngLat([lng, lat])
+        .addTo(map);
+      if (savePinBtn && canPin) {
+        savePinBtn.disabled = false;
+        setStatus(pinStatus, 'نقطه انتخاب شد؛ کد و عنوان را وارد کرده و ذخیره کنید.');
+      }
+    });
+  } catch (err) {
+    canvasEl.textContent = `بارگذاری موتور نقشه آفلاین ممکن نشد: ${err.message}`;
+  }
+}
+
+loadOrgDestinations();
+renderRouteStops();
+initVectorMap();

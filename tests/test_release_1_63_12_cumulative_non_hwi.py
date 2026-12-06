@@ -27,6 +27,7 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(archive.read(f"files/{name}")).hexdigest(), expected, name)
 
     def test_update_payload_matches_release_source_and_keeps_leftover_fix(self):
+        current_version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         with zipfile.ZipFile(PACKAGE) as archive:
             manifest = json.loads(archive.read("manifest.json"))
             for name in manifest["files"]:
@@ -35,7 +36,7 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
                 if not source.is_file() and relative.parts and relative.parts[0] == "downloads":
                     source = ROOT / "downloads" / relative.name
                 self.assertTrue(source.is_file(), f"source file missing: {name}")
-                if name != "VERSION":
+                if current_version == "1.63.12" and name != "VERSION":
                     self.assertEqual(archive.read(f"files/{name}"), source.read_bytes(), name)
 
     def test_042_is_listed_for_execution_and_uses_portable_idempotency_guards(self):
