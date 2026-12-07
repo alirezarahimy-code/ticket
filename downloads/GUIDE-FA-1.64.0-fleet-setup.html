@@ -621,7 +621,7 @@
     <div class="hero-inner">
       <div>
         <div class="hero-badges">
-          <span class="badge accent">نسخه ۱.۶۴.۰ · بسته 20261206-r8</span>
+          <span class="badge accent">نسخه ۱.۶۴.۰ · بسته 20261206-r9</span>
           <span class="badge">ارتقا از ۱.۶۳.۱۲ یا نصب تمیز</span>
           <span class="badge">۳۲ جدول مستقل fleet_*</span>
           <span class="badge">۱۰۰٪ آفلاین · بدون Docker</span>
@@ -791,7 +791,7 @@
               <tr>
                 <td>۱</td>
                 <td><strong>بسته آپدیت سامانه (R8)</strong></td>
-                <td class="ltr">1.64.0<br>(20261206-r8)</td>
+                <td class="ltr">1.64.0<br>(20261206-r9)</td>
                 <td><span class="pill req">الزامی</span></td>
                 <td class="ltr">downloads/ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip</td>
                 <td>همراه فایل کنترلی <code>.sha256</code> (۵۳ فایل شامل <code>geo-service</code> و همین راهنما).</td>
@@ -1784,7 +1784,8 @@ powershell -ExecutionPolicy Bypass -File .\storage\fleet-offline\generated\setup
                       <tr><td class="ltr">-PgSuperPassword</td><td class="ltr">''</td><td>رمز کاربر <code>postgres</code> (اگر خالی باشد به‌صورت امن پرسیده می‌شود).</td></tr>
                       <tr><td class="ltr">-CacheMB</td><td class="ltr">1024</td><td>حافظه کش RAM برای <code>osm2pgsql</code> (در حالت <code>-Slim</code> یا <code>-KeepAllIran</code>؛ برای رم ۴GB مقدار 512–1024).</td></tr>
                       <tr><td class="ltr">-TablespaceDir</td><td class="ltr">''</td><td>مسیر خالی روی درایو دیگر (مثل <code>D:\pgdata\fleet_geo_ts</code>) برای رفع کمبود فضای <code>C:</code>.</td></tr>
-                      <tr><td class="ltr">-WithRouting</td><td>خاموش</td><td>اجرای <code>004-build-pgrouting-network.sql</code> برای <strong>مسیریابی دقیق خیابان‌به‌خیابان</strong> (رعایت یک‌طرفه‌ها و میادین).</td></tr>
+                      <tr><td class="ltr">-WithRouting</td><td>خودکار (پیش‌فرض فعال)</td><td>از <code>r9</code> در صورت نصب‌بودن <code>pgrouting</code> گراف فشرده <code>004-build-pgrouting-network.sql</code> به‌صورت خودکار ساخته می‌شود؛ افزودن <code>-WithRouting</code> آن را اجباری بازسازی می‌کند. (حتی بدون <code>pgrouting</code>، موتور داخلی <code>osm_astar</code> مسیر را از خیابان‌های مجاز می‌کشد.)</td></tr>
+                      <tr><td class="ltr">-SkipRouting</td><td>خاموش</td><td>ردکردن ساخت گراف <code>pgRouting</code> (مسیریابی خیابانی همچنان با موتور داخلی PostGIS <code>osm_astar</code> فعال می‌ماند).</td></tr>
                       <tr><td class="ltr">-WarmCache</td><td>خاموش</td><td>پیش‌ساخت کش فشرده <code>gzip</code> کاشی‌های تهران و کرج (زوم ۸ تا ۱۲) با <code>warm-tile-cache.php</code>.</td></tr>
                       <tr><td class="ltr">-ConfigureApache</td><td>خاموش</td><td>پیکربندی خودکار <code>php.ini</code> و <code>httpd.conf</code> XAMPP (افزودن <code>libpq.dll</code>، <code>mod_ssl</code> و <code>Include</code> بدون BOM همراه بکاپ).</td></tr>
                       <tr><td class="ltr">-Slim</td><td>خاموش</td><td>حالت دیسکی <code>--slim --drop</code> مخصوص سرورهای با رم خیلی کم (&lt; ۲.۵ GB).</td></tr>
@@ -2379,14 +2380,14 @@ ss -tlnp | grep 8443 || netstat -tlnp | grep 8443</code></pre>
               <tr>
                 <td>۶</td>
                 <td>مسیر به‌صورت <strong>خط مستقیم</strong> (تخمین شهری) است</td>
-                <td>جداول <code>fleet_geo_road_edges</code> (فایل <code>004</code>) ساخته نشده‌اند</td>
-                <td>یک‌بار <code>setup-native-windows.ps1 -WithRouting</code> (یا <code>--with-routing</code>) را اجرا کنید.</td>
+                <td>نسخه قدیمی (<code>r1–r8</code>) بدون گراف <code>004</code> یا مقدار <code>FLEET_GEO_ROUTE_MODE=estimate</code></td>
+                <td>فایل‌های بسته <strong><code>r9</code></strong> را کپی کنید و در <code>geo-service/.env.local.php</code> مطمئن شوید <code>FLEET_GEO_ROUTE_MODE</code> برابر <code>auto</code> است. حتی بدون <code>pgrouting</code> موتور داخلی <code>osm_astar</code> مسیر را از خیابان‌های مجاز می‌کشد؛ برای حداکثر سرعت یک‌بار <code>setup-native-windows.ps1 -WithRouting</code> (یا فایل <code>004</code>) را اجرا کنید.</td>
               </tr>
               <tr>
                 <td>۷</td>
-                <td>پین مشکی / اصلاحات <code>r8</code> در مرورگر دیده نمی‌شود</td>
+                <td>پین مشکی / اصلاحات <code>r9</code> در مرورگر دیده نمی‌شود</td>
                 <td>کش مرورگر یا OPcache روی نسخه قبلی</td>
-                <td>Apache را ریستارت کنید و در مرورگر <strong><code>Ctrl+F5</code></strong> بزنید (در DevTools باید <code>?v=1.64.0-r8</code> دیده شود).</td>
+                <td>Apache را ریستارت کنید و در مرورگر <strong><code>Ctrl+F5</code></strong> بزنید (در DevTools باید <code>?v=1.64.0-r9</code> دیده شود).</td>
               </tr>
               <tr>
                 <td>۸</td>
@@ -2426,7 +2427,7 @@ ss -tlnp | grep 8443 || netstat -tlnp | grep 8443</code></pre>
   </div>
 
   <footer>
-    راهنمای رسمی استقرار ماژول مدیریت ناوگان و نقشهٔ ۱۰۰٪ آفلاین — نسخه <strong>1.64.0 (20261206-r8)</strong> · تاریخ ۱۴۰۵/۰۹/۱۵ (2026-12-06) · فایل کاملاً مستقل و بدون وابستگی به اینترنت (CDN-free)
+    راهنمای رسمی استقرار ماژول مدیریت ناوگان و نقشهٔ ۱۰۰٪ آفلاین — نسخه <strong>1.64.0 (20261206-r9)</strong> · تاریخ ۱۴۰۵/۰۹/۱۵ (2026-12-06) · فایل کاملاً مستقل و بدون وابستگی به اینترنت (CDN-free)
   </footer>
 
   <script>

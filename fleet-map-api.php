@@ -587,9 +587,13 @@ try {
     }
 
     $profile = (string) ($input['profile'] ?? 'auto');
+    $preference = strtolower(trim((string) ($input['preference'] ?? 'shortest')));
+    if (!in_array($preference, ['shortest', 'fastest'], true)) {
+        fleet_map_api_reply(422, ['ok' => false, 'error' => 'اولویت مسیریابی معتبر نیست.']);
+    }
     $result = $hasCoordStops
-        ? fleet_geo_route_stops($normalizedStops, $profile)
-        : fleet_geo_route_vehicle($geoRefs, $profile);
+        ? fleet_geo_route_stops($normalizedStops, $profile, $preference)
+        : fleet_geo_route_vehicle($geoRefs, $profile, $preference);
     $distM = (int) round((float) ($result['distance_m'] ?? 0));
     $durS = (int) round((float) ($result['duration_s'] ?? 0));
     $result['distance_m'] = $distM;

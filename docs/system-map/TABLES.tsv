@@ -3,8 +3,8 @@ fleet_geo_places	geo-service/sql/001-fleet-geo.sql	15
 fleet_geo_nonces	geo-service/sql/001-fleet-geo.sql	61
 fleet_geo_rate_limits	geo-service/sql/001-fleet-geo.sql	68
 fleet_geo_coverage	geo-service/sql/001-fleet-geo.sql	76
-fleet_geo_road_edges	geo-service/sql/004-build-pgrouting-network.sql	24
-fleet_geo_road_vertices	geo-service/sql/004-build-pgrouting-network.sql	111
+fleet_geo_road_edges	geo-service/sql/004-build-pgrouting-network.sql	159
+fleet_geo_road_vertices	geo-service/sql/004-build-pgrouting-network.sql	294
 settings	install-empty-db.sql	22
 departments	install-empty-db.sql	27
 org_companies	install-empty-db.sql	39

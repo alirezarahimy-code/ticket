@@ -468,6 +468,206 @@ PY;
     $tileBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'tile:%'")->fetchColumn();
     $apiBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'api:%'")->fetchColumn();
     ok('Rate limits stored in separate tile: and api: buckets', $tileBuckets === 1 && $apiBuckets === 1, "tile={$tileBuckets} api={$apiBuckets}");
+
+    // 17. Live native mode (FLEET_GEO_ROUTE_MODE=auto, NO Valhalla, NO pgRouting): verify real legal street A* routing!
+    $decodePoly6 = static function (string $enc): array {
+        $coords = [];
+        $idx = 0;
+        $lat = 0;
+        $lng = 0;
+        $len = strlen($enc);
+        while ($idx < $len) {
+            $res = 0;
+            $shift = 0;
+            do {
+                $b = ord($enc[$idx++]) - 63;
+                $res |= ($b & 0x1f) << $shift;
+                $shift += 5;
+            } while ($b >= 0x20 && $idx < $len);
+            $lat += (($res & 1) ? ~($res >> 1) : ($res >> 1));
+            $res = 0;
+            $shift = 0;
+            do {
+                $b = ord($enc[$idx++]) - 63;
+                $res |= ($b & 0x1f) << $shift;
+                $shift += 5;
+            } while ($b >= 0x20 && $idx < $len);
+            $lng += (($res & 1) ? ~($res >> 1) : ($res >> 1));
+            $coords[] = [$lat / 1e6, $lng / 1e6];
+        }
+        return $coords;
+    };
+
+    // Seed a realistic synthetic grid around (51.300, 35.700):
+    //   A=(51.300, 35.700), B=(51.310, 35.700), C=(51.320, 35.700) [~1.8 km east-west]
+    //   - Direct illegal shortcuts between A and C: footway & access=private (MUST be ignored!)
+    //   - Curved residential/secondary direct street A -> (51.310, 35.702) -> C (oneway=yes, ~1.9 km, slower)
+    //   - Return oneway street C -> (51.320, 35.696) -> (51.300, 35.696) -> A (oneway=-1 encoded A->C reverse, ~2.7 km)
+    //   - Longer fast motorway bypass A -> (51.300, 35.712) -> (51.320, 35.712) -> C (two-way via oneway=no, ~4.5 km, 72 km/h)
+    $pdo->exec("
+        INSERT INTO fleet_osm_line (osm_id, name, highway, tags, way) VALUES
+            (9001, 'پیاده‌راه ممنوع', 'footway', ''::hstore,
+                ST_Transform(ST_SetSRID(ST_MakeLine(ARRAY[ST_MakePoint(51.300, 35.700), ST_MakePoint(51.320, 35.700)]), 4326), 3857)),
+            (9002, 'معبر خصوصی ممنوع', 'service', hstore('access','private'),
+                ST_Transform(ST_SetSRID(ST_MakeLine(ARRAY[ST_MakePoint(51.300, 35.700), ST_MakePoint(51.320, 35.700)]), 4326), 3857)),
+            (9003, 'خیابان کوتاه یک‌طرفه شرق', 'residential', hstore(ARRAY['oneway','yes','maxspeed','18']),
+                ST_Transform(ST_SetSRID(ST_MakeLine(ARRAY[
+                    ST_MakePoint(51.300, 35.700),
+                    ST_MakePoint(51.306, 35.7015),
+                    ST_MakePoint(51.314, 35.7015),
+                    ST_MakePoint(51.320, 35.700)
+                ]), 4326), 3857)),
+            (9004, 'خیابان برگشت غرب', 'tertiary', hstore('oneway','-1'),
+                ST_Transform(ST_SetSRID(ST_MakeLine(ARRAY[
+                    ST_MakePoint(51.300, 35.700),
+                    ST_MakePoint(51.300, 35.694),
+                    ST_MakePoint(51.320, 35.694),
+                    ST_MakePoint(51.320, 35.700)
+                ]), 4326), 3857)),
+            (9005, 'بزرگراه سریع شمالی', 'motorway', hstore(ARRAY['oneway','no','maxspeed','110']),
+                ST_Transform(ST_SetSRID(ST_MakeLine(ARRAY[
+                    ST_MakePoint(51.300, 35.700),
+                    ST_MakePoint(51.300, 35.712),
+                    ST_MakePoint(51.320, 35.712),
+                    ST_MakePoint(51.320, 35.700)
+                ]), 4326), 3857));
+    ");
+
+    // Verify 004-build-pgrouting-network.sql contracted graph builder SQL compiles & executes cleanly on PostGIS 16
+    $sql004 = (string) file_get_contents($root . '/geo-service/sql/004-build-pgrouting-network.sql');
+    $sql004NoExt = preg_replace('/^\s*CREATE EXTENSION IF NOT EXISTS pgrouting;\s*$/mi', '', $sql004);
+    $pdo->exec((string) $sql004NoExt);
+    $edgeCnt = (int) $pdo->query('SELECT COUNT(*) FROM fleet_geo_road_edges')->fetchColumn();
+    $privCnt = (int) $pdo->query('SELECT COUNT(*) FROM fleet_geo_road_edges WHERE osm_id IN (9001, 9002)')->fetchColumn();
+    $curvePts = (int) $pdo->query('SELECT COALESCE(MAX(ST_NPoints(geom)), 0) FROM fleet_geo_road_edges WHERE osm_id = 9003')->fetchColumn();
+    ok('004-build-pgrouting-network.sql contracts full curved edges & excludes footway/private', $edgeCnt >= 4 && $privCnt === 0 && $curvePts === 4, "edges={$edgeCnt} priv={$privCnt} curvePts={$curvePts}");
+    // Drop synthetic edges table so auto mode tests built-in zero-extension osm_astar live
+    $pdo->exec('DROP TABLE IF EXISTS fleet_geo_road_edges; DROP TABLE IF EXISTS fleet_geo_road_vertices;');
+
+    $autoPort = alloc_port();
+    $autoLog = tempnam(sys_get_temp_dir(), 'fleet_geo_auto_log_');
+    $autoEnv = array_merge($_ENV, [
+        'FLEET_GEO_PG_DSN' => $dsn,
+        'FLEET_GEO_PG_USER' => $pgUser,
+        'FLEET_GEO_PG_PASSWORD' => $pgPass,
+        'FLEET_GEO_HMAC_SECRET' => $hmacSecret,
+        'FLEET_GEO_ROUTE_MODE' => 'auto',
+        'FLEET_GEO_VALHALLA_URL' => '',
+        'FLEET_GEO_DATA_VERSION' => 'tehran-alborz-ci-auto',
+        'PATH' => getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin',
+    ]);
+    $autoCmd = sprintf('%s -S 127.0.0.1:%d %s', escapeshellarg(PHP_BINARY), $autoPort, escapeshellarg($routerFile));
+    $autoProc = proc_open($autoCmd, [0 => ['file', '/dev/null', 'r'], 1 => ['file', $autoLog, 'w'], 2 => ['file', $autoLog, 'a']], $ap, $root, $autoEnv);
+    try {
+        ok('native auto-mode geo-service (no Valhalla, no pgRouting) started', wait_port($autoPort));
+        $autoUrl = "http://127.0.0.1:{$autoPort}";
+
+        $ah = signed_req($autoUrl, $hmacSecret, 'GET', '/internal/fleet/v1/health');
+        $ahj = json_decode($ah['body'], true);
+        ok('Native /health reports routing_ready=true & routing_engine=osm_astar', $ah['status'] === 200 && ($ahj['routing_ready'] ?? false) === true && ($ahj['routing_engine'] ?? '') === 'osm_astar', "body={$ah['body']}");
+
+        // Forward A->C shortest: must take curved 4-point residential oneway=yes street (9003), NOT straight 2-pt line or footway/private!
+        $rShort = signed_req($autoUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+            'stops' => [
+                ['latitude' => 35.700, 'longitude' => 51.300, 'label' => 'A'],
+                ['latitude' => 35.700, 'longitude' => 51.320, 'label' => 'C'],
+            ],
+            'profile' => 'auto',
+            'preference' => 'shortest',
+        ]));
+        $rsj = json_decode($rShort['body'], true);
+        $shortPts = $decodePoly6((string) ($rsj['legs'][0]['shape'] ?? ''));
+        $maxLatShort = $shortPts ? max(array_column($shortPts, 0)) : 0.0;
+        ok(
+            'Auto shortest route A->C uses legal curved street (not straight airplane line)',
+            $rShort['status'] === 200
+                && ($rsj['routing_engine'] ?? '') === 'osm_astar'
+                && ($rsj['estimated'] ?? true) === false
+                && count($shortPts) >= 4
+                && $maxLatShort > 35.7010
+                && $maxLatShort < 35.7050
+                && (int) ($rsj['distance_m'] ?? 0) > 1830
+                && (int) ($rsj['distance_m'] ?? 0) < 2200,
+            "status={$rShort['status']} pts=" . count($shortPts) . " maxLat={$maxLatShort} body=" . substr($rShort['body'], 0, 260)
+        );
+
+        // Forward A->C fastest: must take fast northern motorway bypass (9005, maxspeed=110) — longer distance, shorter duration!
+        $rFast = signed_req($autoUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+            'stops' => [
+                ['latitude' => 35.700, 'longitude' => 51.300, 'label' => 'A'],
+                ['latitude' => 35.700, 'longitude' => 51.320, 'label' => 'C'],
+            ],
+            'profile' => 'auto',
+            'preference' => 'fastest',
+        ]));
+        $rfj = json_decode($rFast['body'], true);
+        $fastPts = $decodePoly6((string) ($rfj['legs'][0]['shape'] ?? ''));
+        $maxLatFast = $fastPts ? max(array_column($fastPts, 0)) : 0.0;
+        ok(
+            'Auto fastest route A->C prefers faster motorway bypass over slower short street',
+            $rFast['status'] === 200
+                && $maxLatFast > 35.710
+                && (int) ($rfj['distance_m'] ?? 0) > (int) ($rsj['distance_m'] ?? 0)
+                && (int) ($rfj['duration_s'] ?? 99999) < (int) ($rsj['duration_s'] ?? 0),
+            "short=({$rsj['distance_m']}m,{$rsj['duration_s']}s) fast=({$rfj['distance_m']}m,{$rfj['duration_s']}s) maxLat={$maxLatFast}"
+        );
+
+        // Reverse C->A shortest: MUST NOT go backwards on oneway=yes (9003); must take southern oneway=-1 return street (9004)!
+        $rRev = signed_req($autoUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+            'stops' => [
+                ['latitude' => 35.700, 'longitude' => 51.320, 'label' => 'C'],
+                ['latitude' => 35.700, 'longitude' => 51.300, 'label' => 'A'],
+            ],
+            'profile' => 'auto',
+            'preference' => 'shortest',
+        ]));
+        $rrj = json_decode($rRev['body'], true);
+        $revPts = $decodePoly6((string) ($rrj['legs'][0]['shape'] ?? ''));
+        $minLatRev = $revPts ? min(array_column($revPts, 0)) : 99.0;
+        ok(
+            'Reverse shortest route C->A obeys oneway=yes & oneway=-1 (uses southern legal return)',
+            $rRev['status'] === 200
+                && $minLatRev < 35.696
+                && (int) ($rrj['distance_m'] ?? 0) > (int) ($rsj['distance_m'] ?? 0),
+            "status={$rRev['status']} minLat={$minLatRev} dist={$rrj['distance_m']}"
+        );
+
+        // Truck profile takes longer approximate time than auto on the exact same route
+        $rTruck = signed_req($autoUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+            'stops' => [
+                ['latitude' => 35.700, 'longitude' => 51.300, 'label' => 'A'],
+                ['latitude' => 35.700, 'longitude' => 51.320, 'label' => 'C'],
+            ],
+            'profile' => 'truck',
+            'preference' => 'shortest',
+        ]));
+        $rtj = json_decode($rTruck['body'], true);
+        ok(
+            'Truck profile computes longer approximate duration than auto on identical distance',
+            $rTruck['status'] === 200
+                && (int) ($rtj['distance_m'] ?? 0) === (int) ($rsj['distance_m'] ?? -1)
+                && (int) ($rtj['duration_s'] ?? 0) > (int) ($rsj['duration_s'] ?? 0),
+            "auto={$rsj['duration_s']}s truck={$rtj['duration_s']}s"
+        );
+
+        // Unreachable isolated point inside coverage returns 422 route_not_found (NEVER draws straight airplane line!)
+        $rIso = signed_req($autoUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+            'stops' => [
+                ['latitude' => 35.700, 'longitude' => 51.300, 'label' => 'A'],
+                ['latitude' => 36.150, 'longitude' => 52.800, 'label' => 'قله بدون جاده'],
+            ],
+            'profile' => 'auto',
+            'preference' => 'shortest',
+        ]));
+        ok(
+            'Unreachable off-road destination returns 422 route_not_found instead of fake straight line',
+            $rIso['status'] === 422 && str_contains($rIso['body'], 'route_not_found'),
+            "status={$rIso['status']} body={$rIso['body']}"
+        );
+    } finally {
+        if (is_resource($autoProc)) { proc_terminate($autoProc); proc_close($autoProc); }
+        @unlink($autoLog);
+    }
 } catch (Throwable $e) {
     $failed++;
     $msg = 'UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();

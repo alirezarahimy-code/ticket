@@ -572,7 +572,7 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r8';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r9';
 $fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
 
 // Live sidebar counters (lightweight indexed counts)
@@ -3020,6 +3020,21 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
               <td>
                 <?php if ($geoHealth['status'] === 'ok'): ?>
                   <span class="fleet-pill">متصل و فعال ✓</span>
+                  <?php
+                    $rEng = (string) ($geoHealth['routing_engine'] ?? '');
+                    $rEdges = (int) ($geoHealth['road_edges_count'] ?? 0);
+                  ?>
+                  <?php if ($rEng === 'pgrouting'): ?>
+                    <div class="fleet-muted" style="margin-top:3px">مسیریابی خیابانی: <strong>pgRouting ✓</strong><?= $rEdges > 0 ? ' (' . e(number_format($rEdges)) . ' یال)' : '' ?></div>
+                  <?php elseif ($rEng === 'osm_astar'): ?>
+                    <div class="fleet-muted" style="margin-top:3px">مسیریابی خیابانی: <strong>PostGIS A* ✓</strong> (پیشنهاد: اجرای <code>004</code> برای سرعت بیشتر)</div>
+                  <?php elseif ($rEng === 'valhalla'): ?>
+                    <div class="fleet-muted" style="margin-top:3px">مسیریابی خیابانی: <strong>Valhalla ✓</strong></div>
+                  <?php elseif ($rEng === 'estimate'): ?>
+                    <div class="fleet-muted" style="margin-top:3px;color:#b45309">هشدار: حالت تخمین خطی فعال است (<code>FLEET_GEO_ROUTE_MODE=auto</code> تنظیم شود)</div>
+                  <?php elseif ($rEng === 'none'): ?>
+                    <div class="fleet-muted" style="margin-top:3px;color:#b91c1c">شبکه خیابان‌ها (OSM) هنوز وارد نشده است</div>
+                  <?php endif; ?>
                 <?php elseif ($geoHealth['configured']): ?>
                   <span class="fleet-pill warn">فعال ولی بدون پاسخ</span>
                 <?php else: ?>
@@ -3133,7 +3148,7 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
                 <button type="button" class="button secondary fleet-btn-sm" data-copy-text="<?= e($winCmd) ?>">کپی دستور</button>
               </div>
               <code class="fleet-path-code" dir="ltr"><?= e($winCmd) ?></code>
-              <span class="fleet-muted" style="display:block;margin-top:3px">بدون <code>-WithRouting</code> سریع‌تر است (مسیر تخمینی)؛ با <code>-ConfigureApache</code> فایل‌های <code>php.ini</code> و <code>httpd.conf</code> XAMPP همراه بکاپ خودکار تنظیم می‌شوند.</span>
+              <span class="fleet-muted" style="display:block;margin-top:3px">گراف فشردهٔ مسیریابی خیابانی (<code>pgRouting</code>) به‌صورت پیش‌فرض ساخته می‌شود (و حتی بدون آن موتور داخلی PostGIS مسیر را از خیابان‌های مجاز می‌کشد). با <code>-ConfigureApache</code> فایل‌های XAMPP همراه بکاپ تنظیم می‌شوند؛ برای ردکردن ساخت گراف: <code>-SkipRouting</code>.</span>
             </div>
             <div>
               <div class="fleet-inline" style="justify-content:space-between;margin-bottom:2px">
@@ -3141,7 +3156,7 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
                 <button type="button" class="button secondary fleet-btn-sm" data-copy-text="<?= e($linCmd) ?>">کپی دستور</button>
               </div>
               <code class="fleet-path-code" dir="ltr"><?= e($linCmd) ?></code>
-              <span class="fleet-muted" style="display:block;margin-top:3px">برای اجرای سریع‌تر بدون گراف خیابانی pgRouting می‌توانید <code>--with-routing</code> را حذف کنید.</span>
+              <span class="fleet-muted" style="display:block;margin-top:3px">گراف مسیریابی <code>pgRouting</code> به‌صورت پیش‌فرض (در صورت نصب بودن افزونه) ساخته می‌شود؛ برای ردکردن آن می‌توانید از <code>--skip-routing</code> استفاده کنید.</span>
             </div>
           </div>
           <div class="fleet-muted" style="margin-top:8px">

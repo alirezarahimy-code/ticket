@@ -170,7 +170,7 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
     }
 
     $connectTimeout = max(1, min(10, (int) fleet_geo_setting('connect_timeout', 2)));
-    $timeout = max($connectTimeout, min(30, (int) fleet_geo_setting('timeout', 12)));
+    $timeout = max($connectTimeout, min(45, (int) fleet_geo_setting('timeout', 25)));
     $maxResponseBytes = $expectMvt ? 4_000_000 : 2_000_000;
     $responseBody = '';
     $responseTooLarge = false;
@@ -225,7 +225,9 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
             $friendly422 = [
                 'stop_outside_coverage' => 'یکی از نقاط انتخاب‌شده خارج از محدوده پوشش تهران و البرز است.',
                 'pin_outside_coverage' => 'نقطه انتخاب‌شده خارج از محدوده پوشش تهران و البرز است.',
-                'route_not_found' => 'مسیر قابل ترددی بین نقاط انتخاب‌شده یافت نشد.',
+                'route_not_found' => 'مسیر خودرویی مجازی بین نقاط انتخاب‌شده یافت نشد (ممکن است یکی از نقاط دور از خیابان‌های قابل تردد یا در محدوده غیرمجاز باشد).',
+                'road_network_not_ready' => 'شبکهٔ خیابان‌های نقشه (OSM) هنوز در پایگاه‌داده PostGIS وارد نشده است؛ ابتدا اسکریپت راه‌اندازی نقشه را اجرا کنید.',
+                'invalid_route_preference' => 'اولویت مسیریابی معتبر نیست (فقط کوتاه‌ترین یا سریع‌ترین مجاز است).',
                 'at_least_two_stops_required' => 'برای محاسبه مسیر حداقل دو نقطه لازم است.',
                 'invalid_stop_coordinates' => 'مختصات یکی از نقاط مسیر معتبر نیست.',
             ];
@@ -497,10 +499,13 @@ function fleet_geo_validate_route_response(array $response, int $expectedLegs): 
     return $response;
 }
 
-function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): array
+function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto', string $preference = 'shortest'): array
 {
     if (!in_array($profile, ['auto', 'bus', 'truck'], true)) {
         throw new RuntimeException('پروفایل مسیریابی خودرو معتبر نیست.');
+    }
+    if (!in_array($preference, ['shortest', 'fastest'], true)) {
+        throw new RuntimeException('اولویت مسیریابی معتبر نیست.');
     }
     $refs = fleet_geo_validate_refs($geoRefs, 12);
     if (count($refs) < 2) {
@@ -509,6 +514,7 @@ function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): arra
     $response = fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
         'geo_refs' => $refs,
         'profile' => $profile,
+        'preference' => $preference,
     ]);
     return fleet_geo_validate_route_response($response, count($refs) - 1);
 }
@@ -521,10 +527,13 @@ function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): arra
  * @param array<int, array<string, mixed>> $stops
  * @return array<string, mixed>
  */
-function fleet_geo_route_stops(array $stops, string $profile = 'auto'): array
+function fleet_geo_route_stops(array $stops, string $profile = 'auto', string $preference = 'shortest'): array
 {
     if (!in_array($profile, ['auto', 'bus', 'truck'], true)) {
         throw new RuntimeException('پروفایل مسیریابی خودرو معتبر نیست.');
+    }
+    if (!in_array($preference, ['shortest', 'fastest'], true)) {
+        throw new RuntimeException('اولویت مسیریابی معتبر نیست.');
     }
     if (count($stops) < 2 || count($stops) > 12) {
         throw new RuntimeException('برای محاسبه مسیر بین ۲ تا ۱۲ نقطه لازم است.');
@@ -565,11 +574,12 @@ function fleet_geo_route_stops(array $stops, string $profile = 'auto'): array
         ];
     }
     if ($allRefs) {
-        return fleet_geo_route_vehicle($onlyRefs, $profile);
+        return fleet_geo_route_vehicle($onlyRefs, $profile, $preference);
     }
     $response = fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
         'stops' => $normalized,
         'profile' => $profile,
+        'preference' => $preference,
     ]);
     return fleet_geo_validate_route_response($response, count($normalized) - 1);
 }
@@ -606,7 +616,17 @@ function fleet_geo_zones(): array
 function fleet_geo_health(): array
 {
     if (!fleet_geo_configured()) {
-        return ['configured' => false, 'status' => 'disabled', 'coverage_ready' => false, 'data_version' => ''];
+        return [
+            'configured' => false,
+            'status' => 'disabled',
+            'coverage_ready' => false,
+            'routing_ready' => false,
+            'pgrouting_ready' => false,
+            'osm_roads_ready' => false,
+            'road_edges_count' => 0,
+            'routing_engine' => 'none',
+            'data_version' => '',
+        ];
     }
     try {
         $resp = fleet_geo_request('GET', '/internal/fleet/v1/health');
@@ -614,6 +634,11 @@ function fleet_geo_health(): array
             'configured' => true,
             'status' => ($resp['status'] ?? '') === 'ok' ? 'ok' : 'degraded',
             'coverage_ready' => !empty($resp['coverage_ready']),
+            'routing_ready' => !empty($resp['routing_ready']),
+            'pgrouting_ready' => !empty($resp['pgrouting_ready']),
+            'osm_roads_ready' => !empty($resp['osm_roads_ready']),
+            'road_edges_count' => isset($resp['road_edges_count']) && is_numeric($resp['road_edges_count']) ? max(0, (int) $resp['road_edges_count']) : 0,
+            'routing_engine' => isset($resp['routing_engine']) && is_string($resp['routing_engine']) ? (string) $resp['routing_engine'] : '',
             'data_version' => (string) ($resp['data_version'] ?? ''),
         ];
     } catch (Throwable $e) {
@@ -621,6 +646,11 @@ function fleet_geo_health(): array
             'configured' => true,
             'status' => 'unreachable',
             'coverage_ready' => false,
+            'routing_ready' => false,
+            'pgrouting_ready' => false,
+            'osm_roads_ready' => false,
+            'road_edges_count' => 0,
+            'routing_engine' => 'none',
             'data_version' => '',
             'error' => mb_substr($e->getMessage(), 0, 200, 'UTF-8'),
         ];

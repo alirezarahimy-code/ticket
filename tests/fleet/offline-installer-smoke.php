@@ -290,9 +290,13 @@ try {
             && str_contains($psBody, '$TablespaceDir')
             && str_contains($psBody, '$IndexesOnly')
             && str_contains($psBody, '$WarmCache')
+            && str_contains($psBody, '$SkipRouting')
+            && str_contains($psBody, 'pg_available_extensions')
+            && str_contains($shBody, '--skip-routing')
+            && str_contains($shBody, 'pg_available_extensions')
             && str_contains($shBody, 'tehran-alborz.lua')
             && str_contains($shBody, '005-map-tile-indexes.sql'),
-        'Generated setup-native-windows.ps1 is pure ASCII, CRLF, uses Flex Lua + partial GiST indexes + TablespaceDir/WarmCache + UTF-8 wrappers'
+        'Generated setup-native-windows.ps1 is pure ASCII, CRLF, builds pgRouting by default (-SkipRouting opt-out), uses Flex Lua + partial GiST indexes + TablespaceDir/WarmCache + UTF-8 wrappers'
     );
     $installerSrc = (string) file_get_contents(APP_ROOT . '/modules/fleet/FleetOfflineInstaller.php');
     ok(

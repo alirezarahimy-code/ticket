@@ -46,6 +46,7 @@ const metricsEl = document.getElementById('fleetMapMetrics');
 const distanceEl = document.getElementById('fleetMapDistance');
 const durationEl = document.getElementById('fleetMapDuration');
 const profileSelect = document.getElementById('fleetMapProfile');
+const preferenceSelect = document.getElementById('fleetMapPreference');
 const calcBtn = document.getElementById('fleetMapCalculate');
 const swapBtn = document.getElementById('fleetMapSwap');
 const clearBtn = document.getElementById('fleetMapClear');
@@ -245,16 +246,17 @@ function decodePolyline6(encoded) {
 function formatDistanceFa(meters) {
   if (!Number.isFinite(meters) || meters < 0) return '—';
   if (meters < 1000) return `${Math.round(meters)} متر`;
-  return `${(meters / 1000).toFixed(1)} کیلومتر`;
+  const km = meters / 1000;
+  return `${km < 10 ? km.toFixed(2) : km.toFixed(1)} کیلومتر`;
 }
 
 function formatDurationFa(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '—';
   const mins = Math.max(1, Math.round(seconds / 60));
-  if (mins < 60) return `${mins} دقیقه`;
+  if (mins < 60) return `حدود ${mins} دقیقه`;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m > 0 ? `${h} ساعت و ${m} دقیقه` : `${h} ساعت`;
+  return m > 0 ? `حدود ${h} ساعت و ${m} دقیقه` : `حدود ${h} ساعت`;
 }
 
 async function apiJson(url, options = {}) {
@@ -902,6 +904,7 @@ calcBtn?.addEventListener('click', async () => {
     const reqBody = {
       stops: stopsPayload,
       profile: profileSelect?.value || 'auto',
+      preference: preferenceSelect?.value || 'shortest',
     };
     if (allHaveRefs) {
       reqBody.geo_refs = routeStops.map((s) => s.geo_ref);
@@ -913,6 +916,7 @@ calcBtn?.addEventListener('click', async () => {
     const res = data.result || {};
     const distM = Number(res.distance_m);
     const durS = Number(res.duration_s);
+    const isEst = Boolean(res.estimated);
     if (distanceEl) distanceEl.textContent = formatDistanceFa(distM);
     if (durationEl) durationEl.textContent = formatDurationFa(durS);
     if (metricsEl) metricsEl.hidden = false;
@@ -926,7 +930,7 @@ calcBtn?.addEventListener('click', async () => {
       if (lineCoords.length < 2) return;
       features.push({
         type: 'Feature',
-        properties: { leg: i + 1 },
+        properties: { leg: i + 1, estimated: isEst },
         geometry: { type: 'LineString', coordinates: lineCoords },
       });
       if (bounds) {
@@ -948,10 +952,20 @@ calcBtn?.addEventListener('click', async () => {
         map.fitBounds(bounds, { padding: 54, maxZoom: 15 });
       }
     }
-    const suffix = res.privacy_masked
-      ? ' (هندسه مسیر به‌دلیل حفظ حریم خصوصی منزل مخفی شده است)'
-      : (res.estimated ? ' (تخمین شهری — برای مسیر دقیق خیابانی گراف pgRouting را با -WithRouting بسازید)' : (res.routing_engine === 'pgrouting' ? ' (مسیریابی دقیق خیابانی PostGIS · بدون ترافیک زنده)' : ' (بدون ترافیک زنده)'));
-    setStatus(routeStatus, `مسیر محاسبه شد: ${formatDistanceFa(distM)} · ${formatDurationFa(durS)}${suffix}`, 'ok');
+    const prefLabel = (res.route_preference || preferenceSelect?.value) === 'fastest' ? 'سریع‌ترین مسیر' : 'نزدیک‌ترین مسیر';
+    let suffix = ' (مسیر خیابانی مجاز · زمان تقریبی بدون ترافیک زنده)';
+    if (res.privacy_masked) {
+      suffix = ' (هندسه مسیر به‌دلیل حفظ حریم خصوصی منزل مخفی شده است)';
+    } else if (isEst) {
+      suffix = ' (هشدار: حالت تخمین خطی فعال است — در تنظیمات geo-service مقدار FLEET_GEO_ROUTE_MODE را روی auto بگذارید)';
+    } else if (res.routing_engine === 'pgrouting') {
+      suffix = ` (${prefLabel} از خیابان‌های مجاز · pgRouting · زمان تقریبی بدون ترافیک زنده)`;
+    } else if (res.routing_engine === 'osm_astar') {
+      suffix = ` (${prefLabel} از خیابان‌های مجاز · PostGIS · زمان تقریبی بدون ترافیک زنده)`;
+    } else if (res.routing_engine === 'valhalla') {
+      suffix = ` (${prefLabel} از خیابان‌های مجاز · Valhalla · زمان تقریبی بدون ترافیک زنده)`;
+    }
+    setStatus(routeStatus, `مسیر محاسبه شد: ${formatDistanceFa(distM)} · ${formatDurationFa(durS)}${suffix}`, isEst ? 'error' : 'ok');
   } catch (err) {
     clearRouteLayer();
     resetRouteMetrics();
@@ -960,6 +974,18 @@ calcBtn?.addEventListener('click', async () => {
     calcBtn.disabled = !(canRoute && geoConfigured && routeStops.length >= 2);
   }
 });
+
+const handleRouteOptionChanged = () => {
+  if (currentRouteGeoJson.features.length > 0) {
+    clearRouteLayer();
+    resetRouteMetrics();
+    if (routeStops.length >= 2) {
+      setStatus(routeStatus, 'تنظیم مسیر تغییر کرد؛ برای محاسبه مجدد روی «محاسبه مسیر و زمان» کلیک کنید.');
+    }
+  }
+};
+profileSelect?.addEventListener('change', handleRouteOptionChanged);
+preferenceSelect?.addEventListener('change', handleRouteOptionChanged);
 
 swapBtn?.addEventListener('click', () => {
   if (routeStops.length < 2) return;
@@ -2319,6 +2345,7 @@ function setupRuntimeOverlays() {
       id: 'fleet-route-casing',
       type: 'line',
       source: 'fleet-route',
+      filter: ['!=', ['get', 'estimated'], true],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': c.routeCase, 'line-width': 8.5, 'line-opacity': 0.85 },
     }, beforeLabel);
@@ -2326,8 +2353,17 @@ function setupRuntimeOverlays() {
       id: 'fleet-route-line',
       type: 'line',
       source: 'fleet-route',
+      filter: ['!=', ['get', 'estimated'], true],
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': c.routeFill, 'line-width': 5.2, 'line-opacity': 0.96 },
+    }, beforeLabel);
+    map.addLayer({
+      id: 'fleet-route-line-est',
+      type: 'line',
+      source: 'fleet-route',
+      filter: ['==', ['get', 'estimated'], true],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#d97706', 'line-width': 3.5, 'line-dasharray': [2.2, 1.8], 'line-opacity': 0.9 },
     }, beforeLabel);
   }
 

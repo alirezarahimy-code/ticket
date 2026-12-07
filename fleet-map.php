@@ -43,7 +43,7 @@ $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs'
 $tileVerFile = __DIR__ . '/storage/fleet-offline/tile-cache/.version';
 $tileVerRaw = is_file($tileVerFile) ? trim((string) @file_get_contents($tileVerFile)) : '';
 $tileVer = preg_replace('/[^a-zA-Z0-9_-]/', '', $tileVerRaw) ?: 'v1';
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r8';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r9';
 render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
 ?>
 <?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css?v=<?= e($assetVer) ?>"><?php endif; ?>
@@ -102,6 +102,11 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
           <option value="auto">خودروی سواری / ون</option>
           <option value="bus">مینی‌بوس / اتوبوس</option>
           <option value="truck">خودروی سنگین</option>
+        </select>
+        <label for="fleetMapPreference">اولویت مسیریابی</label>
+        <select id="fleetMapPreference">
+          <option value="shortest" selected>نزدیک‌ترین مسیر (کوتاه‌ترین از خیابان‌های مجاز)</option>
+          <option value="fastest">سریع‌ترین مسیر (اولویت بزرگراه و معابر اصلی)</option>
         </select>
         <ol id="fleetMapRouteStops" class="fleet-map-route-stops"></ol>
         <div id="fleetMapMetrics" class="fleet-map-metrics" hidden>

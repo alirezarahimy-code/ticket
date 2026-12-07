@@ -122,4 +122,12 @@ $rejected = false;
 try { fleet_geo_route_stops([['latitude' => 35.7, 'longitude' => 51.4], ['latitude' => 35.72, 'longitude' => 51.42]], 'bicycle'); } catch (RuntimeException) { $rejected = true; }
 check($rejected, 'fleet_geo_route_stops rejects unsupported vehicle profiles');
 
+$rejected = false;
+try { fleet_geo_route_vehicle([$valid, $valid], 'auto', 'scenic'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_route_vehicle rejects unsupported route preference');
+
+$rejected = false;
+try { fleet_geo_route_stops([['latitude' => 35.7, 'longitude' => 51.4], ['latitude' => 35.72, 'longitude' => 51.42]], 'auto', 'straight_line'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_route_stops rejects unsupported route preference');
+
 echo "All Fleet Geo client smoke tests passed." . PHP_EOL;

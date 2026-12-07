@@ -423,7 +423,7 @@ function resolve_route_stops(PDO $pdo, array $input): array
     return resolve_places($pdo, $refs);
 }
 
-function valhalla_route(array $places, string $profile): array
+function valhalla_route(array $places, string $profile, string $preference = 'shortest'): array
 {
     $base = rtrim(env_value('FLEET_GEO_VALHALLA_URL', 'http://127.0.0.1:8002'), '/');
     $parts = parse_url($base);
@@ -441,12 +441,16 @@ function valhalla_route(array $places, string $profile): array
             'type' => 'break',
         ];
     }
-    $payload = json_encode([
+    $req = [
         'locations' => $locations,
         'costing' => $costing,
         'units' => 'kilometers',
         'directions_type' => 'maneuvers',
-    ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    ];
+    if ($preference === 'shortest') {
+        $req['costing_options'] = [$costing => ['shortest' => true]];
+    }
+    $payload = json_encode($req, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
     $ch = curl_init($base . '/route');
     if ($ch === false) throw new RuntimeException('Unable to initialize Valhalla request.');
@@ -520,6 +524,8 @@ function valhalla_route(array $places, string $profile): array
         'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
         'traffic_live' => false,
         'routing_engine' => 'valhalla',
+        'route_preference' => $preference,
+        'duration_approx' => true,
         'estimated' => false,
     ];
 }
@@ -559,11 +565,258 @@ function haversine_meters(float $lat1, float $lon1, float $lat2, float $lon2): f
     return 2.0 * $r * asin(min(1.0, sqrt($a)));
 }
 
+const FLEET_MERCATOR_MAX = 20037508.342789244;
+
+function route_profile_factor(string $profile): float
+{
+    return ['auto' => 1.0, 'bus' => 1.28, 'truck' => 1.38][$profile] ?? 1.0;
+}
+
+function route_speed_kmh(string $highway, ?string $maxspeedRaw = null): float
+{
+    if ($maxspeedRaw !== null && $maxspeedRaw !== '') {
+        $clean = trim(strtr($maxspeedRaw, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]));
+        if (preg_match('/^([0-9]{2,3})\b/', $clean, $m) === 1) {
+            $v = (int) $m[1];
+            if ($v >= 10 && $v <= 120) {
+                return max(10.0, $v * 0.78);
+            }
+        }
+    }
+    return match ($highway) {
+        'motorway' => 72.0,
+        'motorway_link' => 36.0,
+        'trunk' => 58.0,
+        'trunk_link' => 32.0,
+        'primary' => 40.0,
+        'primary_link' => 26.0,
+        'secondary' => 32.0,
+        'secondary_link' => 22.0,
+        'tertiary' => 26.0,
+        'tertiary_link' => 20.0,
+        'unclassified' => 22.0,
+        'road' => 20.0,
+        'residential' => 18.0,
+        'living_street' => 12.0,
+        'service' => 12.0,
+        default => 20.0,
+    };
+}
+
+function route_distance_bias(string $highway): float
+{
+    return match ($highway) {
+        'living_street' => 1.15,
+        'service' => 1.25,
+        default => 1.00,
+    };
+}
+
 /**
- * Native PostgreSQL + pgRouting shortest/fastest road route (NO Docker, NO Valhalla).
- * Returns null if fleet_geo_road_edges is not built yet.
+ * Compute approximate urban driving duration (seconds) without live traffic.
+ * Combines road-class travel times, vehicle profile factor, minor signal/junction
+ * delay on non-motorway segments, and short curb-snap access time.
  */
-function pgrouting_route(PDO $pdo, array $places, string $profile): ?array
+function route_urban_duration_s(float $rawRoadSec, float $snapM, string $profile, int $nonMotorwayEdges): int
+{
+    $factor = route_profile_factor($profile);
+    $roadPart = max(0.0, $rawRoadSec) * $factor * 1.12;
+    $junctionPart = min(120, max(0, $nonMotorwayEdges)) * 2.5 * ($factor > 1.1 ? 1.15 : 1.0);
+    $snapPart = max(0.0, $snapM) / (18.0 / 3.6);
+    return max(1, (int) round($roadPart + $junctionPart + $snapPart));
+}
+
+/** @return array{0: float, 1: float} [x, y] in EPSG:3857 */
+function latlon_to_mercator(float $lat, float $lon): array
+{
+    $latClamped = max(-85.05112878, min(85.05112878, $lat));
+    $x = $lon * (FLEET_MERCATOR_MAX / 180.0);
+    $rad = deg2rad($latClamped);
+    $y = log(tan((M_PI / 4.0) + ($rad / 2.0))) * (FLEET_MERCATOR_MAX / M_PI);
+    return [$x, $y];
+}
+
+/** @return array{0: float, 1: float} [lat, lon] in EPSG:4326 */
+function mercator_to_latlon(float $x, float $y): array
+{
+    $lon = $x * (180.0 / FLEET_MERCATOR_MAX);
+    $lat = rad2deg(2.0 * atan(exp($y * (M_PI / FLEET_MERCATOR_MAX))) - M_PI_2);
+    return [$lat, $lon];
+}
+
+/** 0.5-meter snapped grid vertex key in EPSG:3857 (fits in 54-bit int on 64-bit PHP). */
+function route_grid_key(float $x, float $y): int|string
+{
+    $gx = (int) round($x * 2.0);
+    $gy = (int) round($y * 2.0);
+    if (PHP_INT_SIZE >= 8) {
+        return (($gx + 42000000) << 27) | ($gy + 42000000);
+    }
+    return $gx . ':' . $gy;
+}
+
+/**
+ * Unpack an ISO NDR little-endian WKB 2D LineString from PostgreSQL BYTEA
+ * without allocating per-vertex PHP arrays.
+ * @return array{count: int, buf: string}|null
+ */
+function route_parse_wkb_linestring(mixed $raw): ?array
+{
+    if (is_resource($raw)) {
+        $raw = stream_get_contents($raw);
+    }
+    if (!is_string($raw) || $raw === '') {
+        return null;
+    }
+    if (str_starts_with($raw, '\\x')) {
+        $decoded = hex2bin(substr($raw, 2));
+        if (!is_string($decoded)) return null;
+        $raw = $decoded;
+    }
+    $len = strlen($raw);
+    if ($len < 9) return null;
+    $hdr = unpack('Corder/Vtype/Vnum', substr($raw, 0, 9));
+    if (!is_array($hdr) || (int) $hdr['order'] !== 1) return null;
+    $wkbType = ((int) $hdr['type']) & 0xFF;
+    $num = (int) $hdr['num'];
+    if ($wkbType !== 2 || $num < 2 || $num > 50000) return null;
+    $need = 9 + ($num * 16);
+    if ($len < $need) return null;
+    return ['count' => $num, 'buf' => substr($raw, 9, $num * 16)];
+}
+
+/**
+ * Shared legal drivable-way SQL predicate (matches 004-build-pgrouting-network.sql; zero bare '?' operators).
+ */
+function route_drivable_access_sql(string $al = 'l'): string
+{
+    return "COALESCE(lower(btrim({$al}.tags->'area')), '') <> 'yes' "
+        . "AND COALESCE(lower(btrim({$al}.tags->'access')), '') NOT IN ("
+        . "'private','no','military','emergency','agricultural','forestry','customers','delivery','permit','no_entry') "
+        . "AND COALESCE(lower(btrim({$al}.tags->'motor_vehicle')), '') NOT IN ("
+        . "'private','no','military','emergency','agricultural','forestry','customers','delivery','permit') "
+        . "AND COALESCE(lower(btrim({$al}.tags->'vehicle')), '') NOT IN ("
+        . "'private','no','military','emergency','agricultural','forestry') "
+        . "AND COALESCE(lower(btrim({$al}.tags->'motorcar')), '') NOT IN ('private','no') "
+        . "AND COALESCE(lower(btrim({$al}.tags->'service')), '') NOT IN ("
+        . "'parking_aisle','emergency_access','private','drive-through','driveway')";
+}
+
+/** @return array{0: bool, 1: bool} [allowForward, allowReverse] */
+function route_oneway_flags(string $highway, string $oneway, string $junction): array
+{
+    $ow = strtolower(trim($oneway));
+    $jn = strtolower(trim($junction));
+    if ($ow === '-1' || $ow === 'reverse') {
+        return [false, true];
+    }
+    if ($ow === 'no') {
+        return [true, true];
+    }
+    if ($ow === 'yes' || $ow === 'true' || $ow === '1'
+        || $jn === 'roundabout' || $jn === 'circular'
+        || $highway === 'motorway' || $highway === 'motorway_link') {
+        return [true, false];
+    }
+    return [true, true];
+}
+
+function osm_line_has_drivable_roads(PDO $pdo): bool
+{
+    $hasTable = (bool) $pdo->query("SELECT to_regclass('public.fleet_osm_line') IS NOT NULL")->fetchColumn();
+    if (!$hasTable) return false;
+    $sql = "SELECT EXISTS (
+        SELECT 1 FROM fleet_osm_line l
+        WHERE l.highway IN (
+            'motorway','motorway_link','trunk','trunk_link',
+            'primary','primary_link','secondary','secondary_link',
+            'tertiary','tertiary_link','unclassified','residential',
+            'living_street','service','road'
+        )
+        AND " . route_drivable_access_sql('l') . "
+        LIMIT 1
+    )";
+    return (bool) $pdo->query($sql)->fetchColumn();
+}
+
+/**
+ * Append [lat, lon] avoiding consecutive near-duplicate coordinates.
+ * @param array<int, array{0: float, 1: float}> $pts
+ */
+function route_push_point(array &$pts, float $lat, float $lon): void
+{
+    $cnt = count($pts);
+    if ($cnt > 0) {
+        $last = $pts[$cnt - 1];
+        if (abs($last[0] - $lat) <= 1e-6 && abs($last[1] - $lon) <= 1e-6) {
+            return;
+        }
+    }
+    $pts[] = [$lat, $lon];
+}
+
+/**
+ * Compute candidate road vertices near (lat, lon) in fleet_geo_road_vertices.
+ * @return array<int, array{vid: int, lat: float, lon: float, dist_m: float, is_main: bool}>
+ */
+function pgr_find_candidate_vertices(PDO $pdo, float $lat, float $lon, string $dir, bool $hasDegCols, bool $mainOnly = false, int $limit = 6): array
+{
+    if ($hasDegCols) {
+        $dirCond = $dir === 'out' ? 'v.out_deg > 0' : 'v.in_deg > 0';
+        $mainCond = $mainOnly ? ' AND v.is_main = TRUE' : '';
+        $sql = "SELECT v.id,
+                       ST_Y(v.geom) AS lat,
+                       ST_X(v.geom) AS lon,
+                       v.is_main,
+                       ST_Distance(v.geom::geography, ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 4326)::geography) AS dist_m
+                FROM fleet_geo_road_vertices v
+                WHERE {$dirCond}{$mainCond}
+                ORDER BY v.geom <-> ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 4326)
+                LIMIT " . max(1, min(12, $limit));
+    } else {
+        $dirExists = $dir === 'out'
+            ? '((e.source = v.id AND e.cost_s >= 0) OR (e.target = v.id AND e.reverse_cost_s >= 0))'
+            : '((e.target = v.id AND e.cost_s >= 0) OR (e.source = v.id AND e.reverse_cost_s >= 0))';
+        $mainFilter = $mainOnly ? " AND e.highway NOT IN ('service', 'living_street')" : '';
+        $sql = "SELECT v.id,
+                       ST_Y(v.geom) AS lat,
+                       ST_X(v.geom) AS lon,
+                       TRUE AS is_main,
+                       ST_Distance(v.geom::geography, ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 4326)::geography) AS dist_m
+                FROM fleet_geo_road_vertices v
+                WHERE EXISTS (SELECT 1 FROM fleet_geo_road_edges e WHERE {$dirExists}{$mainFilter})
+                ORDER BY v.geom <-> ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 4326)
+                LIMIT " . max(1, min(12, $limit));
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$lon, $lat, $lon, $lat]);
+    $out = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $dist = (float) $row['dist_m'];
+        if ($dist > 3500.0) continue;
+        $out[] = [
+            'vid' => (int) $row['id'],
+            'lat' => (float) $row['lat'],
+            'lon' => (float) $row['lon'],
+            'dist_m' => $dist,
+            'is_main' => (bool) ($row['is_main'] ?? true),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Native PostgreSQL + pgRouting shortest/fastest legal street route (NO Docker, NO Valhalla).
+ * Supports both legacy r1-r8 2-point tables and contracted r9 multi-point curved tables,
+ * plus multi-candidate vertex snapping to avoid one-way dead-ends and wrong carriageways.
+ * Returns null if fleet_geo_road_edges is not built/populated yet or leg is unreachable.
+ */
+function pgrouting_route(PDO $pdo, array $places, string $profile, string $preference = 'shortest'): ?array
 {
     $hasGraph = (bool) $pdo->query(
         "SELECT to_regclass('public.fleet_geo_road_edges') IS NOT NULL
@@ -572,146 +825,207 @@ function pgrouting_route(PDO $pdo, array $places, string $profile): ?array
     )->fetchColumn();
     if (!$hasGraph) return null;
 
-    $speedFactor = ['auto' => 1.0, 'bus' => 1.28, 'truck' => 1.38][$profile] ?? 1.0;
-    $nearStmt = $pdo->prepare(
-        "SELECT id,
-                ST_Y(geom) AS lat,
-                ST_X(geom) AS lon,
-                ST_Distance(geom::geography, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)::geography) AS dist_m
-         FROM fleet_geo_road_vertices
-         ORDER BY geom <-> ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)
-         LIMIT 1"
-    );
+    $hasAnyEdge = (bool) $pdo->query("SELECT EXISTS (SELECT 1 FROM fleet_geo_road_edges LIMIT 1)")->fetchColumn();
+    if (!$hasAnyEdge) return null;
 
-    $snapped = [];
-    foreach ($places as $p) {
-        $lon = (float) $p['longitude'];
-        $lat = (float) $p['latitude'];
-        $nearStmt->execute([$lon, $lat, $lon, $lat]);
-        $row = $nearStmt->fetch();
-        if (!$row || (float) $row['dist_m'] > 3500.0) {
-            return null;
-        }
-        $snapped[] = [
-            'vid' => (int) $row['id'],
-            'lat' => (float) $row['lat'],
-            'lon' => (float) $row['lon'],
-            'orig_lat' => $lat,
-            'orig_lon' => $lon,
-            'snap_m' => (float) $row['dist_m'],
-        ];
-    }
+    $hasCostM = (bool) $pdo->query(
+        "SELECT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'fleet_geo_road_edges' AND column_name = 'cost_m'
+        )"
+    )->fetchColumn();
+    $hasDegCols = (bool) $pdo->query(
+        "SELECT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'fleet_geo_road_vertices' AND column_name = 'out_deg'
+        )"
+    )->fetchColumn();
+
+    $useShortest = ($preference === 'shortest');
+    $costExpr = $useShortest
+        ? ($hasCostM
+            ? 'cost_m AS cost, reverse_cost_m AS reverse_cost'
+            : "CASE WHEN cost_s < 0 THEN -1.0 ELSE length_m * (CASE highway WHEN 'living_street' THEN 1.15 WHEN 'service' THEN 1.25 ELSE 1.0 END) END AS cost, "
+              . "CASE WHEN reverse_cost_s < 0 THEN -1.0 ELSE length_m * (CASE highway WHEN 'living_street' THEN 1.15 WHEN 'service' THEN 1.25 ELSE 1.0 END) END AS reverse_cost")
+        : 'cost_s AS cost, reverse_cost_s AS reverse_cost';
 
     $legs = [];
     $totalM = 0;
     $totalS = 0;
-    for ($i = 0, $n = count($snapped) - 1; $i < $n; $i++) {
-        $a = $snapped[$i];
-        $b = $snapped[$i + 1];
-        if ($a['vid'] === $b['vid']) {
-            $dM = (int) round(haversine_meters($a['orig_lat'], $a['orig_lon'], $b['orig_lat'], $b['orig_lon']));
-            $dS = $dM > 0 ? max(1, (int) round($dM / (25.0 / 3.6))) : 0;
+    for ($i = 0, $n = count($places) - 1; $i < $n; $i++) {
+        $latA = (float) $places[$i]['latitude'];
+        $lonA = (float) $places[$i]['longitude'];
+        $latB = (float) $places[$i + 1]['latitude'];
+        $lonB = (float) $places[$i + 1]['longitude'];
+        $straightM = haversine_meters($latA, $lonA, $latB, $lonB);
+
+        if ($straightM < 1.5) {
+            $legs[] = [
+                'distance_m' => 0,
+                'duration_s' => 0,
+                'shape' => encode_polyline6([[$latA, $lonA], [$latB, $lonB]]),
+                'maneuvers' => [],
+            ];
+            continue;
+        }
+
+        $span = max(abs($lonA - $lonB), abs($latA - $latB));
+        $attempts = [
+            ['mainOnly' => false, 'pad' => max(0.045, min(0.28, $span * 0.45)), 'limit' => 6],
+            ['mainOnly' => true,  'pad' => max(0.22,  min(0.75, $span * 0.90)), 'limit' => 8],
+        ];
+
+        $winRows = null;
+        $winStartSnap = 0.0;
+        $winEndSnap = 0.0;
+        $winSameVertex = false;
+
+        foreach ($attempts as $att) {
+            $starts = pgr_find_candidate_vertices($pdo, $latA, $lonA, 'out', $hasDegCols, $att['mainOnly'], $att['limit']);
+            $ends = pgr_find_candidate_vertices($pdo, $latB, $lonB, 'in', $hasDegCols, $att['mainOnly'], $att['limit']);
+            if ($starts === [] || $ends === []) {
+                continue;
+            }
+            $startSnapMap = [];
+            $startIds = [];
+            $minLon = min($lonA, $lonB);
+            $maxLon = max($lonA, $lonB);
+            $minLat = min($latA, $latB);
+            $maxLat = max($latA, $latB);
+            foreach ($starts as $c) {
+                $startIds[] = $c['vid'];
+                $startSnapMap[$c['vid']] = $c['dist_m'];
+                $minLon = min($minLon, $c['lon']);
+                $maxLon = max($maxLon, $c['lon']);
+                $minLat = min($minLat, $c['lat']);
+                $maxLat = max($maxLat, $c['lat']);
+            }
+            $endSnapMap = [];
+            $endIds = [];
+            foreach ($ends as $c) {
+                $endIds[] = $c['vid'];
+                $endSnapMap[$c['vid']] = $c['dist_m'];
+                $minLon = min($minLon, $c['lon']);
+                $maxLon = max($maxLon, $c['lon']);
+                $minLat = min($minLat, $c['lat']);
+                $maxLat = max($maxLat, $c['lat']);
+            }
+
+            if ($straightM < 120.0 && $starts[0]['vid'] === $ends[0]['vid']) {
+                $winSameVertex = true;
+                break;
+            }
+
+            $pad = $att['pad'];
+            $envMinLon = sprintf('%.6F', $minLon - $pad);
+            $envMinLat = sprintf('%.6F', $minLat - $pad);
+            $envMaxLon = sprintf('%.6F', $maxLon + $pad);
+            $envMaxLat = sprintf('%.6F', $maxLat + $pad);
+
+            $edgeSql = "SELECT id, source, target, {$costExpr} "
+                . "FROM fleet_geo_road_edges "
+                . "WHERE geom && ST_MakeEnvelope({$envMinLon}, {$envMinLat}, {$envMaxLon}, {$envMaxLat}, 4326)";
+
+            $startArrLit = '{' . implode(',', array_unique($startIds)) . '}';
+            $endArrLit = '{' . implode(',', array_unique($endIds)) . '}';
+
+            // Strongly discourage jumping across distant parallel blocks just to evade a one-way
+            // while still allowing short snaps (15–30m) across a divided highway median or disconnected dead-end.
+            $snapCostScale = $useShortest ? 8.0 : (1.0 / (3.0 / 3.6));
+            $startJson = json_encode(
+                array_map(static fn (array $c): array => ['vid' => $c['vid'], 'pen' => round($c['dist_m'] * $snapCostScale, 3)], $starts),
+                JSON_THROW_ON_ERROR
+            );
+            $endJson = json_encode(
+                array_map(static fn (array $c): array => ['vid' => $c['vid'], 'pen' => round($c['dist_m'] * $snapCostScale, 3)], $ends),
+                JSON_THROW_ON_ERROR
+            );
+
+            $skipSameCond = $straightM >= 120.0 ? 'AND r.start_vid <> r.end_vid' : '';
+            $q = $pdo->prepare(
+                "WITH raw_paths AS (
+                    SELECT path_seq, start_vid, end_vid, node, edge, agg_cost
+                    FROM pgr_dijkstra(CAST(? AS text), CAST(? AS bigint[]), CAST(? AS bigint[]), TRUE)
+                ),
+                s_pen AS (
+                    SELECT vid, pen FROM jsonb_to_recordset(CAST(? AS jsonb)) AS x(vid bigint, pen double precision)
+                ),
+                e_pen AS (
+                    SELECT vid, pen FROM jsonb_to_recordset(CAST(? AS jsonb)) AS x(vid bigint, pen double precision)
+                ),
+                best_pair AS (
+                    SELECT r.start_vid, r.end_vid
+                    FROM raw_paths r
+                    JOIN s_pen sp ON sp.vid = r.start_vid
+                    JOIN e_pen ep ON ep.vid = r.end_vid
+                    WHERE r.edge = -1 {$skipSameCond}
+                    ORDER BY (r.agg_cost + sp.pen + ep.pen) ASC
+                    LIMIT 1
+                )
+                SELECT r.path_seq, r.start_vid, r.end_vid, r.node,
+                       e.source, e.highway, e.length_m, e.cost_s, e.reverse_cost_s,
+                       ST_AsGeoJSON(CASE WHEN r.node = e.source THEN e.geom ELSE ST_Reverse(e.geom) END, 6) AS geom_json
+                FROM raw_paths r
+                JOIN best_pair bp ON bp.start_vid = r.start_vid AND bp.end_vid = r.end_vid
+                JOIN fleet_geo_road_edges e ON e.id = r.edge
+                WHERE r.edge > 0
+                ORDER BY r.path_seq ASC"
+            );
+            $q->execute([$edgeSql, $startArrLit, $endArrLit, $startJson, $endJson]);
+            $rows = $q->fetchAll();
+            if ($rows) {
+                $winRows = $rows;
+                $sVid = (int) $rows[0]['start_vid'];
+                $eVid = (int) $rows[0]['end_vid'];
+                $winStartSnap = (float) ($startSnapMap[$sVid] ?? 0.0);
+                $winEndSnap = (float) ($endSnapMap[$eVid] ?? 0.0);
+                break;
+            }
+        }
+
+        if ($winSameVertex) {
+            $dM = max(1, (int) round($straightM));
+            $dS = max(10, (int) round($dM / (18.0 / 3.6)));
             $legs[] = [
                 'distance_m' => $dM,
                 'duration_s' => $dS,
-                'shape' => encode_polyline6([[$a['orig_lat'], $a['orig_lon']], [$b['orig_lat'], $b['orig_lon']]]),
+                'shape' => encode_polyline6([[$latA, $lonA], [$latB, $lonB]]),
                 'maneuvers' => [],
             ];
             $totalM += $dM;
             $totalS += $dS;
             continue;
         }
-        $pad = max(0.06, min(0.65, max(abs($a['lon'] - $b['lon']), abs($a['lat'] - $b['lat'])) * 0.6));
-        $minLon = sprintf('%.6F', min($a['lon'], $b['lon']) - $pad);
-        $minLat = sprintf('%.6F', min($a['lat'], $b['lat']) - $pad);
-        $maxLon = sprintf('%.6F', max($a['lon'], $b['lon']) + $pad);
-        $maxLat = sprintf('%.6F', max($a['lat'], $b['lat']) + $pad);
-        $edgeSql = "SELECT id, source, target, cost_s AS cost, reverse_cost_s AS reverse_cost "
-            . "FROM fleet_geo_road_edges "
-            . "WHERE geom && ST_MakeEnvelope({$minLon}, {$minLat}, {$maxLon}, {$maxLat}, 4326)";
-        $q = $pdo->prepare(
-            "SELECT d.seq, d.node, d.edge, e.source, e.length_m, e.cost_s, e.reverse_cost_s,
-                    ST_Y(ST_StartPoint(e.geom)) AS sy, ST_X(ST_StartPoint(e.geom)) AS sx,
-                    ST_Y(ST_EndPoint(e.geom)) AS ey, ST_X(ST_EndPoint(e.geom)) AS ex
-             FROM pgr_dijkstra(?, ?::bigint, ?::bigint, TRUE) d
-             JOIN fleet_geo_road_edges e ON e.id = d.edge
-             WHERE d.edge > 0
-             ORDER BY d.seq ASC"
-        );
-        $q->execute([$edgeSql, $a['vid'], $b['vid']]);
-        $rows = $q->fetchAll();
-        if (!$rows) {
-            // Retry snapping endpoints to the nearest main/non-service road vertex (avoids isolated parking/courtyard ways)
-            $mainStmt = $pdo->prepare(
-                "SELECT v.id,
-                        ST_Y(v.geom) AS lat,
-                        ST_X(v.geom) AS lon,
-                        ST_Distance(v.geom::geography, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)::geography) AS dist_m
-                 FROM fleet_geo_road_vertices v
-                 WHERE EXISTS (
-                     SELECT 1 FROM fleet_geo_road_edges e
-                     WHERE (e.source = v.id OR e.target = v.id)
-                       AND e.highway NOT IN ('service', 'living_street')
-                 )
-                 ORDER BY v.geom <-> ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)
-                 LIMIT 1"
-            );
-            $mainStmt->execute([$a['orig_lon'], $a['orig_lat'], $a['orig_lon'], $a['orig_lat']]);
-            $ma = $mainStmt->fetch();
-            $mainStmt->execute([$b['orig_lon'], $b['orig_lat'], $b['orig_lon'], $b['orig_lat']]);
-            $mb = $mainStmt->fetch();
-            if ($ma && $mb && (float) $ma['dist_m'] <= 3500.0 && (float) $mb['dist_m'] <= 3500.0) {
-                $aVid = (int) $ma['id'];
-                $bVid = (int) $mb['id'];
-                $a['snap_m'] = (float) $ma['dist_m'];
-                $b['snap_m'] = (float) $mb['dist_m'];
-                if ($aVid === $bVid) {
-                    $dM = (int) round(haversine_meters($a['orig_lat'], $a['orig_lon'], $b['orig_lat'], $b['orig_lon']));
-                    $dS = $dM > 0 ? max(1, (int) round($dM / (25.0 / 3.6))) : 0;
-                    $legs[] = [
-                        'distance_m' => $dM,
-                        'duration_s' => $dS,
-                        'shape' => encode_polyline6([[$a['orig_lat'], $a['orig_lon']], [$b['orig_lat'], $b['orig_lon']]]),
-                        'maneuvers' => [],
-                    ];
-                    $totalM += $dM;
-                    $totalS += $dS;
-                    continue;
-                }
-                $widePad = max($pad, 0.28);
-                $wMinLon = sprintf('%.6F', min((float) $ma['lon'], (float) $mb['lon']) - $widePad);
-                $wMinLat = sprintf('%.6F', min((float) $ma['lat'], (float) $mb['lat']) - $widePad);
-                $wMaxLon = sprintf('%.6F', max((float) $ma['lon'], (float) $mb['lon']) + $widePad);
-                $wMaxLat = sprintf('%.6F', max((float) $ma['lat'], (float) $mb['lat']) + $widePad);
-                $wideEdgeSql = "SELECT id, source, target, cost_s AS cost, reverse_cost_s AS reverse_cost "
-                    . "FROM fleet_geo_road_edges "
-                    . "WHERE geom && ST_MakeEnvelope({$wMinLon}, {$wMinLat}, {$wMaxLon}, {$wMaxLat}, 4326)";
-                $q->execute([$wideEdgeSql, $aVid, $bVid]);
-                $rows = $q->fetchAll();
-            }
-        }
-        if (!$rows) {
+        if (!$winRows) {
             return null;
         }
-        $pts = [[$a['orig_lat'], $a['orig_lon']]];
-        $legM = $a['snap_m'] + $b['snap_m'];
-        $legS = ($a['snap_m'] + $b['snap_m']) / (20.0 / 3.6);
-        foreach ($rows as $r) {
+
+        $pts = [[$latA, $lonA]];
+        $roadM = 0.0;
+        $roadS = 0.0;
+        $nonMotorwayEdges = 0;
+        foreach ($winRows as $r) {
             $forward = ((int) $r['node'] === (int) $r['source']);
-            $p1 = $forward ? [(float) $r['sy'], (float) $r['sx']] : [(float) $r['ey'], (float) $r['ex']];
-            $p2 = $forward ? [(float) $r['ey'], (float) $r['ex']] : [(float) $r['sy'], (float) $r['sx']];
-            $last = $pts[count($pts) - 1];
-            if (abs($last[0] - $p1[0]) > 1e-6 || abs($last[1] - $p1[1]) > 1e-6) {
-                $pts[] = $p1;
+            $gj = json_decode((string) $r['geom_json'], true);
+            $coords = is_array($gj['coordinates'] ?? null) ? $gj['coordinates'] : [];
+            foreach ($coords as $coord) {
+                if (is_array($coord) && count($coord) >= 2) {
+                    route_push_point($pts, (float) $coord[1], (float) $coord[0]);
+                }
             }
-            $pts[] = $p2;
-            $legM += (float) $r['length_m'];
-            $edgeCost = $forward ? (float) $r['cost_s'] : (float) $r['reverse_cost_s'];
-            $legS += max(0.05, $edgeCost) * $speedFactor;
+            $roadM += (float) $r['length_m'];
+            $edgeCostS = $forward ? (float) $r['cost_s'] : (float) $r['reverse_cost_s'];
+            $roadS += max(0.05, $edgeCostS);
+            $hw = (string) ($r['highway'] ?? '');
+            if ($hw !== 'motorway' && $hw !== 'trunk') {
+                $nonMotorwayEdges++;
+            }
         }
-        $pts[] = [$b['orig_lat'], $b['orig_lon']];
-        $legMInt = max(1, (int) round($legM));
-        $legSInt = max(1, (int) round($legS));
+        route_push_point($pts, $latB, $lonB);
+
+        $snapM = $winStartSnap + $winEndSnap;
+        $legMInt = max(1, (int) round($roadM + $snapM));
+        $legSInt = route_urban_duration_s($roadS, $snapM, $profile, $nonMotorwayEdges);
         $legs[] = [
             'distance_m' => $legMInt,
             'duration_s' => $legSInt,
@@ -735,14 +1049,725 @@ function pgrouting_route(PDO $pdo, array $places, string $profile): ?array
         'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
         'traffic_live' => false,
         'routing_engine' => 'pgrouting',
+        'route_preference' => $preference,
+        'duration_approx' => true,
         'estimated' => false,
     ];
 }
 
 /**
- * Pure urban-detour estimate fallback used in native non-Docker setups before pgRouting/Valhalla is built.
+ * Splice perpendicular endpoint projections into a way's packed NDR float64 buffer.
+ * @param array<int, array{seg: int, t: float, x: float, y: float}> $inserts
+ * @return array{count: int, buf: string}
  */
-function estimate_route(array $places, string $profile): array
+function osm_astar_splice_way(string $buf, int $count, array $inserts): array
+{
+    usort($inserts, static function (array $a, array $b): int {
+        if ($a['seg'] !== $b['seg']) return $a['seg'] <=> $b['seg'];
+        return $a['t'] <=> $b['t'];
+    });
+    $coords = unpack('e*', $buf);
+    if (!is_array($coords)) return ['count' => $count, 'buf' => $buf];
+    $out = '';
+    $newCount = 0;
+    $insIdx = 0;
+    $insTotal = count($inserts);
+    for ($i = 0; $i < $count; $i++) {
+        $x = (float) $coords[$i * 2 + 1];
+        $y = (float) $coords[$i * 2 + 2];
+        $out .= pack('ee', $x, $y);
+        $newCount++;
+        while ($insIdx < $insTotal && $inserts[$insIdx]['seg'] === $i) {
+            $out .= pack('ee', $inserts[$insIdx]['x'], $inserts[$insIdx]['y']);
+            $newCount++;
+            $insIdx++;
+        }
+    }
+    return ['count' => $newCount, 'buf' => $out];
+}
+
+/**
+ * Pure in-memory A* solver over compact packed-WKB EPSG:3857 OSM road ways.
+ * Uses raw float64 byte buffers (minimal RAM), perpendicular projection onto the
+ * nearest ways for accurate mid-block snapping, intersection-based edge contraction,
+ * strict oneway/roundabout/motorway rules, and multi-source/multi-target A*.
+ *
+ * @param array<int, array{highway: string, oneway: string, junction: string, maxspeed: ?string, count: int, buf: string}> $ways
+ * @return array{distance_m: int, duration_s: int, shape: string, maneuvers: array}|null
+ */
+function osm_astar_solve_leg(
+    array $ways,
+    float $latA,
+    float $lonA,
+    float $latB,
+    float $lonB,
+    string $profile,
+    string $preference
+): ?array {
+    $wayCount = count($ways);
+    if ($wayCount === 0) return null;
+
+    [$ax, $ay] = latlon_to_mercator($latA, $lonA);
+    [$bx, $by] = latlon_to_mercator($latB, $lonB);
+    $midLatRad = deg2rad(($latA + $latB) * 0.5);
+    $mercScale = max(0.2, cos($midLatRad)); // ground meters per EPSG:3857 unit near leg midpoint
+    $maxSnapMerc = 3500.0 / $mercScale;
+    $maxSnapMerc2 = $maxSnapMerc * $maxSnapMerc;
+
+    // Pass 1: Locate nearest perpendicular projections on up to 8 closest ways to A and B
+    $nearA = []; // each: ['d2'=>float, 'w'=>int, 'seg'=>int, 't'=>float, 'x'=>float, 'y'=>float, 'main'=>bool]
+    $nearB = [];
+    $insertTop = static function (array &$list, array $cand, int $maxItems = 8): void {
+        $n = count($list);
+        if ($n >= $maxItems && $cand['d2'] >= $list[$n - 1]['d2']) return;
+        $list[] = $cand;
+        usort($list, static fn (array $x, array $y): int => $x['d2'] <=> $y['d2']);
+        if (count($list) > $maxItems) array_pop($list);
+    };
+
+    for ($w = 0; $w < $wayCount; $w++) {
+        $cnt = $ways[$w]['count'];
+        $coords = unpack('e*', $ways[$w]['buf']);
+        if (!is_array($coords) || count($coords) < $cnt * 2) continue;
+
+        $bestA = null;
+        $bestB = null;
+        $px = (float) $coords[1];
+        $py = (float) $coords[2];
+        for ($i = 0; $i < $cnt - 1; $i++) {
+            $qx = (float) $coords[($i + 1) * 2 + 1];
+            $qy = (float) $coords[($i + 1) * 2 + 2];
+            $dx = $qx - $px;
+            $dy = $qy - $py;
+            $segLen2 = ($dx * $dx) + ($dy * $dy);
+
+            // Origin projection
+            $ta = $segLen2 > 1e-6 ? max(0.0, min(1.0, ((($ax - $px) * $dx) + (($ay - $py) * $dy)) / $segLen2)) : 0.0;
+            $fxa = $px + ($ta * $dx);
+            $fya = $py + ($ta * $dy);
+            $d2a = (($ax - $fxa) * ($ax - $fxa)) + (($ay - $fya) * ($ay - $fya));
+            if ($d2a <= $maxSnapMerc2 && ($bestA === null || $d2a < $bestA['d2'])) {
+                $bestA = ['d2' => $d2a, 'w' => $w, 'seg' => $i, 't' => $ta, 'x' => $fxa, 'y' => $fya];
+            }
+
+            // Destination projection
+            $tb = $segLen2 > 1e-6 ? max(0.0, min(1.0, ((($bx - $px) * $dx) + (($by - $py) * $dy)) / $segLen2)) : 0.0;
+            $fxb = $px + ($tb * $dx);
+            $fyb = $py + ($tb * $dy);
+            $d2b = (($bx - $fxb) * ($bx - $fxb)) + (($by - $fyb) * ($by - $fyb));
+            if ($d2b <= $maxSnapMerc2 && ($bestB === null || $d2b < $bestB['d2'])) {
+                $bestB = ['d2' => $d2b, 'w' => $w, 'seg' => $i, 't' => $tb, 'x' => $fxb, 'y' => $fyb];
+            }
+
+            $px = $qx;
+            $py = $qy;
+        }
+        $hw = $ways[$w]['highway'];
+        $isMain = ($hw !== 'service' && $hw !== 'living_street');
+        if ($bestA !== null) {
+            $bestA['main'] = $isMain;
+            $insertTop($nearA, $bestA, 8);
+        }
+        if ($bestB !== null) {
+            $bestB['main'] = $isMain;
+            $insertTop($nearB, $bestB, 8);
+        }
+    }
+    if ($nearA === [] || $nearB === []) return null;
+
+    // Cap secondary snap candidates relative to the closest road so we never teleport across a
+    // wide gap onto a disconnected island while still allowing divided medians & dead-end escapes.
+    $minSnapA = sqrt($nearA[0]['d2']) * $mercScale;
+    $minSnapB = sqrt($nearB[0]['d2']) * $mercScale;
+    $maxCandA = max(400.0, $minSnapA + 450.0);
+    $maxCandB = max(400.0, $minSnapB + 450.0);
+    $nearA = array_values(array_filter($nearA, static fn (array $c): bool => (sqrt($c['d2']) * $mercScale) <= $maxCandA));
+    $nearB = array_values(array_filter($nearB, static fn (array $c): bool => (sqrt($c['d2']) * $mercScale) <= $maxCandB));
+    if ($nearA === [] || $nearB === []) return null;
+
+    // Splice interior projection points into the few candidate ways and force graph splits there
+    $splices = [];
+    $forcedSplit = [];
+    $startKeys = []; // gridKey => snapDistMeters
+    $goalKeys = [];  // gridKey => snapDistMeters
+    foreach ($nearA as $c) {
+        $snapM = sqrt($c['d2']) * $mercScale;
+        $k = route_grid_key($c['x'], $c['y']);
+        $forcedSplit[$k] = true;
+        if (!isset($startKeys[$k]) || $snapM < $startKeys[$k]) {
+            $startKeys[$k] = $snapM;
+        }
+        if ($c['t'] > 0.01 && $c['t'] < 0.99) {
+            $splices[$c['w']][] = ['seg' => $c['seg'], 't' => $c['t'], 'x' => $c['x'], 'y' => $c['y']];
+        }
+    }
+    foreach ($nearB as $c) {
+        $snapM = sqrt($c['d2']) * $mercScale;
+        $k = route_grid_key($c['x'], $c['y']);
+        $forcedSplit[$k] = true;
+        if (!isset($goalKeys[$k]) || $snapM < $goalKeys[$k]) {
+            $goalKeys[$k] = $snapM;
+        }
+        if ($c['t'] > 0.01 && $c['t'] < 0.99) {
+            $splices[$c['w']][] = ['seg' => $c['seg'], 't' => $c['t'], 'x' => $c['x'], 'y' => $c['y']];
+        }
+    }
+    foreach ($splices as $wIdx => $insList) {
+        $spliced = osm_astar_splice_way($ways[$wIdx]['buf'], $ways[$wIdx]['count'], $insList);
+        $ways[$wIdx]['count'] = $spliced['count'];
+        $ways[$wIdx]['buf'] = $spliced['buf'];
+    }
+
+    // Pass 2: Count unique-per-step vertex frequencies across all ways to detect true intersections
+    $freq = [];
+    for ($w = 0; $w < $wayCount; $w++) {
+        $cnt = $ways[$w]['count'];
+        $coords = unpack('e*', $ways[$w]['buf']);
+        if (!is_array($coords) || count($coords) < $cnt * 2) continue;
+        $prevK = null;
+        for ($i = 0; $i < $cnt; $i++) {
+            $k = route_grid_key((float) $coords[$i * 2 + 1], (float) $coords[$i * 2 + 2]);
+            if ($k === $prevK) continue;
+            $freq[$k] = ($freq[$k] ?? 0) + 1;
+            $prevK = $k;
+        }
+    }
+
+    // Pass 3: Contract degree-2 interior curve vertices into compact directed adjacency lists
+    $useShortest = ($preference === 'shortest');
+    $keyToVid = [];
+    $vx = [];
+    $vy = [];
+    $nextVid = 0;
+    $getVid = static function (int|string $k, float $x, float $y) use (&$keyToVid, &$vx, &$vy, &$nextVid): int {
+        if (isset($keyToVid[$k])) return $keyToVid[$k];
+        $id = $nextVid++;
+        $keyToVid[$k] = $id;
+        $vx[$id] = $x;
+        $vy[$id] = $y;
+        return $id;
+    };
+
+    $adjTo = [];
+    $adjW = [];
+    $adjEdge = [];
+    $edgeWay = [];
+    $edgeStart = [];
+    $edgeEnd = [];
+    $edgeFwdFlag = [];
+    $edgeLen = [];
+    $edgeTime = [];
+    $edgeMajor = [];
+    $eCount = 0;
+
+    for ($w = 0; $w < $wayCount; $w++) {
+        $cnt = $ways[$w]['count'];
+        $coords = unpack('e*', $ways[$w]['buf']);
+        if (!is_array($coords) || count($coords) < $cnt * 2) continue;
+        $hw = $ways[$w]['highway'];
+        [$allowFwd, $allowRev] = route_oneway_flags($hw, $ways[$w]['oneway'], $ways[$w]['junction']);
+        if (!$allowFwd && !$allowRev) continue;
+
+        $speedMs = route_speed_kmh($hw, $ways[$w]['maxspeed']) / 3.6;
+        $bias = route_distance_bias($hw);
+        $isNonMotorway = ($hw !== 'motorway' && $hw !== 'trunk') ? 1 : 0;
+
+        // Collect split vertex indices for this way
+        $splits = [0];
+        $firstK = route_grid_key((float) $coords[1], (float) $coords[2]);
+        $lastK = route_grid_key((float) $coords[($cnt - 1) * 2 + 1], (float) $coords[($cnt - 1) * 2 + 2]);
+        for ($i = 1; $i < $cnt - 1; $i++) {
+            $k = route_grid_key((float) $coords[$i * 2 + 1], (float) $coords[$i * 2 + 2]);
+            if (($freq[$k] ?? 0) > 1 || isset($forcedSplit[$k])) {
+                $splits[] = $i;
+            }
+        }
+        if ($firstK === $lastK && count($splits) === 1 && $cnt >= 4) {
+            $splits[] = intdiv($cnt, 2);
+        }
+        $splits[] = $cnt - 1;
+
+        $sTotal = count($splits);
+        for ($s = 0; $s < $sTotal - 1; $s++) {
+            $i0 = $splits[$s];
+            $i1 = $splits[$s + 1];
+            if ($i1 <= $i0) continue;
+            $x0 = (float) $coords[$i0 * 2 + 1];
+            $y0 = (float) $coords[$i0 * 2 + 2];
+            $x1 = (float) $coords[$i1 * 2 + 1];
+            $y1 = (float) $coords[$i1 * 2 + 2];
+            $k0 = route_grid_key($x0, $y0);
+            $k1 = route_grid_key($x1, $y1);
+            if ($k0 === $k1) continue;
+
+            // Measure segment length accurately in ground meters
+            $segMercLen = 0.0;
+            $cx = $x0;
+            $cy = $y0;
+            for ($j = $i0 + 1; $j <= $i1; $j++) {
+                $nx = (float) $coords[$j * 2 + 1];
+                $ny = (float) $coords[$j * 2 + 2];
+                $segMercLen += hypot($nx - $cx, $ny - $cy);
+                $cx = $nx;
+                $cy = $ny;
+            }
+            $lenM = max(0.5, $segMercLen * $mercScale);
+            $timeS = $lenM / $speedMs;
+            $weight = $useShortest ? ($lenM * $bias) : $timeS;
+
+            $u = $getVid($k0, $x0, $y0);
+            $v = $getVid($k1, $x1, $y1);
+
+            if ($allowFwd) {
+                $eid = $eCount++;
+                $edgeWay[$eid] = $w;
+                $edgeStart[$eid] = $i0;
+                $edgeEnd[$eid] = $i1;
+                $edgeFwdFlag[$eid] = 1;
+                $edgeLen[$eid] = $lenM;
+                $edgeTime[$eid] = $timeS;
+                $edgeMajor[$eid] = $isNonMotorway;
+                $adjTo[$u][] = $v;
+                $adjW[$u][] = $weight;
+                $adjEdge[$u][] = $eid;
+            }
+            if ($allowRev) {
+                $eid = $eCount++;
+                $edgeWay[$eid] = $w;
+                $edgeStart[$eid] = $i0;
+                $edgeEnd[$eid] = $i1;
+                $edgeFwdFlag[$eid] = 0;
+                $edgeLen[$eid] = $lenM;
+                $edgeTime[$eid] = $timeS;
+                $edgeMajor[$eid] = $isNonMotorway;
+                $adjTo[$v][] = $u;
+                $adjW[$v][] = $weight;
+                $adjEdge[$v][] = $eid;
+            }
+        }
+    }
+    unset($freq, $forcedSplit);
+
+    if ($eCount === 0) return null;
+
+    // Resolve candidate start & goal vertex IDs
+    // Strongly penalize off-road teleportation across city blocks so a click ON a one-way street
+    // legally loops around the block, while a 20m divided-carriageway snap or dead-end escape still works.
+    $snapCostScale = $useShortest ? 8.0 : (1.0 / (3.0 / 3.6));
+    $startVids = [];
+    foreach ($startKeys as $k => $snapM) {
+        if (isset($keyToVid[$k])) {
+            $vid = $keyToVid[$k];
+            if (!isset($startVids[$vid]) || $snapM < $startVids[$vid]) {
+                $startVids[$vid] = $snapM;
+            }
+        }
+    }
+    $goalVids = [];
+    foreach ($goalKeys as $k => $snapM) {
+        if (isset($keyToVid[$k])) {
+            $vid = $keyToVid[$k];
+            if (!isset($goalVids[$vid]) || $snapM < $goalVids[$vid]) {
+                $goalVids[$vid] = $snapM;
+            }
+        }
+    }
+    unset($keyToVid);
+    if ($startVids === [] || $goalVids === []) return null;
+
+    // Handle very short same-point snap (e.g. both pins project to same vertex < 20 m apart)
+    $straightM = haversine_meters($latA, $lonA, $latB, $lonB);
+    foreach ($startVids as $sv => $sSnap) {
+        if (isset($goalVids[$sv]) && $straightM < 35.0) {
+            $dM = max(1, (int) round($straightM));
+            return [
+                'distance_m' => $dM,
+                'duration_s' => max(10, (int) round($dM / (18.0 / 3.6))),
+                'shape' => encode_polyline6([[$latA, $lonA], [$latB, $lonB]]),
+                'maneuvers' => [],
+            ];
+        }
+    }
+
+    // Admissible heuristic: ground distance to (bx, by) (max possible speed 115 km/h for fastest)
+    $hScale = $useShortest ? $mercScale : ($mercScale / (115.0 / 3.6));
+    $pq = new SplPriorityQueue();
+    $pq->setExtractFlags(SplPriorityQueue::EXTR_DATA);
+
+    $bestG = [];
+    $parentNode = [];
+    $parentEdge = [];
+    $originOf = [];
+
+    foreach ($startVids as $sv => $sSnap) {
+        if (!isset($adjTo[$sv])) continue;
+        $g0 = $sSnap * $snapCostScale;
+        $bestG[$sv] = $g0;
+        $originOf[$sv] = $sv;
+        $h0 = hypot($bx - $vx[$sv], $by - $vy[$sv]) * $hScale;
+        $pq->insert([$sv, $g0], -($g0 + $h0));
+    }
+
+    $bestTotal = INF;
+    $bestGoal = -1;
+    $pops = 0;
+    $maxPops = 140000;
+
+    while (!$pq->isEmpty() && $pops < $maxPops) {
+        [$u, $gu] = $pq->extract();
+        $pops++;
+        if ($gu > ($bestG[$u] ?? INF) + 1e-6) continue;
+        if ($gu >= $bestTotal) break;
+
+        if (isset($goalVids[$u])) {
+            $sameStart = (isset($originOf[$u]) && $originOf[$u] === $u);
+            if (!$sameStart || $straightM < 60.0) {
+                $candTotal = $gu + ($goalVids[$u] * $snapCostScale);
+                if ($candTotal < $bestTotal) {
+                    $bestTotal = $candTotal;
+                    $bestGoal = $u;
+                }
+            }
+        }
+
+        $neighbors = $adjTo[$u] ?? null;
+        if ($neighbors === null) continue;
+        $weights = $adjW[$u];
+        $edges = $adjEdge[$u];
+        $deg = count($neighbors);
+        for ($i = 0; $i < $deg; $i++) {
+            $v = $neighbors[$i];
+            $ng = $gu + $weights[$i];
+            if ($ng >= $bestTotal) continue;
+            if (!isset($bestG[$v]) || $ng < $bestG[$v] - 1e-9) {
+                $bestG[$v] = $ng;
+                $parentNode[$v] = $u;
+                $parentEdge[$v] = $edges[$i];
+                $originOf[$v] = $originOf[$u];
+                $hv = hypot($bx - $vx[$v], $by - $vy[$v]) * $hScale;
+                if ($ng + $hv < $bestTotal) {
+                    $pq->insert([$v, $ng], -($ng + $hv));
+                }
+            }
+        }
+    }
+
+    if ($bestGoal < 0) return null;
+
+    // Reconstruct ordered winning edge sequence
+    $revEdges = [];
+    $cur = $bestGoal;
+    $guard = 0;
+    while (isset($parentEdge[$cur]) && $guard < 50000) {
+        $revEdges[] = $parentEdge[$cur];
+        $cur = $parentNode[$cur];
+        $guard++;
+    }
+    if ($revEdges === []) {
+        $dM = max(1, (int) round($straightM));
+        return [
+            'distance_m' => $dM,
+            'duration_s' => max(10, (int) round($dM / (18.0 / 3.6))),
+            'shape' => encode_polyline6([[$latA, $lonA], [$latB, $lonB]]),
+            'maneuvers' => [],
+        ];
+    }
+    $winEdges = array_reverse($revEdges);
+    $startSnapM = (float) ($startVids[$cur] ?? 0.0);
+    $endSnapM = (float) ($goalVids[$bestGoal] ?? 0.0);
+
+    // Unpack full curved geometries ONLY for the winning edges and sum exact WGS84 Haversine meters
+    $pts = [[$latA, $lonA]];
+    $roadM = 0.0;
+    $roadS = 0.0;
+    $nonMotorwayEdges = 0;
+    $unpackCache = [];
+
+    foreach ($winEdges as $eid) {
+        $w = $edgeWay[$eid];
+        if (!isset($unpackCache[$w])) {
+            $unpackCache[$w] = unpack('e*', $ways[$w]['buf']);
+        }
+        $coords = $unpackCache[$w];
+        $i0 = $edgeStart[$eid];
+        $i1 = $edgeEnd[$eid];
+        $fwd = ($edgeFwdFlag[$eid] === 1);
+
+        $prevLat = null;
+        $prevLon = null;
+        $exactEdgeM = 0.0;
+        if ($fwd) {
+            for ($j = $i0; $j <= $i1; $j++) {
+                [$lat, $lon] = mercator_to_latlon((float) $coords[$j * 2 + 1], (float) $coords[$j * 2 + 2]);
+                if ($prevLat !== null) {
+                    $exactEdgeM += haversine_meters($prevLat, $prevLon, $lat, $lon);
+                }
+                route_push_point($pts, $lat, $lon);
+                $prevLat = $lat;
+                $prevLon = $lon;
+            }
+        } else {
+            for ($j = $i1; $j >= $i0; $j--) {
+                [$lat, $lon] = mercator_to_latlon((float) $coords[$j * 2 + 1], (float) $coords[$j * 2 + 2]);
+                if ($prevLat !== null) {
+                    $exactEdgeM += haversine_meters($prevLat, $prevLon, $lat, $lon);
+                }
+                route_push_point($pts, $lat, $lon);
+                $prevLat = $lat;
+                $prevLon = $lon;
+            }
+        }
+        $roadM += $exactEdgeM > 0.0 ? $exactEdgeM : $edgeLen[$eid];
+        $ratio = ($edgeLen[$eid] > 0.0 && $exactEdgeM > 0.0) ? ($exactEdgeM / $edgeLen[$eid]) : 1.0;
+        $roadS += $edgeTime[$eid] * $ratio;
+        $nonMotorwayEdges += $edgeMajor[$eid];
+    }
+    route_push_point($pts, $latB, $lonB);
+
+    $snapM = $startSnapM + $endSnapM;
+    return [
+        'distance_m' => max(1, (int) round($roadM + $snapM)),
+        'duration_s' => route_urban_duration_s($roadS, $snapM, $profile, $nonMotorwayEdges),
+        'shape' => encode_polyline6($pts),
+        'maneuvers' => [],
+    ];
+}
+
+/**
+ * Fetch drivable OSM ways inside a hierarchical EPSG:3857 corridor around (latA, lonA) -> (latB, lonB).
+ * Uses existing fleet_osm_line_way_gix & fleet_osm_line_major_gix indexes — requires ONLY PostGIS (no pgRouting).
+ *
+ * @return array<int, array{highway: string, oneway: string, junction: string, maxspeed: ?string, count: int, buf: string}>
+ */
+function fetch_osm_corridor_ways(PDO $pdo, float $latA, float $lonA, float $latB, float $lonB, float $straightM, bool $wide): array
+{
+    [$ax, $ay] = latlon_to_mercator($latA, $lonA);
+    [$bx, $by] = latlon_to_mercator($latB, $lonB);
+    $midScale = max(0.2, cos(deg2rad(($latA + $latB) * 0.5)));
+    $toMerc = static fn (float $meters): float => $meters / $midScale;
+
+    $accessSql = route_drivable_access_sql('l');
+    $minorClasses = "'residential','living_street','service'";
+    $arterialClasses = "'motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','unclassified','road'";
+    $majorClasses = "'motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link'";
+    $midClasses = "'tertiary','tertiary_link','unclassified','road'";
+
+    $cols = "l.highway, "
+        . "COALESCE(l.tags->'oneway', '') AS oneway, "
+        . "COALESCE(l.tags->'junction', '') AS junction, "
+        . "l.tags->'maxspeed' AS maxspeed, "
+        . "ST_AsBinary(ST_Force2D(l.way), 'NDR') AS wkb";
+
+    if ($straightM <= ($wide ? 9000.0 : 6000.0)) {
+        $bufM = max($wide ? 3200.0 : 1600.0, $straightM * ($wide ? 0.80 : 0.48));
+        $bufMerc = $toMerc($bufM);
+        $minorCap = $wide ? 36000 : 28000;
+        // Two disjoint highway tiers ensure arterial roads are never dropped by LIMIT
+        $sql = "WITH seg AS (
+                    SELECT ST_SetSRID(ST_MakeLine(
+                        ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)),
+                        ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision))
+                    ), 3857) AS g
+                ),
+                env AS (SELECT ST_Expand(g, CAST(? AS double precision)) AS e, g FROM seg)
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN env
+                 WHERE l.way && env.e
+                   AND ST_DWithin(l.way, env.g, CAST(? AS double precision))
+                   AND l.highway IN ({$arterialClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                 LIMIT 20000)
+                UNION ALL
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN env
+                 WHERE l.way && env.e
+                   AND ST_DWithin(l.way, env.g, CAST(? AS double precision))
+                   AND l.highway IN ({$minorClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                 LIMIT {$minorCap})";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$ax, $ay, $bx, $by, $bufMerc, $bufMerc, $bufMerc]);
+    } elseif ($straightM <= 18000.0) {
+        $localMerc = $toMerc($wide ? 4200.0 : 2500.0);
+        $corMerc = $toMerc(max($wide ? 7500.0 : 4000.0, $straightM * ($wide ? 0.65 : 0.38)));
+        $minorCap = $wide ? 30000 : 24000;
+        $sql = "WITH pts AS (
+                    SELECT ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 3857) AS pa,
+                           ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 3857) AS pb
+                ),
+                c AS (
+                    SELECT pa, pb,
+                           ST_Expand(pa, CAST(? AS double precision)) AS ea,
+                           ST_Expand(pb, CAST(? AS double precision)) AS eb,
+                           ST_MakeLine(pa, pb) AS seg,
+                           ST_Expand(ST_MakeLine(pa, pb), CAST(? AS double precision)) AS ec
+                    FROM pts
+                )
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN c
+                 WHERE l.way && c.ec
+                   AND ST_DWithin(l.way, c.seg, CAST(? AS double precision))
+                   AND l.highway IN ({$arterialClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                 LIMIT 22000)
+                UNION ALL
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN c
+                 WHERE l.highway IN ({$minorClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                   AND (
+                       (l.way && c.ea AND ST_DWithin(l.way, c.pa, CAST(? AS double precision)))
+                       OR (l.way && c.eb AND ST_DWithin(l.way, c.pb, CAST(? AS double precision)))
+                   )
+                 LIMIT {$minorCap})";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$ax, $ay, $bx, $by, $localMerc, $localMerc, $corMerc, $corMerc, $localMerc, $localMerc]);
+    } else {
+        $localMerc = $toMerc($wide ? 4500.0 : 2600.0);
+        $midMerc = $toMerc($wide ? 12000.0 : 6500.0);
+        $corMerc = $toMerc(max($wide ? 16000.0 : 8000.0, $straightM * ($wide ? 0.60 : 0.36)));
+        $minorCap = $wide ? 26000 : 20000;
+        $sql = "WITH pts AS (
+                    SELECT ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 3857) AS pa,
+                           ST_SetSRID(ST_MakePoint(CAST(? AS double precision), CAST(? AS double precision)), 3857) AS pb
+                ),
+                c AS (
+                    SELECT pa, pb,
+                           ST_Expand(pa, CAST(? AS double precision)) AS ea,
+                           ST_Expand(pb, CAST(? AS double precision)) AS eb,
+                           ST_Expand(pa, CAST(? AS double precision)) AS ma,
+                           ST_Expand(pb, CAST(? AS double precision)) AS mb,
+                           ST_MakeLine(pa, pb) AS seg,
+                           ST_Expand(ST_MakeLine(pa, pb), CAST(? AS double precision)) AS ec
+                    FROM pts
+                )
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN c
+                 WHERE l.way && c.ec
+                   AND ST_DWithin(l.way, c.seg, CAST(? AS double precision))
+                   AND l.highway IN ({$majorClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                 LIMIT 20000)
+                UNION ALL
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN c
+                 WHERE l.highway IN ({$midClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                   AND (
+                       (l.way && c.ma AND ST_DWithin(l.way, c.pa, CAST(? AS double precision)))
+                       OR (l.way && c.mb AND ST_DWithin(l.way, c.pb, CAST(? AS double precision)))
+                   )
+                 LIMIT 16000)
+                UNION ALL
+                (SELECT {$cols}
+                 FROM fleet_osm_line l CROSS JOIN c
+                 WHERE l.highway IN ({$minorClasses})
+                   AND GeometryType(l.way) = 'LINESTRING'
+                   AND {$accessSql}
+                   AND (
+                       (l.way && c.ea AND ST_DWithin(l.way, c.pa, CAST(? AS double precision)))
+                       OR (l.way && c.eb AND ST_DWithin(l.way, c.pb, CAST(? AS double precision)))
+                   )
+                 LIMIT {$minorCap})";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([
+            $ax, $ay, $bx, $by,
+            $localMerc, $localMerc, $midMerc, $midMerc, $corMerc,
+            $corMerc, $midMerc, $midMerc, $localMerc, $localMerc,
+        ]);
+    }
+
+    $ways = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $parsed = route_parse_wkb_linestring($row['wkb'] ?? null);
+        if ($parsed === null) continue;
+        $ways[] = [
+            'highway' => (string) $row['highway'],
+            'oneway' => (string) ($row['oneway'] ?? ''),
+            'junction' => (string) ($row['junction'] ?? ''),
+            'maxspeed' => isset($row['maxspeed']) ? (string) $row['maxspeed'] : null,
+            'count' => $parsed['count'],
+            'buf' => $parsed['buf'],
+        ];
+    }
+    return $ways;
+}
+
+/**
+ * Built-in zero-extension legal street router directly over PostGIS `fleet_osm_line`.
+ * Works even when neither Valhalla nor pgRouting (`fleet_geo_road_edges`) is installed yet.
+ */
+function postgis_osm_astar_route(PDO $pdo, array $places, string $profile, string $preference = 'shortest'): ?array
+{
+    $hasOsm = (bool) $pdo->query("SELECT to_regclass('public.fleet_osm_line') IS NOT NULL")->fetchColumn();
+    if (!$hasOsm) return null;
+
+    $legs = [];
+    $totalM = 0;
+    $totalS = 0;
+    for ($i = 0, $n = count($places) - 1; $i < $n; $i++) {
+        $latA = (float) $places[$i]['latitude'];
+        $lonA = (float) $places[$i]['longitude'];
+        $latB = (float) $places[$i + 1]['latitude'];
+        $lonB = (float) $places[$i + 1]['longitude'];
+        $straightM = haversine_meters($latA, $lonA, $latB, $lonB);
+
+        if ($straightM < 1.5) {
+            $legs[] = [
+                'distance_m' => 0,
+                'duration_s' => 0,
+                'shape' => encode_polyline6([[$latA, $lonA], [$latB, $lonB]]),
+                'maneuvers' => [],
+            ];
+            continue;
+        }
+
+        $solved = null;
+        foreach ([false, true] as $wide) {
+            $ways = fetch_osm_corridor_ways($pdo, $latA, $lonA, $latB, $lonB, $straightM, $wide);
+            if ($ways === []) continue;
+            $solved = osm_astar_solve_leg($ways, $latA, $lonA, $latB, $lonB, $profile, $preference);
+            unset($ways);
+            if ($solved !== null) break;
+        }
+        if ($solved === null) {
+            return null;
+        }
+        $legs[] = $solved;
+        $totalM += (int) $solved['distance_m'];
+        $totalS += (int) $solved['duration_s'];
+    }
+
+    if ($totalM <= 0 || $totalS <= 0) {
+        return null;
+    }
+    return [
+        'status' => 'ok',
+        'distance_m' => $totalM,
+        'distance_km' => round($totalM / 1000, 2),
+        'duration_s' => $totalS,
+        'duration_min' => max(1, (int) round($totalS / 60)),
+        'legs' => $legs,
+        'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        'traffic_live' => false,
+        'routing_engine' => 'osm_astar',
+        'route_preference' => $preference,
+        'duration_approx' => true,
+        'estimated' => false,
+    ];
+}
+
+/**
+ * Explicit straight-line urban-detour estimate. Used ONLY when FLEET_GEO_ROUTE_MODE=estimate
+ * is explicitly configured by the administrator (never used as a silent fallback in auto mode).
+ */
+function estimate_route(array $places, string $profile, string $preference = 'shortest'): array
 {
     $speedKmh = ['auto' => 34.0, 'bus' => 26.0, 'truck' => 24.0][$profile] ?? 34.0;
     $detour = 1.32;
@@ -779,6 +1804,8 @@ function estimate_route(array $places, string $profile): array
         'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
         'traffic_live' => false,
         'routing_engine' => 'estimate',
+        'route_preference' => $preference,
+        'duration_approx' => true,
         'estimated' => true,
     ];
 }
@@ -1714,9 +2741,47 @@ try {
                 WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE AND ST_IsValid(geom)
             )"
         )->fetchColumn();
+        $routeMode = strtolower(env_value('FLEET_GEO_ROUTE_MODE', 'valhalla'));
+        $pgRoutingReady = false;
+        $roadEdgesCount = 0;
+        $osmRoadsReady = false;
+        try {
+            $hasPgrTbl = (bool) $pdo->query(
+                "SELECT to_regclass('public.fleet_geo_road_edges') IS NOT NULL
+                    AND to_regclass('public.fleet_geo_road_vertices') IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pgrouting')"
+            )->fetchColumn();
+            if ($hasPgrTbl) {
+                $hasAny = (bool) $pdo->query("SELECT EXISTS (SELECT 1 FROM fleet_geo_road_edges LIMIT 1)")->fetchColumn();
+                if ($hasAny) {
+                    $pgRoutingReady = true;
+                    $est = (int) $pdo->query(
+                        "SELECT GREATEST(0, COALESCE(reltuples, 0))::bigint FROM pg_class WHERE oid = 'public.fleet_geo_road_edges'::regclass"
+                    )->fetchColumn();
+                    $roadEdgesCount = $est > 0 ? $est : (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_road_edges")->fetchColumn();
+                }
+            }
+            $osmRoadsReady = osm_line_has_drivable_roads($pdo);
+        } catch (Throwable) {
+            // Keep /health resilient if optional routing tables are absent
+        }
+        $valUrl = env_value('FLEET_GEO_VALHALLA_URL', '');
+        $activeEngine = match ($routeMode) {
+            'estimate' => 'estimate',
+            'pgrouting' => $pgRoutingReady ? 'pgrouting' : 'none',
+            'osm_astar' => $osmRoadsReady ? 'osm_astar' : 'none',
+            'auto' => $valUrl !== '' ? 'valhalla' : ($pgRoutingReady ? 'pgrouting' : ($osmRoadsReady ? 'osm_astar' : 'none')),
+            default => $valUrl !== '' ? 'valhalla' : 'valhalla',
+        };
         reply(200, [
             'status' => 'ok',
             'coverage_ready' => $coverageReady,
+            'routing_ready' => ($activeEngine !== 'none' && $activeEngine !== 'estimate'),
+            'pgrouting_ready' => $pgRoutingReady,
+            'osm_roads_ready' => $osmRoadsReady,
+            'road_edges_count' => $roadEdgesCount,
+            'routing_engine' => $activeEngine,
+            'route_mode' => $routeMode,
             'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
         ]);
     }
@@ -1895,34 +2960,50 @@ try {
         $input = decode_json_body($body);
         $profile = (string) ($input['profile'] ?? 'auto');
         if (!in_array($profile, ['auto', 'bus', 'truck'], true)) reply(422, ['error' => 'invalid_vehicle_profile']);
+        $preference = strtolower(trim((string) ($input['preference'] ?? 'shortest')));
+        if (!in_array($preference, ['shortest', 'fastest'], true)) reply(422, ['error' => 'invalid_route_preference']);
         $places = resolve_route_stops($pdo, $input);
         $routeMode = strtolower(env_value('FLEET_GEO_ROUTE_MODE', 'valhalla'));
         if ($routeMode === 'estimate') {
-            reply(200, estimate_route($places, $profile));
+            reply(200, estimate_route($places, $profile, $preference));
         }
         if ($routeMode === 'pgrouting') {
-            $pgr = pgrouting_route($pdo, $places, $profile);
+            $pgr = pgrouting_route($pdo, $places, $profile, $preference);
             if ($pgr === null) reply(422, ['error' => 'route_not_found']);
             reply(200, $pgr);
+        }
+        if ($routeMode === 'osm_astar') {
+            $astar = postgis_osm_astar_route($pdo, $places, $profile, $preference);
+            if ($astar === null) {
+                reply(422, ['error' => osm_line_has_drivable_roads($pdo) ? 'route_not_found' : 'road_network_not_ready']);
+            }
+            reply(200, $astar);
         }
         if ($routeMode === 'auto') {
             $valUrl = env_value('FLEET_GEO_VALHALLA_URL', '');
             if ($valUrl !== '') {
                 try {
-                    reply(200, valhalla_route($places, $profile));
-                } catch (Throwable) {
-                    // Valhalla not running locally; fall through to native pgRouting / estimate
+                    reply(200, valhalla_route($places, $profile, $preference));
+                } catch (Throwable $valErr) {
+                    error_log('Fleet Geo Valhalla fallback: ' . $valErr->getMessage());
                 }
             }
             try {
-                $pgr = pgrouting_route($pdo, $places, $profile);
+                $pgr = pgrouting_route($pdo, $places, $profile, $preference);
                 if ($pgr !== null) reply(200, $pgr);
-            } catch (Throwable) {
-                // pgRouting extension or road graph not installed yet
+            } catch (Throwable $pgrErr) {
+                error_log('Fleet Geo pgRouting error (falling back to PostGIS OSM A*): ' . $pgrErr->getMessage());
             }
-            reply(200, estimate_route($places, $profile));
+            try {
+                $astar = postgis_osm_astar_route($pdo, $places, $profile, $preference);
+                if ($astar !== null) reply(200, $astar);
+            } catch (Throwable $astarErr) {
+                error_log('Fleet Geo PostGIS OSM A* error: ' . $astarErr->getMessage());
+            }
+            // Never draw a fake straight airplane line when no legal drivable road route was found.
+            reply(422, ['error' => osm_line_has_drivable_roads($pdo) ? 'route_not_found' : 'road_network_not_ready']);
         }
-        reply(200, valhalla_route($places, $profile));
+        reply(200, valhalla_route($places, $profile, $preference));
     }
 
     reply(404, ['error' => 'not_found']);
