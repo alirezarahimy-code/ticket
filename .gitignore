@@ -11,6 +11,8 @@ __pycache__/
 /.env
 /.env.*
 !/.env.example
+/geo-service/.env.local.php
+/geo-service/data/
 /config.php
 /food-ticket-env.php
 

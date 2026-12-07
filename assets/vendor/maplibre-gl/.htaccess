@@ -1,0 +1,5 @@
+# Ensure Apache serves MapLibre GL JS ES modules and Web Worker with valid JS MIME type
+# when X-Content-Type-Options: nosniff is active (XAMPP / Windows / older Linux Apache).
+<IfModule mod_mime.c>
+    AddType text/javascript .mjs
+</IfModule>

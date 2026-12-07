@@ -48,6 +48,16 @@ return [
         'allowed_uploads' => ['pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip'],
         'inventory_token' => '',
     ],
+    // Internal offline fleet map service. Keep the HMAC secret only in config.php.
+    // The endpoint must be HTTPS with a trusted internal CA certificate.
+    'fleet_geo' => [
+        'enabled' => false,
+        'strict_routing' => false,
+        'base_url' => 'https://fleet-geo.internal',
+        'hmac_secret' => '',
+        'connect_timeout' => 2,
+        'timeout' => 12,
+    ],
     'food_ticket' => [
         'odbc_driver' => 'Microsoft Access Driver (*.mdb, *.accdb)',
         'web_url' => 'http://127.0.0.1:8080/',

@@ -1,0 +1,113 @@
+name: ticket-fleet
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/fleet/Dockerfile.app
+    ports:
+      - "${FLEET_APP_PORT:-8080}:80"
+    environment:
+      APP_ENV: "${APP_ENV:-development}"
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_NAME: "${MARIADB_DATABASE:-persian_ticketing}"
+      DB_USER: "${MARIADB_USER:-ticket}"
+      DB_PASS: "${MARIADB_PASSWORD:-change-me-in-env}"
+      APP_KEY: "${APP_KEY:-}"
+      INVENTORY_TOKEN: "${INVENTORY_TOKEN:-}"
+      FLEET_GEO_ENABLED: "${FLEET_GEO_ENABLED:-false}"
+      FLEET_GEO_STRICT_ROUTING: "${FLEET_GEO_STRICT_ROUTING:-false}"
+      FLEET_GEO_BASE_URL: "${FLEET_GEO_BASE_URL:-https://geo-proxy.internal}"
+      FLEET_GEO_HMAC_SECRET: "${FLEET_GEO_HMAC_SECRET:-}"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/fleet/config.docker.php:/var/www/html/config.php:ro
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - fleet-internal
+
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:-change-root-in-env}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE:-persian_ticketing}"
+      MARIADB_USER: "${MARIADB_USER:-ticket}"
+      MARIADB_PASSWORD: "${MARIADB_PASSWORD:-change-me-in-env}"
+      TZ: Asia/Tehran
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-lock-wait-timeout=15
+    volumes:
+      - fleet_mariadb_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - fleet-internal
+
+  # Optional offline map & vehicle routing stack (start with: --profile geo)
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    profiles: ["geo"]
+    environment:
+      POSTGRES_DB: "${FLEET_GEO_DB:-fleet_geo}"
+      POSTGRES_USER: "${FLEET_GEO_DB_USER:-fleet_geo}"
+      POSTGRES_PASSWORD: "${FLEET_GEO_DB_PASSWORD:-change-geo-db-in-env}"
+    volumes:
+      - fleet_postgis_data:/var/lib/postgresql/data
+      - ./geo-service/sql/001-fleet-geo.sql:/docker-entrypoint-initdb.d/01-fleet-geo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FLEET_GEO_DB_USER:-fleet_geo} -d ${FLEET_GEO_DB:-fleet_geo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - fleet-internal
+
+  geo-service:
+    build:
+      context: .
+      dockerfile: docker/fleet/Dockerfile.geo
+    profiles: ["geo"]
+    environment:
+      FLEET_GEO_PG_DSN: "pgsql:host=postgis;port=5432;dbname=${FLEET_GEO_DB:-fleet_geo}"
+      FLEET_GEO_PG_USER: "${FLEET_GEO_DB_USER:-fleet_geo}"
+      FLEET_GEO_PG_PASSWORD: "${FLEET_GEO_DB_PASSWORD:-change-geo-db-in-env}"
+      FLEET_GEO_HMAC_SECRET: "${FLEET_GEO_HMAC_SECRET:-replace-with-at-least-32-random-bytes-secret}"
+      FLEET_GEO_VALHALLA_URL: "http://valhalla:8002"
+      FLEET_GEO_DATA_VERSION: "${FLEET_GEO_DATA_VERSION:-tehran-alborz-local}"
+    depends_on:
+      postgis:
+        condition: service_healthy
+    networks:
+      - fleet-internal
+
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    profiles: ["routing"]
+    environment:
+      use_tiles_ignore_pbf: "True"
+      serve_tiles: "True"
+      build_elevation: "False"
+      build_admins: "False"
+      build_time_zones: "False"
+    volumes:
+      - fleet_valhalla_tiles:/custom_files
+    networks:
+      - fleet-internal
+
+volumes:
+  fleet_mariadb_data:
+  fleet_postgis_data:
+  fleet_valhalla_tiles:
+
+networks:
+  fleet-internal:
+    driver: bridge

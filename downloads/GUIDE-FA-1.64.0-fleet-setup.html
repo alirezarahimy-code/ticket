@@ -1,0 +1,2622 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>راهنمای جامع راه‌اندازی نسخه ۱.۶۴.۰ (r8) — ماژول کامل مدیریت ناوگان و نصب مرحله‌به‌مرحله نقشه آفلاین</title>
+  <style>
+    @font-face {
+      font-family: "VazirmatnLocal";
+      src: url("../assets/fonts/Vazirmatn-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "VazirmatnLocal";
+      src: url("../assets/fonts/Vazirmatn-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "VazirmatnLocal";
+      src: url("../assets/fonts/Vazirmatn-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #f1f5f9;
+      --paper: #ffffff;
+      --paper-soft: #f8fafc;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #dbe4ee;
+      --brand: #0f766e;
+      --brand-2: #115e59;
+      --brand-soft: #ccfbf1;
+      --brand-ink: #064e3b;
+      --accent: #0284c7;
+      --info-bg: #eff6ff;
+      --info-line: #93c5fd;
+      --info-ink: #1e3a8a;
+      --warn-bg: #fffbeb;
+      --warn-line: #f59e0b;
+      --warn-ink: #78350f;
+      --ok-bg: #ecfdf5;
+      --ok-line: #34d399;
+      --ok-ink: #065f46;
+      --bad-bg: #fef2f2;
+      --bad-line: #f87171;
+      --bad-ink: #991b1b;
+      --code-bg: #0f172a;
+      --code-ink: #e2e8f0;
+      --code-head: #1e293b;
+      --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b1220;
+      --paper: #111a2c;
+      --paper-soft: #162238;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #25344d;
+      --brand: #14b8a6;
+      --brand-2: #2dd4bf;
+      --brand-soft: rgba(20, 184, 166, 0.16);
+      --brand-ink: #99f6e4;
+      --accent: #38bdf8;
+      --info-bg: rgba(59, 130, 246, 0.14);
+      --info-line: rgba(96, 165, 250, 0.45);
+      --info-ink: #bfdbfe;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-line: rgba(251, 191, 36, 0.45);
+      --warn-ink: #fde68a;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --ok-line: rgba(52, 211, 153, 0.45);
+      --ok-ink: #a7f3d0;
+      --bad-bg: rgba(239, 68, 68, 0.15);
+      --bad-line: rgba(248, 113, 113, 0.45);
+      --bad-ink: #fecaca;
+      --code-bg: #070c17;
+      --code-ink: #e2e8f0;
+      --code-head: #111b2e;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "VazirmatnLocal", "Vazirmatn", "IRANSans", "Tahoma", "Segoe UI", system-ui, sans-serif;
+      font-size: 14.8px;
+      line-height: 1.82;
+    }
+    [hidden] { display: none !important; }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .hero {
+      background: linear-gradient(135deg, #083e3b 0%, #0f766e 48%, #0369a1 100%);
+      color: #f8fafc;
+      padding: 26px 24px 28px;
+      border-bottom: 3px solid rgba(255, 255, 255, 0.18);
+    }
+    .hero-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .hero-badges { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+    .badge.accent { background: #fef08a; color: #422006; border-color: #fde047; }
+    .hero h1 { margin: 0 0 8px; font-size: 1.66rem; line-height: 1.45; }
+    .hero p { margin: 0; max-width: 840px; color: #e2f5f2; font-size: 0.94rem; }
+    .hero-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tool-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tool-btn:hover { background: rgba(255, 255, 255, 0.26); }
+    .tool-btn.is-on { background: #ffffff; color: #0f766e; border-color: #ffffff; }
+
+    .layout {
+      max-width: 1420px;
+      margin: 20px auto 48px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: 14px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow);
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+    }
+    .toc h2 { margin: 0 0 8px; font-size: 0.95rem; color: var(--brand); }
+    .toc-search {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--paper-soft);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.81rem;
+      margin-bottom: 10px;
+    }
+    .toc-search:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+    .toc-group {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 10px 4px 4px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--line);
+    }
+    .toc-group:first-of-type { margin-top: 2px; padding-top: 0; border-top: 0; }
+    .toc ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+    .toc a {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 0.81rem;
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .toc a:hover { background: var(--brand-soft); color: var(--brand-ink); text-decoration: none; }
+    .toc-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--brand);
+      flex-shrink: 0;
+    }
+    .progress-box {
+      margin-top: 12px;
+      padding-top: 11px;
+      border-top: 1px solid var(--line);
+      font-size: 0.79rem;
+      color: var(--muted);
+    }
+    .progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0f766e, #10b981);
+      transition: width 0.2s ease;
+    }
+    .reset-link {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.74rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .search-status { font-size: 0.75rem; color: var(--brand); margin: -5px 2px 8px; }
+
+    main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 16px;
+    }
+    .card.is-search-hit { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.16), var(--shadow); }
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 13px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.94rem;
+      flex-shrink: 0;
+    }
+    .step-pill.blue { background: var(--accent); }
+    .step-pill.gold { background: #b45309; }
+    .card-head h2 { margin: 0; font-size: 1.22rem; line-height: 1.4; }
+    .card-head small { display: block; color: var(--muted); font-size: 0.83rem; }
+    h3 { margin: 18px 0 8px; font-size: 1.01rem; color: var(--brand-2); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    h4 { margin: 12px 0 5px; font-size: 0.92rem; color: var(--ink); }
+    p { margin: 7px 0; }
+    ul, ol.steps { margin: 7px 0; padding-inline-start: 22px; }
+    li { margin: 4px 0; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+      font-size: 0.84em;
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      padding: 1px 6px;
+      border-radius: 6px;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    .callout {
+      padding: 12px 15px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      margin: 12px 0;
+      font-size: 0.89rem;
+      line-height: 1.75;
+    }
+    .callout.info { background: var(--info-bg); border-color: var(--info-line); color: var(--info-ink); }
+    .callout.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+    .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-ink); }
+    .callout.bad { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 12px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+    .mini-box {
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 13px 14px;
+    }
+    .mini-box.accent-top { border-top: 3px solid var(--brand); }
+    .mini-box.blue-top { border-top: 3px solid var(--accent); }
+    .mini-box.gold-top { border-top: 3px solid #d97706; }
+    .mini-box strong { display: block; margin-bottom: 4px; font-size: 0.91rem; color: var(--ink); }
+    .mini-box p, .mini-box small, .mini-box li { margin: 0; font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+    .mini-box ul { padding-inline-start: 18px; margin-top: 4px; }
+
+    .arch-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      flex-wrap: wrap;
+      background: var(--paper-soft);
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      padding: 13px;
+      margin: 13px 0;
+      text-align: center;
+    }
+    .arch-node {
+      flex: 1 1 170px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 11px;
+      font-size: 0.82rem;
+    }
+    .arch-node strong { display: block; color: var(--brand); font-size: 0.88rem; margin-bottom: 2px; }
+    .arch-arrow { font-weight: 700; color: var(--muted); font-size: 1.05rem; }
+
+    .phase-rail {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .phase-box {
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: center;
+      font-size: 0.77rem;
+      line-height: 1.45;
+    }
+    .phase-box b {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #fff;
+      font-size: 0.74rem;
+      margin-bottom: 4px;
+    }
+    .phase-box span { display: block; font-weight: 700; color: var(--ink); }
+    .phase-box small { color: var(--muted); font-size: 0.71rem; }
+
+    .map-stage {
+      border: 1px solid var(--line);
+      border-inline-start: 4px solid var(--brand);
+      border-radius: 11px;
+      padding: 14px 16px;
+      margin: 12px 0;
+      background: var(--paper-soft);
+    }
+    .map-stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .map-stage-head strong { font-size: 0.96rem; color: var(--ink); }
+    .map-stage-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+    }
+
+    .table-wrap { overflow-x: auto; margin: 11px 0; border: 1px solid var(--line); border-radius: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+    th { background: var(--paper-soft); font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    td.center, th.center { text-align: center; }
+    .ltr { direction: ltr; text-align: left; unicode-bidi: isolate; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.79rem; word-break: break-word; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill.req { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-line); }
+    .pill.opt { background: var(--info-bg); color: var(--info-ink); border: 1px solid var(--info-line); }
+    .pill.win { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); }
+    .pill.sec { background: var(--bad-bg); color: var(--bad-ink); border: 1px solid var(--bad-line); }
+
+    .mini-copy {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--brand);
+      font: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-inline-start: 4px;
+    }
+    .mini-copy:hover { background: var(--brand-soft); }
+
+    .code-block {
+      margin: 11px 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: var(--code-bg);
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--code-head);
+      color: #cbd5e1;
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      flex-wrap: wrap;
+    }
+    .code-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .code-lang {
+      background: rgba(20, 184, 166, 0.22);
+      color: #5eead4;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.7rem;
+      direction: ltr;
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #0f766e; border-color: #14b8a6; }
+    .copy-btn.copied { background: #059669; border-color: #34d399; color: #fff; }
+    pre {
+      margin: 0;
+      padding: 13px 15px;
+      overflow-x: auto;
+      direction: ltr;
+      text-align: left;
+      color: var(--code-ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+      font-size: 0.8rem;
+      line-height: 1.62;
+      tab-size: 2;
+    }
+    pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; }
+
+    .tabs { margin: 11px 0; }
+    .tab-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--paper-soft);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .tab-btn.is-active { background: var(--brand); color: #ffffff; border-color: var(--brand); }
+
+    details.fold {
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--paper-soft);
+      margin: 10px 0;
+      overflow: hidden;
+    }
+    details.fold summary {
+      cursor: pointer;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 0.89rem;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.fold summary::after { content: "▾"; font-size: 0.9rem; color: var(--brand); }
+    details.fold[open] summary::after { content: "▴"; }
+    details.fold[open] summary { border-bottom: 1px solid var(--line); }
+    .fold-body { padding: 12px 14px; background: var(--paper); }
+
+    .checklist { display: flex; flex-direction: column; gap: 6px; margin: 11px 0; }
+    .chk-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--paper-soft);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .chk-item input { width: 17px; height: 17px; margin-top: 4px; accent-color: var(--brand); flex-shrink: 0; cursor: pointer; }
+    .chk-item.done { opacity: 0.72; text-decoration: line-through; background: var(--ok-bg); border-color: var(--ok-line); }
+
+    .tree {
+      background: var(--code-bg);
+      color: #cbd5e1;
+      border-radius: 11px;
+      padding: 13px 16px;
+      direction: ltr;
+      text-align: left;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.79rem;
+      line-height: 1.64;
+      overflow-x: auto;
+    }
+    .tree .hl { color: #5eead4; font-weight: 700; }
+    .tree .yw { color: #fde68a; }
+    .tree .cm { color: #94a3b8; }
+
+    .sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: middle; margin-inline-end: 4px; }
+    .sw-g { background: #16a34a; }
+    .sw-a { background: #d97706; }
+    .sw-r { background: #dc2626; }
+    .sw-k { background: #111111; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #111; }
+    .sw-t { background: #0f766e; }
+
+    footer {
+      max-width: 1420px;
+      margin: 0 auto 36px;
+      padding: 0 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; max-height: none; }
+      .phase-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3, .grid-4, .phase-rail { grid-template-columns: 1fr; }
+      .card { padding: 16px; }
+    }
+
+    @media print {
+      body { background: #fff; color: #000; font-size: 10.5pt; }
+      .hero { background: #0f766e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .toc, .hero-tools, .copy-btn, .mini-copy, .tab-bar { display: none !important; }
+      .layout { display: block; margin: 8px 0; padding: 0; }
+      .card { box-shadow: none; break-inside: avoid-page; margin-bottom: 12px; border-color: #cbd5e1; }
+      .tab-panel[hidden] { display: block !important; }
+      details.fold { open: true; }
+      pre { white-space: pre-wrap; word-break: break-word; font-size: 8pt; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div>
+        <div class="hero-badges">
+          <span class="badge accent">نسخه ۱.۶۴.۰ · بسته 20261206-r10</span>
+          <span class="badge">ارتقا از ۱.۶۳.۱۲ یا نصب تمیز</span>
+          <span class="badge">۳۲ جدول مستقل fleet_*</span>
+          <span class="badge">۱۰۰٪ آفلاین · بدون Docker</span>
+          <span class="badge">تهران و البرز + راهنمای افزودن نقشه</span>
+        </div>
+        <h1>راهنمای جامع راه‌اندازی نسخه ۱.۶۴.۰، ماژول مدیریت ناوگان و نصب مرحله‌به‌مرحله نقشه آفلاین</h1>
+        <p>مرجع کامل صفر تا صد برای مدیران سیستم: نصب و کپی فایل‌ها، مهاجرت دیتابیس <code>043-fleet-core.sql</code>، تنظیم ۲۴ مجوز و نقش‌ها، پیکربندی عملیاتی خودرو/راننده/مکان‌های محدود/سرویس مدیران، نصب برنامه‌های جانبی (PostgreSQL 16، PostGIS 3.7، pgRouting 4.0، osm2pgsql 2.3.1)، اضافه‌کردن مرحله‌به‌مرحله نقشه‌ها و لایه‌ها، و اسکریپت کامل تمام امکانات نقشه (ویندوز و لینوکس).</p>
+      </div>
+      <div class="hero-tools">
+        <button class="tool-btn is-on" type="button" data-global-os="win">ویندوز (XAMPP)</button>
+        <button class="tool-btn" type="button" data-global-os="linux">لینوکس</button>
+        <button class="tool-btn" type="button" id="toggleThemeBtn">حالت تاریک</button>
+        <button class="tool-btn" type="button" id="printGuideBtn">چاپ / PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc" aria-label="فهرست مطالب">
+      <h2>فهرست کامل مراحل</h2>
+      <input type="search" id="guideSearch" class="toc-search" placeholder="جست‌وجو در راهنما (مثلاً pgRouting، مجوز، libpq)...">
+      <div id="guideSearchStatus" class="search-status" hidden></div>
+
+      <div class="toc-group">شروع و پیش‌نیازها</div>
+      <ol>
+        <li><a href="#sec-overview"><span class="toc-num">۱</span>معماری و مسیرهای استقرار</a></li>
+        <li><a href="#sec-prereqs"><span class="toc-num">۲</span>نرم‌افزارها، فایل‌ها و جدول کپی</a></li>
+        <li><a href="#sec-fast-r8"><span class="toc-num">⚡</span>ارتقای سریع از r1–r7 به r8</a></li>
+      </ol>
+
+      <div class="toc-group">بخش اول: نصب و راه‌اندازی ماژول ناوگان</div>
+      <ol>
+        <li><a href="#sec-files"><span class="toc-num">۳</span>پشتیبان‌گیری و کپی فایل‌های ۱.۶۴</a></li>
+        <li><a href="#sec-migration"><span class="toc-num">۴</span>مهاجرت دیتابیس (۳۲ جدول fleet_*)</a></li>
+        <li><a href="#sec-fleet-setup"><span class="toc-num">۵</span>راه‌اندازی عملیاتی ماژول ناوگان</a></li>
+        <li><a href="#sec-pages"><span class="toc-num">۶</span>چرخه کاری و ۱۶ زیرصفحه ناوگان</a></li>
+      </ol>
+
+      <div class="toc-group">بخش دوم: نصب مرحله‌به‌مرحله نقشه آفلاین</div>
+      <ol>
+        <li><a href="#sec-deps"><span class="toc-num">۷</span>نصب PostgreSQL/PostGIS و PHP</a></li>
+        <li><a href="#sec-map-stages"><span class="toc-num">۸</span>افزودن مرحله‌به‌مرحله نقشه‌ها (۶ گام)</a></li>
+        <li><a href="#sec-scripts"><span class="toc-num">۹</span>اسکریپت کامل تمام امکانات نقشه</a></li>
+        <li><a href="#sec-maint"><span class="toc-num">۱۰</span>نگهداری، CSV، آپدیت و Docker</a></li>
+      </ol>
+
+      <div class="toc-group">تست، بهره‌برداری و عیب‌یابی</div>
+      <ol>
+        <li><a href="#sec-verify"><span class="toc-num">۱۱</span>راهنمای امکانات r8 و تست سلامت</a></li>
+        <li><a href="#sec-trouble"><span class="toc-num">۱۲</span>عیب‌یابی خطاهای رایج (۱۲ مورد)</a></li>
+      </ol>
+
+      <div class="progress-box">
+        <div>پیشرفت چک‌لیست کامل: <strong id="progressText">۰ از ۲۶</strong></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <button type="button" class="reset-link" id="resetChecklistBtn">پاک‌کردن همه تیک‌ها</button>
+      </div>
+    </aside>
+
+    <main id="guideMain">
+      <!-- 1. Overview -->
+      <section class="card" id="sec-overview">
+        <div class="card-head">
+          <span class="step-pill">۱</span>
+          <div>
+            <h2>نمای کلی، معماری و انتخاب مسیر راه‌اندازی</h2>
+            <small>ماژول مدیریت ناوگان کاملاً مستقل از هسته تیکتینگ و سامانه مدیریت غذاست و با یا بدون نقشه آفلاین کار می‌کند.</small>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="mini-box accent-top">
+            <strong>مسیر A — ارتقای کامل از ۱.۶۳.۱۲</strong>
+            <p>مراحل <strong>۲ ← ۳ ← ۴ ← ۵</strong> را برای فعال‌شدن ماژول ناوگان، و سپس <strong>۷ ← ۸ ← ۹ ← ۱۱</strong> را برای نقشه آفلاین اجرا کنید. (~۲۰–۳۵ دقیقه)</p>
+          </div>
+          <div class="mini-box blue-top">
+            <strong>مسیر B — ارتقای سریع از r1–r7 به r8</strong>
+            <p>فقط فایل‌های <code>files/</code> بسته <code>r8</code> را روی ریشه سامانه کپی کرده و <code>Ctrl+F5</code> بزنید. بدون اجرای مجدد <code>osm2pgsql</code> یا مهاجرت <code>043</code>! (<a href="#sec-fast-r8">پرش به بخش ⚡</a>)</p>
+          </div>
+          <div class="mini-box gold-top">
+            <strong>مسیر C — نصب بدون نقشه (فاز اول)</strong>
+            <p>تنها با اجرای مراحل <strong>۳، ۴ و ۵</strong> کل ناوگان در حالت دوگانه هوشمند (<code>dual_graceful</code>) با ثبت دستی نشانی فعال می‌شود؛ نقشه را هر زمان خواستید اضافه کنید.</p>
+          </div>
+        </div>
+
+        <h3>نقشهٔ مسیر ۶ فازی استقرار کامل</h3>
+        <div class="phase-rail">
+          <div class="phase-box"><b>۱</b><span>بکاپ و کپی</span><small>۵۳ فایل بسته r8</small></div>
+          <div class="phase-box"><b>۲</b><span>مهاجرت 043</span><small>۳۲ جدول fleet_*</small></div>
+          <div class="phase-box"><b>۳</b><span>تنظیم ناوگان</span><small>نقش‌ها، خودرو، راننده</small></div>
+          <div class="phase-box"><b>۴</b><span>نصب PG/PostGIS</span><small>و افزونه‌های PHP</small></div>
+          <div class="phase-box"><b>۵</b><span>ورود نقشه‌ها</span><small>ویزارد + ۵ فایل SQL</small></div>
+          <div class="phase-box"><b>۶</b><span>تست و کش</span><small>pgRouting + سلامت</small></div>
+        </div>
+
+        <h3>معماری ایزوله و ۱۰۰٪ آفلاین</h3>
+        <div class="arch-flow">
+          <div class="arch-node">
+            <strong>مرورگر کاربر (RTL)</strong>
+            MapLibre GL 6.20.0 + فونت محلی <code>Vazirmatn</code> (بدون اینترنت و بدون glyph PBF)
+          </div>
+          <span class="arch-arrow">←→</span>
+          <div class="arch-node">
+            <strong>پورتال سامانه (PHP + MySQL)</strong>
+            <code>fleet.php</code> · <code>fleet-map.php</code> · <code>fleet-map-api.php</code> (کش gzip + ۳۲ جدول <code>fleet_*</code>)
+          </div>
+          <span class="arch-arrow">←→</span>
+          <div class="arch-node">
+            <strong>سرویس مکانی لوپ‌بک</strong>
+            <code>https://127.0.0.1:8443</code> · امضای HMAC-SHA256 + Nonce یک‌بارمصرف + Rate Limit مجزا
+          </div>
+          <span class="arch-arrow">←→</span>
+          <div class="arch-node">
+            <strong>PostgreSQL 16 + PostGIS</strong>
+            کاشی برداری MVT (۶۱ لایه) · جست‌وجوی trigram · Reverse Geocoding · pgRouting 4.0
+          </div>
+        </div>
+
+        <div class="callout ok">
+          <strong>امنیت و حریم خصوصی پیش‌فرض:</strong> منازل اعضای سرویس مدیران با <code>visibility = 'private'</code> ذخیره می‌شوند، <strong>هرگز</strong> در جست‌وجوی عمومی یا Reverse Geocoding برنمی‌گردند، هندسه مسیر آن‌ها ماسک می‌شود، ترکیب مختصات دلخواه نقشه با شناسه منزل محرمانه مسدود است (ضد مثلث‌سازی)، و تمام خروجی‌های CSV در برابر تزریق فرمول اکسل ایمن و دارای UTF-8 BOM هستند.
+        </div>
+      </section>
+
+      <!-- 2. Prerequisites & File Copy Map -->
+      <section class="card" id="sec-prereqs">
+        <div class="card-head">
+          <span class="step-pill">۲</span>
+          <div>
+            <h2>نرم‌افزارهای جانبی، لینک‌های دانلود و جدول دقیق کپی فایل‌ها</h2>
+            <small>فایل‌های زیر را روی یک سیستم متصل به اینترنت دانلود و به‌صورت آفلاین به سرور منتقل کنید.</small>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="mini-box">
+            <strong>نسخه فعلی سامانه</strong>
+            <p><code>1.63.12</code> (یا نصب تمیز با <code>install-empty-db.sql</code>)</p>
+          </div>
+          <div class="mini-box">
+            <strong>PHP و پایگاه‌داده اصلی</strong>
+            <p>PHP 8.1+ (XAMPP یا Apache/Nginx) · MySQL 8 / MariaDB 10.5+</p>
+          </div>
+          <div class="mini-box">
+            <strong>رم (RAM) برای نقشه</strong>
+            <p>حداقل <strong>۴ GB</strong> (پروفایل Flex Lua ~۱.۶ GB مصرف دارد؛ پیشنهاد: ۸ GB)</p>
+          </div>
+          <div class="mini-box">
+            <strong>فضای خالی دیسک</strong>
+            <p><strong>۳ تا ۶ GB</strong> برای تهران و البرز (با <code>-TablespaceDir</code> قابل انتقال به <code>D:</code>)</p>
+          </div>
+        </div>
+
+        <h3>جدول کامل بسته‌ها و برنامه‌های جانبی (نسخه‌های تأییدشده)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>بسته / برنامه</th>
+                <th>نسخه</th>
+                <th>ضرورت</th>
+                <th>نشانی رسمی دانلود (روی سیستم اینترنت‌دار)</th>
+                <th>هش کنترلی / نکته</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>۱</td>
+                <td><strong>بسته آپدیت سامانه (R8)</strong></td>
+                <td class="ltr">1.64.0<br>(20261206-r10)</td>
+                <td><span class="pill req">الزامی</span></td>
+                <td class="ltr">downloads/ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip</td>
+                <td>همراه فایل کنترلی <code>.sha256</code> (۵۳ فایل شامل <code>geo-service</code> و همین راهنما).</td>
+              </tr>
+              <tr>
+                <td>۲</td>
+                <td><strong>PostgreSQL</strong></td>
+                <td class="ltr">16.16<br>(Win: 16.16-3)</td>
+                <td><span class="pill req">الزامی نقشه</span></td>
+                <td class="ltr">https://www.enterprisedb.com/downloads/postgres-postgresql-downloads <button type="button" class="mini-copy" data-copy="https://www.enterprisedb.com/downloads/postgres-postgresql-downloads">کپی</button></td>
+                <td>SHA-256 ویندوز:<br><code>48863133...9777798</code></td>
+              </tr>
+              <tr>
+                <td>۳</td>
+                <td><strong>PostGIS + pgRouting Bundle</strong></td>
+                <td class="ltr">PostGIS 3.7.0-2<br>pgRouting 4.0.3</td>
+                <td><span class="pill req">الزامی نقشه</span></td>
+                <td class="ltr">https://download.osgeo.org/postgis/windows/pg16/ <button type="button" class="mini-copy" data-copy="https://download.osgeo.org/postgis/windows/pg16/">کپی</button></td>
+                <td>MD5 بسته ویندوز:<br><code>650085b5...78ea0bef</code><br>(pgRouting داخل همین نصب‌کننده است)</td>
+              </tr>
+              <tr>
+                <td>۴</td>
+                <td><strong>osm2pgsql (ورود نقشه OSM)</strong></td>
+                <td class="ltr">2.3.1 (x64)</td>
+                <td><span class="pill win">ویندوز: ZIP</span></td>
+                <td class="ltr">https://github.com/osm2pgsql-dev/osm2pgsql/releases/download/2.3.1/osm2pgsql-2.3.1-x64.zip <button type="button" class="mini-copy" data-copy="https://github.com/osm2pgsql-dev/osm2pgsql/releases/download/2.3.1/osm2pgsql-2.3.1-x64.zip">کپی</button></td>
+                <td>در لینوکس با <code>apt install osm2pgsql</code> نصب می‌شود.</td>
+              </tr>
+              <tr>
+                <td>۵</td>
+                <td><strong>داده نقشه OSM ایران</strong></td>
+                <td class="ltr">iran-latest.osm.pbf<br>(~230 MB)</td>
+                <td><span class="pill req">الزامی نقشه</span></td>
+                <td class="ltr">https://download.geofabrik.de/asia/iran-latest.osm.pbf <button type="button" class="mini-copy" data-copy="https://download.geofabrik.de/asia/iran-latest.osm.pbf">کپی</button></td>
+                <td>فایل تاریخ‌دار مثل <code>iran-261205.osm.pbf</code> هم خودکار شناسایی می‌شود.</td>
+              </tr>
+              <tr>
+                <td>۶</td>
+                <td><strong>فایل کنترلی MD5 نقشه</strong></td>
+                <td class="ltr">.md5</td>
+                <td><span class="pill opt">پیشنهادی</span></td>
+                <td class="ltr">https://download.geofabrik.de/asia/iran-latest.osm.pbf.md5 <button type="button" class="mini-copy" data-copy="https://download.geofabrik.de/asia/iran-latest.osm.pbf.md5">کپی</button></td>
+                <td>ویزارد پنل سلامت دانلود فایل ۲۳۰ MB را با آن بررسی می‌کند.</td>
+              </tr>
+              <tr>
+                <td>۷</td>
+                <td><strong>نمایشگر MapLibre GL JS</strong></td>
+                <td class="ltr">6.20.0</td>
+                <td><span class="pill req">الزامی نقشه</span></td>
+                <td class="ltr">https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.20.0.tgz <button type="button" class="mini-copy" data-copy="https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.20.0.tgz">کپی</button></td>
+                <td>دارای شکل‌دهی بومی فارسی/RTL و <code>font-faces</code> (بدون نیاز به <code>npm</code>).</td>
+              </tr>
+              <tr>
+                <td>۸</td>
+                <td><strong>فونت فارسی برچسب نقشه</strong></td>
+                <td class="ltr">Vazirmatn (داخلی)<br>Noto 5.3.0 (اختیاری)</td>
+                <td><span class="pill opt">داخلی فعال</span></td>
+                <td class="ltr">https://registry.npmjs.org/@fontsource/noto-sans-arabic/-/noto-sans-arabic-5.3.0.tgz <button type="button" class="mini-copy" data-copy="https://registry.npmjs.org/@fontsource/noto-sans-arabic/-/noto-sans-arabic-5.3.0.tgz">کپی</button></td>
+                <td>فونت <code>Vazirmatn-*.woff2</code> (۸۱۱ گلیف) از قبل داخل پروژه موجود و فعال است.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>جدول «از کجا ← به کجا» برای کپی فایل‌ها</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>فایل / پوشه مبدأ</th><th>مسیر دقیق مقصد (ویندوز XAMPP)</th><th>مسیر دقیق مقصد (لینوکس)</th><th>نحوه اعمال</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>محتوای پوشه <code>files/</code> داخل ZIP آپدیت</td>
+                <td class="ltr">C:\xampp\htdocs\ticket\</td>
+                <td class="ltr">/var/www/ticket/</td>
+                <td>جایگزینی مستقیم (روی <code>config.php</code> و <code>storage/</code> نمی‌نویسد)</td>
+              </tr>
+              <tr>
+                <td><code>migrations/043-fleet-core.sql</code></td>
+                <td>اجرا در MySQL/MariaDB (دیتابیس سامانه)</td>
+                <td>اجرا در MySQL/MariaDB</td>
+                <td>فقط یک‌بار (تکرارپذیر / بدون تخریب)</td>
+              </tr>
+              <tr>
+                <td><code>maplibre-gl-6.20.0.tgz</code></td>
+                <td class="ltr">C:\xampp\htdocs\ticket\storage\fleet-offline\</td>
+                <td class="ltr">/var/www/ticket/storage/fleet-offline/</td>
+                <td>توسط ویزارد پنل در <code>assets/vendor/maplibre-gl/</code> نصب می‌شود</td>
+              </tr>
+              <tr>
+                <td><code>iran-latest.osm.pbf</code> (و <code>.md5</code>)</td>
+                <td class="ltr">C:\xampp\htdocs\ticket\storage\fleet-offline\</td>
+                <td class="ltr">/var/www/ticket/storage/fleet-offline/</td>
+                <td>توسط ویزارد به <code>geo-service/data/iran-latest.osm.pbf</code> کپی/منتقل می‌شود</td>
+              </tr>
+              <tr>
+                <td><code>osm2pgsql-2.3.1-x64.zip</code></td>
+                <td class="ltr">C:\xampp\htdocs\ticket\storage\fleet-offline\</td>
+                <td><em>نیاز نیست (با apt نصب کنید)</em></td>
+                <td>توسط ویزارد در <code>storage/fleet-offline/tools/osm2pgsql/</code> باز می‌شود</td>
+              </tr>
+              <tr>
+                <td><code>noto-sans-arabic-5.3.0.tgz</code> (اختیاری)</td>
+                <td class="ltr">C:\xampp\htdocs\ticket\storage\fleet-offline\</td>
+                <td class="ltr">/var/www/ticket/storage/fleet-offline/</td>
+                <td>پشتیبان اختیاری در کنار <code>Vazirmatn</code> داخلی</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <details class="fold">
+          <summary>مشاهده ساختار درختی کامل پوشه‌های سامانه پس از نصب</summary>
+          <div class="fold-body">
+            <div class="tree">
+C:\xampp\htdocs\ticket\   <span class="cm">(یا /var/www/ticket در لینوکس)</span>
+├── VERSION                           <span class="cm"># باید مقدار 1.64.0 داشته باشد</span>
+├── <span class="yw">config.php</span>                        <span class="cm"># تنظیمات اصلی شما — هرگز پاک یا بازنویسی نشود!</span>
+├── permissions.php                   <span class="cm"># شامل ۲۴ مجوز fleet.*</span>
+├── fleet.php                         <span class="cm"># ۱۶ زیرصفحه ماژول مدیریت ناوگان</span>
+├── fleet-map.php                     <span class="cm"># صفحه نقشه برداری آفلاین + ?mode=pick-home</span>
+├── fleet-map-api.php                 <span class="cm"># API پروکسی نقشه (۱۱ عملیات + کش gzip + HMAC)</span>
+├── modules/fleet/
+│   ├── FleetService.php              <span class="cm"># منطق اصلی درخواست، تجمیع، اعزام، راننده، سرویس مدیران</span>
+│   ├── FleetHelpers.php              <span class="cm"># تاریخ شمسی، برچسب‌های فارسی، CSV ایمن، ممیزی</span>
+│   ├── FleetGeoClient.php            <span class="cm"># کلاینت امضاشده HMAC-SHA256 برای geo-service</span>
+│   └── FleetOfflineInstaller.php     <span class="cm"># ویزارد نصب یک‌کلیک + مولد اسکریپت‌های بومی</span>
+├── assets/
+│   ├── fleet.css · fleet.js          <span class="cm"># ظاهر RTL (۴ تم + تاریک) و اسکریپت CSP-safe</span>
+│   ├── fleet-map.css · fleet-map.js  <span class="cm"># استایل ۶۱ لایه روز/شب، جست‌وجوی زنده، پین مشکی، Drag</span>
+│   ├── fonts/Vazirmatn-{Regular,SemiBold,Bold}.woff2   <span class="cm"># فونت فارسی نقشه (از قبل موجود)</span>
+│   └── vendor/maplibre-gl/           <span class="cm"># ← maplibre-gl.mjs / worker.mjs / .css (بعد از ویزارد)</span>
+├── migrations/043-fleet-core.sql     <span class="cm"># مهاجرت ۳۲ جدول مستقل fleet_*</span>
+├── geo-service/                      <span class="cm"># همراه بسته آپدیت نصب است (محافظت‌شده با .htaccess)</span>
+│   ├── <span class="yw">.env.local.php</span>                <span class="cm"># تولید خودکار ویزارد (رمز PG + کلید ۶۴کاراکتری HMAC)</span>
+│   ├── data/iran-latest.osm.pbf      <span class="cm"># ← فایل نقشه (کپی/انتقال خودکار توسط ویزارد)</span>
+│   ├── import/
+│   │   ├── tehran-alborz.lua         <span class="cm"># پروفایل کم‌حجم osm2pgsql Flex Lua ویژه تهران/البرز</span>
+│   │   ├── warm-tile-cache.php       <span class="cm"># پیش‌گرم‌کردن کش فشرده gzip کاشی‌ها</span>
+│   │   ├── import-organization-places.php  <span class="cm"># ورود گروهی مقصدهای سازمانی از CSV</span>
+│   │   └── organization-places.template.csv
+│   ├── public/index.php              <span class="cm"># DocumentRoot سرویس HTTPS لوپ‌بک روی 127.0.0.1:8443</span>
+│   └── sql/
+│       ├── 001-fleet-geo.sql         <span class="cm"># جداول پایه، توابع فارسی و ایندکس trigram</span>
+│       ├── 002-import-osm-places.sql <span class="cm"># استخراج مکان‌های جست‌وجو از OSM</span>
+│       ├── 003-derive-coverage-from-osm.sql  <span class="cm"># مرز رسمی تهران و البرز (tehran-alborz-v1)</span>
+│       ├── 004-build-pgrouting-network.sql   <span class="cm"># گراف معابر برای مسیریابی دقیق خیابانی</span>
+│       └── 005-map-tile-indexes.sql  <span class="cm"># ایندکس‌های مکانی Partial GiST (سرعت رندر)</span>
+├── downloads/
+│   ├── CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md
+│   └── GUIDE-FA-1.64.0-fleet-setup.html      <span class="cm"># همین راهنمای تعاملی آفلاین</span>
+└── <span class="hl">storage/fleet-offline/</span>            <span class="cm"># پوشه محافظت‌شده (.htaccess) — فایل‌های دانلودی اینجا:</span>
+    ├── <span class="hl">maplibre-gl-6.20.0.tgz</span>
+    ├── <span class="hl">iran-latest.osm.pbf</span>           <span class="cm"># (یا iran-261205.osm.pbf)</span>
+    ├── <span class="hl">iran-latest.osm.pbf.md5</span>       <span class="cm"># اختیاری</span>
+    ├── <span class="hl">osm2pgsql-2.3.1-x64.zip</span>       <span class="cm"># فقط در ویندوز</span>
+    ├── tools/osm2pgsql/              <span class="cm"># استخراج خودکار osm2pgsql.exe</span>
+    ├── certs/                        <span class="cm"># server.crt و server.key (گواهی SSL لوپ‌بک با SAN)</span>
+    ├── generated/                    <span class="cm"># setup-native-windows.ps1 · .sh · apache/nginx conf</span>
+    ├── fleet-geo.local.php           <span class="cm"># تنظیمات اتصال محلی (chmod 0600)</span>
+    └── tile-cache/                   <span class="cm"># کش فشرده gzip کاشی‌های MVT (&lt;ver&gt;/z/x/y.pbf.gz)</span>
+            </div>
+          </div>
+        </details>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="p-dl"> بسته آپدیت <code>1.64.0 (r8)</code> و فایل <code>.sha256</code> آماده است.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="p-mapdl"> در صورت نصب نقشه: فایل‌های PostgreSQL 16، PostGIS 3.7+pgRouting، osm2pgsql 2.3.1، <code>iran-latest.osm.pbf</code> و <code>maplibre-gl-6.20.0.tgz</code> دانلود شده‌اند.</label>
+        </div>
+      </section>
+
+      <!-- Fast Upgrade r1-r7 -> r8 -->
+      <section class="card" id="sec-fast-r8">
+        <div class="card-head">
+          <span class="step-pill gold">⚡</span>
+          <div>
+            <h2>ارتقای سریع از <code>1.64.0</code> (r1 تا r7) به بسته جدید <code>r8</code></h2>
+            <small>اگر قبلاً ماژول ناوگان و نقشه را نصب کرده‌اید، زمان ارتقا کمتر از ۱ دقیقه است!</small>
+          </div>
+        </div>
+
+        <div class="callout ok">
+          <strong>بدون اجرای مجدد <code>osm2pgsql</code> و بدون مهاجرت دیتابیس!</strong> تمام قابلیت‌های <code>r8</code> (جست‌وجوی زنده ۳۵۰ms، پین‌های مشکی با جزئیات شهر/منطقه/محله، Reverse Geocoding، انتخاب مستقیم مبدأ/مقصد روی نقشه، کشیدن مارکرها، رفع باگ دکمه «پاک‌کردن» و درج صحیح در فرم درخواست خودرو) بلافاصله پس از کپی فایل‌های <code>files/</code> فعال می‌شوند.
+        </div>
+
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">ویندوز (PowerShell)</button>
+            <button type="button" class="tab-btn" data-tab="linux">لینوکس (Bash)</button>
+          </div>
+          <div class="tab-panel" data-tab-panel="win">
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> به‌روزرسانی مستقیم از r1–r7 به r8 (حفظ config.php و داده‌های نقشه)</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>$ErrorActionPreference = 'Stop'
+$AppRoot = 'C:\xampp\htdocs\ticket'
+$ZipPath = 'C:\downloads\ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip'
+$TmpDir  = 'C:\temp\ticket-r8-extract'
+
+# ۱) کنترل صحت فایل ZIP با .sha256 (اگر فایل .sha256 کنار ZIP است)
+if (Test-Path "$ZipPath.sha256") {
+  $Expected = ((Get-Content "$ZipPath.sha256" -Raw).Trim() -split '\s+')[0].ToLower()
+  $Actual   = (Get-FileHash $ZipPath -Algorithm SHA256).Hash.ToLower()
+  if ($Actual -ne $Expected) { throw "SHA-256 mismatch! Expected=$Expected Actual=$Actual" }
+  Write-Host "SHA-256 Verified: $Actual" -ForegroundColor Green
+}
+
+# ۲) استخراج و کپی پوشه files/ روی ریشه سامانه (storage/ و config.php و geo-service/.env.local.php دست‌نخورده می‌مانند)
+if (Test-Path $TmpDir) { Remove-Item $TmpDir -Recurse -Force }
+Expand-Archive -Path $ZipPath -DestinationPath $TmpDir -Force
+robocopy "$TmpDir\files" $AppRoot /E /R:2 /W:1 /NFL /NDL | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)" }
+Remove-Item $TmpDir -Recurse -Force
+
+Write-Host "R8 update applied! If OPcache is on, restart Apache, then press Ctrl+F5 in browser." -ForegroundColor Cyan</code></pre>
+            </div>
+          </div>
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">Bash</span> به‌روزرسانی مستقیم از r1–r7 به r8</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>set -euo pipefail
+APP_ROOT="/var/www/ticket"
+ZIP_PATH="/tmp/ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip"
+TMP_DIR="/tmp/ticket-r8-extract"
+
+[[ -f "$ZIP_PATH.sha256" ]] &amp;&amp; (cd "$(dirname "$ZIP_PATH")" &amp;&amp; sha256sum -c "$(basename "$ZIP_PATH").sha256")
+rm -rf "$TMP_DIR" &amp;&amp; mkdir -p "$TMP_DIR"
+unzip -q "$ZIP_PATH" -d "$TMP_DIR"
+sudo rsync -a "$TMP_DIR/files/" "$APP_ROOT/"
+rm -rf "$TMP_DIR"
+sudo systemctl reload apache2 2&gt;/dev/null || sudo systemctl reload php*-fpm 2&gt;/dev/null || true
+echo "R8 applied. Press Ctrl+F5 in browser (?v=1.64.0-r8)."</code></pre>
+            </div>
+          </div>
+        </div>
+        <p class="callout warn"><strong>یادآوری:</strong> اگر از نسخه <code>r6</code> یا قدیمی‌تر ارتقا می‌دهید، یک‌بار <code>-IndexesOnly</code> را هم اجرا کنید تا ایندکس‌های سرعت <code>005-map-tile-indexes.sql</code> ساخته شوند. اگر مسیر هنوز خط مستقیم (تخمین شهری) است، دستور <code>-WithRouting</code> را در <a href="#sec-maint">بخش ۱۰</a> اجرا کنید.</p>
+      </section>
+
+      <!-- 3. Step 1: Backup & Copy -->
+      <section class="card" id="sec-files">
+        <div class="card-head">
+          <span class="step-pill">۳</span>
+          <div>
+            <h2>بخش اول — گام ۱: پشتیبان‌گیری و کپی فایل‌های نسخه ۱.۶۴.۰ (r8)</h2>
+            <small>برای ارتقا از <code>1.63.12</code> (یا نصب تمیز اولیه) — پیش از هر تغییری بکاپ بگیرید.</small>
+          </div>
+        </div>
+
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">ویندوز (XAMPP + PowerShell 5.1)</button>
+            <button type="button" class="tab-btn" data-tab="linux">لینوکس (Ubuntu / Debian)</button>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="win">
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> بکاپ کامل فایل و دیتابیس + بررسی SHA-256 + کپی ۵۳ فایل بسته</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>$ErrorActionPreference = 'Stop'
+$AppRoot   = 'C:\xampp\htdocs\ticket'
+$BackupDir = "C:\backups\ticket-pre-1.64-$(Get-Date -Format 'yyyyMMdd-HHmm')"
+$ZipPath   = 'C:\downloads\ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip'
+$TmpDir    = 'C:\temp\ticket-1.64-r8'
+$DbName    = 'ticket'   # مطابق config.php
+$DbUser    = 'root'
+
+# ۱) پشتیبان‌گیری از فایل‌های سامانه (بدون کش کاشی و .git)
+New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
+robocopy $AppRoot "$BackupDir\app" /E /XD "storage\fleet-offline\tile-cache" ".git" /R:1 /W:1 /NFL /NDL | Out-Null
+
+# ۲) پشتیبان‌گیری از پایگاه‌داده MySQL/MariaDB (در صورت داشتن رمز، -p را اضافه کنید)
+&amp; 'C:\xampp\mysql\bin\mysqldump.exe' -u $DbUser --single-transaction --routines --triggers $DbName `
+  --result-file="$BackupDir\ticket-db-backup.sql"
+Write-Host "Backup saved at: $BackupDir" -ForegroundColor Green
+
+# ۳) بررسی نسخه فعلی (باید 1.63.12 باشد)
+Write-Host ("Before VERSION: " + (Get-Content "$AppRoot\VERSION" -Raw).Trim())
+
+# ۴) بررسی اصالت و سلامت فایل ZIP با SHA-256
+$Expected = ((Get-Content "$ZipPath.sha256" -Raw).Trim() -split '\s+')[0].ToLower()
+$Actual   = (Get-FileHash $ZipPath -Algorithm SHA256).Hash.ToLower()
+if ($Actual -ne $Expected) { throw "SHA-256 mismatch! File corrupted." }
+Write-Host "SHA-256 OK: $Actual" -ForegroundColor Green
+
+# ۵) استخراج و کپی دقیق محتوای پوشه files/ روی ریشه سامانه
+if (Test-Path $TmpDir) { Remove-Item $TmpDir -Recurse -Force }
+Expand-Archive -Path $ZipPath -DestinationPath $TmpDir -Force
+robocopy "$TmpDir\files" $AppRoot /E /R:2 /W:1 /NFL /NDL | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)" }
+Remove-Item $TmpDir -Recurse -Force
+
+# ۶) تأیید نسخه و بررسی نحوی (Lint) فایل‌های اصلی
+Write-Host ("After VERSION:  " + (Get-Content "$AppRoot\VERSION" -Raw).Trim()) -ForegroundColor Green
+$PhpExe = 'C:\xampp\php\php.exe'
+foreach ($f in @('fleet.php','fleet-map.php','fleet-map-api.php','permissions.php','modules\fleet\FleetService.php','modules\fleet\FleetGeoClient.php','modules\fleet\FleetOfflineInstaller.php','geo-service\public\index.php')) {
+  &amp; $PhpExe -l (Join-Path $AppRoot $f)
+}</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">Bash</span> بکاپ کامل + بررسی SHA-256 + کپی فایل‌ها + تنظیم دسترسی</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>set -euo pipefail
+APP_ROOT="/var/www/ticket"
+BACKUP_DIR="/var/backups/ticket-pre-1.64-$(date +%Y%m%d-%H%M)"
+ZIP_PATH="/tmp/ticket-update-1.63.12-to-1.64.0-r1-fleet-management-20261206.zip"
+TMP_DIR="/tmp/ticket-1.64-r8"
+
+sudo mkdir -p "$BACKUP_DIR"
+sudo rsync -a --exclude='storage/fleet-offline/tile-cache' --exclude='.git' "$APP_ROOT/" "$BACKUP_DIR/app/"
+mysqldump -u root -p --single-transaction --routines --triggers ticket &gt; "$BACKUP_DIR/ticket-db-backup.sql"
+
+(cd "$(dirname "$ZIP_PATH")" &amp;&amp; sha256sum -c "$(basename "$ZIP_PATH").sha256")
+
+rm -rf "$TMP_DIR" &amp;&amp; mkdir -p "$TMP_DIR"
+unzip -q "$ZIP_PATH" -d "$TMP_DIR"
+sudo rsync -a "$TMP_DIR/files/" "$APP_ROOT/"
+rm -rf "$TMP_DIR"
+
+sudo mkdir -p "$APP_ROOT/storage/fleet-offline" "$APP_ROOT/assets/vendor/maplibre-gl"
+sudo chown -R www-data:www-data "$APP_ROOT/storage" "$APP_ROOT/geo-service" "$APP_ROOT/assets/vendor"
+sudo chmod 0750 "$APP_ROOT/storage/fleet-offline"
+
+echo "VERSION=$(cat "$APP_ROOT/VERSION")"
+php -l "$APP_ROOT/fleet.php" "$APP_ROOT/fleet-map.php" "$APP_ROOT/fleet-map-api.php" "$APP_ROOT/geo-service/public/index.php"</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout warn">
+          <strong>دقت کنید:</strong> داخل فایل ZIP دو پوشه <code>files/</code> و <code>migrations/</code> و فایل <code>manifest.json</code> وجود دارد. باید <strong>محتویات داخل <code>files/</code></strong> روی ریشه سامانه ریخته شوند (نه خود پوشه <code>files</code>!). همچنین فایل <code>config.php</code> داخل بسته نیست تا تنظیمات دیتابیس شما تغییر نکند.
+        </div>
+
+        <details class="fold">
+          <summary>اگر نصب تمیز (دیتابیس کاملاً خالی، بدون نسخه ۱.۶۳.۱۲) انجام می‌دهید</summary>
+          <div class="fold-body">
+            <p>در نصب جدید از صفر، کل کد نسخه <code>1.64.0</code> را روی ریشه وب قرار دهید، <code>config.sample.php</code> را به <code>config.php</code> کپی و اطلاعات MySQL را تنظیم کنید، سپس یکی از فایل‌های <code>install-empty-db.sql</code> (یا <code>schema.sql</code>) یا ویزارد <code>install.php</code> را اجرا کنید — هر دو شامل تمام ۳۲ جدول <code>fleet_*</code> هستند.</p>
+          </div>
+        </details>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="f-bak"> پشتیبان فایل‌ها و دیتابیس MySQL/MariaDB با موفقیت گرفته شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="f-copy"> SHA-256 تأیید و محتوای <code>files/</code> کپی شد (<code>VERSION = 1.64.0</code> و <code>php -l</code> بدون خطا).</label>
+        </div>
+      </section>
+
+      <!-- 4. Step 2: Migration 043 -->
+      <section class="card" id="sec-migration">
+        <div class="card-head">
+          <span class="step-pill">۴</span>
+          <div>
+            <h2>بخش اول — گام ۲: اجرای مهاجرت پایگاه‌داده (<code>043-fleet-core.sql</code>)</h2>
+            <small>ساخت ۳۲ جدول مستقل InnoDB با پیشوند <code>fleet_*</code> — کاملاً تکرارپذیر (Idempotent) و بدون کوچک‌ترین تغییر در جداول هسته یا غذا.</small>
+          </div>
+        </div>
+
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">ویندوز (XAMPP)</button>
+            <button type="button" class="tab-btn" data-tab="linux">لینوکس</button>
+          </div>
+          <div class="tab-panel" data-tab-panel="win">
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> اجرای مهاجرت ۰۴۳ و کنترل ایجاد دقیقاً ۳۲ جدول</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>$MysqlExe = 'C:\xampp\mysql\bin\mysql.exe'
+$DbName   = 'ticket'
+$DbUser   = 'root'
+$MigFile  = 'C:\xampp\htdocs\ticket\migrations\043-fleet-core.sql'
+
+# اجرای مهاجرت با کدگذاری utf8mb4 (اگر کاربر root رمز دارد، -p را اضافه کنید)
+Get-Content -Raw -Encoding UTF8 $MigFile | &amp; $MysqlExe -u $DbUser --default-character-set=utf8mb4 $DbName
+
+# راستی‌آزمایی: خروجی باید دقیقاً 32 باشد
+&amp; $MysqlExe -u $DbUser -D $DbName -e "SELECT COUNT(*) AS fleet_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet_%';"</code></pre>
+            </div>
+            <p><small>روش‌های جایگزین: از صفحه <strong>Import</strong> در <code>phpMyAdmin</code> فایل <code>migrations/043-fleet-core.sql</code> را با Charset <code>utf8mb4</code> وارد کنید (یا اگر کل مخزن را دارید، <code>tests\fleet\run-migration-043.ps1</code> را اجرا کنید).</small></p>
+          </div>
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">Bash</span> اجرای مهاجرت ۰۴۳ و کنترل ۳۲ جدول</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>mysql -u root -p --default-character-set=utf8mb4 ticket &lt; /var/www/ticket/migrations/043-fleet-core.sql
+
+# راستی‌آزمایی: خروجی باید دقیقاً 32 باشد
+mysql -u root -p -D ticket -e "SELECT COUNT(*) AS fleet_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'fleet_%';"</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <details class="fold">
+          <summary>فهرست کامل ۳۲ جدول مستقل <code>fleet_*</code> (برای اطلاع مدیر پایگاه‌داده)</summary>
+          <div class="fold-body">
+            <div class="grid-3">
+              <div class="mini-box">
+                <strong>درخواست‌ها و مسافران (۵ جدول)</strong>
+                <ul>
+                  <li><code>fleet_requests</code></li>
+                  <li><code>fleet_request_stops</code></li>
+                  <li><code>fleet_request_passengers</code></li>
+                  <li><code>fleet_request_events</code></li>
+                  <li><code>fleet_passenger_itinerary</code></li>
+                </ul>
+              </div>
+              <div class="mini-box">
+                <strong>تخصیص، مأموریت و تحویل (۸ جدول)</strong>
+                <ul>
+                  <li><code>fleet_missions</code></li>
+                  <li><code>fleet_mission_requests</code></li>
+                  <li><code>fleet_mission_stops</code></li>
+                  <li><code>fleet_mission_legs</code></li>
+                  <li><code>fleet_assignment_candidates</code></li>
+                  <li><code>fleet_assignments</code></li>
+                  <li><code>fleet_passenger_transfers</code></li>
+                  <li><code>fleet_approvals</code></li>
+                </ul>
+              </div>
+              <div class="mini-box">
+                <strong>رانندگان و خودروها (۸ جدول)</strong>
+                <ul>
+                  <li><code>fleet_drivers</code></li>
+                  <li><code>fleet_driver_presence</code></li>
+                  <li><code>fleet_driver_reservations</code></li>
+                  <li><code>fleet_driver_status_events</code></li>
+                  <li><code>fleet_driver_vehicle_history</code></li>
+                  <li><code>fleet_vehicles</code></li>
+                  <li><code>fleet_vehicle_reservations</code></li>
+                  <li><code>fleet_vehicle_status_history</code></li>
+                </ul>
+              </div>
+              <div class="mini-box">
+                <strong>مکان‌ها و مجوزهای محدود (۳ جدول)</strong>
+                <ul>
+                  <li><code>fleet_destinations</code></li>
+                  <li><code>fleet_driver_destination_permissions</code></li>
+                  <li><code>fleet_destination_exceptions</code></li>
+                </ul>
+              </div>
+              <div class="mini-box">
+                <strong>سرویس منظم مدیران (۵ جدول)</strong>
+                <ul>
+                  <li><code>fleet_executive_services</code></li>
+                  <li><code>fleet_executive_service_members</code></li>
+                  <li><code>fleet_executive_service_stops</code></li>
+                  <li><code>fleet_executive_service_runs</code></li>
+                  <li><code>fleet_executive_run_events</code></li>
+                </ul>
+              </div>
+              <div class="mini-box">
+                <strong>تنظیمات، اولویت و ممیزی (۳ جدول)</strong>
+                <ul>
+                  <li><code>fleet_settings</code></li>
+                  <li><code>fleet_priority_rules</code></li>
+                  <li><code>fleet_audit_logs</code></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="m-run"> مهاجرت <code>043-fleet-core.sql</code> بدون خطا اجرا و عدد <code>32</code> برای جدول‌های <code>fleet_*</code> تأیید شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="m-menu"> پس از ورود با حساب مدیر و زدن <code>Ctrl+F5</code>، منوی <strong>«مدیریت ناوگان»</strong> ظاهر شد و منوی <strong>«سامانه مدیریت غذا»</strong> نیز سالم است.</label>
+        </div>
+      </section>
+
+      <!-- 5. Operational Fleet Module Setup -->
+      <section class="card" id="sec-fleet-setup">
+        <div class="card-head">
+          <span class="step-pill blue">۵</span>
+          <div>
+            <h2>بخش اول — گام ۳: راه‌اندازی عملیاتی کامل ماژول مدیریت ناوگان (داخل سامانه)</h2>
+            <small>پیش از شروع استفاده روزانه کاربران، این ۶ تنظیم را به ترتیب داخل پنل انجام دهید.</small>
+          </div>
+        </div>
+
+        <h3>۵-۱) تنظیم نقش‌ها و ۲۴ مجوز <code>fleet.*</code> (از «تنظیمات سامانه ← نقش‌ها و مجوزها»)</h3>
+        <p>به‌صورت پیش‌فرض، <code>primary_admin</code> و <code>support_manager</code> به مجوزهای مدیریتی دسترسی دارند و همه کاربران عادی مجوز ثبت/مشاهده/لغو درخواست شخصی خود (<code>fleet.request.create</code>، <code>view_own</code>، <code>cancel_own</code>، <code>destination.view</code>) را دارند. همچنین هر کاربری که به‌عنوان راننده فعال در <code>fleet_drivers</code> ثبت شود، منوی <strong>«پنل راننده»</strong> برایش خودکار باز می‌شود.</p>
+
+        <details class="fold" open>
+          <summary>جدول کامل هر ۲۴ مجوز <code>fleet.*</code> و ماتریس پیشنهادی نقش‌ها</summary>
+          <div class="fold-body">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>گروه</th>
+                    <th>کد دقیق مجوز (<code>permissions.php</code>)</th>
+                    <th>عنوان فارسی</th>
+                    <th class="center">کاربر عادی</th>
+                    <th class="center">راننده</th>
+                    <th class="center">دیسپچر</th>
+                    <th class="center">تأییدکننده</th>
+                    <th class="center">مدیر ناوگان</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td rowspan="6">درخواست‌ها</td><td class="ltr">fleet.request.create</td><td>ثبت درخواست خودرو</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.request.view_own</td><td>مشاهده درخواست‌های خود</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.request.cancel_own</td><td>لغو درخواست خود</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.request.view_all</td><td>مشاهده همه درخواست‌های ناوگان</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.request.manage</td><td>مدیریت درخواست‌ها</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.request.urgency_override</td><td>تعیین فوریت بالاتر درخواست</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="3">اعزام و دیسپچ</td><td class="ltr">fleet.dispatch.view</td><td>مشاهده صف تخصیص</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.dispatch.assign</td><td>تولید پیشنهاد تخصیص</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.dispatch.approve</td><td>تأیید تخصیص راننده و خودرو</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="3">رانندگان</td><td class="ltr">fleet.driver.view</td><td>مشاهده رانندگان</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.driver.manage</td><td>مدیریت رانندگان</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.driver.presence</td><td>ثبت حضور رانندگان</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="2">خودروها</td><td class="ltr">fleet.vehicle.view</td><td>مشاهده خودروها</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.vehicle.manage</td><td>مدیریت خودروها</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="2">مأموریت‌ها</td><td class="ltr">fleet.mission.view</td><td>مشاهده مأموریت‌ها</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.mission.execute</td><td>اجرای مأموریت راننده</td><td class="center">—</td><td class="center">✓</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="3">مکان‌ها و مجوز</td><td class="ltr">fleet.destination.view</td><td>مشاهده مقصدها (و نقشه)</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.destination.manage</td><td>مدیریت مقصدها و مجوزها</td><td class="center">—</td><td class="center">—</td><td class="center">اختیاری</td><td class="center">—</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.destination.exception</td><td>ثبت و لغو استثنای مقصد محدود</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="2">سرویس مدیران</td><td class="ltr">fleet.executive_service.view</td><td>مشاهده سرویس‌های مدیران</td><td class="center">—</td><td class="center">—</td><td class="center">محدود</td><td class="center">محدود</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.executive_service.manage</td><td>مدیریت سرویس‌های مدیران</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td></tr>
+
+                  <tr><td rowspan="3">گزارش و تنظیمات</td><td class="ltr">fleet.report.view</td><td>گزارش‌های ناوگان و CSV</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.audit.view</td><td>مشاهده ممیزی ناوگان</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td><td class="center">✓</td></tr>
+                  <tr><td class="ltr">fleet.settings.manage</td><td>تنظیمات ناوگان و نصب نقشه</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">—</td><td class="center">✓</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p><small><strong>مجوزهای ضمنی (ارث‌بری خودکار):</strong> اعطای هر مجوز <code>*.manage</code> (یا <code>mission.execute</code>) به‌طور خودکار مجوز <code>*.view</code> متناظرش را فعال می‌کند.</small></p>
+          </div>
+        </details>
+
+        <h3>۵-۲) تنظیمات پایه و قواعد اولویت‌بندی (<code>fleet.php?page=settings</code>)</h3>
+        <div class="grid-2">
+          <div class="mini-box">
+            <strong>تنظیمات مسیریابی و زمان پیش‌فرض</strong>
+            <ul>
+              <li><strong>حالت دوگانه هوشمند (پیشنهادی):</strong> تیک «مسیریابی سخت‌گیرانه (Fail-Closed)» را <strong>خاموش</strong> بگذارید تا در نبود/اختلال سرویس نقشه، اعزام خودرو متوقف نشود (تخصیص ظرفیت‌محور با ثبت ممیزی <code>capacity_fallback</code>).</li>
+              <li><strong>مدت پیش‌فرض سفر یک‌طرفه:</strong> بین <code>15</code> تا <code>1440</code> دقیقه (برای رزرو بازه زمانی راننده و خودرو وقتی زمان از سرویس نقشه در دسترس نیست).</li>
+            </ul>
+          </div>
+          <div class="mini-box">
+            <strong>قواعد اولویت‌بندی سازمانی (<code>fleet_priority_rules</code>)</strong>
+            <ul>
+              <li><strong>قانون کلیدی:</strong> «وزن جایگاه سازمانی» (پیش‌فرض <code>1000</code>) باید حداقل <strong>۳ برابر</strong> «وزن فوریت» (پیش‌فرض <code>100</code>) باشد.</li>
+              <li>برای هر واحد سازمانی (<code>org_units</code>) رتبه عددی تعریف کنید (<strong>عدد کمتر = اولویت بالاتر</strong>). هر تغییر یک نسخه جدید (<code>rule_version</code>) با ثبت در ممیزی می‌سازد.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>۵-۳ تا ۵-۶) ترتیب دقیق ورود اطلاعات پایه (حتماً به همین ترتیب!)</h3>
+        <div class="grid-2">
+          <div class="mini-box accent-top">
+            <strong>۵-۳) ثبت خودروها (<code>fleet.php?page=vehicles</code>)</strong>
+            <p>ابتدا خودروها را ثبت کنید تا هنگام تعریف راننده در فهرست «خودروی ثابت آزاد» نمایش داده شوند:</p>
+            <ul>
+              <li>کد خودرو (مثلاً <code>CAR-01</code>)، شماره پلاک، نوع و <strong>ظرفیت عملیاتی مسافر</strong> (بدون راننده).</li>
+              <li>وضعیت‌های <code>active</code>، <code>maintenance</code> (ثبت بازه تعمیر و رزرو خودکار)، <code>inactive</code> با تاریخچه کامل.</li>
+            </ul>
+          </div>
+          <div class="mini-box accent-top">
+            <strong>۵-۴) ثبت رانندگان و حضور روزانه (<code>fleet.php?page=drivers</code>)</strong>
+            <p>هر راننده به یک حساب فعال سامانه (با <code>auth_source &lt;&gt; 'food'</code>) و یک خودروی ثابت آزاد متصل می‌شود.</p>
+            <ul>
+              <li>هر روز صبح (پیش از اعزام) وضعیت رانندگان را به <strong>«حاضر»</strong> یا <strong>«غایب»</strong> ثبت کنید.</li>
+              <li>مرخصی/بازه عدم دسترسی از طریق «رزرو دستی» قابل ثبت است تا در پیشنهاد تخصیص نیاید.</li>
+              <li>تغییر خودرو یا غیرفعال‌سازی راننده الزاماً با ثبت «علت» و آزادسازی خودکار خودروی ثابت انجام می‌شود.</li>
+            </ul>
+          </div>
+          <div class="mini-box blue-top">
+            <strong>۵-۵) مکان‌های سازمانی و اماکن محدود (<code>fleet.php?page=destinations</code>)</strong>
+            <p>مکان‌های پرتکرار (ستاد، شعب، ادارات، انبارها) را ثبت کنید — یا مستقیم روی <strong>نقشه آفلاین</strong> کلیک کرده و ذخیره کنید.</p>
+            <ul>
+              <li>کد انگلیسی (مثلاً <code>HQ-01</code>)، عنوان، نوع (<code>office</code>/<code>city</code>/<code>restricted</code>/<code>other</code>) و توضیح نشانی.</li>
+              <li>برای اماکن حساس تیک <strong>«مقصد محدود»</strong> را بزنید؛ سپس در همین صفحه به رانندگان مجاز «مجوز ورود» بدهید (یا در موارد اضطراری با مجوز <code>fleet.destination.exception</code> استثنای موردی با دلیل ثبت کنید).</li>
+            </ul>
+          </div>
+          <div class="mini-box gold-top">
+            <strong>۵-۶) سرویس منظم مدیران (<code>fleet.php?page=executive-services</code>)</strong>
+            <p>برای سرویس‌های رفت‌وآمد روزانه (نوبت <strong>صبح</strong> و <strong>عصر</strong>) با حفاظت کامل از نشانی منزل:</p>
+            <ul>
+              <li>سرویس را تعریف و راننده/خودرو را مشخص کنید.</li>
+              <li>هنگام افزودن عضو، یا روی <strong>«انتخاب محرمانه منزل روی نقشه»</strong> (<code>fleet-map.php?mode=pick-home</code>) کلیک کنید تا پین <code>private</code> ثبت شود، یا فیلد شناسه منزل را خالی بگذارید تا UUID محرمانه خودکار ساخته شود.</li>
+              <li>ترتیب توقف‌ها را بچینید و اجراهای روزانه (<code>run</code>) را تولید کنید؛ راننده در پنل خود وضعیت تکمیل/غیبت هر توقف را می‌زند.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="op-roles"> نقش‌ها و ۲۴ مجوز <code>fleet.*</code> در «تنظیمات سامانه ← نقش‌ها» بررسی و اعمال شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="op-settings"> تنظیمات حالت دوگانه، مدت پیش‌فرض سفر و رتبه‌بندی واحدها در <code>page=settings</code> ذخیره شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="op-veh"> حداقل یک خودرو در <code>page=vehicles</code> و یک راننده با وضعیت «حاضر» در <code>page=drivers</code> ثبت شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="op-dest"> مکان‌های سازمانی اصلی (و در صورت نیاز مجوزهای مقصد محدود) در <code>page=destinations</code> ثبت شد.</label>
+        </div>
+      </section>
+
+      <!-- 6. Workflow & 16 Sub-pages -->
+      <section class="card" id="sec-pages">
+        <div class="card-head">
+          <span class="step-pill blue">۶</span>
+          <div>
+            <h2>چرخه کاری روزانه و فهرست کامل ۱۶ زیرصفحه ماژول ناوگان</h2>
+            <small>تمامی تاریخ‌ها به تقویم شمسی کامل تبدیل شده و در ۴ تم سامانه (<code>current/ruby/indigo/copper</code>) + حالت تاریک پشتیبانی می‌شوند.</small>
+          </div>
+        </div>
+
+        <div class="arch-flow">
+          <div class="arch-node"><strong>۱. ثبت درخواست</strong>کاربر (دستی یا از نقشه) · یک‌طرفه / رفت‌وبرگشت + توقف</div>
+          <span class="arch-arrow">←</span>
+          <div class="arch-node"><strong>۲. صف اعزام</strong>تک‌درخواست یا <strong>تجمیع چند سفر</strong> هم‌مسیر</div>
+          <span class="arch-arrow">←</span>
+          <div class="arch-node"><strong>۳. پیشنهاد و تأیید</strong>مقایسه ظرفیت/حضور/مجوز · تأیید یا <strong>رد با دلیل</strong></div>
+          <span class="arch-arrow">←</span>
+          <div class="arch-node"><strong>۴. اجرا و برگه سفر</strong>چاپ برگ مأموریت · پنل موبایل راننده (سوار/پیاده)</div>
+          <span class="arch-arrow">←</span>
+          <div class="arch-node"><strong>۵. گزارش و ممیزی</strong>خروجی CSV اکسل + ثبت JSON قبل/بعد</div>
+        </div>
+
+        <details class="fold">
+          <summary>جدول مرجع تمام ۱۷ صفحه (۱۶ زیرصفحه <code>fleet.php</code> + صفحه <code>fleet-map.php</code>)</summary>
+          <div class="fold-body">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>گروه منو</th><th>نشانی صفحه</th><th>عنوان</th><th>کاربرد اصلی</th></tr></thead>
+                <tbody>
+                  <tr><td>نمای کلی</td><td class="ltr">fleet.php?page=dashboard</td><td>داشبورد ناوگان</td><td>کارت‌های KPI قابل کلیک، راهنمای راه‌اندازی سریع و وضعیت لحظه‌ای</td></tr>
+                  <tr><td rowspan="3">درخواست‌ها</td><td class="ltr">fleet.php?page=new-request</td><td>ثبت درخواست خودرو</td><td>فرم سه‌مرحله‌ای با نشانی آزاد/دستی + تا ۳ توقف رفت/برگشت + پرشدن از نقشه</td></tr>
+                  <tr><td class="ltr">fleet.php?page=requests</td><td>درخواست‌های خودرو</td><td>فهرست، جست‌وجو، فیلتر وضعیت و پیگیری درخواست‌ها</td></tr>
+                  <tr><td class="ltr">fleet.php?page=request-detail&amp;id=...</td><td>جزئیات درخواست</td><td>ویرایش، لغو، مشاهده توقف‌ها، مسافران و تاریخچه رویدادها</td></tr>
+                  <tr><td rowspan="4">اعزام و مأموریت</td><td class="ltr">fleet.php?page=dispatch</td><td>صف اعزام و تخصیص</td><td>تب‌بندی صف انتظار، تجمیع سفرها، جایگزینی غیرمخرب راننده و تحویل مسافر</td></tr>
+                  <tr><td class="ltr">fleet.php?page=candidates</td><td>پیشنهادهای تخصیص</td><td>مقایسه امتیاز راننده/خودرو، تأیید یا رد رسمی (ثبت در <code>fleet_approvals</code>)</td></tr>
+                  <tr><td class="ltr">fleet.php?page=missions</td><td>مأموریت‌های ناوگان</td><td>مدیریت مأموریت‌های تخصیص‌یافته، در حال انجام و تکمیل‌شده</td></tr>
+                  <tr><td class="ltr">fleet.php?page=mission-detail&amp;id=...</td><td>جزئیات و برگه سفر</td><td>نمایش مسیر/توقف‌ها، لغو ایمن پیش از شروع و <strong>چاپ برگه رسمی مأموریت</strong></td></tr>
+                  <tr><td>راننده</td><td class="ltr">fleet.php?page=my-missions</td><td>پنل راننده (موبایل)</td><td>شروع/پایان مأموریت، سوار/پیاده مسافر، تکمیل توقف، گزارش مشکل و سرویس مدیران</td></tr>
+                  <tr><td rowspan="4">منابع پایه</td><td class="ltr">fleet.php?page=drivers</td><td>رانندگان و حضور</td><td>ثبت راننده، حضور روزانه، رزرو دستی، تعویض خودرو و غیرفعال‌سازی</td></tr>
+                  <tr><td class="ltr">fleet.php?page=vehicles</td><td>خودروهای ناوگان</td><td>ثبت/ویرایش خودرو، ظرفیت عملیاتی، تعمیرات و تاریخچه وضعیت</td></tr>
+                  <tr><td class="ltr">fleet.php?page=destinations</td><td>مکان‌های سازمانی</td><td>مقصدهای فعال، اماکن محدود، مجوز رانندگان و استثناهای موردی</td></tr>
+                  <tr><td class="ltr">fleet.php?page=executive-services</td><td>سرویس مدیران</td><td>سرویس‌های منظم صبح/عصر، اعضای محرمانه، ترتیب توقف و اجرای روزانه</td></tr>
+                  <tr><td rowspan="3">کنترل و تنظیم</td><td class="ltr">fleet.php?page=reports</td><td>گزارش‌ها و اکسل</td><td>آمار عملکرد درخواست‌ها، رانندگان و خودروها با خروجی CSV (ایمن + BOM)</td></tr>
+                  <tr><td class="ltr">fleet.php?page=audit</td><td>گزارش ممیزی</td><td>تاریخچه تغییرناپذیر با فیلتر شمسی، JSON قبل/بعد و جدول رسمی تأییدیه‌ها</td></tr>
+                  <tr><td class="ltr">fleet.php?page=settings</td><td>تنظیمات و اولویت</td><td>ویزارد نصب یک‌کلیک نقشه آفلاین، حالت دوگانه و قواعد اولویت‌بندی</td></tr>
+                  <tr><td>نقشه مستقل</td><td class="ltr">fleet-map.php</td><td>نقشه آفلاین و مسیر</td><td>نقشه ۶۱ لایه روز/شب، جست‌وجوی زنده + پین مشکی، کلیک مستقیم، پین محرمانه منزل</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 7. Dependencies (PG + PostGIS + pgRouting + PHP) -->
+      <section class="card" id="sec-deps">
+        <div class="card-head">
+          <span class="step-pill">۷</span>
+          <div>
+            <h2>بخش دوم — نصب برنامه‌های جانبی نقشه (PostgreSQL، PostGIS، pgRouting و PHP)</h2>
+            <small>این بخش فقط یک‌بار روی سرور انجام می‌شود و به Docker یا اینترنت پس از نصب نیازی ندارد.</small>
+          </div>
+        </div>
+
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">ویندوز (XAMPP + EDB PostgreSQL 16)</button>
+            <button type="button" class="tab-btn" data-tab="linux">لینوکس (Ubuntu / Debian)</button>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="win">
+            <ol class="steps">
+              <li><strong>نصب PostgreSQL 16.16-3 (x64):</strong> نصب‌کننده EDB را اجرا کنید.
+                <ul>
+                  <li>مسیر نصب برنامه: <code>C:\Program Files\PostgreSQL\16</code></li>
+                  <li>مسیر داده‌ها (Data Directory): اگر درایو <code>C:</code> فضای کمی دارد همین‌جا مثلاً <code>D:\pgdata16</code> انتخاب کنید (یا بعداً از <code>-TablespaceDir</code> استفاده کنید).</li>
+                  <li>پورت: <code>5432</code> · کاربر مدیر: <code>postgres</code> · رمز عبور را حتماً یادداشت کنید.</li>
+                </ul>
+              </li>
+              <li><strong>نصب PostGIS 3.7.0 + pgRouting 4.0.3 Bundle:</strong> فایل نصبی OSGeo مخصوص <code>pg16</code> را اجرا کنید و گزینه <strong>PostGIS</strong> را انتخاب نمایید (<code>pgRouting 4.0.3</code> همراه همین بسته نصب می‌شود). در پایان پیام‌های <code>GDAL/PROJ</code> را می‌توانید <strong>Yes</strong> بزنید.</li>
+              <li><strong>فعال‌سازی افزونه‌های PHP و رفع خطای <code>libpq.dll</code> در Apache XAMPP:</strong> دستور زیر را در PowerShell با دسترسی <strong>Administrator</strong> اجرا کنید.</li>
+            </ol>
+
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> فعال‌سازی افزونه‌های PHP + mod_ssl/rewrite + افزودن LoadFile libpq.dll (بدون BOM)</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>$ErrorActionPreference = 'Stop'
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+# ۱) فعال‌سازی افزونه‌های موردنیاز در php.ini (همراه بکاپ خودکار)
+$PhpIni = 'C:\xampp\php\php.ini'
+Copy-Item $PhpIni "$PhpIni.bak-$(Get-Date -Format 'yyyyMMddHHmm')" -Force
+$ini = [System.IO.File]::ReadAllText($PhpIni, $Utf8NoBom)
+foreach ($ext in @('curl','mbstring','openssl','pdo_mysql','pdo_pgsql','pgsql','zip')) {
+  $ini = [regex]::Replace($ini, "(?m)^[ \t]*;[ \t]*(extension\s*=\s*(?:php_)?$ext(?:\.dll)?\b)", '$1')
+}
+[System.IO.File]::WriteAllText($PhpIni, $ini, $Utf8NoBom)
+
+# ۲) بارگذاری libpq.dll پیش از PHP در httpd.conf (جلوگیری از خطای could not find driver در Apache)
+$HttpdConf = 'C:\xampp\apache\conf\httpd.conf'
+Copy-Item $HttpdConf "$HttpdConf.bak-$(Get-Date -Format 'yyyyMMddHHmm')" -Force
+$conf = [System.IO.File]::ReadAllText($HttpdConf, $Utf8NoBom)
+$loadLine = 'LoadFile "C:/xampp/php/libpq.dll"'
+if ($conf -notmatch 'libpq\.dll') {
+  if ($conf -match '(?m)^Include\s+"conf/extra/httpd-xampp\.conf"') {
+    $conf = [regex]::Replace($conf, '(?m)^(Include\s+"conf/extra/httpd-xampp\.conf")', "$loadLine`r`n`$1", 1)
+  } else {
+    $conf = [regex]::Replace($conf, '(?m)^(LoadModule\s+php)', "$loadLine`r`n`$1", 1)
+  }
+}
+
+# ۳) فعال‌سازی ماژول‌های ssl_module، rewrite_module و headers_module
+foreach ($mod in @('ssl_module','rewrite_module','headers_module')) {
+  $conf = [regex]::Replace($conf, "(?m)^[ \t]*#[ \t]*(LoadModule\s+$mod\b)", '$1')
+}
+[System.IO.File]::WriteAllText($HttpdConf, $conf, $Utf8NoBom)
+
+# ۴) بررسی صحت تنظیمات Apache و لیست افزونه‌های PHP
+&amp; 'C:\xampp\apache\bin\httpd.exe' -t
+&amp; 'C:\xampp\php\php.exe' -m | Select-String -Pattern 'pdo_pgsql|pgsql|curl|openssl|zlib|mbstring|zip|pdo_mysql'</code></pre>
+            </div>
+            <div class="callout bad">
+              <strong>هشدار حیاتی PowerShell 5.1:</strong> هرگز فایل <code>httpd.conf</code> را با <code>Set-Content -Encoding UTF8</code> یا Notepad معمولی ذخیره نکنید چون UTF-8 BOM اضافه می‌کند و Apache بالا نمی‌آید! همیشه از <code>UTF8Encoding($false)</code> استفاده کنید. پس از اجرا، <strong>Apache</strong> را از XAMPP Control Panel یک‌بار Stop/Start کنید.
+            </div>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">Bash</span> نصب PostgreSQL 16 + PostGIS + pgRouting + osm2pgsql + افزونه‌های PHP</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>sudo apt-get update
+sudo apt-get install -y \
+  postgresql-16 postgresql-16-postgis-3 postgresql-16-postgis-3-scripts \
+  postgresql-16-pgrouting osm2pgsql openssl unzip curl \
+  php-pgsql php-curl php-mbstring php-zip php-xml
+
+sudo a2enmod ssl rewrite headers 2&gt;/dev/null || true
+sudo systemctl enable --now postgresql
+sudo systemctl reload apache2 2&gt;/dev/null || sudo systemctl reload php*-fpm 2&gt;/dev/null || true
+
+# تأیید نصب ابزارها و افزونه‌ها
+php -m | grep -E 'pdo_pgsql|pgsql|curl|openssl|zlib|mbstring|zip|pdo_mysql'
+osm2pgsql --version
+psql --version</code></pre>
+            </div>
+            <p><small><strong>نکته نصب کاملاً آفلاین در لینوکس:</strong> اگر سرور لینوکس اینترنت ندارد، روی یک ماشین هم‌نسخه بسته‌های <code>.deb</code> را با <code>apt-get download</code> (یا <code>apt-offline</code>) دریافت کرده و با <code>sudo dpkg -i *.deb</code> نصب کنید.</small></p>
+          </div>
+        </div>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="d-pg"> PostgreSQL 16 + PostGIS 3.7 + pgRouting 4.0 نصب و سرویس آن در حال اجراست.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="d-php"> افزونه‌های <code>pdo_pgsql</code>، <code>pgsql</code>، <code>curl</code>، <code>openssl</code>، <code>zlib</code> در PHP فعال و <code>httpd -t</code> با خروجی <code>Syntax OK</code> است.</label>
+        </div>
+      </section>
+
+      <!-- 8. Step-by-step Adding Maps (6 Detailed Stages) -->
+      <section class="card" id="sec-map-stages">
+        <div class="card-head">
+          <span class="step-pill">۸</span>
+          <div>
+            <h2>بخش دوم — آموزش مرحله‌به‌مرحله اضافه‌کردن نقشه‌ها، لایه‌ها و مناطق جدید (۶ گام)</h2>
+            <small>دقیقاً ببینید هر فایل نقشه چه لایه‌ای اضافه می‌کند، به چه ترتیبی نصب می‌شود و چطور می‌توان نقشه جدید یا استان دیگر افزود.</small>
+          </div>
+        </div>
+
+        <div class="map-stage">
+          <div class="map-stage-head">
+            <strong>گام ۱ — افزودن موتور نمایشگر نقشه (MapLibre GL) و فونت فارسی</strong>
+            <span class="map-stage-tag">لایه مرورگر (Frontend)</span>
+          </div>
+          <p>فایل <code>maplibre-gl-6.20.0.tgz</code> را در <code>storage/fleet-offline/</code> قرار دهید. فونت فارسی <code>Vazirmatn-{Regular,SemiBold,Bold}.woff2</code> (دارای ۸۱۱ گلیف فارسی، عربی و اعداد) از قبل در <code>assets/fonts/</code> نصب شده و MapLibre 6.20.0 با قابلیت بومی <code>font-faces</code> و شکل‌دهی RTL مستقیم از آن استفاده می‌کند (نیازی به تولید فایل‌های سنگین SDF <code>.pbf</code> نیست). در صورت تمایل، <code>noto-sans-arabic-5.3.0.tgz</code> نیز به‌عنوان پشتیبان شناسایی می‌شود.</p>
+          <p><small><strong>روش جایگزین CLI (اختیاری):</strong> اگر بخواهید خارج از ویزارد نصب کنید، اسکریپت‌های <code>scripts/vendor-maplibre.ps1</code> (یا <code>.sh</code>) و <code>scripts/vendor-map-fonts.ps1</code> (یا <code>.sh</code>) نیز همراه بسته موجودند.</small></p>
+        </div>
+
+        <div class="map-stage">
+          <div class="map-stage-head">
+            <strong>گام ۲ — کپی فایل‌های داده نقشه و اجرای ویزارد یک‌کلیک در پنل</strong>
+            <span class="map-stage-tag">بدون دستور shell · تولید کلید امن</span>
+          </div>
+          <ol class="steps">
+            <li>فایل‌های <code>iran-latest.osm.pbf</code> (یا <code>iran-261205.osm.pbf</code>)، <code>iran-latest.osm.pbf.md5</code> و (در ویندوز) <code>osm2pgsql-2.3.1-x64.zip</code> را در <code>storage/fleet-offline/</code> بریزید.</li>
+            <li>وارد <strong>مدیریت ناوگان ← تنظیمات و اولویت ← نصب بستهٔ نقشه آفلاین</strong> (<code>fleet.php?page=settings#offline-installer</code>) شوید و «بروزرسانی فهرست پوشه» را بزنید تا همه فایل‌ها با نشان سبز <em>یافت شد</em> دیده شوند.</li>
+            <li>در «تنظیمات اختیاری»:
+              <ul>
+                <li>پورت TLS سرویس مکانی: <code>8443</code> (نشانی: <code>https://127.0.0.1:8443</code>)</li>
+                <li>اگر فضای درایو کم است: تیک <strong>«انتقال فایل بزرگ <code>.osm.pbf</code> به‌جای کپی»</strong> را بزنید.</li>
+                <li>مشخصات دیتابیس PostgreSQL: پیش‌فرض <code>127.0.0.1</code> / <code>5432</code> / <code>fleet_geo</code> / کاربر <code>fleet_geo</code> (رمز عبور به‌صورت خودکار تصادفی تولید یا مطابق ورودی شما تنظیم می‌شود).</li>
+              </ul>
+            </li>
+            <li>روی دکمه <strong>«نصب و فعال‌سازی همهٔ موارد یافت‌شده»</strong> کلیک کنید. ویزارد به‌صورت خودکار:
+              <ul>
+                <li><code>maplibre-gl.mjs</code>، <code>maplibre-gl-worker.mjs</code> و <code>maplibre-gl.css</code> را در <code>assets/vendor/maplibre-gl/</code> نصب می‌کند.</li>
+                <li><code>osm2pgsql.exe</code> را در <code>storage/fleet-offline/tools/osm2pgsql/</code> استخراج می‌کند (ویندوز).</li>
+                <li>MD5 فایل <code>.osm.pbf</code> را چک کرده، آن را به <code>geo-service/data/iran-latest.osm.pbf</code> منتقل/کپی می‌کند و <code>.sha256</code> می‌سازد.</li>
+                <li>کلید ۶۴ کاراکتری <code>HMAC-SHA256</code> تولید کرده و همزمان <code>storage/fleet-offline/fleet-geo.local.php</code> و <code>geo-service/.env.local.php</code> را (با <code>chmod 0600</code> و <code>FLEET_GEO_ROUTE_MODE=auto</code>) می‌نویسد.</li>
+                <li>اسکریپت‌های آماده <code>setup-native-windows.ps1</code>، <code>setup-native-linux.sh</code> و تنظیمات <code>apache-fleet-geo-native.conf</code> و <code>nginx-fleet-geo-native.conf</code> را در <code>storage/fleet-offline/generated/</code> تولید می‌کند.</li>
+              </ul>
+            </li>
+          </ol>
+          <details class="fold">
+            <summary>تنظیم اختیاری/دائمی در <code>config.php</code> (اگر می‌خواهید کلید HMAC قفل شود)</summary>
+            <div class="fold-body">
+              <div class="code-block">
+                <div class="code-head"><span class="code-title"><span class="code-lang">PHP</span> بخش fleet_geo در config.php (در صورت تنظیم، بر fleet-geo.local.php اولویت دارد)</span><button class="copy-btn" type="button">کپی</button></div>
+                <pre><code>'fleet_geo' =&gt; [
+    'enabled' =&gt; true,
+    'strict_routing' =&gt; false,          // false = حالت دوگانه هوشمند (پیشنهادی)
+    'base_url' =&gt; 'https://127.0.0.1:8443',
+    'hmac_secret' =&gt; 'PASTE_64_HEX_SECRET_MATCHING_ENV_LOCAL_PHP',
+    'connect_timeout' =&gt; 2,
+    'timeout' =&gt; 12,
+],</code></pre>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="map-stage">
+          <div class="map-stage-head">
+            <strong>گام ۳ — ورود نقشه پایه استان‌های تهران و البرز (<code>001</code> ← <code>osm2pgsql Flex Lua</code> ← <code>003</code>)</strong>
+            <span class="map-stage-tag">۷۰–۸۰٪ صرفه‌جویی در دیسک</span>
+          </div>
+          <ul>
+            <li><strong><code>001-fleet-geo.sql</code>:</strong> افزونه‌های <code>postgis</code>، <code>pgcrypto</code>، <code>pg_trgm</code>، <code>hstore</code>، تابع نرمال‌سازی فارسی <code>fleet_geo_normalize_fa</code>، جداول <code>fleet_geo_places</code>، <code>fleet_geo_coverage</code>، <code>fleet_geo_nonces</code>، <code>fleet_geo_rate_limits</code> و ایندکس تریگرام <code>GIN</code> را می‌سازد.</li>
+            <li><strong><code>osm2pgsql -O flex -S geo-service/import/tehran-alborz.lua</code>:</strong> هنگام خواندن <code>iran-latest.osm.pbf</code> (~۲۳۰ MB)، با <code>object:get_bbox()</code> فقط اشیای داخل کادر <code>50.00..53.40°E, 34.70..36.50°N</code> را وارد <code>fleet_osm_point</code>، <code>fleet_osm_line</code> و <code>fleet_osm_polygon</code> (در <code>SRID 3857</code>) می‌کند و مغازه‌های خرد/سوپرمارکت‌ها و پلاک‌های نامربوط را حذف می‌نماید.</li>
+            <li><strong><code>003-derive-coverage-from-osm.sql</code> (حتماً قبل از <code>002</code>!):</strong> مرز رسمی دو استان <strong>تهران و البرز</strong> (<code>admin_level = 4</code>) را ترکیب و با کد <code>tehran-alborz-v1</code> در <code>fleet_geo_coverage</code> فعال می‌کند و رکوردهای بیرون از مرز را (در حالت پیش‌فرض <code>fleet.prune_outside = 'true'</code>) هرس می‌کند.</li>
+          </ul>
+        </div>
+
+        <div class="map-stage">
+          <div class="map-stage-head">
+            <strong>گام ۴ — افزودن پایگاه جست‌وجو (<code>002</code>) و لایه‌های شهری ۶۱گانه</strong>
+            <span class="map-stage-tag">تکرارپذیر · بدون شلوغی</span>
+          </div>
+          <p><strong><code>002-import-osm-places.sql</code></strong> تمام خیابان‌ها، میادین، محله‌ها، شهرها، ایستگاه‌های مترو/اتوبوس و اماکن عمومی نام‌دار داخل پوشش <code>tehran-alborz-v1</code> را با UUID پایدار (نوع v5 بر مبنای <code>osm:node:*</code> / <code>osm:area:*</code> / <code>osm:street:*</code>) وارد <code>fleet_geo_places</code> می‌کند (بدون دست‌کاری مقصدهای سازمانی و منازل محرمانه!). پس از این گام، این لایه‌ها به‌صورت خودکار در نقشه نمایش داده می‌شوند:</p>
+          <div class="grid-3">
+            <div class="mini-box">
+              <strong>محدوده‌ها و طرح‌های رسمی تهران</strong>
+              <ul>
+                <li>۲۲ منطقه شهرداری تهران و مناطق کرج (<code>admin_level=9/10</code>)</li>
+                <li><strong>طرح ترافیک:</strong> رابطه OSM <code>6947428</code> (۲۲۳ نقطه · شنبه تا چهارشنبه ۰۶:۳۰–۱۸:۰۰)</li>
+                <li><strong>آلودگی هوا:</strong> رابطه OSM <code>6950174</code> (۲۷۱ نقطه · ش–چ ۰۶:۳۰–۱۸:۰۰، پنج‌شنبه ۰۶:۳۰–۱۳:۰۰)</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>۵ دسته مکان عمومی برگزیده (POI)</strong>
+              <ul>
+                <li>خطوط (۱ تا ۷ با رنگ رسمی) و ایستگاه‌های <strong>مترو</strong></li>
+                <li><strong>حمل‌ونقل همگانی</strong> (BRT، اتوبوس، تاکسی، پایانه‌ها)</li>
+                <li><strong>مراکز درمانی</strong> (بیمارستان، درمانگاه، داروخانه)</li>
+                <li><strong>اماکن دولتی و عمومی</strong> (وزارتخانه، شهرداری، دانشگاه، دادگستری)</li>
+                <li><strong>مراکز نظامی و انتظامی</strong> (کلانتری، پادگان، پلیس)</li>
+              </ul>
+            </div>
+            <div class="mini-box">
+              <strong>شبکه معابر و ظاهر روز/شب</strong>
+              <ul>
+                <li>بزرگراه، رمپ/لوپ <code>*_link</code>، میدان، خیابان اصلی/فرعی و کوچه</li>
+                <li>تفکیک <strong>تونل / سطح / پل</strong> + فلش یک‌طرفه</li>
+                <li>فضای سبز، آبراه‌ها، محوطه بیمارستانی، ساختمان‌های ۲D و <strong>۳D (زوم بالا)</strong></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-stage">
+          <div class="map-stage-head">
+            <strong>گام ۵ — افزودن مسیریابی دقیق خیابانی (<code>004</code>)، ایندکس سرعت (<code>005</code>)، HTTPS و کش</strong>
+            <span class="map-stage-tag">مسیریابی بومی بدون Valhalla</span>
+          </div>
+          <ul>
+            <li><strong><code>004-build-pgrouting-network.sql</code>:</strong> خیابان‌های قابل تردد خودرو را با <code>ST_DumpSegments</code> به قطعات دقیق ۲نقطه‌ای تبدیل کرده، قوانین <strong>یک‌طرفه (<code>oneway</code>)، میادین (<code>roundabout</code>) و بزرگراه‌ها</strong> را اعمال و جداول <code>fleet_geo_road_edges</code> و <code>fleet_geo_road_vertices</code> را می‌سازد (کاملاً سازگار با <strong>pgRouting 4.0.3</strong>، بدون <code>pgr_createTopology</code> منسوخ!).</li>
+            <li><strong><code>005-map-tile-indexes.sql</code>:</strong> ایندکس‌های مکانی <code>Partial GiST</code> برای رندر سریع کاشی‌های برداری MVT در زوم‌های <code>7..14</code> (با overzoom روان GPU تا <code>z19</code>) و پاسخ آنی <code>/zones</code>.</li>
+            <li><strong>HTTPS لوپ‌بک (<code>127.0.0.1:8443</code>):</strong> گواهی self-signed دارای <code>SAN</code> (<code>IP:127.0.0.1, DNS:localhost</code>) در <code>storage/fleet-offline/certs/</code> + VirtualHost Apache/Nginx با محدودیت <code>Require local</code>.</li>
+            <li><strong>کش فشرده دیسکی (<code>warm-tile-cache.php</code>):</strong> کاشی‌های تهران و کرج (زوم ۸ تا ۱۲) را با فشرده‌سازی <code>gzip</code> و <code>ETag/304</code> از پیش می‌سازد تا نقشه در اولین بازشدن لحظه‌ای بارگذاری شود.</li>
+          </ul>
+        </div>
+
+        <div class="map-stage">
+          <div class="map-stage-head">
+            <strong>گام ۶ — چگونه نقشه جدید، آپدیت ماهانه یا استان‌های دیگر اضافه کنیم؟</strong>
+            <span class="map-stage-tag">توسعه و افزودن نقشه</span>
+          </div>
+          <div class="grid-3">
+            <div class="mini-box">
+              <strong>الف) به‌روزرسانی نقشه فعلی (ماهانه)</strong>
+              <p>فایل جدید <code>iran-latest.osm.pbf</code> را از Geofabrik گرفته، داخل <code>storage/fleet-offline/</code> جایگزین کنید، یک‌بار ویزارد پنل را بزنید (یا مستقیم به <code>geo-service/data/</code> کپی کنید) و اسکریپت را با <code>-ForceReimport -WithRouting -WarmCache</code> اجرا کنید. مقصدهای سازمانی و منازل محرمانه حفظ می‌شوند!</p>
+            </div>
+            <div class="mini-box">
+              <strong>ب) افزودن استان یا منطقه جدید</strong>
+              <p>۱) در <code>geo-service/import/tehran-alborz.lua</code> مقادیر <code>BBOX_MIN/MAX_LON/LAT</code> را گسترش دهید (یا در اسکریپت ویندوز <code>-KeepAllIran</code> بدهید).<br>
+              ۲) در <code>geo-service/sql/003-derive-coverage-from-osm.sql</code> نام فارسی استان جدید (مثلاً <code>'%قم%'</code> یا <code>'%قزوین%'</code>) را به شرط <code>admin_level = '4'</code> اضافه کنید.<br>
+              ۳) در <code>assets/fleet-map.js</code> مقدار <code>maxBounds</code> را متناسب کنید.<br>
+              ۴) با <code>-ForceReimport -WithRouting -WarmCache</code> اجرا و کش را پاک کنید.</p>
+            </div>
+            <div class="mini-box">
+              <strong>پ) افزودن نقاط/نقشه سازمانی اختصاصی</strong>
+              <p><strong>روش ۱ (تکی روی نقشه):</strong> با مجوز <code>fleet.destination.manage</code> روی نقشه کلیک کنید ← در کارت «ثبت مقصد سازمانی» کد و عنوان را وارد و ذخیره کنید.<br>
+              <strong>روش ۲ (گروهی با CSV):</strong> مطابق <code>organization-places.template.csv</code> فایل بسازید و <code>import-organization-places.php</code> را اجرا کنید (<a href="#sec-maint">بخش ۱۰</a>).</p>
+            </div>
+          </div>
+          <p class="callout info" style="margin-bottom:0"><strong>ادغام چند فایل <code>.osm.pbf</code> (در صورت نیاز):</strong> اگر دو فایل برش‌خورده جداگانه دارید، قبل از ورود روی سیستم اینترنت‌دار با دستور <code>osmium merge map1.osm.pbf map2.osm.pbf -o iran-latest.osm.pbf</code> آن‌ها را به یک فایل واحد تبدیل کرده و سپس داخل <code>storage/fleet-offline/</code> قرار دهید.</p>
+        </div>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="ms-drop"> فایل‌های <code>maplibre-gl-6.20.0.tgz</code>، <code>iran-latest.osm.pbf</code> (+ <code>.md5</code>) و (در ویندوز) <code>osm2pgsql-2.3.1-x64.zip</code> در <code>storage/fleet-offline/</code> کپی شدند.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="ms-wiz"> ویزارد «نصب بستهٔ نقشه آفلاین» اجرا شد و فایل‌های <code>geo-service/.env.local.php</code> و <code>storage/fleet-offline/generated/*</code> ساخته شدند.</label>
+        </div>
+      </section>
+
+      <!-- 9. Complete All-in-One Scripts -->
+      <section class="card" id="sec-scripts">
+        <div class="card-head">
+          <span class="step-pill">۹</span>
+          <div>
+            <h2>اسکریپت کامل و آماده برای فعال‌سازی تمام امکانات نقشه</h2>
+            <small>دو انتخاب دارید: (۱) اجرای تک‌خطی اسکریپت خودکار تولیدشده توسط ویزارد، یا (۲) اسکریپت کامل دستی از صفر تا صد.</small>
+          </div>
+        </div>
+
+        <h3>۹-۱) اجرای تک‌خطی خودکار (پیشنهادی — همه امکانات فعال)</h3>
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">ویندوز (PowerShell 5.1)</button>
+            <button type="button" class="tab-btn" data-tab="linux">لینوکس (Bash)</button>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="win">
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> حالت استاندارد روی درایو C: (Run as Administrator)</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>cd C:\xampp\htdocs\ticket
+
+powershell -ExecutionPolicy Bypass -File .\storage\fleet-offline\generated\setup-native-windows.ps1 `
+  -PgSuperUser postgres `
+  -PgSuperPassword "YOUR_POSTGRES_PASSWORD" `
+  -CacheMB 1024 `
+  -WithRouting `
+  -WarmCache `
+  -ConfigureApache</code></pre>
+            </div>
+
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> حالت کم‌مصرف درایو C: — ذخیره کامل جداول نقشه روی درایو D: (Tablespace)</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code># ساخت پوشه Tablespace روی درایو D: و اعطای دسترسی به سرویس PostgreSQL
+New-Item -ItemType Directory -Path 'D:\pgdata\fleet_geo_ts' -Force | Out-Null
+icacls 'D:\pgdata\fleet_geo_ts' /grant 'NETWORK SERVICE:(OI)(CI)F' /T | Out-Null
+
+cd C:\xampp\htdocs\ticket
+powershell -ExecutionPolicy Bypass -File .\storage\fleet-offline\generated\setup-native-windows.ps1 `
+  -PgSuperUser postgres `
+  -PgSuperPassword "YOUR_POSTGRES_PASSWORD" `
+  -TablespaceDir 'D:\pgdata\fleet_geo_ts' `
+  -CacheMB 1024 `
+  -WithRouting `
+  -WarmCache `
+  -ConfigureApache</code></pre>
+            </div>
+
+            <details class="fold">
+              <summary>جدول کامل هر ۱۱ سوئیچ <code>setup-native-windows.ps1</code></summary>
+              <div class="fold-body">
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>پارامتر / سوئیچ</th><th>پیش‌فرض</th><th>توضیح کامل</th></tr></thead>
+                    <tbody>
+                      <tr><td class="ltr">-PgSuperUser</td><td class="ltr">'postgres'</td><td>نام کاربر سوپریوزر PostgreSQL برای ساخت دیتابیس، نقش <code>fleet_geo</code> و افزونه‌ها.</td></tr>
+                      <tr><td class="ltr">-PgSuperPassword</td><td class="ltr">''</td><td>رمز کاربر <code>postgres</code> (اگر خالی باشد به‌صورت امن پرسیده می‌شود).</td></tr>
+                      <tr><td class="ltr">-CacheMB</td><td class="ltr">1024</td><td>حافظه کش RAM برای <code>osm2pgsql</code> (در حالت <code>-Slim</code> یا <code>-KeepAllIran</code>؛ برای رم ۴GB مقدار 512–1024).</td></tr>
+                      <tr><td class="ltr">-TablespaceDir</td><td class="ltr">''</td><td>مسیر خالی روی درایو دیگر (مثل <code>D:\pgdata\fleet_geo_ts</code>) برای رفع کمبود فضای <code>C:</code>.</td></tr>
+                      <tr><td class="ltr">-WithRouting</td><td>خودکار (پیش‌فرض فعال)</td><td>از <code>r9</code> در صورت نصب‌بودن <code>pgrouting</code> گراف فشرده <code>004-build-pgrouting-network.sql</code> به‌صورت خودکار ساخته می‌شود؛ افزودن <code>-WithRouting</code> آن را اجباری بازسازی می‌کند. (حتی بدون <code>pgrouting</code>، موتور داخلی <code>osm_astar</code> مسیر را از خیابان‌های مجاز می‌کشد.)</td></tr>
+                      <tr><td class="ltr">-SkipRouting</td><td>خاموش</td><td>ردکردن ساخت گراف <code>pgRouting</code> (مسیریابی خیابانی همچنان با موتور داخلی PostGIS <code>osm_astar</code> فعال می‌ماند).</td></tr>
+                      <tr><td class="ltr">-WarmCache</td><td>خاموش</td><td>پیش‌ساخت کش فشرده <code>gzip</code> کاشی‌های تهران و کرج (زوم ۸ تا ۱۲) با <code>warm-tile-cache.php</code>.</td></tr>
+                      <tr><td class="ltr">-ConfigureApache</td><td>خاموش</td><td>پیکربندی خودکار <code>php.ini</code> و <code>httpd.conf</code> XAMPP (افزودن <code>libpq.dll</code>، <code>mod_ssl</code> و <code>Include</code> بدون BOM همراه بکاپ).</td></tr>
+                      <tr><td class="ltr">-Slim</td><td>خاموش</td><td>حالت دیسکی <code>--slim --drop</code> مخصوص سرورهای با رم خیلی کم (&lt; ۲.۵ GB).</td></tr>
+                      <tr><td class="ltr">-IndexesOnly</td><td>خاموش</td><td>ردکردن ورود مجدد PBF و اجرای فقط <code>005-map-tile-indexes.sql</code> (سریع برای ارتقا).</td></tr>
+                      <tr><td class="ltr">-ForceReimport</td><td>خاموش</td><td>ورود مجدد کامل <code>iran-latest.osm.pbf</code> (مناسب به‌روزرسانی ماهانه نقشه).</td></tr>
+                      <tr><td class="ltr">-KeepAllIran</td><td>خاموش</td><td>ورود کل ایران با <code>--hstore-all</code> (بسیار سنگین‌تر!). برای تهران و البرز <strong>خاموش بگذارید</strong>.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">Bash</span> اجرای خودکار کامل لینوکس (pgRouting + SSL + Apache/Nginx + کش)</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>cd /var/www/ticket
+
+# ۱) اجرای اسکریپت کامل تولیدشده توسط ویزارد (با مسیریابی خیابانی pgRouting)
+sudo bash storage/fleet-offline/generated/setup-native-linux.sh --with-routing
+
+# ۲) فعال‌سازی VirtualHost امن لوپ‌بک در Apache (پورت 8443)
+sudo cp storage/fleet-offline/generated/apache-fleet-geo-native.conf /etc/apache2/sites-available/fleet-geo.conf
+sudo a2ensite fleet-geo.conf
+sudo apache2ctl configtest
+sudo systemctl reload apache2
+
+# --- اگر از Nginx + PHP-FPM استفاده می‌کنید به‌جای دستورات Apache بالا: ---
+# sudo cp storage/fleet-offline/generated/nginx-fleet-geo-native.conf /etc/nginx/sites-available/fleet-geo.conf
+# sudo ln -sf /etc/nginx/sites-available/fleet-geo.conf /etc/nginx/sites-enabled/fleet-geo.conf
+# sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+
+# ۳) پیش‌گرم‌کردن کش فشرده gzip کاشی‌ها (تهران و کرج، زوم ۸ تا ۱۲)
+sudo -u www-data php geo-service/import/warm-tile-cache.php --min-z=8 --max-z=12 --reset</code></pre>
+            </div>
+            <p><small>سوئیچ‌های <code>setup-native-linux.sh</code>: <code>--with-routing</code> (ساخت گراف pgRouting) · <code>--force-reimport</code> (ورود مجدد PBF) · <code>--keep-all-iran</code> (ورود کل ایران بدون فیلتر Flex).</small></p>
+          </div>
+        </div>
+
+        <h3>۹-۲) اسکریپت جامع مستقل (گام‌به‌گام دستی از صفر تا صد — تمام امکانات نقشه)</h3>
+        <p>این اسکریپت‌ها تمام مراحل (ساخت نقش و دیتابیس + ۵ افزونه + <code>001</code> + <code>osm2pgsql Flex Lua</code> + <code>003</code> + <code>002</code> + <code>004</code> + <code>005</code> + صدور گواهی SSL با SAN + تنظیم وب‌سرور + پیش‌گرم‌کردن کش کاشی) را شفاف و بدون وابستگی اجرا می‌کنند. <strong>رمز <code>DbPass</code> را دقیقاً مطابق مقدار <code>FLEET_GEO_PG_PASSWORD</code> در فایل <code>geo-service/.env.local.php</code> بگذارید.</strong></p>
+
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">اسکریپت کامل دستی ویندوز (PowerShell 5.1)</button>
+            <button type="button" class="tab-btn" data-tab="linux">اسکریپت کامل دستی لینوکس (Bash)</button>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="win">
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">PowerShell</span> full-map-setup-windows.ps1 — کل پایپ‌لاین نقشه با همه امکانات</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code># ==============================================================================
+# Fleet Offline Map 1.64.0 (r8) - Full All-In-One Manual Setup (Windows PS 5.1)
+# Pure ASCII script strings (safe in PowerShell 5.1) + PGCLIENTENCODING=UTF8
+# ==============================================================================
+$ErrorActionPreference = 'Stop'
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$env:PGCLIENTENCODING = 'UTF8'
+
+# --- Paths &amp; credentials (adjust to match your server) ---
+$AppRoot       = 'C:\xampp\htdocs\ticket'
+$PgBin         = 'C:\Program Files\PostgreSQL\16\bin'
+$PhpExe        = 'C:\xampp\php\php.exe'
+$OpenSsl       = 'C:\xampp\apache\bin\openssl.exe'
+$HttpdExe      = 'C:\xampp\apache\bin\httpd.exe'
+$HttpdConf     = 'C:\xampp\apache\conf\httpd.conf'
+$Osm2Pgsql     = Join-Path $AppRoot 'storage\fleet-offline\tools\osm2pgsql\osm2pgsql-bin\osm2pgsql.exe'
+$PbfFile       = Join-Path $AppRoot 'geo-service\data\iran-latest.osm.pbf'
+$LuaStyle      = Join-Path $AppRoot 'geo-service\import\tehran-alborz.lua'
+$CertDir       = Join-Path $AppRoot 'storage\fleet-offline\certs'
+$GenDir        = Join-Path $AppRoot 'storage\fleet-offline\generated'
+$TablespaceDir = ''      # Optional if C: is low on space, e.g. 'D:\pgdata\fleet_geo_ts'
+$UseSlimMode   = $false  # Set $true only if free RAM is below 2.5 GB
+$CacheMB       = 1024
+
+$DbHost      = '127.0.0.1'
+$DbPort      = '5432'
+$DbName      = 'fleet_geo'
+$DbUser      = 'fleet_geo'
+$DbPass      = 'PUT_FLEET_GEO_PG_PASSWORD_HERE'
+$PgSuperUser = 'postgres'
+$PgSuperPass = 'PUT_POSTGRES_SUPERUSER_PASSWORD_HERE'
+$TlsPort     = 8443
+
+$Psql = Join-Path $PgBin 'psql.exe'
+foreach ($req in @($Psql, $PhpExe, $Osm2Pgsql, $PbfFile, $LuaStyle)) {
+  if (-not (Test-Path $req)) { throw "Required file not found: $req" }
+}
+
+function Invoke-PsqlFile([string]$User, [string]$Pass, [string]$Database, [string]$FilePath) {
+  Write-Host "&gt;&gt; SQL: $(Split-Path -Leaf $FilePath)" -ForegroundColor Cyan
+  $env:PGPASSWORD = $Pass
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    &amp; $Psql -v ON_ERROR_STOP=1 -h $DbHost -p $DbPort -U $User -d $Database -f $FilePath
+    if ($LASTEXITCODE -ne 0) { throw "psql failed on $FilePath (exit $LASTEXITCODE)" }
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
+}
+
+function Invoke-PsqlText([string]$User, [string]$Pass, [string]$Database, [string]$SqlText) {
+  $tmp = Join-Path $env:TEMP ("fleet_sql_" + [guid]::NewGuid().ToString('N') + ".sql")
+  [System.IO.File]::WriteAllText($tmp, $SqlText, $Utf8NoBom)
+  try { Invoke-PsqlFile $User $Pass $Database $tmp } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
+}
+
+try {
+  # [1/9] Create role, optional tablespace, database &amp; 5 PostgreSQL extensions
+  Invoke-PsqlText $PgSuperUser $PgSuperPass 'postgres' @"
+DO `$`$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$DbUser') THEN
+    CREATE ROLE $DbUser LOGIN PASSWORD '$DbPass';
+  ELSE
+    ALTER ROLE $DbUser WITH PASSWORD '$DbPass';
+  END IF;
+END `$`$;
+"@
+
+  $tsClause = ''
+  if ($TablespaceDir -ne '') {
+    New-Item -ItemType Directory -Path $TablespaceDir -Force | Out-Null
+    icacls $TablespaceDir /grant 'NETWORK SERVICE:(OI)(CI)F' /T | Out-Null
+    $tsLoc = $TablespaceDir -replace '\\', '/'
+    $env:PGPASSWORD = $PgSuperPass
+    $tsExists = (&amp; $Psql -tAc "SELECT 1 FROM pg_tablespace WHERE spcname='fleet_geo_ts'" -h $DbHost -p $DbPort -U $PgSuperUser -d postgres).Trim()
+    if ($tsExists -ne '1') {
+      Invoke-PsqlText $PgSuperUser $PgSuperPass 'postgres' "CREATE TABLESPACE fleet_geo_ts OWNER $DbUser LOCATION '$tsLoc';"
+    }
+    $tsClause = ' TABLESPACE fleet_geo_ts'
+  }
+
+  $env:PGPASSWORD = $PgSuperPass
+  $dbExists = (&amp; $Psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DbName'" -h $DbHost -p $DbPort -U $PgSuperUser -d postgres).Trim()
+  if ($dbExists -ne '1') {
+    Invoke-PsqlText $PgSuperUser $PgSuperPass 'postgres' "CREATE DATABASE $DbName OWNER $DbUser ENCODING 'UTF8'$tsClause;"
+  }
+
+  Invoke-PsqlText $PgSuperUser $PgSuperPass $DbName @"
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS pgrouting;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS hstore;
+GRANT ALL ON SCHEMA public TO $DbUser;
+ALTER DATABASE $DbName OWNER TO $DbUser;
+"@
+
+  # [2/9] Base schema + Persian normalizer + GIN trigram search index
+  Invoke-PsqlFile $DbUser $DbPass $DbName (Join-Path $AppRoot 'geo-service\sql\001-fleet-geo.sql')
+
+  # [3/9] Stream-import Tehran &amp; Alborz ONLY via osm2pgsql Flex Lua
+  Write-Host "&gt;&gt; Importing PBF with osm2pgsql Flex Lua (Tehran &amp; Alborz bbox)..." -ForegroundColor Cyan
+  $env:PGPASSWORD = $DbPass
+  $osmArgs = @('--create', '--output=flex', "--style=$LuaStyle", '-H', $DbHost, '-P', $DbPort, '-U', $DbUser, '-d', $DbName)
+  if ($UseSlimMode) { $osmArgs += @('--slim', '--drop', '-C', "$CacheMB") }
+  $osmArgs += $PbfFile
+  $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try {
+    &amp; $Osm2Pgsql @osmArgs
+    if ($LASTEXITCODE -ne 0) { throw "osm2pgsql exited with code $LASTEXITCODE" }
+  } finally { $ErrorActionPreference = $prevEap }
+
+  # [4/9] Derive official Tehran &amp; Alborz MultiPolygon coverage (003 BEFORE 002!)
+  $pbfSha = (Get-FileHash $PbfFile -Algorithm SHA256).Hash.ToLower()
+  $sql003 = [System.IO.File]::ReadAllText((Join-Path $AppRoot 'geo-service\sql\003-derive-coverage-from-osm.sql'), $Utf8NoBom)
+  Invoke-PsqlText $DbUser $DbPass $DbName ("SET fleet.pbf_sha256 = '$pbfSha';`nSET fleet.prune_outside = 'true';`n" + $sql003)
+
+  # [5/9] Import public OSM roads, squares, neighbourhoods &amp; POIs for live search + black pins
+  Invoke-PsqlFile $DbUser $DbPass $DbName (Join-Path $AppRoot 'geo-service\sql\002-import-osm-places.sql')
+
+  # [6/9] Build pgRouting 4.0 drivable street network graph (exact street-by-street routes)
+  Invoke-PsqlFile $DbUser $DbPass $DbName (Join-Path $AppRoot 'geo-service\sql\004-build-pgrouting-network.sql')
+
+  # [7/9] Build Partial GiST spatial indexes for fast MVT tile rendering &amp; /zones
+  Invoke-PsqlFile $DbUser $DbPass $DbName (Join-Path $AppRoot 'geo-service\sql\005-map-tile-indexes.sql')
+
+  # [8/9] Generate self-signed loopback HTTPS certificate (with SAN) &amp; include Apache vhost
+  New-Item -ItemType Directory -Path $CertDir -Force | Out-Null
+  New-Item -ItemType Directory -Path $GenDir -Force | Out-Null
+  $crt = Join-Path $CertDir 'server.crt'
+  $key = Join-Path $CertDir 'server.key'
+  if (-not (Test-Path $crt) -or -not (Test-Path $key)) {
+    $san = Join-Path $env:TEMP 'fleet_san.cnf'
+    [System.IO.File]::WriteAllText($san, "[req]`ndefault_bits=2048`nprompt=no`ndefault_md=sha256`nx509_extensions=v3_req`ndistinguished_name=dn`n[dn]`nCN=127.0.0.1`n[v3_req]`nsubjectAltName=@alt_names`n[alt_names]`nIP.1=127.0.0.1`nDNS.1=localhost`n", $Utf8NoBom)
+    &amp; $OpenSsl req -x509 -nodes -days 1825 -newkey rsa:2048 -keyout $key -out $crt -config $san
+    Remove-Item $san -ErrorAction SilentlyContinue
+  }
+  $vhostPath = Join-Path $GenDir 'apache-fleet-geo-native.conf'
+  $docRoot = ($AppRoot -replace '\\', '/') + '/geo-service/public'
+  $crtPosix = $crt -replace '\\', '/'
+  $keyPosix = $key -replace '\\', '/'
+  $vhostBody = "Listen 127.0.0.1:$TlsPort https`r`n`r`n&lt;VirtualHost 127.0.0.1:$TlsPort&gt;`r`n    ServerName 127.0.0.1`r`n    DocumentRoot `"$docRoot`"`r`n    SSLEngine on`r`n    SSLCertificateFile `"$crtPosix`"`r`n    SSLCertificateKeyFile `"$keyPosix`"`r`n    &lt;Directory `"$docRoot`"&gt;`r`n        AllowOverride All`r`n        Require local`r`n        FallbackResource /index.php`r`n    &lt;/Directory&gt;`r`n&lt;/VirtualHost&gt;`r`n"
+  if (-not (Test-Path $vhostPath)) { [System.IO.File]::WriteAllText($vhostPath, $vhostBody, $Utf8NoBom) }
+  $incPosix = $vhostPath -replace '\\', '/'
+  $hConf = [System.IO.File]::ReadAllText($HttpdConf, $Utf8NoBom)
+  if ($hConf -notmatch 'apache-fleet-geo-native\.conf') {
+    Copy-Item $HttpdConf "$HttpdConf.bak-fleet-$(Get-Date -Format 'yyyyMMddHHmm')" -Force
+    $hConf = $hConf.TrimEnd() + "`r`nInclude `"$incPosix`"`r`n"
+    [System.IO.File]::WriteAllText($HttpdConf, $hConf, $Utf8NoBom)
+  }
+  &amp; $HttpdExe -t
+
+  Write-Host "`n&gt;&gt; Restart Apache from XAMPP Control Panel, then run step [9/9] warm-tile-cache:" -ForegroundColor Yellow
+  Write-Host "   &amp; '$PhpExe' '$AppRoot\geo-service\import\warm-tile-cache.php' --min-z=8 --max-z=12 --reset" -ForegroundColor White
+  Write-Host "`nALL STEPS COMPLETED SUCCESSFULLY!" -ForegroundColor Green
+} finally {
+  $env:PGPASSWORD = ''
+}</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-title"><span class="code-lang">Bash</span> full-map-setup-linux.sh — کل پایپ‌لاین نقشه در لینوکس با همه امکانات</span>
+                <button class="copy-btn" type="button">کپی</button>
+              </div>
+              <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+export PGCLIENTENCODING=UTF8
+
+APP_ROOT="/var/www/ticket"
+PBF_FILE="$APP_ROOT/geo-service/data/iran-latest.osm.pbf"
+LUA_STYLE="$APP_ROOT/geo-service/import/tehran-alborz.lua"
+CERT_DIR="$APP_ROOT/storage/fleet-offline/certs"
+DB_HOST="127.0.0.1"
+DB_PORT="5432"
+DB_NAME="fleet_geo"
+DB_USER="fleet_geo"
+DB_PASS="PUT_FLEET_GEO_PG_PASSWORD_HERE"   # مطابق geo-service/.env.local.php
+TLS_PORT="8443"
+
+# [1/9] ساخت نقش، دیتابیس و ۵ افزونه PostgreSQL
+sudo -u postgres psql -v ON_ERROR_STOP=1 &lt;&lt;SQL
+DO \$\$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${DB_USER}') THEN
+    CREATE ROLE ${DB_USER} LOGIN PASSWORD '${DB_PASS}';
+  ELSE
+    ALTER ROLE ${DB_USER} WITH PASSWORD '${DB_PASS}';
+  END IF;
+END \$\$;
+SQL
+
+sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${DB_NAME}'" | grep -q 1 || \
+  sudo -u postgres createdb -O "${DB_USER}" -E UTF8 "${DB_NAME}"
+
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${DB_NAME}" &lt;&lt;SQL
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS pgrouting;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS hstore;
+GRANT ALL ON SCHEMA public TO ${DB_USER};
+SQL
+
+# [2/9] ساختار پایه و ایندکس تریگرام (001)
+PGPASSWORD="$DB_PASS" psql -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+  -f "$APP_ROOT/geo-service/sql/001-fleet-geo.sql"
+
+# [3/9] ورود کم‌حجم تهران و البرز با Flex Lua (برای رم کم: --slim --drop -C 512 اضافه کنید)
+PGPASSWORD="$DB_PASS" osm2pgsql --create --output=flex --style="$LUA_STYLE" \
+  -H "$DB_HOST" -P "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" "$PBF_FILE"
+
+# [4/9] استخراج مرز رسمی تهران و البرز (003 پیش از 002!)
+PBF_SHA="$(sha256sum "$PBF_FILE" | awk '{print $1}')"
+{
+  echo "SET fleet.pbf_sha256 = '${PBF_SHA}';"
+  echo "SET fleet.prune_outside = 'true';"
+  cat "$APP_ROOT/geo-service/sql/003-derive-coverage-from-osm.sql"
+} | PGPASSWORD="$DB_PASS" psql -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME"
+
+# [5/9] استخراج مکان‌های عمومی برای جست‌وجوی زنده و پین‌های مشکی (002)
+PGPASSWORD="$DB_PASS" psql -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+  -f "$APP_ROOT/geo-service/sql/002-import-osm-places.sql"
+
+# [6/9] ساخت گراف شبکه معابر pgRouting برای مسیریابی دقیق خیابانی (004)
+PGPASSWORD="$DB_PASS" psql -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+  -f "$APP_ROOT/geo-service/sql/004-build-pgrouting-network.sql"
+
+# [7/9] ساخت ایندکس‌های مکانی سریع Partial GiST (005)
+PGPASSWORD="$DB_PASS" psql -v ON_ERROR_STOP=1 -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+  -f "$APP_ROOT/geo-service/sql/005-map-tile-indexes.sql"
+
+# [8/9] صدور گواهی SSL لوپ‌بک دارای SAN
+sudo mkdir -p "$CERT_DIR"
+if [[ ! -f "$CERT_DIR/server.crt" || ! -f "$CERT_DIR/server.key" ]]; then
+  sudo openssl req -x509 -nodes -days 1825 -newkey rsa:2048 \
+    -keyout "$CERT_DIR/server.key" -out "$CERT_DIR/server.crt" \
+    -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+  sudo chmod 0600 "$CERT_DIR/server.key"
+fi
+sudo chown -R www-data:www-data "$APP_ROOT/storage/fleet-offline"
+
+# [9/9] فعال‌سازی Apache vhost و پیش‌گرم‌کردن کش کاشی (زوم 8..12)
+sudo cp "$APP_ROOT/storage/fleet-offline/generated/apache-fleet-geo-native.conf" /etc/apache2/sites-available/fleet-geo.conf
+sudo a2ensite fleet-geo.conf
+sudo apache2ctl configtest &amp;&amp; sudo systemctl reload apache2
+sudo -u www-data php "$APP_ROOT/geo-service/import/warm-tile-cache.php" --min-z=8 --max-z=12 --reset
+echo "ALL MAP FEATURES INSTALLED SUCCESSFULLY!"</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <details class="fold">
+          <summary>نمونه فایل تنظیم وب‌سرور Apache و Nginx (پورت امن <code>127.0.0.1:8443</code>)</summary>
+          <div class="fold-body">
+            <div class="grid-2">
+              <div class="code-block">
+                <div class="code-head"><span class="code-title"><span class="code-lang">Apache</span> apache-fleet-geo-native.conf</span><button class="copy-btn" type="button">کپی</button></div>
+                <pre><code>Listen 127.0.0.1:8443 https
+&lt;VirtualHost 127.0.0.1:8443&gt;
+  ServerName 127.0.0.1
+  DocumentRoot "C:/xampp/htdocs/ticket/geo-service/public"
+  SSLEngine on
+  SSLCertificateFile    "C:/xampp/htdocs/ticket/storage/fleet-offline/certs/server.crt"
+  SSLCertificateKeyFile "C:/xampp/htdocs/ticket/storage/fleet-offline/certs/server.key"
+  &lt;Directory "C:/xampp/htdocs/ticket/geo-service/public"&gt;
+    AllowOverride All
+    Require local
+    FallbackResource /index.php
+  &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-head"><span class="code-title"><span class="code-lang">Nginx</span> nginx-fleet-geo-native.conf</span><button class="copy-btn" type="button">کپی</button></div>
+                <pre><code>server {
+  listen 127.0.0.1:8443 ssl;
+  server_name 127.0.0.1;
+  allow 127.0.0.1;
+  deny all;
+  root /var/www/ticket/geo-service/public;
+  ssl_certificate     /var/www/ticket/storage/fleet-offline/certs/server.crt;
+  ssl_certificate_key /var/www/ticket/storage/fleet-offline/certs/server.key;
+  location / { try_files $uri /index.php$is_args$args; }
+  location ~ \.php$ {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+  }
+}</code></pre>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="sc-run"> اسکریپت کامل نقشه (با <code>001..005</code> و pgRouting) بدون خطا اجرا شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="sc-ssl"> Apache/Nginx ریستارت و دکمه «تست اتصال سرویس نقشه» در <code>page=settings</code> سبز شد.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="sc-warm"> پیش‌گرم‌کردن کش کاشی‌ها (<code>warm-tile-cache.php</code>) اجرا شد.</label>
+        </div>
+      </section>
+
+      <!-- 10. Maintenance, CSV, Docker -->
+      <section class="card" id="sec-maint">
+        <div class="card-head">
+          <span class="step-pill">۱۰</span>
+          <div>
+            <h2>دستورات نگهداری، فعال‌سازی جداگانه pgRouting، ورود گروهی CSV و گزینه Docker</h2>
+            <small>عملیات سریع پس از نصب بدون نیاز به راه‌اندازی مجدد از صفر</small>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <h3>الف) فقط فعال‌سازی مسیریابی خیابانی (<code>004</code>)</h3>
+            <div class="code-block">
+              <div class="code-head"><span class="code-title"><span class="code-lang">CLI</span> ساخت گراف pgRouting روی نصب فعلی</span><button class="copy-btn" type="button">کپی</button></div>
+              <pre><code># ویندوز (سریع‌ترین راه با اسکریپت آماده):
+powershell -ExecutionPolicy Bypass -File .\storage\fleet-offline\generated\setup-native-windows.ps1 `
+  -PgSuperUser postgres -WithRouting
+
+# یا اجرای مستقیم فقط فایل 004:
+$env:PGCLIENTENCODING = 'UTF8'
+$env:PGPASSWORD = 'YOUR_FLEET_GEO_PASSWORD'
+&amp; 'C:\Program Files\PostgreSQL\16\bin\psql.exe' -v ON_ERROR_STOP=1 `
+  -h 127.0.0.1 -p 5432 -U fleet_geo -d fleet_geo `
+  -f 'C:\xampp\htdocs\ticket\geo-service\sql\004-build-pgrouting-network.sql'
+
+# لینوکس:
+sudo bash storage/fleet-offline/generated/setup-native-linux.sh --with-routing</code></pre>
+            </div>
+          </div>
+
+          <div>
+            <h3>ب) فقط ایندکس‌های سرعت (<code>005</code>) یا کش کاشی</h3>
+            <div class="code-block">
+              <div class="code-head"><span class="code-title"><span class="code-lang">CLI</span> -IndexesOnly و warm-tile-cache.php</span><button class="copy-btn" type="button">کپی</button></div>
+              <pre><code># فقط ساخت/به‌روزرسانی ایندکس‌های Partial GiST (ویندوز):
+powershell -ExecutionPolicy Bypass `
+  -File .\storage\fleet-offline\generated\setup-native-windows.ps1 -IndexesOnly
+
+# بازسازی و پیش‌گرم‌کردن کش کاشی‌ها (زوم ۸ تا ۱۲؛ برای زوم بیشتر max-z=13):
+&amp; 'C:\xampp\php\php.exe' C:\xampp\htdocs\ticket\geo-service\import\warm-tile-cache.php --min-z=8 --max-z=12 --reset
+
+# لینوکس:
+sudo -u www-data php /var/www/ticket/geo-service/import/warm-tile-cache.php --min-z=8 --max-z=12 --reset</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h3>پ) ورود گروهی مقصدهای سازمانی از CSV (<code>import-organization-places.php</code>)</h3>
+        <div class="code-block">
+          <div class="code-head"><span class="code-title"><span class="code-lang">CSV + PowerShell</span> قالب organization-places.template.csv (UTF-8)</span><button class="copy-btn" type="button">کپی</button></div>
+          <pre><code># نمونه محتوای فایل places.csv (ستون‌ها):
+# geo_ref,label,latitude,longitude,display_address,kind,search_text
+# 550e8400-e29b-41d4-a716-446655440001,ساختمان مرکزی سازمان,35.757500,51.409900,تهران، میدان ونک,destination,ستاد مرکزی ونک
+
+# اجرا در ویندوز:
+$env:FLEET_GEO_PG_DSN      = 'pgsql:host=127.0.0.1;port=5432;dbname=fleet_geo'
+$env:FLEET_GEO_PG_USER     = 'fleet_geo'
+$env:FLEET_GEO_PG_PASSWORD = 'YOUR_FLEET_GEO_PASSWORD'
+&amp; 'C:\xampp\php\php.exe' C:\xampp\htdocs\ticket\geo-service\import\import-organization-places.php C:\secure\places.csv
+
+# اجرا در لینوکس:
+FLEET_GEO_PG_DSN='pgsql:host=127.0.0.1;port=5432;dbname=fleet_geo' \
+FLEET_GEO_PG_USER='fleet_geo' FLEET_GEO_PG_PASSWORD='YOUR_FLEET_GEO_PASSWORD' \
+php /var/www/ticket/geo-service/import/import-organization-places.php /secure/places.csv</code></pre>
+        </div>
+
+        <h3>ت) به‌روزرسانی ماهانه نقشه OSM بدون ازدست‌رفتن نقاط سازمانی</h3>
+        <div class="code-block">
+          <div class="code-head"><span class="code-title"><span class="code-lang">PowerShell / Bash</span> ورود مجدد فایل جدید iran-latest.osm.pbf</span><button class="copy-btn" type="button">کپی</button></div>
+          <pre><code># ویندوز (پس از جایگزینی iran-latest.osm.pbf جدید):
+powershell -ExecutionPolicy Bypass -File .\storage\fleet-offline\generated\setup-native-windows.ps1 `
+  -PgSuperUser postgres -ForceReimport -WithRouting -WarmCache
+
+# لینوکس:
+sudo bash storage/fleet-offline/generated/setup-native-linux.sh --force-reimport --with-routing
+sudo -u www-data php geo-service/import/warm-tile-cache.php --min-z=8 --max-z=12 --reset</code></pre>
+        </div>
+
+        <details class="fold">
+          <summary>گزینه جایگزین (فقط در صورت تمایل به Docker / Valhalla در محیط‌های آزمایشی)</summary>
+          <div class="fold-body">
+            <p>روش اصلی و پیشنهادی سامانه <strong>بومی و بدون Docker</strong> است. بااین‌حال، در ریشه مخزن فایل <code>docker-compose.fleet.yml</code> (PHP 8.2 + MariaDB 10.11 + پروفایل اختیاری PostGIS 16 و Valhalla) نیز برای محیط‌های Docker یا استقرار موتور مسیریابی Valhalla (<code>geo-service/import/build-valhalla-graph.sh</code>) قرار داده شده است. در حالت <code>FLEET_GEO_ROUTE_MODE=auto</code> ترتیب انتخاب موتور مسیریابی چنین است: <strong>۱) Valhalla</strong> (اگر نشانی آن تنظیم و روشن باشد) ← <strong>۲) pgRouting</strong> (داخلی PostGIS) ← <strong>۳) تخمین شهری</strong> (<code>1.32×</code>).</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- 11. Verification & R8 Features -->
+      <section class="card" id="sec-verify">
+        <div class="card-head">
+          <span class="step-pill">۱۱</span>
+          <div>
+            <h2>راهنمای امکانات نقشه (<code>r8</code>) و اسکریپت تست سلامت کامل</h2>
+            <small>پس از نصب، با این اسکریپت سلامت دیتابیس، محدوده‌ها، گراف pgRouting و پورت <code>8443</code> را تأیید کنید.</small>
+          </div>
+        </div>
+
+        <div class="tabs" data-tab-group="os">
+          <div class="tab-bar">
+            <button type="button" class="tab-btn is-active" data-tab="win">تست سلامت ویندوز (PowerShell)</button>
+            <button type="button" class="tab-btn" data-tab="linux">تست سلامت لینوکس (Bash)</button>
+          </div>
+          <div class="tab-panel" data-tab-panel="win">
+            <div class="code-block">
+              <div class="code-head"><span class="code-title"><span class="code-lang">PowerShell</span> گزارش کامل سلامت جداول نقشه، طرح ترافیک، pgRouting و پورت 8443</span><button class="copy-btn" type="button">کپی</button></div>
+              <pre><code>$env:PGCLIENTENCODING = 'UTF8'
+$env:PGPASSWORD = 'YOUR_FLEET_GEO_PASSWORD'
+$Psql = 'C:\Program Files\PostgreSQL\16\bin\psql.exe'
+
+&amp; $Psql -h 127.0.0.1 -p 5432 -U fleet_geo -d fleet_geo -c "
+SELECT 'fleet_osm_point (نقاط)'            AS item, count(*) AS total FROM fleet_osm_point
+UNION ALL SELECT 'fleet_osm_line (معابر و خطوط)',    count(*) FROM fleet_osm_line
+UNION ALL SELECT 'fleet_osm_polygon (پلیگون‌ها)',    count(*) FROM fleet_osm_polygon
+UNION ALL SELECT 'fleet_geo_places (جست‌وجوی عمومی)', count(*) FROM fleet_geo_places WHERE visibility='public' AND is_active=TRUE
+UNION ALL SELECT 'fleet_geo_coverage (مرز فعال)',    count(*) FROM fleet_geo_coverage WHERE is_active=TRUE
+UNION ALL SELECT 'official zones (طرح ترافیک/آلودگی)', count(*) FROM fleet_osm_polygon
+          WHERE tags-&gt;'boundary' IN ('limited_traffic_zone','low_emission_zone')
+UNION ALL SELECT 'pgRouting road edges (گراف مسیر)',
+          CASE WHEN to_regclass('public.fleet_geo_road_edges') IS NOT NULL
+               THEN (SELECT count(*) FROM fleet_geo_road_edges) ELSE 0 END;
+"
+
+&amp; $Psql -h 127.0.0.1 -p 5432 -U fleet_geo -d fleet_geo -c "
+SELECT extname, extversion FROM pg_extension
+WHERE extname IN ('postgis','pgrouting','pg_trgm','hstore','pgcrypto') ORDER BY extname;
+"
+
+# بررسی حجم کل دیتابیس نقشه و بازبودن پورت 8443
+&amp; $Psql -h 127.0.0.1 -p 5432 -U fleet_geo -d fleet_geo -c "SELECT pg_size_pretty(pg_database_size('fleet_geo')) AS db_size;"
+Test-NetConnection -ComputerName 127.0.0.1 -Port 8443 | Select-Object ComputerName, RemotePort, TcpTestSucceeded
+$env:PGPASSWORD = ''</code></pre>
+            </div>
+          </div>
+          <div class="tab-panel" data-tab-panel="linux" hidden>
+            <div class="code-block">
+              <div class="code-head"><span class="code-title"><span class="code-lang">Bash</span> گزارش کامل سلامت نقشه در لینوکس</span><button class="copy-btn" type="button">کپی</button></div>
+              <pre><code>PGCLIENTENCODING=UTF8 PGPASSWORD='YOUR_FLEET_GEO_PASSWORD' \
+psql -h 127.0.0.1 -p 5432 -U fleet_geo -d fleet_geo -c "
+SELECT 'fleet_osm_point' AS item, count(*) AS total FROM fleet_osm_point
+UNION ALL SELECT 'fleet_osm_line', count(*) FROM fleet_osm_line
+UNION ALL SELECT 'fleet_osm_polygon', count(*) FROM fleet_osm_polygon
+UNION ALL SELECT 'fleet_geo_places (public)', count(*) FROM fleet_geo_places WHERE visibility='public' AND is_active=TRUE
+UNION ALL SELECT 'fleet_geo_coverage (active)', count(*) FROM fleet_geo_coverage WHERE is_active=TRUE
+UNION ALL SELECT 'official traffic/pollution zones', count(*) FROM fleet_osm_polygon
+          WHERE tags-&gt;'boundary' IN ('limited_traffic_zone','low_emission_zone')
+UNION ALL SELECT 'pgRouting road edges',
+          CASE WHEN to_regclass('public.fleet_geo_road_edges') IS NOT NULL
+               THEN (SELECT count(*) FROM fleet_geo_road_edges) ELSE 0 END;
+SELECT pg_size_pretty(pg_database_size('fleet_geo')) AS db_size;
+"
+ss -tlnp | grep 8443 || netstat -tlnp | grep 8443</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h3>راهنمای رنگ نشانگرها و امکانات نسخه <code>r8</code> روی نقشه</h3>
+        <div class="grid-3">
+          <div class="mini-box">
+            <strong><span class="sw sw-k"></span> جست‌وجوی زنده و پین‌های مشکی</strong>
+            <p>پس از ۲ حرف و <code>350ms</code> مکث، تا ۸۰ نتیجه رتبه‌بندی‌شده (بدون تکرار قطعات خیابان و با نرمال‌سازی نیم‌فاصله/ارقام) در لیست و با <strong>پین مشکی</strong> روی نقشه ظاهر می‌شوند. با پاک‌کردن متن یا دکمه <code>×</code>، همه فوری پاک می‌شوند.</p>
+          </div>
+          <div class="mini-box">
+            <strong><span class="sw sw-t"></span> کلیک مستقیم + Reverse Geocoding</strong>
+            <p>با کلیک روی هر نقطه نقشه یا آیکون POI، نشانی فارسی (خیابان/مکان + شهر/منطقه/محله) به‌صورت آفلاین دریافت و ۳ دکمه <strong>«انتخاب مبدأ / انتخاب مقصد / + توقف»</strong> نمایش داده می‌شود.</p>
+          </div>
+          <div class="mini-box">
+            <strong><span class="sw sw-g"></span><span class="sw sw-a"></span><span class="sw sw-r"></span> Drag مارکر و انتقال به فرم</strong>
+            <p>مارکرهای سبز (مبدأ)، نارنجی (توقف) و قرمز (مقصد) قابل <strong>کشیدن (Drag)</strong> هستند. محاسبه مسیر فقط با کلیک دستی روی <strong>«محاسبه مسیر و زمان»</strong> انجام می‌شود و دکمه <strong>«استفاده در فرم درخواست خودرو»</strong> همه نقاط (+ تا ۳ توقف رفت) را درج می‌کند.</p>
+          </div>
+        </div>
+
+        <h3>چک‌لیست آزمون نهایی پذیرش در مرورگر (پس از <code>Ctrl+F5</code>)</h3>
+        <div class="checklist">
+          <label class="chk-item"><input type="checkbox" data-chk="v-health"> خروجی اسکریپت سلامت: <code>fleet_osm_*</code> و <code>fleet_geo_places</code> پر، <code>coverage=1</code>، <code>zones=2</code>، <code>road_edges &gt; 0</code> و پورت <code>8443</code> باز است.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-tiles"> نقشه <code>fleet-map.php</code> سریع لود می‌شود و برچسب‌های فارسی <code>Vazirmatn</code> + اعداد فارسی صحیح‌اند (نسخه دارایی <code>?v=1.64.0-r8</code>).</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-layers"> منوی «لایه‌ها و طرح‌ها»: مناطق شهرداری، طرح ترافیک، آلودگی هوا (مرز OSM)، ۵ دسته POI، ساختمان‌های سه‌بعدی، نمای روز/شب و نمای عریض کار می‌کنند.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-live"> <strong>جست‌وجوی زنده:</strong> با تایپ <code>انقلاب</code>، نتایج متنوع در فهرست و با <strong>پین مشکی</strong> روی نقشه ظاهر و با کلیک روی هر پین، شهر/منطقه/محله + دکمه‌های مسیر دیده می‌شوند.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-clearq"> <strong>پاک‌شدن جست‌وجو:</strong> با خالی‌کردن فیلد یا زدن <code>×</code>، فهرست و تمام پین‌های مشکی بلافاصله حذف می‌شوند.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-click"> <strong>کلیک روی نقشه و Drag:</strong> انتخاب مستقیم مبدأ/مقصد/توقف با کلیک روی نقشه کار کرده، نشانی فارسی می‌گیرد و با کشیدن مارکر به‌روز می‌شود.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-route"> <strong>محاسبه دستی و پاک‌کردن:</strong> مسیر فقط با کلیک «محاسبه مسیر و زمان» روی خیابان‌ها رسم می‌شود و با «پاک‌کردن»، خط مسیر، مارکرها و کادر مسافت/زمان کاملاً مخفی می‌شوند.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-prefill"> <strong>فرم درخواست خودرو:</strong> کلیک روی «استفاده در فرم درخواست خودرو»، مبدأ، مقصد و توقف‌های بین‌راهی را در <code>fleet.php?page=new-request</code> پر می‌کند و ثبت درخواست با موفقیت انجام می‌شود.</label>
+          <label class="chk-item"><input type="checkbox" data-chk="v-priv"> <strong>حریم خصوصی:</strong> ثبت منزل از <code>?mode=pick-home</code> انجام می‌شود و نام آن در جست‌وجوی عمومی یا Reverse Geocoding نمایش داده نمی‌شود.</label>
+        </div>
+      </section>
+
+      <!-- 12. Troubleshooting -->
+      <section class="card" id="sec-trouble">
+        <div class="card-head">
+          <span class="step-pill">۱۲</span>
+          <div>
+            <h2>جدول جامع عیب‌یابی (۱۲ خطای واقعی و راه‌حل قطعی)</h2>
+            <small>مبتنی بر آزمون‌های واقعی روی Windows XAMPP، PowerShell 5.1، PostgreSQL 16 و osm2pgsql 2.3.1</small>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>نشانه / متن خطا</th><th>علت اصلی</th><th>راه‌حل قطعی</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>۱</td>
+                <td><code>COPY fleet_osm_line: No space left on device</code></td>
+                <td>کمبود فضای درایو <code>C:</code> یا ورود کل ایران با <code>-KeepAllIran</code></td>
+                <td>سوئیچ <code>-KeepAllIran</code> را <strong>ندهید</strong> (Flex Lua خودکار فعال است) و با <code>-TablespaceDir "D:\pgdata\fleet_geo_ts"</code> دیتابیس را روی درایو دیگر بگذارید.</td>
+              </tr>
+              <tr>
+                <td>۲</td>
+                <td><code>could not find driver</code> در <code>geo-service</code> (XAMPP)</td>
+                <td>عدم بارگذاری <code>libpq.dll</code> پیش از PHP در Apache ویندوز</td>
+                <td><code>LoadFile "C:/xampp/php/libpq.dll"</code> را <strong>قبل از</strong> <code>Include "conf/extra/httpd-xampp.conf"</code> در <code>httpd.conf</code> بگذارید و Apache را ریستارت کنید.</td>
+              </tr>
+              <tr>
+                <td>۳</td>
+                <td>Apache پس از تغییر <code>httpd.conf</code> استارت نمی‌شود</td>
+                <td>ذخیره فایل با UTF-8 BOM (مثلاً با <code>Set-Content -Encoding UTF8</code>)</td>
+                <td>فایل را با <code>UTF8Encoding($false)</code> ذخیره کرده و با <code>httpd.exe -t</code> صحت آن را بررسی کنید.</td>
+              </tr>
+              <tr>
+                <td>۴</td>
+                <td>به‌هم‌ریختگی حروف فارسی در اجرای <code>001..003</code></td>
+                <td>کدصفحه پیش‌فرض کنسول ویندوز (غیر UTF-8)</td>
+                <td>پیش از اجرای <code>psql.exe</code> حتماً <code>$env:PGCLIENTENCODING = 'UTF8'</code> را تنظیم کنید.</td>
+              </tr>
+              <tr>
+                <td>۵</td>
+                <td>خطای <code>TerminatorExpectedAtEndOfString</code> در PS 5.1</td>
+                <td>استفاده از اسکریپت قدیمی (<code>r5</code> یا قبل) دارای متن فارسی بدون BOM</td>
+                <td>در نسخه <code>r8</code> ویزارد پنل را بزنید تا اسکریپت pure-ASCII + CRLF جدید تولید شود.</td>
+              </tr>
+              <tr>
+                <td>۶</td>
+                <td>مسیر به‌صورت <strong>خط مستقیم</strong> (تخمین شهری) است</td>
+                <td>نسخه قدیمی (<code>r1–r8</code>) بدون گراف <code>004</code> یا مقدار <code>FLEET_GEO_ROUTE_MODE=estimate</code></td>
+                <td>فایل‌های بسته <strong><code>r9</code></strong> را کپی کنید و در <code>geo-service/.env.local.php</code> مطمئن شوید <code>FLEET_GEO_ROUTE_MODE</code> برابر <code>auto</code> است. حتی بدون <code>pgrouting</code> موتور داخلی <code>osm_astar</code> مسیر را از خیابان‌های مجاز می‌کشد؛ برای حداکثر سرعت یک‌بار <code>setup-native-windows.ps1 -WithRouting</code> (یا فایل <code>004</code>) را اجرا کنید.</td>
+              </tr>
+              <tr>
+                <td>۷</td>
+                <td>پین مشکی / اصلاحات <code>r9</code> در مرورگر دیده نمی‌شود</td>
+                <td>کش مرورگر یا OPcache روی نسخه قبلی</td>
+                <td>Apache را ریستارت کنید و در مرورگر <strong><code>Ctrl+F5</code></strong> بزنید (در DevTools باید <code>?v=1.64.0-r10</code> دیده شود).</td>
+              </tr>
+              <tr>
+                <td>۸</td>
+                <td>خطای <code>401</code> در تست اتصال سرویس نقشه</td>
+                <td>ناهمخوانی کلید HMAC یا اختلاف ساعت (&gt; ۶۰ ثانیه)</td>
+                <td>کلید <code>FLEET_GEO_HMAC_SECRET</code> در <code>geo-service/.env.local.php</code> را با <code>fleet-geo.local.php</code> (یا <code>config.php</code>) یکسان کنید.</td>
+              </tr>
+              <tr>
+                <td>۹</td>
+                <td>خطای <code>out of memory</code> در <code>osm2pgsql</code></td>
+                <td>رم آزاد کمتر از ~۲ GB در حالت غیر-slim</td>
+                <td>با سوئیچ‌های <code>-Slim -CacheMB 512</code> اجرا کنید.</td>
+              </tr>
+              <tr>
+                <td>۱۰</td>
+                <td>طرح ترافیک / آلودگی هوا برچسب «تقریبی» دارد</td>
+                <td>نبود روابط OSM <code>6947428</code> و <code>6950174</code> در فایل PBF قدیمی</td>
+                <td>نسخه جدیدتر <code>iran-latest.osm.pbf</code> را دانلود و با <code>-ForceReimport</code> وارد کرده و کش کاشی را پاک کنید.</td>
+              </tr>
+              <tr>
+                <td>۱۱</td>
+                <td>خطای <code>422</code>: «نقطه خارج از محدوده پوشش»</td>
+                <td>مختصات بیرون از مرز <code>tehran-alborz-v1</code> یا اجرا نشدن <code>003</code></td>
+                <td>اجرای موفق <code>003-derive-coverage-from-osm.sql</code> را چک کنید؛ برای استان دیگر مطابق گام ۶ بخش ۸ مرز را گسترش دهید.</td>
+              </tr>
+              <tr>
+                <td>۱۲</td>
+                <td>فیلدهای فرم درخواست خودرو خالی می‌ماند</td>
+                <td>استفاده از فایل‌های <code>r7</code> یا قدیمی‌تر</td>
+                <td>بسته <code>r8</code> را کامل کپی کنید (هر دو فایل <code>fleet.php</code> و <code>assets/fleet-map.js</code> + <code>fleet-map.css</code>) و <code>Ctrl+F5</code> بزنید.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    راهنمای رسمی استقرار ماژول مدیریت ناوگان و نقشهٔ ۱۰۰٪ آفلاین — نسخه <strong>1.64.0 (20261206-r10)</strong> · تاریخ ۱۴۰۵/۰۹/۱۵ (2026-12-06) · فایل کاملاً مستقل و بدون وابستگی به اینترنت (CDN-free)
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+      var THEME_KEY = 'fleet_guide_164_theme';
+      var CHK_KEY = 'fleet_guide_164_chk_v2';
+      var OS_KEY = 'fleet_guide_164_os';
+
+      // Theme toggle
+      var themeBtn = document.getElementById('toggleThemeBtn');
+      function applyTheme(mode) {
+        document.documentElement.setAttribute('data-theme', mode);
+        if (themeBtn) themeBtn.textContent = mode === 'dark' ? 'حالت روشن' : 'حالت تاریک';
+        try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+      }
+      var savedTheme = '';
+      try { savedTheme = localStorage.getItem(THEME_KEY) || ''; } catch (e) {}
+      if (savedTheme === 'dark' || savedTheme === 'light') applyTheme(savedTheme);
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          applyTheme(cur === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      // Print / PDF
+      var printBtn = document.getElementById('printGuideBtn');
+      if (printBtn) {
+        printBtn.addEventListener('click', function () { window.print(); });
+      }
+
+      // Synchronized OS tabs (both hero switcher and inline tabs)
+      function activateOsTab(tabName) {
+        document.querySelectorAll('.tabs[data-tab-group="os"]').forEach(function (group) {
+          group.querySelectorAll('.tab-btn').forEach(function (btn) {
+            btn.classList.toggle('is-active', btn.getAttribute('data-tab') === tabName);
+          });
+          group.querySelectorAll('.tab-panel').forEach(function (panel) {
+            panel.hidden = panel.getAttribute('data-tab-panel') !== tabName;
+          });
+        });
+        document.querySelectorAll('[data-global-os]').forEach(function (btn) {
+          btn.classList.toggle('is-on', btn.getAttribute('data-global-os') === tabName);
+        });
+        try { localStorage.setItem(OS_KEY, tabName); } catch (e) {}
+      }
+      var savedOs = '';
+      try { savedOs = localStorage.getItem(OS_KEY) || ''; } catch (e) {}
+      if (savedOs === 'win' || savedOs === 'linux') activateOsTab(savedOs);
+      document.querySelectorAll('.tabs[data-tab-group="os"] .tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var t = btn.getAttribute('data-tab');
+          if (t) activateOsTab(t);
+        });
+      });
+      document.querySelectorAll('[data-global-os]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var t = btn.getAttribute('data-global-os');
+          if (t) activateOsTab(t);
+        });
+      });
+
+      // Clipboard helper
+      function copyText(text, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onDone, function () { fallbackCopy(text, onDone); });
+        } else {
+          fallbackCopy(text, onDone);
+        }
+      }
+      function fallbackCopy(text, cb) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); cb(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // Copy buttons on every code block
+      document.querySelectorAll('.code-block').forEach(function (block) {
+        var btn = block.querySelector('.copy-btn');
+        var code = block.querySelector('pre code');
+        if (!btn || !code) return;
+        btn.addEventListener('click', function () {
+          copyText(code.textContent || '', function () {
+            btn.textContent = 'کپی شد ✓';
+            btn.classList.add('copied');
+            window.setTimeout(function () {
+              btn.textContent = 'کپی';
+              btn.classList.remove('copied');
+            }, 1500);
+          });
+        });
+      });
+
+      // Mini inline URL copy buttons
+      document.querySelectorAll('.mini-copy[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var val = btn.getAttribute('data-copy') || '';
+          if (!val) return;
+          copyText(val, function () {
+            btn.textContent = 'شد ✓';
+            window.setTimeout(function () { btn.textContent = 'کپی'; }, 1300);
+          });
+        });
+      });
+
+      // Live search inside guide sections
+      var searchInp = document.getElementById('guideSearch');
+      var searchSt = document.getElementById('guideSearchStatus');
+      var cards = Array.prototype.slice.call(document.querySelectorAll('#guideMain > .card'));
+      var toFa = function (n) {
+        return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[Number(d)]; });
+      };
+      var normFa = function (s) {
+        return String(s || '')
+          .replace(/ك/g, 'ک').replace(/[يى]/g, 'ی').replace(/[ةۀ]/g, 'ه').replace(/[إأآ]/g, 'ا')
+          .replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+      };
+      if (searchInp) {
+        var runFilter = function () {
+          var q = normFa(searchInp.value);
+          if (!q) {
+            cards.forEach(function (c) { c.hidden = false; c.classList.remove('is-search-hit'); });
+            if (searchSt) { searchSt.hidden = true; searchSt.textContent = ''; }
+            return;
+          }
+          var hits = 0;
+          cards.forEach(function (c) {
+            var match = normFa(c.textContent).indexOf(q) !== -1;
+            c.hidden = !match;
+            c.classList.toggle('is-search-hit', match);
+            if (match) hits += 1;
+          });
+          if (searchSt) {
+            searchSt.hidden = false;
+            searchSt.textContent = hits > 0 ? (toFa(hits) + ' بخش مرتبط نمایش داده شد') : 'موردی یافت نشد';
+          }
+        };
+        searchInp.addEventListener('input', runFilter);
+        searchInp.addEventListener('search', runFilter);
+      }
+
+      // Interactive checklist persisted in localStorage
+      var boxes = Array.prototype.slice.call(document.querySelectorAll('input[data-chk]'));
+      var progressText = document.getElementById('progressText');
+      var progressFill = document.getElementById('progressFill');
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(CHK_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+
+      function updateProgress() {
+        var doneCount = 0;
+        var state = {};
+        boxes.forEach(function (cb) {
+          var id = cb.getAttribute('data-chk');
+          var lbl = cb.closest('.chk-item');
+          if (cb.checked) {
+            doneCount += 1;
+            if (id) state[id] = 1;
+            if (lbl) lbl.classList.add('done');
+          } else if (lbl) {
+            lbl.classList.remove('done');
+          }
+        });
+        var total = boxes.length;
+        if (progressText) progressText.textContent = toFa(doneCount) + ' از ' + toFa(total);
+        if (progressFill) progressFill.style.width = total > 0 ? Math.round((doneCount / total) * 100) + '%' : '0%';
+        try { localStorage.setItem(CHK_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      boxes.forEach(function (cb) {
+        var id = cb.getAttribute('data-chk');
+        if (id && saved[id]) cb.checked = true;
+        cb.addEventListener('change', updateProgress);
+      });
+      updateProgress();
+
+      var resetBtn = document.getElementById('resetChecklistBtn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          boxes.forEach(function (cb) { cb.checked = false; });
+          updateProgress();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

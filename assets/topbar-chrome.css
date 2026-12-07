@@ -18,3 +18,8 @@
 /* لینک «تغییرات سامانه» در فوتر (۱.۶۳ — صفحهٔ تغییرات؛ تصمیم مالک ۲۰۲۶-۱۱-۱۴) */
 .footer a.footer-link { color: inherit; opacity: .85; text-decoration: underline; text-underline-offset: 3px; }
 .footer a.footer-link:hover { opacity: 1; }
+/* جلوگیری از سرریز افقی نوار منو با افزوده‌شدن «مدیریت ناوگان» در صفحه‌نمایش‌های لپ‌تاپ */
+@media (max-width: 1440px) {
+  .navbar .menu { flex-wrap: wrap; justify-content: flex-start; }
+  .navbar .menu > li { flex: 1 1 auto; }
+}

@@ -149,7 +149,7 @@ foreach (['*.php' => true] as $pattern => $_) {
         $sourceFiles[] = $file;
     }
 }
-foreach (['actions', 'api', 'cron', 'lib', 'tools', 'modules/request-center/Actions', 'modules/request-center/Pages', 'modules/request-center/lib'] as $dir) {
+foreach (['actions', 'api', 'cron', 'lib', 'tools', 'modules/fleet', 'modules/request-center/Actions', 'modules/request-center/Pages', 'modules/request-center/lib'] as $dir) {
     foreach (glob($root . '/' . $dir . '/*.php') ?: [] as $file) {
         // فایل‌های آزمون، دادهٔ آزمایشی دارند (نام کدها را برای سنجش می‌نویسند) و شمرده نمی‌شوند.
         if ($dir === 'tools' && str_starts_with(basename($file), 'test_')) {
