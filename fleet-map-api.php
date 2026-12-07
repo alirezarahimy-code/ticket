@@ -431,11 +431,27 @@ try {
         $knownQuery->execute([$refs[0]]);
         $isActiveDestination = (bool) $knownQuery->fetchColumn();
         if (!$isActiveDestination) {
-            $public = fleet_geo_resolve_public($refs);
+            try {
+                $public = fleet_geo_resolve_public($refs);
+            } catch (RuntimeException $resolveErr) {
+                $msg = $resolveErr->getMessage();
+                if (str_contains($msg, 'در سرویس نقشه یافت نشد') || str_contains($msg, 'وضعیت HTTP: 422') || str_contains($msg, 'شناسه نقطه مکانی')) {
+                    fleet_map_api_reply(403, ['ok' => false, 'error' => 'این نقطه عمومی یا مقصد فعال ناوگان نیست.']);
+                }
+                throw $resolveErr;
+            }
             if (empty($public['items'])) fleet_map_api_reply(403, ['ok' => false, 'error' => 'این نقطه عمومی یا مقصد فعال ناوگان نیست.']);
             fleet_map_api_reply(200, ['ok' => true, 'result' => $public]);
         }
-        $result = fleet_geo_resolve($refs);
+        try {
+            $result = fleet_geo_resolve($refs);
+        } catch (RuntimeException $resolveErr) {
+            $msg = $resolveErr->getMessage();
+            if (str_contains($msg, 'در سرویس نقشه یافت نشد') || str_contains($msg, 'همه نقاط درخواستی را resolve نکرد')) {
+                fleet_map_api_reply(404, ['ok' => false, 'error' => 'مختصات این مقصد سازمانی هنوز در سرویس نقشه ثبت نشده است.']);
+            }
+            throw $resolveErr;
+        }
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
 
@@ -541,27 +557,48 @@ try {
             return !isset($knownRefs[$ref]);
         }));
         if ($unresolvedRefs !== []) {
-            $publicPlaces = fleet_geo_resolve_public($unresolvedRefs);
-            foreach (($publicPlaces['items'] ?? []) as $publicPlace) {
-                if (isset($publicPlace['geo_ref'])) $knownRefs[strtolower((string) $publicPlace['geo_ref'])] = true;
+            try {
+                $publicPlaces = fleet_geo_resolve_public($unresolvedRefs);
+                foreach (($publicPlaces['items'] ?? []) as $publicPlace) {
+                    if (isset($publicPlace['geo_ref'])) $knownRefs[strtolower((string) $publicPlace['geo_ref'])] = true;
+                }
+            } catch (RuntimeException $resolveErr) {
+                $msg = $resolveErr->getMessage();
+                if (!str_contains($msg, 'در سرویس نقشه یافت نشد') && !str_contains($msg, 'وضعیت HTTP: 422')) {
+                    throw $resolveErr;
+                }
             }
         }
         $requestedHomeRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
             return !isset($knownRefs[$ref]);
         }));
         if ($requestedHomeRefs !== []) {
+            if (!user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+                fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان نیست.']);
+            }
+            $homeMarks = implode(',', array_fill(0, count($requestedHomeRefs), '?'));
+            $anyHomeQuery = db()->prepare(
+                "SELECT DISTINCT sm.home_geo_ref
+                 FROM fleet_executive_service_members sm
+                 JOIN fleet_executive_services es ON es.id = sm.service_id
+                 WHERE sm.is_active = 1
+                   AND es.is_active = 1
+                   AND sm.valid_from <= CURRENT_DATE()
+                   AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
+                   AND sm.home_geo_ref IN ($homeMarks)"
+            );
+            $anyHomeQuery->execute($requestedHomeRefs);
+            if (!$anyHomeQuery->fetchColumn()) {
+                fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان یا سرویس مدیران نیست.']);
+            }
             // Prevent distance-trilateration against confidential home coordinates via arbitrary map coords.
             if ($hasCoordStops) {
                 fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای حفظ حریم خصوصی نقاط منزل سرویس مدیران، ترکیب آن‌ها با مختصات دلخواه نقشه مجاز نیست.']);
-            }
-            if (!user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
-                fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای استفاده از نقاط منزل سرویس مدیران مجوز لازم را ندارید.']);
             }
             $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if ($serviceId === false) {
                 fleet_map_api_reply(422, ['ok' => false, 'error' => 'شناسه سرویس مدیران برای مسیر دارای نقاط منزل الزامی است.']);
             }
-            $homeMarks = implode(',', array_fill(0, count($requestedHomeRefs), '?'));
             $homeQuery = db()->prepare(
                 "SELECT DISTINCT sm.home_geo_ref
                  FROM fleet_executive_service_members sm

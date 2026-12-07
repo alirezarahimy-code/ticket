@@ -377,7 +377,7 @@ downloads/CHANGE-REPORT-FA-1.63.7-r1-cd-dvd-digits.md	history-downloads	23	2572
 downloads/CHANGE-REPORT-FA-1.63.8-r1-leftover-staff-list.md	history-downloads	24	2821
 downloads/CHANGE-REPORT-FA-1.63.9-r1-leftover-staff-route.md	history-downloads	26	2940
 downloads/CHANGE-REPORT-FA-1.63.md	history-downloads	455	126338
-downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	97	30128
+downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md	history-downloads	109	35187
 downloads/CHANGE-REPORT-FA-asset-names.md	history-downloads	117	4741
 downloads/CHANGE-REPORT-FA-cd-org.md	history-downloads	235	11798
 downloads/CHANGE-REPORT-FA-manual-guest.md	history-downloads	166	6875
@@ -392,7 +392,7 @@ downloads/FRESH-INSTALL-SCHEMA-1.62.82-CHANGE-REPORT-fa.md	history-downloads	43	
 downloads/FRESH-INSTALL-SCHEMA-1.62.82-UPDATE-NOTE-fa.txt	history-downloads	47	3132
 downloads/FULL-PACKAGE-1.62.73-FA.md	history-downloads	23	2027
 downloads/FULL-PACKAGE-1.62.73-R2-FA.md	history-downloads	24	2439
-downloads/GUIDE-FA-1.64.0-fleet-setup.html	history-downloads	2622	167714
+downloads/GUIDE-FA-1.64.0-fleet-setup.html	history-downloads	2622	167718
 downloads/GUIDE-FA-install-1.63.1.md	history-downloads	22	1235
 downloads/LOGGING-1.62.76-SYNC-REPORT-fa.md	history-downloads	137	14802
 downloads/LOGGING-1.62.77-SYNC-REPORT-fa.md	history-downloads	110	11227
@@ -427,9 +427,9 @@ downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
 downloads/index.html	history-downloads	21	3773
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
-fleet-map-api.php	core	652	35658
-fleet-map.php	core	249	21402
-fleet.php	core	3247	241866
+fleet-map-api.php	core	689	37848
+fleet-map.php	core	249	21403
+fleet.php	core	3320	246757
 food-order-import.php	core	480	26762
 food-order.php	core	4170	225998
 food-personnel-link.php	core	817	42352
@@ -505,7 +505,7 @@ global-search.php	core	122	12781
 help-guide.php	core	756	152563
 holiday-board.php	core	75	8205
 index.php	core	2559	258959
-install-empty-db.sql	sql-root	2404	127317
+install-empty-db.sql	sql-root	2404	127323
 install-food-worker-SERVICE.bat	root-misc	40	857
 install-food-worker-SERVICE.ps1	root-misc	352	18384
 install.php	core	368	33486
@@ -529,7 +529,7 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	568	74486
+lib/release-notes.php	lib	569	75815
 lib/render.php	lib	310	24741
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
@@ -579,13 +579,13 @@ migrations/039-liaison-manager-role-sync.sql	migrations	22	1678
 migrations/040-org-routing-departments.sql	migrations	7	1066
 migrations/041-food-monthly-prices-and-leftover-allocations.sql	migrations	43	2411
 migrations/042-food-invoice-finalization-state.sql	migrations	27	1406
-migrations/043-fleet-core.sql	migrations	676	38315
+migrations/043-fleet-core.sql	migrations	714	39711
 modules/fleet/.htaccess	config	1	19
-modules/fleet/FleetGeoClient.php	other	658	30932
-modules/fleet/FleetHelpers.php	other	353	12762
+modules/fleet/FleetGeoClient.php	other	662	31418
+modules/fleet/FleetHelpers.php	other	354	12824
 modules/fleet/FleetOfflineInstaller.php	other	2047	116499
-modules/fleet/FleetService.php	other	3908	278061
-modules/fleet/README.md	other	25	3727
+modules/fleet/FleetService.php	other	4651	320806
+modules/fleet/README.md	other	26	5214
 modules/request-center/.htaccess	config	11	484
 modules/request-center/Actions/.htaccess	config	2	201
 modules/request-center/Actions/admin-actions.php	other	383	18773
@@ -644,7 +644,7 @@ request-center.php	core	260	13663
 restart-food-worker-SERVICE.bat	root-misc	25	741
 rollback-1.38-food-orders.sql	sql-root	9	584
 run-food-worker-service.cmd	root-misc	21	999
-schema.sql	sql-root	2356	123733
+schema.sql	sql-root	2356	123739
 scripts/.htaccess	config	1	19
 scripts/vendor-map-fonts.ps1	other	37	2212
 scripts/vendor-map-fonts.sh	other	34	1382
@@ -675,7 +675,7 @@ tests/fleet/README.md	tests	280	33836
 tests/fleet/geo-client-smoke.php	tests	133	5883
 tests/fleet/offline-installer-smoke.php	tests	331	17457
 tests/fleet/run-fleet-http-smoke.php	tests	476	28301
-tests/fleet/run-fleet-integration.php	tests	788	47060
+tests/fleet/run-fleet-integration.php	tests	919	56881
 tests/fleet/run-geo-integration.php	tests	687	40420
 tests/fleet/run-geo-lint.sh	tests	21	873
 tests/fleet/run-geo-staging-check.sh	tests	125	4172

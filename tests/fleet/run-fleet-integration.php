@@ -456,6 +456,7 @@ try {
     $missionId = (int) $pdo->query("SELECT mission_id FROM fleet_mission_legs WHERE id = {$legId}")->fetchColumn();
     $transferAt = date('Y-m-d H:i:s', time() + 1800);
     $transferEnd = date('Y-m-d H:i:s', time() + 6800);
+    $origRetDropoffId = (int) $pdo->query("SELECT dropoff_mission_stop_id FROM fleet_passenger_itinerary WHERE id = {$retItinIds[0]}")->fetchColumn();
     fleet_create_transfer_leg($admin, [
         'mission_id' => $missionId,
         'from_itinerary_ids' => [$retItinIds[0]],
@@ -469,10 +470,12 @@ try {
         'reason' => 'تست تحویل در مسیر برگشت',
     ]);
     $transferId = (int) $pdo->query("SELECT id FROM fleet_passenger_transfers ORDER BY id DESC LIMIT 1")->fetchColumn();
-    ok('Return-leg transfer succeeds even when start_geo_ref is NULL', $transferId > 0);
+    $duringTransferDropoffId = (int) $pdo->query("SELECT dropoff_mission_stop_id FROM fleet_passenger_itinerary WHERE id = {$retItinIds[0]}")->fetchColumn();
+    ok('Return-leg transfer succeeds even when start_geo_ref is NULL', $transferId > 0 && $duringTransferDropoffId === $wpRetId);
     fleet_cancel_transfer($admin, $transferId, 'لغو تحویل آزمایشی');
     $trStatus = (string) $pdo->query("SELECT status FROM fleet_passenger_transfers WHERE id = {$transferId}")->fetchColumn();
-    ok('fleet_cancel_transfer cancels pending transfer & releases reservations', $trStatus === 'cancelled');
+    $restoredDropoffId = (int) $pdo->query("SELECT dropoff_mission_stop_id FROM fleet_passenger_itinerary WHERE id = {$retItinIds[0]}")->fetchColumn();
+    ok('fleet_cancel_transfer cancels pending transfer, releases reservations & restores original dropoff_mission_stop_id', $trStatus === 'cancelled' && $restoredDropoffId === $origRetDropoffId, "orig={$origRetDropoffId} during={$duringTransferDropoffId} after={$restoredDropoffId}");
 
     // Finish return segment and complete assignment
     fleet_driver_complete_mission_stop($drv2User, $assign2Id, $wpRetId);
@@ -775,6 +778,134 @@ try {
             'purpose' => 'تست UUID جعلی',
         ]);
     });
+
+    // 25. r10 audit regression suite (duplicate geo_ref, friendly SQL errors, waypoint edit preservation,
+    //     orphan planning mission cleanup, auto-rejected sibling approvals, passenger no_show & dispatcher cancel, SQL filters)
+    $dupGeoMsg = '';
+    try {
+        fleet_save_destination($admin, [
+            'destination_code' => 'DUP-GEO-1',
+            'title' => 'مقصد با شناسه تکراری',
+            'destination_type' => 'office',
+            'geo_ref' => $wpGeo,
+        ]);
+    } catch (RuntimeException $re) {
+        $dupGeoMsg = $re->getMessage();
+    }
+    ok('Duplicate destination geo_ref rejected with friendly Persian error (no raw SQLSTATE)', $dupGeoMsg !== '' && !str_contains($dupGeoMsg, 'SQLSTATE'), $dupGeoMsg);
+
+    $dupVehMsg = '';
+    try {
+        fleet_save_vehicle($admin, [
+            'vehicle_code' => 'CAR-01',
+            'plate_number' => '۹۹-۹۹۹-ت-۹۹',
+            'vehicle_type' => 'سواری',
+            'seat_capacity' => 4,
+        ]);
+    } catch (RuntimeException $re) {
+        $dupVehMsg = $re->getMessage();
+    }
+    ok('Duplicate vehicle_code throws friendly Persian error without SQLSTATE leak', $dupVehMsg !== '' && !str_contains($dupVehMsg, 'SQLSTATE'), $dupVehMsg);
+
+    $dupPlateMsg = '';
+    try {
+        fleet_save_vehicle($admin, [
+            'vehicle_code' => 'CAR-DUP-P',
+            'plate_number' => '12 ب 345-11',
+            'vehicle_type' => 'سواری',
+            'seat_capacity' => 4,
+        ]);
+    } catch (RuntimeException $re) {
+        $dupPlateMsg = $re->getMessage();
+    }
+    ok('Duplicate plate_number throws friendly Persian error without SQLSTATE leak', $dupPlateMsg !== '' && !str_contains($dupPlateMsg, 'SQLSTATE'), $dupPlateMsg);
+
+    // Waypoints preserved when omitted in fleet_update_request(), updated when explicitly submitted
+    $wpEditStart = date('Y-m-d H:i', time() + 9 * 86400);
+    $wpEditRet = date('Y-m-d H:i', time() + 9 * 86400 + 7200);
+    $wpReqId = fleet_create_request($requester, [
+        'origin_geo_ref' => $hqGeo, 'origin' => 'مرکزی',
+        'destination_geo_ref' => $dstGeo, 'destination' => 'کرج',
+        'required_at' => $wpEditStart,
+        'return_required' => 1, 'return_at' => $wpEditRet,
+        'outbound_waypoints' => [$wpGeo], 'outbound_waypoint_texts' => ['میدان ونک'],
+        'return_waypoints' => [''], 'return_waypoint_texts' => ['توقف میانی برگشت دستی'],
+        'purpose' => 'سفر رفت‌وبرگشت با توقف میانی',
+    ]);
+    $beforeWpCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_request_stops WHERE request_id = {$wpReqId}")->fetchColumn();
+    fleet_update_request($requester, $wpReqId, [
+        'origin_geo_ref' => $hqGeo, 'origin' => 'مرکزی',
+        'destination_geo_ref' => $dstGeo, 'destination' => 'کرج',
+        'required_at' => $wpEditStart,
+        'return_required' => 1, 'return_at' => $wpEditRet,
+        'purpose' => 'سفر ویرایش‌شده بدون ارسال توقف‌ها',
+    ]);
+    $afterOmitCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_request_stops WHERE request_id = {$wpReqId}")->fetchColumn();
+    fleet_update_request($requester, $wpReqId, [
+        'origin_geo_ref' => $hqGeo, 'origin' => 'مرکزی',
+        'destination_geo_ref' => $dstGeo, 'destination' => 'کرج',
+        'required_at' => $wpEditStart,
+        'return_required' => 1, 'return_at' => $wpEditRet,
+        'waypoints_submitted' => 1,
+        'outbound_waypoints' => [$wpGeo], 'outbound_waypoint_texts' => ['میدان ونک ویرایش‌شده'],
+        'return_waypoints' => [], 'return_waypoint_texts' => [],
+        'purpose' => 'سفر ویرایش‌شده با توقف صریح',
+    ]);
+    $afterExplicitCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_request_stops WHERE request_id = {$wpReqId}")->fetchColumn();
+    ok('fleet_update_request preserves waypoints when omitted & updates when submitted', $beforeWpCount === 6 && $afterOmitCount === 6 && $afterExplicitCount === 5, "before={$beforeWpCount} omit={$afterOmitCount} explicit={$afterExplicitCount}");
+
+    // Repeated suggest supersedes prior planning mission; rejecting ALL pending candidates auto-cancels planning mission
+    $supM1 = fleet_suggest_for_request($admin, $wpReqId);
+    $supM2 = fleet_suggest_for_request($admin, $wpReqId);
+    $supM1Status = (string) $pdo->query("SELECT status FROM fleet_missions WHERE id = {$supM1}")->fetchColumn();
+    $supM2Cands = $pdo->query("SELECT id FROM fleet_assignment_candidates WHERE mission_id = {$supM2} AND decision_status = 'pending' ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($supM2Cands as $cid) {
+        fleet_reject_candidate($admin, (int) $cid, 'رد کلی برای تست پاک‌سازی مأموریت یتیم');
+    }
+    $supM2Status = (string) $pdo->query("SELECT status FROM fleet_missions WHERE id = {$supM2}")->fetchColumn();
+    ok('Re-suggest supersedes prior planning mission & rejecting last candidate auto-cancels orphan planning mission', $supM1Status === 'cancelled' && $supM2Status === 'cancelled', "m1={$supM1Status} m2={$supM2Status}");
+
+    // Approving one candidate inserts fleet_approvals rejection rows for competing pending siblings
+    $sibMiss = fleet_suggest_for_request($admin, $wpReqId);
+    $sibElig = (int) $pdo->query("SELECT id FROM fleet_assignment_candidates WHERE mission_id = {$sibMiss} AND eligible = 1 AND decision_status = 'pending' ORDER BY id ASC LIMIT 1")->fetchColumn();
+    $sibCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_assignment_candidates WHERE mission_id = {$sibMiss} AND decision_status = 'pending' AND id <> {$sibElig}")->fetchColumn();
+    $sibAssignId = fleet_approve_candidate($admin, $sibElig, 'تأیید جهت تست ثبت رد رقبا');
+    $sibApprovalRows = (int) $pdo->query(
+        "SELECT COUNT(*) FROM fleet_approvals ap
+         JOIN fleet_assignment_candidates c ON c.id = ap.entity_id
+         WHERE ap.entity_type = 'candidate' AND ap.decision = 'rejected' AND c.mission_id = {$sibMiss} AND c.id <> {$sibElig}"
+    )->fetchColumn();
+    ok('fleet_approve_candidate logs fleet_approvals rows for all auto-rejected competing candidates', $sibAssignId > 0 && $sibApprovalRows === $sibCount, "sibs={$sibCount} logged={$sibApprovalRows}");
+
+    // Passenger no_show (driver) + single-passenger cancel (dispatcher) unblock assignment completion
+    $nsStart = date('Y-m-d H:i', time() + 300);
+    $nsReqId = fleet_create_request($requester, [
+        'origin_geo_ref' => $hqGeo, 'origin' => 'مرکزی',
+        'destination_geo_ref' => $wpGeo, 'destination' => 'میدان ونک',
+        'required_at' => $nsStart,
+        'purpose' => 'تست عدم حضور و لغو یک مسافر',
+        'passengers' => "مسافر حاضر\nمسافر غایب\nمسافر لغوشده",
+    ]);
+    $nsMiss = fleet_suggest_for_request($admin, $nsReqId);
+    $nsCand = (int) $pdo->query("SELECT id FROM fleet_assignment_candidates WHERE mission_id = {$nsMiss} AND driver_id = {$drv1Id} AND eligible = 1 LIMIT 1")->fetchColumn();
+    $nsAssign = fleet_approve_candidate($admin, $nsCand, 'تأیید تست عدم حضور');
+    $nsItins = $pdo->query("SELECT i.id, p.full_name_snapshot FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id = i.passenger_id WHERE i.mission_id = {$nsMiss} ORDER BY i.id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    // Dispatcher cancels 3rd passenger before start
+    fleet_cancel_passenger_itinerary($admin, (int) $nsItins[2]['id'], 'انصراف پیش از حرکت');
+    fleet_driver_start_assignment($drv1User, $nsAssign);
+    // Driver boards 1st, marks 2nd as no_show, alights 1st, completes assignment
+    fleet_driver_passenger_event($drv1User, $nsAssign, (int) $nsItins[0]['id'], 'board');
+    fleet_driver_passenger_event($drv1User, $nsAssign, (int) $nsItins[1]['id'], 'no_show', 'پس از ۱۵ دقیقه مراجعه نکرد');
+    fleet_driver_passenger_event($drv1User, $nsAssign, (int) $nsItins[0]['id'], 'alight');
+    fleet_driver_complete_assignment($drv1User, $nsAssign);
+    $nsFinalStatus = (string) $pdo->query("SELECT status FROM fleet_requests WHERE id = {$nsReqId}")->fetchColumn();
+    $nsStatuses = $pdo->query("SELECT status FROM fleet_passenger_itinerary WHERE mission_id = {$nsMiss} ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
+    ok('Driver no_show + dispatcher single-passenger cancel unblock assignment completion', $nsFinalStatus === 'completed' && $nsStatuses === ['alighted', 'no_show', 'cancelled'], json_encode($nsStatuses));
+
+    // SQL-level filtering before LIMIT on fleet_request_rows & fleet_mission_rows
+    $sqlReqMatch = fleet_request_rows($admin, 'all', 'completed', 'عدم حضور و لغو یک مسافر', 5);
+    $sqlMissMatch = fleet_mission_rows('completed', 'عدم حضور و لغو یک مسافر', 5);
+    ok('fleet_request_rows & fleet_mission_rows filter status/q inside SQL before LIMIT', count($sqlReqMatch) >= 1 && (int) $sqlReqMatch[0]['id'] === $nsReqId && count($sqlMissMatch) >= 1 && (int) $sqlMissMatch[0]['id'] === $nsMiss);
 } catch (Throwable $e) {
     $failed++;
     $msg = 'UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine();

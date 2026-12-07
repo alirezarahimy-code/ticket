@@ -543,7 +543,7 @@ CREATE TABLE IF NOT EXISTS fleet_destinations (
     UNIQUE KEY uq_fleet_destination_code (destination_code),
     KEY idx_fleet_destination_type (destination_type, is_active),
     KEY idx_fleet_destination_restricted (is_restricted, is_active),
-    KEY idx_fleet_destination_geo (geo_ref),
+    UNIQUE KEY uq_fleet_destination_geo (geo_ref),
     CONSTRAINT fk_fleet_destination_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -674,3 +674,41 @@ CREATE TABLE IF NOT EXISTS fleet_assignment_candidates (
     CONSTRAINT fk_fleet_candidate_vehicle FOREIGN KEY (vehicle_id) REFERENCES fleet_vehicles(id) ON DELETE RESTRICT,
     CONSTRAINT fk_fleet_candidate_decider FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Idempotent upgrade for existing 1.64.0 installs: promote non-unique idx_fleet_destination_geo
+-- to UNIQUE KEY uq_fleet_destination_geo when no duplicate geo_ref rows exist.
+SET @ticket_043_has_uq_geo := (
+    SELECT COUNT(*)
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'fleet_destinations'
+      AND INDEX_NAME = 'uq_fleet_destination_geo'
+);
+SET @ticket_043_dup_geo := (
+    SELECT COUNT(*)
+    FROM (
+        SELECT LOWER(geo_ref) AS g
+        FROM fleet_destinations
+        GROUP BY LOWER(geo_ref)
+        HAVING COUNT(*) > 1
+    ) d
+);
+SET @ticket_043_has_old_geo := (
+    SELECT COUNT(*)
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'fleet_destinations'
+      AND INDEX_NAME = 'idx_fleet_destination_geo'
+);
+SET @ticket_043_geo_sql := IF(
+    @ticket_043_has_uq_geo = 0 AND @ticket_043_dup_geo = 0 AND @ticket_043_has_old_geo > 0,
+    'ALTER TABLE fleet_destinations DROP INDEX idx_fleet_destination_geo, ADD UNIQUE KEY uq_fleet_destination_geo (geo_ref)',
+    IF(
+        @ticket_043_has_uq_geo = 0 AND @ticket_043_dup_geo = 0,
+        'ALTER TABLE fleet_destinations ADD UNIQUE KEY uq_fleet_destination_geo (geo_ref)',
+        'SELECT 1'
+    )
+);
+PREPARE ticket_043_geo_stmt FROM @ticket_043_geo_sql;
+EXECUTE ticket_043_geo_stmt;
+DEALLOCATE PREPARE ticket_043_geo_stmt;

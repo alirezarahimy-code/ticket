@@ -143,6 +143,247 @@ function fleet_audit(PDO $pdo, int $actorId, string $entityType, int $entityId, 
     ]);
 }
 
+/**
+ * Translates raw PDOException / SQLSTATE errors into safe Persian RuntimeException
+ * messages so internal constraint, column, and table names never reach end users.
+ */
+function fleet_friendly_db_exception(PDOException $e, string $fallback = 'خطا در ذخیره‌سازی اطلاعات رخ داد؛ لطفاً دوباره تلاش کنید.'): RuntimeException
+{
+    error_log('[fleet-db] ' . $e->getMessage());
+    $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+    $driverCode = (int) ($e->errorInfo[1] ?? 0);
+    $raw = strtolower($e->getMessage());
+
+    if ($driverCode === 1062 || ($sqlState === '23000' && str_contains($raw, 'duplicate entry'))) {
+        $keyMap = [
+            'uq_fleet_vehicles_code' => 'کد خودرو تکراری است؛ این کد قبلاً ثبت شده است.',
+            'uq_fleet_vehicles_plate_key' => 'شماره پلاک خودرو تکراری است؛ این پلاک قبلاً ثبت شده است.',
+            'plate_number' => 'شماره پلاک خودرو تکراری است؛ این پلاک قبلاً ثبت شده است.',
+            'uq_fleet_drivers_user' => 'این کاربر قبلاً به‌عنوان راننده ثبت شده است.',
+            'uq_fleet_drivers_default_vehicle' => 'این خودرو قبلاً به‌عنوان خودروی ثابت راننده دیگری ثبت شده است.',
+            'uq_fleet_presence_driver_date' => 'وضعیت حضور این راننده برای این تاریخ قبلاً ثبت شده است.',
+            'uq_fleet_requests_number' => 'شماره درخواست تکراری است؛ لطفاً دوباره تلاش کنید.',
+            'uq_fleet_missions_number' => 'شماره مأموریت تکراری است؛ لطفاً دوباره تلاش کنید.',
+            'uq_fleet_mission_request_active' => 'این درخواست هم‌اکنون به مأموریت فعال دیگری متصل است.',
+            'uq_fleet_mission_request' => 'این درخواست قبلاً به این مأموریت متصل شده است.',
+            'uq_fleet_destination_code' => 'کد مقصد تکراری است؛ این کد قبلاً ثبت شده است.',
+            'uq_fleet_destination_geo' => 'این شناسه مکانی (geo_ref) قبلاً برای مقصد دیگری ثبت شده است.',
+            'uq_fleet_exec_service_code' => 'کد سرویس مدیران تکراری است؛ این کد قبلاً ثبت شده است.',
+            'uq_fleet_exec_run_no' => 'نوبت اجرای سرویس مدیران برای این تاریخ قبلاً ثبت شده است.',
+            'uq_fleet_priority_rule_version' => 'شماره نسخه قانون اولویت تکراری است.',
+        ];
+        foreach ($keyMap as $needle => $msg) {
+            if (str_contains($raw, $needle)) {
+                return new RuntimeException($msg);
+            }
+        }
+        return new RuntimeException('اطلاعات واردشده تکراری است و قبلاً ثبت شده است.');
+    }
+    if (in_array($driverCode, [1451, 1452], true)) {
+        return new RuntimeException('به‌دلیل وابستگی با اطلاعات مرتبط در سامانه، انجام این عملیات ممکن نیست.');
+    }
+    if ($driverCode === 1406 || $sqlState === '22001') {
+        return new RuntimeException('طول یکی از مقادیر واردشده بیش از حد مجاز است.');
+    }
+    if (in_array($driverCode, [1213, 1205], true) || $sqlState === '40001') {
+        return new RuntimeException('تداخل موقت به‌دلیل ثبت هم‌زمان رخ داد؛ لطفاً یک‌بار دیگر تلاش کنید.');
+    }
+    return new RuntimeException($fallback);
+}
+
+function fleet_like_escape(string $text): string
+{
+    return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $text);
+}
+
+function fleet_normalize_search_text(string $text): string
+{
+    $mapped = strtr(fleet_normalize_digits(trim($text)), [
+        'ي' => 'ی', 'ى' => 'ی', 'ك' => 'ک', 'ة' => 'ه', 'ۀ' => 'ه',
+    ]);
+    return preg_replace('/\s+/u', ' ', $mapped) ?? $mapped;
+}
+
+/**
+ * Parses up to 3 unique outbound/return waypoint slots (geo_ref and/or manual text).
+ *
+ * @return array<int, array{geo_ref: ?string, label: ?string, key: string}>
+ */
+function fleet_parse_waypoints_input(array $input, string $geoKey, string $textKey): array
+{
+    $uuidPattern = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+    $rawGeos = $input[$geoKey] ?? [];
+    $rawTexts = $input[$textKey] ?? [];
+    if (!is_array($rawGeos) || !is_array($rawTexts)) {
+        throw new RuntimeException('فهرست توقف‌های میانی معتبر نیست.');
+    }
+    $slotCount = max(count($rawGeos), count($rawTexts));
+    $items = [];
+    $seenKeys = [];
+    for ($i = 0; $i < $slotCount; $i++) {
+        $gRaw = $rawGeos[$i] ?? '';
+        $tRaw = $rawTexts[$i] ?? '';
+        if (!is_scalar($gRaw) || !is_scalar($tRaw)) {
+            throw new RuntimeException('مقدار یکی از توقف‌های میانی معتبر نیست.');
+        }
+        $g = strtolower(trim(fleet_normalize_digits((string) $gRaw)));
+        $t = trim((string) $tRaw);
+        if ($g === '' && $t === '') continue;
+        if ($g !== '') {
+            if (!preg_match($uuidPattern, $g)) {
+                throw new RuntimeException('شناسهٔ یکی از توقف‌های میانی معتبر نیست.');
+            }
+            $idKey = 'geo:' . $g;
+        } else {
+            $tNorm = preg_replace('/\s+/u', ' ', mb_strtolower($t, 'UTF-8')) ?? mb_strtolower($t, 'UTF-8');
+            $idKey = 'txt:' . $tNorm;
+        }
+        if (isset($seenKeys[$idKey])) {
+            throw new RuntimeException('توقف‌های میانی هر مسیر باید یکتا باشند.');
+        }
+        $seenKeys[$idKey] = true;
+        $items[] = [
+            'geo_ref' => $g !== '' ? $g : null,
+            'label' => $t !== '' ? mb_substr($t, 0, 500, 'UTF-8') : null,
+            'key' => $idKey,
+        ];
+    }
+    if (count($items) > 3) {
+        throw new RuntimeException('برای هر مسیر حداکثر سه توقف میانی مجاز است.');
+    }
+    return $items;
+}
+
+/**
+ * Cancels stale open 'planning' missions whose proposed request set matches $requestIds
+ * exactly, keeping fleet_approvals consistent for auto-rejected pending candidates.
+ *
+ * @param int[] $requestIds
+ */
+function fleet_supersede_planning_missions(PDO $pdo, array $requestIds, int $actorId, string $reason): void
+{
+    $target = array_values(array_unique(array_map('intval', $requestIds)));
+    sort($target, SORT_NUMERIC);
+    if (!$target) return;
+    $targetSig = implode(',', $target);
+    $marks = implode(',', array_fill(0, count($target), '?'));
+    $candMissions = $pdo->prepare(
+        "SELECT m.id
+         FROM fleet_missions m
+         JOIN fleet_mission_requests mr ON mr.mission_id = m.id AND mr.status = 'proposed'
+         WHERE m.status = 'planning' AND mr.request_id IN ($marks)
+         GROUP BY m.id
+         ORDER BY m.id ASC"
+    );
+    $candMissions->execute($target);
+    $now = fleet_now();
+    $cleanReason = mb_substr($reason, 0, 1000, 'UTF-8');
+    $setQ = $pdo->prepare("SELECT request_id FROM fleet_mission_requests WHERE mission_id = ? AND status = 'proposed' ORDER BY request_id ASC");
+    $pendingCandQ = $pdo->prepare("SELECT id, driver_id, vehicle_id FROM fleet_assignment_candidates WHERE mission_id = ? AND decision_status = 'pending' ORDER BY id ASC FOR UPDATE");
+    $approvalIns = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('candidate', ?, 'dispatch', 'rejected', ?, ?, ?, ?)");
+
+    foreach ($candMissions->fetchAll(PDO::FETCH_COLUMN) as $midRaw) {
+        $mid = (int) $midRaw;
+        $lockQ = $pdo->prepare('SELECT status FROM fleet_missions WHERE id = ? FOR UPDATE');
+        $lockQ->execute([$mid]);
+        if ((string) $lockQ->fetchColumn() !== 'planning') continue;
+        $setQ->execute([$mid]);
+        $linked = array_values(array_unique(array_map('intval', $setQ->fetchAll(PDO::FETCH_COLUMN))));
+        sort($linked, SORT_NUMERIC);
+        if (implode(',', $linked) !== $targetSig) continue;
+
+        $pendingCandQ->execute([$mid]);
+        $pendingRows = $pendingCandQ->fetchAll(PDO::FETCH_ASSOC);
+        if ($pendingRows) {
+            $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = ? WHERE mission_id = ? AND decision_status = 'pending'")
+                ->execute([$actorId, $now, $mid]);
+            foreach ($pendingRows as $pc) {
+                $approvalIns->execute([
+                    (int) $pc['id'],
+                    $actorId,
+                    $now,
+                    $cleanReason,
+                    json_encode([
+                        'mission_id' => $mid,
+                        'driver_id' => (int) $pc['driver_id'],
+                        'vehicle_id' => (int) $pc['vehicle_id'],
+                        'superseded' => true,
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                ]);
+            }
+        }
+        $pdo->prepare("UPDATE fleet_mission_requests SET status = 'superseded', detached_at = ?, decision_reason = ? WHERE mission_id = ? AND status = 'proposed'")
+            ->execute([$now, mb_substr($cleanReason, 0, 500, 'UTF-8'), $mid]);
+        $pdo->prepare("UPDATE fleet_mission_legs SET status = 'cancelled' WHERE mission_id = ? AND status = 'planned'")
+            ->execute([$mid]);
+        $pdo->prepare("UPDATE fleet_missions SET status = 'cancelled' WHERE id = ? AND status = 'planning'")
+            ->execute([$mid]);
+        fleet_audit($pdo, $actorId, 'mission', $mid, 'planning_mission_superseded', ['status' => 'cancelled', 'request_ids' => $target, 'rejected_candidates' => count($pendingRows)], $cleanReason, ['status' => 'planning']);
+    }
+}
+
+/**
+ * Updates fleet_request_passengers.status once all itinerary rows of a passenger reach
+ * a terminal state (alighted, no_show, or cancelled).
+ */
+function fleet_sync_passenger_terminal_status(PDO $pdo, int $passengerId): void
+{
+    $activeQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND status IN ('planned','boarded')");
+    $activeQ->execute([$passengerId]);
+    if ((int) $activeQ->fetchColumn() > 0) return;
+
+    $statQ = $pdo->prepare(
+        "SELECT
+            SUM(CASE WHEN status = 'alighted' THEN 1 ELSE 0 END) AS alighted_cnt,
+            SUM(CASE WHEN status = 'no_show' THEN 1 ELSE 0 END) AS noshow_cnt
+         FROM fleet_passenger_itinerary
+         WHERE passenger_id = ?"
+    );
+    $statQ->execute([$passengerId]);
+    $counts = $statQ->fetch(PDO::FETCH_ASSOC) ?: [];
+    $finalStatus = ((int) ($counts['alighted_cnt'] ?? 0) > 0)
+        ? 'alighted'
+        : (((int) ($counts['noshow_cnt'] ?? 0) > 0) ? 'no_show' : 'cancelled');
+    $pdo->prepare('UPDATE fleet_request_passengers SET status = ? WHERE id = ?')->execute([$finalStatus, $passengerId]);
+}
+
+/**
+ * Reconciles pickup, dropoff, and leg stops when an itinerary row transitions to
+ * no_show or cancelled so drivers are never deadlocked at empty stops.
+ */
+function fleet_reconcile_stops_after_itinerary_drop(PDO $pdo, int $missionLegId, int $pickupStopId, int $dropoffStopId): void
+{
+    // 1. Reconcile pickup stop
+    $pRem = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE pickup_mission_stop_id = ? AND status = 'planned'");
+    $pRem->execute([$pickupStopId]);
+    if ((int) $pRem->fetchColumn() === 0) {
+        $pUsed = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE pickup_mission_stop_id = ? AND status IN ('boarded','alighted')");
+        $pUsed->execute([$pickupStopId]);
+        $pNew = (int) $pUsed->fetchColumn() > 0 ? 'completed' : 'skipped';
+        $pdo->prepare("UPDATE fleet_mission_stops SET status = ?, actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE id = ? AND status NOT IN ('completed','skipped')")
+            ->execute([$pNew, $pickupStopId]);
+    }
+
+    // 2. Reconcile dropoff stop
+    $dRem = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status IN ('planned','boarded')");
+    $dRem->execute([$dropoffStopId]);
+    if ((int) $dRem->fetchColumn() === 0) {
+        $dUsed = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status = 'alighted'");
+        $dUsed->execute([$dropoffStopId]);
+        $dNew = (int) $dUsed->fetchColumn() > 0 ? 'completed' : 'skipped';
+        $pdo->prepare("UPDATE fleet_mission_stops SET status = ?, actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE id = ? AND status NOT IN ('completed','skipped')")
+            ->execute([$dNew, $dropoffStopId]);
+    }
+
+    // 3. If no active passengers remain on the entire leg, skip any remaining open stops (including intermediate waypoints)
+    $legRem = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status IN ('planned','boarded')");
+    $legRem->execute([$missionLegId]);
+    if ((int) $legRem->fetchColumn() === 0) {
+        $pdo->prepare("UPDATE fleet_mission_stops SET status = 'skipped', actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE mission_leg_id = ? AND status NOT IN ('completed','skipped')")
+            ->execute([$missionLegId]);
+    }
+}
+
 function fleet_driver_has_restricted_access(PDO $pdo, int $driverId, int $destinationId, string $start, string $end, ?int $missionId = null): bool
 {
     $perm = $pdo->prepare(
@@ -303,36 +544,8 @@ function fleet_create_request(array $user, array $input): int
         || (($originGeo === null || $destGeo === null) && $normOrigin === $normDest)) {
         throw new RuntimeException('مبدأ و مقصد نمی‌توانند یکسان باشند.');
     }
-    $readWaypoints = static function (string $geoKey, string $textKey) use ($input, $uuidPattern): array {
-        $rawGeos = $input[$geoKey] ?? [];
-        $rawTexts = $input[$textKey] ?? [];
-        if (!is_array($rawGeos) || !is_array($rawTexts)) throw new RuntimeException('فهرست توقف‌های میانی معتبر نیست.');
-        $slotCount = max(count($rawGeos), count($rawTexts));
-        $items = [];
-        $seenKeys = [];
-        for ($i = 0; $i < $slotCount; $i++) {
-            $gRaw = $rawGeos[$i] ?? '';
-            $tRaw = $rawTexts[$i] ?? '';
-            if (!is_scalar($gRaw) || !is_scalar($tRaw)) throw new RuntimeException('مقدار یکی از توقف‌های میانی معتبر نیست.');
-            $g = strtolower(trim(fleet_normalize_digits((string) $gRaw)));
-            $t = trim((string) $tRaw);
-            if ($g === '' && $t === '') continue;
-            if ($g !== '') {
-                if (!preg_match($uuidPattern, $g)) throw new RuntimeException('شناسهٔ یکی از توقف‌های میانی معتبر نیست.');
-                $idKey = 'geo:' . $g;
-            } else {
-                $tNorm = preg_replace('/\s+/u', ' ', mb_strtolower($t, 'UTF-8')) ?? mb_strtolower($t, 'UTF-8');
-                $idKey = 'txt:' . $tNorm;
-            }
-            if (isset($seenKeys[$idKey])) throw new RuntimeException('توقف‌های میانی هر مسیر باید یکتا باشند.');
-            $seenKeys[$idKey] = true;
-            $items[] = ['geo_ref' => $g !== '' ? $g : null, 'label' => $t !== '' ? mb_substr($t, 0, 500, 'UTF-8') : null, 'key' => $idKey];
-        }
-        if (count($items) > 3) throw new RuntimeException('برای هر مسیر حداکثر سه توقف میانی مجاز است.');
-        return $items;
-    };
-    $outboundWaypoints = $readWaypoints('outbound_waypoints', 'outbound_waypoint_texts');
-    $returnWaypoints = $returnRequired ? $readWaypoints('return_waypoints', 'return_waypoint_texts') : [];
+    $outboundWaypoints = fleet_parse_waypoints_input($input, 'outbound_waypoints', 'outbound_waypoint_texts');
+    $returnWaypoints = $returnRequired ? fleet_parse_waypoints_input($input, 'return_waypoints', 'return_waypoint_texts') : [];
     $originKey = $originGeo !== null ? ('geo:' . $originGeo) : ('txt:' . $normOrigin);
     $destKey = $destGeo !== null ? ('geo:' . $destGeo) : ('txt:' . $normDest);
     $allWaypointGeos = [];
@@ -438,6 +651,17 @@ function fleet_save_vehicle(array $user, array $input): int
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        $dupCode = $pdo->prepare('SELECT id FROM fleet_vehicles WHERE vehicle_code = ? LIMIT 1 FOR UPDATE');
+        $dupCode->execute([$code]);
+        if ($dupCode->fetchColumn()) {
+            throw new RuntimeException('کد خودرو «' . $code . '» قبلاً ثبت شده است.');
+        }
+        $dupPlate = $pdo->prepare('SELECT vehicle_code FROM fleet_vehicles WHERE plate_number_key = ? LIMIT 1 FOR UPDATE');
+        $dupPlate->execute([mb_substr($plateKey, 0, 40, 'UTF-8')]);
+        $dupPlateCode = $dupPlate->fetchColumn();
+        if ($dupPlateCode !== false) {
+            throw new RuntimeException('شماره پلاک «' . $plate . '» قبلاً برای خودروی ' . $dupPlateCode . ' ثبت شده است.');
+        }
         $q = $pdo->prepare('INSERT INTO fleet_vehicles (vehicle_code, plate_number, plate_number_key, vehicle_type, make, model, model_year, seat_capacity, operational_capacity, status, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $q->execute([$code, mb_substr($plate, 0, 40, 'UTF-8'), mb_substr($plateKey, 0, 40, 'UTF-8'), mb_substr($type, 0, 40, 'UTF-8'), mb_substr(trim((string) ($input['make'] ?? '')), 0, 100, 'UTF-8') ?: null, mb_substr(trim((string) ($input['model'] ?? '')), 0, 100, 'UTF-8') ?: null, $modelYear, $seat, $operational, 'active', mb_substr(trim((string) ($input['notes'] ?? '')), 0, 1000, 'UTF-8') ?: null, (int) $user['id']]);
         $id = (int) $pdo->lastInsertId();
@@ -445,6 +669,9 @@ function fleet_save_vehicle(array $user, array $input): int
         fleet_audit($pdo, (int) $user['id'], 'vehicle', $id, 'vehicle_created', ['vehicle_code' => $code, 'plate_number' => $plate, 'operational_capacity' => $operational]);
         $pdo->commit();
         return $id;
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ثبت خودرو به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -508,6 +735,9 @@ function fleet_save_driver(array $user, array $input): int
         fleet_audit($pdo, (int) $user['id'], 'driver', $id, 'driver_created', ['user_id' => $userId, 'vehicle_id' => $vehicleId]);
         $pdo->commit();
         return $id;
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ثبت راننده به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -559,7 +789,7 @@ function fleet_assignment_replacement_candidates(array $user, int $assignmentId)
     $startsAt = (string) $assignment['starts_at'];
     $endsAt = (string) $assignment['ends_at'];
     $missionId = (int) $assignment['mission_id'];
-    $passengerQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id=? AND status<>'alighted'");
+    $passengerQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id=? AND status IN ('planned','boarded')");
     $passengerQ->execute([(int) $assignment['mission_leg_id']]);
     $passengerCount = (int) $passengerQ->fetchColumn();
     $restrictedQ = $pdo->prepare("SELECT DISTINCT d.id FROM fleet_mission_stops s JOIN fleet_destinations d ON d.geo_ref=s.geo_ref WHERE s.mission_leg_id=? AND d.is_active=1 AND d.is_restricted=1");
@@ -645,7 +875,7 @@ function fleet_reassign_assignment(array $user, int $assignmentId, int $driverId
         $vehicleQ = $pdo->prepare("SELECT operational_capacity FROM fleet_vehicles WHERE id=? AND is_active=1 AND status='active' FOR UPDATE");
         $vehicleQ->execute([$vehicleId]);
         $capacity = $vehicleQ->fetchColumn();
-        $passengerQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id=? AND status<>'alighted'");
+        $passengerQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id=? AND status IN ('planned','boarded')");
         $passengerQ->execute([$missionLegId]);
         $passengerCount = (int) $passengerQ->fetchColumn();
         if ($capacity === false || (int) $capacity < $passengerCount) throw new RuntimeException('خودروی ثابت راننده جایگزین ظرفیت کافی یا وضعیت فعال ندارد.');
@@ -736,16 +966,102 @@ function fleet_set_presence(array $user, int $driverId, string $status, string $
     }
 }
 
-function fleet_request_rows(array $user, string $view = 'own'): array
+function fleet_request_rows(array $user, string $view = 'own', string $status = '', string $search = '', int $limit = 250): array
 {
-    $ownOnly = !user_can_any($user, ['fleet.request.view_all', 'fleet.dispatch.view']);
+    $ownOnly = !user_can_any($user, ['fleet.request.view_all', 'fleet.request.manage', 'fleet.dispatch.view']);
+    $boundLimit = max(1, min(500, $limit));
     $sql = 'SELECT r.*, (SELECT COUNT(*) FROM fleet_request_passengers p WHERE p.request_id = r.id) AS passenger_total, (SELECT s.notes FROM fleet_request_stops s WHERE s.request_id = r.id AND s.stop_type = \'pickup\' ORDER BY s.sequence_no ASC LIMIT 1) AS origin_snapshot, (SELECT s.notes FROM fleet_request_stops s WHERE s.request_id = r.id AND s.stop_type = \'dropoff\' ORDER BY s.sequence_no ASC LIMIT 1) AS destination_snapshot FROM fleet_requests r';
+    $where = [];
     $params = [];
     if ($ownOnly || $view === 'own') {
-        $sql .= ' WHERE r.requester_user_id = ?';
+        $where[] = 'r.requester_user_id = ?';
         $params[] = (int) $user['id'];
     }
-    $sql .= ' ORDER BY r.priority_snapshot ASC, r.created_at ASC, r.required_at ASC LIMIT 250';
+    $cleanStatus = trim($status);
+    if ($cleanStatus !== '') {
+        $where[] = 'r.status = ?';
+        $params[] = $cleanStatus;
+    }
+    $cleanSearch = fleet_normalize_search_text($search);
+    if ($cleanSearch !== '') {
+        $rawSearch = trim($search);
+        $likeNorm = '%' . fleet_like_escape($cleanSearch) . '%';
+        $terms = [$likeNorm];
+        if ($rawSearch !== '' && $rawSearch !== $cleanSearch) {
+            $terms[] = '%' . fleet_like_escape($rawSearch) . '%';
+        }
+        $orParts = [];
+        foreach ($terms as $like) {
+            $orParts[] = "(r.request_no LIKE ? ESCAPE '\\\\' OR r.requester_name_snapshot LIKE ? ESCAPE '\\\\' OR r.org_unit_name_snapshot LIKE ? ESCAPE '\\\\' OR r.purpose LIKE ? ESCAPE '\\\\' OR EXISTS (SELECT 1 FROM fleet_request_stops s WHERE s.request_id = r.id AND s.notes LIKE ? ESCAPE '\\\\'))";
+            array_push($params, $like, $like, $like, $like, $like);
+        }
+        $where[] = '(' . implode(' OR ', $orParts) . ')';
+    }
+    if ($where) {
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $sql .= ' ORDER BY r.priority_snapshot ASC, r.created_at ASC, r.required_at ASC LIMIT ' . $boundLimit;
+    $q = db()->prepare($sql);
+    $q->execute($params);
+    return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Loads mission rows with status/search filtering executed inside SQL BEFORE LIMIT
+ * so older matching missions are never hidden by truncation.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function fleet_mission_rows(string $status = '', string $search = '', int $limit = 200): array
+{
+    $boundLimit = max(1, min(500, $limit));
+    $sql = "SELECT m.id, m.mission_no, m.status, m.planned_start, m.planned_end, reqs.request_no, reqs.purpose, u.full_name AS driver_name, v.vehicle_code, v.plate_number,
+                (SELECT COUNT(*) FROM fleet_mission_legs l2 WHERE l2.mission_id = m.id AND l2.status <> 'cancelled') AS leg_count
+            FROM fleet_missions m
+            LEFT JOIN (
+                SELECT mr.mission_id,
+                       GROUP_CONCAT(DISTINCT r.request_no ORDER BY r.request_no SEPARATOR ', ') AS request_no,
+                       GROUP_CONCAT(DISTINCT r.purpose ORDER BY r.purpose SEPARATOR ' / ') AS purpose
+                FROM fleet_mission_requests mr
+                JOIN fleet_requests r ON r.id = mr.request_id
+                GROUP BY mr.mission_id
+            ) reqs ON reqs.mission_id = m.id
+            LEFT JOIN (
+                SELECT mission_id, MAX(sequence_no) AS sequence_no
+                FROM fleet_mission_legs
+                WHERE status <> 'cancelled'
+                GROUP BY mission_id
+            ) latest_leg ON latest_leg.mission_id = m.id
+            LEFT JOIN fleet_mission_legs l ON l.mission_id = latest_leg.mission_id AND l.sequence_no = latest_leg.sequence_no
+            LEFT JOIN fleet_assignments a ON a.mission_leg_id = l.id AND a.status IN ('approved','started','completed','cancelled')
+            LEFT JOIN fleet_drivers d ON d.id = a.driver_id
+            LEFT JOIN users u ON u.id = d.user_id
+            LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id";
+    $where = [];
+    $params = [];
+    $cleanStatus = trim($status);
+    if ($cleanStatus !== '') {
+        $where[] = 'm.status = ?';
+        $params[] = $cleanStatus;
+    }
+    $cleanSearch = fleet_normalize_search_text($search);
+    if ($cleanSearch !== '') {
+        $rawSearch = trim($search);
+        $terms = ['%' . fleet_like_escape($cleanSearch) . '%'];
+        if ($rawSearch !== '' && $rawSearch !== $cleanSearch) {
+            $terms[] = '%' . fleet_like_escape($rawSearch) . '%';
+        }
+        $orParts = [];
+        foreach ($terms as $like) {
+            $orParts[] = "(m.mission_no LIKE ? ESCAPE '\\\\' OR reqs.request_no LIKE ? ESCAPE '\\\\' OR reqs.purpose LIKE ? ESCAPE '\\\\' OR u.full_name LIKE ? ESCAPE '\\\\' OR v.vehicle_code LIKE ? ESCAPE '\\\\' OR v.plate_number LIKE ? ESCAPE '\\\\')";
+            array_push($params, $like, $like, $like, $like, $like, $like);
+        }
+        $where[] = '(' . implode(' OR ', $orParts) . ')';
+    }
+    if ($where) {
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $sql .= ' ORDER BY m.planned_start DESC, m.id DESC LIMIT ' . $boundLimit;
     $q = db()->prepare($sql);
     $q->execute($params);
     return $q->fetchAll(PDO::FETCH_ASSOC);
@@ -897,6 +1213,7 @@ function fleet_suggest_for_request(array $user, int $requestId): int
         $geoRefs = array_values(array_filter(array_map(static fn(array $stop): string => strtolower(trim((string) ($stop['geo_ref'] ?? ''))), $requestStops)));
         $driversQ = $pdo->query("SELECT d.id AS driver_id, d.user_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id");
         $drivers = $driversQ->fetchAll(PDO::FETCH_ASSOC);
+        fleet_supersede_planning_missions($pdo, [$requestId], (int) $user['id'], 'جایگزینی خودکار با پیشنهاد تخصیص جدید');
         $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
         $mq = $pdo->prepare("INSERT INTO fleet_missions (mission_no, status, planned_start, planned_end, created_by, dispatcher_note) VALUES (?, 'planning', ?, ?, ?, ?)");
         $mq->execute([$missionNo, $start, $end, (int) $user['id'], 'پیشنهاد تخصیص برای درخواست ' . $request['request_no']]);
@@ -1085,6 +1402,7 @@ function fleet_suggest_grouped_requests(array $user, array $rawRequestIds): int
         if ($end <= $start) throw new RuntimeException('بازه زمانی مأموریت گروه معتبر نیست.');
         $allGeoRefs = array_values(array_unique($allGeoRefs));
         $drivers = $pdo->query("SELECT d.id AS driver_id, d.default_vehicle_id, v.vehicle_code, v.plate_number, v.seat_capacity, v.operational_capacity, u.full_name FROM fleet_drivers d JOIN fleet_vehicles v ON v.id = d.default_vehicle_id JOIN users u ON u.id = d.user_id WHERE d.is_active = 1 AND v.is_active = 1 AND v.status = 'active' AND u.is_active = 1 ORDER BY d.id")->fetchAll(PDO::FETCH_ASSOC);
+        fleet_supersede_planning_missions($pdo, $requestIds, (int) $user['id'], 'جایگزینی خودکار با پیشنهاد تجمیع جدید');
         $missionNo = 'FM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
         $mq = $pdo->prepare("INSERT INTO fleet_missions (mission_no, status, planned_start, planned_end, created_by, dispatcher_note) VALUES (?, 'planning', ?, ?, ?, ?)");
         $mq->execute([$missionNo, $start, $end, (int) $user['id'], 'پیشنهاد تجمیع درخواست‌ها: ' . implode(',', $requestIds)]);
@@ -1421,10 +1739,34 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
                 'route_duration_s' => $approvalRoute['duration_s'] ?? null,
             ]);
         }
+        $decidedNow = fleet_now();
+        $siblingsQ = $pdo->prepare("SELECT id, driver_id, vehicle_id FROM fleet_assignment_candidates WHERE mission_id = ? AND decision_status = 'pending' AND id <> ? ORDER BY id ASC FOR UPDATE");
+        $siblingsQ->execute([$missionId, $candidateId]);
+        $siblingCandidates = $siblingsQ->fetchAll(PDO::FETCH_ASSOC);
+
         $pdo->prepare("UPDATE fleet_missions SET status = 'assigned' WHERE id = ?")->execute([$missionId]);
         $pdo->prepare("UPDATE fleet_mission_legs SET status = 'assigned', start_geo_ref = COALESCE(start_geo_ref, ?), end_geo_ref = COALESCE(end_geo_ref, ?) WHERE id = ?")
             ->execute([$firstStopGeo ?: null, $lastStopGeo ?: null, (int) $candidate['leg_id']]);
-        $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, decided_by = ?, decided_at = NOW() WHERE mission_id = ? AND decision_status = 'pending'")->execute([$candidateId, (int) $user['id'], $missionId]);
+        $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, decided_by = ?, decided_at = ? WHERE mission_id = ? AND decision_status = 'pending'")->execute([$candidateId, (int) $user['id'], $decidedNow, $missionId]);
+        if ($siblingCandidates) {
+            $rejApproval = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('candidate', ?, 'dispatch', 'rejected', ?, ?, ?, ?)");
+            foreach ($siblingCandidates as $sib) {
+                $rejApproval->execute([
+                    (int) $sib['id'],
+                    (int) $user['id'],
+                    $decidedNow,
+                    'رد خودکار به‌دلیل تأیید گزینه دیگر در همین مأموریت',
+                    json_encode([
+                        'mission_id' => $missionId,
+                        'accepted_candidate_id' => $candidateId,
+                        'assignment_id' => $assignmentId,
+                        'driver_id' => (int) $sib['driver_id'],
+                        'vehicle_id' => (int) $sib['vehicle_id'],
+                        'auto_rejected' => true,
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                ]);
+            }
+        }
         $approvalMeta = [
             'mission_id' => $missionId,
             'request_ids' => $requestIds,
@@ -1433,9 +1775,10 @@ function fleet_approve_candidate(array $user, int $candidateId, string $reason =
             'route_distance_m' => $approvalRoute['distance_m'] ?? null,
             'route_duration_s' => $approvalRoute['duration_s'] ?? null,
             'route_warning' => $routeEval['warning'],
+            'auto_rejected_candidates' => count($siblingCandidates),
         ];
         $approval = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('assignment', ?, 'dispatch', 'approved', ?, ?, ?, ?)");
-        $approval->execute([$assignmentId, (int) $user['id'], fleet_now(), mb_substr($reason, 0, 1000, 'UTF-8'), json_encode($approvalMeta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        $approval->execute([$assignmentId, (int) $user['id'], $decidedNow, mb_substr($reason, 0, 1000, 'UTF-8'), json_encode($approvalMeta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
         fleet_audit(
             $pdo,
             (int) $user['id'],
@@ -1546,6 +1889,17 @@ function fleet_save_destination(array $user, array $input, bool $allowPendingPin
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        $dupCode = $pdo->prepare('SELECT id FROM fleet_destinations WHERE destination_code = ? LIMIT 1 FOR UPDATE');
+        $dupCode->execute([$code]);
+        if ($dupCode->fetchColumn()) {
+            throw new RuntimeException('کد مقصد «' . $code . '» قبلاً ثبت شده است.');
+        }
+        $dupGeo = $pdo->prepare('SELECT destination_code, title FROM fleet_destinations WHERE geo_ref = ? LIMIT 1 FOR UPDATE');
+        $dupGeo->execute([$geoRef]);
+        $dupGeoRow = $dupGeo->fetch(PDO::FETCH_ASSOC);
+        if ($dupGeoRow) {
+            throw new RuntimeException('این شناسه مکانی (geo_ref) قبلاً برای مقصد «' . (string) $dupGeoRow['title'] . '» (' . (string) $dupGeoRow['destination_code'] . ') ثبت شده است.');
+        }
         $q = $pdo->prepare('INSERT INTO fleet_destinations (destination_code, title, destination_type, geo_ref, address_snapshot, notes, is_restricted, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)');
         $q->execute([$code, mb_substr($title, 0, 190, 'UTF-8'), $type, $geoRef, mb_substr(trim((string) ($input['address_snapshot'] ?? '')), 0, 500, 'UTF-8') ?: null, mb_substr(trim((string) ($input['notes'] ?? '')), 0, 2000, 'UTF-8') ?: null, !empty($input['is_restricted']) ? 1 : 0, (int) $user['id']]);
         $id = (int) $pdo->lastInsertId();
@@ -1558,6 +1912,9 @@ function fleet_save_destination(array $user, array $input, bool $allowPendingPin
         ], $geoWarning);
         $pdo->commit();
         return $id;
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ثبت مقصد به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -1659,7 +2016,7 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $itineraryQuery->execute([$itineraryId, $missionId]);
             $row = $itineraryQuery->fetch(PDO::FETCH_ASSOC);
             if (!$row) throw new RuntimeException('یکی از مسافران انتخاب‌شده در مرحله جاری سوار نشده یا در مأموریت دیگری است.');
-            $futureItinerary = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND sequence_no > ? AND status <> 'alighted'");
+            $futureItinerary = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND sequence_no > ? AND status IN ('planned','boarded')");
             $futureItinerary->execute([(int) $row['passenger_id'], (int) $row['sequence_no']]);
             if ((int) $futureItinerary->fetchColumn() > 0) throw new RuntimeException('برای این مسافر هنوز بخش سفر بعدی در برنامه فعلی باقی مانده است؛ انتقال فقط از آخرین بخش تعیین‌تکلیف‌نشده مجاز است.');
             $segmentStopsQ = $pdo->prepare('SELECT p.sequence_no AS p_seq, p.geo_ref AS p_geo, d.sequence_no AS d_seq, d.geo_ref AS d_geo FROM fleet_mission_stops p JOIN fleet_mission_stops d ON d.id = ? WHERE p.id = ? AND p.mission_leg_id = ? AND d.mission_leg_id = ? LIMIT 1');
@@ -1841,6 +2198,7 @@ function fleet_create_transfer_leg(array $user, array $input): int
         $toItineraryInsert = $pdo->prepare("INSERT INTO fleet_passenger_itinerary (passenger_id, request_id, mission_id, mission_leg_id, pickup_mission_stop_id, dropoff_mission_stop_id, sequence_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'planned')");
         $transferInsert = $pdo->prepare("INSERT INTO fleet_passenger_transfers (passenger_id, from_itinerary_id, to_itinerary_id, from_mission_leg_id, to_mission_leg_id, from_assignment_id, to_assignment_id, geo_ref, transferred_at, reason, passenger_condition, approved_by, approved_at, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pending', ?)");
         foreach ($fromRows as $fromRow) {
+            $originalDropoffStopId = (int) $fromRow['dropoff_mission_stop_id'];
             $pdo->prepare('UPDATE fleet_passenger_itinerary SET dropoff_mission_stop_id = ? WHERE id = ? AND status = \'boarded\'')->execute([$handoverStopId, (int) $fromRow['id']]);
             $seqQ = $pdo->prepare('SELECT COALESCE(MAX(sequence_no), 0) + 1 FROM fleet_passenger_itinerary WHERE passenger_id = ?');
             $seqQ->execute([(int) $fromRow['passenger_id']]);
@@ -1849,7 +2207,24 @@ function fleet_create_transfer_leg(array $user, array $input): int
             $toItineraryId = (int) $pdo->lastInsertId();
             $transferInsert->execute([(int) $fromRow['passenger_id'], (int) $fromRow['id'], $toItineraryId, $fromLegId, $newLegId, $fromAssignmentId, $newAssignmentId, $handoverGeo, $transferAt, mb_substr($reason, 0, 500, 'UTF-8'), mb_substr($condition, 0, 500, 'UTF-8') ?: null, (int) $user['id'], (int) $user['id']]);
             $transferId = (int) $pdo->lastInsertId();
-            fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'passenger_transfer_approved_pending_driver_confirmation', ['mission_id' => $missionId, 'passenger_id' => (int) $fromRow['passenger_id'], 'from_assignment_id' => $fromAssignmentId, 'to_assignment_id' => $newAssignmentId], $reason);
+            fleet_audit(
+                $pdo,
+                (int) $user['id'],
+                'passenger_transfer',
+                $transferId,
+                'passenger_transfer_approved_pending_driver_confirmation',
+                [
+                    'mission_id' => $missionId,
+                    'passenger_id' => (int) $fromRow['passenger_id'],
+                    'from_itinerary_id' => (int) $fromRow['id'],
+                    'from_assignment_id' => $fromAssignmentId,
+                    'to_assignment_id' => $newAssignmentId,
+                    'handover_stop_id' => $handoverStopId,
+                    'original_dropoff_mission_stop_id' => $originalDropoffStopId,
+                ],
+                $reason,
+                ['dropoff_mission_stop_id' => $originalDropoffStopId]
+            );
         }
         $approval = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('passenger_transfer_batch', ?, 'dispatch', 'approved', ?, NOW(), ?, ?)");
         $approval->execute([$newAssignmentId, (int) $user['id'], mb_substr($reason, 0, 1000, 'UTF-8'), json_encode(['mission_id' => $missionId, 'from_assignment_id' => $fromAssignmentId, 'passenger_count' => count($fromRows)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -1901,7 +2276,7 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
             $priorStops->execute([(int) $transfer['from_mission_leg_id'], (int) $handoverSequence]);
             if ((int) $priorStops->fetchColumn() > 0) throw new RuntimeException('تا تکمیل توقف‌های قبل از محل تحویل، تأیید نهایی تحویل مجاز نیست.');
             $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([(int) $transfer['from_itinerary_id']]);
-            $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status <> 'alighted'");
+            $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status IN ('planned','boarded')");
             $remainingAtStop->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
             if ((int) $remainingAtStop->fetchColumn() === 0) {
                 $pdo->prepare("UPDATE fleet_mission_stops SET status = 'completed', actual_arrival = COALESCE(actual_arrival, NOW()), actual_departure = COALESCE(actual_departure, NOW()) WHERE id = ?")->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
@@ -1911,7 +2286,7 @@ function fleet_driver_confirm_transfer(array $user, int $transferId, string $sid
             $handoverSequenceQ = $pdo->prepare('SELECT sequence_no FROM fleet_mission_stops WHERE id = ?');
             $handoverSequenceQ->execute([(int) $fromItinerary['dropoff_mission_stop_id']]);
             $handoverSequence = (int) $handoverSequenceQ->fetchColumn();
-            $remainingLegItineraries = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status <> 'alighted'");
+            $remainingLegItineraries = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status IN ('planned','boarded')");
             $remainingLegItineraries->execute([(int) $transfer['from_mission_leg_id']]);
             if ((int) $remainingLegItineraries->fetchColumn() === 0) {
                 $pdo->prepare("UPDATE fleet_mission_stops SET status = 'skipped' WHERE mission_leg_id = ? AND sequence_no > ? AND status NOT IN ('completed','skipped')")->execute([(int) $transfer['from_mission_leg_id'], $handoverSequence]);
@@ -1959,21 +2334,22 @@ function fleet_driver_start_assignment(array $user, int $assignmentId): void
     }
 }
 
-function fleet_driver_passenger_event(array $user, int $assignmentId, int $itineraryId, string $eventCode): void
+function fleet_driver_passenger_event(array $user, int $assignmentId, int $itineraryId, string $eventCode, string $reason = ''): void
 {
     $driverId = fleet_current_driver_id($user);
     if ($driverId <= 0) throw new RuntimeException('حساب شما به‌عنوان راننده فعال ناوگان ثبت نشده است.');
-    if (!in_array($eventCode, ['board', 'alight'], true)) throw new RuntimeException('رویداد مسافر معتبر نیست.');
+    if (!in_array($eventCode, ['board', 'alight', 'no_show'], true)) throw new RuntimeException('رویداد مسافر معتبر نیست.');
+    $cleanReason = mb_substr(trim($reason), 0, 500, 'UTF-8');
     $pdo = db();
     $pdo->beginTransaction();
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
-        if (!$assignment || $assignment['status'] !== 'started') throw new RuntimeException('ثبت سوار یا پیاده‌شدن فقط هنگام اجرای مأموریت ممکن است.');
+        if (!$assignment || $assignment['status'] !== 'started') throw new RuntimeException('ثبت وضعیت مسافر فقط هنگام اجرای مأموریت ممکن است.');
         $iq = $pdo->prepare('SELECT i.*, p.full_name_snapshot FROM fleet_passenger_itinerary i JOIN fleet_request_passengers p ON p.id = i.passenger_id AND p.request_id = i.request_id WHERE i.id = ? AND i.mission_leg_id = ? AND i.mission_id = ? FOR UPDATE');
         $iq->execute([$itineraryId, (int) $assignment['mission_leg_id'], (int) $assignment['mission_id']]);
         $itinerary = $iq->fetch(PDO::FETCH_ASSOC);
         if (!$itinerary) throw new RuntimeException('مسافر در برنامه همین مأموریت پیدا نشد.');
-        $targetStopId = $eventCode === 'board' ? (int) $itinerary['pickup_mission_stop_id'] : (int) $itinerary['dropoff_mission_stop_id'];
+        $targetStopId = $eventCode === 'alight' ? (int) $itinerary['dropoff_mission_stop_id'] : (int) $itinerary['pickup_mission_stop_id'];
         $targetStopQ = $pdo->prepare('SELECT sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ?');
         $targetStopQ->execute([$targetStopId, (int) $assignment['mission_leg_id']]);
         $targetSequence = $targetStopQ->fetchColumn();
@@ -1994,6 +2370,30 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
             $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE pickup_mission_stop_id = ? AND status = 'planned'");
             $remaining->execute([$stopId]);
             if ((int) $remaining->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_mission_stops SET actual_departure = COALESCE(actual_departure, NOW()), status = 'completed' WHERE id = ?")->execute([$stopId]);
+            $reqEventCode = 'passenger_boarded';
+            $reqEventNote = 'ثبت سوارشدن مسافر';
+            $auditAction = 'passenger_board';
+        } elseif ($eventCode === 'no_show') {
+            $incomingTransfer = $pdo->prepare("SELECT status FROM fleet_passenger_transfers WHERE to_itinerary_id = ? ORDER BY id DESC LIMIT 1");
+            $incomingTransfer->execute([$itineraryId]);
+            $transferStatus = $incomingTransfer->fetchColumn();
+            if ($transferStatus === 'pending') {
+                throw new RuntimeException('این مسافر در انتظار تأیید تحویل است؛ ابتدا تحویل باید تأیید یا توسط دیسپچر لغو شود.');
+            }
+            if ($itinerary['status'] !== 'planned') {
+                throw new RuntimeException('ثبت عدم حضور فقط برای مسافری که هنوز سوار نشده ممکن است.');
+            }
+            $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'no_show' WHERE id = ?")->execute([$itineraryId]);
+            fleet_reconcile_stops_after_itinerary_drop(
+                $pdo,
+                (int) $assignment['mission_leg_id'],
+                (int) $itinerary['pickup_mission_stop_id'],
+                (int) $itinerary['dropoff_mission_stop_id']
+            );
+            fleet_sync_passenger_terminal_status($pdo, (int) $itinerary['passenger_id']);
+            $reqEventCode = 'passenger_no_show';
+            $reqEventNote = $cleanReason !== '' ? ('ثبت عدم حضور مسافر: ' . $cleanReason) : 'ثبت عدم حضور مسافر توسط راننده';
+            $auditAction = 'passenger_no_show';
         } else {
             $pendingTransfer = $pdo->prepare("SELECT status FROM fleet_passenger_transfers WHERE from_itinerary_id = ? ORDER BY id DESC LIMIT 1");
             $pendingTransfer->execute([$itineraryId]);
@@ -2003,19 +2403,100 @@ function fleet_driver_passenger_event(array $user, int $assignmentId, int $itine
             $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'alighted', alighted_at = NOW() WHERE id = ?")->execute([$itineraryId]);
             $stopId = (int) $itinerary['dropoff_mission_stop_id'];
             $pdo->prepare("UPDATE fleet_mission_stops SET status = 'arrived', actual_arrival = COALESCE(actual_arrival, NOW()) WHERE id = ?")->execute([$stopId]);
-            $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status <> 'alighted'");
+            $remainingAtStop = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE dropoff_mission_stop_id = ? AND status IN ('planned','boarded')");
             $remainingAtStop->execute([$stopId]);
             if ((int) $remainingAtStop->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_mission_stops SET actual_departure = COALESCE(actual_departure, NOW()), status = 'completed' WHERE id = ?")->execute([$stopId]);
-            $remainingForPassenger = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE passenger_id = ? AND status <> 'alighted'");
-            $remainingForPassenger->execute([(int) $itinerary['passenger_id']]);
-            if ((int) $remainingForPassenger->fetchColumn() === 0) $pdo->prepare("UPDATE fleet_request_passengers SET status = 'alighted' WHERE id = ?")->execute([(int) $itinerary['passenger_id']]);
+            fleet_sync_passenger_terminal_status($pdo, (int) $itinerary['passenger_id']);
+            $reqEventCode = 'passenger_alighted';
+            $reqEventNote = 'ثبت پیاده‌شدن مسافر';
+            $auditAction = 'passenger_alight';
         }
         $requestStatusQ = $pdo->prepare('SELECT status FROM fleet_requests WHERE id = ?');
         $requestStatusQ->execute([(int) $itinerary['request_id']]);
         $requestStatus = (string) ($requestStatusQ->fetchColumn() ?: 'assigned');
-        fleet_request_event($pdo, (int) $itinerary['request_id'], (int) $user['id'], 'passenger_' . $eventCode . 'ed', $requestStatus, $requestStatus, $eventCode === 'board' ? 'ثبت سوارشدن مسافر' : 'ثبت پیاده‌شدن مسافر', ['assignment_id' => $assignmentId, 'itinerary_id' => $itineraryId, 'passenger_id' => (int) $itinerary['passenger_id']]);
-        fleet_audit($pdo, (int) $user['id'], 'passenger_itinerary', $itineraryId, 'passenger_' . $eventCode, ['assignment_id' => $assignmentId, 'passenger_id' => (int) $itinerary['passenger_id'], 'passenger_name' => (string) $itinerary['full_name_snapshot']]);
+        fleet_request_event($pdo, (int) $itinerary['request_id'], (int) $user['id'], $reqEventCode, $requestStatus, $requestStatus, $reqEventNote, ['assignment_id' => $assignmentId, 'itinerary_id' => $itineraryId, 'passenger_id' => (int) $itinerary['passenger_id']]);
+        fleet_audit($pdo, (int) $user['id'], 'passenger_itinerary', $itineraryId, $auditAction, ['assignment_id' => $assignmentId, 'passenger_id' => (int) $itinerary['passenger_id'], 'passenger_name' => (string) $itinerary['full_name_snapshot'], 'status' => $eventCode === 'board' ? 'boarded' : ($eventCode === 'no_show' ? 'no_show' : 'alighted')], $cleanReason, ['status' => (string) $itinerary['status']]);
         $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/**
+ * Allows dispatchers to cancel a single unboarded passenger itinerary row from an
+ * assigned or in-progress mission without cancelling the entire mission.
+ */
+function fleet_cancel_passenger_itinerary(array $user, int $itineraryId, string $reason): int
+{
+    if (!user_can_any($user, ['fleet.dispatch.assign', 'fleet.dispatch.approve'])) {
+        throw new RuntimeException('مجوز لغو مسافر در مأموریت را ندارید.');
+    }
+    $cleanReason = mb_substr(trim($reason), 0, 500, 'UTF-8');
+    if ($itineraryId <= 0 || $cleanReason === '') {
+        throw new RuntimeException('شناسه برنامه سفر مسافر و علت لغو الزامی است.');
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $iq = $pdo->prepare(
+            "SELECT i.*, p.full_name_snapshot, m.status AS mission_status
+             FROM fleet_passenger_itinerary i
+             JOIN fleet_request_passengers p ON p.id = i.passenger_id AND p.request_id = i.request_id
+             JOIN fleet_missions m ON m.id = i.mission_id
+             WHERE i.id = ?
+             FOR UPDATE"
+        );
+        $iq->execute([$itineraryId]);
+        $itinerary = $iq->fetch(PDO::FETCH_ASSOC);
+        if (!$itinerary) {
+            throw new RuntimeException('ردیف برنامه سفر مسافر پیدا نشد.');
+        }
+        $missionId = (int) $itinerary['mission_id'];
+        if (!in_array((string) $itinerary['mission_status'], ['assigned', 'in_progress'], true)) {
+            throw new RuntimeException('لغو مسافر فقط در مأموریت‌های تخصیص‌یافته یا در حال اجرا ممکن است.');
+        }
+        if ((string) $itinerary['status'] !== 'planned') {
+            throw new RuntimeException('فقط مسافری که هنوز سوار نشده (در وضعیت برنامه‌ریزی‌شده) قابل لغو است.');
+        }
+        $pendingIncoming = $pdo->prepare("SELECT id FROM fleet_passenger_transfers WHERE to_itinerary_id = ? AND status = 'pending' LIMIT 1");
+        $pendingIncoming->execute([$itineraryId]);
+        if ($pendingIncoming->fetchColumn()) {
+            throw new RuntimeException('این ردیف مقصد یک تحویل در انتظار تأیید است؛ ابتدا از بخش لغو تحویل اقدام کنید.');
+        }
+        $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'cancelled' WHERE id = ?")->execute([$itineraryId]);
+        fleet_reconcile_stops_after_itinerary_drop(
+            $pdo,
+            (int) $itinerary['mission_leg_id'],
+            (int) $itinerary['pickup_mission_stop_id'],
+            (int) $itinerary['dropoff_mission_stop_id']
+        );
+        fleet_sync_passenger_terminal_status($pdo, (int) $itinerary['passenger_id']);
+        $reqStatusQ = $pdo->prepare('SELECT status FROM fleet_requests WHERE id = ?');
+        $reqStatusQ->execute([(int) $itinerary['request_id']]);
+        $reqStatus = (string) ($reqStatusQ->fetchColumn() ?: 'assigned');
+        fleet_request_event(
+            $pdo,
+            (int) $itinerary['request_id'],
+            (int) $user['id'],
+            'passenger_cancelled',
+            $reqStatus,
+            $reqStatus,
+            'لغو مسافر توسط دیسپچر: ' . $cleanReason,
+            ['mission_id' => $missionId, 'itinerary_id' => $itineraryId, 'passenger_id' => (int) $itinerary['passenger_id']]
+        );
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'passenger_itinerary',
+            $itineraryId,
+            'passenger_itinerary_cancelled',
+            ['mission_id' => $missionId, 'passenger_id' => (int) $itinerary['passenger_id'], 'passenger_name' => (string) $itinerary['full_name_snapshot'], 'status' => 'cancelled'],
+            $cleanReason,
+            ['status' => 'planned']
+        );
+        $pdo->commit();
+        return $missionId;
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -2064,9 +2545,9 @@ function fleet_driver_complete_assignment(array $user, int $assignmentId): void
     try {
         $assignment = fleet_driver_assignment_row($pdo, $driverId, $assignmentId);
         if (!$assignment || $assignment['status'] !== 'started') throw new RuntimeException('این مأموریت در وضعیت قابل خاتمه نیست.');
-        $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status <> 'alighted'");
+        $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_itinerary WHERE mission_leg_id = ? AND status IN ('planned','boarded')");
         $remaining->execute([(int) $assignment['mission_leg_id']]);
-        if ((int) $remaining->fetchColumn() > 0) throw new RuntimeException('تا تعیین تکلیف پیاده‌شدن همه مسافران، خاتمه مأموریت مجاز نیست.');
+        if ((int) $remaining->fetchColumn() > 0) throw new RuntimeException('تا تعیین تکلیف همه مسافران (پیاده‌شدن، عدم حضور یا لغو)، خاتمه مأموریت مجاز نیست.');
         $remainingStops = $pdo->prepare("SELECT COUNT(*) FROM fleet_mission_stops WHERE mission_leg_id = ? AND status NOT IN ('completed','skipped')");
         $remainingStops->execute([(int) $assignment['mission_leg_id']]);
         if ((int) $remainingStops->fetchColumn() > 0) throw new RuntimeException('تا تکمیل همه توقف‌های مسیر، خاتمه این مرحله مجاز نیست.');
@@ -2085,8 +2566,27 @@ function fleet_driver_complete_assignment(array $user, int $assignmentId): void
                 $statusQ->execute([(int) $completedRequestId]);
                 $oldStatus = (string) ($statusQ->fetchColumn() ?: '');
                 if ($oldStatus === 'assigned') {
+                    $paxSumQ = $pdo->prepare(
+                        "SELECT
+                            SUM(CASE WHEN status = 'alighted' THEN 1 ELSE 0 END) AS alighted_cnt,
+                            SUM(CASE WHEN status = 'no_show' THEN 1 ELSE 0 END) AS noshow_cnt,
+                            SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt
+                         FROM fleet_passenger_itinerary
+                         WHERE mission_id = ? AND request_id = ?"
+                    );
+                    $paxSumQ->execute([(int) $assignment['mission_id'], (int) $completedRequestId]);
+                    $paxSum = $paxSumQ->fetch(PDO::FETCH_ASSOC) ?: [];
+                    $nsCnt = (int) ($paxSum['noshow_cnt'] ?? 0);
+                    $cnCnt = (int) ($paxSum['cancelled_cnt'] ?? 0);
+                    $doneNote = ($nsCnt > 0 || $cnCnt > 0)
+                        ? sprintf('مأموریت خاتمه یافت (پیاده‌شده: %d، عدم حضور: %d، لغوشده: %d).', (int) ($paxSum['alighted_cnt'] ?? 0), $nsCnt, $cnCnt)
+                        : 'تمام مسافران مأموریت پیاده شدند.';
                     $pdo->prepare("UPDATE fleet_requests SET status = 'completed' WHERE id = ?")->execute([(int) $completedRequestId]);
-                    fleet_request_event($pdo, (int) $completedRequestId, (int) $user['id'], 'request_completed', 'assigned', 'completed', 'تمام مسافران مأموریت پیاده شدند.');
+                    fleet_request_event($pdo, (int) $completedRequestId, (int) $user['id'], 'request_completed', 'assigned', 'completed', $doneNote, [
+                        'alighted' => (int) ($paxSum['alighted_cnt'] ?? 0),
+                        'no_show' => $nsCnt,
+                        'cancelled' => $cnCnt,
+                    ]);
                 }
             }
         }
@@ -2147,6 +2647,9 @@ function fleet_save_executive_service(array $user, array $input): int
         fleet_audit($pdo, (int) $user['id'], 'executive_service', $id, 'executive_service_created', ['code' => $code, 'period' => $period, 'target_time' => $targetTime]);
         $pdo->commit();
         return $id;
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ثبت سرویس مدیران به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -2637,7 +3140,44 @@ function fleet_update_request(array $user, int $requestId, array $input): void
     if (!$passengerNames) $passengerNames[] = trim((string) ($user['full_name'] ?? $user['username'] ?? 'درخواست‌کننده'));
     $reason = mb_substr(trim((string) ($input['edit_reason'] ?? 'ویرایش درخواست پیش از تخصیص')), 0, 500, 'UTF-8');
 
+    $waypointsExplicit = !empty($input['waypoints_submitted'])
+        || array_key_exists('outbound_waypoints', $input)
+        || array_key_exists('outbound_waypoint_texts', $input)
+        || array_key_exists('return_waypoints', $input)
+        || array_key_exists('return_waypoint_texts', $input);
+    $originKey = $originGeo !== null ? ('geo:' . $originGeo) : ('txt:' . $normOrigin);
+    $destKey = $destGeo !== null ? ('geo:' . $destGeo) : ('txt:' . $normDest);
+    $outboundWaypoints = [];
+    $returnWaypoints = [];
+    $waypointTitles = [];
     $pdo = db();
+    if ($waypointsExplicit) {
+        $outboundWaypoints = fleet_parse_waypoints_input($input, 'outbound_waypoints', 'outbound_waypoint_texts');
+        $returnWaypoints = $returnRequired ? fleet_parse_waypoints_input($input, 'return_waypoints', 'return_waypoint_texts') : [];
+        $allWaypointGeos = [];
+        foreach (array_merge($outboundWaypoints, $returnWaypoints) as $wp) {
+            if ($wp['key'] === $originKey || $wp['key'] === $destKey) {
+                throw new RuntimeException('توقف میانی نباید با مبدأ یا مقصد نهایی یکسان باشد.');
+            }
+            if ($wp['geo_ref'] !== null) $allWaypointGeos[] = $wp['geo_ref'];
+        }
+        $allWaypointGeos = array_values(array_unique($allWaypointGeos));
+        // Keep labels of unchanged waypoint geo_refs already attached to this request so
+        // editing other fields while fleet_geo is offline never drops an existing OSM waypoint.
+        $existingWpLabels = [];
+        if ($allWaypointGeos) {
+            $exWpQ = $pdo->prepare("SELECT geo_ref, notes FROM fleet_request_stops WHERE request_id = ? AND stop_type = 'waypoint' AND geo_ref IS NOT NULL");
+            $exWpQ->execute([$requestId]);
+            foreach ($exWpQ->fetchAll(PDO::FETCH_ASSOC) as $exRow) {
+                $eg = strtolower(trim((string) ($exRow['geo_ref'] ?? '')));
+                if ($eg !== '') $existingWpLabels[$eg] = trim((string) ($exRow['notes'] ?? '')) ?: 'توقف میانی';
+            }
+            $geosToResolve = array_values(array_filter($allWaypointGeos, static fn(string $g): bool => !isset($existingWpLabels[$g])));
+            // Resolve any newly added public OSM waypoint labels OUTSIDE the database transaction.
+            $waypointTitles = $existingWpLabels + ($geosToResolve ? fleet_request_geo_labels($pdo, $geosToResolve) : []);
+        }
+    }
+
     $pdo->beginTransaction();
     try {
         $rq = $pdo->prepare('SELECT * FROM fleet_requests WHERE id = ? FOR UPDATE');
@@ -2655,6 +3195,39 @@ function fleet_update_request(array $user, int $requestId, array $input): void
             $dc = $pdo->prepare('SELECT id FROM fleet_destinations WHERE geo_ref = ? AND is_active = 1 LIMIT 1');
             $dc->execute([$g]);
             if (!$dc->fetchColumn()) throw new RuntimeException('مکان انتخاب‌شده در فهرست مکان‌های سازمانی فعال نیست.');
+        }
+        if ($waypointsExplicit) {
+            foreach (array_merge($outboundWaypoints, $returnWaypoints) as $wp) {
+                if ($wp['geo_ref'] !== null && !isset($waypointTitles[$wp['geo_ref']])) {
+                    throw new RuntimeException('یکی از توقف‌های میانی در فهرست مکان‌های فعال یا عمومی یافت نشد.');
+                }
+            }
+        } else {
+            // Preserve existing intermediate waypoints when the caller updates other fields without submitting waypoint inputs.
+            $oldStopsQ = $pdo->prepare('SELECT sequence_no, stop_type, geo_ref, notes FROM fleet_request_stops WHERE request_id = ? ORDER BY sequence_no ASC');
+            $oldStopsQ->execute([$requestId]);
+            $inReturnLeg = false;
+            foreach ($oldStopsQ->fetchAll(PDO::FETCH_ASSOC) as $os) {
+                $stType = (string) $os['stop_type'];
+                if ($stType === 'dropoff' && !$inReturnLeg) {
+                    $inReturnLeg = true;
+                    continue;
+                }
+                if ($stType !== 'waypoint') continue;
+                if ($inReturnLeg && !$returnRequired) continue;
+                $wpGeo = !empty($os['geo_ref']) ? strtolower(trim((string) $os['geo_ref'])) : null;
+                $wpNote = trim((string) ($os['notes'] ?? ''));
+                $wpKey = $wpGeo !== null
+                    ? ('geo:' . $wpGeo)
+                    : ('txt:' . (preg_replace('/\s+/u', ' ', mb_strtolower($wpNote, 'UTF-8')) ?? mb_strtolower($wpNote, 'UTF-8')));
+                if ($wpKey === $originKey || $wpKey === $destKey) continue;
+                $entry = ['geo_ref' => $wpGeo, 'label' => $wpNote !== '' ? mb_substr($wpNote, 0, 500, 'UTF-8') : null, 'key' => $wpKey];
+                if ($inReturnLeg) {
+                    if (count($returnWaypoints) < 3) $returnWaypoints[] = $entry;
+                } else {
+                    if (count($outboundWaypoints) < 3) $outboundWaypoints[] = $entry;
+                }
+            }
         }
         $requestedUrgency = (string) ($input['urgency'] ?? $existing['urgency']);
         $urgency = user_can($user, 'fleet.request.urgency_override') && in_array($requestedUrgency, ['normal', 'urgent', 'critical'], true)
@@ -2675,9 +3248,17 @@ function fleet_update_request(array $user, int $requestId, array $input): void
         $sq = $pdo->prepare('INSERT INTO fleet_request_stops (request_id, sequence_no, stop_type, geo_ref, target_at, notes) VALUES (?, ?, ?, ?, ?, ?)');
         $seq = 1;
         $sq->execute([$requestId, $seq++, 'pickup', $originGeo, $requiredAt, mb_substr($origin, 0, 500, 'UTF-8')]);
+        foreach ($outboundWaypoints as $wp) {
+            $wpNote = $wp['label'] ?? ($wp['geo_ref'] !== null ? ($waypointTitles[$wp['geo_ref']] ?? 'توقف میانی') : 'توقف میانی');
+            $sq->execute([$requestId, $seq++, 'waypoint', $wp['geo_ref'], null, mb_substr((string) $wpNote, 0, 500, 'UTF-8')]);
+        }
         $sq->execute([$requestId, $seq++, 'dropoff', $destGeo, null, mb_substr($destination, 0, 500, 'UTF-8')]);
         if ($returnRequired) {
             $sq->execute([$requestId, $seq++, 'pickup', $destGeo, $returnAt, mb_substr($destination, 0, 500, 'UTF-8')]);
+            foreach ($returnWaypoints as $wp) {
+                $wpNote = $wp['label'] ?? ($wp['geo_ref'] !== null ? ($waypointTitles[$wp['geo_ref']] ?? 'توقف میانی برگشت') : 'توقف میانی برگشت');
+                $sq->execute([$requestId, $seq++, 'waypoint', $wp['geo_ref'], null, mb_substr((string) $wpNote, 0, 500, 'UTF-8')]);
+            }
             $sq->execute([$requestId, $seq++, 'dropoff', $originGeo, null, mb_substr($origin, 0, 500, 'UTF-8')]);
         }
         $pq = $pdo->prepare('INSERT INTO fleet_request_passengers (request_id, user_id, full_name_snapshot, passenger_kind, status) VALUES (?, ?, ?, ?, ?)');
@@ -2688,26 +3269,56 @@ function fleet_update_request(array $user, int $requestId, array $input): void
         // Reject any open planning proposals for this request since timing/stops/passengers may have changed.
         $propQ = $pdo->prepare("SELECT DISTINCT mission_id FROM fleet_mission_requests WHERE request_id = ? AND status = 'proposed' ORDER BY mission_id ASC");
         $propQ->execute([$requestId]);
+        $editNow = fleet_now();
+        $pendQ = $pdo->prepare("SELECT id, driver_id, vehicle_id FROM fleet_assignment_candidates WHERE mission_id = ? AND decision_status = 'pending' ORDER BY id ASC FOR UPDATE");
+        $appIns = $pdo->prepare("INSERT INTO fleet_approvals (entity_type, entity_id, approval_type, decision, decided_by, decided_at, reason, metadata_json) VALUES ('candidate', ?, 'dispatch', 'rejected', ?, ?, 'درخواست ویرایش شد', ?)");
         foreach ($propQ->fetchAll(PDO::FETCH_COLUMN) as $mid) {
             $mid = (int) $mid;
             $pdo->prepare('SELECT id FROM fleet_missions WHERE id = ? FOR UPDATE')->execute([$mid]);
-            $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = NOW(), decision_reason = 'درخواست ویرایش شد' WHERE mission_id = ? AND status = 'proposed'")->execute([$mid]);
+            $pendQ->execute([$mid]);
+            $pendRows = $pendQ->fetchAll(PDO::FETCH_ASSOC);
+            $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = ?, decision_reason = 'درخواست ویرایش شد' WHERE mission_id = ? AND status = 'proposed'")->execute([$editNow, $mid]);
+            $pdo->prepare("UPDATE fleet_mission_legs SET status = 'cancelled' WHERE mission_id = ? AND status = 'planned'")->execute([$mid]);
             $pdo->prepare("UPDATE fleet_missions SET status = 'cancelled' WHERE id = ? AND status = 'planning'")->execute([$mid]);
-            $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = NOW() WHERE mission_id = ? AND decision_status = 'pending'")->execute([(int) $user['id'], $mid]);
+            if ($pendRows) {
+                $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = ? WHERE mission_id = ? AND decision_status = 'pending'")->execute([(int) $user['id'], $editNow, $mid]);
+                foreach ($pendRows as $pc) {
+                    $appIns->execute([
+                        (int) $pc['id'],
+                        (int) $user['id'],
+                        $editNow,
+                        json_encode(['mission_id' => $mid, 'request_id' => $requestId, 'driver_id' => (int) $pc['driver_id'], 'vehicle_id' => (int) $pc['vehicle_id'], 'auto_rejected_on_edit' => true], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ]);
+                }
+            }
         }
 
-        fleet_request_event($pdo, $requestId, (int) $user['id'], 'request_updated', (string) $existing['status'], (string) $existing['status'], $reason);
+        fleet_request_event($pdo, $requestId, (int) $user['id'], 'request_updated', (string) $existing['status'], (string) $existing['status'], $reason, [
+            'outbound_waypoints' => count($outboundWaypoints),
+            'return_waypoints' => count($returnWaypoints),
+        ]);
         fleet_audit(
             $pdo,
             (int) $user['id'],
             'request',
             $requestId,
             'request_updated',
-            ['required_at' => $requiredAt, 'return_required' => $returnRequired, 'return_at' => $returnAt, 'urgency' => $urgency, 'passenger_count' => count($passengerNames)],
+            [
+                'required_at' => $requiredAt,
+                'return_required' => $returnRequired,
+                'return_at' => $returnAt,
+                'urgency' => $urgency,
+                'passenger_count' => count($passengerNames),
+                'outbound_waypoints' => count($outboundWaypoints),
+                'return_waypoints' => count($returnWaypoints),
+            ],
             $reason,
             ['required_at' => $existing['required_at'], 'return_required' => (int) $existing['return_required'], 'return_at' => $existing['return_at'], 'urgency' => $existing['urgency'], 'passenger_count' => (int) $existing['passenger_count']]
         );
         $pdo->commit();
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ویرایش درخواست به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -2741,11 +3352,17 @@ function fleet_update_vehicle(array $user, int $vehicleId, array $input): void
         $q->execute([$vehicleId]);
         $before = $q->fetch(PDO::FETCH_ASSOC);
         if (!$before) throw new RuntimeException('خودرو پیدا نشد.');
+        $dupPlate = $pdo->prepare('SELECT vehicle_code FROM fleet_vehicles WHERE plate_number_key = ? AND id <> ? LIMIT 1 FOR UPDATE');
+        $dupPlate->execute([mb_substr($plateKey, 0, 40, 'UTF-8'), $vehicleId]);
+        $dupPlateCode = $dupPlate->fetchColumn();
+        if ($dupPlateCode !== false) {
+            throw new RuntimeException('شماره پلاک «' . $plate . '» قبلاً برای خودروی ' . $dupPlateCode . ' ثبت شده است.');
+        }
         if ($operational < (int) $before['operational_capacity']) {
             $maxPassQ = $pdo->prepare(
                 "SELECT COALESCE(MAX(cnt), 0) FROM (
                     SELECT COUNT(*) AS cnt FROM fleet_assignments a
-                    JOIN fleet_passenger_itinerary i ON i.mission_leg_id = a.mission_leg_id AND i.status <> 'alighted'
+                    JOIN fleet_passenger_itinerary i ON i.mission_leg_id = a.mission_leg_id AND i.status IN ('planned','boarded')
                     WHERE a.vehicle_id = ? AND a.status IN ('approved','started')
                     GROUP BY a.id
                 ) t"
@@ -2779,6 +3396,9 @@ function fleet_update_vehicle(array $user, int $vehicleId, array $input): void
             ['plate_number' => $before['plate_number'], 'vehicle_type' => $before['vehicle_type'], 'seat_capacity' => (int) $before['seat_capacity'], 'operational_capacity' => (int) $before['operational_capacity'], 'model_year' => $before['model_year']]
         );
         $pdo->commit();
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ویرایش مشخصات خودرو به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -2856,6 +3476,9 @@ function fleet_update_destination(array $user, int $destinationId, array $input)
             ['title' => $before['title'], 'destination_type' => $before['destination_type'], 'is_restricted' => (int) $before['is_restricted']]
         );
         $pdo->commit();
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw fleet_friendly_db_exception($e, 'ویرایش مقصد به‌دلیل خطای پایگاه‌داده انجام نشد.');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -3075,8 +3698,79 @@ function fleet_cancel_transfer(array $user, int $transferId, string $reason): vo
         }
         $toLegId = (int) $transfer['to_mission_leg_id'];
         $toAssignId = (int) $transfer['to_assignment_id'];
+        $fromLegId = (int) $transfer['from_mission_leg_id'];
+        $fromItinId = (int) $transfer['from_itinerary_id'];
+        $toItinId = (int) $transfer['to_itinerary_id'];
+
+        $fromItinQ = $pdo->prepare('SELECT id, request_id, dropoff_mission_stop_id, status FROM fleet_passenger_itinerary WHERE id = ? FOR UPDATE');
+        $fromItinQ->execute([$fromItinId]);
+        $fromItin = $fromItinQ->fetch(PDO::FETCH_ASSOC);
+
+        // Determine the original dropoff_mission_stop_id saved when the transfer was created
+        // (with a safe structural fallback for pending transfers created before r10).
+        $restoredDropoffStopId = 0;
+        $prevDropoffStopId = (int) ($fromItin['dropoff_mission_stop_id'] ?? 0);
+        if ($fromItin && (string) $fromItin['status'] === 'boarded') {
+            $auditStopQ = $pdo->prepare(
+                "SELECT before_json, after_json FROM fleet_audit_logs
+                 WHERE entity_type = 'passenger_transfer' AND entity_id = ?
+                   AND action_code = 'passenger_transfer_approved_pending_driver_confirmation'
+                 ORDER BY id ASC LIMIT 1"
+            );
+            $auditStopQ->execute([$transferId]);
+            $auditStopRow = $auditStopQ->fetch(PDO::FETCH_ASSOC);
+            if ($auditStopRow) {
+                $bJson = json_decode((string) ($auditStopRow['before_json'] ?? ''), true);
+                $aJson = json_decode((string) ($auditStopRow['after_json'] ?? ''), true);
+                $candidateStopId = (int) ($bJson['dropoff_mission_stop_id'] ?? $aJson['original_dropoff_mission_stop_id'] ?? 0);
+                if ($candidateStopId > 0) {
+                    $chkStop = $pdo->prepare("SELECT id FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? AND stop_type = 'dropoff' LIMIT 1");
+                    $chkStop->execute([$candidateStopId, $fromLegId]);
+                    if ($chkStop->fetchColumn()) {
+                        $restoredDropoffStopId = $candidateStopId;
+                    }
+                }
+            }
+            if ($restoredDropoffStopId === 0 && $prevDropoffStopId > 0) {
+                $curSeqQ = $pdo->prepare('SELECT sequence_no FROM fleet_mission_stops WHERE id = ? AND mission_leg_id = ? LIMIT 1');
+                $curSeqQ->execute([$prevDropoffStopId, $fromLegId]);
+                $curSeq = $curSeqQ->fetchColumn();
+                $toGeoQ = $pdo->prepare(
+                    'SELECT s.geo_ref FROM fleet_passenger_itinerary ti
+                     JOIN fleet_mission_stops s ON s.id = ti.dropoff_mission_stop_id
+                     WHERE ti.id = ? LIMIT 1'
+                );
+                $toGeoQ->execute([$toItinId]);
+                $toDropGeo = strtolower(trim((string) ($toGeoQ->fetchColumn() ?: '')));
+                if ($curSeq !== false) {
+                    if ($toDropGeo !== '') {
+                        $fbQ = $pdo->prepare(
+                            "SELECT id FROM fleet_mission_stops
+                             WHERE mission_leg_id = ? AND sequence_no > ? AND stop_type = 'dropoff' AND LOWER(COALESCE(geo_ref,'')) = ?
+                             ORDER BY sequence_no ASC LIMIT 1"
+                        );
+                        $fbQ->execute([$fromLegId, (int) $curSeq, $toDropGeo]);
+                        $restoredDropoffStopId = (int) ($fbQ->fetchColumn() ?: 0);
+                    }
+                    if ($restoredDropoffStopId === 0) {
+                        $fbAny = $pdo->prepare(
+                            "SELECT id FROM fleet_mission_stops
+                             WHERE mission_leg_id = ? AND sequence_no > ? AND stop_type = 'dropoff'
+                             ORDER BY sequence_no ASC LIMIT 1"
+                        );
+                        $fbAny->execute([$fromLegId, (int) $curSeq]);
+                        $restoredDropoffStopId = (int) ($fbAny->fetchColumn() ?: 0);
+                    }
+                }
+            }
+        }
+
         $pdo->prepare("UPDATE fleet_passenger_transfers SET status = 'cancelled' WHERE id = ?")->execute([$transferId]);
-        $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'cancelled' WHERE id = ? AND status = 'planned'")->execute([(int) $transfer['to_itinerary_id']]);
+        $pdo->prepare("UPDATE fleet_passenger_itinerary SET status = 'cancelled' WHERE id = ? AND status = 'planned'")->execute([$toItinId]);
+        if ($restoredDropoffStopId > 0 && $restoredDropoffStopId !== $prevDropoffStopId) {
+            $pdo->prepare("UPDATE fleet_passenger_itinerary SET dropoff_mission_stop_id = ? WHERE id = ? AND status = 'boarded'")
+                ->execute([$restoredDropoffStopId, $fromItinId]);
+        }
 
         $remaining = $pdo->prepare("SELECT COUNT(*) FROM fleet_passenger_transfers WHERE to_mission_leg_id = ? AND status IN ('pending','confirmed')");
         $remaining->execute([$toLegId]);
@@ -3097,13 +3791,33 @@ function fleet_cancel_transfer(array $user, int $transferId, string $reason): vo
                 }
             }
         }
-        $reqQ = $pdo->prepare('SELECT request_id FROM fleet_passenger_itinerary WHERE id = ? LIMIT 1');
-        $reqQ->execute([(int) $transfer['from_itinerary_id']]);
-        $reqId = (int) ($reqQ->fetchColumn() ?: 0);
+        $reqId = (int) ($fromItin['request_id'] ?? 0);
         if ($reqId > 0) {
-            fleet_request_event($pdo, $reqId, (int) $user['id'], 'transfer_cancelled', 'in_progress', 'in_progress', $reason, ['transfer_id' => $transferId]);
+            $reqStatusQ = $pdo->prepare('SELECT status FROM fleet_requests WHERE id = ? LIMIT 1');
+            $reqStatusQ->execute([$reqId]);
+            $reqStatus = (string) ($reqStatusQ->fetchColumn() ?: 'assigned');
+            fleet_request_event($pdo, $reqId, (int) $user['id'], 'transfer_cancelled', $reqStatus, $reqStatus, $reason, [
+                'transfer_id' => $transferId,
+                'restored_dropoff_mission_stop_id' => $restoredDropoffStopId > 0 ? $restoredDropoffStopId : null,
+            ]);
         }
-        fleet_audit($pdo, (int) $user['id'], 'passenger_transfer', $transferId, 'transfer_cancelled', ['status' => 'cancelled'], $reason, ['status' => 'pending', 'to_mission_leg_id' => $toLegId]);
+        fleet_audit(
+            $pdo,
+            (int) $user['id'],
+            'passenger_transfer',
+            $transferId,
+            'transfer_cancelled',
+            [
+                'status' => 'cancelled',
+                'restored_dropoff_mission_stop_id' => $restoredDropoffStopId > 0 ? $restoredDropoffStopId : $prevDropoffStopId,
+            ],
+            $reason,
+            [
+                'status' => 'pending',
+                'to_mission_leg_id' => $toLegId,
+                'dropoff_mission_stop_id' => $prevDropoffStopId,
+            ]
+        );
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -3377,6 +4091,11 @@ function fleet_reject_candidate(array $user, int $candidateId, string $reason = 
         if ((string) $cand['decision_status'] !== 'pending') {
             throw new RuntimeException('این پیشنهاد قبلاً تعیین تکلیف شده است.');
         }
+        $missionId = (int) $cand['mission_id'];
+        $missionQ = $pdo->prepare('SELECT status FROM fleet_missions WHERE id = ? FOR UPDATE');
+        $missionQ->execute([$missionId]);
+        $missionStatus = (string) ($missionQ->fetchColumn() ?: '');
+
         $now = fleet_now();
         $pdo->prepare("UPDATE fleet_assignment_candidates SET decision_status = 'rejected', decided_by = ?, decided_at = ? WHERE id = ?")
             ->execute([(int) $user['id'], $now, $candidateId]);
@@ -3386,7 +4105,7 @@ function fleet_reject_candidate(array $user, int $candidateId, string $reason = 
                 (int) $user['id'],
                 $now,
                 mb_substr($reason, 0, 1000, 'UTF-8'),
-                json_encode(['mission_id' => (int) $cand['mission_id'], 'driver_id' => (int) $cand['driver_id'], 'vehicle_id' => (int) $cand['vehicle_id']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode(['mission_id' => $missionId, 'driver_id' => (int) $cand['driver_id'], 'vehicle_id' => (int) $cand['vehicle_id']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ]);
         fleet_audit(
             $pdo,
@@ -3394,10 +4113,34 @@ function fleet_reject_candidate(array $user, int $candidateId, string $reason = 
             'assignment_candidate',
             $candidateId,
             'candidate_rejected',
-            ['decision_status' => 'rejected', 'mission_id' => (int) $cand['mission_id']],
+            ['decision_status' => 'rejected', 'mission_id' => $missionId],
             $reason,
             ['decision_status' => 'pending']
         );
+
+        // If no pending or accepted candidates remain on a planning mission, auto-cancel it to avoid orphan planning records.
+        if ($missionStatus === 'planning') {
+            $openCandQ = $pdo->prepare("SELECT COUNT(*) FROM fleet_assignment_candidates WHERE mission_id = ? AND decision_status IN ('pending','accepted')");
+            $openCandQ->execute([$missionId]);
+            if ((int) $openCandQ->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE fleet_mission_requests SET status = 'rejected', detached_at = ?, decision_reason = ? WHERE mission_id = ? AND status = 'proposed'")
+                    ->execute([$now, mb_substr('رد تمامی پیشنهادهای مأموریت: ' . $reason, 0, 500, 'UTF-8'), $missionId]);
+                $pdo->prepare("UPDATE fleet_mission_legs SET status = 'cancelled' WHERE mission_id = ? AND status = 'planned'")
+                    ->execute([$missionId]);
+                $pdo->prepare("UPDATE fleet_missions SET status = 'cancelled' WHERE id = ? AND status = 'planning'")
+                    ->execute([$missionId]);
+                fleet_audit(
+                    $pdo,
+                    (int) $user['id'],
+                    'mission',
+                    $missionId,
+                    'mission_auto_cancelled_all_candidates_rejected',
+                    ['status' => 'cancelled', 'last_rejected_candidate_id' => $candidateId],
+                    $reason,
+                    ['status' => 'planning']
+                );
+            }
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();

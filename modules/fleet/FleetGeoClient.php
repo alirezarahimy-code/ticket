@@ -230,6 +230,10 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
                 'invalid_route_preference' => 'اولویت مسیریابی معتبر نیست (فقط کوتاه‌ترین یا سریع‌ترین مجاز است).',
                 'at_least_two_stops_required' => 'برای محاسبه مسیر حداقل دو نقطه لازم است.',
                 'invalid_stop_coordinates' => 'مختصات یکی از نقاط مسیر معتبر نیست.',
+                'unknown_or_inactive_geo_ref' => 'این نقطه مکانی در سرویس نقشه یافت نشد یا خارج از محدوده پوشش است.',
+                'invalid_geo_ref' => 'شناسه نقطه مکانی معتبر نیست.',
+                'invalid_geo_refs' => 'فهرست شناسه‌های مکانی معتبر نیست.',
+                'invalid_pin' => 'اطلاعات یا مختصات نقطه انتخاب‌شده معتبر نیست.',
             ];
             if (isset($friendly422[$errCode])) {
                 throw new RuntimeException($friendly422[$errCode]);

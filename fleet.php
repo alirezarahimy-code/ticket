@@ -213,9 +213,17 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
                 break;
 
             case 'driver_passenger_event':
-                fleet_driver_passenger_event($user, (int) ($_POST['assignment_id'] ?? 0), (int) ($_POST['itinerary_id'] ?? 0), (string) ($_POST['event_code'] ?? ''));
-                flash('success', 'وضعیت مسافر به‌روزرسانی شد.');
+                $evCode = (string) ($_POST['event_code'] ?? '');
+                fleet_driver_passenger_event($user, (int) ($_POST['assignment_id'] ?? 0), (int) ($_POST['itinerary_id'] ?? 0), $evCode, (string) ($_POST['reason'] ?? ''));
+                flash('success', $evCode === 'no_show' ? 'عدم حضور مسافر ثبت شد.' : 'وضعیت مسافر به‌روزرسانی شد.');
                 $redirectSub = 'my-missions';
+                break;
+
+            case 'cancel_passenger_itinerary':
+                $cMissionId = fleet_cancel_passenger_itinerary($user, (int) ($_POST['itinerary_id'] ?? 0), (string) ($_POST['reason'] ?? ''));
+                flash('success', 'مسافر با موفقیت از برنامه سفر این مأموریت لغو شد.');
+                $redirectSub = 'mission-detail';
+                $redirectExtra = ['id' => $cMissionId];
                 break;
 
             case 'driver_complete_stop':
@@ -482,8 +490,13 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
             default:
                 throw new RuntimeException('عملیات درخواستی پشتیبانی نمی‌شود.');
         }
-    } catch (Throwable $e) {
+    } catch (PDOException $e) {
+        flash('error', fleet_friendly_db_exception($e)->getMessage());
+    } catch (RuntimeException $e) {
         flash('error', $e->getMessage());
+    } catch (Throwable $e) {
+        error_log('[fleet-ui] unexpected error on action=' . (string) ($_POST['action'] ?? '') . ': ' . $e->getMessage());
+        flash('error', 'خطای داخلی هنگام انجام عملیات رخ داد؛ لطفاً دوباره تلاش کنید یا با مدیر سامانه تماس بگیرید.');
     }
     header('Location: ' . fleet_page_url($redirectSub, $redirectExtra));
     exit;
@@ -572,7 +585,7 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r9';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r10';
 $fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
 
 // Live sidebar counters (lightweight indexed counts)
@@ -774,7 +787,7 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
       $destCount = (int) $pdo->query("SELECT COUNT(*) FROM fleet_destinations WHERE is_active=1")->fetchColumn();
       $todayExecRuns = (int) $pdo->query("SELECT COUNT(*) FROM fleet_executive_service_runs WHERE service_date=CURRENT_DATE() AND status IN ('planned','in_progress','completed')")->fetchColumn();
       $canManageSetup = user_can_any($user, ['fleet.vehicle.manage', 'fleet.driver.manage', 'fleet.destination.manage']);
-      $recentReqs = array_slice(fleet_request_rows($user, user_can_any($user, ['fleet.request.view_all', 'fleet.dispatch.view']) ? 'all' : 'own'), 0, 10);
+      $recentReqs = fleet_request_rows($user, user_can_any($user, ['fleet.request.view_all', 'fleet.request.manage', 'fleet.dispatch.view']) ? 'all' : 'own', '', '', 10);
   ?>
     <section class="fleet-kpis">
       <a class="fleet-kpi kpi-amber" href="<?= e(fleet_page_url(user_can_any($user, $rules['dispatch']) ? 'dispatch' : 'requests')) ?>">
@@ -1105,30 +1118,13 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
       $view = ($canSeeAll && (string) ($_GET['view'] ?? 'all') === 'all') ? 'all' : 'own';
       $statusFilter = trim((string) ($_GET['status'] ?? ''));
       $searchQ = trim((string) ($_GET['q'] ?? ''));
-      $rows = fleet_request_rows($user, $view);
-      if ($statusFilter !== '') {
-          $rows = array_values(array_filter($rows, static fn(array $r): bool => (string) $r['status'] === $statusFilter));
-      }
-      if ($searchQ !== '') {
-          $needle = mb_strtolower(fleet_normalize_digits($searchQ), 'UTF-8');
-          $rows = array_values(array_filter($rows, static function (array $r) use ($needle): bool {
-              $hay = mb_strtolower(fleet_normalize_digits(implode(' ', [
-                  (string) ($r['request_no'] ?? ''),
-                  (string) ($r['requester_name_snapshot'] ?? ''),
-                  (string) ($r['org_unit_name_snapshot'] ?? ''),
-                  (string) ($r['origin_snapshot'] ?? ''),
-                  (string) ($r['destination_snapshot'] ?? ''),
-                  (string) ($r['purpose'] ?? ''),
-              ])), 'UTF-8');
-              return mb_strpos($hay, $needle) !== false;
-          }));
-      }
+      $rows = fleet_request_rows($user, $view, $statusFilter, $searchQ, 250);
       $canManageReq = user_can($user, 'fleet.request.manage');
       $canCancelOwn = user_can($user, 'fleet.request.cancel_own');
   ?>
     <section class="fleet-card">
       <div class="fleet-card-head">
-        <h2>فهرست درخواست‌های خودرو (<?= count($rows) ?>)</h2>
+        <h2>فهرست درخواست‌های خودرو (<?= count($rows) ?><?= count($rows) >= 250 ? '+' : '' ?>)</h2>
         <div class="fleet-inline">
           <?php if ($canSeeAll): ?>
             <a class="button <?= $view === 'all' ? '' : 'secondary' ?> fleet-btn-sm" href="<?= e(fleet_page_url('requests', ['view' => 'all'])) ?>">همه درخواست‌ها</a>
@@ -1276,13 +1272,32 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
         </table></div>
       <?php endif; ?>
 
-      <?php if ($canEdit): ?>
+      <?php if ($canEdit):
+          $editOutWps = [];
+          $editRetWps = [];
+          $inRetWp = false;
+          foreach ($detail['stops'] as $stWp) {
+              if ($stWp['stop_type'] === 'dropoff' && !$inRetWp) {
+                  $inRetWp = true;
+                  continue;
+              }
+              if ($stWp['stop_type'] !== 'waypoint') continue;
+              if ($inRetWp) $editRetWps[] = $stWp;
+              else $editOutWps[] = $stWp;
+          }
+          $destByGeo = [];
+          foreach ($destinations as $dItem) {
+              $destByGeo[strtolower((string) $dItem['geo_ref'])] = (string) $dItem['title'];
+          }
+          $hasEditWps = ($editOutWps !== [] || $editRetWps !== []);
+      ?>
         <details class="fleet-drawer" style="margin-top:14px">
           <summary>ویرایش این درخواست (پیش از تخصیص)</summary>
           <form method="post" class="fleet-drawer-body" data-confirm="تغییرات ذخیره شود؟ پیشنهادهای باز قبلی لغو خواهند شد.">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="update_request">
             <input type="hidden" name="request_id" value="<?= (int) $r['id'] ?>">
+            <input type="hidden" name="waypoints_submitted" value="1">
             <div class="fleet-grid-even-2">
               <div class="fleet-field"><label for="fEditOrigin">نشانی / عنوان مبدأ *</label><input id="fEditOrigin" name="origin" value="<?= e((string) ($firstPickup['notes'] ?? '')) ?>" required></div>
               <div class="fleet-field"><label for="fEditDest">نشانی / عنوان مقصد *</label><input id="fEditDest" name="destination" value="<?= e((string) ($firstDropoff['notes'] ?? '')) ?>" required></div>
@@ -1312,6 +1327,63 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
               <?php endif; ?>
               <div class="fleet-field"><label>علت ویرایش</label><input name="edit_reason" placeholder="اختیاری" maxlength="400"></div>
             </div>
+            <details class="fleet-drawer" style="margin-top:12px"<?= $hasEditWps ? ' open' : '' ?>>
+              <summary>توقف‌های میانی رفت و برگشت (اختیاری — حداکثر ۳ مورد در هر مسیر<?= $hasEditWps ? (' · فعلی: ' . (count($editOutWps) + count($editRetWps))) : '' ?>)</summary>
+              <div class="fleet-drawer-body">
+                <div class="fleet-grid-3">
+                  <?php for ($wi = 0; $wi < 3; $wi++):
+                      $wItem = $editOutWps[$wi] ?? null;
+                      $wGeo = strtolower(trim((string) ($wItem['geo_ref'] ?? '')));
+                      $wNote = (string) ($wItem['notes'] ?? '');
+                      $wInputId = 'fEditOutWp' . ($wi + 1);
+                  ?>
+                    <div class="fleet-field">
+                      <label for="<?= e($wInputId) ?>">توقف رفت <?= $wi + 1 ?></label>
+                      <input id="<?= e($wInputId) ?>" name="outbound_waypoint_texts[]" value="<?= e($wNote) ?>" placeholder="نشانی دستی یا انتخاب از فهرست" maxlength="400">
+                      <?php if ($destinations || $wGeo !== ''): ?>
+                        <select name="outbound_waypoints[]" data-place-target="<?= e($wInputId) ?>" style="margin-top:4px">
+                          <option value="">— بدون مکان ثبت‌شده —</option>
+                          <?php if ($wGeo !== '' && !isset($destByGeo[$wGeo])): ?>
+                            <option value="<?= e($wGeo) ?>" data-title="<?= e($wNote) ?>" selected><?= e($wNote !== '' ? ($wNote . ' (نقطه نقشه)') : $wGeo) ?></option>
+                          <?php endif; ?>
+                          <?php foreach ($destinations as $d): $dg = strtolower((string) $d['geo_ref']); ?>
+                            <option value="<?= e($dg) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $wGeo === $dg ? 'selected' : '' ?>><?= e($d['title']) ?></option>
+                          <?php endforeach; ?>
+                        </select>
+                      <?php else: ?>
+                        <input type="hidden" name="outbound_waypoints[]" value="">
+                      <?php endif; ?>
+                    </div>
+                  <?php endfor; ?>
+                </div>
+                <div class="fleet-grid-3" style="margin-top:10px">
+                  <?php for ($wi = 0; $wi < 3; $wi++):
+                      $wItem = $editRetWps[$wi] ?? null;
+                      $wGeo = strtolower(trim((string) ($wItem['geo_ref'] ?? '')));
+                      $wNote = (string) ($wItem['notes'] ?? '');
+                      $wInputId = 'fEditRetWp' . ($wi + 1);
+                  ?>
+                    <div class="fleet-field">
+                      <label for="<?= e($wInputId) ?>">توقف برگشت <?= $wi + 1 ?></label>
+                      <input id="<?= e($wInputId) ?>" name="return_waypoint_texts[]" value="<?= e($wNote) ?>" placeholder="فقط برای سفر رفت‌وبرگشت" maxlength="400">
+                      <?php if ($destinations || $wGeo !== ''): ?>
+                        <select name="return_waypoints[]" data-place-target="<?= e($wInputId) ?>" style="margin-top:4px">
+                          <option value="">— بدون مکان ثبت‌شده —</option>
+                          <?php if ($wGeo !== '' && !isset($destByGeo[$wGeo])): ?>
+                            <option value="<?= e($wGeo) ?>" data-title="<?= e($wNote) ?>" selected><?= e($wNote !== '' ? ($wNote . ' (نقطه نقشه)') : $wGeo) ?></option>
+                          <?php endif; ?>
+                          <?php foreach ($destinations as $d): $dg = strtolower((string) $d['geo_ref']); ?>
+                            <option value="<?= e($dg) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $wGeo === $dg ? 'selected' : '' ?>><?= e($d['title']) ?></option>
+                          <?php endforeach; ?>
+                        </select>
+                      <?php else: ?>
+                        <input type="hidden" name="return_waypoints[]" value="">
+                      <?php endif; ?>
+                    </div>
+                  <?php endfor; ?>
+                </div>
+              </div>
+            </details>
             <div class="fleet-grid-even-2" style="margin-top:12px">
               <div class="fleet-field"><label>شرح سفر</label><textarea name="purpose" rows="2" required><?= e((string) $r['purpose']) ?></textarea></div>
               <div class="fleet-field"><label>مسافران (هر نفر در یک خط)</label><textarea name="passengers" rows="2"><?= e(implode("\n", array_column($detail['passengers'], 'full_name_snapshot'))) ?></textarea></div>
@@ -1613,28 +1685,11 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
   <?php elseif ($sub === 'missions'):
       $mStatus = trim((string) ($_GET['status'] ?? ''));
       $mQuery = trim((string) ($_GET['q'] ?? ''));
-      $missions = $pdo->query("SELECT m.id, m.mission_no, m.status, m.planned_start, m.planned_end, reqs.request_no, reqs.purpose, u.full_name AS driver_name, v.vehicle_code, v.plate_number, (SELECT COUNT(*) FROM fleet_mission_legs l2 WHERE l2.mission_id=m.id AND l2.status<>'cancelled') AS leg_count FROM fleet_missions m LEFT JOIN (SELECT mr.mission_id, GROUP_CONCAT(DISTINCT r.request_no ORDER BY r.request_no SEPARATOR ', ') AS request_no, GROUP_CONCAT(DISTINCT r.purpose ORDER BY r.purpose SEPARATOR ' / ') AS purpose FROM fleet_mission_requests mr JOIN fleet_requests r ON r.id = mr.request_id GROUP BY mr.mission_id) reqs ON reqs.mission_id = m.id LEFT JOIN (SELECT mission_id, MAX(sequence_no) AS sequence_no FROM fleet_mission_legs WHERE status<>'cancelled' GROUP BY mission_id) latest_leg ON latest_leg.mission_id = m.id LEFT JOIN fleet_mission_legs l ON l.mission_id = latest_leg.mission_id AND l.sequence_no = latest_leg.sequence_no LEFT JOIN fleet_assignments a ON a.mission_leg_id = l.id AND a.status IN ('approved','started','completed','cancelled') LEFT JOIN fleet_drivers d ON d.id = a.driver_id LEFT JOIN users u ON u.id = d.user_id LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id ORDER BY m.planned_start DESC, m.id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
-      if ($mStatus !== '') {
-          $missions = array_values(array_filter($missions, static fn(array $m): bool => (string) $m['status'] === $mStatus));
-      }
-      if ($mQuery !== '') {
-          $needle = mb_strtolower(fleet_normalize_digits($mQuery), 'UTF-8');
-          $missions = array_values(array_filter($missions, static function (array $m) use ($needle): bool {
-              $hay = mb_strtolower(fleet_normalize_digits(implode(' ', [
-                  (string) ($m['mission_no'] ?? ''),
-                  (string) ($m['request_no'] ?? ''),
-                  (string) ($m['purpose'] ?? ''),
-                  (string) ($m['driver_name'] ?? ''),
-                  (string) ($m['vehicle_code'] ?? ''),
-                  (string) ($m['plate_number'] ?? ''),
-              ])), 'UTF-8');
-              return mb_strpos($hay, $needle) !== false;
-          }));
-      }
+      $missions = fleet_mission_rows($mStatus, $mQuery, 200);
   ?>
     <section class="fleet-card">
       <div class="fleet-card-head">
-        <h2>مأموریت‌های تخصیص‌یافته و انجام‌شده (<?= count($missions) ?>)</h2>
+        <h2>مأموریت‌های تخصیص‌یافته و انجام‌شده (<?= count($missions) ?><?= count($missions) >= 200 ? '+' : '' ?>)</h2>
         <form method="get" class="fleet-inline">
           <input type="hidden" name="page" value="missions">
           <input type="search" name="q" value="<?= e($mQuery) ?>" placeholder="شماره، راننده، پلاک، شرح...">
@@ -1740,13 +1795,27 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
         </div>
         <div>
           <h3>مسافران و برنامه سفر (<?= count($md['passengers']) ?>)</h3>
-          <?php if (!$md['passengers']): ?><p class="fleet-muted">مسافری در برنامه سفر ثبت نشده است.</p><?php else: ?>
+          <?php if (!$md['passengers']): ?><p class="fleet-muted">مسافری در برنامه سفر ثبت نشده است.</p><?php else:
+              $canCancelPax = user_can_any($user, ['fleet.dispatch.assign', 'fleet.dispatch.approve'])
+                  && in_array((string) $ms['status'], ['assigned', 'in_progress'], true);
+          ?>
             <ul class="fleet-stop-list">
               <?php foreach ($md['passengers'] as $px): ?>
                 <li>
                   <span><strong><?= e((string) $px['full_name_snapshot']) ?></strong> <span class="fleet-muted">(مرحله #<?= (int) $px['leg_seq'] ?> · توقف <?= (int) $px['pickup_seq'] ?> ← <?= (int) $px['dropoff_seq'] ?>)</span>
                   <?php if (!empty($px['boarded_at']) || !empty($px['alighted_at'])): ?><br><span class="fleet-muted fleet-mono">سوار: <?= e(fleet_fmt_dt($px['boarded_at'] ?? null)) ?> | پیاده: <?= e(fleet_fmt_dt($px['alighted_at'] ?? null)) ?></span><?php endif; ?></span>
-                  <span class="fleet-pill <?= e(fleet_status_pill_class((string) $px['status'])) ?>"><?= e(fleet_label_status((string) $px['status'])) ?></span>
+                  <span class="fleet-inline">
+                    <span class="fleet-pill <?= e(fleet_status_pill_class((string) $px['status'])) ?>"><?= e(fleet_label_status((string) $px['status'])) ?></span>
+                    <?php if ($canCancelPax && (string) $px['status'] === 'planned'): ?>
+                      <form method="post" class="fleet-inline fleet-no-print" data-confirm="این مسافر از برنامه سفر مأموریت لغو شود؟">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="cancel_passenger_itinerary">
+                        <input type="hidden" name="itinerary_id" value="<?= (int) $px['id'] ?>">
+                        <input name="reason" required placeholder="علت لغو مسافر" maxlength="250" style="max-width:140px;font-size:.82rem;padding:4px 7px">
+                        <button class="button secondary fleet-btn-sm" type="submit">لغو مسافر</button>
+                      </form>
+                    <?php endif; ?>
+                  </span>
                 </li>
               <?php endforeach; ?>
             </ul>
@@ -1956,6 +2025,10 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
                         <form method="post">
                           <?= csrf_field() ?><input type="hidden" name="action" value="driver_passenger_event"><input type="hidden" name="assignment_id" value="<?= (int) $a['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int) $it['id'] ?>"><input type="hidden" name="event_code" value="board">
                           <button class="button fleet-btn-sm" type="submit">سوار شد</button>
+                        </form>
+                        <form method="post" data-confirm="عدم حضور (نیامدن) این مسافر ثبت شود؟">
+                          <?= csrf_field() ?><input type="hidden" name="action" value="driver_passenger_event"><input type="hidden" name="assignment_id" value="<?= (int) $a['assignment_id'] ?>"><input type="hidden" name="itinerary_id" value="<?= (int) $it['id'] ?>"><input type="hidden" name="event_code" value="no_show">
+                          <button class="button secondary fleet-btn-sm" type="submit">عدم حضور</button>
                         </form>
                       <?php elseif ($a['assignment_status'] === 'started' && $it['status'] === 'boarded'): ?>
                         <form method="post">

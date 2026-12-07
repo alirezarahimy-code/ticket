@@ -2223,7 +2223,7 @@ CREATE TABLE IF NOT EXISTS fleet_destinations (
     UNIQUE KEY uq_fleet_destination_code (destination_code),
     KEY idx_fleet_destination_type (destination_type, is_active),
     KEY idx_fleet_destination_restricted (is_restricted, is_active),
-    KEY idx_fleet_destination_geo (geo_ref),
+    UNIQUE KEY uq_fleet_destination_geo (geo_ref),
     CONSTRAINT fk_fleet_destination_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

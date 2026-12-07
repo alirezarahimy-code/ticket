@@ -47,6 +47,7 @@ function fleet_label_status(string $status): string
         'maintenance' => 'در تعمیرات',
         'boarded' => 'سوارشده',
         'alighted' => 'پیاده‌شده',
+        'no_show' => 'عدم حضور (غایب)',
         'skipped' => 'ردشده / غایب',
         'reassigned' => 'جایگزین‌شده (سابقه)',
         'present' => 'حاضر',
@@ -65,7 +66,7 @@ function fleet_label_status(string $status): string
 function fleet_status_pill_class(string $status): string
 {
     return match ($status) {
-        'cancelled', 'rejected', 'absent', 'inactive' => 'bad',
+        'cancelled', 'rejected', 'absent', 'no_show', 'inactive' => 'bad',
         'pending', 'planning', 'submitted', 'maintenance', 'reassigned', 'skipped', 'superseded', 'detached', 'proposed' => 'warn',
         'on_mission', 'mission', 'executive_service', 'in_progress', 'started' => 'info',
         default => '',

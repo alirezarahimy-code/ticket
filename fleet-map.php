@@ -43,7 +43,7 @@ $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs'
 $tileVerFile = __DIR__ . '/storage/fleet-offline/tile-cache/.version';
 $tileVerRaw = is_file($tileVerFile) ? trim((string) @file_get_contents($tileVerFile)) : '';
 $tileVer = preg_replace('/[^a-zA-Z0-9_-]/', '', $tileVerRaw) ?: 'v1';
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r9';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r10';
 render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
 ?>
 <?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css?v=<?= e($assetVer) ?>"><?php endif; ?>
