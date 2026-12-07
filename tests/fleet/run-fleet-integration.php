@@ -721,7 +721,7 @@ try {
         'edit_reason' => 'تغییر به یک‌طرفه',
     ]);
     $manualUpdStops = $pdo->query("SELECT geo_ref, notes FROM fleet_request_stops WHERE request_id = {$manualReqId} ORDER BY sequence_no")->fetchAll(PDO::FETCH_ASSOC);
-    ok('fleet_update_request updates manual request cleanly with NULL geo_ref', count($manualUpdStops) === 2 && $manualUpdStops[0]['geo_ref'] === null && $manualUpdStops[1]['notes'] === 'اداره کل استاندارد تهران');
+    ok('fleet_update_request updates manual request cleanly with NULL geo_ref and preserves outbound waypoint', count($manualUpdStops) === 3 && $manualUpdStops[0]['geo_ref'] === null && $manualUpdStops[1]['notes'] === 'چهارراه ولیعصر، دبیرخانه' && $manualUpdStops[2]['notes'] === 'اداره کل استاندارد تهران');
 
     // Suggest & approve manual request under dual_graceful mode
     $manualMissionId = fleet_suggest_for_request($admin, $manualReqId);
@@ -731,7 +731,7 @@ try {
     ok('fleet_suggest_for_request returns manual_address candidate cleanly', $manualCandId > 0 && ($manualBreakdown['route_status'] ?? '') === 'manual_address', 'cand=' . $manualCandId . ' status=' . (string) ($manualBreakdown['route_status'] ?? ''));
     $manualAssignId = fleet_approve_candidate($admin, $manualCandId, 'تأیید سفر با نشانی دستی');
     $manualMStopNull = (int) $pdo->query("SELECT COUNT(*) FROM fleet_mission_stops ms JOIN fleet_mission_legs l ON l.id = ms.mission_leg_id WHERE l.mission_id = {$manualMissionId} AND ms.geo_ref IS NULL")->fetchColumn();
-    ok('fleet_approve_candidate approves manual request and stores NULL geo_ref on mission stops', $manualAssignId > 0 && $manualMStopNull === 2, "assign={$manualAssignId} nullStops={$manualMStopNull}");
+    ok('fleet_approve_candidate approves manual request and stores NULL geo_ref on mission stops', $manualAssignId > 0 && $manualMStopNull === 3, "assign={$manualAssignId} nullStops={$manualMStopNull}");
 
     // Mixed manual origin + saved destination (non-restricted wpGeo)
     $mixedReqId = fleet_create_request($requester, [
