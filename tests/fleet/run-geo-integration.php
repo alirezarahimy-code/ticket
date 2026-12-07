@@ -323,10 +323,22 @@ PY;
     $replay = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/health', '', $health['nonce']);
     ok('Replayed nonce rejected with 401', $replay['status'] === 401, "status={$replay['status']}");
 
-    // 10. /places/search (never leaks private executive home!)
-    $search = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode('ولیعصر'));
+    // 10. /places/search (never leaks private executive home; includes coordinates & handles ZWNJ!)
+    $search = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode('ولیعصر') . '&limit=60');
     $sj = json_decode($search['body'], true);
-    ok('GET /places/search finds Valiasr OSM road & org HQ', $search['status'] === 200 && count($sj['items'] ?? []) >= 1, "status={$search['status']} body={$search['body']}");
+    $firstSearchItem = $sj['items'][0] ?? [];
+    ok(
+        'GET /places/search finds Valiasr OSM road & org HQ with public coordinates',
+        $search['status'] === 200
+            && count($sj['items'] ?? []) >= 1
+            && isset($firstSearchItem['latitude'], $firstSearchItem['longitude'], $sj['total_matched'])
+            && is_numeric($firstSearchItem['latitude'])
+            && is_numeric($firstSearchItem['longitude']),
+        "status={$search['status']} body={$search['body']}"
+    );
+    $zwnjSearch = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode("ولی\u{200C}عصر"));
+    $zsj = json_decode($zwnjSearch['body'], true);
+    ok('GET /places/search normalizes ZWNJ queries cleanly', $zwnjSearch['status'] === 200 && count($zsj['items'] ?? []) >= 1, "status={$zwnjSearch['status']} body={$zwnjSearch['body']}");
     $privSearch = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/search?q=' . rawurlencode('محرمانه'));
     $psj = json_decode($privSearch['body'], true);
     ok('GET /places/search excludes private executive home', $privSearch['status'] === 200 && count($psj['items'] ?? []) === 0, "body={$privSearch['body']}");
@@ -413,6 +425,44 @@ PY;
         'label' => 'شیراز خارج محدوده',
     ]));
     ok('POST /places/pin-home outside Tehran-Alborz coverage rejected (422)', $homeOutPin['status'] === 422, "status={$homeOutPin['status']} body={$homeOutPin['body']}");
+
+    // 15b. Offline reverse geocoding (/places/reverse): inside coverage, outside coverage, and NEVER leaks private home pin!
+    $revIn = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/reverse?lat=35.762000&lng=51.418000');
+    $rvj = json_decode($revIn['body'], true);
+    ok(
+        'GET /places/reverse inside coverage succeeds & NEVER leaks private home pin label',
+        $revIn['status'] === 200
+            && ($rvj['in_coverage'] ?? false) === true
+            && !empty($rvj['label'])
+            && !str_contains($revIn['body'], 'تستیکتا')
+            && !str_contains($revIn['body'], 'محرمانه')
+            && !str_contains($revIn['body'], $homePinRef),
+        "status={$revIn['status']} body={$revIn['body']}"
+    );
+    $revOut = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/places/reverse?lat=36.260500&lng=59.616800');
+    $rvoj = json_decode($revOut['body'], true);
+    ok('GET /places/reverse outside coverage reports in_coverage=false', $revOut['status'] === 200 && ($rvoj['in_coverage'] ?? true) === false, "status={$revOut['status']} body={$revOut['body']}");
+
+    // 15c. Direct map-click coordinate routing via mixed `stops` (3 stops = 2 legs for mock Valhalla: geo_ref + waypoint coord + dest coord)
+    $mixedRoute = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+        'stops' => [
+            ['geo_ref' => $orgHqRef],
+            ['latitude' => 35.735, 'longitude' => 51.410, 'label' => 'توقف مستقیم روی نقشه'],
+            ['latitude' => 35.720, 'longitude' => 51.400, 'label' => 'مقصد مستقیم روی نقشه'],
+        ],
+        'profile' => 'auto',
+    ]));
+    $mrj = json_decode($mixedRoute['body'], true);
+    ok('POST /route/vehicle supports mixed geo_ref + direct coordinate stops', $mixedRoute['status'] === 200 && isset($mrj['distance_km'], $mrj['duration_min']) && (float) $mrj['distance_m'] > 0, "status={$mixedRoute['status']} body={$mixedRoute['body']}");
+
+    $outCoordRoute = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/route/vehicle', (string) json_encode([
+        'stops' => [
+            ['latitude' => 35.720, 'longitude' => 51.400, 'label' => 'تهران'],
+            ['latitude' => 36.2605, 'longitude' => 59.6168, 'label' => 'مشهد'],
+        ],
+        'profile' => 'auto',
+    ]));
+    ok('POST /route/vehicle rejects direct coordinate stop outside coverage (422)', $outCoordRoute['status'] === 422 && str_contains($outCoordRoute['body'], 'stop_outside_coverage'), "status={$outCoordRoute['status']} body={$outCoordRoute['body']}");
 
     // 16. Verify separate tile: and api: rate-limit buckets exist!
     $tileBuckets = (int) $pdo->query("SELECT COUNT(*) FROM fleet_geo_rate_limits WHERE bucket_key LIKE 'tile:%'")->fetchColumn();

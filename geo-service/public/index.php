@@ -201,6 +201,228 @@ function resolve_places(PDO $pdo, array $refs): array
     return $ordered;
 }
 
+function normalize_fa_text(string $text): string
+{
+    $mapped = strtr($text, [
+        'ك' => 'ک', 'ي' => 'ی', 'ى' => 'ی', 'ة' => 'ه', 'ۀ' => 'ه',
+        'ؤ' => 'و', 'إ' => 'ا', 'أ' => 'ا', 'آ' => 'ا',
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+        '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+    ]);
+    $stripped = preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{0640}]+/u', '', $mapped);
+    if (is_string($stripped)) $mapped = $stripped;
+    $spaced = preg_replace('/[\x{200C}\x{200D}\x{00A0}\s]+/u', ' ', $mapped);
+    if (is_string($spaced)) $mapped = $spaced;
+    return mb_strtolower(trim($mapped), 'UTF-8');
+}
+
+function normalize_fa_compact(string $text): string
+{
+    return str_replace(' ', '', normalize_fa_text($text));
+}
+
+function point_in_coverage(PDO $pdo, float $lat, float $lng): bool
+{
+    if (!is_finite($lat) || !is_finite($lng) || $lat < 24.0 || $lat > 41.0 || $lng < 44.0 || $lng > 64.0) {
+        return false;
+    }
+    $stmt = $pdo->prepare(
+        "SELECT 1 FROM fleet_geo_coverage
+         WHERE coverage_code = 'tehran-alborz-v1'
+           AND is_active = TRUE
+           AND ST_Covers(geom, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326))
+         LIMIT 1"
+    );
+    $stmt->execute([$lng, $lat]);
+    return (bool) $stmt->fetchColumn();
+}
+
+function build_region_label(?string $city, ?string $district, ?string $neighbourhood): string
+{
+    $parts = [];
+    $seen = [];
+    foreach ([$city, $district, $neighbourhood] as $raw) {
+        $val = trim((string) $raw);
+        if ($val === '') continue;
+        $key = normalize_fa_compact($val);
+        if ($key === '' || isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $parts[] = $val;
+    }
+    return implode('، ', $parts);
+}
+
+function enrich_search_regions(PDO $pdo, array $items): array
+{
+    if ($items === []) return $items;
+    try {
+        $hasPoly = (bool) $pdo->query("SELECT to_regclass('public.fleet_osm_polygon') IS NOT NULL")->fetchColumn();
+        if (!$hasPoly) return $items;
+        $pts = [];
+        foreach ($items as $idx => $it) {
+            if (!isset($it['latitude'], $it['longitude'])) continue;
+            $pts[] = [
+                'idx' => (int) $idx,
+                'lng' => (float) $it['longitude'],
+                'lat' => (float) $it['latitude'],
+            ];
+        }
+        if ($pts === []) return $items;
+        $json = json_encode($pts, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $stmt = $pdo->prepare(
+            "WITH pts AS (
+                SELECT idx, ST_Transform(ST_SetSRID(ST_MakePoint(lng, lat), 4326), 3857) AS g
+                FROM jsonb_to_recordset(CAST(:points_json AS jsonb)) AS r(idx integer, lng double precision, lat double precision)
+            )
+            SELECT
+                pts.idx,
+                (
+                    SELECT btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name))
+                    FROM fleet_osm_polygon a
+                    WHERE a.way && pts.g AND ST_Covers(a.way, pts.g)
+                      AND NULLIF(btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name)), '') IS NOT NULL
+                      AND (a.tags->'admin_level' = '8' OR a.place IN ('city','town'))
+                    ORDER BY CASE WHEN a.place = 'city' THEN 0 WHEN a.tags->'admin_level' = '8' THEN 1 ELSE 2 END,
+                             ST_Area(a.way) ASC
+                    LIMIT 1
+                ) AS city_name,
+                (
+                    SELECT btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name))
+                    FROM fleet_osm_polygon a
+                    WHERE a.way && pts.g AND ST_Covers(a.way, pts.g)
+                      AND NULLIF(btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name)), '') IS NOT NULL
+                      AND (a.tags->'admin_level' = '9' OR a.place = 'district')
+                    ORDER BY ST_Area(a.way) ASC
+                    LIMIT 1
+                ) AS district_name,
+                (
+                    SELECT btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name))
+                    FROM fleet_osm_polygon a
+                    WHERE a.way && pts.g AND ST_Covers(a.way, pts.g)
+                      AND NULLIF(btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name)), '') IS NOT NULL
+                      AND (a.tags->'admin_level' IN ('10','11') OR a.place IN ('neighbourhood','suburb','quarter'))
+                    ORDER BY CASE WHEN a.tags->'admin_level' = '11' OR a.place = 'neighbourhood' THEN 0 ELSE 1 END,
+                             ST_Area(a.way) ASC
+                    LIMIT 1
+                ) AS neigh_name
+            FROM pts"
+        );
+        $stmt->bindValue(':points_json', $json, PDO::PARAM_STR);
+        $stmt->execute();
+        $map = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $map[(int) $row['idx']] = build_region_label(
+                $row['city_name'] ?? null,
+                $row['district_name'] ?? null,
+                $row['neigh_name'] ?? null
+            );
+        }
+        foreach ($items as $idx => &$it) {
+            $it['region_label'] = $map[(int) $idx] ?? '';
+        }
+        unset($it);
+    } catch (Throwable) {
+        // Keep search resilient even if polygon table or optional admin columns differ.
+    }
+    return $items;
+}
+
+function search_kind_bonus(string $kind, bool $isOrg, string $normLabel): float
+{
+    if ($isOrg) return 55.0;
+    $bonus = match ($kind) {
+        'city', 'town', 'suburb', 'quarter', 'neighbourhood', 'district', 'square' => 34.0,
+        'station', 'subway_entrance', 'halt', 'tram_stop', 'bus_station', 'terminal', 'aerodrome' => 30.0,
+        'hospital', 'clinic', 'university', 'college', 'townhall', 'courthouse', 'embassy',
+        'government', 'ministry', 'police', 'fire_station', 'military' => 26.0,
+        'park', 'garden', 'stadium', 'marketplace', 'bank', 'pharmacy', 'hotel', 'museum', 'library' => 18.0,
+        'street' => 12.0,
+        'bus_stop' => 6.0,
+        default => 14.0,
+    };
+    if (str_starts_with($normLabel, 'میدان ') || str_starts_with($normLabel, 'فلکه ')) {
+        $bonus += 16.0;
+    } elseif (str_starts_with($normLabel, 'ایستگاه مترو') || str_starts_with($normLabel, 'مترو ')) {
+        $bonus += 14.0;
+    } elseif (str_starts_with($normLabel, 'بزرگراه ') || str_starts_with($normLabel, 'آزادراه ') || str_starts_with($normLabel, 'ازادراه ')) {
+        $bonus += 8.0;
+    }
+    return $bonus;
+}
+
+function resolve_route_stops(PDO $pdo, array $input): array
+{
+    if (isset($input['stops']) && is_array($input['stops'])) {
+        $rawStops = $input['stops'];
+        if (count($rawStops) < 2 || count($rawStops) > 12) {
+            reply(422, ['error' => 'at_least_two_stops_required']);
+        }
+        $uuidPattern = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+        $refsToResolve = [];
+        $parsed = [];
+        foreach ($rawStops as $entry) {
+            if (!is_array($entry)) {
+                reply(422, ['error' => 'invalid_route_stop']);
+            }
+            if (isset($entry['geo_ref']) && is_string($entry['geo_ref']) && trim($entry['geo_ref']) !== '') {
+                $ref = strtolower(trim($entry['geo_ref']));
+                if (preg_match($uuidPattern, $ref) !== 1) {
+                    reply(422, ['error' => 'invalid_geo_ref']);
+                }
+                $refsToResolve[] = $ref;
+                $parsed[] = ['type' => 'ref', 'geo_ref' => $ref];
+                continue;
+            }
+            $lat = filter_var($entry['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+            $lng = filter_var($entry['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+            if ($lat === false || $lng === false
+                || !is_finite((float) $lat) || !is_finite((float) $lng)
+                || (float) $lat < -90.0 || (float) $lat > 90.0
+                || (float) $lng < -180.0 || (float) $lng > 180.0) {
+                reply(422, ['error' => 'invalid_stop_coordinates']);
+            }
+            $label = isset($entry['label']) && is_string($entry['label'])
+                ? mb_substr(trim($entry['label']), 0, 190, 'UTF-8')
+                : sprintf('%.5f, %.5f', (float) $lat, (float) $lng);
+            $parsed[] = [
+                'type' => 'coord',
+                'latitude' => (float) $lat,
+                'longitude' => (float) $lng,
+                'label' => $label !== '' ? $label : sprintf('%.5f, %.5f', (float) $lat, (float) $lng),
+            ];
+        }
+        $resolvedMap = [];
+        if ($refsToResolve !== []) {
+            foreach (resolve_places($pdo, $refsToResolve) as $row) {
+                $resolvedMap[strtolower((string) $row['geo_ref'])] = $row;
+            }
+        }
+        $places = [];
+        foreach ($parsed as $st) {
+            if ($st['type'] === 'ref') {
+                $places[] = $resolvedMap[$st['geo_ref']];
+            } else {
+                if (!point_in_coverage($pdo, $st['latitude'], $st['longitude'])) {
+                    reply(422, ['error' => 'stop_outside_coverage']);
+                }
+                $places[] = [
+                    'geo_ref' => null,
+                    'latitude' => $st['latitude'],
+                    'longitude' => $st['longitude'],
+                    'label' => $st['label'],
+                ];
+            }
+        }
+        return $places;
+    }
+
+    $refs = validate_refs($input['geo_refs'] ?? null, 12);
+    if (count($refs) < 2) reply(422, ['error' => 'at_least_two_stops_required']);
+    return resolve_places($pdo, $refs);
+}
+
 function valhalla_route(array $places, string $profile): array
 {
     $base = rtrim(env_value('FLEET_GEO_VALHALLA_URL', 'http://127.0.0.1:8002'), '/');
@@ -418,6 +640,56 @@ function pgrouting_route(PDO $pdo, array $places, string $profile): ?array
         );
         $q->execute([$edgeSql, $a['vid'], $b['vid']]);
         $rows = $q->fetchAll();
+        if (!$rows) {
+            // Retry snapping endpoints to the nearest main/non-service road vertex (avoids isolated parking/courtyard ways)
+            $mainStmt = $pdo->prepare(
+                "SELECT v.id,
+                        ST_Y(v.geom) AS lat,
+                        ST_X(v.geom) AS lon,
+                        ST_Distance(v.geom::geography, ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)::geography) AS dist_m
+                 FROM fleet_geo_road_vertices v
+                 WHERE EXISTS (
+                     SELECT 1 FROM fleet_geo_road_edges e
+                     WHERE (e.source = v.id OR e.target = v.id)
+                       AND e.highway NOT IN ('service', 'living_street')
+                 )
+                 ORDER BY v.geom <-> ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326)
+                 LIMIT 1"
+            );
+            $mainStmt->execute([$a['orig_lon'], $a['orig_lat'], $a['orig_lon'], $a['orig_lat']]);
+            $ma = $mainStmt->fetch();
+            $mainStmt->execute([$b['orig_lon'], $b['orig_lat'], $b['orig_lon'], $b['orig_lat']]);
+            $mb = $mainStmt->fetch();
+            if ($ma && $mb && (float) $ma['dist_m'] <= 3500.0 && (float) $mb['dist_m'] <= 3500.0) {
+                $aVid = (int) $ma['id'];
+                $bVid = (int) $mb['id'];
+                $a['snap_m'] = (float) $ma['dist_m'];
+                $b['snap_m'] = (float) $mb['dist_m'];
+                if ($aVid === $bVid) {
+                    $dM = (int) round(haversine_meters($a['orig_lat'], $a['orig_lon'], $b['orig_lat'], $b['orig_lon']));
+                    $dS = $dM > 0 ? max(1, (int) round($dM / (25.0 / 3.6))) : 0;
+                    $legs[] = [
+                        'distance_m' => $dM,
+                        'duration_s' => $dS,
+                        'shape' => encode_polyline6([[$a['orig_lat'], $a['orig_lon']], [$b['orig_lat'], $b['orig_lon']]]),
+                        'maneuvers' => [],
+                    ];
+                    $totalM += $dM;
+                    $totalS += $dS;
+                    continue;
+                }
+                $widePad = max($pad, 0.28);
+                $wMinLon = sprintf('%.6F', min((float) $ma['lon'], (float) $mb['lon']) - $widePad);
+                $wMinLat = sprintf('%.6F', min((float) $ma['lat'], (float) $mb['lat']) - $widePad);
+                $wMaxLon = sprintf('%.6F', max((float) $ma['lon'], (float) $mb['lon']) + $widePad);
+                $wMaxLat = sprintf('%.6F', max((float) $ma['lat'], (float) $mb['lat']) + $widePad);
+                $wideEdgeSql = "SELECT id, source, target, cost_s AS cost, reverse_cost_s AS reverse_cost "
+                    . "FROM fleet_geo_road_edges "
+                    . "WHERE geom && ST_MakeEnvelope({$wMinLon}, {$wMinLat}, {$wMaxLon}, {$wMaxLat}, 4326)";
+                $q->execute([$wideEdgeSql, $aVid, $bVid]);
+                $rows = $q->fetchAll();
+            }
+        }
         if (!$rows) {
             return null;
         }
@@ -1031,34 +1303,408 @@ try {
 
     if ($method === 'GET' && $path === '/internal/fleet/v1/places/search') {
         $query = trim((string) ($_GET['q'] ?? ''));
-        $limit = max(1, min(25, (int) ($_GET['limit'] ?? 20)));
+        $limit = max(1, min(100, (int) ($_GET['limit'] ?? 40)));
         if ($query === '' || mb_strlen($query, 'UTF-8') > 160) reply(422, ['error' => 'invalid_search_query']);
-        $stmt = $pdo->prepare(
-            "SELECT p.geo_ref::text AS geo_ref, p.label, p.kind, p.display_address,
-                    CASE WHEN p.source_id LIKE 'osm:%' THEN 1 ELSE 0 END AS is_public_osm
-             FROM fleet_geo_places p
-             WHERE p.is_active = TRUE AND p.visibility = 'public'
-               AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
-               AND EXISTS (
-                   SELECT 1 FROM fleet_geo_coverage c
-                   WHERE c.coverage_code = 'tehran-alborz-v1'
-                     AND c.is_active = TRUE
-                     AND ST_Covers(c.geom, p.geom)
-               )
-               AND fleet_geo_normalize_fa(p.label || ' ' || p.display_address || ' ' || p.search_text) ILIKE :pattern
-             ORDER BY similarity(
-                 fleet_geo_normalize_fa(label || ' ' || display_address || ' ' || search_text),
-                 fleet_geo_normalize_fa(:query)
-             ) DESC, label
-             LIMIT :limit"
-        );
-        $normalizedQuery = strtr($query, ['ك' => 'ک', 'ي' => 'ی', 'ى' => 'ی', 'ة' => 'ه', 'ۀ' => 'ه', 'ؤ' => 'و', 'إ' => 'ا', 'أ' => 'ا', 'آ' => 'ا']);
-        $pattern = '%' . addcslashes($normalizedQuery, '%_\\\\') . '%';
-        $stmt->bindValue(':pattern', $pattern, PDO::PARAM_STR);
-        $stmt->bindValue(':query', $normalizedQuery, PDO::PARAM_STR);
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+
+        $qNorm = normalize_fa_text($query);
+        $qCompact = normalize_fa_compact($query);
+        if ($qNorm === '') reply(422, ['error' => 'invalid_search_query']);
+
+        // Split on spaces & ZWNJ (normalized above) so e.g. «میدان انقلاب» or «ولی‌عصر» uses the GIN trigram index cleanly.
+        $tokens = array_values(array_filter(
+            preg_split('/\s+/u', $qNorm) ?: [],
+            static fn(string $t): bool => $t !== ''
+        ));
+        $tokens = array_slice($tokens, 0, 5);
+        if ($tokens === []) $tokens = [$qNorm];
+
+        $tokenClauses = [];
+        $tokenParams = [];
+        $asciiToFaDigits = ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹'];
+        foreach ($tokens as $ti => $tok) {
+            $ph = ':pat_' . $ti;
+            $tokFa = strtr($tok, $asciiToFaDigits);
+            if ($tokFa !== $tok) {
+                $phFa = ':pat_fa_' . $ti;
+                $tokenClauses[] = "(fleet_geo_normalize_fa(p.label || ' ' || p.display_address || ' ' || p.search_text) ILIKE {$ph} OR fleet_geo_normalize_fa(p.label || ' ' || p.display_address || ' ' || p.search_text) ILIKE {$phFa})";
+                $tokenParams[$ph] = '%' . addcslashes($tok, '%_\\') . '%';
+                $tokenParams[$phFa] = '%' . addcslashes($tokFa, '%_\\') . '%';
+            } else {
+                $tokenClauses[] = "fleet_geo_normalize_fa(p.label || ' ' || p.display_address || ' ' || p.search_text) ILIKE {$ph}";
+                $tokenParams[$ph] = '%' . addcslashes($tok, '%_\\') . '%';
+            }
+        }
+        $tokenWhere = implode("\n               AND ", $tokenClauses);
+        $poolLimit = max(200, min(600, $limit * 8));
+
+        // Collapse duplicate split street segments per ~1.1 km grid cell inside SQL so a single avenue
+        // (e.g. خیابان انقلاب اسلامی) cannot crowd out squares, metro stations, hospitals, or Karaj results.
+        $sql = "WITH raw_hits AS (
+                SELECT DISTINCT ON (
+                    fleet_geo_normalize_fa(p.label),
+                    CASE WHEN p.kind = 'street' THEN 'street' ELSE p.kind END,
+                    CASE WHEN p.kind = 'street' THEN round(ST_Y(p.geom)::numeric, 2) ELSE round(ST_Y(p.geom)::numeric, 3) END,
+                    CASE WHEN p.kind = 'street' THEN round(ST_X(p.geom)::numeric, 2) ELSE round(ST_X(p.geom)::numeric, 3) END
+                )
+                    p.geo_ref::text AS geo_ref,
+                    p.label,
+                    p.kind,
+                    p.display_address,
+                    CASE WHEN p.source_id LIKE 'osm:%' THEN 1 ELSE 0 END AS is_public_osm,
+                    ST_Y(p.geom) AS latitude,
+                    ST_X(p.geom) AS longitude,
+                    similarity(fleet_geo_normalize_fa(p.label), :q_sim) AS label_sim,
+                    CASE
+                        WHEN p.source_id LIKE 'org:destination:%' THEN 0
+                        WHEN p.kind IN ('city','town','suburb','quarter','neighbourhood','district','square') THEN 1
+                        WHEN p.kind IN ('station','subway_entrance','halt','tram_stop','bus_station','terminal','aerodrome') THEN 2
+                        WHEN p.kind IN ('hospital','clinic','university','college','townhall','courthouse','embassy','government','ministry','police','fire_station','military') THEN 3
+                        WHEN p.kind <> 'street' AND p.kind <> 'bus_stop' THEN 4
+                        WHEN p.kind = 'street' THEN 5
+                        ELSE 6
+                    END AS tier
+                FROM fleet_geo_places p
+                WHERE p.is_active = TRUE
+                  AND p.visibility = 'public'
+                  AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
+                  AND EXISTS (
+                      SELECT 1 FROM fleet_geo_coverage c
+                      WHERE c.coverage_code = 'tehran-alborz-v1'
+                        AND c.is_active = TRUE
+                        AND ST_Covers(c.geom, p.geom)
+                  )
+                  AND {$tokenWhere}
+                ORDER BY
+                    fleet_geo_normalize_fa(p.label),
+                    CASE WHEN p.kind = 'street' THEN 'street' ELSE p.kind END,
+                    CASE WHEN p.kind = 'street' THEN round(ST_Y(p.geom)::numeric, 2) ELSE round(ST_Y(p.geom)::numeric, 3) END,
+                    CASE WHEN p.kind = 'street' THEN round(ST_X(p.geom)::numeric, 2) ELSE round(ST_X(p.geom)::numeric, 3) END,
+                    CASE WHEN p.source_id LIKE 'org:destination:%' THEN 0 ELSE 1 END,
+                    length(p.display_address) DESC
+            )
+            SELECT geo_ref, label, kind, display_address, is_public_osm, latitude, longitude, label_sim
+            FROM raw_hits
+            ORDER BY
+                tier ASC,
+                CASE
+                    WHEN fleet_geo_normalize_fa(label) = :q_exact THEN 0
+                    WHEN fleet_geo_normalize_fa(label) LIKE :q_prefix THEN 1
+                    WHEN fleet_geo_normalize_fa(label) LIKE :q_sub THEN 2
+                    ELSE 3
+                END ASC,
+                label_sim DESC,
+                length(label) ASC,
+                label ASC
+            LIMIT :pool_limit";
+
+        $stmt = $pdo->prepare($sql);
+        foreach ($tokenParams as $ph => $val) {
+            $stmt->bindValue($ph, $val, PDO::PARAM_STR);
+        }
+        $escapedFull = addcslashes($qNorm, '%_\\');
+        $stmt->bindValue(':q_sim', $qNorm, PDO::PARAM_STR);
+        $stmt->bindValue(':q_exact', $qNorm, PDO::PARAM_STR);
+        $stmt->bindValue(':q_prefix', $escapedFull . '%', PDO::PARAM_STR);
+        $stmt->bindValue(':q_sub', '%' . $escapedFull . '%', PDO::PARAM_STR);
+        $stmt->bindValue(':pool_limit', $poolLimit, PDO::PARAM_INT);
         $stmt->execute();
-        reply(200, ['items' => $stmt->fetchAll(), 'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned')]);
+        $rawRows = $stmt->fetchAll();
+
+        // Fallback for ZWNJ / Persian-digit mismatches (e.g. searching «ولیعصر» when OSM stores «ولی‌عصر»)
+        if ($rawRows === [] && mb_strlen($qCompact, 'UTF-8') >= 2) {
+            $fbStmt = $pdo->prepare(
+                "SELECT p.geo_ref::text AS geo_ref, p.label, p.kind, p.display_address,
+                        CASE WHEN p.source_id LIKE 'osm:%' THEN 1 ELSE 0 END AS is_public_osm,
+                        ST_Y(p.geom) AS latitude, ST_X(p.geom) AS longitude,
+                        0.25::double precision AS label_sim
+                 FROM fleet_geo_places p
+                 WHERE p.is_active = TRUE
+                   AND p.visibility = 'public'
+                   AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
+                   AND EXISTS (
+                       SELECT 1 FROM fleet_geo_coverage c
+                       WHERE c.coverage_code = 'tehran-alborz-v1'
+                         AND c.is_active = TRUE
+                         AND ST_Covers(c.geom, p.geom)
+                   )
+                   AND replace(
+                       replace(
+                           translate(fleet_geo_normalize_fa(p.label || ' ' || p.display_address || ' ' || p.search_text), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'),
+                           chr(8204), ''
+                       ),
+                       ' ', ''
+                   ) ILIKE :pat_compact
+                 LIMIT :pool_limit"
+            );
+            $fbStmt->bindValue(':pat_compact', '%' . addcslashes($qCompact, '%_\\') . '%', PDO::PARAM_STR);
+            $fbStmt->bindValue(':pool_limit', 250, PDO::PARAM_INT);
+            $fbStmt->execute();
+            $rawRows = $fbStmt->fetchAll();
+        }
+
+        // Composite Persian relevance scoring
+        $scored = [];
+        foreach ($rawRows as $r) {
+            $label = trim((string) ($r['label'] ?? ''));
+            if ($label === '') continue;
+            $kind = (string) ($r['kind'] ?? 'place');
+            $isPublicOsm = (int) ($r['is_public_osm'] ?? 0) === 1 ? 1 : 0;
+            $isOrg = $isPublicOsm === 0;
+            $normLabel = normalize_fa_text($label);
+            $compactLabel = str_replace(' ', '', $normLabel);
+            $lat = round((float) $r['latitude'], 6);
+            $lng = round((float) $r['longitude'], 6);
+            $sim = (float) ($r['label_sim'] ?? 0.0);
+
+            $score = search_kind_bonus($kind, $isOrg, $normLabel) + ($sim * 25.0);
+            if ($normLabel === $qNorm || $compactLabel === $qCompact) {
+                $score += 120.0;
+            } elseif (str_starts_with($normLabel, $qNorm) || str_starts_with($compactLabel, $qCompact)) {
+                $score += 72.0;
+            } elseif (str_contains(' ' . $normLabel . ' ', ' ' . $qNorm . ' ')) {
+                $score += 58.0;
+            } elseif (str_contains($normLabel, $qNorm) || str_contains($compactLabel, $qCompact)) {
+                $score += 42.0;
+            } else {
+                $tokHits = 0;
+                foreach ($tokens as $tok) {
+                    if (str_contains($normLabel, $tok)) $tokHits++;
+                }
+                $score += $tokHits > 0 ? (18.0 + ($tokHits * 8.0)) : 8.0;
+            }
+            // Slight preference for rows with explicit address tags and concise labels
+            $dispAddr = trim((string) ($r['display_address'] ?? ''));
+            if ($dispAddr !== '') $score += 4.0;
+            $score -= min(10.0, mb_strlen($label, 'UTF-8') * 0.12);
+
+            $scored[] = [
+                'geo_ref' => strtolower((string) $r['geo_ref']),
+                'label' => $label,
+                'kind' => $kind,
+                'display_address' => $dispAddr,
+                'region_label' => '',
+                'is_public_osm' => $isPublicOsm,
+                'latitude' => $lat,
+                'longitude' => $lng,
+                '_norm_key' => $compactLabel . '|' . ($kind === 'street' ? 'street' : $kind),
+                '_score' => $score,
+            ];
+        }
+
+        usort($scored, static function (array $a, array $b): int {
+            if ($a['_score'] !== $b['_score']) {
+                return $b['_score'] <=> $a['_score'];
+            }
+            $la = mb_strlen($a['label'], 'UTF-8');
+            $lb = mb_strlen($b['label'], 'UTF-8');
+            if ($la !== $lb) return $la <=> $lb;
+            return strcmp($a['label'], $b['label']);
+        });
+
+        // Spatial deduplication: keep distinct cities/districts of same-named streets (>= 1800 m apart, max 8),
+        // and collapse duplicate node+polygon copies of identical POI names within 180 m.
+        $keptByKey = [];
+        $deduped = [];
+        foreach ($scored as $row) {
+            $key = $row['_norm_key'];
+            $isStreet = ($row['kind'] === 'street');
+            $minDistM = $isStreet ? 1800.0 : 180.0;
+            $maxCopies = $isStreet ? 8 : 12;
+            $existing = $keptByKey[$key] ?? [];
+            if (count($existing) >= $maxCopies) continue;
+            $tooClose = false;
+            foreach ($existing as $pt) {
+                if (haversine_meters($row['latitude'], $row['longitude'], $pt[0], $pt[1]) < $minDistM) {
+                    $tooClose = true;
+                    break;
+                }
+            }
+            if ($tooClose) continue;
+            $keptByKey[$key][] = [$row['latitude'], $row['longitude']];
+            unset($row['_norm_key'], $row['_score']);
+            $deduped[] = $row;
+        }
+
+        $totalMatched = count($deduped);
+        $finalItems = array_slice($deduped, 0, $limit);
+        $finalItems = enrich_search_regions($pdo, $finalItems);
+
+        reply(200, [
+            'items' => $finalItems,
+            'total_matched' => $totalMatched,
+            'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        ]);
+    }
+
+    if ($method === 'GET' && $path === '/internal/fleet/v1/places/reverse') {
+        $lat = filter_var($_GET['lat'] ?? null, FILTER_VALIDATE_FLOAT);
+        $lng = filter_var($_GET['lng'] ?? null, FILTER_VALIDATE_FLOAT);
+        if ($lat === false || $lng === false
+            || !is_finite((float) $lat) || !is_finite((float) $lng)
+            || (float) $lat < -90.0 || (float) $lat > 90.0
+            || (float) $lng < -180.0 || (float) $lng > 180.0) {
+            reply(422, ['error' => 'invalid_coordinates']);
+        }
+        $latF = round((float) $lat, 6);
+        $lngF = round((float) $lng, 6);
+        $coordLabel = sprintf('%.5f, %.5f', $latF, $lngF);
+
+        if (!point_in_coverage($pdo, $latF, $lngF)) {
+            reply(200, [
+                'in_coverage' => false,
+                'latitude' => $latF,
+                'longitude' => $lngF,
+                'label' => $coordLabel,
+                'street' => '',
+                'place_name' => '',
+                'region_label' => '',
+                'display_address' => '',
+                'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+            ]);
+        }
+
+        $cityName = '';
+        $districtName = '';
+        $neighName = '';
+        $streetName = '';
+        $placeName = '';
+        $placeDistM = 999999.0;
+        $placeAddr = '';
+
+        try {
+            $hasPoly = (bool) $pdo->query("SELECT to_regclass('public.fleet_osm_polygon') IS NOT NULL")->fetchColumn();
+            if ($hasPoly) {
+                $admStmt = $pdo->prepare(
+                    "WITH pt AS (
+                        SELECT ST_Transform(ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326), 3857) AS g
+                    )
+                    SELECT
+                        (SELECT btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name))
+                         FROM fleet_osm_polygon a, pt
+                         WHERE a.way && pt.g AND ST_Covers(a.way, pt.g)
+                           AND NULLIF(btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name)), '') IS NOT NULL
+                           AND (a.tags->'admin_level' = '8' OR a.place IN ('city','town'))
+                         ORDER BY CASE WHEN a.place = 'city' THEN 0 WHEN a.tags->'admin_level' = '8' THEN 1 ELSE 2 END,
+                                  ST_Area(a.way) ASC
+                         LIMIT 1) AS city_name,
+                        (SELECT btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name))
+                         FROM fleet_osm_polygon a, pt
+                         WHERE a.way && pt.g AND ST_Covers(a.way, pt.g)
+                           AND NULLIF(btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name)), '') IS NOT NULL
+                           AND (a.tags->'admin_level' = '9' OR a.place = 'district')
+                         ORDER BY ST_Area(a.way) ASC
+                         LIMIT 1) AS district_name,
+                        (SELECT btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name))
+                         FROM fleet_osm_polygon a, pt
+                         WHERE a.way && pt.g AND ST_Covers(a.way, pt.g)
+                           AND NULLIF(btrim(COALESCE(NULLIF(a.tags->'name:fa',''), a.name)), '') IS NOT NULL
+                           AND (a.tags->'admin_level' IN ('10','11') OR a.place IN ('neighbourhood','suburb','quarter'))
+                         ORDER BY CASE WHEN a.tags->'admin_level' = '11' OR a.place = 'neighbourhood' THEN 0 ELSE 1 END,
+                                  ST_Area(a.way) ASC
+                         LIMIT 1) AS neigh_name"
+                );
+                $admStmt->execute([$lngF, $latF]);
+                $adm = $admStmt->fetch();
+                if (is_array($adm)) {
+                    $cityName = trim((string) ($adm['city_name'] ?? ''));
+                    $districtName = trim((string) ($adm['district_name'] ?? ''));
+                    $neighName = trim((string) ($adm['neigh_name'] ?? ''));
+                }
+            }
+        } catch (Throwable) {
+        }
+
+        try {
+            $hasLine = (bool) $pdo->query("SELECT to_regclass('public.fleet_osm_line') IS NOT NULL")->fetchColumn();
+            if ($hasLine) {
+                $rdStmt = $pdo->prepare(
+                    "WITH pt AS (
+                        SELECT ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326) AS g4326,
+                               ST_Transform(ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326), 3857) AS g3857
+                    )
+                    SELECT btrim(COALESCE(NULLIF(l.tags->'name:fa',''), l.name)) AS rd_name,
+                           ST_Distance(ST_Transform(l.way, 4326)::geography, pt.g4326::geography) AS dist_m
+                    FROM fleet_osm_line l, pt
+                    WHERE l.highway IS NOT NULL
+                      AND NULLIF(btrim(COALESCE(NULLIF(l.tags->'name:fa',''), l.name)), '') IS NOT NULL
+                      AND l.way && ST_Expand(pt.g3857, 450)
+                    ORDER BY l.way <-> pt.g3857
+                    LIMIT 1"
+                );
+                $rdStmt->execute([$lngF, $latF, $lngF, $latF]);
+                $rd = $rdStmt->fetch();
+                if (is_array($rd) && (float) ($rd['dist_m'] ?? 9999) <= 350.0) {
+                    $streetName = trim((string) ($rd['rd_name'] ?? ''));
+                }
+            }
+        } catch (Throwable) {
+        }
+
+        // Nearest strictly-PUBLIC place (NEVER returns private executive home pins!)
+        try {
+            $plStmt = $pdo->prepare(
+                "WITH pt AS (
+                    SELECT ST_SetSRID(ST_MakePoint(?::double precision, ?::double precision), 4326) AS g
+                )
+                SELECT p.label, p.kind, p.display_address,
+                       ST_Distance(p.geom::geography, pt.g::geography) AS dist_m
+                FROM fleet_geo_places p, pt
+                WHERE p.is_active = TRUE
+                  AND p.visibility = 'public'
+                  AND (p.source_id LIKE 'osm:%' OR p.source_id LIKE 'org:destination:%')
+                  AND p.kind <> 'street'
+                  AND p.geom && ST_Expand(pt.g, 0.002)
+                ORDER BY p.geom <-> pt.g
+                LIMIT 1"
+            );
+            $plStmt->execute([$lngF, $latF]);
+            $pl = $plStmt->fetch();
+            if (is_array($pl) && (float) ($pl['dist_m'] ?? 9999) <= 120.0) {
+                $placeName = trim((string) ($pl['label'] ?? ''));
+                $placeDistM = (float) $pl['dist_m'];
+                $placeAddr = trim((string) ($pl['display_address'] ?? ''));
+            }
+        } catch (Throwable) {
+        }
+
+        $regionLabel = build_region_label($cityName, $districtName, $neighName);
+        if ($placeName !== '' && ($placeDistM <= 55.0 || $streetName === '')) {
+            $label = $placeName;
+        } elseif ($streetName !== '') {
+            $label = $streetName;
+        } elseif ($neighName !== '') {
+            $label = $neighName;
+        } elseif ($districtName !== '') {
+            $label = $districtName;
+        } elseif ($cityName !== '') {
+            $label = $cityName;
+        } else {
+            $label = $coordLabel;
+        }
+
+        $addrParts = [];
+        $seenAddr = [];
+        foreach ([$regionLabel, ($streetName !== '' && $streetName !== $label) ? $streetName : '', $placeAddr] as $seg) {
+            $s = trim((string) $seg);
+            if ($s === '') continue;
+            $k = normalize_fa_compact($s);
+            if ($k === '' || isset($seenAddr[$k])) continue;
+            $seenAddr[$k] = true;
+            $addrParts[] = $s;
+        }
+        $displayAddress = implode('، ', $addrParts);
+
+        reply(200, [
+            'in_coverage' => true,
+            'latitude' => $latF,
+            'longitude' => $lngF,
+            'label' => mb_substr($label, 0, 190, 'UTF-8'),
+            'street' => mb_substr($streetName, 0, 190, 'UTF-8'),
+            'place_name' => mb_substr($placeName, 0, 190, 'UTF-8'),
+            'region_label' => mb_substr($regionLabel, 0, 240, 'UTF-8'),
+            'display_address' => mb_substr($displayAddress, 0, 500, 'UTF-8'),
+            'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+        ]);
     }
 
     if ($method === 'GET' && $path === '/internal/fleet/v1/health') {
@@ -1247,11 +1893,9 @@ try {
 
     if ($method === 'POST' && $path === '/internal/fleet/v1/route/vehicle') {
         $input = decode_json_body($body);
-        $refs = validate_refs($input['geo_refs'] ?? null, 12);
-        if (count($refs) < 2) reply(422, ['error' => 'at_least_two_stops_required']);
         $profile = (string) ($input['profile'] ?? 'auto');
         if (!in_array($profile, ['auto', 'bus', 'truck'], true)) reply(422, ['error' => 'invalid_vehicle_profile']);
-        $places = resolve_places($pdo, $refs);
+        $places = resolve_route_stops($pdo, $input);
         $routeMode = strtolower(env_value('FLEET_GEO_ROUTE_MODE', 'valhalla'));
         if ($routeMode === 'estimate') {
             reply(200, estimate_route($places, $profile));

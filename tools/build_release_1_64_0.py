@@ -74,6 +74,7 @@ RUNTIME_FILES = (
     "docs/architecture/FLEET-DECISIONS-AND-PLAN.md",
     "docs/FLEET-UAT-CHECKLIST-FA.md",
     "downloads/CHANGE-REPORT-FA-1.64.0-r1-fleet-management.md",
+    "downloads/GUIDE-FA-1.64.0-fleet-setup.html",
 )
 
 

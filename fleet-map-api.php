@@ -115,14 +115,15 @@ function fleet_map_emit_mvt_bytes(string $payload, bool $isGzip, string $etag, s
 try {
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
-    $allowedActions = ['tile', 'zones', 'clear_tile_cache', 'destinations', 'search', 'republish', 'pin', 'pin_home', 'resolve', 'route'];
+    $allowedActions = ['tile', 'zones', 'clear_tile_cache', 'destinations', 'search', 'reverse', 'republish', 'pin', 'pin_home', 'resolve', 'route'];
     if (!in_array($action, $allowedActions, true)) {
         fleet_map_api_reply(400, ['ok' => false, 'error' => 'عملیات درخواستی معتبر نیست.']);
     }
-    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 1800 : 60, 60);
+    $rateLimit = $action === 'tile' ? 1800 : (in_array($action, ['search', 'reverse'], true) ? 180 : 60);
+    check_api_rate_limit('fleet_geo_' . $action, $rateLimit, 60);
 
     // Release PHP file session lock immediately on read-only actions so parallel map tiles never serialize.
-    if ($method === 'GET' && in_array($action, ['tile', 'zones', 'destinations', 'search'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    if ($method === 'GET' && in_array($action, ['tile', 'zones', 'destinations', 'search', 'reverse'], true) && session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
 
@@ -269,15 +270,31 @@ try {
     }
 
     if ($method === 'GET' && $action === 'search') {
-        $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 20));
+        $result = fleet_geo_search((string) ($_GET['q'] ?? ''), (int) ($_GET['limit'] ?? 60));
         if (!isset($result['items']) || !is_array($result['items'])) {
             fleet_map_api_reply(502, ['ok' => false, 'error' => 'ساختار پاسخ جست‌وجوی مکان معتبر نیست.']);
         }
         $allowedRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), db()->query('SELECT geo_ref FROM fleet_destinations WHERE is_active = 1')->fetchAll(PDO::FETCH_COLUMN)), true);
+        $beforeCount = count($result['items']);
         $result['items'] = array_values(array_filter($result['items'], static function ($item) use ($allowedRefs): bool {
             return is_array($item) && isset($item['geo_ref'])
                 && ((int) ($item['is_public_osm'] ?? 0) === 1 || isset($allowedRefs[strtolower((string) $item['geo_ref'])]));
         }));
+        $removedCount = max(0, $beforeCount - count($result['items']));
+        $result['total_matched'] = max(count($result['items']), (int) ($result['total_matched'] ?? count($result['items'])) - $removedCount);
+        fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
+    }
+
+    if ($method === 'GET' && $action === 'reverse') {
+        $lat = filter_var($_GET['lat'] ?? null, FILTER_VALIDATE_FLOAT);
+        $lng = filter_var($_GET['lng'] ?? null, FILTER_VALIDATE_FLOAT);
+        if ($lat === false || $lng === false
+            || !is_finite((float) $lat) || !is_finite((float) $lng)
+            || (float) $lat < -90.0 || (float) $lat > 90.0
+            || (float) $lng < -180.0 || (float) $lng > 180.0) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'مختصات نقطه معتبر نیست.']);
+        }
+        $result = fleet_geo_reverse((float) $lat, (float) $lng);
         fleet_map_api_reply(200, ['ok' => true, 'result' => $result]);
     }
 
@@ -452,64 +469,127 @@ try {
         fleet_map_api_reply(400, ['ok' => false, 'error' => 'ساختار درخواست معتبر نیست.']);
     }
 
-    $geoRefs = $input['geo_refs'] ?? null;
-    if (!is_array($geoRefs)) {
-        fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست شناسه‌های مکانی ارسال نشده است.']);
-    }
-    $geoRefs = fleet_geo_validate_refs($geoRefs, 12);
-    $marks = implode(',', array_fill(0, count(array_unique($geoRefs)), '?'));
-    $uniqueRefs = array_values(array_unique($geoRefs));
-    $query = db()->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
-    $query->execute($uniqueRefs);
-    $knownRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), $query->fetchAll(PDO::FETCH_COLUMN)), true);
+    $useMixedStops = isset($input['stops']) && is_array($input['stops']);
+    $normalizedStops = [];
+    $geoRefs = [];
+    $hasCoordStops = false;
 
-    // Executive-service home points are valid routing stops, but must never
-    // become generally searchable destinations. Only users already allowed
-    // to view executive services may route through active member home refs.
-    $unresolvedRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
-        return !isset($knownRefs[$ref]);
-    }));
-    if ($unresolvedRefs !== []) {
-        $publicPlaces = fleet_geo_resolve_public($unresolvedRefs);
-        foreach (($publicPlaces['items'] ?? []) as $publicPlace) {
-            if (isset($publicPlace['geo_ref'])) $knownRefs[strtolower((string) $publicPlace['geo_ref'])] = true;
+    if ($useMixedStops) {
+        $rawStops = $input['stops'];
+        if (count($rawStops) < 2 || count($rawStops) > 12) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'برای محاسبه مسیر بین ۲ تا ۱۲ نقطه لازم است.']);
         }
-    }
-    $requestedHomeRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
-        return !isset($knownRefs[$ref]);
-    }));
-    if ($requestedHomeRefs !== []) {
-        if (!user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
-            fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای استفاده از نقاط منزل سرویس مدیران مجوز لازم را ندارید.']);
+        $uuidPattern = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+        foreach ($rawStops as $st) {
+            if (!is_array($st)) {
+                fleet_map_api_reply(422, ['ok' => false, 'error' => 'ساختار یکی از نقاط مسیر معتبر نیست.']);
+            }
+            if (isset($st['geo_ref']) && is_string($st['geo_ref']) && trim($st['geo_ref']) !== '') {
+                $ref = strtolower(trim($st['geo_ref']));
+                if (preg_match($uuidPattern, $ref) !== 1) {
+                    fleet_map_api_reply(422, ['ok' => false, 'error' => 'شناسه مکانی یکی از نقاط مسیر معتبر نیست.']);
+                }
+                $geoRefs[] = $ref;
+                $normalizedStops[] = ['geo_ref' => $ref];
+                continue;
+            }
+            $lat = filter_var($st['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+            $lng = filter_var($st['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+            if ($lat === false || $lng === false
+                || !is_finite((float) $lat) || !is_finite((float) $lng)
+                || (float) $lat < -90.0 || (float) $lat > 90.0
+                || (float) $lng < -180.0 || (float) $lng > 180.0) {
+                fleet_map_api_reply(422, ['ok' => false, 'error' => 'مختصات یکی از نقاط مسیر معتبر نیست.']);
+            }
+            $hasCoordStops = true;
+            $label = isset($st['label']) && is_string($st['label'])
+                ? mb_substr(trim($st['label']), 0, 190, 'UTF-8')
+                : '';
+            $normalizedStops[] = [
+                'latitude' => round((float) $lat, 6),
+                'longitude' => round((float) $lng, 6),
+                'label' => $label !== '' ? $label : sprintf('%.5f, %.5f', (float) $lat, (float) $lng),
+            ];
         }
-        $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($serviceId === false) {
-            fleet_map_api_reply(422, ['ok' => false, 'error' => 'شناسه سرویس مدیران برای مسیر دارای نقاط منزل الزامی است.']);
+    } else {
+        $rawRefs = $input['geo_refs'] ?? null;
+        if (!is_array($rawRefs)) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'فهرست شناسه‌ها یا نقاط مکانی ارسال نشده است.']);
         }
-        $homeMarks = implode(',', array_fill(0, count($requestedHomeRefs), '?'));
-        $homeQuery = db()->prepare(
-            "SELECT DISTINCT sm.home_geo_ref
-             FROM fleet_executive_service_members sm
-             JOIN fleet_executive_services es ON es.id = sm.service_id
-             WHERE sm.service_id = ?
-               AND sm.is_active = 1
-               AND es.is_active = 1
-               AND sm.valid_from <= CURRENT_DATE()
-               AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
-               AND sm.home_geo_ref IN ($homeMarks)"
-        );
-        $homeQuery->execute(array_merge([$serviceId], $requestedHomeRefs));
-        foreach ($homeQuery->fetchAll(PDO::FETCH_COLUMN) as $homeRef) {
-            $knownRefs[strtolower((string) $homeRef)] = true;
+        $geoRefs = fleet_geo_validate_refs($rawRefs, 12);
+        if (count($geoRefs) < 2) {
+            fleet_map_api_reply(422, ['ok' => false, 'error' => 'برای محاسبه مسیر حداقل دو نقطه لازم است.']);
+        }
+        foreach ($geoRefs as $ref) {
+            $normalizedStops[] = ['geo_ref' => $ref];
         }
     }
 
-    foreach ($geoRefs as $geoRef) {
-        if (!isset($knownRefs[$geoRef])) {
-            fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان یا سرویس مدیران نیست.']);
+    $requestedHomeRefs = [];
+    $serviceId = false;
+    if ($geoRefs !== []) {
+        $uniqueRefs = array_values(array_unique($geoRefs));
+        $marks = implode(',', array_fill(0, count($uniqueRefs), '?'));
+        $query = db()->prepare("SELECT geo_ref FROM fleet_destinations WHERE is_active = 1 AND geo_ref IN ($marks)");
+        $query->execute($uniqueRefs);
+        $knownRefs = array_fill_keys(array_map(static fn ($ref): string => strtolower((string) $ref), $query->fetchAll(PDO::FETCH_COLUMN)), true);
+
+        // Executive-service home points are valid routing stops, but must never
+        // become generally searchable destinations. Only users already allowed
+        // to view executive services may route through active member home refs.
+        $unresolvedRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
+            return !isset($knownRefs[$ref]);
+        }));
+        if ($unresolvedRefs !== []) {
+            $publicPlaces = fleet_geo_resolve_public($unresolvedRefs);
+            foreach (($publicPlaces['items'] ?? []) as $publicPlace) {
+                if (isset($publicPlace['geo_ref'])) $knownRefs[strtolower((string) $publicPlace['geo_ref'])] = true;
+            }
+        }
+        $requestedHomeRefs = array_values(array_filter($uniqueRefs, static function (string $ref) use ($knownRefs): bool {
+            return !isset($knownRefs[$ref]);
+        }));
+        if ($requestedHomeRefs !== []) {
+            // Prevent distance-trilateration against confidential home coordinates via arbitrary map coords.
+            if ($hasCoordStops) {
+                fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای حفظ حریم خصوصی نقاط منزل سرویس مدیران، ترکیب آن‌ها با مختصات دلخواه نقشه مجاز نیست.']);
+            }
+            if (!user_can_any($user, ['fleet.executive_service.view', 'fleet.executive_service.manage'])) {
+                fleet_map_api_reply(403, ['ok' => false, 'error' => 'برای استفاده از نقاط منزل سرویس مدیران مجوز لازم را ندارید.']);
+            }
+            $serviceId = filter_var($input['service_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($serviceId === false) {
+                fleet_map_api_reply(422, ['ok' => false, 'error' => 'شناسه سرویس مدیران برای مسیر دارای نقاط منزل الزامی است.']);
+            }
+            $homeMarks = implode(',', array_fill(0, count($requestedHomeRefs), '?'));
+            $homeQuery = db()->prepare(
+                "SELECT DISTINCT sm.home_geo_ref
+                 FROM fleet_executive_service_members sm
+                 JOIN fleet_executive_services es ON es.id = sm.service_id
+                 WHERE sm.service_id = ?
+                   AND sm.is_active = 1
+                   AND es.is_active = 1
+                   AND sm.valid_from <= CURRENT_DATE()
+                   AND (sm.valid_until IS NULL OR sm.valid_until >= CURRENT_DATE())
+                   AND sm.home_geo_ref IN ($homeMarks)"
+            );
+            $homeQuery->execute(array_merge([$serviceId], $requestedHomeRefs));
+            foreach ($homeQuery->fetchAll(PDO::FETCH_COLUMN) as $homeRef) {
+                $knownRefs[strtolower((string) $homeRef)] = true;
+            }
+        }
+
+        foreach ($geoRefs as $geoRef) {
+            if (!isset($knownRefs[$geoRef])) {
+                fleet_map_api_reply(403, ['ok' => false, 'error' => 'یکی از نقاط مسیر در فهرست مقصدهای مجاز ناوگان یا سرویس مدیران نیست.']);
+            }
         }
     }
-    $result = fleet_geo_route_vehicle($geoRefs, (string) ($input['profile'] ?? 'auto'));
+
+    $profile = (string) ($input['profile'] ?? 'auto');
+    $result = $hasCoordStops
+        ? fleet_geo_route_stops($normalizedStops, $profile)
+        : fleet_geo_route_vehicle($geoRefs, $profile);
     $distM = (int) round((float) ($result['distance_m'] ?? 0));
     $durS = (int) round((float) ($result['duration_s'] ?? 0));
     $result['distance_m'] = $distM;

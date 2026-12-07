@@ -219,6 +219,20 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
         throw new RuntimeException('ارتباط با سرویس مکانی برقرار نشد یا زمان پاسخ به پایان رسید.');
     }
     if ($status < 200 || $status >= 300) {
+        if ($status === 422 && str_contains($contentType, 'application/json')) {
+            $errJson = json_decode((string) $responseBody, true);
+            $errCode = is_array($errJson) ? (string) ($errJson['error'] ?? '') : '';
+            $friendly422 = [
+                'stop_outside_coverage' => 'یکی از نقاط انتخاب‌شده خارج از محدوده پوشش تهران و البرز است.',
+                'pin_outside_coverage' => 'نقطه انتخاب‌شده خارج از محدوده پوشش تهران و البرز است.',
+                'route_not_found' => 'مسیر قابل ترددی بین نقاط انتخاب‌شده یافت نشد.',
+                'at_least_two_stops_required' => 'برای محاسبه مسیر حداقل دو نقطه لازم است.',
+                'invalid_stop_coordinates' => 'مختصات یکی از نقاط مسیر معتبر نیست.',
+            ];
+            if (isset($friendly422[$errCode])) {
+                throw new RuntimeException($friendly422[$errCode]);
+            }
+        }
         throw new RuntimeException($status === 404
             ? 'سرویس مکانی مسیر درخواستی را ارائه نمی‌کند.'
             : 'سرویس مکانی درخواست را نپذیرفت. وضعیت HTTP: ' . $status);
@@ -244,13 +258,13 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
     return $decoded;
 }
 
-function fleet_geo_search(string $query, int $limit = 20): array
+function fleet_geo_search(string $query, int $limit = 40): array
 {
     $query = trim($query);
     if ($query === '' || mb_strlen($query, 'UTF-8') > 160) {
         throw new RuntimeException('عبارت جست‌وجوی مکان خالی یا بیش از حد طولانی است.');
     }
-    $limit = max(1, min(25, $limit));
+    $limit = max(1, min(100, $limit));
     $response = fleet_geo_request('GET', '/internal/fleet/v1/places/search?' . http_build_query([
         'q' => $query,
         'limit' => $limit,
@@ -268,16 +282,61 @@ function fleet_geo_search(string $query, int $limit = 20): array
             || trim($item['label']) === '') {
             continue;
         }
-        $items[] = [
+        $row = [
             'geo_ref' => strtolower($item['geo_ref']),
             'label' => mb_substr(trim($item['label']), 0, 190, 'UTF-8'),
             'kind' => isset($item['kind']) ? mb_substr((string) $item['kind'], 0, 40, 'UTF-8') : 'place',
-            'display_address' => isset($item['display_address']) ? mb_substr((string) $item['display_address'], 0, 500, 'UTF-8') : '',
+            'display_address' => isset($item['display_address']) ? mb_substr(trim((string) $item['display_address']), 0, 500, 'UTF-8') : '',
+            'region_label' => isset($item['region_label']) ? mb_substr(trim((string) $item['region_label']), 0, 240, 'UTF-8') : '',
             'is_public_osm' => (int) ($item['is_public_osm'] ?? 0) === 1 ? 1 : 0,
         ];
+        if (isset($item['latitude'], $item['longitude'])
+            && is_numeric($item['latitude']) && is_numeric($item['longitude'])) {
+            $lat = (float) $item['latitude'];
+            $lng = (float) $item['longitude'];
+            if (is_finite($lat) && is_finite($lng) && $lat >= -90.0 && $lat <= 90.0 && $lng >= -180.0 && $lng <= 180.0) {
+                $row['latitude'] = round($lat, 6);
+                $row['longitude'] = round($lng, 6);
+            }
+        }
+        $items[] = $row;
     }
+    $totalMatched = isset($response['total_matched']) && is_numeric($response['total_matched'])
+        ? max(count($items), (int) $response['total_matched'])
+        : count($items);
     return [
         'items' => $items,
+        'total_matched' => $totalMatched,
+        'data_version' => isset($response['data_version']) ? (string) $response['data_version'] : '',
+    ];
+}
+
+function fleet_geo_reverse(float $latitude, float $longitude): array
+{
+    if (!is_finite($latitude) || !is_finite($longitude)
+        || $latitude < -90.0 || $latitude > 90.0
+        || $longitude < -180.0 || $longitude > 180.0) {
+        throw new RuntimeException('مختصات ارسالی برای دریافت نشانی معتبر نیست.');
+    }
+    $latR = round($latitude, 6);
+    $lngR = round($longitude, 6);
+    $response = fleet_geo_request('GET', '/internal/fleet/v1/places/reverse?' . http_build_query([
+        'lat' => sprintf('%.6F', $latR),
+        'lng' => sprintf('%.6F', $lngR),
+    ], '', '&', PHP_QUERY_RFC3986));
+    $fallback = sprintf('%.5f, %.5f', $latR, $lngR);
+    $label = isset($response['label']) && is_string($response['label']) && trim($response['label']) !== ''
+        ? mb_substr(trim($response['label']), 0, 190, 'UTF-8')
+        : $fallback;
+    return [
+        'in_coverage' => (bool) ($response['in_coverage'] ?? false),
+        'latitude' => $latR,
+        'longitude' => $lngR,
+        'label' => $label,
+        'street' => isset($response['street']) && is_string($response['street']) ? mb_substr(trim($response['street']), 0, 190, 'UTF-8') : '',
+        'place_name' => isset($response['place_name']) && is_string($response['place_name']) ? mb_substr(trim($response['place_name']), 0, 190, 'UTF-8') : '',
+        'region_label' => isset($response['region_label']) && is_string($response['region_label']) ? mb_substr(trim($response['region_label']), 0, 240, 'UTF-8') : '',
+        'display_address' => isset($response['display_address']) && is_string($response['display_address']) ? mb_substr(trim($response['display_address']), 0, 500, 'UTF-8') : '',
         'data_version' => isset($response['data_version']) ? (string) $response['data_version'] : '',
     ];
 }
@@ -414,22 +473,10 @@ function fleet_geo_resolve(array $geoRefs): array
     return ['items' => $resolved, 'data_version' => (string) ($response['data_version'] ?? '')];
 }
 
-function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): array
+function fleet_geo_validate_route_response(array $response, int $expectedLegs): array
 {
-    if (!in_array($profile, ['auto', 'bus', 'truck'], true)) {
-        throw new RuntimeException('پروفایل مسیریابی خودرو معتبر نیست.');
-    }
-    $refs = fleet_geo_validate_refs($geoRefs, 12);
-    if (count($refs) < 2) {
-        throw new RuntimeException('برای محاسبه مسیر حداقل دو نقطه لازم است.');
-    }
-    $response = fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
-        'geo_refs' => $refs,
-        'profile' => $profile,
-    ]);
     $distance = $response['distance_m'] ?? null;
     $duration = $response['duration_s'] ?? null;
-    $expectedLegs = count($refs) - 1;
     if (($response['status'] ?? '') !== 'ok'
         || !is_numeric($distance) || !is_finite((float) $distance) || (float) $distance <= 0
         || !is_numeric($duration) || !is_finite((float) $duration) || (float) $duration <= 0
@@ -448,6 +495,83 @@ function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): arra
         }
     }
     return $response;
+}
+
+function fleet_geo_route_vehicle(array $geoRefs, string $profile = 'auto'): array
+{
+    if (!in_array($profile, ['auto', 'bus', 'truck'], true)) {
+        throw new RuntimeException('پروفایل مسیریابی خودرو معتبر نیست.');
+    }
+    $refs = fleet_geo_validate_refs($geoRefs, 12);
+    if (count($refs) < 2) {
+        throw new RuntimeException('برای محاسبه مسیر حداقل دو نقطه لازم است.');
+    }
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
+        'geo_refs' => $refs,
+        'profile' => $profile,
+    ]);
+    return fleet_geo_validate_route_response($response, count($refs) - 1);
+}
+
+/**
+ * Route through an ordered list of 2..12 stops where each stop is either:
+ *   - ['geo_ref' => '<uuid>']
+ *   - ['latitude' => float, 'longitude' => float, 'label' => string?]
+ *
+ * @param array<int, array<string, mixed>> $stops
+ * @return array<string, mixed>
+ */
+function fleet_geo_route_stops(array $stops, string $profile = 'auto'): array
+{
+    if (!in_array($profile, ['auto', 'bus', 'truck'], true)) {
+        throw new RuntimeException('پروفایل مسیریابی خودرو معتبر نیست.');
+    }
+    if (count($stops) < 2 || count($stops) > 12) {
+        throw new RuntimeException('برای محاسبه مسیر بین ۲ تا ۱۲ نقطه لازم است.');
+    }
+    $uuidPattern = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+    $normalized = [];
+    $allRefs = true;
+    $onlyRefs = [];
+    foreach ($stops as $stop) {
+        if (!is_array($stop)) {
+            throw new RuntimeException('ساختار یکی از نقاط مسیر معتبر نیست.');
+        }
+        if (isset($stop['geo_ref']) && is_string($stop['geo_ref']) && trim($stop['geo_ref']) !== '') {
+            $ref = strtolower(trim($stop['geo_ref']));
+            if (preg_match($uuidPattern, $ref) !== 1) {
+                throw new RuntimeException('شناسه مکانی یکی از نقاط مسیر معتبر نیست.');
+            }
+            $normalized[] = ['geo_ref' => $ref];
+            $onlyRefs[] = $ref;
+            continue;
+        }
+        $allRefs = false;
+        $lat = filter_var($stop['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        $lng = filter_var($stop['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+        if ($lat === false || $lng === false
+            || !is_finite((float) $lat) || !is_finite((float) $lng)
+            || (float) $lat < -90.0 || (float) $lat > 90.0
+            || (float) $lng < -180.0 || (float) $lng > 180.0) {
+            throw new RuntimeException('مختصات یکی از نقاط مسیر معتبر نیست.');
+        }
+        $label = isset($stop['label']) && is_string($stop['label'])
+            ? mb_substr(trim($stop['label']), 0, 190, 'UTF-8')
+            : '';
+        $normalized[] = [
+            'latitude' => round((float) $lat, 6),
+            'longitude' => round((float) $lng, 6),
+            'label' => $label !== '' ? $label : sprintf('%.5f, %.5f', (float) $lat, (float) $lng),
+        ];
+    }
+    if ($allRefs) {
+        return fleet_geo_route_vehicle($onlyRefs, $profile);
+    }
+    $response = fleet_geo_request('POST', '/internal/fleet/v1/route/vehicle', [
+        'stops' => $normalized,
+        'profile' => $profile,
+    ]);
+    return fleet_geo_validate_route_response($response, count($normalized) - 1);
 }
 
 

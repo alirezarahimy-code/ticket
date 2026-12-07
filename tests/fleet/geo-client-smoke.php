@@ -98,4 +98,28 @@ $expected = hash_hmac('sha256', $canonical, str_repeat('k', 64));
 check(hash_equals($expected, $map['X-Fleet-Signature']), 'HMAC signature matches the documented canonical request');
 check(preg_match('/^[a-f0-9]{32}$/', $map['X-Fleet-Nonce']) === 1, 'nonce contains 128 random bits');
 
+$rejected = false;
+try { fleet_geo_reverse(95.0, 51.4); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_reverse rejects out-of-range latitude before network access');
+
+$rejected = false;
+try { fleet_geo_reverse(35.7, 200.0); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_reverse rejects out-of-range longitude before network access');
+
+$rejected = false;
+try { fleet_geo_route_stops([['latitude' => 35.7, 'longitude' => 51.4]], 'auto'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_route_stops rejects fewer than two stops');
+
+$rejected = false;
+try { fleet_geo_route_stops([['geo_ref' => 'bad-uuid'], ['latitude' => 35.7, 'longitude' => 51.4]], 'auto'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_route_stops rejects malformed geo_ref in mixed stops');
+
+$rejected = false;
+try { fleet_geo_route_stops([['latitude' => 999.0, 'longitude' => 51.4], ['latitude' => 35.7, 'longitude' => 51.4]], 'auto'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_route_stops rejects out-of-range coordinates');
+
+$rejected = false;
+try { fleet_geo_route_stops([['latitude' => 35.7, 'longitude' => 51.4], ['latitude' => 35.72, 'longitude' => 51.42]], 'bicycle'); } catch (RuntimeException) { $rejected = true; }
+check($rejected, 'fleet_geo_route_stops rejects unsupported vehicle profiles');
+
 echo "All Fleet Geo client smoke tests passed." . PHP_EOL;

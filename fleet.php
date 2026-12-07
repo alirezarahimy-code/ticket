@@ -572,7 +572,7 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r7';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r8';
 $fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
 
 // Live sidebar counters (lightweight indexed counts)
@@ -876,15 +876,47 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
 
   <?php elseif ($sub === 'new-request'):
       $destinations = $pdo->query("SELECT id, destination_code, title, destination_type, geo_ref, is_restricted FROM fleet_destinations WHERE is_active = 1 ORDER BY destination_type='office' DESC, title ASC")->fetchAll(PDO::FETCH_ASSOC);
-      $preOrigin = strtolower(trim((string) ($_GET['origin_geo'] ?? '')));
-      $preDest = strtolower(trim((string) ($_GET['dest_geo'] ?? '')));
-      $preOriginTitle = '';
-      $preDestTitle = '';
+      $destByGeo = [];
       foreach ($destinations as $d) {
-          $g = strtolower((string) $d['geo_ref']);
-          if ($preOrigin !== '' && $g === $preOrigin) $preOriginTitle = (string) $d['title'];
-          if ($preDest !== '' && $g === $preDest) $preDestTitle = (string) $d['title'];
+          $destByGeo[strtolower((string) $d['geo_ref'])] = (string) $d['title'];
       }
+      $cleanPrefillText = static function (mixed $raw, int $maxLen = 500): string {
+          if (!is_string($raw)) return '';
+          $cleaned = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $raw);
+          $cleaned = trim(is_string($cleaned) ? $cleaned : $raw);
+          return mb_substr($cleaned, 0, $maxLen, 'UTF-8');
+      };
+      $formatCoordFallback = static function (mixed $rawLat, mixed $rawLng): string {
+          $lat = filter_var($rawLat, FILTER_VALIDATE_FLOAT);
+          $lng = filter_var($rawLng, FILTER_VALIDATE_FLOAT);
+          if ($lat === false || $lng === false || !is_finite((float) $lat) || !is_finite((float) $lng)) return '';
+          if ((float) $lat < -90.0 || (float) $lat > 90.0 || (float) $lng < -180.0 || (float) $lng > 180.0) return '';
+          return sprintf('مختصات %.5f, %.5f', (float) $lat, (float) $lng);
+      };
+      $rawOriginGeo = strtolower(trim((string) ($_GET['origin_geo'] ?? '')));
+      $rawDestGeo = strtolower(trim((string) ($_GET['dest_geo'] ?? '')));
+      $preOrigin = isset($destByGeo[$rawOriginGeo]) ? $rawOriginGeo : '';
+      $preDest = isset($destByGeo[$rawDestGeo]) ? $rawDestGeo : '';
+      $preOriginTitle = $preOrigin !== '' ? $destByGeo[$preOrigin] : $cleanPrefillText($_GET['origin_label'] ?? '');
+      $preDestTitle = $preDest !== '' ? $destByGeo[$preDest] : $cleanPrefillText($_GET['dest_label'] ?? '');
+      if ($preOriginTitle === '') {
+          $preOriginTitle = $formatCoordFallback($_GET['origin_lat'] ?? null, $_GET['origin_lng'] ?? null);
+      }
+      if ($preDestTitle === '') {
+          $preDestTitle = $formatCoordFallback($_GET['dest_lat'] ?? null, $_GET['dest_lng'] ?? null);
+      }
+      $rawWpLabels = is_array($_GET['wp'] ?? null) ? array_values($_GET['wp']) : [];
+      $rawWpGeos = is_array($_GET['wp_geo'] ?? null) ? array_values($_GET['wp_geo']) : [];
+      $preOutWps = [];
+      $hasPreOutWp = false;
+      for ($wi = 0; $wi < 3; $wi++) {
+          $wg = strtolower(trim((string) ($rawWpGeos[$wi] ?? '')));
+          $wgMatched = isset($destByGeo[$wg]) ? $wg : '';
+          $wt = $wgMatched !== '' ? $destByGeo[$wgMatched] : $cleanPrefillText($rawWpLabels[$wi] ?? '');
+          if ($wt !== '' || $wgMatched !== '') $hasPreOutWp = true;
+          $preOutWps[$wi + 1] = ['geo' => $wgMatched, 'text' => $wt];
+      }
+      $prefilledFromMap = ($preOriginTitle !== '' || $preDestTitle !== '' || $hasPreOutWp);
       $defaultReqAt = date('Y-m-d\TH:i', time() + 3600);
   ?>
     <form method="post" action="<?= e(fleet_page_url('new-request')) ?>" id="fleetNewReqForm" class="fleet-steps">
@@ -899,6 +931,9 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
             <small>نشانی یا نام مبدأ و مقصد را آزادانه بنویسید؛ انتخاب از مکان‌های ثبت‌شده اختیاری است.</small>
           </div>
         </div>
+        <?php if ($prefilledFromMap): ?>
+          <div class="fleet-alert info" style="margin:0 0 12px">اطلاعات مبدأ و مقصد<?= $hasPreOutWp ? ' و توقف‌های بین‌راهی' : '' ?> از نقشه آفلاین در فیلدهای زیر درج شد؛ در صورت نیاز می‌توانید عنوان آن‌ها را ویرایش کنید.</div>
+        <?php endif; ?>
 
         <div class="fleet-route-grid">
           <div class="fleet-route-box">
@@ -952,22 +987,22 @@ render_header($pageTitle . ' · مدیریت ناوگان', $user);
           </div>
         </div>
 
-        <details class="fleet-details" style="margin-top:14px">
+        <details class="fleet-details" style="margin-top:14px"<?= $hasPreOutWp ? ' open' : '' ?>>
           <summary>+ افزودن توقف‌های بین‌راهی (اختیاری — تا ۳ توقف در رفت و ۳ توقف در برگشت)</summary>
           <div class="fleet-details-box">
             <div class="fleet-grid-even-2">
               <div>
                 <h3 style="margin-top:0">توقف‌های مسیر رفت</h3>
-                <?php for ($w = 1; $w <= 3; $w++): ?>
+                <?php for ($w = 1; $w <= 3; $w++): $pw = $preOutWps[$w]; ?>
                   <div class="fleet-field" style="margin-bottom:10px">
                     <label for="fOutWpTxt<?= $w ?>">توقف رفت <?= $w ?></label>
                     <div class="<?= $destinations ? 'fleet-wp-row' : '' ?>">
-                      <input id="fOutWpTxt<?= $w ?>" name="outbound_waypoint_texts[]" maxlength="500" placeholder="نام یا نشانی توقف (اختیاری)">
+                      <input id="fOutWpTxt<?= $w ?>" name="outbound_waypoint_texts[]" value="<?= e($pw['text']) ?>" maxlength="500" placeholder="نام یا نشانی توقف (اختیاری)">
                       <?php if ($destinations): ?>
                         <select name="outbound_waypoints[]" data-place-target="fOutWpTxt<?= $w ?>" aria-label="انتخاب مکان برای توقف رفت <?= $w ?>">
                           <option value="">دستی / بدون انتخاب</option>
-                          <?php foreach ($destinations as $d): ?>
-                            <option value="<?= e(strtolower((string) $d['geo_ref'])) ?>" data-title="<?= e((string) $d['title']) ?>"><?= e($d['title']) ?></option>
+                          <?php foreach ($destinations as $d): $dg = strtolower((string) $d['geo_ref']); ?>
+                            <option value="<?= e($dg) ?>" data-title="<?= e((string) $d['title']) ?>" <?= $pw['geo'] === $dg ? 'selected' : '' ?>><?= e($d['title']) ?></option>
                           <?php endforeach; ?>
                         </select>
                       <?php else: ?>

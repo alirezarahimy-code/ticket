@@ -43,7 +43,7 @@ $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs'
 $tileVerFile = __DIR__ . '/storage/fleet-offline/tile-cache/.version';
 $tileVerRaw = is_file($tileVerFile) ? trim((string) @file_get_contents($tileVerFile)) : '';
 $tileVer = preg_replace('/[^a-zA-Z0-9_-]/', '', $tileVerRaw) ?: 'v1';
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r7';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r8';
 render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
 ?>
 <?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css?v=<?= e($assetVer) ?>"><?php endif; ?>
@@ -83,17 +83,20 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
         <form id="fleetMapSearchForm" class="fleet-map-search">
           <label for="fleetMapQuery">نام میدان، خیابان اصلی، محله یا مرکز مهم</label>
           <div class="fleet-map-search-row">
-            <input id="fleetMapQuery" type="search" maxlength="160" placeholder="مثلاً میدان ونک، کرج..." autocomplete="off">
+            <div class="fleet-map-search-input-wrap">
+              <input id="fleetMapQuery" type="search" maxlength="160" placeholder="مثلاً انقلاب، میدان ونک، کرج..." autocomplete="off">
+              <button id="fleetMapQueryClear" class="fleet-map-search-clear" type="button" aria-label="پاک‌کردن جست‌وجو" title="پاک‌کردن جست‌وجو" hidden>×</button>
+            </div>
             <button class="button" type="submit" <?= $geoConfigured ? '' : 'disabled' ?>>جست‌وجو</button>
           </div>
         </form>
-        <div id="fleetMapSearchStatus" class="fleet-map-status" role="status"><?= $geoConfigured ? 'نام خیابان اصلی، محله یا مکان را وارد کنید.' : 'برای جست‌وجوی OSM، سرویس مکانی باید فعال باشد.' ?></div>
+        <div id="fleetMapSearchStatus" class="fleet-map-status" role="status"><?= $geoConfigured ? 'حداقل دو حرف بنویسید تا نتایج به‌صورت زنده در فهرست و با پین مشکی روی نقشه نمایش داده شوند.' : 'برای جست‌وجوی OSM، سرویس مکانی باید فعال باشد.' ?></div>
         <div id="fleetMapResults" class="fleet-map-results"></div>
       </div>
 
       <div class="fleet-map-card">
         <h2>مسیر، مسافت و زمان سفر</h2>
-        <p class="fleet-map-help">مبدأ، توقف‌های میانی (اختیاری) و مقصد را اضافه کنید تا مسافت و زمان تقریبی خودرو محاسبه شود.</p>
+        <p class="fleet-map-help">مبدأ، توقف‌های میانی (اختیاری) و مقصد را از جست‌وجو، فهرست بالا یا <strong>کلیک مستقیم روی نقشه</strong> انتخاب کنید و سپس «محاسبه مسیر و زمان» را بزنید.</p>
         <label for="fleetMapProfile">نوع وسیله نقلیه</label>
         <select id="fleetMapProfile">
           <option value="auto">خودروی سواری / ون</option>
@@ -212,6 +215,7 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
         <span><i class="fleet-map-legend-origin"></i> مبدأ</span>
         <span><i class="fleet-map-legend-wp"></i> توقف میانی</span>
         <span><i class="fleet-map-legend-dest"></i> مقصد</span>
+        <span><i class="fleet-map-legend-search"></i> نتیجه جست‌وجو</span>
         <span><i class="fleet-map-legend-hwy"></i> بزرگراه</span>
         <span><i class="fleet-map-legend-primary"></i> خیابان اصلی</span>
         <span><i class="fleet-map-legend-park"></i> فضای سبز</span>
