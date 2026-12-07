@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build_system_map.py",
-  "total_files_indexed": 1605,
-  "total_lines_indexed": 358735,
+  "total_files_indexed": 1609,
+  "total_lines_indexed": 361781,
   "categories": {
     "actions": 17,
     "api": 2,
@@ -17,7 +17,7 @@
     "history-updates": 430,
     "lib": 24,
     "migrations": 44,
-    "other": 64,
+    "other": 68,
     "preview": 9,
     "root-misc": 106,
     "sql-root": 46,
@@ -25,7 +25,7 @@
     "tools": 187,
     "workflows": 14
   },
-  "symbols": 8428,
+  "symbols": 8457,
   "routes": 421,
   "table_definitions": 573,
   "unique_tables": 127,

@@ -7,9 +7,28 @@ const csrf = document.getElementById('fleetMapCsrf')?.value || '';
 const canRoute = document.getElementById('fleetMapCanRoute')?.value === '1';
 const canPin = document.getElementById('fleetMapCanPin')?.value === '1';
 const canCreateReq = document.getElementById('fleetMapCanCreateReq')?.value === '1';
+const canManageSettings = document.getElementById('fleetMapCanManageSettings')?.value === '1';
 const geoConfigured = document.getElementById('fleetMapGeoConfigured')?.value === '1';
 const assetsReady = document.getElementById('fleetMapAssetsReady')?.value === '1';
 const fontsReady = document.getElementById('fleetMapFontsReady')?.value === '1';
+const vazirReady = document.getElementById('fleetMapVazirReady')?.value === '1';
+const vazirSemiReady = document.getElementById('fleetMapVazirSemiReady')?.value === '1';
+const notoReady = document.getElementById('fleetMapNotoReady')?.value === '1';
+let tileCacheVer = document.getElementById('fleetMapTileVer')?.value || 'v1';
+
+const layoutEl = document.getElementById('fleetMapLayout');
+const canvasWrapEl = document.getElementById('fleetMapCanvasWrap');
+const toggleSidebarBtn = document.getElementById('fleetMapToggleSidebar');
+const layersBtn = document.getElementById('fleetMapLayersBtn');
+const layersPanel = document.getElementById('fleetMapLayersPanel');
+const layersCloseBtn = document.getElementById('fleetMapLayersClose');
+const themeBtn = document.getElementById('fleetMapThemeBtn');
+const jumpTehranBtn = document.getElementById('fleetMapJumpTehran');
+const jumpKarajBtn = document.getElementById('fleetMapJumpKaraj');
+const clearCacheBtn = document.getElementById('fleetMapClearCacheBtn');
+const cacheStatusEl = document.getElementById('fleetMapCacheStatus');
+const zoneBannerEl = document.getElementById('fleetMapZoneBanner');
+const coordPillEl = document.getElementById('fleetMapCoordPill');
 
 const destFilterEl = document.getElementById('fleetMapDestFilter');
 const destListEl = document.getElementById('fleetMapDestList');
@@ -46,6 +65,11 @@ let selectedMarker = null;
 const savedMarkers = [];
 const stopMarkers = [];
 const resolvedCache = new Map();
+let currentRouteGeoJson = { type: 'FeatureCollection', features: [] };
+let activePopup = null;
+let lastPillCoords = { lat: 35.6892, lng: 51.3890 };
+let zonesGeoJson = null;
+let zonesSourceMap = { traffic: 'approx', pollution: 'approx' };
 
 function setStatus(el, text, state = '') {
   if (!el) return;
@@ -146,8 +170,9 @@ async function resolvePointCoords(geoRef) {
 }
 
 function clearRouteLayer() {
+  currentRouteGeoJson = { type: 'FeatureCollection', features: [] };
   if (!map || !map.getSource('fleet-route')) return;
-  map.getSource('fleet-route').setData({ type: 'FeatureCollection', features: [] });
+  map.getSource('fleet-route').setData(currentRouteGeoJson);
 }
 
 function syncStopMarkers() {
@@ -414,8 +439,9 @@ calcBtn?.addEventListener('click', async () => {
         lineCoords.forEach((c) => { bounds.extend(c); hasBounds = true; });
       }
     });
+    currentRouteGeoJson = { type: 'FeatureCollection', features };
     if (map && map.getSource('fleet-route')) {
-      map.getSource('fleet-route').setData({ type: 'FeatureCollection', features });
+      map.getSource('fleet-route').setData(currentRouteGeoJson);
       if (hasBounds && bounds) {
         map.fitBounds(bounds, { padding: 48, maxZoom: 15 });
       }
@@ -539,10 +565,1417 @@ savePinBtn?.addEventListener('click', async () => {
   }
 });
 
+const LAYER_PREFS_KEY = 'fleet_offline_map_prefs_v1';
+const DEFAULT_LAYER_PREFS = {
+  districts: true,
+  zone_traffic: false,
+  zone_pollution: false,
+  metro: true,
+  transit: true,
+  medical: true,
+  government: true,
+  military: true,
+  buildings3d: false,
+  night: document.documentElement.getAttribute('data-theme-mode') === 'dark',
+  wide: false,
+};
+
+function loadLayerPrefs() {
+  try {
+    const raw = window.localStorage?.getItem(LAYER_PREFS_KEY);
+    if (!raw) return { ...DEFAULT_LAYER_PREFS };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_LAYER_PREFS };
+    return { ...DEFAULT_LAYER_PREFS, ...parsed };
+  } catch {
+    return { ...DEFAULT_LAYER_PREFS };
+  }
+}
+
+function saveLayerPrefs(prefs) {
+  try {
+    window.localStorage?.setItem(LAYER_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore private-mode storage errors
+  }
+}
+
+const layerPrefs = loadLayerPrefs();
+
+// Approximate perimeter fallback ONLY used when PostGIS has not yet imported
+// OSM relations 6947428 (limited_traffic_zone) / 6950174 (low_emission_zone).
+const FALLBACK_ZONES = {
+  pollution: {
+    type: 'Feature',
+    properties: {
+      zone_type: 'pollution',
+      label: 'محدوده کنترل آلودگی هوای تهران (تقریبی)',
+      source: 'approx',
+    },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [51.3775, 35.7518], [51.3960, 35.7524], [51.4145, 35.7520], [51.4340, 35.7505],
+        [51.4545, 35.7478], [51.4570, 35.7290], [51.4565, 35.7095], [51.4548, 35.6900],
+        [51.4535, 35.6705], [51.4518, 35.6500], [51.4445, 35.6418], [51.4230, 35.6415],
+        [51.3985, 35.6435], [51.3765, 35.6470], [51.3738, 35.6645], [51.3752, 35.6850],
+        [51.3762, 35.7065], [51.3758, 35.7285], [51.3775, 35.7518],
+      ]],
+    },
+  },
+  traffic: {
+    type: 'Feature',
+    properties: {
+      zone_type: 'traffic',
+      label: 'محدوده طرح ترافیک تهران (تقریبی)',
+      source: 'approx',
+    },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [51.3878, 35.7202], [51.4045, 35.7210], [51.4215, 35.7212], [51.4368, 35.7202],
+        [51.4392, 35.7128], [51.4388, 35.7015], [51.4418, 35.6928], [51.4435, 35.6820],
+        [51.4412, 35.6685], [51.4382, 35.6578], [51.4210, 35.6562], [51.4025, 35.6565],
+        [51.3885, 35.6585], [51.3882, 35.6740], [51.3886, 35.6915], [51.3882, 35.7068],
+        [51.3878, 35.7202],
+      ]],
+    },
+  },
+};
+
+function mergeZonesGeoJson(serverFc) {
+  const feats = Array.isArray(serverFc?.features) ? serverFc.features : [];
+  const hasTraffic = feats.some((f) => f?.properties?.zone_type === 'traffic');
+  const hasPollution = feats.some((f) => f?.properties?.zone_type === 'pollution');
+  zonesSourceMap = {
+    traffic: hasTraffic ? 'osm' : 'approx',
+    pollution: hasPollution ? 'osm' : 'approx',
+  };
+  const out = [];
+  if (hasPollution) {
+    feats.filter((f) => f?.properties?.zone_type === 'pollution').forEach((f) => out.push(f));
+  } else {
+    out.push(FALLBACK_ZONES.pollution);
+  }
+  if (hasTraffic) {
+    feats.filter((f) => f?.properties?.zone_type === 'traffic').forEach((f) => out.push(f));
+  } else {
+    out.push(FALLBACK_ZONES.traffic);
+  }
+  return { type: 'FeatureCollection', features: out };
+}
+
+async function fetchOfficialZones() {
+  try {
+    const resp = await fetch('fleet-map-api.php?action=zones', { credentials: 'same-origin' });
+    if (!resp.ok) return mergeZonesGeoJson(null);
+    const data = await resp.json();
+    return mergeZonesGeoJson(data?.result || null);
+  } catch {
+    return mergeZonesGeoJson(null);
+  }
+}
+
+function registerCanvasIcons(mapInstance) {
+  if (typeof document === 'undefined') return;
+
+  function drawBadge(id, bg, border, glyphFn, size = 40) {
+    if (mapInstance.hasImage(id)) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = size * 0.4;
+
+    // Subtle drop shadow
+    ctx.beginPath();
+    ctx.arc(cx, cy + 1.5, r + 1, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fill();
+
+    // Main circular/pill badge
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = border;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    glyphFn(ctx, cx, cy, r);
+
+    const img = ctx.getImageData(0, 0, size, size);
+    mapInstance.addImage(id, { width: size, height: size, data: img.data }, { pixelRatio: 2 });
+  }
+
+  // Metro station (rounded M / arch)
+  drawBadge('poi-metro', '#0f766e', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.font = `bold ${Math.round(r * 1.08)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('M', cx, cy + 0.8);
+  }, 44);
+
+  // Metro entrance (smaller teal dot)
+  drawBadge('poi-entrance', '#14b8a6', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.font = `bold ${Math.round(r * 0.95)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('M', cx, cy + 0.5);
+  }, 30);
+
+  // Hospital (bold medical cross)
+  drawBadge('poi-hospital', '#e11d48', '#ffffff', (ctx, cx, cy, r) => {
+    const w = r * 0.34;
+    const l = r * 1.05;
+    ctx.fillRect(cx - w / 2, cy - l / 2, w, l);
+    ctx.fillRect(cx - l / 2, cy - w / 2, l, w);
+  }, 44);
+
+  // Clinic (rose plus)
+  drawBadge('poi-clinic', '#f43f5e', '#ffffff', (ctx, cx, cy, r) => {
+    const w = r * 0.28;
+    const l = r * 0.92;
+    ctx.fillRect(cx - w / 2, cy - l / 2, w, l);
+    ctx.fillRect(cx - l / 2, cy - w / 2, l, w);
+  }, 36);
+
+  // Pharmacy (emerald cross)
+  drawBadge('poi-pharmacy', '#059669', '#ffffff', (ctx, cx, cy, r) => {
+    const w = r * 0.26;
+    const l = r * 0.86;
+    ctx.fillRect(cx - w / 2, cy - l / 2, w, l);
+    ctx.fillRect(cx - l / 2, cy - w / 2, l, w);
+  }, 30);
+
+  // Bus stop (blue front bus silhouette)
+  drawBadge('poi-bus', '#2563eb', '#ffffff', (ctx, cx, cy, r) => {
+    const bw = r * 0.86;
+    const bh = r * 0.94;
+    ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh * 0.82);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(cx - bw * 0.36, cy - bh * 0.34, bw * 0.72, bh * 0.34);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - bw * 0.36, cy + bh * 0.32, bw * 0.2, bh * 0.16);
+    ctx.fillRect(cx + bw * 0.16, cy + bh * 0.32, bw * 0.2, bh * 0.16);
+  }, 32);
+
+  // Bus terminal (larger indigo-blue badge)
+  drawBadge('poi-terminal', '#1d4ed8', '#ffffff', (ctx, cx, cy, r) => {
+    const bw = r * 0.92;
+    const bh = r * 0.98;
+    ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh * 0.82);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(cx - bw * 0.36, cy - bh * 0.34, bw * 0.72, bh * 0.36);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - bw * 0.36, cy + bh * 0.32, bw * 0.22, bh * 0.16);
+    ctx.fillRect(cx + bw * 0.14, cy + bh * 0.32, bw * 0.22, bh * 0.16);
+  }, 40);
+
+  // Taxi stand (amber T badge)
+  drawBadge('poi-taxi', '#d97706', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.font = `bold ${Math.round(r * 1.05)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('T', cx, cy + 0.8);
+  }, 32);
+
+  // Government / civic building (columns + pediment)
+  drawBadge('poi-gov', '#4338ca', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.52);
+    ctx.lineTo(cx + r * 0.52, cy - r * 0.16);
+    ctx.lineTo(cx - r * 0.52, cy - r * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - r * 0.42, cy - r * 0.08, r * 0.16, r * 0.44);
+    ctx.fillRect(cx - r * 0.08, cy - r * 0.08, r * 0.16, r * 0.44);
+    ctx.fillRect(cx + r * 0.26, cy - r * 0.08, r * 0.16, r * 0.44);
+    ctx.fillRect(cx - r * 0.52, cy + r * 0.38, r * 1.04, r * 0.14);
+  }, 40);
+
+  // University / education (diamond mortarboard)
+  drawBadge('poi-edu', '#6d28d9', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.44);
+    ctx.lineTo(cx + r * 0.56, cy - r * 0.08);
+    ctx.lineTo(cx, cy + r * 0.24);
+    ctx.lineTo(cx - r * 0.56, cy - r * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - r * 0.28, cy + r * 0.18, r * 0.56, r * 0.24);
+  }, 38);
+
+  // Fire station (orange-red flame/diamond)
+  drawBadge('poi-fire', '#ea580c', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.52);
+    ctx.quadraticCurveTo(cx + r * 0.52, cy + r * 0.06, cx, cy + r * 0.52);
+    ctx.quadraticCurveTo(cx - r * 0.52, cy + r * 0.06, cx, cy - r * 0.52);
+    ctx.fill();
+  }, 36);
+
+  // Post office (sky-blue envelope)
+  drawBadge('poi-post', '#0284c7', '#ffffff', (ctx, cx, cy, r) => {
+    const w = r * 0.96;
+    const h = r * 0.64;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2, cy - h / 2);
+    ctx.lineTo(cx, cy + h * 0.08);
+    ctx.lineTo(cx + w / 2, cy - h / 2);
+    ctx.stroke();
+  }, 34);
+
+  // Police (deep navy shield)
+  drawBadge('poi-police', '#1e3a8a', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.52);
+    ctx.lineTo(cx + r * 0.44, cy - r * 0.28);
+    ctx.lineTo(cx + r * 0.36, cy + r * 0.22);
+    ctx.lineTo(cx, cy + r * 0.54);
+    ctx.lineTo(cx - r * 0.36, cy + r * 0.22);
+    ctx.lineTo(cx - r * 0.44, cy - r * 0.28);
+    ctx.closePath();
+    ctx.fill();
+  }, 40);
+
+  // Military compound (olive-slate 5-point star)
+  drawBadge('poi-military', '#4d5b3c', '#ffffff', (ctx, cx, cy, r) => {
+    ctx.beginPath();
+    const spikes = 5;
+    const outer = r * 0.52;
+    const inner = r * 0.23;
+    for (let i = 0; i < spikes * 2; i += 1) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / spikes;
+      const rad = i % 2 === 0 ? outer : inner;
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }, 40);
+
+  // One-way subtle arrow chevron for z15+
+  if (!mapInstance.hasImage('oneway-arrow')) {
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 16;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.strokeStyle = layerPrefs.night ? 'rgba(203, 213, 225, 0.55)' : 'rgba(71, 85, 105, 0.45)';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(5, 8);
+      ctx.lineTo(18, 8);
+      ctx.moveTo(13, 4);
+      ctx.lineTo(18, 8);
+      ctx.lineTo(13, 12);
+      ctx.stroke();
+      const d = ctx.getImageData(0, 0, 24, 16);
+      mapInstance.addImage('oneway-arrow', { width: 24, height: 16, data: d.data }, { pixelRatio: 2 });
+    }
+  }
+}
+
+function buildFontFaces() {
+  if (!fontsReady) return undefined;
+  const reg = vazirReady
+    ? new URL('./fonts/Vazirmatn-Regular.woff2', import.meta.url).href
+    : (notoReady ? new URL('./fonts/noto-sans-arabic-arabic-400-normal.woff2', import.meta.url).href : '');
+  const bold = vazirReady
+    ? new URL('./fonts/Vazirmatn-Bold.woff2', import.meta.url).href
+    : (notoReady ? new URL('./fonts/noto-sans-arabic-arabic-700-normal.woff2', import.meta.url).href : reg);
+  const semi = vazirSemiReady
+    ? new URL('./fonts/Vazirmatn-SemiBold.woff2', import.meta.url).href
+    : bold;
+  if (!reg) return undefined;
+  return {
+    'Fleet Regular': reg,
+    'Fleet SemiBold': semi,
+    'Fleet Bold': bold,
+  };
+}
+
+function getPalette(isNight) {
+  if (isNight) {
+    return {
+      bg: '#121923',
+      residential: '#161f2b',
+      industrial: '#1a2230',
+      cemetery: '#182423',
+      aeroway: '#1c2635',
+      park: '#172e26',
+      sport: '#1b3a30',
+      civic: '#1e2136',
+      civicLine: '#32375a',
+      military: '#25261d',
+      militaryLine: '#4c4e36',
+      medical: '#2f1923',
+      medicalLine: '#632940',
+      water: '#102c46',
+      waterLine: '#1d476c',
+      bldg: '#1e293b',
+      bldgMed: '#3b1d2a',
+      bldgCivic: '#252a45',
+      bldgMil: '#2c2f23',
+      bldgLine: '#2b394e',
+      bldg3d: '#273549',
+      rail: '#475569',
+      tunnelFill: '#243041',
+      tunnelLine: '#334155',
+      pathLine: '#293548',
+      minorCase: '#0f172a',
+      minorFill: '#263344',
+      tertiaryCase: '#0f172a',
+      tertiaryFill: '#2f3f54',
+      secondaryCase: '#0f172a',
+      secondaryFill: '#374a62',
+      primaryCase: '#5c4b1e',
+      primaryFill: '#8a6f2a',
+      trunkCase: '#6e4019',
+      trunkFill: '#9e5d24',
+      motorwayCase: '#7c3a14',
+      motorwayFill: '#b55c24',
+      bridgeShadow: 'rgba(0, 0, 0, 0.55)',
+      bndProvince: '#64748b',
+      bndCity: '#94a3b8',
+      bndDistrict: '#818cf8',
+      bndZone: '#6366f1',
+      txtHalo: '#0f172a',
+      txtCity: '#f1f5f9',
+      txtSuburb: '#cbd5e1',
+      txtHood: '#5eead4',
+      txtDistrict: '#a5b4fc',
+      txtPark: '#6ee7b7',
+      txtWater: '#7dd3fc',
+      txtRoadMajor: '#fef3c7',
+      txtRoadMid: '#e2e8f0',
+      txtRoadMinor: '#cbd5e1',
+      txtPoi: '#f1f5f9',
+      routeCase: '#0f172a',
+      routeFill: '#38bdf8',
+    };
+  }
+  return {
+    bg: '#f2f2ee',
+    residential: '#ededE8',
+    industrial: '#e7e4de',
+    cemetery: '#dce6dc',
+    aeroway: '#e4e5e8',
+    park: '#cdeac6',
+    sport: '#bfe4c7',
+    civic: '#ebe8f4',
+    civicLine: '#d2cae5',
+    military: '#eee8da',
+    militaryLine: '#c5b798',
+    medical: '#fde2e7',
+    medicalLine: '#f2bcc7',
+    water: '#a8d4f5',
+    waterLine: '#84bce8',
+    bldg: '#e1dfd9',
+    bldgMed: '#f7cfd7',
+    bldgCivic: '#dcd7ea',
+    bldgMil: '#e0d9c6',
+    bldgLine: '#d0cdc4',
+    bldg3d: '#dbd8d0',
+    rail: '#94a3b8',
+    tunnelFill: '#ecebe6',
+    tunnelLine: '#c7c4bb',
+    pathLine: '#d5d1c7',
+    minorCase: '#dad6cc',
+    minorFill: '#ffffff',
+    tertiaryCase: '#d4cfc4',
+    tertiaryFill: '#ffffff',
+    secondaryCase: '#cfc9bc',
+    secondaryFill: '#ffffff',
+    primaryCase: '#dfc773',
+    primaryFill: '#fff3bd',
+    trunkCase: '#e0a55c',
+    trunkFill: '#fbd59e',
+    motorwayCase: '#dc934d',
+    motorwayFill: '#f7c18c',
+    bridgeShadow: 'rgba(15, 23, 42, 0.2)',
+    bndProvince: '#64748b',
+    bndCity: '#475569',
+    bndDistrict: '#4f46e5',
+    bndZone: '#818cf8',
+    txtHalo: '#ffffff',
+    txtCity: '#0f172a',
+    txtSuburb: '#334155',
+    txtHood: '#0e7490',
+    txtDistrict: '#3730a3',
+    txtPark: '#166534',
+    txtWater: '#0369a1',
+    txtRoadMajor: '#5c3818',
+    txtRoadMid: '#334155',
+    txtRoadMinor: '#475569',
+    txtPoi: '#1e293b',
+    routeCase: '#ffffff',
+    routeFill: '#0284c7',
+  };
+}
+
+function buildMapStyle(tileTemplate, isNight) {
+  const c = getPalette(isNight);
+  const fReg = ['Fleet Regular'];
+  const fSemi = ['Fleet SemiBold'];
+  const fBold = ['Fleet Bold'];
+  const vis = (flag) => (flag ? 'visible' : 'none');
+
+  const roadLayers = [
+    // Tunnels (subtle dashed beneath surface network)
+    {
+      id: 'roads-tunnel-line',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 12,
+      filter: ['==', ['get', 'tunnel'], 1],
+      layout: { 'line-join': 'round', 'line-cap': 'butt' },
+      paint: {
+        'line-color': c.tunnelLine,
+        'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 2.2, 14, 5.5, 17, 13],
+        'line-dasharray': [2, 1.5],
+        'line-opacity': 0.72,
+      },
+    },
+    // Footways / paths / pedestrian
+    {
+      id: 'roads-path',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 14,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['in', ['get', 'cls'], ['literal', ['path', 'pedestrian', 'construction']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': c.pathLine,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 17, 2.4],
+        'line-dasharray': [2, 1.5],
+      },
+    },
+    // Surface road casings (lowest -> highest)
+    {
+      id: 'roads-service-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 13.5,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['==', ['get', 'cls'], 'service']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.minorCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 13.5, 1.4, 15, 3.2, 18, 9] },
+    },
+    {
+      id: 'roads-minor-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 12.2,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['residential', 'unclassified', 'living_street']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.minorCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12.2, 1.2, 14, 4.0, 16, 9.5, 18, 18] },
+    },
+    {
+      id: 'roads-tertiary-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 11,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['tertiary', 'tertiary_link', 'busway']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.tertiaryCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 11, 1.4, 14, 5.4, 16, 12.2, 18, 22] },
+    },
+    {
+      id: 'roads-secondary-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 10,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['secondary', 'secondary_link']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.secondaryCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 1.5, 13, 4.6, 16, 14, 18, 25] },
+    },
+    {
+      id: 'roads-primary-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 8,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['primary', 'primary_link']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.primaryCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 8, 1.2, 12, 4.0, 14, 7.6, 16, 16, 18, 28] },
+    },
+    {
+      id: 'roads-link-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 10,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['trunk_link', 'motorway_link']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.trunkCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 1.2, 13, 3.8, 15, 7.2, 18, 16] },
+    },
+    {
+      id: 'roads-trunk-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['==', ['get', 'cls'], 'trunk']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.trunkCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 7, 1.4, 11, 4.0, 14, 9.2, 16, 18, 18, 32] },
+    },
+    {
+      id: 'roads-motorway-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['==', ['get', 'cls'], 'motorway']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.motorwayCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 7, 1.8, 11, 4.8, 14, 10.6, 16, 20.5, 18, 35] },
+    },
+
+    // Surface road fills (lowest -> highest for seamless intersections & ramps)
+    {
+      id: 'roads-service-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 13.5,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['==', ['get', 'cls'], 'service']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.minorFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 13.5, 0.7, 15, 2.0, 18, 6.8] },
+    },
+    {
+      id: 'roads-minor-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 12.2,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['residential', 'unclassified', 'living_street']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.minorFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12.2, 0.6, 14, 2.7, 16, 7.6, 18, 15.5] },
+    },
+    {
+      id: 'roads-tertiary-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 11,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['tertiary', 'tertiary_link', 'busway']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.tertiaryFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 11, 0.7, 14, 3.8, 16, 10.0, 18, 19.2] },
+    },
+    {
+      id: 'roads-secondary-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 10,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['secondary', 'secondary_link']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.secondaryFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 0.8, 13, 3.1, 16, 11.6, 18, 22] },
+    },
+    {
+      id: 'roads-primary-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 8,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['primary', 'primary_link']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.primaryFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 8, 0.7, 12, 2.6, 14, 5.6, 16, 13.4, 18, 24.5] },
+    },
+    {
+      id: 'roads-link-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 10,
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['in', ['get', 'cls'], ['literal', ['trunk_link', 'motorway_link']]]],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': ['match', ['get', 'cls'], 'motorway_link', c.motorwayFill, c.trunkFill],
+        'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 0.6, 13, 2.4, 15, 5.4, 18, 13.5],
+      },
+    },
+    {
+      id: 'roads-trunk-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['==', ['get', 'cls'], 'trunk']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.trunkFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 7, 0.8, 11, 2.6, 14, 7.0, 16, 15.2, 18, 28] },
+    },
+    {
+      id: 'roads-motorway-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      filter: ['all', ['!=', ['get', 'tunnel'], 1], ['!=', ['get', 'bridge'], 1], ['==', ['get', 'cls'], 'motorway']],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.motorwayFill, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 7, 1.0, 11, 3.2, 14, 8.2, 16, 17.5, 18, 31] },
+    },
+
+    // Bridges & elevated interchanges rendered above surface roads
+    {
+      id: 'roads-bridge-case',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 12,
+      filter: ['==', ['get', 'bridge'], 1],
+      layout: { 'line-join': 'round', 'line-cap': 'butt' },
+      paint: {
+        'line-color': c.bridgeShadow,
+        'line-width': [
+          'interpolate', ['exponential', 1.5], ['zoom'],
+          12, ['match', ['get', 'cls'], ['motorway', 'trunk'], 5.2, 'primary', 4.2, 2.4],
+          15, ['match', ['get', 'cls'], 'motorway', 15, 'trunk', 13, 'primary', 11, ['motorway_link', 'trunk_link'], 8, 6.5],
+          18, ['match', ['get', 'cls'], 'motorway', 36, 'trunk', 33, 'primary', 29, 17],
+        ],
+      },
+    },
+    {
+      id: 'roads-bridge-fill',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 12,
+      filter: ['==', ['get', 'bridge'], 1],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': [
+          'match', ['get', 'cls'],
+          ['motorway', 'motorway_link'], c.motorwayFill,
+          ['trunk', 'trunk_link'], c.trunkFill,
+          ['primary', 'primary_link'], c.primaryFill,
+          c.minorFill,
+        ],
+        'line-width': [
+          'interpolate', ['exponential', 1.5], ['zoom'],
+          12, ['match', ['get', 'cls'], ['motorway', 'trunk'], 3.4, 'primary', 2.6, 1.4],
+          15, ['match', ['get', 'cls'], 'motorway', 11.8, 'trunk', 10.2, 'primary', 8.5, ['motorway_link', 'trunk_link'], 5.8, 4.6],
+          18, ['match', ['get', 'cls'], 'motorway', 31, 'trunk', 28, 'primary', 24.5, 14],
+        ],
+      },
+    },
+    // Subtle one-way chevrons at high zoom
+    {
+      id: 'roads-oneway',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 15.2,
+      filter: ['all', ['==', ['get', 'oneway'], 1], ['in', ['get', 'cls'], ['literal', ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified']]]],
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 110,
+        'icon-image': 'oneway-arrow',
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': false,
+        'icon-size': 0.85,
+      },
+    },
+  ];
+
+  const baseLayers = [
+    { id: 'bg', type: 'background', paint: { 'background-color': c.bg } },
+    { id: 'lu-residential', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'residential'], paint: { 'fill-color': c.residential } },
+    { id: 'lu-industrial', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'industrial'], paint: { 'fill-color': c.industrial } },
+    { id: 'lu-cemetery', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'cemetery'], paint: { 'fill-color': c.cemetery } },
+    { id: 'lu-aeroway', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'aeroway'], paint: { 'fill-color': c.aeroway } },
+    { id: 'lu-park', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'park'], paint: { 'fill-color': c.park } },
+    { id: 'lu-sport', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'sport'], paint: { 'fill-color': c.sport } },
+    { id: 'lu-civic', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'civic'], paint: { 'fill-color': c.civic } },
+    { id: 'lu-civic-line', type: 'line', source: 'tehran', 'source-layer': 'landuse', minzoom: 12.5, filter: ['==', ['get', 'kind'], 'civic'], paint: { 'line-color': c.civicLine, 'line-width': 0.8 } },
+    { id: 'lu-military', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'military'], paint: { 'fill-color': c.military } },
+    { id: 'lu-military-line', type: 'line', source: 'tehran', 'source-layer': 'landuse', minzoom: 12, filter: ['==', ['get', 'kind'], 'military'], paint: { 'line-color': c.militaryLine, 'line-width': 1, 'line-dasharray': [3, 2] } },
+    { id: 'lu-medical', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'medical'], paint: { 'fill-color': c.medical } },
+    { id: 'lu-medical-line', type: 'line', source: 'tehran', 'source-layer': 'landuse', minzoom: 12.5, filter: ['==', ['get', 'kind'], 'medical'], paint: { 'line-color': c.medicalLine, 'line-width': 0.9 } },
+    { id: 'lu-water', type: 'fill', source: 'tehran', 'source-layer': 'landuse', filter: ['==', ['get', 'kind'], 'water'], paint: { 'fill-color': c.water } },
+    { id: 'lu-water-line', type: 'line', source: 'tehran', 'source-layer': 'landuse', minzoom: 11, filter: ['==', ['get', 'kind'], 'water'], paint: { 'line-color': c.waterLine, 'line-width': 0.8 } },
+
+    // Waterways
+    {
+      id: 'waterways-line',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'waterways',
+      minzoom: 10,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': c.water,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 13, ['match', ['get', 'kind'], 'river', 3.5, 'canal', 2.2, 1.2], 16, ['match', ['get', 'kind'], 'river', 7.5, 'canal', 4.5, 2.2]],
+      },
+    },
+
+    // Buildings (2D crisp footprints at z13+; optional 3D extrusion at z14+)
+    {
+      id: 'buildings-fill',
+      type: 'fill',
+      source: 'tehran',
+      'source-layer': 'buildings',
+      minzoom: 13,
+      paint: {
+        'fill-color': ['match', ['get', 'kind'], 'medical', c.bldgMed, 'civic', c.bldgCivic, 'military', c.bldgMil, c.bldg],
+        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.45, 14, 0.92],
+      },
+    },
+    {
+      id: 'buildings-outline',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'buildings',
+      minzoom: 14.2,
+      paint: {
+        'line-color': c.bldgLine,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 14.2, 0.4, 17, 0.9],
+      },
+    },
+    {
+      id: 'buildings-3d',
+      type: 'fill-extrusion',
+      source: 'tehran',
+      'source-layer': 'buildings',
+      minzoom: 14,
+      layout: { visibility: vis(layerPrefs.buildings3d) },
+      paint: {
+        'fill-extrusion-color': ['match', ['get', 'kind'], 'medical', c.bldgMed, 'civic', c.bldgCivic, 'military', c.bldgMil, c.bldg3d],
+        'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.8, ['coalesce', ['get', 'height'], 9]],
+        'fill-extrusion-base': 0,
+        'fill-extrusion-opacity': 0.82,
+      },
+    },
+
+    // Railways & Tehran Metro lines
+    {
+      id: 'railways-rail',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'railways',
+      minzoom: 10,
+      filter: ['==', ['get', 'kind'], 'rail'],
+      paint: { 'line-color': c.rail, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 14, 2.0], 'line-dasharray': [4, 2] },
+    },
+    {
+      id: 'railways-subway',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'railways',
+      minzoom: 10,
+      filter: ['in', ['get', 'kind'], ['literal', ['subway', 'light_rail', 'tram', 'monorail']]],
+      layout: { visibility: vis(layerPrefs.metro), 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': ['coalesce', ['get', 'colour'], '#0f766e'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.4, 13, 2.6, 16, 3.8],
+        'line-opacity': isNight ? 0.82 : 0.72,
+        'line-dasharray': [3, 1.5],
+      },
+    },
+
+    ...roadLayers,
+
+    // Administrative & municipal district boundaries
+    {
+      id: 'bnd-province',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'boundaries',
+      filter: ['==', ['get', 'admin_level'], '4'],
+      paint: { 'line-color': c.bndProvince, 'line-width': 2.0, 'line-dasharray': [6, 3], 'line-opacity': 0.65 },
+    },
+    {
+      id: 'bnd-city',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'boundaries',
+      minzoom: 9,
+      filter: ['in', ['get', 'admin_level'], ['literal', ['6', '8']]],
+      paint: { 'line-color': c.bndCity, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.0, 13, 1.6], 'line-dasharray': [4, 3], 'line-opacity': 0.55 },
+    },
+    {
+      id: 'bnd-district-zone',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'boundaries',
+      minzoom: 12.2,
+      filter: ['==', ['get', 'admin_level'], '10'],
+      layout: { visibility: vis(layerPrefs.districts) },
+      paint: { 'line-color': c.bndZone, 'line-width': 0.9, 'line-dasharray': [2, 2.5], 'line-opacity': 0.55 },
+    },
+    {
+      id: 'bnd-district',
+      type: 'line',
+      source: 'tehran',
+      'source-layer': 'boundaries',
+      minzoom: 9.5,
+      filter: ['==', ['get', 'admin_level'], '9'],
+      layout: { visibility: vis(layerPrefs.districts) },
+      paint: {
+        'line-color': c.bndDistrict,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9.5, 1.2, 12, 2.0, 15, 2.8],
+        'line-dasharray': [5, 3],
+        'line-opacity': 0.82,
+      },
+    },
+  ];
+
+  // Text & POI layers (native RTL Persian shaping + local 2x HiDPI Vazirmatn font-faces)
+  const labelLayers = fontsReady ? [
+    {
+      id: 'park-labels',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'park_labels',
+      minzoom: 12.5,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': fReg,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12.5, 10, 15, 12.5],
+        'text-max-width': 8,
+      },
+      paint: { 'text-color': c.txtPark, 'text-halo-color': c.txtHalo, 'text-halo-width': 1.6 },
+    },
+    {
+      id: 'waterway-labels',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'waterways',
+      minzoom: 13,
+      filter: ['has', 'label'],
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'label'],
+        'text-font': fReg,
+        'text-size': 10.5,
+        'symbol-spacing': 320,
+      },
+      paint: { 'text-color': c.txtWater, 'text-halo-color': c.txtHalo, 'text-halo-width': 1.5 },
+    },
+    {
+      id: 'road-labels-minor',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 13.8,
+      filter: ['all', ['has', 'label'], ['in', ['get', 'cls'], ['literal', ['residential', 'unclassified', 'living_street', 'service', 'pedestrian']]]],
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'label'],
+        'text-font': fReg,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 13.8, 9.5, 16, 11.5, 18, 13],
+        'text-max-angle': 38,
+        'symbol-spacing': 260,
+        'text-padding': 4,
+      },
+      paint: { 'text-color': c.txtRoadMinor, 'text-halo-color': c.txtHalo, 'text-halo-width': 1.8 },
+    },
+    {
+      id: 'road-labels-mid',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 12.4,
+      filter: ['all', ['has', 'label'], ['in', ['get', 'cls'], ['literal', ['secondary', 'tertiary', 'busway']]]],
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'label'],
+        'text-font': fReg,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12.4, 10, 15, 12.5, 17, 14],
+        'text-max-angle': 35,
+        'symbol-spacing': 280,
+      },
+      paint: { 'text-color': c.txtRoadMid, 'text-halo-color': c.txtHalo, 'text-halo-width': 2.0 },
+    },
+    {
+      id: 'road-labels-major',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'roads',
+      minzoom: 10.8,
+      filter: ['all', ['has', 'label'], ['in', ['get', 'cls'], ['literal', ['motorway', 'trunk', 'primary']]]],
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'label'],
+        'text-font': fSemi,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10.8, 10.5, 13, 12, 16, 14.2],
+        'text-max-angle': 32,
+        'symbol-spacing': 290,
+      },
+      paint: {
+        'text-color': ['match', ['get', 'cls'], 'primary', c.txtRoadMid, c.txtRoadMajor],
+        'text-halo-color': c.txtHalo,
+        'text-halo-width': 2.2,
+      },
+    },
+    {
+      id: 'place-labels-hood',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'place_labels',
+      minzoom: 12,
+      maxzoom: 16.5,
+      filter: ['in', ['get', 'cls'], ['literal', ['neighbourhood', 'quarter', 'square', 'locality', 'hamlet']]],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': fSemi,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10.5, 14, 12.5, 16, 13.5],
+        'text-max-width': 8,
+        'text-padding': 6,
+      },
+      paint: { 'text-color': c.txtHood, 'text-halo-color': c.txtHalo, 'text-halo-width': 2.0, 'text-opacity': 0.92 },
+    },
+    {
+      id: 'place-labels-suburb',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'place_labels',
+      minzoom: 10.2,
+      maxzoom: 15.2,
+      filter: ['in', ['get', 'cls'], ['literal', ['suburb', 'district', 'town', 'village']]],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': fSemi,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10.2, 11, 13, 13.5],
+        'text-max-width': 9,
+      },
+      paint: { 'text-color': c.txtSuburb, 'text-halo-color': c.txtHalo, 'text-halo-width': 2.1 },
+    },
+    {
+      id: 'district-labels',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'district_labels',
+      minzoom: 10,
+      maxzoom: 14.6,
+      filter: ['==', ['get', 'admin_level'], '9'],
+      layout: {
+        visibility: vis(layerPrefs.districts),
+        'text-field': ['get', 'label'],
+        'text-font': fBold,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10.5, 12, 12.5, 14, 13.5],
+        'text-max-width': 8,
+        'text-padding': 8,
+      },
+      paint: { 'text-color': c.txtDistrict, 'text-halo-color': c.txtHalo, 'text-halo-width': 2.4 },
+    },
+    {
+      id: 'place-labels-city',
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'place_labels',
+      maxzoom: 13.5,
+      filter: ['in', ['get', 'cls'], ['literal', ['province', 'state', 'city']]],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': fBold,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 7, 13, 10, 17, 13, 19],
+        'text-max-width': 10,
+      },
+      paint: { 'text-color': c.txtCity, 'text-halo-color': c.txtHalo, 'text-halo-width': 2.5 },
+    },
+  ] : [];
+
+  // 5 strictly curated public POI layers (no shop/supermarket clutter)
+  const makePoiLayer = (id, cat, minzoom, iconExpr, iconSizeExpr, textMinZoom, labelColor, flag, extraFilter = null) => {
+    const filter = extraFilter ? ['all', ['==', ['get', 'cat'], cat], extraFilter] : ['==', ['get', 'cat'], cat];
+    const layout = {
+      visibility: vis(flag),
+      'icon-image': iconExpr,
+      'icon-size': iconSizeExpr,
+      'icon-padding': 2,
+      'icon-allow-overlap': false,
+    };
+    const paint = {};
+    if (fontsReady) {
+      layout['text-field'] = ['step', ['zoom'], '', textMinZoom, ['coalesce', ['get', 'label'], '']];
+      layout['text-font'] = fSemi;
+      layout['text-size'] = ['interpolate', ['linear'], ['zoom'], textMinZoom, 9.8, 16, 11.4];
+      layout['text-variable-anchor'] = ['top', 'bottom', 'left', 'right'];
+      layout['text-radial-offset'] = 0.95;
+      layout['text-max-width'] = 8;
+      layout['text-optional'] = true;
+      paint['text-color'] = labelColor;
+      paint['text-halo-color'] = c.txtHalo;
+      paint['text-halo-width'] = 1.9;
+    }
+    return {
+      id,
+      type: 'symbol',
+      source: 'tehran',
+      'source-layer': 'pois',
+      minzoom,
+      filter,
+      layout,
+      paint,
+    };
+  };
+
+  const poiLayers = [
+    makePoiLayer(
+      'poi-transit', 'transit', 13,
+      ['match', ['get', 'sub'], 'terminal', 'poi-terminal', 'taxi', 'poi-taxi', 'poi-bus'],
+      ['interpolate', ['linear'], ['zoom'], 13, 0.72, 16, 0.96],
+      14.5, isNight ? '#93c5fd' : '#1d4ed8', layerPrefs.transit
+    ),
+    makePoiLayer(
+      'poi-pharmacy', 'medical', 15,
+      'poi-pharmacy',
+      ['interpolate', ['linear'], ['zoom'], 15, 0.78, 17, 0.95],
+      15.6, isNight ? '#6ee7b7' : '#047857', layerPrefs.medical,
+      ['==', ['get', 'sub'], 'pharmacy']
+    ),
+    makePoiLayer(
+      'poi-military', 'military', 12,
+      ['match', ['get', 'sub'], 'police', 'poi-police', 'poi-military'],
+      ['interpolate', ['linear'], ['zoom'], 12, 0.72, 15, 0.94],
+      13.2, isNight ? '#cbd5e1' : '#1e3a8a', layerPrefs.military
+    ),
+    makePoiLayer(
+      'poi-government', 'government', 12,
+      ['match', ['get', 'sub'], 'edu', 'poi-edu', 'fire', 'poi-fire', 'post', 'poi-post', 'poi-gov'],
+      ['interpolate', ['linear'], ['zoom'], 12, 0.72, 15, 0.94],
+      13.2, isNight ? '#c7d2fe' : '#3730a3', layerPrefs.government
+    ),
+    makePoiLayer(
+      'poi-medical', 'medical', 11.5,
+      ['match', ['get', 'sub'], 'hospital', 'poi-hospital', 'poi-clinic'],
+      ['interpolate', ['linear'], ['zoom'], 11.5, 0.74, 15, 0.98],
+      12.8, isNight ? '#fda4af' : '#be123c', layerPrefs.medical,
+      ['!=', ['get', 'sub'], 'pharmacy']
+    ),
+    makePoiLayer(
+      'poi-metro', 'metro', 11,
+      ['match', ['get', 'sub'], 'entrance', 'poi-entrance', 'poi-metro'],
+      ['interpolate', ['linear'], ['zoom'], 11, 0.75, 14, 1.0],
+      12.0, isNight ? '#5eead4' : '#0f766e', layerPrefs.metro
+    ),
+  ];
+
+  const style = {
+    version: 8,
+    sources: {
+      tehran: {
+        type: 'vector',
+        tiles: [tileTemplate],
+        minzoom: 7,
+        maxzoom: 14,
+        bounds: [50.0, 34.7, 53.4, 36.5],
+        attribution: '© OpenStreetMap contributors',
+      },
+    },
+    layers: [...baseLayers, ...labelLayers, ...poiLayers],
+  };
+
+  const fontFaces = buildFontFaces();
+  if (fontFaces) {
+    style['font-faces'] = fontFaces;
+  }
+  return style;
+}
+
+function updateZoneBanner() {
+  if (!zoneBannerEl) return;
+  const showT = !!layerPrefs.zone_traffic;
+  const showP = !!layerPrefs.zone_pollution;
+  zoneBannerEl.hidden = !showT && !showP;
+  zoneBannerEl.replaceChildren();
+  if (!showT && !showP) return;
+
+  if (showT) {
+    const r = document.createElement('div');
+    r.className = 'z-row';
+    const d = document.createElement('i');
+    d.className = 'z-dot traffic';
+    const s = document.createElement('span');
+    const tag = zonesSourceMap.traffic === 'osm' ? 'مرز رسمی OSM' : 'تقریب مرزی';
+    s.textContent = `طرح ترافیک (${tag}): شنبه‌تاچهارشنبه ۶:۳۰–۱۸:۰۰ (پنجشنبه و جمعه آزاد)`;
+    r.append(d, s);
+    zoneBannerEl.appendChild(r);
+  }
+  if (showP) {
+    const r = document.createElement('div');
+    r.className = 'z-row';
+    const d = document.createElement('i');
+    d.className = 'z-dot pollution';
+    const s = document.createElement('span');
+    const tag = zonesSourceMap.pollution === 'osm' ? 'مرز رسمی OSM' : 'تقریب مرزی';
+    s.textContent = `کنترل آلودگی هوا (${tag}): شنبه‌تاچهارشنبه ۶:۳۰–۱۸:۰۰ · پنجشنبه ۶:۳۰–۱۳:۰۰`;
+    r.append(d, s);
+    zoneBannerEl.appendChild(r);
+  }
+  const note = document.createElement('div');
+  note.className = 'z-note';
+  const anyApprox = (showT && zonesSourceMap.traffic !== 'osm') || (showP && zonesSourceMap.pollution !== 'osm');
+  note.textContent = anyApprox
+    ? 'بزرگراه‌های مرزی خارج از طرح‌اند. پس از اجرای ورود دادهٔ Flex، مرز دقیق شهرداری از OSM بارگذاری می‌شود.'
+    : 'معابر و بزرگراه‌های مرزی خارج از محدودهٔ طرح هستند.';
+  zoneBannerEl.appendChild(note);
+}
+
+function setLayerVis(id, visible) {
+  if (!map || !map.getLayer(id)) return;
+  map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+}
+
+function applyLayerVisibility() {
+  setLayerVis('bnd-district', layerPrefs.districts);
+  setLayerVis('bnd-district-zone', layerPrefs.districts);
+  setLayerVis('district-labels', layerPrefs.districts);
+  setLayerVis('zone-traffic-fill', layerPrefs.zone_traffic);
+  setLayerVis('zone-traffic-line', layerPrefs.zone_traffic);
+  setLayerVis('zone-pollution-fill', layerPrefs.zone_pollution);
+  setLayerVis('zone-pollution-line', layerPrefs.zone_pollution);
+  setLayerVis('railways-subway', layerPrefs.metro);
+  setLayerVis('poi-metro', layerPrefs.metro);
+  setLayerVis('poi-transit', layerPrefs.transit);
+  setLayerVis('poi-medical', layerPrefs.medical);
+  setLayerVis('poi-pharmacy', layerPrefs.medical);
+  setLayerVis('poi-government', layerPrefs.government);
+  setLayerVis('poi-military', layerPrefs.military);
+  setLayerVis('buildings-3d', layerPrefs.buildings3d);
+  updateZoneBanner();
+}
+
+function setupRuntimeOverlays() {
+  if (!map) return;
+  const c = getPalette(!!layerPrefs.night);
+  registerCanvasIcons(map);
+
+  const beforeLabel = map.getLayer('park-labels') ? 'park-labels' : undefined;
+
+  // Seamless Tehran restricted traffic & air pollution control zone overlays
+  if (!map.getSource('fleet-zones')) {
+    map.addSource('fleet-zones', {
+      type: 'geojson',
+      data: zonesGeoJson || mergeZonesGeoJson(null),
+    });
+  } else if (zonesGeoJson) {
+    map.getSource('fleet-zones').setData(zonesGeoJson);
+  }
+
+  if (!map.getLayer('zone-pollution-fill')) {
+    map.addLayer({
+      id: 'zone-pollution-fill',
+      type: 'fill',
+      source: 'fleet-zones',
+      filter: ['==', ['get', 'zone_type'], 'pollution'],
+      layout: { visibility: layerPrefs.zone_pollution ? 'visible' : 'none' },
+      paint: { 'fill-color': '#d97706', 'fill-opacity': layerPrefs.night ? 0.16 : 0.11 },
+    }, beforeLabel);
+    map.addLayer({
+      id: 'zone-pollution-line',
+      type: 'line',
+      source: 'fleet-zones',
+      filter: ['==', ['get', 'zone_type'], 'pollution'],
+      layout: { visibility: layerPrefs.zone_pollution ? 'visible' : 'none' },
+      paint: { 'line-color': '#d97706', 'line-width': 2.4, 'line-dasharray': [5, 3], 'line-opacity': 0.92 },
+    }, beforeLabel);
+    map.addLayer({
+      id: 'zone-traffic-fill',
+      type: 'fill',
+      source: 'fleet-zones',
+      filter: ['==', ['get', 'zone_type'], 'traffic'],
+      layout: { visibility: layerPrefs.zone_traffic ? 'visible' : 'none' },
+      paint: { 'fill-color': '#dc2626', 'fill-opacity': layerPrefs.night ? 0.20 : 0.14 },
+    }, beforeLabel);
+    map.addLayer({
+      id: 'zone-traffic-line',
+      type: 'line',
+      source: 'fleet-zones',
+      filter: ['==', ['get', 'zone_type'], 'traffic'],
+      layout: { visibility: layerPrefs.zone_traffic ? 'visible' : 'none' },
+      paint: { 'line-color': '#dc2626', 'line-width': 2.6, 'line-opacity': 0.95 },
+    }, beforeLabel);
+  }
+
+  // Active vehicle route overlay with crisp casing
+  if (!map.getSource('fleet-route')) {
+    map.addSource('fleet-route', {
+      type: 'geojson',
+      data: currentRouteGeoJson,
+    });
+  } else {
+    map.getSource('fleet-route').setData(currentRouteGeoJson);
+  }
+  if (!map.getLayer('fleet-route-casing')) {
+    map.addLayer({
+      id: 'fleet-route-casing',
+      type: 'line',
+      source: 'fleet-route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.routeCase, 'line-width': 8.5, 'line-opacity': 0.85 },
+    }, beforeLabel);
+    map.addLayer({
+      id: 'fleet-route-line',
+      type: 'line',
+      source: 'fleet-route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': c.routeFill, 'line-width': 5.2, 'line-opacity': 0.96 },
+    }, beforeLabel);
+  }
+
+  applyLayerVisibility();
+  syncStopMarkers();
+}
+
+function getTileTemplate() {
+  const tileBase = new URL('fleet-map-api.php', window.location.href);
+  tileBase.search = '';
+  tileBase.hash = '';
+  return `${tileBase.href}?action=tile&v=${encodeURIComponent(tileCacheVer)}&z={z}&x={x}&y={y}`;
+}
+
+function updateCoordPill(lat, lng) {
+  lastPillCoords = { lat, lng };
+  if (!coordPillEl) return;
+  const z = map ? Math.round(map.getZoom() * 10) / 10 : 11;
+  coordPillEl.textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)} · z${z}`;
+}
+
+function syncToolbarState() {
+  if (canvasWrapEl) canvasWrapEl.classList.toggle('is-night', !!layerPrefs.night);
+  if (themeBtn) {
+    themeBtn.textContent = layerPrefs.night ? 'نمای روز' : 'نمای شب';
+    themeBtn.classList.toggle('is-active', !!layerPrefs.night);
+  }
+  if (layoutEl) layoutEl.classList.toggle('is-wide', !!layerPrefs.wide);
+  if (toggleSidebarBtn) {
+    toggleSidebarBtn.textContent = layerPrefs.wide ? 'نمایش پنل' : 'نمای عریض';
+    toggleSidebarBtn.classList.toggle('is-active', !!layerPrefs.wide);
+  }
+  document.querySelectorAll('[data-layer-toggle]').forEach((cb) => {
+    const key = cb.getAttribute('data-layer-toggle');
+    if (key && key in layerPrefs) {
+      cb.checked = !!layerPrefs[key];
+    }
+  });
+}
+
+const POI_CAT_LABELS_FA = {
+  metro: 'ایستگاه مترو',
+  transit: 'حمل‌ونقل همگانی',
+  medical: 'مرکز درمانی',
+  government: 'مکان دولتی / عمومی',
+  military: 'مرکز نظامی / انتظامی',
+};
+
+function bindToolbarEvents() {
+  syncToolbarState();
+
+  toggleSidebarBtn?.addEventListener('click', () => {
+    layerPrefs.wide = !layerPrefs.wide;
+    saveLayerPrefs(layerPrefs);
+    syncToolbarState();
+    window.setTimeout(() => map?.resize(), 200);
+  });
+
+  layersBtn?.addEventListener('click', () => {
+    if (!layersPanel) return;
+    const open = layersPanel.hidden;
+    layersPanel.hidden = !open;
+    layersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    layersBtn.classList.toggle('is-active', open);
+  });
+
+  layersCloseBtn?.addEventListener('click', () => {
+    if (!layersPanel) return;
+    layersPanel.hidden = true;
+    layersBtn?.setAttribute('aria-expanded', 'false');
+    layersBtn?.classList.remove('is-active');
+  });
+
+  document.querySelectorAll('[data-layer-toggle]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const key = cb.getAttribute('data-layer-toggle');
+      if (!key) return;
+      layerPrefs[key] = cb.checked;
+      saveLayerPrefs(layerPrefs);
+      applyLayerVisibility();
+      if (key === 'buildings3d' && map) {
+        if (cb.checked) {
+          map.easeTo({ pitch: Math.max(map.getPitch(), 45), zoom: Math.max(map.getZoom(), 14.8), duration: 450 });
+        } else {
+          map.easeTo({ pitch: 0, duration: 350 });
+        }
+      }
+      if ((key === 'zone_traffic' || key === 'zone_pollution') && cb.checked && map && map.getZoom() > 14.5) {
+        map.easeTo({ center: [51.414, 35.694], zoom: 11.8, duration: 450 });
+      }
+    });
+  });
+
+  themeBtn?.addEventListener('click', () => {
+    layerPrefs.night = !layerPrefs.night;
+    saveLayerPrefs(layerPrefs);
+    syncToolbarState();
+    if (map) {
+      map.setStyle(buildMapStyle(getTileTemplate(), !!layerPrefs.night));
+    }
+  });
+
+  jumpTehranBtn?.addEventListener('click', () => {
+    map?.flyTo({ center: [51.3890, 35.6892], zoom: 12, duration: 550 });
+  });
+
+  jumpKarajBtn?.addEventListener('click', () => {
+    map?.flyTo({ center: [50.9915, 35.8327], zoom: 12.2, duration: 550 });
+  });
+
+  coordPillEl?.addEventListener('click', async () => {
+    const txt = `${lastPillCoords.lat.toFixed(6)}, ${lastPillCoords.lng.toFixed(6)}`;
+    try {
+      await navigator.clipboard.writeText(txt);
+      const prev = coordPillEl.textContent;
+      coordPillEl.textContent = `Copied: ${txt}`;
+      window.setTimeout(() => { coordPillEl.textContent = prev; }, 1400);
+    } catch {
+      if (coordsEl) coordsEl.textContent = txt;
+    }
+  });
+
+  clearCacheBtn?.addEventListener('click', async () => {
+    if (!canManageSettings) return;
+    clearCacheBtn.disabled = true;
+    if (cacheStatusEl) cacheStatusEl.textContent = 'در حال پاک‌سازی...';
+    try {
+      const data = await apiJson('fleet-map-api.php?action=clear_tile_cache', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      tileCacheVer = data?.result?.version || `v${Date.now()}`;
+      if (cacheStatusEl) cacheStatusEl.textContent = 'کش کاشی‌ها نوسازی شد ✓';
+      if (map) {
+        zonesGeoJson = await fetchOfficialZones();
+        map.setStyle(buildMapStyle(getTileTemplate(), !!layerPrefs.night));
+      }
+    } catch (err) {
+      if (cacheStatusEl) cacheStatusEl.textContent = err.message || 'خطا در پاک‌سازی کش';
+    } finally {
+      clearCacheBtn.disabled = false;
+    }
+  });
+}
+
 async function initVectorMap() {
   if (!assetsReady || !geoConfigured) return;
   const canvasEl = document.getElementById('fleetMapCanvas');
   if (!canvasEl) return;
+  bindToolbarEvents();
   try {
     const mod = await import('./vendor/maplibre-gl/maplibre-gl.mjs');
     maplibregl = mod.default || mod;
@@ -552,127 +1985,87 @@ async function initVectorMap() {
     } else {
       maplibregl.workerUrl = workerUrl;
     }
-    // Use an absolute URL because MapLibre fetches tiles inside a Web Worker;
-    // append {z}/{x}/{y} literally after URL resolution so braces are not percent-encoded.
-    const tileBase = new URL('fleet-map-api.php', window.location.href);
-    tileBase.search = '';
-    tileBase.hash = '';
-    const tileTemplate = `${tileBase.href}?action=tile&z={z}&x={x}&y={y}`;
 
-    const layers = [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#f1f5f9' } },
-      {
-        id: 'areas-fill',
-        type: 'fill',
-        source: 'tehran',
-        'source-layer': 'areas',
-        paint: {
-          'fill-color': [
-            'case',
-            ['==', ['get', 'natural'], 'water'], '#bfdbfe',
-            ['in', ['get', 'landuse'], ['literal', ['park', 'forest', 'grass']]], '#bbf7d0',
-            ['==', ['get', 'leisure'], 'park'], '#bbf7d0',
-            ['has', 'building'], '#cbd5e1',
-            '#e2e8f0',
-          ],
-          'fill-opacity': 0.85,
-        },
-      },
-      {
-        id: 'boundaries-line',
-        type: 'line',
-        source: 'tehran',
-        'source-layer': 'boundaries',
-        paint: { 'line-color': '#64748b', 'line-width': 1.2, 'line-dasharray': [3, 2] },
-      },
-      {
-        id: 'roads-minor',
-        type: 'line',
-        source: 'tehran',
-        'source-layer': 'roads',
-        minzoom: 12,
-        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 4] },
-      },
-      {
-        id: 'roads-major',
-        type: 'line',
-        source: 'tehran',
-        'source-layer': 'roads',
-        filter: ['in', ['get', 'highway'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']]],
-        paint: {
-          'line-color': [
-            'match', ['get', 'highway'],
-            'motorway', '#f97316',
-            'trunk', '#fb923c',
-            'primary', '#facc15',
-            'secondary', '#fde047',
-            '#cbd5e1',
-          ],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 3.5, 16, 7],
-        },
-      },
-      {
-        id: 'points-circle',
-        type: 'circle',
-        source: 'tehran',
-        'source-layer': 'points',
-        minzoom: 12,
-        paint: { 'circle-radius': 3, 'circle-color': '#0f766e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
-      },
-    ];
-
-    const style = {
-      version: 8,
-      sources: {
-        tehran: {
-          type: 'vector',
-          tiles: [tileTemplate],
-          minzoom: 7,
-          maxzoom: 16,
-          bounds: [50.15, 34.85, 53.25, 36.35],
-        },
-      },
-      layers,
-    };
-
-    if (fontsReady) {
-      // Optional text labels only when local font files exist (never fetches remote glyphs).
-      style.sources.tehran.attribution = '© OpenStreetMap contributors';
-    }
-
+    const style = buildMapStyle(getTileTemplate(), !!layerPrefs.night);
     canvasEl.replaceChildren();
     map = new maplibregl.Map({
       container: 'fleetMapCanvas',
       style,
-      center: [51.389, 35.6892], // Tehran
-      zoom: 11,
+      center: [51.3890, 35.6892], // Tehran
+      zoom: 11.5,
       minZoom: 7,
-      maxZoom: 17,
-      maxBounds: [[49.8, 34.6], [53.6, 36.6]],
+      maxZoom: 19,
+      maxPitch: 60,
+      maxBounds: [[49.8, 34.55], [53.6, 36.65]],
+      attributionControl: true,
     });
-    map.addControl(new maplibregl.NavigationControl(), 'top-left');
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+    if (typeof maplibregl.FullscreenControl === 'function') {
+      map.addControl(new maplibregl.FullscreenControl({ container: canvasWrapEl || undefined }), 'top-left');
+    }
+    if (typeof maplibregl.ScaleControl === 'function') {
+      map.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
+    }
 
-    map.on('load', () => {
-      map.addSource('fleet-route', {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] },
-      });
-      map.addLayer({
-        id: 'fleet-route-line',
-        type: 'line',
-        source: 'fleet-route',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#0284c7', 'line-width': 5, 'line-opacity': 0.9 },
-      });
-      syncStopMarkers();
+    map.on('style.load', () => {
+      setupRuntimeOverlays();
+    });
+
+    map.on('load', async () => {
+      updateCoordPill(35.6892, 51.3890);
+      zonesGeoJson = await fetchOfficialZones();
+      if (map && map.getSource('fleet-zones')) {
+        map.getSource('fleet-zones').setData(zonesGeoJson);
+      }
+      updateZoneBanner();
+    });
+
+    map.on('mousemove', (ev) => {
+      updateCoordPill(ev.lngLat.lat, ev.lngLat.lng);
+      const poiLayerIds = ['poi-metro', 'poi-medical', 'poi-government', 'poi-military', 'poi-transit', 'poi-pharmacy']
+        .filter((id) => map.getLayer(id));
+      if (poiLayerIds.length > 0) {
+        const hits = map.queryRenderedFeatures(ev.point, { layers: poiLayerIds });
+        map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
+      }
+    });
+
+    map.on('zoomend', () => {
+      updateCoordPill(lastPillCoords.lat, lastPillCoords.lng);
     });
 
     map.on('click', (ev) => {
+      const poiLayerIds = ['poi-metro', 'poi-medical', 'poi-government', 'poi-military', 'poi-transit', 'poi-pharmacy']
+        .filter((id) => map.getLayer(id));
+      const poiHits = poiLayerIds.length > 0 ? map.queryRenderedFeatures(ev.point, { layers: poiLayerIds }) : [];
+
       const { lng, lat } = ev.lngLat;
+      updateCoordPill(lat, lng);
+
+      if (poiHits.length > 0 && poiHits[0]?.properties) {
+        const props = poiHits[0].properties;
+        const pWrap = document.createElement('div');
+        pWrap.className = 'fleet-map-popup';
+        const badge = document.createElement('span');
+        badge.className = 'p-cat';
+        badge.textContent = POI_CAT_LABELS_FA[props.cat] || 'مکان عمومی';
+        const title = document.createElement('strong');
+        title.textContent = props.label || badge.textContent;
+        const pCoords = document.createElement('div');
+        pCoords.className = 'p-coords';
+        pCoords.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        pWrap.append(badge, title, pCoords);
+        if (activePopup) activePopup.remove();
+        activePopup = new maplibregl.Popup({ offset: 14, maxWidth: '250px' })
+          .setLngLat(ev.lngLat)
+          .setDOMContent(pWrap)
+          .addTo(map);
+      }
+
       pendingPinCoords = { lng, lat };
       if (coordsEl) coordsEl.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
       if (selectedMarker) selectedMarker.remove();
-      selectedMarker = new maplibregl.Marker({ color: '#2563eb' })
+      selectedMarker = new maplibregl.Marker({ color: '#0f766e' })
         .setLngLat([lng, lat])
         .addTo(map);
       if (savePinBtn && canPin) {

@@ -171,13 +171,14 @@ function fleet_geo_request(string $method, string $pathAndQuery, ?array $payload
 
     $connectTimeout = max(1, min(10, (int) fleet_geo_setting('connect_timeout', 2)));
     $timeout = max($connectTimeout, min(30, (int) fleet_geo_setting('timeout', 12)));
+    $maxResponseBytes = $expectMvt ? 4_000_000 : 2_000_000;
     $responseBody = '';
     $responseTooLarge = false;
     $curlOpts = [
         CURLOPT_RETURNTRANSFER => false,
-        CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use (&$responseBody, &$responseTooLarge): int {
+        CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use (&$responseBody, &$responseTooLarge, $maxResponseBytes): int {
             $length = strlen($chunk);
-            if (strlen($responseBody) + $length > 2_000_000) {
+            if (strlen($responseBody) + $length > $maxResponseBytes) {
                 $responseTooLarge = true;
                 return 0;
             }
@@ -457,10 +458,25 @@ function fleet_geo_tile(int $z, int $x, int $y): string
     }
     $path = '/internal/fleet/v1/tiles/' . $z . '/' . $x . '/' . $y . '.pbf';
     $tile = fleet_geo_request('GET', $path, null, true);
-    if (!is_string($tile) || strlen($tile) > 2000000) {
+    if (!is_string($tile) || strlen($tile) > 4_000_000) {
         throw new RuntimeException('اندازه یا قالب کاشی نقشه معتبر نیست.');
     }
     return $tile;
+}
+
+/**
+ * Fetch official Tehran restricted zones (limited_traffic_zone & low_emission_zone)
+ * as GeoJSON FeatureCollection derived directly from PostGIS OSM data.
+ *
+ * @return array<string, mixed>
+ */
+function fleet_geo_zones(): array
+{
+    $resp = fleet_geo_request('GET', '/internal/fleet/v1/zones');
+    if (($resp['type'] ?? '') !== 'FeatureCollection' || !isset($resp['features']) || !is_array($resp['features'])) {
+        return ['type' => 'FeatureCollection', 'source' => 'none', 'features' => []];
+    }
+    return $resp;
 }
 
 function fleet_geo_health(): array

@@ -34,22 +34,128 @@ if (!$allowed) {
     fleet_map_api_reply(403, ['ok' => false, 'error' => 'دسترسی به سرویس مکانی مجاز نیست.']);
 }
 
+function fleet_map_cache_root(): string
+{
+    return rtrim(APP_ROOT, "/\\") . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'fleet-offline' . DIRECTORY_SEPARATOR . 'tile-cache';
+}
+
+function fleet_map_cache_version(): string
+{
+    $verFile = fleet_map_cache_root() . DIRECTORY_SEPARATOR . '.version';
+    $raw = is_file($verFile) ? trim((string) @file_get_contents($verFile)) : '';
+    $clean = preg_replace('/[^a-zA-Z0-9_-]/', '', $raw) ?? '';
+    return ($clean !== '' && strlen($clean) <= 32) ? $clean : 'v1';
+}
+
+function fleet_map_bump_cache_version(): string
+{
+    $root = fleet_map_cache_root();
+    if (!is_dir($root)) {
+        @mkdir($root, 0750, true);
+    }
+    $newVer = 'v' . gmdate('YmdHis') . '-' . bin2hex(random_bytes(3));
+    @file_put_contents($root . DIRECTORY_SEPARATOR . '.version', $newVer . "\n", LOCK_EX);
+    // Clean up older version directories best-effort so disk space stays compact
+    $entries = @scandir($root);
+    if (is_array($entries)) {
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..' || $entry === '.version' || $entry === $newVer) {
+                continue;
+            }
+            $oldDir = $root . DIRECTORY_SEPARATOR . $entry;
+            if (!is_dir($oldDir) || is_link($oldDir)) {
+                continue;
+            }
+            try {
+                $it = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($oldDir, FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::CHILD_FIRST
+                );
+                foreach ($it as $item) {
+                    if ($item->isDir() && !$item->isLink()) {
+                        @rmdir($item->getPathname());
+                    } else {
+                        @unlink($item->getPathname());
+                    }
+                }
+                @rmdir($oldDir);
+            } catch (Throwable) {
+            }
+        }
+    }
+    return $newVer;
+}
+
+function fleet_map_client_accepts_gzip(): bool
+{
+    $ae = strtolower((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''));
+    return str_contains($ae, 'gzip');
+}
+
+function fleet_map_emit_mvt_bytes(string $payload, bool $isGzip, string $etag, string $cacheStatus): never
+{
+    $ifNoneMatch = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    header('Content-Type: application/vnd.mapbox-vector-tile');
+    header('Cache-Control: private, max-age=86400');
+    header('ETag: ' . $etag);
+    header('Vary: Accept-Encoding');
+    header('X-Fleet-Tile-Cache: ' . $cacheStatus);
+    if ($ifNoneMatch !== '' && ($ifNoneMatch === $etag || $ifNoneMatch === 'W/' . $etag)) {
+        http_response_code(304);
+        exit;
+    }
+    if ($isGzip) {
+        header('Content-Encoding: gzip');
+    }
+    header('Content-Length: ' . strlen($payload));
+    echo $payload;
+    exit;
+}
+
 try {
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $action = trim((string) ($_GET['action'] ?? ''));
-    $allowedActions = ['tile', 'destinations', 'search', 'republish', 'pin', 'pin_home', 'resolve', 'route'];
+    $allowedActions = ['tile', 'zones', 'clear_tile_cache', 'destinations', 'search', 'republish', 'pin', 'pin_home', 'resolve', 'route'];
     if (!in_array($action, $allowedActions, true)) {
         fleet_map_api_reply(400, ['ok' => false, 'error' => 'عملیات درخواستی معتبر نیست.']);
     }
-    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 900 : 60, 60);
+    check_api_rate_limit('fleet_geo_' . $action, $action === 'tile' ? 1800 : 60, 60);
+
+    // Release PHP file session lock immediately on read-only actions so parallel map tiles never serialize.
+    if ($method === 'GET' && in_array($action, ['tile', 'zones', 'destinations', 'search'], true) && session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
 
     if ($method === 'GET' && $action === 'tile') {
         $z = filter_var($_GET['z'] ?? null, FILTER_VALIDATE_INT);
         $x = filter_var($_GET['x'] ?? null, FILTER_VALIDATE_INT);
         $y = filter_var($_GET['y'] ?? null, FILTER_VALIDATE_INT);
-        if ($z === false || $x === false || $y === false) {
+        if ($z === false || $x === false || $y === false || $z < 0 || $z > 18 || $x < 0 || $y < 0 || $x >= (1 << $z) || $y >= (1 << $z)) {
             fleet_map_api_reply(400, ['ok' => false, 'error' => 'مختصات کاشی معتبر نیست.']);
         }
+        $z = (int) $z;
+        $x = (int) $x;
+        $y = (int) $y;
+        $ver = fleet_map_cache_version();
+        $cacheEnabled = $z <= 16 && function_exists('gzencode') && function_exists('gzdecode');
+        $cacheDir = fleet_map_cache_root() . DIRECTORY_SEPARATOR . $ver . DIRECTORY_SEPARATOR . $z . DIRECTORY_SEPARATOR . $x;
+        $cacheFile = $cacheDir . DIRECTORY_SEPARATOR . $y . '.pbf.gz';
+        $acceptGzip = fleet_map_client_accepts_gzip();
+
+        if ($cacheEnabled && is_file($cacheFile) && is_readable($cacheFile)) {
+            $gzBytes = @file_get_contents($cacheFile);
+            if (is_string($gzBytes) && strlen($gzBytes) >= 2 && $gzBytes[0] === "\x1f" && $gzBytes[1] === "\x8b") {
+                $etag = sprintf('"ft-%s-%d-%d-%d-%x"', $ver, $z, $x, $y, strlen($gzBytes));
+                if ($acceptGzip) {
+                    fleet_map_emit_mvt_bytes($gzBytes, true, $etag, 'HIT');
+                }
+                $decoded = @gzdecode($gzBytes);
+                if (is_string($decoded)) {
+                    fleet_map_emit_mvt_bytes($decoded, false, $etag, 'HIT');
+                }
+            }
+        }
+
         try {
             $tile = fleet_geo_tile($z, $x, $y);
         } catch (RuntimeException $e) {
@@ -57,11 +163,81 @@ try {
             echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
             exit;
         }
-        header('Content-Type: application/vnd.mapbox-vector-tile');
-        header('Cache-Control: private, max-age=300');
-        header('Content-Length: ' . strlen($tile));
-        echo $tile;
-        exit;
+
+        if ($cacheEnabled) {
+            $gz = @gzencode($tile, 6);
+            if (is_string($gz)) {
+                if (!is_dir($cacheDir)) {
+                    @mkdir($cacheDir, 0750, true);
+                }
+                if (is_dir($cacheDir) && is_writable($cacheDir)) {
+                    $tmp = $cacheFile . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+                    if (@file_put_contents($tmp, $gz) !== false) {
+                        if (!@rename($tmp, $cacheFile)) {
+                            @unlink($tmp);
+                        }
+                    }
+                }
+                $etag = sprintf('"ft-%s-%d-%d-%d-%x"', $ver, $z, $x, $y, strlen($gz));
+                if ($acceptGzip) {
+                    fleet_map_emit_mvt_bytes($gz, true, $etag, 'MISS');
+                }
+                fleet_map_emit_mvt_bytes($tile, false, $etag, 'MISS');
+            }
+        }
+
+        $etag = sprintf('"ft-%s-%d-%d-%d-%x"', $ver, $z, $x, $y, strlen($tile));
+        fleet_map_emit_mvt_bytes($tile, false, $etag, 'BYPASS');
+    }
+
+    if ($method === 'GET' && $action === 'zones') {
+        $ver = fleet_map_cache_version();
+        $zDir = fleet_map_cache_root() . DIRECTORY_SEPARATOR . $ver;
+        $zFile = $zDir . DIRECTORY_SEPARATOR . 'zones.geojson.gz';
+        if (function_exists('gzdecode') && is_file($zFile) && is_readable($zFile)) {
+            $gz = @file_get_contents($zFile);
+            if (is_string($gz)) {
+                $raw = @gzdecode($gz);
+                if (is_string($raw) && $raw !== '') {
+                    header('Cache-Control: private, max-age=3600');
+                    header('X-Fleet-Zone-Cache: HIT');
+                    echo json_encode(['ok' => true, 'result' => json_decode($raw, true)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    exit;
+                }
+            }
+        }
+        if (!fleet_geo_configured()) {
+            fleet_map_api_reply(200, ['ok' => true, 'result' => ['type' => 'FeatureCollection', 'source' => 'none', 'features' => []]]);
+        }
+        try {
+            $zones = fleet_geo_zones();
+        } catch (RuntimeException) {
+            fleet_map_api_reply(200, ['ok' => true, 'result' => ['type' => 'FeatureCollection', 'source' => 'none', 'features' => []]]);
+        }
+        if (function_exists('gzencode') && !empty($zones['features'])) {
+            $encoded = json_encode($zones, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (is_string($encoded)) {
+                if (!is_dir($zDir)) {
+                    @mkdir($zDir, 0750, true);
+                }
+                $gz = @gzencode($encoded, 6);
+                if (is_string($gz) && is_dir($zDir) && is_writable($zDir)) {
+                    @file_put_contents($zFile, $gz, LOCK_EX);
+                }
+            }
+        }
+        header('Cache-Control: private, max-age=3600');
+        fleet_map_api_reply(200, ['ok' => true, 'result' => $zones]);
+    }
+
+    if ($method === 'POST' && $action === 'clear_tile_cache') {
+        if (!user_can($user, 'fleet.settings.manage')) {
+            security_log_access_denied($user, 'fleet.settings.manage', 'fleet-map-api-clear-cache');
+            fleet_map_api_reply(403, ['ok' => false, 'error' => 'مجوز پاک‌سازی کش نقشه را ندارید.']);
+        }
+        require_csrf(false);
+        $newVer = fleet_map_bump_cache_version();
+        fleet_map_api_reply(200, ['ok' => true, 'result' => ['version' => $newVer]]);
     }
 
     fleet_require_schema();

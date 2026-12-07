@@ -144,10 +144,10 @@ function authenticate(PDO $pdo, string $body, bool $isTileRequest = false): void
 
 function reply_mvt(string $tile): never
 {
-    if (strlen($tile) > 2000000) reply(413, ['error' => 'tile_too_large']);
+    if (strlen($tile) > 4000000) reply(413, ['error' => 'tile_too_large']);
     http_response_code(200);
     header('Content-Type: application/vnd.mapbox-vector-tile');
-    header('Cache-Control: private, max-age=300');
+    header('Cache-Control: private, max-age=86400');
     header('Content-Length: ' . strlen($tile));
     echo $tile;
     exit;
@@ -520,13 +520,7 @@ try {
     $pdo = db();
     authenticate($pdo, $body, $isTileRequest);
 
-    if ($method === 'GET' && preg_match('#^/internal/fleet/v1/tiles/([0-9]+)/([0-9]+)/([0-9]+)\\.pbf$#', $path, $tileMatch) === 1) {
-        $z = (int) $tileMatch[1];
-        $x = (int) $tileMatch[2];
-        $y = (int) $tileMatch[3];
-        if ($z < 0 || $z > 18 || $x < 0 || $y < 0 || $x >= (1 << $z) || $y >= (1 << $z)) {
-            reply(404, ['error' => 'tile_out_of_range']);
-        }
+    if ($method === 'GET' && $path === '/internal/fleet/v1/zones') {
         $coverageReady = (bool) $pdo->query(
             "SELECT EXISTS (
                 SELECT 1 FROM fleet_geo_coverage
@@ -534,96 +528,498 @@ try {
             )"
         )->fetchColumn();
         if (!$coverageReady) reply(503, ['error' => 'coverage_not_ready']);
-        $simplifyTolerance = $z <= 8 ? 250.0 : ($z <= 10 ? 60.0 : ($z <= 12 ? 15.0 : 0.0));
-        $roadFilter = $z <= 8
-            ? "l.highway IN ('motorway','trunk','primary')"
-            : ($z <= 11
-                ? "l.highway IN ('motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link') OR l.railway IN ('subway','rail')"
-                : "(l.highway IS NOT NULL OR l.waterway IS NOT NULL OR l.railway IS NOT NULL)");
-        $areaFilter = $z <= 10
-            ? "(a.landuse IN ('forest','park','industrial','commercial','residential') OR a.leisure = 'park' OR a.\"natural\" IN ('water','wood'))"
-            : ($z <= 12
-                ? "(a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.\"natural\" IS NOT NULL OR a.amenity IS NOT NULL OR a.office IS NOT NULL OR a.railway IS NOT NULL OR a.public_transport IS NOT NULL)"
-                : "(a.landuse IS NOT NULL OR a.leisure IS NOT NULL OR a.amenity IS NOT NULL OR a.building IS NOT NULL OR a.\"natural\" IS NOT NULL OR a.office IS NOT NULL OR a.railway IS NOT NULL OR a.public_transport IS NOT NULL)");
-        $pointFilter = $z <= 10
-            ? "p.place IN ('city','town','province')"
-            : ($z <= 12
-                ? "(p.place IN ('city','town','suburb','neighbourhood') OR p.railway IN ('station','subway_entrance') OR p.amenity IN ('bus_station','hospital','university','townhall'))"
-                : "(p.amenity IS NOT NULL OR p.shop IS NOT NULL OR p.office IS NOT NULL OR p.railway IS NOT NULL OR p.public_transport IS NOT NULL OR p.tourism IS NOT NULL OR p.leisure IS NOT NULL OR p.place IS NOT NULL OR p.highway = 'bus_stop')");
-        $roadGeomExpr = $simplifyTolerance > 0
-            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2), CAST(:tol_road AS double precision))"
-            : "ST_CollectionExtract(ST_Intersection(l.way, c.geom), 2)";
-        $areaGeomExpr = $simplifyTolerance > 0
-            ? "ST_SimplifyPreserveTopology(ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3), CAST(:tol_area AS double precision))"
-            : "ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3)";
-        $tileQuery = $pdo->prepare(
-            "WITH bounds AS (SELECT ST_TileEnvelope(CAST(:z AS integer), CAST(:x AS integer), CAST(:y AS integer)) AS geom),
-             coverage AS (
+
+        $zonesSql = "
+            WITH cov AS (
                 SELECT ST_Transform(geom, 3857) AS geom
                 FROM fleet_geo_coverage
                 WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
-             ),
-             roads AS (
-                SELECT l.osm_id, l.highway, l.waterway, l.railway, l.name,
-                       l.tags->'name:fa' AS name_fa,
-                       ST_AsMVTGeom(
-                           $roadGeomExpr,
-                           b.geom, 4096, 64, TRUE
-                       ) AS geom
+            ),
+            raw_zones AS (
+                SELECT
+                    CASE (a.tags->'boundary')
+                        WHEN 'limited_traffic_zone' THEN 'traffic'
+                        ELSE 'pollution'
+                    END AS zone_type,
+                    btrim(COALESCE(NULLIF(a.tags->'name:fa', ''), NULLIF(a.name, ''))) AS raw_name,
+                    ST_CollectionExtract(ST_MakeValid(a.way), 3) AS g
+                FROM fleet_osm_polygon a CROSS JOIN cov c
+                WHERE a.way && c.geom
+                  AND (a.tags->'boundary') IN ('limited_traffic_zone', 'low_emission_zone')
+                UNION ALL
+                SELECT
+                    CASE (l.tags->'boundary')
+                        WHEN 'limited_traffic_zone' THEN 'traffic'
+                        ELSE 'pollution'
+                    END AS zone_type,
+                    btrim(COALESCE(NULLIF(l.tags->'name:fa', ''), NULLIF(l.name, ''))) AS raw_name,
+                    ST_CollectionExtract(ST_MakeValid(ST_MakePolygon(l.way)), 3) AS g
+                FROM fleet_osm_line l CROSS JOIN cov c
+                WHERE l.way && c.geom
+                  AND (l.tags->'boundary') IN ('limited_traffic_zone', 'low_emission_zone')
+                  AND ST_IsClosed(l.way)
+                  AND ST_NPoints(l.way) >= 4
+            ),
+            merged AS (
+                SELECT
+                    zone_type,
+                    COALESCE(
+                        NULLIF(MAX(raw_name), ''),
+                        CASE zone_type
+                            WHEN 'traffic' THEN 'محدوده طرح ترافیک تهران'
+                            ELSE 'محدوده طرح کنترل آلودگی هوای تهران'
+                        END
+                    ) AS label,
+                    ST_Transform(ST_SimplifyPreserveTopology(ST_Union(g), 8.0), 4326) AS geom_4326
+                FROM raw_zones
+                WHERE g IS NOT NULL AND NOT ST_IsEmpty(g)
+                GROUP BY zone_type
+            )
+            SELECT zone_type, label, ST_AsGeoJSON(geom_4326, 5) AS geojson
+            FROM merged
+            WHERE geom_4326 IS NOT NULL AND NOT ST_IsEmpty(geom_4326)
+        ";
+        $features = [];
+        foreach ($pdo->query($zonesSql)->fetchAll() as $row) {
+            $geom = json_decode((string) ($row['geojson'] ?? ''), true);
+            if (!is_array($geom)) continue;
+            $zt = (string) $row['zone_type'];
+            $features[] = [
+                'type' => 'Feature',
+                'properties' => [
+                    'zone_type' => $zt,
+                    'label' => (string) $row['label'],
+                    'source' => 'osm',
+                    'hours' => $zt === 'traffic'
+                        ? 'شنبه تا چهارشنبه ۶:۳۰ تا ۱۸:۰۰ (پنجشنبه، جمعه و تعطیلات آزاد)'
+                        : 'شنبه تا چهارشنبه ۶:۳۰ تا ۱۸:۰۰ · پنجشنبه ۶:۳۰ تا ۱۳:۰۰ (جمعه و تعطیلات آزاد)',
+                    'note' => 'معابر و بزرگراه‌های مرزی خارج از محدوده طرح هستند.',
+                ],
+                'geometry' => $geom,
+            ];
+        }
+        reply(200, [
+            'type' => 'FeatureCollection',
+            'source' => count($features) > 0 ? 'osm' : 'none',
+            'data_version' => env_value('FLEET_GEO_DATA_VERSION', 'unversioned'),
+            'features' => $features,
+        ]);
+    }
+
+    if ($method === 'GET' && preg_match('#^/internal/fleet/v1/tiles/([0-9]+)/([0-9]+)/([0-9]+)\\.pbf$#', $path, $tileMatch) === 1) {
+        $z = (int) $tileMatch[1];
+        $x = (int) $tileMatch[2];
+        $y = (int) $tileMatch[3];
+        if ($z < 0 || $z > 18 || $x < 0 || $y < 0 || $x >= (1 << $z) || $y >= (1 << $z)) {
+            reply(404, ['error' => 'tile_out_of_range']);
+        }
+        $covCheck = $pdo->prepare(
+            "SELECT
+                EXISTS (
+                    SELECT 1 FROM fleet_geo_coverage
+                    WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
+                ) AS ready,
+                EXISTS (
+                    SELECT 1 FROM fleet_geo_coverage
+                    WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE
+                      AND ST_Transform(geom, 3857) && ST_TileEnvelope(CAST(:z AS integer), CAST(:x AS integer), CAST(:y AS integer))
+                ) AS hits"
+        );
+        $covCheck->execute(['z' => $z, 'x' => $x, 'y' => $y]);
+        $covRow = $covCheck->fetch();
+        if (empty($covRow['ready'])) reply(503, ['error' => 'coverage_not_ready']);
+        if (empty($covRow['hits'])) reply_mvt('');
+
+        // Keep native PDO prepared statements free of any bare '?' (use exist(hstore, key) and {0,1} quantifiers).
+        $faName = static fn(string $alias): string =>
+            "translate(btrim(COALESCE(NULLIF({$alias}.tags->'name:fa',''), NULLIF({$alias}.name,''))), '0123456789', '۰۱۲۳۴۵۶۷۸۹')";
+
+        $tolRoad = $z <= 8 ? 160.0 : ($z <= 10 ? 35.0 : ($z <= 11 ? 12.0 : ($z <= 12 ? 4.0 : 0.0)));
+        $tolArea = $z <= 8 ? 220.0 : ($z <= 10 ? 45.0 : ($z <= 12 ? 10.0 : 0.0));
+        $tolBnd  = $z <= 8 ? 180.0 : ($z <= 10 ? 35.0 : ($z <= 12 ? 8.0 : 0.0));
+        $minArea = $z <= 8 ? 2500000.0 : ($z <= 9 ? 600000.0 : ($z <= 10 ? 150000.0 : ($z <= 11 ? 25000.0 : ($z <= 12 ? 3500.0 : 0.0))));
+
+        $roadFilter = match (true) {
+            $z <= 8  => "l.highway IN ('motorway','trunk','primary')",
+            $z <= 10 => "l.highway IN ('motorway','motorway_link','trunk','trunk_link','primary','secondary')",
+            $z === 11 => "l.highway IN ('motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','tertiary')",
+            $z === 12 => "l.highway IN ('motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','unclassified','busway') OR (l.highway = 'residential' AND (NULLIF(l.name,'') IS NOT NULL OR NULLIF(l.tags->'name:fa','') IS NOT NULL))",
+            $z === 13 => "l.highway IN ('motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','unclassified','residential','living_street','busway','bus_guideway','pedestrian','road','construction') OR (l.highway = 'service' AND COALESCE(l.tags->'service','') NOT IN ('parking_aisle','driveway'))",
+            default   => "l.highway IS NOT NULL",
+        };
+
+        $landuseFilter = $z <= 10
+            ? "(a.landuse IN ('forest','park','grass','meadow','orchard','recreation_ground','military','industrial','residential','reservoir','basin') OR a.leisure IN ('park','nature_reserve','garden') OR a.\"natural\" IN ('water','wood') OR (a.tags->'aeroway') IN ('aerodrome','runway'))"
+            : "(a.landuse IN ('forest','park','grass','meadow','orchard','vineyard','greenfield','recreation_ground','village_green','flowerbed','allotments','cemetery','military','industrial','commercial','retail','residential','construction','brownfield','farmland','reservoir','basin','railway','education','institutional','civic') OR a.leisure IN ('park','garden','nature_reserve','stadium','pitch','sports_centre','playground','swimming_pool','golf_course','track','recreation_ground','common') OR a.\"natural\" IN ('water','wood','scrub','grassland','wetland','park') OR a.amenity IN ('hospital','clinic','university','college','townhall','courthouse','embassy','public_building','police','prison','bus_station','fire_station') OR a.office IN ('government','diplomatic','administrative','military','police') OR exist(a.tags, 'aeroway') OR exist(a.tags, 'military') OR exist(a.tags, 'healthcare'))";
+
+        $bndLevels = $z <= 8 ? "('4','6')" : ($z <= 10 ? "('4','6','8','9')" : "('4','6','7','8','9','10')");
+        $placeLevels = match (true) {
+            $z <= 8  => "p.place IN ('province','state','city')",
+            $z <= 10 => "p.place IN ('province','city','town')",
+            $z === 11 => "p.place IN ('city','town','suburb','district')",
+            $z === 12 => "p.place IN ('city','town','suburb','district','quarter','neighbourhood','village')",
+            default   => "p.place IN ('city','town','suburb','district','quarter','neighbourhood','village','square','hamlet','locality')",
+        };
+
+        $tileParams = ['z' => $z, 'x' => $x, 'y' => $y];
+
+        $roadGeom = $tolRoad > 0
+            ? "ST_Simplify(l.way, CAST(:tol_road AS double precision))"
+            : "l.way";
+        if ($tolRoad > 0) $tileParams['tol_road'] = $tolRoad;
+
+        $landuseGeom = $tolArea > 0
+            ? "ST_SimplifyPreserveTopology(a.way, CAST(:tol_area AS double precision))"
+            : "a.way";
+        if ($tolArea > 0) $tileParams['tol_area'] = $tolArea;
+
+        $bndGeom = $tolBnd > 0
+            ? "ST_SimplifyPreserveTopology(a.way, CAST(:tol_bnd AS double precision))"
+            : "a.way";
+        if ($tolBnd > 0) $tileParams['tol_bnd'] = $tolBnd;
+
+        $zoneGeom = ($z >= 9 && $tolBnd > 0)
+            ? "ST_SimplifyPreserveTopology(a.way, CAST(:tol_zone AS double precision))"
+            : "a.way";
+        if ($z >= 9 && $tolBnd > 0) $tileParams['tol_zone'] = $tolBnd;
+
+        $railGeom = ($z >= 10 && $tolRoad > 0)
+            ? "ST_Simplify(l.way, CAST(:tol_rail AS double precision))"
+            : "l.way";
+        if ($z >= 10 && $tolRoad > 0) $tileParams['tol_rail'] = $tolRoad;
+
+        $waterGeom = ($z >= 10 && $tolRoad > 0)
+            ? "ST_Simplify(l.way, CAST(:tol_water AS double precision))"
+            : "l.way";
+        if ($z >= 10 && $tolRoad > 0) $tileParams['tol_water'] = $tolRoad;
+
+        $areaCond = '';
+        if ($minArea > 0) {
+            $areaCond = " AND ST_Area(a.way) >= CAST(:min_area AS double precision)";
+            $tileParams['min_area'] = $minArea;
+        }
+
+        $ctes = [];
+        $selectParts = [];
+
+        $ctes[] = "bounds AS (SELECT ST_TileEnvelope(CAST(:z AS integer), CAST(:x AS integer), CAST(:y AS integer)) AS geom)";
+        $ctes[] = "coverage AS (SELECT ST_Transform(geom, 3857) AS geom FROM fleet_geo_coverage WHERE coverage_code = 'tehran-alborz-v1' AND is_active = TRUE)";
+
+        // 1. Landuse & campuses (ordered by kind for clean z-stacking without buildings)
+        $aLbl = $faName('a');
+        $ctes[] = "landuse AS (
+            SELECT
+                a.osm_id,
+                CASE
+                    WHEN a.\"natural\" = 'water' OR a.landuse IN ('reservoir','basin') OR exist(a.tags, 'water') THEN 'water'
+                    WHEN a.amenity IN ('hospital','clinic') OR exist(a.tags, 'healthcare') THEN 'medical'
+                    WHEN a.landuse = 'military' OR exist(a.tags, 'military') OR a.amenity IN ('police','prison') OR a.office IN ('military','police') THEN 'military'
+                    WHEN a.amenity IN ('university','college','townhall','courthouse','embassy','public_building','fire_station') OR a.office IN ('government','diplomatic','administrative') OR a.landuse IN ('education','institutional','civic') THEN 'civic'
+                    WHEN (a.tags->'aeroway') IN ('aerodrome','apron','terminal','runway','taxiway') THEN 'aeroway'
+                    WHEN a.leisure IN ('pitch','stadium','sports_centre','track','golf_course','swimming_pool') THEN 'sport'
+                    WHEN a.leisure IN ('park','garden','nature_reserve','playground','recreation_ground','common') OR a.landuse IN ('park','forest','grass','meadow','orchard','vineyard','greenfield','recreation_ground','village_green','flowerbed','allotments') OR a.\"natural\" IN ('wood','scrub','grassland','wetland','park') THEN 'park'
+                    WHEN a.landuse = 'cemetery' THEN 'cemetery'
+                    WHEN a.landuse IN ('industrial','commercial','retail','railway','construction','brownfield') THEN 'industrial'
+                    ELSE 'residential'
+                END AS kind,
+                CASE WHEN $z >= 12 THEN NULLIF($aLbl, '') ELSE NULL END AS label,
+                ST_AsMVTGeom($landuseGeom, b.geom, 4096, 64, TRUE) AS geom
+            FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+            WHERE a.way && b.geom AND a.way && c.geom
+              AND a.building IS NULL
+              AND COALESCE(a.tags->'boundary', '') = ''
+              AND ($landuseFilter)
+              $areaCond
+        )";
+        $selectParts[] = "COALESCE((SELECT ST_AsMVT(landuse, 'landuse', 4096, 'geom') FROM landuse WHERE geom IS NOT NULL), ''::bytea)";
+
+        // 2. Buildings (z >= 13; height estimated safely for optional 3D extrusion)
+        if ($z >= 13) {
+            $bldgGeom = $z === 13 ? "ST_Simplify(a.way, 1.5)" : "a.way";
+            $bldgMinArea = $z === 13 ? " AND ST_Area(a.way) >= 45.0" : "";
+            $ctes[] = "buildings AS (
+                SELECT
+                    a.osm_id,
+                    CASE
+                        WHEN a.amenity IN ('hospital','clinic') OR exist(a.tags, 'healthcare') THEN 'medical'
+                        WHEN a.amenity IN ('university','college','townhall','courthouse','embassy','public_building','fire_station') OR a.office IN ('government','diplomatic','administrative') THEN 'civic'
+                        WHEN a.building = 'military' OR a.amenity IN ('police','prison') OR exist(a.tags, 'military') THEN 'military'
+                        ELSE 'default'
+                    END AS kind,
+                    CASE
+                        WHEN COALESCE(a.tags->'height', '') ~ '^[0-9]+(\\.[0-9]+){0,1}$'
+                            THEN LEAST(160.0, GREATEST(3.5, (a.tags->'height')::double precision))
+                        WHEN COALESCE(a.tags->'building:levels', '') ~ '^[0-9]+(\\.[0-9]+){0,1}$'
+                            THEN LEAST(160.0, GREATEST(3.5, (a.tags->'building:levels')::double precision * 3.3))
+                        ELSE 9.0
+                    END AS height,
+                    ST_AsMVTGeom($bldgGeom, b.geom, 4096, 32, TRUE) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE a.way && b.geom AND a.way && c.geom
+                  AND a.building IS NOT NULL AND a.building <> 'no'
+                  $bldgMinArea
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(buildings, 'buildings', 4096, 'geom') FROM buildings WHERE geom IS NOT NULL), ''::bytea)";
+        }
+
+        // 3. Waterways (separated from roads so rivers never render as white streets)
+        $lLbl = $faName('l');
+        if ($z >= 10) {
+            $wFilter = $z <= 12 ? "l.waterway IN ('river','canal')" : "l.waterway IN ('river','canal','stream','drain')";
+            $ctes[] = "waterways AS (
+                SELECT l.osm_id, l.waterway AS kind,
+                       CASE WHEN $z >= 12 THEN NULLIF($lLbl, '') ELSE NULL END AS label,
+                       ST_AsMVTGeom($waterGeom, b.geom, 4096, 64, TRUE) AS geom
                 FROM fleet_osm_line l CROSS JOIN bounds b CROSS JOIN coverage c
                 WHERE l.way && b.geom AND l.way && c.geom
-                  AND ST_Intersects(l.way, c.geom)
-                  AND ($roadFilter)
-             ),
-             areas AS (
-                SELECT a.osm_id, a.landuse, a.leisure, a.amenity, a.building, a.\"natural\",
-                       a.office, a.railway, a.public_transport, a.name,
-                       a.tags->'name:fa' AS name_fa,
-                       ST_AsMVTGeom(
-                           $areaGeomExpr,
-                           b.geom, 4096, 64, TRUE
-                       ) AS geom
+                  AND $wFilter
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(waterways, 'waterways', 4096, 'geom') FROM waterways WHERE geom IS NOT NULL), ''::bytea)";
+        }
+
+        // 4. Railways & Tehran Metro / Subway lines
+        if ($z >= 10) {
+            $rFilter = $z <= 11 ? "l.railway IN ('subway','light_rail','rail')" : "l.railway IN ('subway','light_rail','rail','tram','monorail')";
+            $ctes[] = "railways AS (
+                SELECT l.osm_id, l.railway AS kind,
+                       CASE WHEN COALESCE(lower(l.tags->'tunnel'), '') IN ('yes','true','1','building_passage') THEN 1 ELSE 0 END AS tunnel,
+                       COALESCE(
+                           NULLIF(l.tags->'colour', ''),
+                           NULLIF(l.tags->'color', ''),
+                           CASE
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(1|۱)([^0-9]|$)' THEN '#e11d48'
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(2|۲)([^0-9]|$)' THEN '#2563eb'
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(3|۳)([^0-9]|$)' THEN '#0284c7'
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(4|۴)([^0-9]|$)' THEN '#ca8a04'
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(5|۵)([^0-9]|$)' THEN '#16a34a'
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(6|۶)([^0-9]|$)' THEN '#db2777'
+                               WHEN l.railway = 'subway' AND COALESCE(l.tags->'ref', l.name, '') ~ '(^|[^0-9])(7|۷)([^0-9]|$)' THEN '#7c3aed'
+                               WHEN l.railway = 'subway' THEN '#0f766e'
+                               ELSE '#64748b'
+                           END
+                       ) AS colour,
+                       NULLIF($lLbl, '') AS label,
+                       ST_AsMVTGeom($railGeom, b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_line l CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE l.way && b.geom AND l.way && c.geom
+                  AND $rFilter
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(railways, 'railways', 4096, 'geom') FROM railways WHERE geom IS NOT NULL), ''::bytea)";
+        }
+
+        // 5. Full accurate road network (expressways, *_link ramps, roundabouts, arterials, alleys)
+        $ctes[] = "roads AS (
+            SELECT
+                l.osm_id,
+                l.highway,
+                CASE
+                    WHEN l.highway IN ('motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','unclassified','residential','living_street','service','pedestrian','busway','construction') THEN l.highway
+                    WHEN l.highway = 'bus_guideway' THEN 'busway'
+                    WHEN l.highway IN ('footway','cycleway','path','track','steps') THEN 'path'
+                    ELSE 'unclassified'
+                END AS cls,
+                CASE
+                    WHEN lower(COALESCE(l.tags->'oneway','')) IN ('yes','true','1') THEN 1
+                    WHEN lower(COALESCE(l.tags->'oneway','')) = '-1' THEN -1
+                    ELSE 0
+                END AS oneway,
+                CASE WHEN lower(COALESCE(l.tags->'bridge','')) NOT IN ('','no','false','0') THEN 1 ELSE 0 END AS bridge,
+                CASE WHEN lower(COALESCE(l.tags->'tunnel','')) NOT IN ('','no','false','0') THEN 1 ELSE 0 END AS tunnel,
+                CASE WHEN lower(COALESCE(l.tags->'junction','')) IN ('roundabout','circular') THEN 1 ELSE 0 END AS roundabout,
+                NULLIF(translate(btrim(COALESCE(l.tags->'ref','')), '0123456789', '۰۱۲۳۴۵۶۷۸۹'), '') AS ref,
+                NULLIF($lLbl, '') AS label,
+                ST_AsMVTGeom($roadGeom, b.geom, 4096, 64, TRUE) AS geom
+            FROM fleet_osm_line l CROSS JOIN bounds b CROSS JOIN coverage c
+            WHERE l.way && b.geom AND l.way && c.geom
+              AND ($roadFilter)
+        )";
+        $selectParts[] = "COALESCE((SELECT ST_AsMVT(roads, 'roads', 4096, 'geom') FROM roads WHERE geom IS NOT NULL), ''::bytea)";
+
+        // 6. Administrative & Municipal District boundaries (incl. Tehran 22 districts & Karaj districts)
+        $ctes[] = "boundaries AS (
+            SELECT
+                a.osm_id,
+                a.tags->'admin_level' AS admin_level,
+                NULLIF($aLbl, '') AS label,
+                ST_AsMVTGeom(ST_Boundary($bndGeom), b.geom, 4096, 64, TRUE) AS geom
+            FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+            WHERE a.way && b.geom AND a.way && c.geom
+              AND (a.tags->'boundary') = 'administrative'
+              AND (a.tags->'admin_level') IN $bndLevels
+        )";
+        $selectParts[] = "COALESCE((SELECT ST_AsMVT(boundaries, 'boundaries', 4096, 'geom') FROM boundaries WHERE geom IS NOT NULL), ''::bytea)";
+
+        // 7. District label points (z >= 10)
+        if ($z >= 10) {
+            $ctes[] = "district_labels AS (
+                SELECT
+                    a.osm_id,
+                    a.tags->'admin_level' AS admin_level,
+                    NULLIF($aLbl, '') AS label,
+                    ST_AsMVTGeom(ST_PointOnSurface(a.way), b.geom, 4096, 64, TRUE) AS geom
                 FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
                 WHERE a.way && b.geom AND a.way && c.geom
-                  AND ST_Intersects(a.way, c.geom)
-                  AND ($areaFilter)
-             ),
-             boundaries AS (
-                SELECT a.osm_id,
-                       a.tags->'boundary' AS boundary,
-                       a.tags->'admin_level' AS admin_level,
-                       a.name,
-                       a.tags->'name:fa' AS name_fa,
-                       ST_AsMVTGeom(
-                           ST_CollectionExtract(ST_Intersection(a.way, c.geom), 3),
-                           b.geom, 4096, 64, TRUE
-                       ) AS geom
+                  AND (a.tags->'boundary') = 'administrative'
+                  AND (a.tags->'admin_level') IN ('8','9')
+                  AND NULLIF($aLbl, '') IS NOT NULL
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(district_labels, 'district_labels', 4096, 'geom') FROM district_labels WHERE geom IS NOT NULL), ''::bytea)";
+        }
+
+        // 8. Official Tehran Traffic & Air Pollution Control zones (from OSM polygons or closed ways)
+        if ($z >= 9) {
+            $ctes[] = "traffic_zones AS (
+                SELECT
+                    CASE (a.tags->'boundary') WHEN 'limited_traffic_zone' THEN 'traffic' ELSE 'pollution' END AS zone_type,
+                    COALESCE(NULLIF($aLbl, ''), CASE (a.tags->'boundary') WHEN 'limited_traffic_zone' THEN 'محدوده طرح ترافیک' ELSE 'محدوده کنترل آلودگی هوا' END) AS label,
+                    ST_AsMVTGeom($zoneGeom, b.geom, 4096, 64, TRUE) AS geom
                 FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
                 WHERE a.way && b.geom AND a.way && c.geom
-                  AND ST_Intersects(a.way, c.geom)
-                  AND a.tags->'boundary' = 'administrative'
-                  AND a.tags->'admin_level' IN ('4', '6', '8')
-             ),
-             points AS (
-                SELECT p.osm_id, p.amenity, p.shop, p.office, p.railway, p.public_transport,
-                       p.tourism, p.leisure, p.place, p.highway, p.name,
-                       p.tags->'name:fa' AS name_fa,
+                  AND (a.tags->'boundary') IN ('limited_traffic_zone','low_emission_zone')
+                UNION ALL
+                SELECT
+                    CASE (l.tags->'boundary') WHEN 'limited_traffic_zone' THEN 'traffic' ELSE 'pollution' END AS zone_type,
+                    COALESCE(NULLIF($lLbl, ''), CASE (l.tags->'boundary') WHEN 'limited_traffic_zone' THEN 'محدوده طرح ترافیک' ELSE 'محدوده کنترل آلودگی هوا' END) AS label,
+                    ST_AsMVTGeom(ST_MakePolygon(l.way), b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_line l CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE l.way && b.geom AND l.way && c.geom
+                  AND (l.tags->'boundary') IN ('limited_traffic_zone','low_emission_zone')
+                  AND ST_IsClosed(l.way) AND ST_NPoints(l.way) >= 4
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(traffic_zones, 'traffic_zones', 4096, 'geom') FROM traffic_zones WHERE geom IS NOT NULL), ''::bytea)";
+        }
+
+        // 9. Place & neighbourhood labels (incl. OSMIran admin_level=11 mahalle centroids at z >= 12)
+        $pLbl = $faName('p');
+        $mahalleUnion = $z >= 12
+            ? "UNION ALL
+               SELECT a.osm_id, 'neighbourhood' AS cls, NULLIF($aLbl, '') AS label,
+                      ST_AsMVTGeom(ST_PointOnSurface(a.way), b.geom, 4096, 64, TRUE) AS geom
+               FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+               WHERE a.way && b.geom AND a.way && c.geom
+                 AND (a.tags->'boundary') = 'administrative'
+                 AND (a.tags->'admin_level') = '11'
+                 AND NULLIF($aLbl, '') IS NOT NULL"
+            : "";
+        $ctes[] = "place_labels AS (
+            SELECT p.osm_id, p.place AS cls, NULLIF($pLbl, '') AS label,
+                   ST_AsMVTGeom(p.way, b.geom, 4096, 64, TRUE) AS geom
+            FROM fleet_osm_point p CROSS JOIN bounds b CROSS JOIN coverage c
+            WHERE p.way && b.geom AND p.way && c.geom
+              AND ($placeLevels)
+              AND NULLIF($pLbl, '') IS NOT NULL
+            $mahalleUnion
+        )";
+        $selectParts[] = "COALESCE((SELECT ST_AsMVT(place_labels, 'place_labels', 4096, 'geom') FROM place_labels WHERE geom IS NOT NULL), ''::bytea)";
+
+        // 10. Strictly curated 5 public POI categories (NO shops / supermarkets / private business clutter)
+        if ($z >= 11) {
+            $poiCase = static fn(string $al): string => "
+                CASE
+                    WHEN {$al}.railway IN ('station','halt','tram_stop','subway_entrance') OR ({$al}.tags->'station') = 'subway' OR ({$al}.tags->'subway') = 'yes' THEN 'metro'
+                    WHEN {$al}.amenity IN ('hospital','clinic','doctors','pharmacy','dentist') OR exist({$al}.tags, 'healthcare') THEN 'medical'
+                    WHEN {$al}.amenity IN ('police','prison') OR exist({$al}.tags, 'military') OR {$al}.office IN ('military','police') THEN 'military'
+                    WHEN {$al}.office IN ('government','diplomatic','administrative','tax','notary','educational_institution')
+                      OR {$al}.amenity IN ('townhall','courthouse','embassy','public_building','post_office','fire_station','university','college','library','community_centre','register_office','customs','consulate') THEN 'government'
+                    WHEN {$al}.highway = 'bus_stop' OR {$al}.amenity IN ('bus_station','taxi','ferry_terminal') OR {$al}.public_transport IN ('station','stop_position','platform') THEN 'transit'
+                    ELSE NULL
+                END
+            ";
+            $poiSub = static fn(string $al): string => "
+                CASE
+                    WHEN {$al}.railway = 'subway_entrance' THEN 'entrance'
+                    WHEN {$al}.railway IN ('station','halt','tram_stop') OR ({$al}.tags->'station') = 'subway' OR ({$al}.tags->'subway') = 'yes' THEN 'metro'
+                    WHEN {$al}.amenity = 'hospital' OR ({$al}.tags->'healthcare') = 'hospital' THEN 'hospital'
+                    WHEN {$al}.amenity = 'pharmacy' OR ({$al}.tags->'healthcare') = 'pharmacy' THEN 'pharmacy'
+                    WHEN {$al}.amenity IN ('clinic','doctors','dentist') OR exist({$al}.tags, 'healthcare') THEN 'clinic'
+                    WHEN {$al}.amenity IN ('police','prison') OR {$al}.office = 'police' THEN 'police'
+                    WHEN exist({$al}.tags, 'military') OR {$al}.office = 'military' THEN 'military'
+                    WHEN {$al}.amenity = 'fire_station' THEN 'fire'
+                    WHEN {$al}.amenity = 'post_office' THEN 'post'
+                    WHEN {$al}.amenity IN ('university','college','library') OR {$al}.office = 'educational_institution' THEN 'edu'
+                    WHEN {$al}.office IN ('government','diplomatic','administrative','tax','notary') OR {$al}.amenity IN ('townhall','courthouse','embassy','public_building','community_centre','register_office','customs','consulate') THEN 'gov'
+                    WHEN {$al}.amenity = 'taxi' THEN 'taxi'
+                    WHEN {$al}.amenity IN ('bus_station','ferry_terminal') OR {$al}.public_transport = 'station' THEN 'terminal'
+                    ELSE 'bus'
+                END
+            ";
+            $ptPoiZoom = match (true) {
+                $z === 11 => "(p.railway = 'station' OR (p.tags->'station') = 'subway' OR p.amenity IN ('hospital','bus_station','university','townhall'))",
+                $z === 12 => "(p.railway IN ('station','halt') OR (p.tags->'station') = 'subway' OR p.amenity IN ('hospital','clinic','bus_station','university','townhall','courthouse','embassy','police','fire_station') OR p.office IN ('government','diplomatic','military','police') OR exist(p.tags, 'military'))",
+                $z === 13 => "(p.railway IN ('station','halt','tram_stop','subway_entrance') OR (p.tags->'station') = 'subway' OR (p.tags->'subway') = 'yes' OR p.amenity IN ('hospital','clinic','bus_station','taxi','university','college','townhall','courthouse','embassy','public_building','post_office','fire_station','police','prison','library') OR p.office IN ('government','diplomatic','administrative','military','police','educational_institution') OR exist(p.tags, 'military') OR p.highway = 'bus_stop')",
+                default   => "(p.railway IN ('station','halt','tram_stop','subway_entrance') OR (p.tags->'station') = 'subway' OR (p.tags->'subway') = 'yes' OR p.amenity IN ('hospital','clinic','doctors','pharmacy','dentist','bus_station','taxi','ferry_terminal','university','college','townhall','courthouse','embassy','public_building','post_office','fire_station','police','prison','library','community_centre','register_office','customs','consulate') OR p.office IN ('government','diplomatic','administrative','tax','notary','military','police','educational_institution') OR exist(p.tags, 'healthcare') OR exist(p.tags, 'military') OR p.highway = 'bus_stop' OR p.public_transport IN ('station','stop_position','platform'))",
+            };
+            $polyPoiCase = "
+                CASE
+                    WHEN a.railway IN ('station','halt','tram_stop') OR (a.tags->'station') = 'subway' OR (a.tags->'subway') = 'yes' THEN 'metro'
+                    WHEN a.amenity IN ('hospital','clinic') OR (a.tags->'healthcare') IN ('hospital','clinic') THEN 'medical'
+                    WHEN a.amenity IN ('police','prison') OR a.landuse = 'military' OR a.building = 'military' OR exist(a.tags, 'military') OR a.office IN ('military','police') THEN 'military'
+                    WHEN a.office IN ('government','diplomatic','administrative')
+                      OR a.amenity IN ('townhall','courthouse','embassy','public_building','post_office','fire_station','university','college','library','customs','consulate') THEN 'government'
+                    WHEN a.amenity IN ('bus_station','taxi') OR a.public_transport = 'station' THEN 'transit'
+                    ELSE NULL
+                END
+            ";
+            $polyPoiSub = "
+                CASE
+                    WHEN a.railway IN ('station','halt','tram_stop') OR (a.tags->'station') = 'subway' OR (a.tags->'subway') = 'yes' THEN 'metro'
+                    WHEN a.amenity = 'hospital' OR (a.tags->'healthcare') = 'hospital' THEN 'hospital'
+                    WHEN a.amenity = 'clinic' OR (a.tags->'healthcare') = 'clinic' THEN 'clinic'
+                    WHEN a.amenity IN ('police','prison') OR a.office = 'police' THEN 'police'
+                    WHEN a.landuse = 'military' OR a.building = 'military' OR exist(a.tags, 'military') OR a.office = 'military' THEN 'military'
+                    WHEN a.amenity = 'fire_station' THEN 'fire'
+                    WHEN a.amenity = 'post_office' THEN 'post'
+                    WHEN a.amenity IN ('university','college','library') THEN 'edu'
+                    WHEN a.office IN ('government','diplomatic','administrative') OR a.amenity IN ('townhall','courthouse','embassy','public_building','customs','consulate') THEN 'gov'
+                    WHEN a.amenity = 'taxi' THEN 'taxi'
+                    ELSE 'terminal'
+                END
+            ";
+            $polyPoiZoom = $z === 11
+                ? "(a.amenity IN ('hospital','university','bus_station','townhall') OR a.railway = 'station')"
+                : "(a.amenity IN ('hospital','clinic','university','college','townhall','courthouse','embassy','public_building','post_office','fire_station','police','prison','bus_station','taxi','library','customs','consulate') OR a.office IN ('government','diplomatic','administrative','military','police') OR a.landuse = 'military' OR a.building = 'military' OR exist(a.tags, 'military') OR a.railway IN ('station','halt') OR (a.tags->'station') = 'subway')";
+
+            $ctes[] = "pois AS (
+                SELECT p.osm_id, {$poiCase('p')} AS cat, {$poiSub('p')} AS sub,
+                       NULLIF(COALESCE(p.tags->'colour', p.tags->'color', ''), '') AS colour,
+                       NULLIF($pLbl, '') AS label,
                        ST_AsMVTGeom(p.way, b.geom, 4096, 64, TRUE) AS geom
                 FROM fleet_osm_point p CROSS JOIN bounds b CROSS JOIN coverage c
-                WHERE p.way && b.geom AND ST_Covers(c.geom, p.way)
-                  AND ($pointFilter)
-             )
-             SELECT
-                COALESCE((SELECT ST_AsMVT(boundaries, 'boundaries', 4096, 'geom') FROM boundaries), ''::bytea) ||
-                COALESCE((SELECT ST_AsMVT(areas, 'areas', 4096, 'geom') FROM areas), ''::bytea) ||
-                COALESCE((SELECT ST_AsMVT(roads, 'roads', 4096, 'geom') FROM roads), ''::bytea) ||
-                COALESCE((SELECT ST_AsMVT(points, 'points', 4096, 'geom') FROM points), ''::bytea)"
-        );
-        $tileParams = ['z' => $z, 'x' => $x, 'y' => $y];
-        if ($simplifyTolerance > 0) {
-            $tileParams['tol_road'] = $simplifyTolerance;
-            $tileParams['tol_area'] = $simplifyTolerance;
+                WHERE p.way && b.geom AND p.way && c.geom
+                  AND ($ptPoiZoom)
+                  AND {$poiCase('p')} IS NOT NULL
+                UNION ALL
+                SELECT a.osm_id, $polyPoiCase AS cat, $polyPoiSub AS sub,
+                       NULLIF(COALESCE(a.tags->'colour', a.tags->'color', ''), '') AS colour,
+                       NULLIF($aLbl, '') AS label,
+                       ST_AsMVTGeom(ST_PointOnSurface(a.way), b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE a.way && b.geom AND a.way && c.geom
+                  AND ($polyPoiZoom)
+                  AND NULLIF($aLbl, '') IS NOT NULL
+                  AND $polyPoiCase IS NOT NULL
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(pois, 'pois', 4096, 'geom') FROM pois WHERE geom IS NOT NULL), ''::bytea)";
         }
+
+        // Park area label centroids at z >= 12
+        if ($z >= 12) {
+            $parkMin = $z === 12 ? 35000.0 : ($z === 13 ? 8000.0 : 1200.0);
+            $tileParams['park_min'] = $parkMin;
+            $ctes[] = "park_labels AS (
+                SELECT a.osm_id, NULLIF($aLbl, '') AS label,
+                       ST_AsMVTGeom(ST_PointOnSurface(a.way), b.geom, 4096, 64, TRUE) AS geom
+                FROM fleet_osm_polygon a CROSS JOIN bounds b CROSS JOIN coverage c
+                WHERE a.way && b.geom AND a.way && c.geom
+                  AND (a.leisure IN ('park','garden','nature_reserve') OR a.landuse IN ('park','forest','recreation_ground'))
+                  AND NULLIF($aLbl, '') IS NOT NULL
+                  AND ST_Area(a.way) >= CAST(:park_min AS double precision)
+            )";
+            $selectParts[] = "COALESCE((SELECT ST_AsMVT(park_labels, 'park_labels', 4096, 'geom') FROM park_labels WHERE geom IS NOT NULL), ''::bytea)";
+        }
+
+        $sql = "WITH " . implode(",\n", $ctes) . "\nSELECT " . implode(" ||\n", $selectParts);
+        $tileQuery = $pdo->prepare($sql);
         $tileQuery->execute($tileParams);
         $tile = $tileQuery->fetchColumn();
         if (is_resource($tile)) {

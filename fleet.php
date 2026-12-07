@@ -572,7 +572,7 @@ $strictRouting = fleet_is_strict_routing();
 $canViewMap = user_can_any($user, ['fleet.request.create', 'fleet.destination.view', 'fleet.destination.manage', 'fleet.dispatch.view', 'fleet.mission.view', 'fleet.executive_service.view', 'fleet.executive_service.manage']);
 $pdo = db();
 
-$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r6';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r7';
 $fleetVer = trim((string) @file_get_contents(__DIR__ . '/VERSION')) ?: '1.64.0';
 
 // Live sidebar counters (lightweight indexed counts)

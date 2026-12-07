@@ -31,15 +31,19 @@ if (!$canSearch) {
 
 $csrf = function_exists('csrf_token') ? csrf_token() : '';
 $geoConfigured = fleet_geo_configured();
-$mapFontsReady = is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-400-normal.woff2')
-    && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-700-normal.woff2')
-    && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-latin-400-normal.woff2')
-    && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-latin-700-normal.woff2')
-    && is_file(__DIR__ . '/assets/fonts/OFL-1.1.txt');
+$vazirFontsReady = is_file(__DIR__ . '/assets/fonts/Vazirmatn-Regular.woff2')
+    && is_file(__DIR__ . '/assets/fonts/Vazirmatn-Bold.woff2');
+$vazirSemiReady = is_file(__DIR__ . '/assets/fonts/Vazirmatn-SemiBold.woff2');
+$notoFontsReady = is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-400-normal.woff2')
+    && is_file(__DIR__ . '/assets/fonts/noto-sans-arabic-arabic-700-normal.woff2');
+$mapFontsReady = $vazirFontsReady || $notoFontsReady;
 $mapAssetsReady = is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl-worker.mjs')
     && is_file(__DIR__ . '/assets/vendor/maplibre-gl/maplibre-gl.css');
-$assetVer = function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0';
+$tileVerFile = __DIR__ . '/storage/fleet-offline/tile-cache/.version';
+$tileVerRaw = is_file($tileVerFile) ? trim((string) @file_get_contents($tileVerFile)) : '';
+$tileVer = preg_replace('/[^a-zA-Z0-9_-]/', '', $tileVerRaw) ?: 'v1';
+$assetVer = (function_exists('app_version') ? rawurlencode(app_version()) : '1.64.0') . '-r7';
 render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
 ?>
 <?php if ($mapAssetsReady): ?><link rel="stylesheet" href="assets/vendor/maplibre-gl/maplibre-gl.css?v=<?= e($assetVer) ?>"><?php endif; ?>
@@ -47,9 +51,9 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
 <main class="fleet-map-page" dir="rtl">
   <header class="fleet-map-heading">
     <div>
-      <span class="fleet-map-eyebrow">مدیریت ناوگان · نسخه آفلاین ساده</span>
+      <span class="fleet-map-eyebrow">مدیریت ناوگان · نقشه برداری ۱۰۰٪ آفلاین</span>
       <h1>نقشه و مسیریابی تهران و البرز</h1>
-      <p>برای تعیین مبدأ، مقصد، توقف‌های میانی، محاسبه مسافت (کیلومتر) و زمان تقریبی رانندگی (دقیقه) روی نقشه داخلی — بدون نیاز به اینترنت، پلاک یا نام کوچه‌های بن‌بست.</p>
+      <p>شبکه کامل معابر و بزرگراه‌ها، محدوده مناطق شهرداری، طرح ترافیک و آلودگی هوا و اماکن عمومی برگزیده (مترو، حمل‌ونقل، درمان، دولتی و نظامی) — کاملاً آفلاین و بدون ارسال داده به اینترنت.</p>
     </div>
     <div class="fleet-map-top-actions">
       <?php if ($canCreateRequest): ?><a class="button" href="fleet.php?page=new-request">ثبت درخواست خودرو</a><?php endif; ?>
@@ -63,9 +67,9 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
   <?php if (!$mapAssetsReady): ?>
     <div class="fleet-map-alert warn">فایل‌های محلی نمایشگر نقشه (MapLibre) هنوز نصب نشده‌اند.<?php if ($canManageSettings): ?> فایل‌های دانلودشده را در <code>storage/fleet-offline/</code> قرار داده و از <a href="fleet.php?page=settings#offline-installer"><strong>تنظیمات ناوگان</strong></a> با یک کلیک نصب کنید.<?php else: ?> لطفاً با مدیر سامانه هماهنگ کنید.<?php endif; ?></div>
   <?php elseif (!$mapFontsReady): ?>
-    <div class="fleet-map-alert info">فونت فارسی برچسب نقشه (<code>Noto Sans Arabic</code>) نصب نشده است؛ نقشه بدون برچسب متنی نمایش داده می‌شود.<?php if ($canManageSettings): ?> <a href="fleet.php?page=settings#offline-installer">نصب از تنظیمات ناوگان</a><?php endif; ?></div>
+    <div class="fleet-map-alert info">فونت فارسی محلی برچسب نقشه (<code>Vazirmatn</code> / <code>Noto Sans Arabic</code>) یافت نشد؛ نقشه بدون برچسب متنی نمایش داده می‌شود.<?php if ($canManageSettings): ?> <a href="fleet.php?page=settings#offline-installer">نصب از تنظیمات ناوگان</a><?php endif; ?></div>
   <?php endif; ?>
-  <section class="fleet-map-layout">
+  <section class="fleet-map-layout" id="fleetMapLayout">
     <aside class="fleet-map-sidebar">
       <div class="fleet-map-card">
         <h2>مقصدهای سازمانی ثبت‌شده</h2>
@@ -159,12 +163,48 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
       <?php endif; ?>
       <div class="fleet-map-attribution">© OpenStreetMap contributors (ODbL) · بدون ارسال داده به اینترنت · ترافیک زنده محاسبه نمی‌شود.</div>
     </aside>
-    <div class="fleet-map-canvas-wrap">
+    <div class="fleet-map-canvas-wrap" id="fleetMapCanvasWrap">
+      <?php if ($mapAssetsReady && $geoConfigured): ?>
+      <div class="fleet-map-toolbar" role="toolbar" aria-label="ابزارهای نقشه">
+        <button id="fleetMapToggleSidebar" class="fleet-map-tool-btn" type="button" title="جمع‌کردن یا نمایش ستون کناری">نمای عریض</button>
+        <button id="fleetMapLayersBtn" class="fleet-map-tool-btn" type="button" aria-expanded="false" aria-controls="fleetMapLayersPanel">لایه‌ها و طرح‌ها</button>
+        <button id="fleetMapThemeBtn" class="fleet-map-tool-btn" type="button" title="تغییر نمای روز و شب نقشه">نمای شب</button>
+        <span class="fleet-map-tool-sep" aria-hidden="true"></span>
+        <button id="fleetMapJumpTehran" class="fleet-map-tool-btn fleet-map-jump-btn" type="button">تهران</button>
+        <button id="fleetMapJumpKaraj" class="fleet-map-tool-btn fleet-map-jump-btn" type="button">کرج</button>
+      </div>
+      <div id="fleetMapLayersPanel" class="fleet-map-layers-panel" hidden>
+        <div class="fleet-map-layers-head">
+          <strong>لایه‌های نقشه</strong>
+          <button id="fleetMapLayersClose" type="button" class="fleet-map-layers-close" aria-label="بستن">×</button>
+        </div>
+        <div class="fleet-map-layers-group">محدوده‌ها و طرح‌های شهری</div>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="districts" checked><span class="swatch sw-district"></span><span>محدوده مناطق شهرداری</span></label>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="zone_traffic"><span class="swatch sw-traffic"></span><span>محدوده طرح ترافیک تهران</span></label>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="zone_pollution"><span class="swatch sw-pollution"></span><span>طرح کنترل آلودگی هوا</span></label>
+        <div class="fleet-map-layers-group">اماکن عمومی برگزیده</div>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="metro" checked><span class="swatch sw-metro"></span><span>خطوط و ایستگاه‌های مترو</span></label>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="transit" checked><span class="swatch sw-transit"></span><span>اتوبوس، تاکسی و پایانه‌ها</span></label>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="medical" checked><span class="swatch sw-medical"></span><span>مراکز درمانی و بیمارستان‌ها</span></label>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="government" checked><span class="swatch sw-gov"></span><span>اماکن دولتی و عمومی</span></label>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="military" checked><span class="swatch sw-military"></span><span>مراکز نظامی و انتظامی</span></label>
+        <div class="fleet-map-layers-group">ظاهر نقشه</div>
+        <label class="fleet-map-layer-opt"><input type="checkbox" data-layer-toggle="buildings3d"><span class="swatch sw-bldg"></span><span>ساختمان‌های سه‌بعدی (زوم بالا)</span></label>
+        <?php if ($canManageSettings): ?>
+        <div class="fleet-map-layers-foot">
+          <button id="fleetMapClearCacheBtn" type="button" class="fleet-map-cache-btn">پاک‌سازی کش کاشی‌ها</button>
+          <span id="fleetMapCacheStatus" class="fleet-map-cache-status"></span>
+        </div>
+        <?php endif; ?>
+      </div>
+      <div id="fleetMapZoneBanner" class="fleet-map-zone-banner" hidden></div>
+      <button id="fleetMapCoordPill" class="fleet-map-coord-pill" type="button" title="برای کپی مختصات کلیک کنید" dir="ltr" data-fa-digits="off">35.6892, 51.3890 · z11</button>
+      <?php endif; ?>
       <div id="fleetMapCanvas" aria-label="نقشه آفلاین ناوگان">
         <?php if (!$mapAssetsReady || !$geoConfigured): ?>
           <div class="fleet-map-empty-canvas">
             <strong>نمایشگر برداری آفلاین آماده پیکربندی است</strong>
-            <p><?= !$geoConfigured ? 'سرویس مکانی در config.php غیرفعال است؛ همچنان می‌توانید از لیست مقصدهای سازمانی در ستون کناری مبدأ و مقصد را انتخاب کرده و مستقیم به فرم درخواست خودرو بروید.' : 'پس از اجرای اسکریپت scripts/vendor-maplibre.sh نقشه برداری اینجا نمایش داده می‌شود.' ?></p>
+            <p><?= !$geoConfigured ? 'سرویس مکانی غیرفعال است؛ همچنان می‌توانید از لیست مقصدهای سازمانی در ستون کناری مبدأ و مقصد را انتخاب کرده و مستقیم به فرم درخواست خودرو بروید.' : 'فایل‌های MapLibre را از تنظیمات ناوگان ← نصب بستهٔ نقشه آفلاین نصب کنید.' ?></p>
           </div>
         <?php endif; ?>
       </div>
@@ -172,8 +212,13 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
         <span><i class="fleet-map-legend-origin"></i> مبدأ</span>
         <span><i class="fleet-map-legend-wp"></i> توقف میانی</span>
         <span><i class="fleet-map-legend-dest"></i> مقصد</span>
-        <span><i class="fleet-map-legend-road"></i> معابر</span>
-        <span><i class="fleet-map-legend-area"></i> سطوح</span>
+        <span><i class="fleet-map-legend-hwy"></i> بزرگراه</span>
+        <span><i class="fleet-map-legend-primary"></i> خیابان اصلی</span>
+        <span><i class="fleet-map-legend-park"></i> فضای سبز</span>
+        <span><i class="fleet-map-legend-med"></i> درمانی</span>
+        <span><i class="fleet-map-legend-dist"></i> مرز منطقه</span>
+        <span><i class="fleet-map-legend-tz"></i> طرح ترافیک</span>
+        <span><i class="fleet-map-legend-pz"></i> آلودگی هوا</span>
       </div>
     </div>
   </section>
@@ -182,9 +227,14 @@ render_header('نقشه آفلاین و مسیریابی ناوگان', $user);
   <input type="hidden" id="fleetMapCanPin" value="<?= $canManagePins ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapPickHome" value="<?= $pickHomeMode ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapCanCreateReq" value="<?= $canCreateRequest ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapCanManageSettings" value="<?= $canManageSettings ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapGeoConfigured" value="<?= $geoConfigured ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapAssetsReady" value="<?= $mapAssetsReady ? '1' : '0' ?>">
   <input type="hidden" id="fleetMapFontsReady" value="<?= $mapFontsReady ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapVazirReady" value="<?= $vazirFontsReady ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapVazirSemiReady" value="<?= $vazirSemiReady ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapNotoReady" value="<?= $notoFontsReady ? '1' : '0' ?>">
+  <input type="hidden" id="fleetMapTileVer" value="<?= e($tileVer) ?>">
 </main>
 <script type="module" src="assets/fleet-map.js?v=<?= e($assetVer) ?>"></script>
 <?php render_footer(); ?>

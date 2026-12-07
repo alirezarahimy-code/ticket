@@ -356,8 +356,26 @@ PY;
     $discPin = signed_req($baseUrl, $hmacSecret, 'POST', '/internal/fleet/v1/places/discard-pin', (string) json_encode(['geo_ref' => $tmpPin['geo_ref'] ?? '']));
     ok('POST /places/discard-pin succeeds (200)', $discPin['status'] === 200, "status={$discPin['status']} body={$discPin['body']}");
 
-    // 13. MVT tile BYTEA stream conversion at z=12 (with simplifyTolerance > 0) & z=14 (simplifyTolerance = 0)
-    // Exact slippy tile for lon=51.409, lat=35.757 -> z=12: x=2632, y=1611; z=14: x=10531, y=6447
+    // 13. Run 005-map-tile-indexes.sql twice (idempotent partial GiST indexes) & test MVT + /zones
+    $sql005 = (string) file_get_contents($root . '/geo-service/sql/005-map-tile-indexes.sql');
+    $pdo->exec($sql005);
+    $pdo->exec($sql005);
+    ok('005-map-tile-indexes.sql runs idempotently twice cleanly', true);
+
+    // Seed synthetic official Tehran traffic & pollution zone boundaries for /zones & MVT checks
+    $pdo->exec("
+        INSERT INTO fleet_osm_polygon (osm_id, name, tags, way) VALUES
+            (-6947428, 'محدوده طرح ترافیک', hstore(ARRAY['boundary','limited_traffic_zone','name:fa','محدوده طرح ترافیک تهران']), ST_Transform(ST_Buffer(ST_SetSRID(ST_MakePoint(51.410, 35.700), 4326), 0.01), 3857)),
+            (-6950174, 'محدوده کنترل آلودگی هوا', hstore(ARRAY['boundary','low_emission_zone','name:fa','محدوده کنترل آلودگی هوای تهران']), ST_Transform(ST_Buffer(ST_SetSRID(ST_MakePoint(51.410, 35.700), 4326), 0.02), 3857));
+    ");
+    $zonesResp = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/zones');
+    $zj = json_decode($zonesResp['body'], true);
+    ok('GET /internal/fleet/v1/zones returns 200 FeatureCollection with OSM zones', $zonesResp['status'] === 200 && ($zj['type'] ?? '') === 'FeatureCollection' && ($zj['source'] ?? '') === 'osm' && count($zj['features'] ?? []) === 2, "status={$zonesResp['status']} body=" . substr($zonesResp['body'], 0, 200));
+
+    // Exact slippy tile for lon=51.409, lat=35.757 -> z=8: x=164, y=100; z=12: x=2632, y=1611; z=14: x=10531, y=6447
+    $tile8 = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/tiles/8/164/100.pbf', '', null, null, 'application/vnd.mapbox-vector-tile');
+    ok('GET /tiles/8/164/100.pbf (low zoom simplified, no rail/water bind mismatch) returns 200 MVT', $tile8['status'] === 200 && str_contains($tile8['headers']['content-type'] ?? '', 'mapbox-vector-tile') && strlen($tile8['body']) > 0, "status={$tile8['status']} len=" . strlen($tile8['body']));
+
     $tile12 = signed_req($baseUrl, $hmacSecret, 'GET', '/internal/fleet/v1/tiles/12/2632/1611.pbf', '', null, null, 'application/vnd.mapbox-vector-tile');
     ok('GET /tiles/12/2632/1611.pbf returns binary MVT (P0 #6 BYTEA stream + :tol_road/:tol_area)', $tile12['status'] === 200 && str_contains($tile12['headers']['content-type'] ?? '', 'mapbox-vector-tile') && strlen($tile12['body']) > 0 && !str_starts_with($tile12['body'], 'Resource id'), "status={$tile12['status']} len=" . strlen($tile12['body']) . ' ct=' . ($tile12['headers']['content-type'] ?? ''));
 

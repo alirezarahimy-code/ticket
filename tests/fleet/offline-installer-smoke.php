@@ -284,8 +284,20 @@ try {
             && preg_match('/(?<!\r)\n/', $psBody) === 0
             && str_contains($psBody, "PGCLIENTENCODING = 'UTF8'")
             && str_contains($psBody, 'function Invoke-NativeChecked')
-            && str_contains($psBody, 'function Invoke-PsqlSql'),
-        'Generated setup-native-windows.ps1 is pure ASCII, CRLF, forces PGCLIENTENCODING=UTF8, and uses safe native wrappers'
+            && str_contains($psBody, 'function Invoke-PsqlSql')
+            && str_contains($psBody, 'tehran-alborz.lua')
+            && str_contains($psBody, '005-map-tile-indexes.sql')
+            && str_contains($psBody, '$TablespaceDir')
+            && str_contains($psBody, '$IndexesOnly')
+            && str_contains($psBody, '$WarmCache')
+            && str_contains($shBody, 'tehran-alborz.lua')
+            && str_contains($shBody, '005-map-tile-indexes.sql'),
+        'Generated setup-native-windows.ps1 is pure ASCII, CRLF, uses Flex Lua + partial GiST indexes + TablespaceDir/WarmCache + UTF-8 wrappers'
+    );
+    $installerSrc = (string) file_get_contents(APP_ROOT . '/modules/fleet/FleetOfflineInstaller.php');
+    ok(
+        !str_contains($installerSrc, 'activate-fleet-geo'),
+        'FleetOfflineInstaller.php has no stale activate-fleet-geo references'
     );
     if (is_executable('/usr/bin/pwsh') && function_exists('proc_open')) {
         $psCmd = '$errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:FLEET_PS1_CHECK, [ref]$null, [ref]$errs); '
