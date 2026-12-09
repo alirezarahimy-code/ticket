@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r6-cumulative-non-hwi-20261204.zip"
+PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
 REQUIRED_RELEASE_FILES = {
     "asset-names.php",
     "chatbot.php",
@@ -28,6 +28,9 @@ REQUIRED_RELEASE_FILES = {
     "downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md",
     "downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md",
     "downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md",
+    "downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md",
+    "lib/auth-scope.php",
+    "tools/test_key_roles_composition_offline.php",
     "tests/test_request_center_it_client_asset_static.py",
     "tests/test_food_print_font_and_worker_task_static.py",
     "assets/fonts/Vazirmatn-Regular.ttf",

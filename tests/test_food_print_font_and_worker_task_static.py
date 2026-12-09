@@ -92,7 +92,7 @@ class FoodPrintFontStaticTests(unittest.TestCase):
         self.assertIn("food_print_font", chatbot)
         self.assertIn("FoodTicket-Worker", chatbot)
         notes = read("lib/release-notes.php")
-        self.assertIn("'rev' => '20261204-r6'", notes)
+        self.assertIn("'rev' => '20261204-r7'", notes)
         self.assertIn("FoodTicket-Worker", notes)
 
 

@@ -639,6 +639,31 @@ function request_center_notify_user(int $userId, string $type, string $title, st
     }
 }
 
+/**
+ * گیرندگان اعلان سرپرستی: هم دارندگان نقش سیستمی supervisor و هم اعضای فهرست
+ * سوپروایزر در تنظیمات ← کاربران (تصمیم مالک ۲۰۲۶-۱۲-۰۴: «سوپروایز» اعطایی است،
+ * نه تبدیل نقش). پیش از این فقط نقش سیستمی خوانده می‌شد و مدیرِ چارت که در فهرست
+ * سوپروایزر بود هیچ اعلانی نمی‌گرفت.
+ *
+ * @return list<int>
+ */
+function request_center_supervisor_notify_ids(): array
+{
+    $ids = [];
+    try {
+        $supervisorQuery = db()->query('SELECT id FROM users WHERE role = "supervisor" AND is_active = 1');
+        $ids = array_map('intval', $supervisorQuery->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $exception) {
+        app_error_log('Request Center supervisor notification lookup failed: ' . get_class($exception));
+    }
+    if (function_exists('key_role_user_ids')) {
+        foreach (key_role_user_ids('supervisor') as $grantedId) {
+            $ids[] = (int) $grantedId;
+        }
+    }
+    return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+}
+
 /** Notify permitted parties; failures are best-effort by default and propagate when the caller requires transactional delivery. */
 function request_center_notify_ticket_parties(int $ticketId, string $type, string $title, string $body, ?int $excludeUserId = null, bool $required = false): void
 {
@@ -652,8 +677,7 @@ function request_center_notify_ticket_parties(int $ticketId, string $type, strin
             }
             return;
         }
-        $supervisorQuery = db()->query('SELECT id FROM users WHERE role = "supervisor" AND is_active = 1');
-        $supervisorIds = array_map('intval', $supervisorQuery->fetchAll(PDO::FETCH_COLUMN));
+        $supervisorIds = request_center_supervisor_notify_ids();
         $unassignedAgentIds = [];
         if ($type === 'ticket_created' && empty($ticket['assigned_to'])) {
             $unassignedAgentIds = ticket_unassigned_notify_candidates();
@@ -698,8 +722,7 @@ function request_center_notify_ticket_staff(int $ticketId, string $type, string 
             }
             return;
         }
-        $supervisorQuery = db()->query('SELECT id FROM users WHERE role = "supervisor" AND is_active = 1');
-        $supervisorIds = array_map('intval', $supervisorQuery->fetchAll(PDO::FETCH_COLUMN));
+        $supervisorIds = request_center_supervisor_notify_ids();
         $unassignedAgentIds = empty($ticket['assigned_to']) ? ticket_unassigned_notify_candidates() : [];
         $recipients = ticket_notification_recipients(
             $ticket,

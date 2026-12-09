@@ -70,15 +70,16 @@ echo "=== الف) نقش اصلی دست نمی‌خورد ===\n";
 ok(user_is_key_role($agent, 'supervisor'), 'کاربر ۹۹ در فهرست سوپروایزر شناسایی می‌شود');
 ok(trim((string) setting('role_supervisor_ids')) === '99', 'تنظیم فهرست واقعاً ۹۹ است');
 
-echo "\n=== ب) فقط پنل — دسترسی‌های اضافی گرفته شد (نقش user) ===\n";
-// تصمیم مالک (۲۰۲۶-۱۱-۱۶): «دسترسی‌های اضافی سوپروایزر هم گرفته شود.»
-ok(user_can($agent, 'supervisor.panel'), 'user_can(supervisor.panel) = true — تنها دسترسی اعطایی');
-foreach (['supervisor.decide', 'supervisor.reopen', 'queue.view'] as $perm) {
-    ok(!user_can($agent, $perm), "user_can($perm) = false — دسترسی اضافی گرفته شد");
+echo "\n=== ب) دیدن و مدیریت درخواست‌ها (نقش user) ===\n";
+// تصمیم مالک (۲۰۲۶-۱۲-۰۴): عضو فهرست سوپروایزر باید درخواست‌ها را ببیند و
+// مدیریت کند — نه فقط پنل را باز کند.
+ok(user_can($agent, 'supervisor.panel'), 'user_can(supervisor.panel) = true');
+foreach (['supervisor.decide', 'supervisor.reopen', 'queue.view', 'ticket.edit', 'ticket.view_all'] as $perm) {
+    ok(user_can($agent, $perm), "user_can($perm) = true — دیدن و مدیریت درخواست‌ها");
 }
 
 echo "\n=== ج) دسترسی‌های سنگین نمی‌آید ===\n";
-foreach (['settings.general','settings.users','logs.view','ticket.view_all'] as $perm) {
+foreach (['settings.general','settings.users','logs.view','logs.activity','food.groups_override'] as $perm) {
     ok(!user_can($agent, $perm), "user_can($perm) = false");
 }
 

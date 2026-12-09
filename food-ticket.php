@@ -93,10 +93,12 @@ function food_ticket_absent_global_viewer(array $user): bool
 }
 
 /**
- * معاونت‌های فعالی که این کاربر مدیر آن‌هاست (مدیر واحد یا عضو فهرست مدیران واحد).
+ * سرشاخه‌های دامنهٔ غایبین: واحدهای «معاونت»، «مدیریت مستقل» و «واحد مستقل» که این
+ * کاربر مدیر آن‌هاست (مدیر واحد یا عضو فهرست مدیران واحد). زیردرخت هر سرشاخه، دامنهٔ
+ * دیدن او است؛ نوع‌های دیگر (اداره/بخش زیرمجموعه) از همین زیردرخت پوشش داده می‌شوند.
  * @return list<array<string,mixed>>
  */
-function food_ticket_absent_deputy_roots(int $managerId): array
+function food_ticket_absent_scope_roots(int $managerId): array
 {
     if ($managerId <= 0 || !function_exists('db')) {
         return [];
@@ -105,7 +107,7 @@ function food_ticket_absent_deputy_roots(int $managerId): array
         "SELECT DISTINCT ou.id, ou.company_id, ou.name
            FROM org_units ou
            LEFT JOIN org_unit_managers oum ON oum.unit_id = ou.id AND oum.user_id = ?
-          WHERE ou.is_active = 1 AND ou.unit_type = 'deputy'
+          WHERE ou.is_active = 1 AND ou.unit_type IN ('deputy', 'management', 'liaison')
             AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)"
     );
     $query->execute([$managerId, $managerId]);
@@ -114,12 +116,12 @@ function food_ticket_absent_deputy_roots(int $managerId): array
 }
 
 /**
- * نزدیک‌ترین معاونتِ فعالی که واحدِ خودِ کاربرِ «مدیر» زیر آن نشسته است.
- * مسیر ایمن برای مدیری که در چارت به‌عنوان «مدیر واحد معاونت» ثبت نشده؛
- * دامنه باز هم فقط زیردرخت همان معاونت است و برای نقش‌های غیرمدیر اعمال نمی‌شود.
+ * نزدیک‌ترین سرشاخهٔ فعال (معاونت / مدیریت مستقل / واحد مستقل) که واحدِ خودِ کاربرِ
+ * «مدیر» زیر آن نشسته است. مسیر ایمن برای مدیری که به‌عنوان مدیر آن واحد ثبت نشده؛
+ * دامنه باز هم فقط زیردرخت همان سرشاخه است و برای نقش‌های غیرمدیر اعمال نمی‌شود.
  * @return list<array<string,mixed>>
  */
-function food_ticket_absent_deputy_ancestors(array $user): array
+function food_ticket_absent_scope_ancestor(array $user): array
 {
     if ((string) ($user['role'] ?? '') !== 'manager' || !function_exists('db')) {
         return [];
@@ -139,13 +141,14 @@ function food_ticket_absent_deputy_ancestors(array $user): array
             if (!is_array($row)) {
                 return [];
             }
-            if ((int) ($row['is_active'] ?? 0) === 1 && (string) ($row['unit_type'] ?? '') === 'deputy') {
+            if ((int) ($row['is_active'] ?? 0) === 1
+                && in_array((string) ($row['unit_type'] ?? ''), ['deputy', 'management', 'liaison'], true)) {
                 return [$row];
             }
             $current = (int) ($row['parent_id'] ?? 0);
         }
     } catch (Throwable $error) {
-        app_error_log('[food-absent-scope] deputy ancestor lookup failed: ' . $error->getMessage());
+        app_error_log('[food-absent-scope] scope ancestor lookup failed: ' . $error->getMessage());
     }
     return [];
 }
@@ -175,7 +178,9 @@ function food_ticket_absent_managed_roots(int $managerId): array
 
 /**
  * تعیین دسترسی غایبین ناهار فقط از انتساب مدیرِ نشست‌دار در چارت فعلی.
- * مدیران واحدهای غیرمعاونت، حتی با food.reports، از این مسیر مجوز نمی‌گیرند.
+ * دامنه = زیردرخت سرشاخه‌هایی که کاربر مدیر آن‌هاست (معاونت، مدیریت مستقل، واحد مستقل).
+ * مدیران اداره/بخش — که خودشان زیر یکی از این سرشاخه‌ها هستند — همان زیردرخت سرشاخهٔ
+ * بالاسری را می‌گیرند؛ هیچ‌کس سراسری نمی‌بیند مگر ادمین اصلی و نقش support_manager.
  * خروجی unit_ids و unit_labels صرفاً از DB سمت سرور ساخته می‌شود.
  */
 function food_ticket_absent_lunch_scope(array $user): array
@@ -208,13 +213,14 @@ function food_ticket_absent_lunch_scope_uncached(array $user): array
 
     try {
         org_ensure_schema();
-        // قاعدهٔ مالک: مدیرِ معاونت در چارت، غایبین معاونت خودش را بدون هیچ مجوز
-        // دستی می‌بیند؛ مجوز `food.absent.own_deputy` مسیر صریحِ ادمین برای مدیرانی
-        // است که در چارت «معاونت» ندارند و باز هم فقط زیردرخت خودشان را می‌گیرند.
-        $roots = food_ticket_absent_deputy_roots($managerId);
+        // قاعدهٔ مالک (۱۴۰۵/۰۹): مدیرِ معاونت / مدیریت مستقل / واحد مستقل در چارت،
+        // غایبین زیرمجموعهٔ خودش را بدون هیچ مجوز دستی می‌بیند؛ مجوز
+        // `food.absent.own_deputy` مسیر صریحِ ادمین برای بقیهٔ مدیران است و باز هم
+        // فقط زیردرخت خودشان را می‌گیرد.
+        $roots = food_ticket_absent_scope_roots($managerId);
         if (!$roots) {
-            // مدیرِ چارتی که «مدیر واحد معاونت» ثبت نشده ولی خودش زیر یک معاونت است.
-            $roots = food_ticket_absent_deputy_ancestors($user);
+            // مدیرِ چارتی که مدیرِ یک سرشاخه ثبت نشده ولی خودش زیر یکی از آن‌ها نشسته است.
+            $roots = food_ticket_absent_scope_ancestor($user);
         }
         if (!$roots) {
             $explicitGrant = function_exists('user_can') && user_can($user, 'food.absent.own_deputy');
@@ -222,7 +228,7 @@ function food_ticket_absent_lunch_scope_uncached(array $user): array
         }
         if (!$roots) {
             if ((string) ($user['role'] ?? '') === 'manager') {
-                app_error_log('[food-absent-scope] manager without deputy root: user=' . $managerId);
+                app_error_log('[food-absent-scope] manager without scope root: user=' . $managerId);
             }
             return $denied;
         }

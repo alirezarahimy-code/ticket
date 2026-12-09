@@ -7,7 +7,8 @@ declare(strict_types=1);
  * ۱) نقش‌های کلیدی (کارشناس IT / کارشناس پشتیبانی / سوپروایز / بازرسی) نقش
  *    اصلی کاربر را عوض نمی‌کنند؛ فقط دسترسی اضافه می‌کنند.
  * ۲) کاربر می‌تواند هم‌زمان در هر دو فهرست کارشناس باشد و هر دو حوزه را ببیند.
- * ۳) «سوپروایز» فقط چهار دسترسی سرپرستی می‌دهد، نه همه‌چیز.
+ * ۳) «سوپ‌روایز» دیدن و مدیریت درخواست‌ها را می‌دهد، ولی هیچ دسترسی
+ *    مدیریتی/لاگ/تنظیمات نمی‌دهد (تصمیم مالک ۲۰۲۶-۱۲-۰۴).
  *
  * این تست منطق واقعی را می‌خواند، نه یک بازنویسی موازی.
  */
@@ -62,41 +63,45 @@ ok(
     'سوپروایز دیگر نقش را به supervisor تبدیل نمی‌کند'
 );
 
-echo "\n=== ۲) سوپروایز اعطایی: فقط چهار دسترسی ===\n";
+echo "\n=== ۲) سوپروایز اعطایی: دیدن و مدیریت درخواست‌ها، بدون دسترسی مدیریتی ===\n";
 
 $permissions = (string) file_get_contents(APP_ROOT . '/permissions.php');
 if (!str_contains($permissions, 'function user_can_supervisor_grants')) {
     skip('توابع دسترسی در این بسته نیست — این بخش در مخزن معنا دارد.');
 } else {
-    // تصمیم مالک (۲۰۲۶-۱۱-۱۶): «دسترسی‌های اضافی سوپروایزر هم گرفته شود.»
-    ok(
-        str_contains($permissions, "return ['supervisor.panel'];"),
-        'فهرست اعطای سوپروایز فقط پنل است (اضافی‌ها گرفته شد)'
-    );
-    // فقط بدنهٔ تابع سنجیده می‌شود، نه توضیحات (توضیح عمداً نام کدها را می‌آورد).
-    $supBlock = '';
-    if (preg_match('/function user_can_supervisor_grants\(\): array\s*\{\s*return \[([^\]]*)\]/', $permissions, $m)) {
-        $supBlock = $m[1];
+    // تصمیم مالک (۲۰۲۶-۱۲-۰۴): عضو فهرست سوپروایزر باید درخواست‌ها را ببیند و
+    // مدیریت کند — حتی اگر نقش سیستمی‌اش manager باشد. پیش از این فقط پنل بود و
+    // مدیرِ چارت هیچ درخواستی نمی‌دید.
+    foreach (['supervisor.panel', 'supervisor.decide', 'supervisor.reopen', 'queue.view', 'ticket.edit', 'ticket.view_all'] as $granted) {
+        ok(
+            (bool) preg_match('/function user_can_supervisor_grants\(\): array\s*\{\s*return \[[^\]]*\'' . preg_quote($granted, '/') . '\'/', $permissions),
+            'اعطای سوپروایز شامل «' . $granted . '» است'
+        );
     }
-    ok($supBlock !== '', 'بلوک اعطای سوپروایز پیدا شد');
-    ok(!str_contains($supBlock, 'supervisor.decide'), 'supervisor.decide از اعطای فهرست حذف شد');
-    ok(!str_contains($supBlock, 'supervisor.reopen'), 'supervisor.reopen از اعطای فهرست حذف شد');
-    ok(!preg_match('/function user_can_supervisor_grants\(\): array\s*\{\s*return \[[^\]]*queue\.view/s', $permissions),
-        'queue.view از اعطای سوپروایز حذف شد');
     ok(
         str_contains($permissions, 'user_is_key_role($user, \'supervisor\')'),
         'user_can() عضویت در فهرست سوپروایزر را می‌سنجد'
     );
-    // نباید دسترسی‌های سنگین را بدهد
-    foreach (['settings.general', 'ticket.view_all', 'logs.view', 'food.groups_override'] as $heavy) {
+    // نباید دسترسی‌های سنگین مدیریتی را بدهد (دیدن همهٔ درخواست‌ها عمداً مجاز است).
+    foreach (['settings.general', 'settings.users', 'logs.view', 'logs.activity', 'food.groups_override'] as $heavy) {
         ok(
             !preg_match("/user_can_supervisor_grants\(\)[\s\S]{0,400}?'" . preg_quote($heavy, '/') . "'/", $permissions),
             'سوپروایز اعطایی دسترسی سنگین «' . $heavy . '» نمی‌دهد'
         );
     }
     ok(
-        str_contains($permissions, 'دسترسی‌های اضافی سوپروایزر'),
+        str_contains($permissions, 'دسترسی‌های اعطایی'),
         'دلیل تصمیم در کد مستند است'
+    );
+    // دامنهٔ دید: عضو فهرست، سراسری است (هم‌ارز نقش supervisor) — در هر دو نقطهٔ حقیقت.
+    $authScopeSrcForSupervisor = (string) file_get_contents(APP_ROOT . '/lib/auth-scope.php');
+    ok(
+        str_contains($authScopeSrcForSupervisor, "user_is_key_role(\$user, 'supervisor')\n        && user_can(\$user, 'ticket.view_all')"),
+        'ticket_scope() عضویت سوپروایز را سراسری می‌کند'
+    );
+    ok(
+        str_contains($authScopeSrcForSupervisor, "user_is_key_role(\$user, 'supervisor')\n        && \$permissionCheck(\$user, 'ticket.view_all')"),
+        'ticket_user_can_view() همان قاعده را برای تک‌درخواست اعمال می‌کند'
     );
 }
 

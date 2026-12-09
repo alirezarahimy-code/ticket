@@ -215,6 +215,12 @@ function ticket_user_can_view(array $ticket, array $user, callable|string|null $
     if (user_is_primary_admin($user)) {
         return true;
     }
+    // تصمیم مالک (۲۰۲۶-۱۲-۰۴): عضو فهرست سوپروایزر همهٔ درخواست‌ها را می‌بیند؛
+    // تا پیش از این، مدیرِ چارت با وجود بودن در فهرست، تنها دامنهٔ چارت را داشت.
+    if (function_exists('user_is_key_role') && user_is_key_role($user, 'supervisor')
+        && $permissionCheck($user, 'ticket.view_all')) {
+        return true;
+    }
     $ticketGroup = (string) ($ticket['service_group'] ?? '');
     if ($role === 'support_manager' && $ticketGroup !== 'support') {
         return false;
@@ -223,8 +229,12 @@ function ticket_user_can_view(array $ticket, array $user, callable|string|null $
         return false;
     }
     if ($role === 'manager' && empty(ticket_manager_scope_unit_ids($user))
-        && $ticketGroup !== user_service_group($user)) {
-        // مدیر بدون درخت سازمانی، همان رفتار قدیمی (فقط حوزهٔ خودش) را دارد.
+        && $ticketGroup !== user_service_group($user)
+        && !(in_array($ticketGroup, ['it', 'support'], true)
+            && function_exists('user_is_key_role')
+            && user_is_key_role($user, $ticketGroup === 'it' ? 'it_expert' : 'support_expert'))) {
+        // مدیر بدون درخت سازمانی، همان رفتار قدیمی (فقط حوزهٔ خودش) را دارد — مگر
+        // کارشناس IT/پشتیبانیِ تعیین‌شده باشد که دامنهٔ حوزه‌اش در ticket_scope() باز شده است.
         return false;
     }
     // کارشناس برگزیده در تنظیمات ← نقش‌ها: درخواست حوزهٔ خودش را می‌بیند و
@@ -598,6 +608,13 @@ function ticket_scope(array $user, string $alias = 't'): array
     $own = user_can($user, 'ticket.view_own');
     $unit = user_can($user, 'ticket.view_unit');
     if (is_global_ticket_role($role) && user_can($user, 'ticket.view_all')) return ['', []];
+    // تصمیم مالک (۲۰۲۶-۱۲-۰۴): «سوپروایز» در تنظیمات ← کاربران یک نقش اعطایی است و
+    // دارندهٔ آن — با هر نقش سیستمی (حتی مدیر چارت) — درخواست‌ها را سراسری می‌بیند.
+    // بدون این، مدیرِ چارت فقط دامنهٔ چارت/گروه خدمت را می‌گرفت و پنل سوپروایزر خالی بود.
+    if (function_exists('user_is_key_role') && user_is_key_role($user, 'supervisor')
+        && user_can($user, 'ticket.view_all')) {
+        return ['', []];
+    }
     // تصمیم مالک (۲۰۲۶-۱۱-۱۶): کارشناس برگزیده در تنظیمات ← نقش‌ها، صف همان حوزه را
     // می‌بیند — حتی اگر نقش سیستمی‌اش agent/manager نباشد. بدون این، مسئولِ تعیین‌شده
     // از فهرستش هیچ تیکتی نمی‌دید و ارجاع خودکار عملاً بی‌اثر می‌شد.
@@ -606,6 +623,8 @@ function ticket_scope(array $user, string $alias = 't'): array
     // تصمیم مالک (۲۰۲۶-۱۱-۱۶، تکمیل): کاربر می‌تواند **هم‌زمان** در هر دو فهرست باشد.
     // پیش از این elseif بود، پس کسی که هم کارشناس IT و هم پشتیبانی بود فقط حوزهٔ اول
     // را می‌دید. حالا هر دو حوزه با هم.
+    // تصمیم مالک (۲۰۲۶-۱۲-۰۴): «مدیرِ چارت» این‌جا بریده نمی‌شود؛ دامنهٔ کارشناس برای او
+    // در شاخهٔ مدیر به‌صورت **اتحاد** با دامنهٔ چارت اضافه می‌شود (نه جایگزین آن).
     if (function_exists('key_role_user_ids') && $unit && !in_array($role, ['support_manager', 'agent', 'manager'], true)) {
         $scopeGroups = [];
         if (in_array((int) ($user['id'] ?? 0), key_role_user_ids('it_expert'), true)) {
@@ -624,6 +643,28 @@ function ticket_scope(array $user, string $alias = 't'): array
     if (in_array($role, ['support_manager', 'agent', 'manager'], true)) {
         $group = $role === 'support_manager' ? 'support' : user_service_group($user);
         if ($unit && $role !== 'manager') return ["WHERE {$alias}.service_group = ?", [$group]];
+        // حوزه‌های کارشناسیِ تعیین‌شده برای این مدیر (ممکن است هر دو باشد).
+        $keyRoleGroups = [];
+        if ($role === 'manager' && function_exists('key_role_user_ids') && $unit) {
+            $keyUserId = (int) ($user['id'] ?? 0);
+            if (in_array($keyUserId, key_role_user_ids('it_expert'), true)) $keyRoleGroups[] = 'it';
+            if (in_array($keyUserId, key_role_user_ids('support_expert'), true)) $keyRoleGroups[] = 'support';
+        }
+        if ($role === 'manager' && $keyRoleGroups) {
+            // مدیر چارت + کارشناس IT/پشتیبانی تعیین‌شده: دیدن درخواست‌های حوزهٔ کارشناسی
+            // **به‌علاوهٔ** دامنهٔ چارت — بدون فیلتر گروه خدمت (پیش از این، جای دامنهٔ چارت
+            // را می‌گرفت و برای مدیرِ با گروه دیگر عملاً چیزی نمی‌دید).
+            $scopeIds = ticket_manager_scope_unit_ids($user);
+            [$tree, $treeParams] = ticket_requester_tree_predicate("{$alias}.requester_id", $scopeIds);
+            [$attrib, $attribParams] = ticket_attribution_predicate("{$alias}.requesting_unit_id", $scopeIds);
+            $parts = []; $params = [];
+            if ($own) { $parts[] = "{$alias}.requester_id = ?"; $params[] = (int) ($user['id'] ?? 0); }
+            $parts[] = $tree; $params = array_merge($params, $treeParams);
+            $parts[] = $attrib; $params = array_merge($params, $attribParams);
+            $parts[] = "{$alias}.service_group IN (" . implode(',', array_fill(0, count($keyRoleGroups), '?')) . ')';
+            array_push($params, ...$keyRoleGroups);
+            return ["WHERE (" . implode(' OR ', $parts) . ')', $params];
+        }
         if ($role === 'manager' && ticket_sole_unit_head($user)) {
             // مدیر واحدِ صرف: همان مرزِ «فضای مدیر واحد» — خودش + زیردرخت چارت + منتسب‌های همان زیردرخت؛ بدون فیلتر حوزهٔ خدمت.
             $scopeIds = ticket_manager_scope_unit_ids($user);

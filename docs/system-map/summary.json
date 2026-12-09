@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build_system_map.py",
-  "total_files_indexed": 1553,
-  "total_lines_indexed": 341619,
+  "total_files_indexed": 1555,
+  "total_lines_indexed": 341931,
   "categories": {
     "actions": 17,
     "api": 2,
@@ -13,7 +13,7 @@
     "cron": 23,
     "docs": 78,
     "food-web": 35,
-    "history-downloads": 115,
+    "history-downloads": 116,
     "history-updates": 430,
     "lib": 24,
     "migrations": 43,
@@ -21,11 +21,11 @@
     "preview": 9,
     "root-misc": 105,
     "sql-root": 46,
-    "tests": 278,
+    "tests": 279,
     "tools": 186,
     "workflows": 14
   },
-  "symbols": 8264,
+  "symbols": 8272,
   "routes": 421,
   "table_definitions": 471,
   "unique_tables": 89,

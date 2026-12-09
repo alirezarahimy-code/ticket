@@ -348,6 +348,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r3-cumulative-non-hwi.md	history-downloads	32
 downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	127	12993
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
+downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -408,7 +409,7 @@ downloads/TICKET-HARDENING-1.62.87-UPDATE-NOTE-fa.txt	history-downloads	113	7178
 downloads/TICKET-NUMBER-REPAIR-1.62.83-CHANGE-REPORT-fa.md	history-downloads	172	10838
 downloads/TICKET-NUMBER-REPAIR-1.62.83-UPDATE-NOTE-fa.txt	history-downloads	91	7839
 downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
-downloads/index.html	history-downloads	21	4992
+downloads/index.html	history-downloads	21	5271
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 food-order-import.php	core	480	26762
@@ -465,7 +466,7 @@ food-ticket-web/samples/employees-sample.csv	food-web	1	61
 food-ticket-web/template-bridge.js	food-web	26	1069
 food-ticket-window.php	core	335	15488
 food-ticket-worker-install-fa.html	root-misc	176	23682
-food-ticket.php	core	6490	326758
+food-ticket.php	core	6496	327559
 global-search.php	core	122	12781
 help-guide.php	core	785	162137
 holiday-board.php	core	75	8205
@@ -478,7 +479,7 @@ inventory.php	core	904	48725
 lib/activity-audit.php	lib	600	35057
 lib/asset-dedupe.php	lib	94	3055
 lib/asset-identity.php	lib	3	163
-lib/auth-scope.php	lib	702	38738
+lib/auth-scope.php	lib	743	42299
 lib/db-core.php	lib	637	28515
 lib/fa-digits.php	lib	264	14279
 lib/http-input.php	lib	24	671
@@ -494,7 +495,7 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	557	72778
+lib/release-notes.php	lib	559	74287
 lib/render.php	lib	279	22479
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
@@ -581,14 +582,14 @@ modules/request-center/WorkflowService.php	other	387	18766
 modules/request-center/lib/.htaccess	config	2	197
 modules/request-center/lib/client-assets.php	other	893	38139
 modules/request-center/lib/endpoints.php	other	236	14929
-modules/request-center/lib/functions.php	other	958	50112
+modules/request-center/lib/functions.php	other	981	51048
 modules/request-center/lib/governance.php	other	154	7442
 modules/request-center/lib/html-feedback.php	other	42	2091
 modules/request-center/lib/http-errors.php	other	111	8745
 modules/request-center/lib/navigation.php	other	111	6493
 modules/request-center/post-handler.php	other	192	10984
 organization.php	core	1105	54934
-permissions.php	core	981	52044
+permissions.php	core	984	52661
 persian-ticketing-full-install-fa.html	root-misc	150	19115
 preview/domain-scan-sim/index.html	preview	420	30494
 preview/food-release-download/index.html	preview	41	8141
@@ -668,7 +669,7 @@ tests/test_delivery_link_contract_static.py	tests	67	2620
 tests/test_duty_split_and_work_hours_static.py	tests	246	13020
 tests/test_fa_digits_output.py	tests	162	6408
 tests/test_food_absent_lunch_backend_static.py	tests	39	1714
-tests/test_food_absent_lunch_deputy_scope_static.py	tests	103	7291
+tests/test_food_absent_lunch_deputy_scope_static.py	tests	104	7436
 tests/test_food_absent_lunch_tab_static.py	tests	111	5086
 tests/test_food_aggregate_report_static.py	tests	148	7669
 tests/test_food_auto_receipts_scope_static.py	tests	70	3851
@@ -810,7 +811,7 @@ tests/test_release_1_62_94_static.py	tests	233	12513
 tests/test_release_1_62_9_manual_ticket_date_guest_static.py	tests	170	8680
 tests/test_release_1_63_10_leftover_route_compat.py	tests	36	1959
 tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
-tests/test_release_1_63_12_cumulative_non_hwi.py	tests	97	4813
+tests/test_release_1_63_12_cumulative_non_hwi.py	tests	100	4958
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
 tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
@@ -845,6 +846,7 @@ tests/test_session_boot_static.py	tests	142	6457
 tests/test_session_csrf_hardening_static.py	tests	188	9712
 tests/test_skill_manifest_static.py	tests	195	9080
 tests/test_startup_performance_static.py	tests	50	2638
+tests/test_supervisor_manager_scope_static.py	tests	89	3820
 tests/test_system_health_accuracy_static.py	tests	98	4779
 tests/test_system_health_audit_visibility_static.py	tests	80	4153
 tests/test_system_health_log_button_static.py	tests	38	1890
@@ -885,7 +887,7 @@ tests/test_triangle_effect_static.py	tests	101	4766
 tests/test_tts_normalize_static.py	tests	55	3543
 tests/test_update_manifest_guard_static.py	tests	58	2426
 tests/test_user_access_groups_static.py	tests	89	5944
-tests/test_version_source_of_truth_static.py	tests	259	13068
+tests/test_version_source_of_truth_static.py	tests	256	12713
 tests/test_windows_logging_static.py	tests	77	3319
 tests/tts_listen_checklist_fa.md	tests	34	1616
 tests/tts_normalize_test.php	tests	188	7738
@@ -938,7 +940,7 @@ tools/build_manual_guest_package.py	tools	327	13423
 tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
-tools/build_release_1_63_12.py	tools	135	6540
+tools/build_release_1_63_12.py	tools	141	7264
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
@@ -1043,7 +1045,7 @@ tools/test_global_search_offline.php	tools	121	8169
 tools/test_group_flow_offline.php	tools	708	37307
 tools/test_guest_cap_offline.php	tools	89	6047
 tools/test_it_expert_routing_offline.php	tools	282	13659
-tools/test_key_roles_composition_offline.php	tools	193	9423
+tools/test_key_roles_composition_offline.php	tools	198	10045
 tools/test_live_ui_node.js	tools	321	20934
 tools/test_login_and_asset_names_r15_offline.php	tools	373	29690
 tools/test_manual_guest_delivery_offline.php	tools	301	15347
@@ -1064,7 +1066,7 @@ tools/test_selftest_offline.php	tools	281	14547
 tools/test_smb_collect_offline.php	tools	76	4979
 tools/test_source_delete_offline.php	tools	217	10422
 tools/test_source_time_delete_offline.php	tools	97	5382
-tools/test_supervisor_grant_runtime.php	tools	100	5442
+tools/test_supervisor_grant_runtime.php	tools	101	5516
 tools/test_ticket_txn_offline.php	tools	240	11758
 tools/test_traffic_form_offline.php	tools	74	2913
 tools/test_traffic_import_offline.php	tools	178	12512
