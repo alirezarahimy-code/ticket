@@ -115,9 +115,13 @@ def test_internal_modules_refuse_direct_http_access():
         assert "defined('APP_ROOT') || exit;" in source[:500], f"{module} is directly reachable"
 
 
-def test_it_ticket_asset_reference_obeys_asset_own_unit_scope():
+def test_it_ticket_asset_reference_validates_official_selectable_asset():
     source = read("modules/request-center/Actions/ticket-actions.php")
     handler = section(source, "$assetId = (int) ($_POST['asset_id']", "$supportLocation = post_value")
-    assert "user_service_group($user) === 'it'" in handler
-    assert "asset_scope($user, 'a')" in handler
-    assert "assetScopeParams" in handler
+    assert "if ($serviceGroup !== 'it')" in handler
+    assert "$assetId = null;" in handler
+    assert "request_center_find_selectable_asset_by_id($assetId)" in handler
+    assert "request_center_find_selectable_asset_by_exact_name" in handler
+    # صفحات مدیریتی شناسنامه‌های فنی همچنان از asset_scope در lib/auth-scope.php محافظت می‌شوند.
+    auth_scope = read("lib/auth-scope.php")
+    assert "function asset_scope(" in auth_scope

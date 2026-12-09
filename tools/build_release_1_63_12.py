@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the non-HWI cumulative 1.63.12 update from the verified 1.63.11 package."""
+"""Build the non-HWI cumulative 1.63.12 update (r6) from the verified 1.63.11 package."""
 from __future__ import annotations
 
 import hashlib
@@ -10,19 +10,66 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.63.12"
 REQUIRES = "1.63.7"
-DATE = (2026, 11, 19, 12, 0, 0)
-SLUG = "r1-cumulative-non-hwi"
+DATE = (2026, 12, 4, 15, 0, 0)
+SLUG = "r6-cumulative-non-hwi"
+PACKAGE_DATE = "20261204"
 MIGRATIONS = ("042-food-invoice-finalization-state.sql",)
 BASE_PACKAGE = ROOT / "downloads/ticket-update-1.63.11-r1-leftover-people-completeness-20261119.zip"
-REPORT = "downloads/CHANGE-REPORT-FA-1.63.12-r1-cumulative-non-hwi.md"
-TEST = "tests/test_release_1_63_12_cumulative_non_hwi.py"
+REPORT_R1 = "downloads/CHANGE-REPORT-FA-1.63.12-r1-cumulative-non-hwi.md"
+REPORT_R2 = "downloads/CHANGE-REPORT-FA-1.63.12-r2-cumulative-non-hwi.md"
+REPORT_R3 = "downloads/CHANGE-REPORT-FA-1.63.12-r3-cumulative-non-hwi.md"
+REPORT_R4 = "downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md"
+REPORT_R5 = "downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md"
+REPORT_R6 = "downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md"
+TEST_RELEASE = "tests/test_release_1_63_12_cumulative_non_hwi.py"
+TEST_RC_CLIENT_ASSET = "tests/test_request_center_it_client_asset_static.py"
+TEST_ROUTE_SEC = "tests/test_route_security_static.py"
+TEST_PRINT_FONT = "tests/test_food_print_font_and_worker_task_static.py"
 ADDITIONS = (
     "README.md",
     "VERSION",
+    "asset-names.php",
+    "chatbot.php",
+    "help-guide.php",
     "lib/release-notes.php",
-    REPORT,
-    TEST,
+    "lib/render.php",
+    "modules/request-center/Actions/service-actions.php",
+    "modules/request-center/Actions/ticket-actions.php",
+    "modules/request-center/Assets/request-center.js",
+    "modules/request-center/Pages/create.php",
+    "modules/request-center/Pages/detail.php",
+    "modules/request-center/Pages/services.php",
+    "modules/request-center/RequestCenterRepository.php",
+    "modules/request-center/lib/client-assets.php",
+    "modules/request-center/lib/functions.php",
+    "modules/request-center/lib/http-errors.php",
+    "modules/request-center/post-handler.php",
+    "organization.php",
+    "request-center.php",
+    REPORT_R1,
+    REPORT_R2,
+    REPORT_R3,
+    REPORT_R4,
+    REPORT_R5,
+    REPORT_R6,
+    TEST_RELEASE,
+    TEST_RC_CLIENT_ASSET,
+    TEST_ROUTE_SEC,
+    TEST_PRINT_FONT,
+    "assets/fonts/Vazirmatn-Bold.ttf",
+    "assets/fonts/Vazirmatn-Regular.ttf",
+    "assets/fonts/README.md",
+    "food-ticket-selftest.php",
+    "food-ticket-netprint.php",
+    "food-ticket-runtime.php",
+    "food-ticket-templates.php",
+    "food-ticket-web/assets/food-designer.js",
+    "cron/food_ticket_worker.php",
+    "run-food-worker-service.cmd",
+    "tools/prewindow_check.php",
     "tools/build_release_1_63_12.py",
+    "tools/diagnose_food_full.php",
+    "tools/diagnose_food_worker.php",
 )
 
 
@@ -68,18 +115,18 @@ def main() -> None:
         "name": f"ticket-update-{VERSION}-{SLUG}",
         "version": VERSION,
         "requires_version": REQUIRES,
-        "date": "2026-11-19",
-        "title": "انتشار تجمیعی رسمی ۱٫۶۳٫۱۲ بدون ماژول مستقل شناسنامه‌های فنی",
+        "date": "2026-12-04",
+        "title": "انتشار تجمیعی رسمی ۱٫۶۳٫۱۲ (ویرایش ششم: اصلاحات تجمعی، فونت چاپ فیش، رفع هشدار قفل Worker و چاپ کاغذ با فونت همراه سامانه در چاپ ویندوز)",
         "migrations": list(MIGRATIONS),
         "release_status": "RELEASE",
         "files": sorted(files),
         "sha256": {name: digest(files[name]) for name in sorted(files)},
-        "description": "Cumulative non-HWI release. Carries the verified 1.63.11 payload, including all active-account leftover-food distribution fixes and prior cumulative corrections, under the official 1.63.12 version marker. Re-applies migration 042 idempotently to ensure the food invoice finalization column and index; no Hardware Inventory module is included.",
+        "description": "Cumulative non-HWI 1.63.12 (r6) release. GDI+ (Windows spooler) printing now loads storage/fonts and assets/fonts privately (PrivateFontCollection) so paper uses the bundled font instead of silent Tahoma, last raster sent to the printer is saved and shown in the self-test, on top of r5 (false stale-lock warning) and r4: Bundles Persian TTF fonts and makes receipt printing use the designed template renderer and the same font the server can actually load (no silent Tahoma substitution), logs every print-path fallback, fixes the false 'food-ticket-worker task not found' self-test warning by resolving the real FoodTicket-Worker task name, and retains all r3 fixes (client-assets.php db_column_present/ldap_cfg signatures, Service Catalog cross-domain category self-healing, official searchable IT system directory, client Computer Name auto-detection) plus the full 1.63.11 cumulative payload and idempotent migration 042.",
     }
     entries = {"manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
     entries.update({f"files/{name}": value for name, value in files.items()})
     entries.update({f"migrations/{name}": value for name, value in migrations.items()})
-    output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-20261119.zip"
+    output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-{PACKAGE_DATE}.zip"
     sha = write_zip(output, entries)
     print(f"UPDATE {output.name} files={len(files)} bytes={output.stat().st_size} sha256={sha}")
 

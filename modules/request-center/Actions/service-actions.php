@@ -51,10 +51,18 @@ if (!defined('APP_ROOT')) {
             if ($serviceGroup === 'support') {
                 $defaultType = in_array($defaultType, ['incident', 'request'], true) ? $defaultType : 'request';
             }
+            $categoryId = (int) ($_POST['category_id'] ?? 0) ?: null;
+            if ($categoryId !== null) {
+                $categoryCheck = db()->prepare('SELECT service_group FROM categories WHERE id = ? AND is_active = 1 LIMIT 1');
+                $categoryCheck->execute([$categoryId]);
+                if ((string) $categoryCheck->fetchColumn() !== $serviceGroup) {
+                    throw new RuntimeException('دسته‌بندی انتخاب‌شده با حوزه خدمت سازگار نیست؛ دسته‌بندی هم‌حوزه یا «بدون دسته» را انتخاب کنید.');
+                }
+            }
             $pdo = db();
             $pdo->beginTransaction();
             try {
-                $pdo->prepare('INSERT INTO service_catalog (name, code, description, service_group, default_priority, department_id, category_id, handling_unit_id, requires_asset, default_ticket_type, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$name, $code, post_value('service_description'), $serviceGroup, $priority, (int) ($_POST['department_id'] ?? 0) ?: null, (int) ($_POST['category_id'] ?? 0) ?: null, $handlingUnitId, $serviceGroup === 'it' ? 1 : 0, $defaultType, $serviceAdmin['id']]);
+                $pdo->prepare('INSERT INTO service_catalog (name, code, description, service_group, default_priority, department_id, category_id, handling_unit_id, requires_asset, default_ticket_type, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$name, $code, post_value('service_description'), $serviceGroup, $priority, (int) ($_POST['department_id'] ?? 0) ?: null, $categoryId, $handlingUnitId, $serviceGroup === 'it' ? 1 : 0, $defaultType, $serviceAdmin['id']]);
                 $serviceId = (int) $pdo->lastInsertId();
                 save_audit_required((int) $serviceAdmin['id'], 'service_created', null, ['service_id' => $serviceId, 'name' => $name, 'code' => $code]);
                 db_commit('request-center.php');
@@ -109,11 +117,24 @@ if (!defined('APP_ROOT')) {
                 $defaultType = in_array($defaultType, ['incident', 'request'], true) ? $defaultType : 'request';
             }
             $categoryId = (int) post_value('category_id', '0') ?: null;
+            if ($categoryId !== null) {
+                $categoryCheck = db()->prepare('SELECT service_group FROM categories WHERE id = ? AND is_active = 1 LIMIT 1');
+                $categoryCheck->execute([$categoryId]);
+                if ((string) $categoryCheck->fetchColumn() !== $serviceGroup) {
+                    throw new RuntimeException('دسته‌بندی انتخاب‌شده با حوزه خدمت سازگار نیست؛ دسته‌بندی هم‌حوزه یا «بدون دسته» را انتخاب کنید.');
+                }
+            }
             $handlingUnitId = (int) post_value('handling_unit_id', '0') ?: null;
             if ($handlingUnitId === null) {
                 $unitQuery = db()->prepare('SELECT id FROM handling_units WHERE code = ? LIMIT 1');
                 $unitQuery->execute([$serviceGroup]);
                 $handlingUnitId = (int) ($unitQuery->fetchColumn() ?: 0) ?: null;
+            } else {
+                $unitCheck = db()->prepare('SELECT code FROM handling_units WHERE id = ? AND is_active = 1 LIMIT 1');
+                $unitCheck->execute([$handlingUnitId]);
+                if ((string) $unitCheck->fetchColumn() !== $serviceGroup) {
+                    throw new RuntimeException('واحد رسیدگی باید با حوزه خدمت یکسان باشد.');
+                }
             }
             $pdo = db();
             $pdo->beginTransaction();

@@ -63,31 +63,18 @@ if ($page === 'new-ticket') {
         $subjectDefault = mb_substr(trim((string) ($_GET['subject'] ?? '')), 0, 255, 'UTF-8');
         $descriptionDefault = mb_substr(trim((string) ($_GET['description'] ?? '')), 0, 5000, 'UTF-8');
     }
+    require_once dirname(__DIR__) . '/lib/client-assets.php';
     $categories = db()->query('SELECT * FROM categories WHERE is_active = 1 ORDER BY service_group, name')->fetchAll();
     $clientIp = inventory_client_ip();
-    $limitedAssetScope = !is_staff_role((string) $user['role']) && !is_it_agent($user);
-    if ($limitedAssetScope) {
-        // برای کاربر عادی فقط سیستم‌های متعلق به خودش یا همین کلاینت را حتی در HTML هم بارگذاری کن.
-        $assetQuery = db()->prepare('SELECT id, asset_tag, hostname, owner_user_id, ip_address FROM assets WHERE owner_user_id = ? OR (? <> "" AND ip_address = ?) ORDER BY hostname');
-        $assetQuery->execute([(int) $user['id'], $clientIp, $clientIp]);
-        $allAssets = $assetQuery->fetchAll();
-    } else {
-        [$assetWhere, $assetParams] = asset_scope($user, 'a');
-        $assetQuery = db()->prepare('SELECT a.id, a.asset_tag, a.hostname, a.owner_user_id, a.ip_address FROM assets a ' . ($assetWhere !== '' ? $assetWhere : '') . ' ORDER BY a.hostname');
-        $assetQuery->execute($assetParams);
-        $allAssets = $assetQuery->fetchAll();
+    $userAssets = request_center_selectable_assets($retryAssetId);
+    if ($userAssets === []) {
+        // اگر جدول assets هنوز هیچ سیستم نام‌گذاری‌شده‌ای ندارد، همگام‌سازی سبک AD را بی‌درنگ امتحان کن.
+        request_center_sync_ad_computers_if_stale(false);
+        $userAssets = request_center_selectable_assets($retryAssetId);
     }
-    $clientAssetId = 0;
-    $ownAssets = [];
-    $otherAssets = [];
-    foreach ($allAssets as $assetRow) {
-        $isOwner = (int) $assetRow['owner_user_id'] === (int) $user['id'];
-        $isHere = $clientIp !== '' && trim((string) $assetRow['ip_address']) === $clientIp;
-        if ($isHere && !$clientAssetId) { $clientAssetId = (int) $assetRow['id']; }
-        if ($isOwner || $isHere) { $ownAssets[] = $assetRow; } else { $otherAssets[] = $assetRow; }
-    }
-    $userAssets = array_merge($ownAssets, $otherAssets);
-    $autoAssetId = $clientAssetId ?: (count($userAssets) === 1 ? (int) $userAssets[0]['id'] : 0);
+    $clientDetection = request_center_detect_client_computer($user, $clientIp, $userAssets, false);
+    $autoAssetId = (int) ($clientDetection['id'] ?? 0);
+    $autoAssetSource = (string) ($clientDetection['source'] ?? '');
     $departments = [];
     // بخش‌های سازمانی از چارت سازمانی (org_units) خوانده می‌شوند و برای همهٔ نقش‌ها
     // نمایش داده می‌شوند تا درخواست به بخش انتخاب‌شده مسیردهی شود.
@@ -158,9 +145,15 @@ if ($page === 'new-ticket') {
 .ticket-number-box strong{font-size:17px;color:#1f548f;direction:ltr;font-variant-numeric:tabular-nums}
 .form-grid fieldset.service-fields{grid-column:1/-1;margin:0;padding:16px;border:1px solid #dfe7f0;border-radius:12px;background:#fbfcfe}
 .form-grid fieldset.service-fields legend{padding:0 8px;color:#254f7e;font-size:13px}
-.form-grid .asset-results{max-height:220px;overflow:auto;border:1px solid #dce5f0;border-radius:9px;background:#fff}
-.form-grid .asset-results [role=option]{padding:9px 12px;cursor:pointer}
-.form-grid .asset-results [role=option]:hover{background:#eff6ff}
+.form-grid .asset-combo-box{position:relative;display:flex;align-items:center}
+.form-grid .asset-combo-box .asset-search{padding-left:36px}
+.form-grid .asset-clear-btn{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#eef2f8;color:#4a5d78;font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.form-grid .asset-clear-btn:hover{background:#dce6f5;color:#1d4f86}
+.form-grid .asset-clear-btn[hidden]{display:none!important}
+.form-grid .asset-results{max-height:240px;overflow:auto;border:1px solid #dce5f0;border-radius:9px;background:#fff;box-shadow:0 8px 20px rgba(20,45,80,.08)}
+.form-grid .asset-results [role=option]{padding:9px 12px;cursor:pointer;direction:ltr;text-align:right;unicode-bidi:plaintext}
+.form-grid .asset-results [role=option]:hover,.form-grid .asset-results [role=option].active{background:#eff6ff;color:#1d4f86}
+.form-grid .asset-results [role=option][aria-selected=true]{font-weight:700;background:#e8f1fd}
 .form-grid .file-input{padding:14px;border:1px dashed #b8c9dc;border-radius:11px;background:#f9fbfe}
 .form-grid input[type=file]{max-width:100%;font-size:12px}
 .form-card .actions{display:flex;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid #edf1f6}
@@ -221,13 +214,17 @@ if ($page === 'new-ticket') {
     } else {
         echo '<label>بخش سازمانی درخواست‌کننده<input value="هیچ بخش سازمانی‌ای در چارت سازمانی تعریف نشده است" readonly></label>';
     }
-     echo '<label>اولویت<select name="priority"><option value="">پیش‌فرض خدمت</option><option value="normal"' . ($retryPriority === 'normal' ? ' selected' : '') . '>عادی</option><option value="urgent"' . ($retryPriority === 'urgent' ? ' selected' : '') . '>فوری</option><option value="critical"' . ($retryPriority === 'critical' ? ' selected' : '') . '>حیاتی</option></select></label><label class="ticket-asset-field" data-asset-combo data-asset-required-group="it">سیستم مرتبط <span class="auto-label" data-asset-label>پس از انتخاب خدمت مشخص می‌شود</span><input type="text" id="asset-search" class="asset-search" placeholder="جستجوی سیستم (نام رایانه، شماره اموال یا پلاک)" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="asset-results" aria-required="false"><select name="asset_id" id="asset-selector" class="asset-native" tabindex="-1" aria-hidden="true"><option value="">بدون سیستم خاص / انتخاب نشده</option>';
+     $selectedAssetInitial = $retryAssetId > 0 ? $retryAssetId : $autoAssetId;
+     $assetLabelInitial = ($selectedAssetInitial > 0 && $retryAssetId === 0 && $autoAssetSource !== '')
+         ? 'تشخیص خودکار (قابل تغییر)'
+         : 'الزامی برای خدمات IT';
+     echo '<label>اولویت<select name="priority"><option value="">پیش‌فرض خدمت</option><option value="normal"' . ($retryPriority === 'normal' ? ' selected' : '') . '>عادی</option><option value="urgent"' . ($retryPriority === 'urgent' ? ' selected' : '') . '>فوری</option><option value="critical"' . ($retryPriority === 'critical' ? ' selected' : '') . '>حیاتی</option></select></label><label class="ticket-asset-field" data-asset-combo data-asset-required-group="it" data-auto-asset-id="' . (int) $autoAssetId . '" data-auto-source="' . e($autoAssetSource) . '" data-has-retry="' . ($retryAssetId > 0 ? '1' : '0') . '">سیستم مرتبط <span class="auto-label" data-asset-label>' . e($assetLabelInitial) . '</span><div class="asset-combo-box"><input type="text" id="asset-search" name="asset_search_text" class="asset-search" placeholder="جستجو و انتخاب نام سیستم (مثلاً نام رایانه، کد اموال یا پلاک)" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="asset-results" aria-required="true"><button type="button" class="asset-clear-btn" data-asset-clear hidden aria-label="تغییر یا پاک‌کردن سیستم انتخاب‌شده" title="تغییر سیستم">×</button></div><select name="asset_id" id="asset-selector" class="asset-native" tabindex="-1" aria-hidden="true"><option value="">بدون سیستم خاص / انتخاب نشده</option>';
      foreach ($userAssets as $asset) {
           // The choice label is exactly the computer's displayed name; asset tags,
-          // IPs and automatic "current system" suffixes belong in other fields.
-          echo '<option value="' . (int) $asset['id'] . '" ' . ((int) $asset['id'] === ($retryAssetId > 0 ? $retryAssetId : $autoAssetId) ? 'selected' : '') . '>' . e(asset_name_or($asset['hostname'])) . '</option>';
+          // IPs and automatic status text belong outside <option>.
+          echo '<option value="' . (int) $asset['id'] . '" data-search="' . e((string) ($asset['search_tokens'] ?? '')) . '" ' . ((int) $asset['id'] === $selectedAssetInitial ? 'selected' : '') . '>' . e(asset_name_or($asset['hostname'])) . '</option>';
      }
-       echo '</select><div class="asset-results" id="asset-results" role="listbox" hidden></div><small class="field-help">برای همهٔ خدمات IT، انتخاب سیستم مرتبط از شناسنامهٔ فنی الزامی است. نام رایانه، شمارهٔ اموال یا پلاک را جست‌وجو و از فهرست انتخاب کنید.</small><small class="field-error" data-asset-error hidden></small></label><label class="support-field">محل خدمت / اتاق<span class="auto-label">برای پشتیبانی الزامی</span><input name="support_location" value="' . e($retrySupportLocation) . '" placeholder="ساختمان، طبقه، اتاق یا محل دقیق"></label><label class="support-field">تجهیز یا مورد درخواست<textarea name="support_equipment" rows="2" placeholder="مثلاً صندلی، میز، پرینتر عمومی یا تجهیزات اتاق">' . e($retrySupportEquipment) . '</textarea></label>' . ((is_staff_role($user['role']) || is_it_agent($user)) ? '<label>ارجاع به درخواست قبلی (اختیاری، کارشناسان)<input type="number" name="parent_ticket_id" value="' . ($retryParentTicketId > 0 ? $retryParentTicketId : '') . '" placeholder="شناسه داخلی درخواست"></label>' : '') . '<label class="full">شرح کامل مشکل<textarea name="description" required rows="8" placeholder="چه اتفاقی افتاده؟ از چه زمانی؟ چه پیامی می‌بینید؟">' . e($descriptionDefault) . '</textarea></label>';
+       echo '</select><div class="asset-results" id="asset-results" role="listbox" hidden></div><small class="field-help" data-asset-help>برای همهٔ خدمات IT، انتخاب سیستم مرتبط از فهرست رسمی الزامی است؛ نام سیستم شما خودکار تشخیص داده می‌شود و در صورت نیاز می‌توانید آن را جست‌وجو و تغییر دهید.</small><small class="field-error" data-asset-error hidden></small></label><label class="support-field">محل خدمت / اتاق<span class="auto-label">برای پشتیبانی الزامی</span><input name="support_location" value="' . e($retrySupportLocation) . '" placeholder="ساختمان، طبقه، اتاق یا محل دقیق"></label><label class="support-field">تجهیز یا مورد درخواست<textarea name="support_equipment" rows="2" placeholder="مثلاً صندلی، میز، پرینتر عمومی یا تجهیزات اتاق">' . e($retrySupportEquipment) . '</textarea></label>' . ((is_staff_role($user['role']) || is_it_agent($user)) ? '<label>ارجاع به درخواست قبلی (اختیاری، کارشناسان)<input type="number" name="parent_ticket_id" value="' . ($retryParentTicketId > 0 ? $retryParentTicketId : '') . '" placeholder="شناسه داخلی درخواست"></label>' : '') . '<label class="full">شرح کامل مشکل<textarea name="description" required rows="8" placeholder="چه اتفاقی افتاده؟ از چه زمانی؟ چه پیامی می‌بینید؟">' . e($descriptionDefault) . '</textarea></label>';
       foreach ($serviceFields as $serviceId => $fields) {
           if (!$fields) { continue; }
           echo '<fieldset class="service-fields" data-service-fields="' . $serviceId . '"><legend>اطلاعات تکمیلی خدمت</legend><div class="form-grid">';
@@ -257,27 +254,75 @@ if ($page === 'new-ticket') {
  var groupInputs=Array.prototype.slice.call(form.querySelectorAll("[name=\"service_group\"]"));
  var assetWrap=form.querySelector("[data-asset-combo]"),assetSearch=document.getElementById("asset-search");
  var assetSelect=document.getElementById("asset-selector"),assetResults=document.getElementById("asset-results");
+ var assetClear=form.querySelector("[data-asset-clear]"),assetLabel=form.querySelector("[data-asset-label]");
  var assetError=form.querySelector("[data-asset-error]"),numberBox=form.querySelector(".ticket-number-box");
  var numberPreview=document.getElementById("ticket-number-preview");
- var assetOptions=assetSelect?Array.prototype.slice.call(assetSelect.options).slice(1):[];
  var supportFields=Array.prototype.slice.call(form.querySelectorAll(".support-field"));
  var customFields=Array.prototype.slice.call(form.querySelectorAll("[data-service-fields]"));
  var submit=form.querySelector("button[type=\"submit\"]");
-  var attachment=form.querySelector("[name=attachment]"),attachmentFeedback=form.querySelector("[data-attachment-feedback]");
+ var attachment=form.querySelector("[name=attachment]"),attachmentFeedback=form.querySelector("[data-attachment-feedback]");
+ var userTouchedAsset=assetWrap&&assetWrap.dataset.hasRetry==="1";
+ var detectedAssetId=assetWrap?String(assetWrap.dataset.autoAssetId||""):"";
+ var digitMap={"۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9","٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9"};
+ function normText(str){
+  return String(str||"").replace(/[۰-۹٠-٩]/g,function(ch){return digitMap[ch]||ch;}).trim().toLocaleLowerCase();
+ }
+ function getAssetOptions(){return assetSelect?Array.prototype.slice.call(assetSelect.options).slice(1):[];}
+ var assetOptions=getAssetOptions();
+ function updateClearBtn(){
+  if(!assetClear||!assetSearch)return;
+  assetClear.hidden=group()!=="it"||(!assetSearch.value&&(!assetSelect||!assetSelect.value));
+ }
  function group(){var selected=groupInputs.find(function(input){return input.checked;});return selected?selected.value:"it";}
  function selectedService(){return service&&service.selectedOptions.length?service.selectedOptions[0]:null;}
+ function applyAssetSelection(option,isAuto){
+  if(!assetSelect||!assetSearch||!option)return;
+  assetSelect.value=option.value;
+  assetSearch.value=option.text;
+  if(assetResults)assetResults.hidden=true;
+  assetSearch.setAttribute("aria-expanded","false");
+  assetSearch.removeAttribute("aria-activedescendant");
+  assetSearch.setCustomValidity("");
+  assetActiveIndex=-1;
+  if(assetLabel)assetLabel.textContent=isAuto?"تشخیص خودکار (قابل تغییر)":"انتخاب‌شده از فهرست رسمی";
+  if(assetLive)assetLive.textContent="سیستم "+option.text+" انتخاب شد.";
+  if(assetError)assetError.hidden=true;
+  updateClearBtn();
+ }
+ function bindExactTypedAsset(){
+  if(!assetSelect||!assetSearch||assetSelect.value)return false;
+  var q=normText(assetSearch.value);
+  if(!q)return false;
+  var exact=assetOptions.filter(function(opt){return normText(opt.text)===q;});
+  if(exact.length===1){
+   applyAssetSelection(exact[0],false);
+   return true;
+  }
+  return false;
+ }
  function renderAssets(query){
   if(!assetResults||!assetSearch)return;
-  var q=(query||"").trim().toLocaleLowerCase();
-  var matches=assetOptions.filter(function(option){return !q||option.text.toLocaleLowerCase().indexOf(q)!==-1;}).slice(0,40);
+  assetOptions=getAssetOptions();
+  var q=normText(query||"");
+  var matches=assetOptions.filter(function(option){
+   if(!q)return true;
+   var hay=normText(option.text+" "+(option.dataset.search||""));
+   return hay.indexOf(q)!==-1;
+  });
   assetResults.innerHTML="";
-  matches.forEach(function(option){
-   var item=document.createElement("div");item.setAttribute("role","option");item.tabIndex=-1;item.id="asset-option-"+matches.indexOf(option);item.dataset.value=option.value;item.textContent=option.text;item.setAttribute("aria-selected","false");
-   function choose(){assetSelect.value=option.value;assetSearch.value=option.text;assetResults.hidden=true;assetSearch.setAttribute("aria-expanded","false");assetSearch.removeAttribute("aria-activedescendant");assetSearch.setCustomValidity("");assetActiveIndex=-1;if(assetLive)assetLive.textContent="سیستم "+option.text+" انتخاب شد.";if(assetError)assetError.hidden=true;}
+  var selectedIdx=-1;
+  matches.forEach(function(option,idx){
+   var isCurrent=!!(assetSelect&&assetSelect.value&&option.value===assetSelect.value);
+   if(isCurrent)selectedIdx=idx;
+   var item=document.createElement("div");item.setAttribute("role","option");item.tabIndex=-1;item.id="asset-option-"+idx;item.dataset.value=option.value;item.textContent=option.text;item.setAttribute("aria-selected",isCurrent?"true":"false");
+   function choose(){userTouchedAsset=true;applyAssetSelection(option,false);}
    item.addEventListener("click",choose);item.addEventListener("keydown",function(event){if(event.key==="Enter"||event.key===" "){event.preventDefault();choose();}});
    assetResults.appendChild(item);
   });
   assetResults.hidden=matches.length===0;assetSearch.setAttribute("aria-expanded",matches.length?"true":"false");
+  if(selectedIdx>=0&&!q&&assetResults.children[selectedIdx]){
+   assetResults.children[selectedIdx].scrollIntoView({block:"nearest"});
+  }
  }
 
  var assetActiveIndex=-1;
@@ -304,12 +349,13 @@ if ($page === 'new-ticket') {
    var active=g==="support";label.hidden=!active;
    Array.prototype.forEach.call(label.querySelectorAll("input,textarea,select"),function(input){input.disabled=!active;input.required=active&&input.name==="support_location";});
   });
-  var requiresAsset=!!opt&&g==="it"&&opt.dataset.requiresAsset==="1";
+  var requiresAsset=g==="it";
   if(assetWrap){assetWrap.hidden=g!=="it";assetSearch.disabled=g!=="it";assetSearch.required=requiresAsset;assetSearch.setAttribute("aria-required",requiresAsset?"true":"false");}
   if(assetSelect){assetSelect.disabled=g!=="it";assetSelect.required=false;}
   if(!requiresAsset&&assetSearch){assetSearch.setCustomValidity("");if(assetError)assetError.hidden=true;}
   if(numberBox&&numberPreview){numberPreview.textContent=g==="support"?numberBox.dataset.nextSupport:numberBox.dataset.nextIt;}
   if(submit)submit.disabled=false;
+  updateClearBtn();
  }
  if(attachment){
    attachment.addEventListener("change",function(){
@@ -320,35 +366,121 @@ if ($page === 'new-ticket') {
     if(attachmentFeedback)attachmentFeedback.textContent=file.name+" · "+(file.size/1024/1024).toFixed(2)+" مگابایت";
    });
   }
-  if(service)service.addEventListener("change",sync);
- groupInputs.forEach(function(input){input.addEventListener("change",function(){if(service)service.value="";if(assetSelect)assetSelect.value="";if(assetSearch)assetSearch.value="";sync();});});
+ if(service)service.addEventListener("change",sync);
+ groupInputs.forEach(function(input){input.addEventListener("change",function(){
+  if(service)service.value="";
+  if(group()!=="it"){
+   if(assetSelect)assetSelect.value="";
+   if(assetSearch)assetSearch.value="";
+  }else if(assetSelect&&!assetSelect.value&&detectedAssetId&&detectedAssetId!=="0"){
+   var autoOpt=getAssetOptions().find(function(o){return o.value===detectedAssetId;});
+   if(autoOpt)applyAssetSelection(autoOpt,true);
+  }
+  sync();
+ });});
+ if(assetClear){
+  assetClear.addEventListener("click",function(){
+   userTouchedAsset=true;
+   if(assetSelect)assetSelect.value="";
+   if(assetSearch){assetSearch.value="";assetSearch.setCustomValidity("");assetSearch.focus();}
+   if(assetLabel)assetLabel.textContent="الزامی برای خدمات IT";
+   updateClearBtn();
+   renderAssets("");
+  });
+ }
  if(assetSearch){
-  assetSearch.addEventListener("input",function(){if(assetSelect)assetSelect.value="";assetActiveIndex=-1;assetSearch.removeAttribute("aria-activedescendant");renderAssets(assetSearch.value);if(assetLive){var count=assetItems().length;assetLive.textContent=count?count+" سیستم در فهرست؛ با کلیدهای جهت‌دار انتخاب کنید.":"سیستمی با این عبارت پیدا نشد.";}});
-  assetSearch.addEventListener("focus",function(){renderAssets(assetSearch.value);});
+  assetSearch.addEventListener("input",function(){
+   userTouchedAsset=true;
+   if(assetSelect)assetSelect.value="";
+   if(assetLabel)assetLabel.textContent="الزامی برای خدمات IT";
+   assetActiveIndex=-1;
+   assetSearch.removeAttribute("aria-activedescendant");
+   assetSearch.setCustomValidity("");
+   updateClearBtn();
+   renderAssets(assetSearch.value);
+   if(assetLive){var count=assetItems().length;assetLive.textContent=count?count+" سیستم در فهرست؛ با کلیدهای جهت‌دار انتخاب کنید.":"سیستمی با این عبارت پیدا نشد.";}
+  });
+  assetSearch.addEventListener("focus",function(){
+   // اگر سیستمی از قبل انتخاب شده، همهٔ سیستم‌ها را نشان بده تا تغییر آن با یک کلیک انجام شود.
+   renderAssets(assetSelect&&assetSelect.value?"":assetSearch.value);
+  });
+  assetSearch.addEventListener("click",function(){
+   if(assetResults&&assetResults.hidden){
+    renderAssets(assetSelect&&assetSelect.value?"":assetSearch.value);
+   }
+  });
   assetSearch.addEventListener("keydown",function(event){
-   if(event.key==="ArrowDown"&&!assetResults.hidden){event.preventDefault();focusAsset(assetActiveIndex+1);}
+   if(event.key==="ArrowDown"){event.preventDefault();if(assetResults.hidden)renderAssets(assetSelect&&assetSelect.value?"":assetSearch.value);focusAsset(assetActiveIndex+1);}
    if(event.key==="ArrowUp"&&!assetResults.hidden){event.preventDefault();focusAsset(assetActiveIndex<0?assetItems().length-1:assetActiveIndex-1);}
    if(event.key==="Home"&&!assetResults.hidden){event.preventDefault();focusAsset(0);}
    if(event.key==="End"&&!assetResults.hidden){event.preventDefault();focusAsset(assetItems().length-1);}
    if(event.key==="Enter"&&!assetResults.hidden&&assetActiveIndex>=0){event.preventDefault();var active=assetItems()[assetActiveIndex];if(active)active.click();}
    if(event.key==="Escape"){assetResults.hidden=true;assetSearch.setAttribute("aria-expanded","false");assetSearch.removeAttribute("aria-activedescendant");assetActiveIndex=-1;}
   });
-  assetSearch.addEventListener("blur",function(){window.setTimeout(function(){if(assetResults&&!assetResults.contains(document.activeElement)){assetResults.hidden=true;assetSearch.setAttribute("aria-expanded","false");assetSearch.removeAttribute("aria-activedescendant");assetActiveIndex=-1;}},120);});
+  assetSearch.addEventListener("blur",function(){window.setTimeout(function(){if(assetResults&&!assetResults.contains(document.activeElement)){assetResults.hidden=true;assetSearch.setAttribute("aria-expanded","false");assetSearch.removeAttribute("aria-activedescendant");assetActiveIndex=-1;bindExactTypedAsset();}},140);});
  }
  if(form){
   form.addEventListener("submit",function(event){
-   var opt=selectedService(),requires=!!opt&&group()==="it"&&opt.dataset.requiresAsset==="1";
+   var requires=group()==="it";
    if(requires&&(!assetSelect||!assetSelect.value)){
-    event.preventDefault();assetSearch.setCustomValidity("برای این خدمت، سیستم مرتبط را از فهرست انتخاب کنید.");assetSearch.reportValidity();assetSearch.focus();if(assetError){assetError.textContent="انتخاب سیستم مرتبط الزامی است.";assetError.hidden=false;}return;
+    bindExactTypedAsset();
+   }
+   if(requires&&(!assetSelect||!assetSelect.value)){
+    event.preventDefault();
+    var msg=getAssetOptions().length===0
+     ?"هیچ سیستم رسمی در فهرست ثبت نشده است؛ تنظیم دامین (Active Directory) یا ثبت سیستم توسط واحد IT لازم است."
+     :"سیستم مرتبط را از فهرست رسمی سیستم‌ها انتخاب کنید.";
+    assetSearch.setCustomValidity(msg);
+    assetSearch.reportValidity();
+    assetSearch.focus();
+    if(assetError){assetError.textContent=msg;assetError.hidden=false;}
+    return;
    }
    if(assetSearch)assetSearch.setCustomValidity("");
-    if(attachment&&attachment.files&&attachment.files[0]&&attachment.files[0].size>8*1024*1024){event.preventDefault();attachment.setCustomValidity("حجم فایل پیوست نباید بیشتر از ۸ مگابایت باشد.");attachment.reportValidity();return;}
+   if(attachment&&attachment.files&&attachment.files[0]&&attachment.files[0].size>8*1024*1024){event.preventDefault();attachment.setCustomValidity("حجم فایل پیوست نباید بیشتر از ۸ مگابایت باشد.");attachment.reportValidity();return;}
    if(submit){submit.disabled=true;submit.textContent="در حال ثبت درخواست…";}
   });
  }
- document.addEventListener("click",function(event){if(assetResults&&assetSearch&&!assetWrap.contains(event.target)){assetResults.hidden=true;assetSearch.setAttribute("aria-expanded","false");}});
+ document.addEventListener("click",function(event){if(assetResults&&assetSearch&&assetWrap&&!assetWrap.contains(event.target)){assetResults.hidden=true;assetSearch.setAttribute("aria-expanded","false");}});
  sync();
- if(assetSelect&&assetSelect.value&&assetSearch){var current=assetOptions.find(function(option){return option.value===assetSelect.value;});if(current)assetSearch.value=current.text;}
+ if(assetSelect&&assetSelect.value&&assetSearch){
+  var current=assetOptions.find(function(option){return option.value===assetSelect.value;});
+  if(current){assetSearch.value=current.text;updateClearBtn();}
+ }
+ // همگام‌سازی غیرمسدودکنندهٔ فهرست سیستم‌های Active Directory و تشخیص نام شبکهٔ کلاینت (NetBIOS / DNS)
+ if(window.fetch&&assetSelect&&assetSearch){
+  window.fetch("request-center.php?action=detect_client_asset",{credentials:"same-origin",headers:{"Accept":"application/json"}})
+   .then(function(res){return res.ok?res.json():null;})
+   .then(function(payload){
+    if(!payload||!payload.ok)return;
+    if(Array.isArray(payload.assets)&&payload.assets.length){
+     var prevValue=assetSelect.value;
+     while(assetSelect.options.length>1){assetSelect.remove(1);}
+     payload.assets.forEach(function(item){
+      var opt=document.createElement("option");
+      opt.value=String(item.id);
+      opt.textContent=String(item.name||"");
+      opt.dataset.search=String(item.search||"");
+      if(prevValue&&String(item.id)===prevValue)opt.selected=true;
+      assetSelect.appendChild(opt);
+     });
+     assetOptions=getAssetOptions();
+     if(prevValue){assetSelect.value=prevValue;}
+    }
+    var detId=payload.detected_id?String(payload.detected_id):"";
+    if(detId&&detId!=="0"){
+     detectedAssetId=detId;
+     if(!userTouchedAsset&&group()==="it"&&(!assetSelect.value||payload.authoritative_ip)){
+      var detOpt=assetOptions.find(function(o){return o.value===detId;});
+      if(detOpt)applyAssetSelection(detOpt,true);
+     }
+    }
+    if(assetResults&&!assetResults.hidden){
+     renderAssets(assetSelect&&assetSelect.value?"":assetSearch.value);
+    }
+   })
+   .catch(function(){});
+ }
 })();
 </script>'; 
     echo '<script src="modules/request-center/Assets/request-center.js" defer></script>';

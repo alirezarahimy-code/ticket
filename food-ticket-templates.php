@@ -68,8 +68,88 @@ function food_ticket_tpl_font_files(): array
     ];
 }
 
+/** پوشه‌های جست‌وجوی فایل TTF؛ storage/fonts اولویت کاربر است. @return list<string> */
+function food_ticket_tpl_font_dirs(): array
+{
+    $root = defined('APP_ROOT') ? (string) APP_ROOT : dirname(__DIR__);
+    $win = (getenv('SystemRoot') ?: 'C:\\Windows') . '\\Fonts\\';
+    return [$root . '/storage/fonts/', $root . '/assets/fonts/', $win, '/usr/share/fonts/truetype/dejavu/', '/usr/share/fonts/dejavu/'];
+}
+
 /**
- * مسیر فایل TTF برای رسم GD. ترتیب جستجو: storage/fonts، assets/fonts، پوشهٔ فونت ویندوز، سپس Tahoma/Arial/DejaVu.
+ * ثبت جانشینی فونت‌ها برای لاگ چاپ/آزمون سلامت: «درخواست‌شده ← واقعاً استفاده‌شده».
+ * علت وجود: پس از جابه‌جایی سرور، فونت قالب (مثلاً B Nazanin) روی سرور جدید نصب
+ * نبود و GD بی‌صدا به Tahoma می‌افتاد؛ فیش چاپ‌شده با پیش‌نمایش یکی نبود و
+ * هیچ‌جا هم نوشته نمی‌شد. اکنون هر جانشینی هم در لاگ چاپ و هم در آزمون سلامت دیده می‌شود.
+ * @param array<string,string>|null $set
+ * @return array<string,string>
+ */
+function food_ticket_tpl_font_substitutions(?array $set = null): array
+{
+    static $map = [];
+    if ($set !== null) {
+        $map = $set;
+    }
+    return $map;
+}
+
+/** @return array{dirs:list<string>,exists:list<string>} فهرست فایل‌های TTF موجود در پوشه‌های جست‌وجو */
+function food_ticket_tpl_font_inventory(): array
+{
+    $dirs = food_ticket_tpl_font_dirs();
+    $files = [];
+    foreach ($dirs as $dir) {
+        if (!is_dir($dir)) {
+            continue;
+        }
+        foreach ((array) @scandir($dir) as $entry) {
+            $entry = (string) $entry;
+            if ($entry === '' || $entry[0] === '.') {
+                continue;
+            }
+            if (preg_match('/\.(ttf|otf)$/i', $entry) !== 1) {
+                continue;
+            }
+            $files[] = $dir . $entry;
+        }
+    }
+    return ['dirs' => $dirs, 'exists' => $files];
+}
+
+/**
+ * تلاش برای یافتن فایل TTF یک خانوادهٔ نصب‌شده با نام دلخواه (مثل IRANSans یا B Nazanin).
+ * @return list<string> نام فایل‌های محتمل
+ */
+function food_ticket_tpl_font_guess_files(string $family, bool $bold): array
+{
+    $base = trim(preg_replace('/\s+/u', ' ', $family) ?? $family);
+    if ($base === '') {
+        return [];
+    }
+    $compact = str_replace(' ', '', $base);
+    $dashed = str_replace(' ', '-', $base);
+    $under = str_replace(' ', '_', $base);
+    $stems = array_values(array_unique(array_filter([$base, $compact, $dashed, $under])));
+    $out = [];
+    foreach ($stems as $stem) {
+        if ($bold) {
+            $out[] = $stem . '-Bold.ttf';
+            $out[] = $stem . 'Bd.ttf';
+            $out[] = $stem . ' Bold.ttf';
+        }
+        $out[] = $stem . '.ttf';
+        $out[] = $stem . '.otf';
+    }
+    return $out;
+}
+
+/**
+ * مسیر فایل TTF برای رسم GD.
+ *
+ * ترتیب: خانوادهٔ درخواستی قالب → فونت فارسی همراه سامانه (Vazirmatn در assets/fonts)
+ * → Tahoma → Arial → DejaVu. فونت همراه سامانه عمداً قبل از Tahoma است تا روی سروری
+ * که فونت‌های فارسی نصب نشده‌اند، ظاهر فیش مثل پیش‌نمایش فارسی بماند و متن درشت/پهن Tahoma چاپ نشود.
+ *
  * @return array{0:string,1:bool,2:string} [مسیر، faux-bold لازم است؟، نام خانوادهٔ واقعاً استفاده‌شده]
  */
 function food_ticket_tpl_find_font(string $family, bool $bold): array
@@ -79,34 +159,68 @@ function food_ticket_tpl_find_font(string $family, bool $bold): array
     if (isset($cache[$key])) {
         return $cache[$key];
     }
-    $root = defined('APP_ROOT') ? (string) APP_ROOT : dirname(__DIR__);
-    $win = (getenv('SystemRoot') ?: 'C:\\Windows') . '\\Fonts\\';
-    $dirs = [$root . '/storage/fonts/', $root . '/assets/fonts/', $win, '/usr/share/fonts/truetype/dejavu/'];
+    $dirs = food_ticket_tpl_font_dirs();
     $files = food_ticket_tpl_font_files();
-    $tryFamilies = [$family, 'Tahoma', 'Arial'];
-    foreach ($tryFamilies as $fam) {
+    $requested = trim($family);
+    if ($requested === '') {
+        $requested = 'Vazirmatn';
+    }
+
+    // ۱) خانوادهٔ درخواستی، ۲) فونت فارسی همراه سامانه، ۳) فونت‌های عمومی ویندوز
+    foreach ([$requested, 'Vazirmatn', 'Tahoma', 'Arial'] as $fam) {
         $spec = $files[$fam] ?? null;
-        if ($spec === null) {
+        $list = $spec !== null ? ($bold ? $spec['bold'] : $spec['reg']) : food_ticket_tpl_font_guess_files($fam, $bold);
+        if (!$list) {
             continue;
         }
-        $list = $bold ? $spec['bold'] : $spec['reg'];
-        foreach ($list as $f) {
+        foreach ($list as $index => $f) {
             foreach ($dirs as $d) {
-                if (is_file($d . $f)) {
-                    $isBoldFile = $bold && ($list[0] === $f);
-                    $faux = $bold && !$isBoldFile;
-                    return $cache[$key] = [$d . $f, $faux, $fam];
+                if (!is_file($d . $f)) {
+                    continue;
                 }
+                $isBoldFile = $bold && $index === 0;
+                $faux = $bold && !$isBoldFile;
+                $used = $fam;
+                if (strcasecmp($used, $requested) !== 0) {
+                    $map = food_ticket_tpl_font_substitutions();
+                    $map[$requested] = trim($used . ' (' . basename($f) . ')');
+                    food_ticket_tpl_font_substitutions($map);
+                }
+                return $cache[$key] = [$d . $f, $faux, $used];
             }
         }
     }
+
     $dj = $bold ? 'DejaVuSans-Bold.ttf' : 'DejaVuSans.ttf';
     foreach (['/usr/share/fonts/truetype/dejavu/', '/usr/share/fonts/dejavu/'] as $d) {
         if (is_file($d . $dj)) {
+            $map = food_ticket_tpl_font_substitutions();
+            $map[$requested] = 'DejaVu Sans (' . $dj . ')';
+            food_ticket_tpl_font_substitutions($map);
             return $cache[$key] = [$d . $dj, false, 'DejaVu Sans'];
         }
     }
-    throw new RuntimeException('فونت فارسی برای چاپ شبکه پیدا نشد (tahoma.ttf). فایل TTF را در storage/fonts کپی کنید.');
+    throw new RuntimeException('فونت فارسی برای چاپ پیدا نشد. فایل TTF را در storage/fonts کپی کنید یا از فونت همراه سامانه (assets/fonts/Vazirmatn-Regular.ttf) استفاده کنید.');
+}
+
+/**
+ * برچسب خوانا برای فونت‌های واقعی یک رندر: «font=B Nazanin→Vazirmatn» تا لاگ چاپ
+ * نشان دهد کدام فونت جانشین شده است.
+ * @param array<string,string> $map درخواست‌شده => استفاده‌شده
+ */
+function food_ticket_tpl_fonts_label(array $map): string
+{
+    $parts = [];
+    foreach ($map as $want => $used) {
+        $want = trim((string) $want);
+        $used = trim((string) $used);
+        if ($want === '' || $used === '') {
+            continue;
+        }
+        $parts[] = strcasecmp($want, $used) === 0 ? $used : ($want . '→' . $used);
+    }
+    $parts = array_values(array_unique($parts));
+    return $parts ? ('font=' . implode(',', $parts)) : '';
 }
 
 // ───────────────────────────── دیتابیس ─────────────────────────────
@@ -1728,14 +1842,16 @@ function food_ticket_tpl_network_payload(array $event, ?array $row = null): arra
     }
     $payload = food_ticket_np_image_payload($im, $cfg);
     $trim = function_exists('food_ticket_print_trim_info') ? food_ticket_print_trim_info() : ['dots' => 0, 'mm' => 0.0, 'first_ink_dots' => 0];
+    $fontNote = food_ticket_tpl_fonts_label((array) ($info['fonts'] ?? []));
     food_ticket_tpl_last_info(sprintf(
-        'tpl=#%d "%s" net %.1fx%.1fmm img %dx%d%s',
+        'tpl=#%d "%s" net %.1fx%.1fmm img %dx%d%s%s',
         (int) $model['template_id'],
         (string) $model['template_name'],
         (float) $model['paper_w'],
         (float) $model['paper_h'],
         (int) $info['width_px'],
         (int) $info['height_px'],
+        $fontNote !== '' ? ' | ' . $fontNote : '',
         ((float) ($model['top_trim_mm'] ?? 0) > 0 || (int) $trim['dots'] > 0)
             ? sprintf(' | top-trim=%.1fmm+%.1fmm', (float) ($model['top_trim_mm'] ?? 0), (float) $trim['mm'])
             : ''
@@ -1779,6 +1895,39 @@ function food_ticket_tpl_preview(array $event, array $row): array
 // ───────────────────────────── مسیر ۱: صف چاپ ویندوز (GDI+ / PrintDocument) ─────────────────────────────
 
 /** متن اسکریپت PowerShell برای چاپ مدل روی درایور ویندوز. */
+/**
+ * فایل‌های فونتی که اسکریپت چاپ ویندوز باید با PrivateFontCollection بارگذاری کند.
+ *
+ * چرا: GDI+ فقط فونت‌های «نصب‌شده» روی ویندوز را می‌بیند؛ اگر فونت قالب (یا حتی
+ * Vazirmatn) روی سرور نصب نباشد، درایور بی‌صدا Tahoma می‌کشد و کاغذ با پیش‌نمایش
+ * (که GD با TTF همراه سامانه رسم می‌کند) یکی نمی‌شود. با بارگذاری خصوصی، همان
+ * فایل TTF قالب روی کاغذ هم استفاده می‌شود، بدون نصب فونت در ویندوز.
+ *
+ * ترتیب: storage/fonts (فونت دلخواه مدیر) سپس assets/fonts (فونت همراه سامانه).
+ * @return list<string> مسیرهای مطلق
+ */
+function food_ticket_tpl_windows_font_files(): array
+{
+    $root = defined('APP_ROOT') ? (string) APP_ROOT : dirname(__DIR__);
+    $out = [];
+    foreach ([$root . '/storage/fonts/', $root . '/assets/fonts/'] as $dir) {
+        if (!is_dir($dir)) {
+            continue;
+        }
+        foreach ((array) @scandir($dir) as $entry) {
+            $entry = (string) $entry;
+            if ($entry === '' || $entry[0] === '.' || preg_match('/\.(ttf|otf)$/i', $entry) !== 1) {
+                continue;
+            }
+            $path = $dir . $entry;
+            if (is_file($path)) {
+                $out[] = $path;
+            }
+        }
+    }
+    return array_values(array_unique($out));
+}
+
 function food_ticket_tpl_windows_script(array $model, string $printer, string $previewPath = '', bool $probe = false): string
 {
     $payload = base64_encode((string) json_encode([
@@ -1788,6 +1937,10 @@ function food_ticket_tpl_windows_script(array $model, string $printer, string $p
         'border' => !empty($model['border']),
         'border_inset' => (float) $model['border_inset'],
         'fallback_fonts' => ['Vazirmatn', 'Vazir', 'B Nazanin', 'Tahoma', 'Arial'],
+        // فایل‌های TTF همراه سامانه و storage/fonts: اسکریپت ویندوز آن‌ها را با
+        // PrivateFontCollection بارگذاری می‌کند تا فونت قالب حتی وقتی روی ویندوز
+        // نصب نشده باشد چاپ شود (علت تفاوت فونت کاغذ با پیش‌نمایش پس از تغییر سرور).
+        'font_files' => food_ticket_tpl_windows_font_files(),
         'preview_path' => $previewPath,
         // جبران عمودی اختیاری (میلی‌متر): اگر درایور/چاپگر بالای کاغذ فاصلهٔ سخت‌گیرانه‌ای
         // اعمال کرد، با کلید win_top_shift_mm در storage/food_ticket_netprint.json (مقدار منفی)
@@ -1809,20 +1962,82 @@ $installed = @((New-Object System.Drawing.Text.InstalledFontCollection).Families
 $fontCache = @{}
 $imgCache = @{}
 $fontUsed = @{}
+$fontPrivate = @{}
+$privateLoaded = @()
+
+# ── فونت‌های همراه سامانه (بدون نیاز به نصب در ویندوز) ──
+# GDI+ تنها فونت‌های نصب‌شده را می‌بیند؛ اگر فونت قالب روی سرور نصب نباشد،
+# درایور بی‌صدا Tahoma می‌کشد و کاغذ با پیش‌نمایش فرق می‌کند.
+$privateFonts = New-Object System.Drawing.Text.PrivateFontCollection
+foreach ($fp in @($data.font_files)) {
+  $fp = [string]$fp
+  try {
+    if ($fp -and (Test-Path -LiteralPath $fp)) {
+      $privateFonts.AddFontFile($fp)
+      $privateLoaded += $fp
+    }
+  } catch { }
+}
+$privateMap = @{}
+foreach ($pf in @($privateFonts.Families)) {
+  if ($null -ne $pf) { $privateMap[$pf.Name] = $pf }
+}
+$privateNames = @($privateMap.Keys)
+
+function Norm-FontName([string]$s) {
+  if ($null -eq $s) { return '' }
+  return ($s -replace '[\s\-_]', '').ToLowerInvariant()
+}
+
+$installedMap = @{}
+foreach ($f in $installed) { $installedMap[(Norm-FontName $f)] = $f }
+$privateNormMap = @{}
+foreach ($n in $privateNames) { $privateNormMap[(Norm-FontName $n)] = $n }
 
 function Pick-Font([string]$want) {
-  if ($installed -contains $want) { return $want }
-  foreach ($c in @($data.fallback_fonts)) { if ($installed -contains [string]$c) { return [string]$c } }
-  return 'Tahoma'
+  $key = Norm-FontName $want
+  if ($key -ne '' -and $privateNormMap.ContainsKey($key)) {
+    $n = $privateNormMap[$key]
+    return @{ name = $n; family = $privateMap[$n]; private = $true }
+  }
+  if ($privateNames -contains $want) {
+    return @{ name = $want; family = $privateMap[$want]; private = $true }
+  }
+  if ($key -ne '' -and $installedMap.ContainsKey($key)) {
+    $n = $installedMap[$key]
+    return @{ name = $n; family = $null; private = $false }
+  }
+  foreach ($c in @($data.fallback_fonts)) {
+    $ck = Norm-FontName ([string]$c)
+    if ($ck -ne '' -and $privateNormMap.ContainsKey($ck)) {
+      $n = $privateNormMap[$ck]
+      return @{ name = $n; family = $privateMap[$n]; private = $true }
+    }
+    if ($ck -ne '' -and $installedMap.ContainsKey($ck)) {
+      $n = $installedMap[$ck]
+      return @{ name = $n; family = $null; private = $false }
+    }
+  }
+  # هیچ فونت فارسی نصب نیست: فونت همراه سامانه از خود بسته استفاده می‌شود
+  if ($privateNames.Count -gt 0) {
+    $n = $privateNames[0]
+    return @{ name = $n; family = $privateMap[$n]; private = $true }
+  }
+  return @{ name = 'Tahoma'; family = $null; private = $false }
 }
 function Get-Fnt([string]$family, [double]$pt, [bool]$bold) {
   $key = "$family|$pt|$bold"
   if (-not $fontCache.ContainsKey($key)) {
     $style = [System.Drawing.FontStyle]::Regular
     if ($bold) { $style = [System.Drawing.FontStyle]::Bold }
-    $name = Pick-Font $family
-    $fontUsed[$family] = $name
-    $fontCache[$key] = New-Object System.Drawing.Font($name, [single]$pt, $style, [System.Drawing.GraphicsUnit]::Point)
+    $pick = Pick-Font $family
+    $fontUsed[$family] = $pick.name
+    $fontPrivate[$family] = [bool]$pick.private
+    if ($pick.private -and $null -ne $pick.family) {
+      $fontCache[$key] = New-Object System.Drawing.Font($pick.family, [single]$pt, $style, [System.Drawing.GraphicsUnit]::Point)
+    } else {
+      $fontCache[$key] = New-Object System.Drawing.Font([string]$pick.name, [single]$pt, $style, [System.Drawing.GraphicsUnit]::Point)
+    }
   }
   return $fontCache[$key]
 }
@@ -1983,14 +2198,15 @@ if ($data.probe) {
      margin_y_mm = [Math]::Round([double]$pd.DefaultPageSettings.Margins.Top / 100 * 25.4, 1)
      printable_w_mm = [Math]::Round($pd.DefaultPageSettings.PrintableArea.Width / 100 * 25.4, 1)
      printable_h_mm = [Math]::Round($pd.DefaultPageSettings.PrintableArea.Height / 100 * 25.4, 1)
-     forms = $forms; forms_count = @($forms).Count } | ConvertTo-Json -Compress -Depth 5
+     forms = $forms; forms_count = @($forms).Count
+     font_files = @($data.font_files); font_files_loaded = @($privateLoaded).Count; font_families = @($privateNames) } | ConvertTo-Json -Compress -Depth 5
   $pd.Dispose()
   exit 0
 }
 
 $pd.Print()
 $pd.Dispose()
-@{ ok = $true; paper_w = $paperW; paper_h = $paperH; applied_w = $appliedW; applied_h = $appliedH; driver_form_matched = $matched; note = $paperNote; hard_margin_x_mm = [Math]::Round($script:hardX, 1); hard_margin_y_mm = [Math]::Round($script:hardY, 1); ink_first_mm = [double]$data.ink_first_mm; ink_last_mm = [double]$data.ink_last_mm; fonts = $fontUsed } | ConvertTo-Json -Compress
+@{ ok = $true; paper_w = $paperW; paper_h = $paperH; applied_w = $appliedW; applied_h = $appliedH; driver_form_matched = $matched; note = $paperNote; hard_margin_x_mm = [Math]::Round($script:hardX, 1); hard_margin_y_mm = [Math]::Round($script:hardY, 1); ink_first_mm = [double]$data.ink_first_mm; ink_last_mm = [double]$data.ink_last_mm; fonts = $fontUsed; font_private = $fontPrivate; font_files_loaded = @($privateLoaded).Count; font_families = @($privateNames) } | ConvertTo-Json -Compress
 exit 0
 PS;
     return str_replace('__FT_PAYLOAD__', $payload, $ps);
@@ -2034,6 +2250,31 @@ function food_ticket_tpl_print_windows(array $event, string $printer): void
                 (float) ($res['applied_h'] ?? 0),
                 !empty($res['driver_form_matched']) ? ' (form matched)' : ' (custom size)'
             );
+            // فونت واقعی که درایور ویندوز استفاده کرده است. GDI+ فقط فونت‌های نصب‌شده را
+            // می‌دید و بی‌صدا Tahoma می‌کشید؛ از r6 فونت‌های storage/fonts و assets/fonts
+            // با PrivateFontCollection داخل خود اسکریپت بارگذاری می‌شوند، پس باید «فونت
+            // درخواستی = فونت استفاده‌شده» باشد. هر جانشینی این‌جا صریح ثبت می‌شود.
+            $privateLoaded = (int) ($res['font_files_loaded'] ?? 0);
+            $privateFamilies = is_array($res['font_families'] ?? null) ? $res['font_families'] : [];
+            if ($privateLoaded > 0) {
+                $info .= sprintf(' | win-fonts=private(%d)', $privateLoaded);
+            }
+            $winFonts = is_array($res['fonts'] ?? null) ? $res['fonts'] : [];
+            $winFontSub = [];
+            foreach ($winFonts as $wantFont => $gotFont) {
+                if (strcasecmp((string) $wantFont, (string) $gotFont) !== 0) {
+                    $winFontSub[] = (string) $wantFont . '→' . (string) $gotFont;
+                }
+            }
+            if ($winFontSub) {
+                $info .= ' | win-font=' . implode(',', $winFontSub);
+                if (function_exists('system_log')) {
+                    system_log('warning', 'food_template', '[food-template] فونت قالب روی سرور نصب نیست و در چاپ ویندوز جانشین شد: ' . implode('، ', $winFontSub)
+                        . '. فونت‌های بارگذاری‌شده به‌صورت خصوصی: ' . $privateLoaded . ' فایل'
+                        . ($privateFamilies ? ' (' . implode('، ', array_slice(array_map('strval', $privateFamilies), 0, 6)) . ')' : '')
+                        . '. برای ظاهر یکسان با پیش‌نمایش، فایل TTF فونت را در storage/fonts کپی کنید یا فونت قالب را Vazirmatn بگذارید.');
+                }
+            }
             $hDiff = abs((float) ($res['applied_h'] ?? 0) - (float) ($res['paper_h'] ?? 0));
             if ($hDiff > 1.5) {
                 // ارتفاعی که درایور واقعاً چاپ می‌کند بیشتر از طرح است → همان مقدار، پرتِ پایین فیش می‌شود

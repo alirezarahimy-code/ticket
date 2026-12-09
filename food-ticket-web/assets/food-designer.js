@@ -23,6 +23,7 @@
     sel: '',                  // شناسهٔ المان انتخاب‌شده
     scale: 4,                 // px per mm
     preview: null, previewBusy: false, previewSeq: 0, previewTimer: null,
+    fontMap: {},              // درخواست‌شده => فونت واقعی سرور (از پیش‌نمایش واقعی)
     drag: null,
   };
 
@@ -34,6 +35,30 @@
   const r1 = (n) => Math.round(Number(n) * 10) / 10;
   const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
   const faDigits = (s) => String(s).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+  // ── اندازه‌های نمایشی فونت ─────────────────────────────────────────────
+  // سرور هنگام رندر، فونت درخواستی را (اگر روی سرور نصب نباشد) با فونت همراه
+  // سامانه جانشین می‌کند. بوم طراحی همان فونت واقعی را نشان می‌دهد تا «چیزی که
+  // می‌بینم» با «چیزی که چاپ می‌شود» یکی باشد. پیش از این، بوم با فونت نصب‌شده
+  // روی رایانهٔ کاربر رسم می‌شد و فیش چاپ‌شده شکل دیگری داشت.
+  const fdQuoteFamily = (name) => {
+    const v = String(name == null ? '' : name).trim();
+    if (v === '') return 'Tahoma';
+    return /\s/.test(v) ? "'" + v.replace(/'/g, '') + "'" : v;
+  };
+  const fdUsedFamily = (name) => {
+    const want = String(name == null ? '' : name).trim() || 'Tahoma';
+    const mapped = String((S.fontMap || {})[want] || want);
+    return mapped.replace(/\s*\([^)]*\)\s*$/, '').trim() || want;
+  };
+  const fdCssFont = (name) => {
+    const want = String(name == null ? '' : name).trim() || 'Tahoma';
+    const used = fdUsedFamily(want);
+    const chain = [used.toLowerCase() === 'vazirmatn' ? 'PrintVazirmatn' : fdQuoteFamily(used)];
+    if (used.toLowerCase() !== want.toLowerCase()) chain.push(fdQuoteFamily(want));
+    chain.push('Tahoma', 'sans-serif');
+    return chain.join(',');
+  };
 
   const FIELD_BY_KEY = () => Object.fromEntries(S.catalog.map((c) => [c.key, c]));
   const MULTI = ['free_text', 'line', 'title'];
@@ -227,7 +252,7 @@
       inner = '<div class="fd-qr" style="width:' + side + 'px;height:' + side + 'px">QR</div>';
     } else {
       const ta = e.align === 'center' ? 'center' : (e.align === 'left' ? 'left' : 'right');
-      inner = '<div class="fd-text" style="font-family:\'' + esc(e.font_family) + '\',Tahoma,sans-serif;font-size:' + pxPt + 'px;font-weight:' + (e.bold ? 700 : 400) + ';line-height:' + (pxPt * num(e.line_height, 1.2)) + 'px;text-align:' + ta + ';' + (e.border ? 'outline:1px solid #000;' : '') + '">' + esc(sampleText(e)).replace(/\n/g, '<br>') + '</div>';
+      inner = '<div class="fd-text" style="font-family:' + fdCssFont(e.font_family) + ';font-size:' + pxPt + 'px;font-weight:' + (e.bold ? 700 : 400) + ';line-height:' + (pxPt * num(e.line_height, 1.2)) + 'px;text-align:' + ta + ';' + (e.border ? 'outline:1px solid #000;' : '') + '">' + esc(sampleText(e)).replace(/\n/g, '<br>') + '</div>';
     }
     const imgAlign = (e.field === 'logo' || e.field === 'qrcode') ? 'display:flex;align-items:center;justify-content:' + (e.align === 'left' ? 'flex-start' : e.align === 'right' ? 'flex-end' : 'center') + ';' : '';
     return '<div class="fd-el' + selCls + offCls + '" data-fd-el="' + esc(e.id) + '" style="' + style + imgAlign + '">' + inner + (e.id === S.sel && e.field !== 'line' ? '<span class="fd-h" data-fd-resize="1"></span>' : '') + '</div>';
@@ -288,7 +313,7 @@
       const lineHeight = num(style.font_size, 11) * 25.4 / 72 * sc * num(style.line_height, 1.2);
       const lineBoxH = groupTextHeight(line.text, Object.assign({}, style, { height: 0.5 }), bodyW);
       const gapAfter = line.kind === 'menu' ? 1.5 : 0;
-      const out = '<div data-fd-group-style-pick="1" data-fd-pick="' + esc(styleElement.id || '') + '" style="height:' + lineBoxH * sc + 'px;margin-bottom:' + gapAfter * sc + 'px;box-sizing:border-box;font-family:\'' + esc(style.font_family || 'Tahoma') + '\',Tahoma,sans-serif;font-size:' + (num(style.font_size, 11) * 25.4 / 72 * sc) + 'px;font-weight:' + (style.bold ? 700 : 400) + ';line-height:' + lineHeight + 'px;text-align:' + (anchor ? anchor.align : 'right') + ';white-space:pre-wrap;overflow-wrap:anywhere">' + esc(line.text) + '</div>';
+      const out = '<div data-fd-group-style-pick="1" data-fd-pick="' + esc(styleElement.id || '') + '" style="height:' + lineBoxH * sc + 'px;margin-bottom:' + gapAfter * sc + 'px;box-sizing:border-box;font-family:' + fdCssFont(style.font_family || 'Tahoma') + ';font-size:' + (num(style.font_size, 11) * 25.4 / 72 * sc) + 'px;font-weight:' + (style.bold ? 700 : 400) + ';line-height:' + lineHeight + 'px;text-align:' + (anchor ? anchor.align : 'right') + ';white-space:pre-wrap;overflow-wrap:anywhere">' + esc(line.text) + '</div>';
       lineTop += lineBoxH + gapAfter;
       return out;
     }).join('');
@@ -467,7 +492,7 @@
       }
       if (e.field === 'qrcode') return '<div style="' + style + 'background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/20% 20%"></div>';
       const pt = num(e.font_size, 11) * 25.4 / 72 * scale;
-      return '<div style="' + style + 'font-family:\'' + esc(e.font_family || 'Tahoma') + '\',Tahoma,sans-serif;font-size:' + pt + 'px;font-weight:' + (e.bold ? 700 : 400) + ';line-height:' + pt * num(e.line_height, 1.2) + 'px;text-align:' + (e.align || 'right') + ';white-space:pre-wrap;' + (e.border ? 'outline:1px solid #000;' : '') + '">' + esc(sampleText(e)).replace(/\n/g, '<br>') + '</div>';
+      return '<div style="' + style + 'font-family:' + fdCssFont(e.font_family || 'Tahoma') + ';font-size:' + pt + 'px;font-weight:' + (e.bold ? 700 : 400) + ';line-height:' + pt * num(e.line_height, 1.2) + 'px;text-align:' + (e.align || 'right') + ';white-space:pre-wrap;' + (e.border ? 'outline:1px solid #000;' : '') + '">' + esc(sampleText(e)).replace(/\n/g, '<br>') + '</div>';
     }).join('');
     const bodyX = anchor ? Number(anchor.x) : 6;
     const bodyY = Math.max(staticBottom + 1.5, anchor ? Number(anchor.y) : 0);
@@ -479,7 +504,7 @@
       const gapAfter = line.kind === 'menu' ? 1.5 : 0;
       usedH += lineBoxH + gapAfter;
       const pt = num(style.font_size, 11) * 25.4 / 72 * scale;
-      return '<div style="height:' + lineBoxH * scale + 'px;margin-bottom:' + gapAfter * scale + 'px;box-sizing:border-box;font-family:\'' + esc(style.font_family || 'Tahoma') + '\',Tahoma,sans-serif;font-size:' + pt + 'px;font-weight:' + (style.bold ? 700 : 400) + ';line-height:' + pt * num(style.line_height, 1.2) + 'px;text-align:' + (anchor ? anchor.align : 'right') + ';white-space:pre-wrap;overflow-wrap:anywhere">' + esc(line.text) + '</div>';
+      return '<div style="height:' + lineBoxH * scale + 'px;margin-bottom:' + gapAfter * scale + 'px;box-sizing:border-box;font-family:' + fdCssFont(style.font_family || 'Tahoma') + ';font-size:' + pt + 'px;font-weight:' + (style.bold ? 700 : 400) + ';line-height:' + pt * num(style.line_height, 1.2) + 'px;text-align:' + (anchor ? anchor.align : 'right') + ';white-space:pre-wrap;overflow-wrap:anywhere">' + esc(line.text) + '</div>';
     }).join('');
     const bodyH = Math.max(0.5, usedH + 1.0);
     let bottom = Math.max(staticBottom, bodyY + bodyH);
@@ -488,7 +513,7 @@
       const h = groupTextHeight(e.text, e, e.width);
       bottom = y + h + 1;
       const pt = num(e.font_size, 11) * 25.4 / 72 * scale;
-      return '<div style="position:absolute;left:' + e.x * scale + 'px;top:' + y * scale + 'px;width:' + e.width * scale + 'px;height:' + h * scale + 'px;font-family:\'' + esc(e.font_family || 'Tahoma') + '\',Tahoma,sans-serif;font-size:' + pt + 'px;font-weight:' + (e.bold ? 700 : 400) + ';line-height:' + pt * num(e.line_height, 1.2) + 'px;text-align:' + (e.align || 'right') + ';white-space:pre-wrap">' + esc(e.text).replace(/\n/g, '<br>') + '</div>';
+      return '<div style="position:absolute;left:' + e.x * scale + 'px;top:' + y * scale + 'px;width:' + e.width * scale + 'px;height:' + h * scale + 'px;font-family:' + fdCssFont(e.font_family || 'Tahoma') + ';font-size:' + pt + 'px;font-weight:' + (e.bold ? 700 : 400) + ';line-height:' + pt * num(e.line_height, 1.2) + 'px;text-align:' + (e.align || 'right') + ';white-space:pre-wrap">' + esc(e.text).replace(/\n/g, '<br>') + '</div>';
     }).join('');
     const height = Math.max(20, bottom + num(t.margin_bottom, 3));
     const paperBorder = t.border ? '<div style="position:absolute;inset:' + num(t.border_inset, 3) * scale + 'px;border:1px solid #000;pointer-events:none"></div>' : '';
@@ -553,7 +578,8 @@
   }
 
   function css() {
-    return '.fd-root{direction:rtl;font-family:inherit}.fd-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}.fd-head h2{margin:0 0 4px}' +
+    return "@font-face{font-family:'PrintVazirmatn';src:url('assets/fonts/Vazirmatn-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:'PrintVazirmatn';src:url('assets/fonts/Vazirmatn-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}" +
+      '.fd-root{direction:rtl;font-family:inherit}.fd-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}.fd-head h2{margin:0 0 4px}' +
       '.fd-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.fd-actions.top{margin:0}.fd-btn{border:1px solid #cbd8df;background:#fff;border-radius:9px;padding:7px 12px;cursor:pointer;font:inherit;color:#0f766e}.fd-btn.primary{background:#0f766e;color:#fff;border-color:#0f766e}.fd-btn.danger{color:#dc2626;border-color:#f3c0c0}.fd-btn[disabled]{opacity:.5;cursor:not-allowed}' +
       '.fd-design-tabs{display:flex;gap:8px;margin:12px 0 8px;border-bottom:1px solid #dce5eb}.fd-design-tab{border:1px solid #cbd8df;background:#f7fafb;border-radius:10px 10px 0 0;padding:9px 16px;cursor:pointer;font:inherit;font-weight:600;color:#334155}.fd-design-tab.on{background:#0f766e;color:#fff;border-color:#0f766e}.fd-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.fd-tab{border:1px solid #cbd8df;background:#fff;border-radius:10px 10px 0 0;padding:7px 12px;cursor:pointer;font:inherit}.fd-tab.on{background:#0f766e;color:#fff;border-color:#0f766e}.fd-tab.add{border-style:dashed}.fd-tab[disabled]{opacity:.45;cursor:not-allowed}.fd-act{background:#fff;color:#0f766e;border-radius:6px;padding:0 6px;font-size:11px}' +
       '.fd-dirty{background:#fff7e6;border:1px solid #f2c97d;color:#8a5a00;border-radius:9px;padding:7px 12px;margin-bottom:8px}.fd-layout{display:grid;grid-template-columns:300px minmax(340px,1fr) 300px;gap:14px;align-items:start}@media(max-width:1200px){.fd-layout{grid-template-columns:1fr}}' +
@@ -593,7 +619,7 @@
     const sampleType = S.designTab === 'group' ? 'group' : S.previewKind;
     draw();
     callApi('/api/templates/preview', { method: 'POST', cache: 'no-store', body: JSON.stringify({ id: w.id, name: w.name, paper_width: w.paper_width, paper_height: w.paper_height, template: w.template, sample_type: sampleType }) })
-      .then((x) => { if (seq === S.previewSeq) S.preview = x; })
+      .then((x) => { if (seq === S.previewSeq) { S.preview = x; if (x && typeof x === 'object' && x.fonts && typeof x.fonts === 'object') S.fontMap = x.fonts; } })
       .catch((e) => { if (seq === S.previewSeq) S.preview = { error: (e && e.message) || 'پیش‌نمایش ساخته نشد' }; })
       .then(() => { if (seq === S.previewSeq) { S.previewBusy = false; draw(); } });
   }

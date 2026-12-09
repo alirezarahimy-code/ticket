@@ -262,6 +262,17 @@ do {
 
         @file_put_contents($heartbeatFile, date('c') . ' pid=' . getmypid() . PHP_EOL, LOCK_EX);
 
+        // زمان فایل قفل با هر چرخه به‌روز می‌شود تا هر ناظر بیرونی (پنل/اسکریپت)
+        // بتواند «زنده‌بودن» را از قدمت فایل هم ببیند، نه از حدس. قفل واقعی همان
+        // flock است که تا پایان عمر این فرآیند نگه داشته می‌شود و این‌جا دست نمی‌خورد.
+        if (is_resource($instanceLock)) {
+            @ftruncate($instanceLock, 0);
+            @rewind($instanceLock);
+            @fwrite($instanceLock, (string) getmypid());
+            @fflush($instanceLock);
+            @touch($storageDir . '/food-worker-process.lock');
+        }
+
         // چرخه‌های خالی و تکراری هر ۲ ثانیه لاگ نمی‌شوند؛ فقط هنگام تغییر یا هر ۵ دقیقه یک بار.
         $json = (string) json_encode($cycle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $sig = md5($json);

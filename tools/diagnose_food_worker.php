@@ -175,7 +175,16 @@ if (is_file($hb)) {
 }
 
 if (stripos(PHP_OS, 'WIN') === 0 && function_exists('shell_exec')) {
-    $out = @shell_exec('schtasks /Query /TN "Food Ticket PHP Worker" /FO LIST /V 2>&1');
+    $out = '';
+    $taskLabel = '';
+    foreach (['FoodTicket-Worker', 'Food Ticket PHP Worker'] as $candidateTask) {
+        $probeOut = (string) @shell_exec('schtasks /Query /TN "' . $candidateTask . '" /FO LIST /V 2>&1');
+        if (trim($probeOut) !== '' && stripos($probeOut, 'cannot find') === false && stripos($probeOut, 'پیدا نشد') === false) {
+            $out = $probeOut;
+            $taskLabel = $candidateTask;
+            break;
+        }
+    }
     if ($out) {
         $interesting = [];
         foreach (preg_split('/\r\n|\n|\r/', (string) $out) as $l) {
@@ -184,12 +193,12 @@ if (stripos(PHP_OS, 'WIN') === 0 && function_exists('shell_exec')) {
             }
         }
         if ($interesting) {
-            $info('تسک زمان‌بندی‌شدهٔ «Food Ticket PHP Worker»:');
+            $info('تسک زمان‌بندی‌شدهٔ «' . $taskLabel . '»:');
             foreach ($interesting as $l) {
                 $line('        ' . $l);
             }
         } else {
-            $warn('خروجی خوانا از schtasks گرفته نشد؛ دستی اجرا کنید: schtasks /Query /TN "Food Ticket PHP Worker" /V');
+            $warn('خروجی خوانا از schtasks گرفته نشد؛ دستی اجرا کنید: schtasks /Query /TN "FoodTicket-Worker" /V');
         }
     } else {
         $warn('schtasks خروجی نداد (یا اجرا نشد).');

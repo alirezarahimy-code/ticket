@@ -77,6 +77,15 @@ if ($rcMethod === 'GET' && (string) ($_GET['action'] ?? '') === 'export_report')
     request_center_export_report($reportUser);
 }
 
+if ($rcMethod === 'GET' && (string) ($_GET['action'] ?? '') === 'detect_client_asset') {
+    require_once __DIR__ . '/bootstrap.php';
+    require_once __DIR__ . '/asset-names.php';
+    require_once __DIR__ . '/inventory.php';
+    require_once __DIR__ . '/modules/request-center/lib/client-assets.php';
+    $detectUser = require_login();
+    request_center_detect_client_asset_endpoint($detectUser);
+}
+
 // The existing appointment endpoint remains on its established contract.
 // It is intentionally not expanded as part of lifecycle phase 3.
 if ($rcMethod === 'POST' && (string) ($_GET['calendar'] ?? '') === '1') {

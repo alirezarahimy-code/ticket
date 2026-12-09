@@ -82,9 +82,9 @@ if (!defined('APP_ROOT')) {
                     throw new RuntimeException('خدمت انتخاب‌شده فعال نیست.');
                 }
                 $serviceGroup = (string) $service['service_group'];
-                if ($categoryId === null && (int) ($service['category_id'] ?? 0) > 0) {
-                    $categoryId = (int) $service['category_id'];
-                }
+                // وقتی خدمت از کاتالوگ انتخاب شده است، دسته‌بندی مرجع از خود رکورد خدمت خوانده می‌شود
+                // تا مقدار جاماندهٔ فیلد مخفی مرورگر باعث خطای ناسازگاری حوزه نشود.
+                $categoryId = (int) ($service['category_id'] ?? 0) ?: null;
                 $handlingUnitId = (int) ($service['handling_unit_id'] ?? 0) ?: null;
                 $ticketType = valid_choice((string) ($service['default_ticket_type'] ?? $ticketType), ['incident', 'request', 'problem', 'change'], $ticketType);
                 $fieldQuery = db()->prepare('SELECT * FROM service_catalog_fields WHERE service_id = ? ORDER BY sort_order, id');
@@ -114,10 +114,40 @@ if (!defined('APP_ROOT')) {
                  throw new RuntimeException('نوع خدمت را از فهرست انتخاب کنید.');
              }
              if ($categoryId !== null) {
-                $categoryCheck = db()->prepare('SELECT service_group FROM categories WHERE id = ? AND is_active = 1 LIMIT 1');
+                $categoryCheck = db()->prepare('SELECT id, name, service_group, is_active FROM categories WHERE id = ? LIMIT 1');
                 $categoryCheck->execute([$categoryId]);
-                if ((string) $categoryCheck->fetchColumn() !== $serviceGroup) {
-                    throw new RuntimeException('دسته‌بندی انتخاب‌شده با حوزه خدمت سازگار نیست.');
+                $categoryRow = $categoryCheck->fetch();
+                $categoryCompatible = is_array($categoryRow)
+                    && (int) ($categoryRow['is_active'] ?? 0) === 1
+                    && (string) ($categoryRow['service_group'] ?? '') === $serviceGroup;
+                if (!$categoryCompatible) {
+                    if ($service !== null) {
+                        // خودترمیم خدمات قبلی کاتالوگ که هنگام تعریف به دسته‌بندی حوزهٔ دیگر وصل شده بودند:
+                        // اگر دستهٔ هم‌نام فعال در همان حوزه وجود داشت جایگزین می‌شود و در غیر این صورت به «بدون دسته» اصلاح می‌گردد.
+                        $replacementCategoryId = null;
+                        if (is_array($categoryRow) && trim((string) ($categoryRow['name'] ?? '')) !== '') {
+                            $sameNameCat = db()->prepare('SELECT id FROM categories WHERE service_group = ? AND name = ? AND is_active = 1 LIMIT 1');
+                            $sameNameCat->execute([$serviceGroup, trim((string) $categoryRow['name'])]);
+                            $foundCatId = (int) ($sameNameCat->fetchColumn() ?: 0);
+                            if ($foundCatId > 0) {
+                                $replacementCategoryId = $foundCatId;
+                            }
+                        }
+                        $categoryId = $replacementCategoryId;
+                        try {
+                            db()->prepare('UPDATE service_catalog SET category_id = ? WHERE id = ?')->execute([$replacementCategoryId, (int) $service['id']]);
+                        } catch (Throwable) {
+                        }
+                    } else {
+                        throw new RuntimeException('دسته‌بندی انتخاب‌شده با حوزه خدمت سازگار نیست.');
+                    }
+                }
+            }
+            if ($handlingUnitId !== null) {
+                $unitVerify = db()->prepare('SELECT code FROM handling_units WHERE id = ? AND is_active = 1 LIMIT 1');
+                $unitVerify->execute([$handlingUnitId]);
+                if ((string) $unitVerify->fetchColumn() !== $serviceGroup) {
+                    $handlingUnitId = null;
                 }
             }
             if ($handlingUnitId === null) {
@@ -162,31 +192,31 @@ if (!defined('APP_ROOT')) {
                     $departmentId = $routingDepartmentId;
                 }
             }
+            require_once dirname(__DIR__) . '/lib/client-assets.php';
             $assetId = (int) ($_POST['asset_id'] ?? 0) ?: null;
-            // طبق سیاست ثبت درخواست، برای همهٔ خدمات IT انتخاب شناسنامهٔ فنی الزامی است.
+            if ($serviceGroup !== 'it') {
+                $assetId = null;
+            }
+            // طبق سیاست ثبت درخواست، برای همهٔ خدمات IT انتخاب سیستم از فهرست رسمی (AD + جدول assets) الزامی است
+            // و همهٔ کاربران مجاز به ثبت درخواست می‌توانند هر سیستم رسمی فعال را انتخاب کنند.
             $requiresAsset = $serviceGroup === 'it';
             if ($requiresAsset && $assetId === null) {
-                throw new RuntimeException('برای همهٔ خدمات IT، انتخاب «سیستم مرتبط» الزامی است. از فهرست سیستم‌ها یکی را انتخاب کنید؛ اگر دارایی در فهرست نیست، با واحد IT تماس بگیرید.');
+                $typedAssetName = trim((string) ($_POST['asset_search_text'] ?? ''));
+                if ($typedAssetName !== '') {
+                    $exactAsset = request_center_find_selectable_asset_by_exact_name($typedAssetName);
+                    if ($exactAsset !== null) {
+                        $assetId = (int) $exactAsset['id'];
+                        $_POST['asset_id'] = (string) $assetId;
+                    }
+                }
+            }
+            if ($requiresAsset && $assetId === null) {
+                throw new RuntimeException('برای همهٔ خدمات IT، انتخاب «سیستم مرتبط» از فهرست رسمی الزامی است. نام سیستم را جست‌وجو و از فهرست انتخاب کنید.');
             }
             if ($assetId !== null) {
-                $assetScopeSql = '';
-                $assetScopeParams = [];
-                // IT staff must use the same own-unit boundary as the asset inventory.
-                // Requesters and support-side staff retain their separate owner/IP and
-                // department checks below.
-                if (user_service_group($user) === 'it' && (is_staff_role((string) $user['role']) || is_it_agent($user))) {
-                    [$assetScopeSql, $assetScopeParams] = asset_scope($user, 'a');
-                }
-                $assetWhereSql = $assetScopeSql !== ''
-                    ? $assetScopeSql . ' AND a.id = ?'
-                    : 'WHERE a.id = ?';
-                $assetCheck = db()->prepare('SELECT a.id, a.owner_user_id, a.department_id, a.ip_address FROM assets a ' . $assetWhereSql . ' LIMIT 1');
-                $assetCheck->execute([...$assetScopeParams, $assetId]);
-                $assetRow = $assetCheck->fetch();
-                $sameClient = $assetRow && inventory_client_ip() !== '' && (string) $assetRow['ip_address'] === inventory_client_ip();
-                $requesterAssetLimited = !is_staff_role((string) $user['role']) && !is_it_agent($user);
-                if (!$assetRow || ($requesterAssetLimited && (int) $assetRow['owner_user_id'] !== (int) $user['id'] && !$sameClient) || (is_department_scoped_role($user['role']) && !is_it_agent($user) && (int) $assetRow['department_id'] !== (int) ($user['department_id'] ?? 0))) {
-                    throw new RuntimeException('سیستم انتخاب‌شده برای این حساب قابل استفاده نیست.');
+                $assetRow = request_center_find_selectable_asset_by_id($assetId);
+                if ($assetRow === null) {
+                    throw new RuntimeException('سیستم انتخاب‌شده در فهرست رسمی سیستم‌های فعال یافت نشد.');
                 }
             }
              $supportLocation = post_value('support_location');

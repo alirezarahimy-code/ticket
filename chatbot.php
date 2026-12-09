@@ -297,6 +297,44 @@ function chatbot_answer(string $question, array $user): array
             'label' => 'رفتن به سفارش غذا',
         ]);
     }
+    // فونت چاپ فیش: تفاوت فونت سرور و رایانهٔ کاربر، جانشینی خودکار، و مسیر storage/fonts
+    $asksPrintFont = chatbot_has_any($norm, ['فونت', 'قلم', 'تایپوگرافی'])
+        && chatbot_has_any($norm, ['چاپ', 'فیش', 'پرینت', 'طراحی', 'قالب', 'درشت', 'به‌هم', 'به هم']);
+    if ($asksPrintFont) {
+        $fontAnswer = 'چاپ فیش، تصویری است که خودِ سرور با فونت‌های همان سرور می‌سازد؛ پس فونتِ انتخاب‌شده در «طراحی فیش» باید روی سرور هم موجود باشد. از ۱٫۶۳٫۱۲-r4 فونت فارسی همراه سامانه در assets/fonts قرار دارد و اگر فونت قالب روی سرور نصب نباشد، به‌جای Tahoma همین فونت جانشین می‌شود. برای همان ظاهر قبلی، فایل TTF فونت دلخواه را در پوشهٔ storage/fonts کپی کنید. زیر «پیش‌نمایش واقعی» هم فونت واقعی سرور نوشته می‌شود (مثلاً «B Nazanin ← Vazirmatn») و بوم طراحی همان فونت را نشان می‌دهد.';
+        return chatbot_reply($user, $question, $fontAnswer, true, null, 'food_print_font', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به طراحی فیش',
+        ]);
+    }
+    // تسک زمان‌بند Worker و پیام «تسک پیدا نشد»
+    $asksPaperFont = chatbot_has_any($norm, ['فونت', 'font', 'تاهوما', 'tahoma'])
+        && chatbot_has_any($norm, ['کاغذ', 'چاپ واقعی', 'چاپ نمی', 'چاپ گروهی', 'چاپ انفرادی', 'پرینت', 'پیش‌نمایش']);
+    if ($asksPaperFont) {
+        $paperFontAnswer = 'تفاوت فونت کاغذ با پیش‌نمایش دو علت دارد و از ۱٫۶۳٫۱۲-r6 هر دو بسته شده است: (۱) در چاپگر شبکه (TCP/RAW) همان تصویر GD به چاپگر می‌رود و باید یکسان باشد؛ (۲) در صف ویندوز، GDI+ فقط فونت‌های نصب‌شده را می‌دید و بی‌صدا Tahoma می‌کشید. اکنون فونت‌های assets/fonts و storage/fonts به‌صورت خصوصی داخل اسکریپت چاپ بارگذاری می‌شوند و نیازی به نصب فونت در ویندوز نیست. فونت دلخواه را در storage/fonts بگذارید. برای مقایسه، در «آزمون جامع کارگر/چاپ» ردیف «آخرین تصویر ارسالی به چاپگر» فایل PNG آخرین ارسال را نشان می‌دهد.';
+        return chatbot_reply($user, $question, $paperFontAnswer, true, null, 'food_print_paper_font', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به آزمون جامع کارگر و چاپ',
+        ]);
+    }
+    $asksWorkerLock = chatbot_has_any($norm, ['قفل', 'lock', 'food-worker-process', 'فایل قفل', 'کهنه'])
+        && chatbot_has_any($norm, ['ورکر', 'worker', 'کارگر', 'قفل', 'lock']);
+    if ($asksWorkerLock) {
+        $lockAnswer = 'هشدار «فایل قفل از … پیش مانده است» در حالی که Worker روشن است و چاپ می‌کند، یک هشدار نادرست بود؛ از ۱٫۶۳٫۱۲-r5 اصلاح شده است. قفل Worker با flock گرفته می‌شود و فایل storage/food-worker-process.lock فقط یک نگه‌دارنده است؛ ملاک «کهنه بودن» این است که خود قفل آزاد باشد، نه تاریخ فایل. آزمون سلامت اکنون همان قفل را امتحان می‌کند: اگر در اختیار Worker باشد «سالم» گزارش می‌دهد. حتی وقتی قفل آزاد است، باقی‌ماندن این فایل مانع چاپ نیست و حذف آن هم لازم نیست.';
+        return chatbot_reply($user, $question, $lockAnswer, true, null, 'food_worker_lock_warning', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به آزمون جامع کارگر و چاپ',
+        ]);
+    }
+    $asksWorkerTask = chatbot_has_any($norm, ['ورکر', 'worker', 'کارگر', 'تسک', 'task scheduler', 'زمان‌بند'])
+        && chatbot_has_any($norm, ['پیدا نشد', 'نصب', 'نام', 'اجرا', 'چاپ نمی', 'کار نمی', 'خطا']);
+    if ($asksWorkerTask) {
+        $workerAnswer = 'نام رسمی تسک Worker در Task Scheduler، «FoodTicket-Worker» است. پیام «تسک food-ticket-worker پیدا نشد» در نسخه‌های پیشین یک هشدار نادرست بود و از ۱٫۶۳٫۱۲-r4 اصلاح شده است: آزمون سلامت اکنون نام رسمی و نام‌های قدیمی را می‌گردد و اگر نام دیگری باشد آن را فهرست می‌کند. برای نصب یا ترمیم، روی سرور با دسترسی Administrator فایل install-food-worker-SERVICE.bat را اجرا کنید و سپس status-food-worker-SERVICE.bat را ببینید.';
+        return chatbot_reply($user, $question, $workerAnswer, true, null, 'food_worker_task_name', 0.0, [
+            'url' => 'index.php?page=food-ticket',
+            'label' => 'رفتن به آزمون جامع کارگر و چاپ',
+        ]);
+    }
     $mentionsOrgChart = chatbot_has_any($norm, ['چارت', 'ساختار سازمان', 'ساختار سازمانی', 'نفرات سازمان']);
     $asksOrgExperts = $mentionsOrgChart && chatbot_has_any($norm, ['کارشناس', 'اداره', 'معاونت', 'محلی', 'دامینی', 'نفرات']);
     if ($mentionsOrgChart || $asksOrgExperts) {
@@ -461,6 +499,10 @@ const CHATBOT_TERM_MAP = [
     'بستن روز' => ['بستن روز قطعی'], 'بستن روز غذا' => ['بستن روز قطعی'], 'روز بسته' => ['بستن روز قطعی'],
     'اعداد' => ['اعداد فارسی'], 'ارقام' => ['اعداد فارسی'], 'فارسیها' => ['اعداد فارسی'],
     'اکسل' => ['Excel', 'xlsx'], 'اکس ال' => ['xlsx'], 'اكسل' => ['Excel', 'xlsx'],
+    // ۱.۶۳.۱۲ — فهرست رسمی و تشخیص خودکار «سیستم مرتبط» در ثبت درخواست IT
+    'انفورماتیک' => ['کامپیوتری', 'سیستم مرتبط'],
+    'سیستمم' => ['سیستم مرتبط'], 'کامپیوترم' => ['سیستم مرتبط'], 'رایانهام' => ['سیستم مرتبط'],
+    'computer' => ['سیستم مرتبط'], 'hostname' => ['سیستم مرتبط'], 'netbios' => ['سیستم مرتبط'],
 ];
 
 /** گسترش کلمه‌های پرسش با واژه‌های محاوره‌ای و هم‌معنی. */

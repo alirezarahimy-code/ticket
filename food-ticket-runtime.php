@@ -1071,6 +1071,15 @@ PS;
 
 function food_ticket_send_raw_payload(string $text, array $config, array $tpl, ?array $event = null): void
 {
+    // ماژول قالب چاپ اگر در این فرآیند بارگذاری نشده باشد، همین‌جا بارگذاری می‌شود.
+    // بدون این کار، چاپ شبکه بی‌صدا به رندرر قدیمیِ متنی (اندازهٔ ثابت و فونت جایگزین)
+    // می‌افتاد و فیش چاپ‌شده با «پیش‌نمایش واقعی» طراحی یکی نبود.
+    if (!function_exists('food_ticket_tpl_print_network')) {
+        $templatesFile = (defined('APP_ROOT') ? (string) APP_ROOT : dirname(__DIR__)) . '/food-ticket-templates.php';
+        if (is_file($templatesFile)) {
+            require_once $templatesFile;
+        }
+    }
     $mode = strtolower(trim((string) ($config['printer_mode'] ?? 'tcp_raw')));
     $host = trim((string) ($config['printer_host'] ?? ''));
     $port = max(1, (int) ($config['printer_port'] ?? 9100));
@@ -1098,6 +1107,9 @@ function food_ticket_send_raw_payload(string $text, array $config, array $tpl, ?
             return; // ماژول قالب بارگذاری نشده: چاپ گرافیکی قدیمی
         }
         if (function_exists('food_ticket_send_windows')) {
+            // آخرین راه‌حل: متن خام به صف ویندوز. چاپگر حرارتی متن خام فارسی را
+            // جدا/برعکس چاپ می‌کند؛ پس این حالت باید در لاگ مشخص باشد.
+            app_error_log('[food-print] plain-text windows fallback used printer=' . $winPrinter . '; Persian shaping is printer-dependent.');
             food_ticket_send_windows($text, $winPrinter);
             return;
         }
@@ -1117,6 +1129,13 @@ function food_ticket_send_raw_payload(string $text, array $config, array $tpl, ?
     }
     if (!function_exists('food_ticket_np_send_event')) {
         throw new RuntimeException('ماژول چاپ شبکه (food-ticket-netprint.php) بارگذاری نشد.');
+    }
+    // رسیدن به این نقطه یعنی رندرر قالبِ طراحی در دسترس نیست؛ فیش با رندرر قدیمی
+    // (اندازهٔ ثابت font_px و فونت جایگزین) چاپ می‌شود و ظاهرش با پیش‌نمایش یکی نیست.
+    // این وضعیت باید در لاگ دیده شود، نه بی‌صدا.
+    app_error_log('[food-print] legacy net renderer used (food_ticket_tpl_print_network unavailable); ticket appearance may differ from designer preview.');
+    if (function_exists('food_ticket_tpl_last_info')) {
+        food_ticket_tpl_last_info('legacy-net font_px=' . (string) (function_exists('food_ticket_np_settings') ? (food_ticket_np_settings()['font_px'] ?? '?') : '?'));
     }
     if ($event !== null) {
         food_ticket_np_send_event($event, $tpl, $host, $port);

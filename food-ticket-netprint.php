@@ -77,9 +77,21 @@ function food_ticket_np_settings(?array $tpl = null): array
 function food_ticket_np_find_font(string $custom = ''): string
 {
     $candidates = [];
-    if ($custom !== '') {
+    if ($custom !== '' && is_file($custom)) {
         $candidates[] = $custom;
     }
+    // همان انتخاب مشترک چاپ (فونت همراه سامانه قبل از Tahoma)
+    if (function_exists('food_ticket_tpl_find_font')) {
+        try {
+            $resolved = food_ticket_tpl_find_font('Vazirmatn', false);
+            $candidates[] = $resolved[0];
+        } catch (Throwable) {
+            // ادامهٔ مسیرهای جایگزین
+        }
+    }
+    $root = defined('APP_ROOT') ? (string) APP_ROOT : dirname(__DIR__);
+    $candidates[] = $root . '/storage/fonts/Vazirmatn-Regular.ttf';
+    $candidates[] = $root . '/assets/fonts/Vazirmatn-Regular.ttf';
     $win = getenv('SystemRoot') ?: 'C:\\Windows';
     foreach (['tahoma.ttf', 'arial.ttf', 'segoeui.ttf', 'times.ttf', 'calibri.ttf'] as $f) {
         $candidates[] = $win . '\\Fonts\\' . $f;
@@ -91,7 +103,7 @@ function food_ticket_np_find_font(string $custom = ''): string
             return $path;
         }
     }
-    throw new RuntimeException('فونت فارسی برای چاپ شبکه پیدا نشد (tahoma.ttf). مسیر فونت را در storage/food_ticket_netprint.json با کلید font_file بدهید.');
+    throw new RuntimeException('فونت فارسی برای چاپ شبکه پیدا نشد. مسیر فونت را در storage/food_ticket_netprint.json با کلید font_file بدهید یا از فونت همراه سامانه در assets/fonts استفاده کنید.');
 }
 
 // ───────────────────────── شکل‌دهی حروف فارسی/عربی ─────────────────────────
@@ -898,10 +910,29 @@ function food_ticket_np_send(string $host, int $port, string $payload, int $time
 // ───────────────────── چاپ شبکه با چیدمان قالب فیش (همان ظاهر چاپ ویندوز) ─────────────────────
 
 /**
- * فایل فونت TTF برای چاپ شبکه. اولویت: font_file در تنظیمات، سپس فونت قالب (مثلاً B Nazanin)، سپس Tahoma/Arial.
+ * فایل فونت TTF برای چاپ شبکه.
+ *
+ * اولویت: font_file در تنظیمات → فونت قالب → فونت فارسی همراه سامانه (Vazirmatn)
+ * → Tahoma/Arial → DejaVu. فونت همراه سامانه قبل از Tahoma است تا روی سروری که
+ * فونت‌های فارسی نصب نشده‌اند، فیش با Tahoma درشت و بی‌تناسب چاپ نشود.
  */
 function food_ticket_np_find_font_for(array $tpl, array $cfg, bool $bold): string
 {
+    // فونت دستیِ مدیر (font_file) همیشه اولویت اول است.
+    $customPath = trim((string) ($cfg['font_file'] ?? ''));
+    if ($customPath !== '' && is_file($customPath)) {
+        return $customPath;
+    }
+    if (function_exists('food_ticket_tpl_find_font')) {
+        // حلقهٔ فونت مشترک: همان انتخابی که پیش‌نمایش/چاپ قالب استفاده می‌کند،
+        // تا مسیر قدیمی (متن سادهٔ شبکه) هم دقیقاً همان ظاهر را داشته باشد.
+        try {
+            return food_ticket_tpl_find_font((string) ($tpl['font_family'] ?? 'Vazirmatn'), $bold)[0];
+        } catch (Throwable) {
+            // در ادامهٔ همین تابع مسیرهای جایگزین بررسی می‌شوند.
+        }
+    }
+    $root = defined('APP_ROOT') ? (string) APP_ROOT : dirname(__DIR__);
     $win = (getenv('SystemRoot') ?: 'C:\\Windows') . '\\Fonts\\';
     $custom = trim((string) ($cfg['font_file'] ?? ''));
     $names = [];
@@ -919,7 +950,13 @@ function food_ticket_np_find_font_for(array $tpl, array $cfg, bool $bold): strin
     foreach ($map[$family] ?? [] as $f) {
         $names[] = $win . $f;
     }
-    // جایگزین مطمئن: Tahoma (فارسی و ارقام فارسی را دارد)، سپس Arial
+    // فونت فارسی همراه سامانه (بدون نیاز به نصب روی ویندوز)
+    foreach ([$root . '/storage/fonts/', $root . '/assets/fonts/'] as $dir) {
+        foreach ($bold ? ['Vazirmatn-Bold.ttf', 'Vazirmatn-Regular.ttf'] : ['Vazirmatn-Regular.ttf', 'Vazirmatn-Bold.ttf'] as $f) {
+            $names[] = $dir . $f;
+        }
+    }
+    // جایگزین مطمئن ویندوز: Tahoma، سپس Arial
     foreach ($bold ? ['tahomabd.ttf', 'tahoma.ttf', 'arialbd.ttf', 'arial.ttf'] : ['tahoma.ttf', 'arial.ttf', 'segoeui.ttf'] as $f) {
         $names[] = $win . $f;
     }
@@ -929,7 +966,7 @@ function food_ticket_np_find_font_for(array $tpl, array $cfg, bool $bold): strin
             return $path;
         }
     }
-    throw new RuntimeException('فونت فارسی برای چاپ شبکه پیدا نشد (tahoma.ttf). مسیر فونت را در storage/food_ticket_netprint.json با کلید font_file بدهید.');
+    throw new RuntimeException('فونت فارسی برای چاپ شبکه پیدا نشد. مسیر فونت را در storage/food_ticket_netprint.json با کلید font_file بدهید یا از فونت همراه سامانه در assets/fonts استفاده کنید.');
 }
 
 /** @return array{0:int,1:int} [ascent, descent] ثابت برای یک اندازه، تا فاصلهٔ خطوط ناهموار نشود */
@@ -1271,15 +1308,39 @@ function food_ticket_np_image_payload(GdImage $im, array $cfg): string
     // تضمین: بالای فیش ≤ top_gap_mm و پایین فیش ≤ tail_mm سفید بماند (مستقل از قالب و چاپگر)
     $trim = food_ticket_np_trim_edges($im, $cfg);
     $im = $trim['image'];
+    $root = defined('APP_ROOT') ? APP_ROOT : dirname(__DIR__);
+    $dir = $root . '/storage/food_ticket_prints';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0750, true);
+    }
+    // همیشه آخرین تصویر ارسالی به چاپگر ذخیره می‌شود تا «فونت کاغذ» با «فونت
+    // پیش‌نمایش» قابل مقایسه باشد (گزارش: پیش‌نمایش درست، کاغذ با فونت دیگر).
+    // اگر این تصویر درست باشد ولی کاغذ نه، ایراد از مسیر/درایور چاپ است، نه رندر.
+    $lastId = date('Ymd_His') . '_' . bin2hex(random_bytes(2));
+    $lastPath = $dir . '/print_' . $lastId . '.png';
+    @imagepng($im, $lastPath);
+    @file_put_contents($dir . '/LAST_PRINT.txt', $lastPath . ' ' . date('c') . PHP_EOL, LOCK_EX);
+    food_ticket_np_prune_print_images($dir, 20);
     if (!empty($cfg['save_preview'])) {
-        $root = defined('APP_ROOT') ? APP_ROOT : dirname(__DIR__);
-        $dir = $root . '/storage/food_ticket_prints';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0750, true);
-        }
-        @imagepng($im, $dir . '/net_' . date('Ymd_His') . '_' . bin2hex(random_bytes(2)) . '.png');
+        @imagepng($im, $dir . '/net_' . $lastId . '.png');
     }
     return food_ticket_np_escpos($im, $cfg);
+}
+
+/**
+ * نگه‌داشتن فقط N تصویر آخرِ ارسال‌شده به چاپگر (جلوگیری از رشد پوشه روی سرور پرتردد).
+ * آخرین تصویر همیشه در storage/food_ticket_prints/LAST_PRINT.txt ثبت می‌شود.
+ */
+function food_ticket_np_prune_print_images(string $dir, int $keep = 20): void
+{
+    $files = (array) @glob($dir . '/print_*.png');
+    if (count($files) <= $keep) {
+        return;
+    }
+    usort($files, static fn (string $a, string $b): int => (int) @filemtime($a) <=> (int) @filemtime($b));
+    foreach (array_slice($files, 0, max(0, count($files) - $keep)) as $old) {
+        @unlink((string) $old);
+    }
 }
 
 /** چاپ فیش یک رویداد روی چاپگر شبکه (قالب کامل). */

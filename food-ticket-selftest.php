@@ -166,13 +166,40 @@ function food_ticket_selftest_run(array $opts = []): array
                 . ($legitimatelyIdle ? ' (پنجره بسته است، ولی heartbeat هم باید باقی بماند).' : '.');
         }
         $s['checks'][] = food_ticket_selftest_check('ضربان Worker (فایل)', $status, $msg,
-            $status === 'ok' ? '' : 'Task Scheduler را باز کنید و آخرین نتیجهٔ اجرای food-ticket-worker را ببینید.');
+            $status === 'ok' ? '' : 'Task Scheduler را باز کنید و آخرین نتیجهٔ اجرای تسک FoodTicket-Worker را ببینید (status-food-worker-SERVICE.bat گزارش می‌دهد).');
     } else {
         $s['checks'][] = food_ticket_selftest_check(
             'ضربان Worker (فایل)',
             $legitimatelyIdle ? 'warn' : 'fail',
             'فایل storage/food_worker.heartbeat نیست؛ Worker حداقل یک‌بار هم اجرا نشده.',
             'زمان‌بند (Task Scheduler) را بررسی کنید؛ این فایل با هر چرخه ساخته می‌شود.'
+        );
+    }
+
+    // لاگ راه‌انداز Worker (run-food-worker-service.cmd) — پس از جابه‌جایی سرور
+    // معمولاً همین‌جا معلوم می‌شود که مسیر قدیمی یا php.exe پیدا نشده است.
+    $logDir = APP_ROOT . '/storage/food_ticket_logs';
+    $latestLog = '';
+    $latestLogTime = 0;
+    foreach ((array) @glob($logDir . '/worker-*.log') as $logCandidate) {
+        $logCandidate = (string) $logCandidate;
+        $logTime = (int) @filemtime($logCandidate);
+        if ($logTime > $latestLogTime) {
+            $latestLogTime = $logTime;
+            $latestLog = $logCandidate;
+        }
+    }
+    if ($latestLog !== '') {
+        $logLines = array_values(array_filter(array_map('trim', (array) @file($latestLog, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES))));
+        $logTail = (string) ($logLines ? end($logLines) : '');
+        $logBad = preg_match('/FATAL|php\.exe not found|config not found|PHP Fatal|Parse error/i', $logTail) === 1;
+        $s['checks'][] = food_ticket_selftest_check(
+            'لاگ راه‌انداز Worker',
+            $logBad ? 'fail' : 'ok',
+            'آخرین خط ' . basename($latestLog) . ': ' . mb_substr($logTail, 0, 200),
+            $logBad
+                ? 'مسیرهای داخل run-food-worker-service.cmd (پوشهٔ برنامه و php.exe) با سرور فعلی نمی‌خواند. install-food-worker-SERVICE.bat را با دسترسی Administrator دوباره اجرا کنید یا FOOD_PHP را تنظیم کنید.'
+                : ''
         );
     }
 
@@ -216,19 +243,38 @@ function food_ticket_selftest_run(array $opts = []): array
         $s['checks'][] = food_ticket_selftest_check('ضربان Worker (پایگاه‌داده)', 'warn', 'خواندن وضعیت: ' . $e->getMessage(), '');
     }
 
-    // فایل قفل نمونه (Worker در حال اجرا)
-    foreach (['storage/food-worker-process.lock', 'storage/food_ticket_queue.lock'] as $rel) {
-        $p = APP_ROOT . '/' . $rel;
-        if (!is_file($p)) {
-            continue;
-        }
-        $lockAge = max(0, time() - (int) @filemtime($p));
-        if ($lockAge > 600) {
+    // قفل فایل نمونهٔ Worker (storage/food-worker-process.lock)
+    //
+    // درس این بخش (گزارش کاربر: «هشدار قفل کهنه در حالی که Worker روشن است و
+    // چاپ می‌کند»): ملاک، قدمت فایل نیست؛ ملاک این است که قفل flock در اختیار
+    // فرآیندی زنده باشد یا نه. فایل قفل باقی‌ماندهٔ بدون قفل هیچ‌وقت مانع اجرای
+    // Worker نمی‌شود (worker دوباره flock می‌گیرد)، پس نباید هشدار ترسناک بدهد.
+    $lockRel = 'storage/food-worker-process.lock';
+    $lockPath = APP_ROOT . '/' . $lockRel;
+    if (is_file($lockPath)) {
+        $lockAge = max(0, time() - (int) @filemtime($lockPath));
+        $lockHeld = food_ticket_selftest_lock_is_held($lockPath);
+        if ($lockHeld === true) {
             $s['checks'][] = food_ticket_selftest_check(
-                'قفل کهنهٔ Worker',
-                'warn',
-                basename($rel) . ' از ' . food_ticket_selftest_age_label($lockAge) . ' پیش مانده است.',
-                'اگر Worker مطمئناً در حال اجرا نیست، فایل قفل را حذف کنید.'
+                'قفل فرآیند Worker',
+                'ok',
+                'قفل فرآیند در اختیار Worker زنده است (قدمت فایل ' . food_ticket_selftest_age_label($lockAge) . ' — قدمت فایل ملاک نیست).',
+                ''
+            );
+        } elseif ($lockHeld === false) {
+            $s['checks'][] = food_ticket_selftest_check(
+                'قفل فرآیند Worker',
+                $lockAge > 600 ? 'info' : 'ok',
+                'فایل ' . $lockRel . ' هست ولی قفل روی آن آزاد است؛ یعنی فرآیند زنده‌ای آن را نگه نداشته است (قدمت فایل: '
+                    . food_ticket_selftest_age_label($lockAge) . ').',
+                'این فایل به‌خودی‌خود مانع اجرای Worker نیست و حذفش هم لازم نیست؛ فقط اگر می‌خواهید پاک شود، وقتی مطمئن‌اید هیچ فرآیند php با worker در حال اجرا نیست، حذفش بی‌خطر است.'
+            );
+        } else {
+            $s['checks'][] = food_ticket_selftest_check(
+                'قفل فرآیند Worker',
+                'info',
+                'وضعیت قفل ' . $lockRel . ' قابل خواندن نبود (مجوز فایل).',
+                'مجوز پوشهٔ storage را بررسی کنید؛ اجرای چاپ به این فایل وابسته نیست.'
             );
         }
     }
@@ -510,6 +556,156 @@ function food_ticket_selftest_run(array $opts = []): array
         }
     }
 
+    // ── فونت و موتور رندر: چاپ باید همان چیزی باشد که در «پیش‌نمایش واقعی» دیده می‌شود ──
+    // دلیل افزودن این بخش (گزارش کاربر پس از جابه‌جایی سرور): فونت قالب روی سرور جدید
+    // نصب نبود و GD بی‌صدا به Tahoma می‌افتاد؛ فیش چاپ‌شده درشت و بی‌تناسب می‌شد،
+    // در حالی که پیش‌نمایش طراحی سالم بود. اکنون جانشینی فونت این‌جا صریح گزارش می‌شود.
+    if (!function_exists('imagettftext') || !function_exists('imagecreatetruecolor')) {
+        $s['checks'][] = food_ticket_selftest_check(
+            'افزونهٔ GD با FreeType',
+            'fail',
+            'تصویر فیش ساخته نمی‌شود؛ imagettftext در دسترس نیست.',
+            'در php.ini خط extension=gd را فعال و سرویس وب/Worker را ری‌استارت کنید.'
+        );
+    } else {
+        $s['checks'][] = food_ticket_selftest_check('افزونهٔ GD با FreeType', 'ok', 'رسم تصویر فیش (imagettftext) در دسترس است.', '');
+    }
+
+    if (!function_exists('food_ticket_tpl_print_network')) {
+        $s['checks'][] = food_ticket_selftest_check(
+            'موتور رندر قالب طراحی',
+            'fail',
+            'food-ticket-templates.php بارگذاری نشده است؛ چاپ شبکه به رندرر قدیمی (متن ساده، فونت/اندازهٔ ثابت) می‌افتد.',
+            'فایل food-ticket-templates.php را در ریشهٔ برنامه بازگردانید (از بستهٔ به‌روزرسانی).'
+        );
+    } else {
+        $s['checks'][] = food_ticket_selftest_check('موتور رندر قالب طراحی', 'ok', 'چاپ شبکه از همان قالب طراحی و پیش‌نمایش استفاده می‌کند.', '');
+    }
+
+    // حالت چاپ واقعی: «کاغذ» از کدام موتور می‌آید؟ (منبع اختلاف فونت کاغذ و پیش‌نمایش)
+    $printMode = function_exists('food_ticket_normalize_printer_mode')
+        ? (string) food_ticket_normalize_printer_mode((string) ($config['printer_mode'] ?? 'tcp_raw'))
+        : (string) ($config['printer_mode'] ?? 'tcp_raw');
+    $printModeLabel = $printMode === 'tcp_raw'
+        ? 'چاپگر شبکه (TCP/RAW): تصویر GD همان بایت‌هایی است که به چاپگر می‌رود، پس فونت کاغذ باید دقیقاً فونت پیش‌نمایش باشد.'
+        : 'صف ویندوز (GDI+): از r6 فونت‌های storage/fonts و assets/fonts به‌صورت خصوصی داخل اسکریپت بارگذاری می‌شوند (PrivateFontCollection) و نیازی به نصب فونت در ویندوز نیست.';
+    $s['checks'][] = food_ticket_selftest_check(
+        'حالت چاپ و منبع تصویر کاغذ',
+        'ok',
+        'حالت: ' . $printMode . ' — ' . $printModeLabel,
+        ''
+    );
+
+    // فونت‌های قابل بارگذاری برای هر دو موتور
+    $winFontFiles = function_exists('food_ticket_tpl_windows_font_files') ? food_ticket_tpl_windows_font_files() : [];
+    $s['checks'][] = food_ticket_selftest_check(
+        'فونت‌های قابل استفاده در چاپ',
+        $winFontFiles ? 'ok' : 'fail',
+        $winFontFiles
+            ? count($winFontFiles) . ' فایل TTF/OTF: ' . implode(' · ', array_map('basename', array_slice($winFontFiles, 0, 6)))
+            : 'هیچ فایل TTF/OTF در assets/fonts یا storage/fonts نیست؛ چاپ به فونت ویندوز (احتمالاً Tahoma) می‌افتد.',
+        $winFontFiles ? '' : 'فایل‌های assets/fonts/Vazirmatn-Regular.ttf و Vazirmatn-Bold.ttf را از بستهٔ به‌روزرسانی بازگردانید.'
+    );
+
+    // آخرین تصویر ارسالی به چاپگر (همان بایت‌های raster، مستقل از پیش‌نمایش طراحی)
+    $lastPrintFile = APP_ROOT . '/storage/food_ticket_prints/LAST_PRINT.txt';
+    if (is_file($lastPrintFile)) {
+        $lastLine = trim((string) @file_get_contents($lastPrintFile));
+        $lastPath = trim((string) strtok($lastLine, ' '));
+        if ($lastPath !== '' && is_file($lastPath)) {
+            $s['checks'][] = food_ticket_selftest_check(
+                'آخرین تصویر ارسالی به چاپگر',
+                'ok',
+                basename($lastPath) . ' — ' . food_ticket_selftest_age_label(max(0, time() - (int) @filemtime($lastPath))) . ' پیش · '
+                    . number_format((int) @filesize($lastPath)) . ' بایت. اگر این تصویر فونت درست دارد ولی کاغذ نه، ایراد از چاپگر/درایور است نه رندر فیش.',
+                ''
+            );
+        } else {
+            $s['checks'][] = food_ticket_selftest_check('آخرین تصویر ارسالی به چاپگر', 'warn', 'فایل ثبت‌شده در LAST_PRINT.txt پیدا نشد.', 'پوشهٔ storage/food_ticket_prints را بررسی کنید.');
+        }
+    }
+
+    $netCfg = function_exists('food_ticket_tpl_net_cfg') ? food_ticket_tpl_net_cfg() : [];
+    if ($netCfg) {
+        $dpm = (float) ($netCfg['dots_per_mm'] ?? 8.0);
+        $head = function_exists('food_ticket_tpl_head_dots') ? food_ticket_tpl_head_dots(80.0, $netCfg) : 0;
+        $s['checks'][] = food_ticket_selftest_check(
+            'تراکم و عرض سرِ چاپ',
+            'ok',
+            sprintf('%.1f نقطه بر میلی‌متر · عرض سرِ چاپ ۸۰ میلی‌متری: %d نقطه (%d میلی‌متر).', $dpm, $head, (int) round($head / max(0.1, $dpm))),
+            ''
+        );
+        $legacyFontFile = trim((string) ($netCfg['font_file'] ?? ''));
+        if ($legacyFontFile !== '' && !is_file($legacyFontFile)) {
+            $s['checks'][] = food_ticket_selftest_check(
+                'فایل فونت دستی چاپ',
+                'warn',
+                'مسیر فونت تنظیم‌شده وجود ندارد: ' . $legacyFontFile,
+                'مسیر را در storage/food_ticket_netprint.json (کلید font_file) اصلاح کنید یا خالی بگذارید تا فونت همراه سامانه استفاده شود.'
+            );
+        }
+    }
+
+    if (function_exists('food_ticket_tpl_active') && function_exists('food_ticket_tpl_find_font')) {
+        try {
+            $activeTemplate = food_ticket_tpl_active();
+            $families = [];
+            foreach ((array) ($activeTemplate['template']['elements'] ?? []) as $element) {
+                if (!is_array($element) || empty($element['enabled'])) {
+                    continue;
+                }
+                $familyName = trim((string) ($element['font_family'] ?? ''));
+                if ($familyName !== '') {
+                    $families[$familyName] = true;
+                }
+            }
+            if (!$families) {
+                $families['Vazirmatn'] = true;
+            }
+            if (function_exists('food_ticket_tpl_font_substitutions')) {
+                food_ticket_tpl_font_substitutions([]);
+            }
+            $fontLines = [];
+            $substituted = [];
+            foreach (array_keys($families) as $familyName) {
+                $familyName = (string) $familyName;
+                try {
+                    $resolvedFont = food_ticket_tpl_find_font($familyName, false);
+                } catch (Throwable $fontError) {
+                    $fontLines[] = $familyName . ' → پیدا نشد';
+                    $substituted[] = $familyName;
+                    continue;
+                }
+                $fontLines[] = $familyName . ' → ' . $resolvedFont[2] . ' [' . basename($resolvedFont[0]) . ']' . (!empty($resolvedFont[1]) ? ' +bold' : '');
+                if (strcasecmp($familyName, (string) $resolvedFont[2]) !== 0) {
+                    $substituted[] = $familyName . ' → ' . $resolvedFont[2];
+                }
+            }
+            $s['checks'][] = food_ticket_selftest_check(
+                'قالب فعال چاپ',
+                'ok',
+                'قالب #' . (int) ($activeTemplate['id'] ?? 0) . ' «' . (string) ($activeTemplate['name'] ?? '') . '»',
+                ''
+            );
+            $s['checks'][] = food_ticket_selftest_check(
+                'فونت‌های چاپ قالب',
+                $substituted ? 'warn' : 'ok',
+                implode(' · ', $fontLines),
+                $substituted
+                    ? ('این فونت‌ها روی سرور نصب نیستند و با فونت همراه سامانه جانشین شدند: ' . implode('، ', $substituted)
+                        . '. اگر ظاهر دقیق همان فونت قبلی را می‌خواهید، فایل TTF آن را در storage/fonts کپی کنید یا در طراحی فونت را Vazirmatn بگذارید.')
+                    : ''
+            );
+        } catch (Throwable $fontCheckError) {
+            $s['checks'][] = food_ticket_selftest_check(
+                'فونت‌های چاپ قالب',
+                'warn',
+                'بررسی فونت قالب انجام نشد: ' . mb_substr($fontCheckError->getMessage(), 0, 160),
+                ''
+            );
+        }
+    }
+
     // توان نوشتن در پوشهٔ آرشیو چاپ
     $printDir = APP_ROOT . '/storage/food_ticket_prints';
     $s['checks'][] = food_ticket_selftest_check(
@@ -536,19 +732,109 @@ function food_ticket_selftest_run(array $opts = []): array
     }
 
     // زمان‌بند ویندوز: وجود تسک
+    //
+    // درس این بخش (گزارش کاربر پس از جابه‌جایی سرور): نصب‌کنندهٔ رسمی تسک را با نام
+    // «FoodTicket-Worker» می‌سازد، اما این آزمون نام «food-ticket-worker» را می‌پرسید؛
+    // پس حتی وقتی Worker سالم نصب شده بود، هشدار «تسک پیدا نشد» نمایش داده می‌شد.
+    // اکنون نام رسمی + نام‌های قدیمی جست‌وجو می‌شوند و اگر هیچ‌کدام نبود، تسک‌های
+    // مشابه (food/ticket/worker) فهرست می‌شوند تا کاربر تسک خودش را ببیند.
     if (stripos(PHP_OS, 'WIN') === 0) {
-        $out = [];
-        $code = 0;
-        @exec('schtasks /Query /TN "food-ticket-worker" /FO LIST 2>&1', $out, $code);
-        $text = trim(implode(' ', $out));
-        if ($code === 0 && stripos($text, 'food-ticket-worker') !== false) {
-            $s['checks'][] = food_ticket_selftest_check('زمان‌بند ویندوز (Task Scheduler)', 'ok', 'تسک food-ticket-worker ثبت شده است.', '');
-        } else {
+        $canonical = ['FoodTicket-Worker', 'Food Ticket PHP Worker'];
+        // نام قدیمی که به‌صورت base64 در نصب‌کننده‌ها نگه داشته شده است
+        $legacyEncoded = (string) base64_decode('VU5JUy1Gb29kVGlja2V0LVdvcmtlcg==');
+        if ($legacyEncoded !== '') {
+            $canonical[] = $legacyEncoded;
+        }
+
+        // ۱) پرس‌وجوی مستقیم نام‌های شناخته‌شده (کم‌هزینه و مستقل از دسترسی به فهرست کامل)
+        $matched = '';
+        foreach ($canonical as $want) {
+            $probeOut = [];
+            $probeCode = 0;
+            @exec('schtasks /Query /TN "' . str_replace('"', '', $want) . '" /FO LIST 2>&1', $probeOut, $probeCode);
+            if ($probeCode === 0) {
+                $matched = $want;
+                break;
+            }
+        }
+
+        // ۲) اگر هیچ‌کدام نبود، فهرست تسک‌ها برای پیدا کردن نام واقعی و تسک‌های مشابه
+        $taskNames = [];
+        $listOut = [];
+        $listCode = 0;
+        @exec('schtasks /Query /FO CSV /NH 2>&1', $listOut, $listCode);
+        foreach ($listOut as $line) {
+            $line = trim((string) $line);
+            if ($line === '' || stripos($line, 'INFO:') === 0) {
+                continue;
+            }
+            if (preg_match('/^"([^"]+)"/', $line, $m) === 1) {
+                $taskNames[] = (string) $m[1];
+                continue;
+            }
+            $parts = explode(',', $line);
+            if ($parts) {
+                $taskNames[] = trim((string) $parts[0], " \t\"");
+            }
+        }
+        $taskNames = array_values(array_unique(array_filter(array_map('strval', $taskNames))));
+        if ($matched === '') {
+            foreach ($taskNames as $taskName) {
+                $bare = ltrim((string) $taskName, '\\');
+                foreach ($canonical as $want) {
+                    if ($bare !== '' && strcasecmp($bare, $want) === 0) {
+                        $matched = $bare;
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        $similar = [];
+        if ($matched === '') {
+            foreach ($taskNames as $taskName) {
+                if (preg_match('/food|ticket|ticket[-_ ]?worker|fish|فیش/iu', $taskName) === 1) {
+                    $similar[] = $taskName;
+                }
+            }
+        }
+
+        if ($matched !== '') {
+            $s['checks'][] = food_ticket_selftest_check(
+                'زمان‌بند ویندوز (Task Scheduler)',
+                'ok',
+                'تسک «' . $matched . '» در Task Scheduler ثبت شده است.',
+                ''
+            );
+        } elseif ($similar) {
             $s['checks'][] = food_ticket_selftest_check(
                 'زمان‌بند ویندوز (Task Scheduler)',
                 'warn',
-                'تسک food-ticket-worker با این نام پیدا نشد (ممکن است نام دیگری داشته باشد).',
-                'خروجی schtasks /Query را ببینید؛ نام تسک را در تنظیمات بررسی کنید.'
+                'تسک با نام رسمی «FoodTicket-Worker» پیدا نشد؛ اما این تسک‌های مشابه نصب هستند: ' . implode(' ، ', array_slice($similar, 0, 6)),
+                'اگر Worker با یکی از این نام‌ها اجرا می‌شود، همین‌طور بمانید. برای نام استاندارد، install-food-worker-SERVICE.bat را با دسترسی Administrator اجرا کنید.'
+            );
+        } else {
+            $listText = strtolower(implode(' ', $listOut));
+            $accessDenied = $listCode !== 0
+                && (str_contains($listText, 'access is denied') || str_contains($listText, 'دسترسی') || str_contains($listText, 'zugriff'));
+            $s['checks'][] = food_ticket_selftest_check(
+                'زمان‌بند ویندوز (Task Scheduler)',
+                $accessDenied ? 'info' : 'warn',
+                $accessDenied
+                    ? 'حساب اجرای وب‌سایت اجازهٔ خواندن فهرست Task Scheduler را ندارد؛ در این حالت «پیدا نشد» به معنی «نصب نشده» نیست.'
+                    : 'هیچ تسکی برای Worker پیدا نشد (نام‌های بررسی‌شده: FoodTicket-Worker و نام‌های قدیمی).',
+                'روی سرور با دسترسی Administrator دستور schtasks /Query /TN "FoodTicket-Worker" /V را اجرا کنید؛ برای نصب/ترمیم، install-food-worker-SERVICE.bat و سپس status-food-worker-SERVICE.bat را ببینید.'
+            );
+        }
+
+        // فایل اجرایی Worker و مسیر PHP هم بررسی می‌شود تا علت «تسک هست ولی چاپ نمی‌کند» روشن شود.
+        foreach (['cron/food_ticket_worker.php' => 'اسکریپت Worker', 'run-food-worker-service.cmd' => 'فایل راه‌انداز Worker'] as $relFile => $relLabel) {
+            $absFile = APP_ROOT . '/' . $relFile;
+            $s['checks'][] = food_ticket_selftest_check(
+                $relLabel,
+                is_file($absFile) ? 'ok' : 'fail',
+                is_file($absFile) ? $relFile . ' موجود است.' : $relFile . ' پیدا نشد؛ تسک زمان‌بند نمی‌تواند Worker را اجرا کند.',
+                is_file($absFile) ? '' : 'فایل را از بستهٔ کامل/به‌روزرسانی در ریشهٔ برنامه بازگردانید.'
             );
         }
     } else {
@@ -735,6 +1021,38 @@ function food_ticket_selftest_age_label(int $seconds): string
         return (string) round($seconds / 3600, 1) . ' ساعت';
     }
     return (int) round($seconds / 86400) . ' روز';
+}
+
+/**
+ * آیا فایل قفل واقعاً در اختیار یک فرآیند زنده است؟
+ *
+ * چرا لازم شد (گزارش کاربر روی سرور ۲): آزمون سلامت قدمت فایل
+ * storage/food-worker-process.lock را ملاک می‌گرفت و بعد از ۱۰ دقیقه هشدار
+ * «قفل کهنه مانده، فایل را حذف کنید» می‌داد، در حالی که Worker همان لحظه
+ * مشغول چاپ فیش بود. قفل با flock گرفته می‌شود و تا زنده‌بودن فرآیند معتبر است؛
+ * mtime فایل هیچ معنایی دربارهٔ کهنه‌بودن ندارد. پس به‌جای حدس، همان قفل
+ * را غیرمسدودکننده امتحان می‌کنیم:
+ *   true  = قفل در اختیار فرآیند دیگری است (Worker زنده)
+ *   false = قفل آزاد است (فایل باقی‌مانده) → این‌جا قدمت معنا پیدا می‌کند
+ *   null  = فایل باز نشد (مجوز/نبود فایل)
+ *
+ * نکته: قفل بلافاصله آزاد می‌شود تا آزمون هیچ اثری روی Worker نگذارد.
+ */
+function food_ticket_selftest_lock_is_held(string $path): ?bool
+{
+    if (!is_file($path) || !function_exists('flock')) {
+        return null;
+    }
+    $handle = @fopen($path, 'c');
+    if ($handle === false) {
+        return null;
+    }
+    $held = !@flock($handle, LOCK_EX | LOCK_NB);
+    if (!$held) {
+        @flock($handle, LOCK_UN);
+    }
+    @fclose($handle);
+    return $held;
 }
 
 /**
