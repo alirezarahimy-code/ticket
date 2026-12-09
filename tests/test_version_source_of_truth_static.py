@@ -53,6 +53,9 @@ EXCLUDED_FROM_COMPARE = {"VERSION"}
 # کار بند ۱۷ روی شاخهٔ آماده‌سازی بستهٔ ۱.۶۳.۳ (۲۰۲۶-۱۱-۲۰): مخزن عمداً جلوتر از جدیدترین بستهٔ منتشرشدهٔ ۱.۶۳.۲ حرکت کرده است.
 # همان الگوی POST_RELEASE_WORKTREE_CHANGES در تست‌های بستهٔ ۱.۶۲.۷۳/۱.۶۳.۲-r21؛ این فایل‌ها باید با بسته فرق داشته باشند.
 POST_RELEASE_WORKTREE_CHANGES: set[str] = {
+    # ۲۰۲۶-۱۲-۰۴ (پس از انتشار r6): اصلاح دامنهٔ «غایبین ناهار» برای مدیران چارت —
+    # food-ticket.php و تست نگهبانش عمداً جلوتر از بستهٔ منتشرشده‌اند تا بستهٔ بعدی ساخته شود.
+    "tests/test_food_absent_lunch_deputy_scope_static.py",
     "assets/food-menu.css",
     "assets/food-menu.js",
     "assets/food-org-groups.js",

@@ -16,12 +16,39 @@ class AbsentLunchDeputyScopeTests(unittest.TestCase):
         self.assertIn("food.absent.own_deputy", self.permissions)
         scope = self.php[self.php.index("function food_ticket_absent_lunch_scope"):self.php.index("function food_ticket_can_view_absent_lunch")]
         self.assertIn("$user['id']", scope)
-        self.assertIn("ou.is_active = 1 AND ou.unit_type = 'deputy'", scope)
-        self.assertIn("ou.manager_user_id = ? OR oum.user_id IS NOT NULL", scope)
         self.assertIn("user_can($user, 'food.absent.own_deputy')", scope)
         self.assertNotIn("$_GET", scope)
         self.assertNotIn("$_POST", scope)
-        self.assertIn("food_ticket_is_primary_admin($user) || food_ticket_is_support_manager($user)", scope)
+        self.assertIn("food_ticket_absent_global_viewer($user)", scope)
+        roots = self.php[self.php.index("function food_ticket_absent_deputy_roots"):self.php.index("function food_ticket_absent_managed_roots")]
+        self.assertIn("ou.is_active = 1 AND ou.unit_type = 'deputy'", roots)
+        self.assertIn("ou.manager_user_id = ? OR oum.user_id IS NOT NULL", roots)
+
+    def test_chart_manager_is_scoped_and_never_a_global_viewer(self):
+        """مدیر چارت (نقش manager) هرگز سراسری نیست؛ فقط ادمین اصلی و support_manager."""
+        global_viewer = self.php[
+            self.php.index("function food_ticket_absent_global_viewer"):self.php.index("function food_ticket_absent_deputy_roots")
+        ]
+        self.assertIn("food_ticket_is_primary_admin($user)", global_viewer)
+        self.assertIn("=== 'support_manager'", global_viewer)
+        self.assertNotIn("'manager'", global_viewer)
+        self.assertNotIn("food_ticket_is_support_manager", global_viewer)
+        # رگرسیون ۱٫۶۳٫۱۲: شاخهٔ سراسری نباید دوباره از «مدیر پشتیبانی» تغذیه شود،
+        # چون user_service_group() برای هر مدیرِ بدون handling_unit_code «پشتیبانی» است.
+        scope = self.php[self.php.index("function food_ticket_absent_lunch_scope"):self.php.index("function food_ticket_can_view_absent_lunch")]
+        self.assertNotIn("food_ticket_is_support_manager", scope)
+        # مدیر معاونت، بدون مجوز دستی، دامنهٔ زیردرخت معاونت خودش را می‌گیرد.
+        self.assertIn("$roots = food_ticket_absent_deputy_roots($managerId);", scope)
+        ancestors = self.php[
+            self.php.index("function food_ticket_absent_deputy_ancestors"):self.php.index("function food_ticket_absent_managed_roots")
+        ]
+        self.assertIn("!== 'manager'", ancestors)
+        self.assertIn("=== 'deputy'", ancestors)
+        self.assertIn("parent_id", ancestors)
+        self.assertNotIn("global' => true", ancestors)
+        # تنها راه رسیدن به دامنهٔ سراسری، همان نگهبان بالا است.
+        self.assertEqual(scope.count("'global' => true"), 1)
+        self.assertIn("if (food_ticket_absent_global_viewer($user)) {", scope)
 
     def test_scope_is_current_server_chart_and_sql_filters_active_employees(self):
         source = self.source[self.source.index("function food_order_internal_items"):]

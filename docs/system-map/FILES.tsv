@@ -465,7 +465,7 @@ food-ticket-web/samples/employees-sample.csv	food-web	1	61
 food-ticket-web/template-bridge.js	food-web	26	1069
 food-ticket-window.php	core	335	15488
 food-ticket-worker-install-fa.html	root-misc	176	23682
-food-ticket.php	core	6372	321208
+food-ticket.php	core	6490	326758
 global-search.php	core	122	12781
 help-guide.php	core	785	162137
 holiday-board.php	core	75	8205
@@ -668,7 +668,7 @@ tests/test_delivery_link_contract_static.py	tests	67	2620
 tests/test_duty_split_and_work_hours_static.py	tests	246	13020
 tests/test_fa_digits_output.py	tests	162	6408
 tests/test_food_absent_lunch_backend_static.py	tests	39	1714
-tests/test_food_absent_lunch_deputy_scope_static.py	tests	76	5223
+tests/test_food_absent_lunch_deputy_scope_static.py	tests	103	7291
 tests/test_food_absent_lunch_tab_static.py	tests	111	5086
 tests/test_food_aggregate_report_static.py	tests	148	7669
 tests/test_food_auto_receipts_scope_static.py	tests	70	3851
@@ -885,7 +885,7 @@ tests/test_triangle_effect_static.py	tests	101	4766
 tests/test_tts_normalize_static.py	tests	55	3543
 tests/test_update_manifest_guard_static.py	tests	58	2426
 tests/test_user_access_groups_static.py	tests	89	5944
-tests/test_version_source_of_truth_static.py	tests	256	12713
+tests/test_version_source_of_truth_static.py	tests	259	13068
 tests/test_windows_logging_static.py	tests	77	3319
 tests/tts_listen_checklist_fa.md	tests	34	1616
 tests/tts_normalize_test.php	tests	188	7738

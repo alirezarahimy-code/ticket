@@ -76,37 +76,155 @@ function food_ticket_is_support_manager(array $user): bool
 }
 
 /**
+ * آیا این حساب «بینندهٔ سراسری» غایبین ناهار است؟
+ *
+ * قاعدهٔ مالک (۱۴۰۵/۰۹): نقشِ `manager` هرگز سراسری نیست — حتی اگر گروه خدمتش
+ * «پشتیبانی» باشد. پیش از این، شاخهٔ سراسری از `food_ticket_is_support_manager()`
+ * تغذیه می‌شد و چون `user_service_group()` برای هر حسابِ بدون `handling_unit_code`
+ * «پشتیبانی» برمی‌گرداند، هر مدیرِ چارت (که با همگام‌سازی چارت نقش manager می‌گیرد)
+ * کل سازمان را می‌دید. سراسری فقط ادمین اصلی و نقش سیستمی `support_manager` است.
+ */
+function food_ticket_absent_global_viewer(array $user): bool
+{
+    if (food_ticket_is_primary_admin($user)) {
+        return true;
+    }
+    return (string) ($user['role'] ?? '') === 'support_manager';
+}
+
+/**
+ * معاونت‌های فعالی که این کاربر مدیر آن‌هاست (مدیر واحد یا عضو فهرست مدیران واحد).
+ * @return list<array<string,mixed>>
+ */
+function food_ticket_absent_deputy_roots(int $managerId): array
+{
+    if ($managerId <= 0 || !function_exists('db')) {
+        return [];
+    }
+    $query = db()->prepare(
+        "SELECT DISTINCT ou.id, ou.company_id, ou.name
+           FROM org_units ou
+           LEFT JOIN org_unit_managers oum ON oum.unit_id = ou.id AND oum.user_id = ?
+          WHERE ou.is_active = 1 AND ou.unit_type = 'deputy'
+            AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)"
+    );
+    $query->execute([$managerId, $managerId]);
+    $rows = $query->fetchAll(PDO::FETCH_ASSOC);
+    return is_array($rows) ? $rows : [];
+}
+
+/**
+ * نزدیک‌ترین معاونتِ فعالی که واحدِ خودِ کاربرِ «مدیر» زیر آن نشسته است.
+ * مسیر ایمن برای مدیری که در چارت به‌عنوان «مدیر واحد معاونت» ثبت نشده؛
+ * دامنه باز هم فقط زیردرخت همان معاونت است و برای نقش‌های غیرمدیر اعمال نمی‌شود.
+ * @return list<array<string,mixed>>
+ */
+function food_ticket_absent_deputy_ancestors(array $user): array
+{
+    if ((string) ($user['role'] ?? '') !== 'manager' || !function_exists('db')) {
+        return [];
+    }
+    $unitId = (int) ($user['org_unit_id'] ?? 0);
+    if ($unitId <= 0) {
+        return [];
+    }
+    try {
+        $query = db()->prepare('SELECT id, parent_id, company_id, name, unit_type, is_active FROM org_units WHERE id = ? LIMIT 1');
+        $seen = [];
+        $current = $unitId;
+        while ($current > 0 && !isset($seen[$current])) {
+            $seen[$current] = true;
+            $query->execute([$current]);
+            $row = $query->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                return [];
+            }
+            if ((int) ($row['is_active'] ?? 0) === 1 && (string) ($row['unit_type'] ?? '') === 'deputy') {
+                return [$row];
+            }
+            $current = (int) ($row['parent_id'] ?? 0);
+        }
+    } catch (Throwable $error) {
+        app_error_log('[food-absent-scope] deputy ancestor lookup failed: ' . $error->getMessage());
+    }
+    return [];
+}
+
+/**
+ * واحدهای فعالی که این کاربر مدیر آن‌هاست، بی‌توجه به نوع واحد.
+ * فقط مسیر «مجوز صریح» برای مدیری که در چارت معاونت ندارد؛ دامنه باز هم از
+ * زیردرخت خودِ او فراتر نمی‌رود.
+ * @return list<array<string,mixed>>
+ */
+function food_ticket_absent_managed_roots(int $managerId): array
+{
+    if ($managerId <= 0 || !function_exists('db')) {
+        return [];
+    }
+    $query = db()->prepare(
+        "SELECT DISTINCT ou.id, ou.company_id, ou.name
+           FROM org_units ou
+           LEFT JOIN org_unit_managers oum ON oum.unit_id = ou.id AND oum.user_id = ?
+          WHERE ou.is_active = 1
+            AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)"
+    );
+    $query->execute([$managerId, $managerId]);
+    $rows = $query->fetchAll(PDO::FETCH_ASSOC);
+    return is_array($rows) ? $rows : [];
+}
+
+/**
  * تعیین دسترسی غایبین ناهار فقط از انتساب مدیرِ نشست‌دار در چارت فعلی.
  * مدیران واحدهای غیرمعاونت، حتی با food.reports، از این مسیر مجوز نمی‌گیرند.
  * خروجی unit_ids و unit_labels صرفاً از DB سمت سرور ساخته می‌شود.
  */
 function food_ticket_absent_lunch_scope(array $user): array
 {
-    if (food_ticket_is_primary_admin($user) || food_ticket_is_support_manager($user)) {
+    // ناوبری و دروازهٔ صفحه و مسیرهای API هر کدام یک‌بار این تابع را صدا می‌زنند؛
+    // نتیجه در همان درخواست کش می‌شود تا چارت یک‌بار خوانده شود.
+    static $memo = [];
+    $userId = (int) ($user['id'] ?? 0);
+    $memoKey = $userId . '|' . (string) ($user['role'] ?? '') . '|' . (int) ($user['org_unit_id'] ?? 0);
+    if ($userId <= 0) {
+        return food_ticket_absent_lunch_scope_uncached($user);
+    }
+    if (!isset($memo[$memoKey])) {
+        $memo[$memoKey] = food_ticket_absent_lunch_scope_uncached($user);
+    }
+    return $memo[$memoKey];
+}
+
+/** محاسبهٔ واقعی دامنه؛ فقط از `food_ticket_absent_lunch_scope()` صدا زده می‌شود. */
+function food_ticket_absent_lunch_scope_uncached(array $user): array
+{
+    $denied = ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+    if (food_ticket_absent_global_viewer($user)) {
         return ['allowed' => true, 'global' => true, 'unit_ids' => null, 'unit_labels' => []];
     }
-    if ((int) ($user['id'] ?? 0) <= 0
-        || !function_exists('user_can')
-        || !user_can($user, 'food.absent.own_deputy')
-        || !function_exists('db')
-        || !function_exists('org_ensure_schema')) {
-        return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+    $managerId = (int) ($user['id'] ?? 0);
+    if ($managerId <= 0 || !function_exists('db') || !function_exists('org_ensure_schema')) {
+        return $denied;
     }
 
     try {
         org_ensure_schema();
-        $managerId = (int) $user['id'];
-        $rootsQuery = db()->prepare(
-            "SELECT DISTINCT ou.id, ou.company_id, ou.name
-               FROM org_units ou
-               LEFT JOIN org_unit_managers oum ON oum.unit_id = ou.id AND oum.user_id = ?
-              WHERE ou.is_active = 1 AND ou.unit_type = 'deputy'
-                AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)"
-        );
-        $rootsQuery->execute([$managerId, $managerId]);
-        $roots = $rootsQuery->fetchAll(PDO::FETCH_ASSOC);
+        // قاعدهٔ مالک: مدیرِ معاونت در چارت، غایبین معاونت خودش را بدون هیچ مجوز
+        // دستی می‌بیند؛ مجوز `food.absent.own_deputy` مسیر صریحِ ادمین برای مدیرانی
+        // است که در چارت «معاونت» ندارند و باز هم فقط زیردرخت خودشان را می‌گیرند.
+        $roots = food_ticket_absent_deputy_roots($managerId);
         if (!$roots) {
-            return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
+            // مدیرِ چارتی که «مدیر واحد معاونت» ثبت نشده ولی خودش زیر یک معاونت است.
+            $roots = food_ticket_absent_deputy_ancestors($user);
+        }
+        if (!$roots) {
+            $explicitGrant = function_exists('user_can') && user_can($user, 'food.absent.own_deputy');
+            $roots = $explicitGrant ? food_ticket_absent_managed_roots($managerId) : [];
+        }
+        if (!$roots) {
+            if ((string) ($user['role'] ?? '') === 'manager') {
+                app_error_log('[food-absent-scope] manager without deputy root: user=' . $managerId);
+            }
+            return $denied;
         }
 
         $unitRows = db()->query('SELECT id, parent_id, company_id, name FROM org_units WHERE is_active = 1')->fetchAll(PDO::FETCH_ASSOC);

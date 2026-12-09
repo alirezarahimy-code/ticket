@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build_system_map.py",
   "total_files_indexed": 1553,
-  "total_lines_indexed": 341471,
+  "total_lines_indexed": 341619,
   "categories": {
     "actions": 17,
     "api": 2,
@@ -25,7 +25,7 @@
     "tools": 186,
     "workflows": 14
   },
-  "symbols": 8258,
+  "symbols": 8264,
   "routes": 421,
   "table_definitions": 471,
   "unique_tables": 89,
