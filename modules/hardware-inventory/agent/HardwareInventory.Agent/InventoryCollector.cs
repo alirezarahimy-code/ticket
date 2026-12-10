@@ -23,6 +23,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var audio=Query("SELECT Name,Manufacturer,ProductName,Status FROM Win32_SoundDevice",collectionStatus,"root/cimv2|Win32_SoundDevice");
   ct.ThrowIfCancellationRequested();
   var antivirus=QuerySecurityCenter("SELECT displayName,productState,pathToSignedProductExe FROM AntiVirusProduct",collectionStatus,"root/SecurityCenter2|AntiVirusProduct");
+  if(antivirus.Count==0) antivirus=InventoryEnrichment.DefenderFallback(collectionStatus);
   ct.ThrowIfCancellationRequested();
   var cpu=Query("SELECT Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,ProcessorId FROM Win32_Processor",collectionStatus,"root/cimv2|Win32_Processor");
   ct.ThrowIfCancellationRequested();
@@ -37,6 +38,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var network=Query("SELECT Description,MACAddress,IPAddress,IPSubnet,DefaultIPGateway,DHCPEnabled FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",collectionStatus,"root/cimv2|Win32_NetworkAdapterConfiguration");
   ct.ThrowIfCancellationRequested();
   var gpu=Query("SELECT Name,AdapterRAM,DriverVersion,VideoProcessor FROM Win32_VideoController",collectionStatus,"root/cimv2|Win32_VideoController");
+  InventoryEnrichment.ApplyGpuMemory(gpu);
   ct.ThrowIfCancellationRequested();
   var monitors=QueryWmi("SELECT InstanceName,ManufacturerName,ProductCodeID,SerialNumberID,UserFriendlyName FROM WmiMonitorID",collectionStatus,"root/wmi|WmiMonitorID");
   ct.ThrowIfCancellationRequested();

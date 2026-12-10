@@ -399,7 +399,7 @@ function hardware_inventory_render_page(array $user): never
         foreach (hwi_profile_sections() as $section) foreach ($section['fields'] as $field) {
             $isAuto = !empty($field['auto']);
             $value = $isAuto ? ($exportAutoValues[$field['key']] ?? '') : ($profileManual[$field['key']] ?? '');
-            $fieldStatus = $isAuto ? hwi_profile_field_status($exportAutoValues, (string) $field['key']) : '';
+            $fieldStatus = $isAuto ? hwi_profile_field_status($exportAutoValues, (string) $field['key'], trim((string) $value) !== '') : '';
             $exportRows[] = [(string) $section['title'], (string) $field['label'], hwi_profile_text($value), $isAuto ? 'خودکار' : 'دستی', $fieldStatus];
         }
         hwi_record_event(db(), $selectedId, 'profile_exported', ['snapshot_id'=>(int) ($snapshot['id'] ?? 0)], (int) ($viewer['id'] ?? 0) ?: null);
@@ -602,7 +602,14 @@ function hardware_inventory_render_page(array $user): never
             }
             echo '</section>';
             echo '<style>code.hwi-val{font:inherit;background:none;padding:0;border:0;color:inherit;unicode-bidi:plaintext}</style>';
-            echo '<style>@media print{body *{visibility:hidden!important}#hardware-profile,#hardware-profile *{visibility:visible!important}#hardware-profile{position:absolute;left:0;top:0;width:100%;border:0!important;box-shadow:none!important}#hardware-profile button,#hardware-profile a{display:none!important}}</style><section class="card" style="padding:20px;margin-top:18px" id="hardware-profile"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>شناسنامه کامل دستگاه</h2><p class="muted">ساختار فیلدها مطابق شناسنامه فعلی سامانه؛ مقادیر خودکار از برداشت انتخاب‌شده و مقادیر دستی از فرم مستقل ذخیره می‌شوند.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">' . ($canExport ? '<button class="button secondary" type="button" data-hwi-print="1">چاپ / ذخیره PDF</button><a class="button secondary" href="index.php?page=hardware-inventory&id=' . $selectedId . '&export=excel' . ($snapshot ? '&snapshot=' . (int) $snapshot['id'] : '') . '">خروجی Excel</a>' : '') . '</div></div>';
+            $hwiCompleteness = hwi_profile_completeness($autoValues, $profileManual);
+            $hwiCompleteHtml = '<div style="margin-top:10px;min-width:260px">'
+                . '<div class="muted" style="font-size:12px;margin-bottom:4px">فیلدهای خودکار: ' . (int) $hwiCompleteness['auto_filled'] . ' از ' . (int) $hwiCompleteness['auto_total'] . ' (' . (int) $hwiCompleteness['auto_percent'] . '٪)</div>'
+                . '<div style="height:8px;border-radius:6px;background:var(--surface-2,#eee);overflow:hidden"><div style="height:100%;width:' . (int) $hwiCompleteness['auto_percent'] . '%;background:linear-gradient(90deg,#2f9e44,#66d9a4)"></div></div>'
+                . '<div class="muted" style="font-size:12px;margin:8px 0 4px">فیلدهای دستی ثبت‌شده: ' . (int) $hwiCompleteness['manual_filled'] . ' از ' . (int) $hwiCompleteness['manual_total'] . '</div>'
+                . '<div style="height:8px;border-radius:6px;background:var(--surface-2,#eee);overflow:hidden"><div style="height:100%;width:' . ($hwiCompleteness['manual_total'] > 0 ? (int) round($hwiCompleteness['manual_filled'] * 100 / $hwiCompleteness['manual_total']) : 0) . '%;background:linear-gradient(90deg,#1971c2,#74c0fc)"></div></div>'
+                . '</div>';
+            echo '<style>@media print{body *{visibility:hidden!important}#hardware-profile,#hardware-profile *{visibility:visible!important}#hardware-profile{position:absolute;left:0;top:0;width:100%;border:0!important;box-shadow:none!important}#hardware-profile button,#hardware-profile a{display:none!important}}</style><section class="card" style="padding:20px;margin-top:18px" id="hardware-profile"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1 1 320px"><h2>شناسنامه کامل دستگاه</h2><p class="muted">ساختار فیلدها مطابق شناسنامه فعلی سامانه؛ مقادیر خودکار از برداشت انتخاب‌شده و مقادیر دستی از فرم مستقل ذخیره می‌شوند.</p></div>' . $hwiCompleteHtml . '<div style="display:flex;gap:8px;flex-wrap:wrap">' . ($canExport ? '<button class="button secondary" type="button" data-hwi-print="1">چاپ / ذخیره PDF</button><a class="button secondary" href="index.php?page=hardware-inventory&id=' . $selectedId . '&export=excel' . ($snapshot ? '&snapshot=' . (int) $snapshot['id'] : '') . '">خروجی Excel</a>' : '') . '</div></div>';
             if ($canManage) echo '<form method="post" action="index.php?page=hardware-inventory&id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="save_profile">';
             foreach (hwi_profile_sections() as $section) {
                 echo '<h3 style="margin:22px 0 12px">' . e((string) $section['title']) . '</h3><div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">';
@@ -613,7 +620,7 @@ function hardware_inventory_render_page(array $user): never
                     echo '<div class="form-group" style="min-width:0"><label for="hwi-profile-' . e($key) . '">' . e($label) . (!empty($field['auto']) ? ' <small class="muted">(خودکار)</small>' : ' <small class="muted">(دستی)</small>') . '</label>';
                     if (!empty($field['auto'])) {
                         echo '<div id="hwi-profile-' . e($key) . '" class="form-control" style="min-height:38px;background:var(--surface-2,#f5f5f5);padding:9px 11px;border-radius:8px;overflow-wrap:anywhere">' . ($value !== '' ? hwi_value_html($value) : e('در برداشت موجود نیست')) . '</div>';
-                        $fieldStatus = hwi_profile_field_status($autoValues, $key);
+                        $fieldStatus = hwi_profile_field_status($autoValues, $key, $value !== '');
                         if ($fieldStatus !== '') echo '<small class="muted" style="display:block;margin-top:5px">' . e($fieldStatus) . '</small>';
                     } elseif (!$canManage) {
                         echo '<div class="form-control" style="min-height:38px;padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere">' . e($value !== '' ? $value : 'ثبت نشده') . '</div>';

@@ -310,6 +310,50 @@ function Get-NetworkInterfaces {
   return ,@($rows.ToArray())
 }
 
+# Win32_VideoController.AdapterRAM is a uint32 and reports 0xFFFFFFFF for cards
+# larger than 4 GiB. The real size lives in the display adapter class key
+# (HardwareInformation.qwMemorySize); it is attached per adapter as MemoryBytes,
+# which the profile prefers over the truncated WMI value.
+function Add-GpuMemoryBytes($Gpus) {
+  try {
+    $root = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+    $sizes = @{}
+    foreach ($sub in @(Get-ChildItem -LiteralPath $root -ErrorAction Stop)) {
+      try {
+        $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction Stop
+        $desc = [string]$props.DriverDesc
+        $bytes = $props.'HardwareInformation.qwMemorySize'
+        if ($desc -ne '' -and $null -ne $bytes -and [double]$bytes -gt 0) { $sizes[$desc.ToLowerInvariant()] = [double]$bytes }
+      } catch { }
+    }
+    if ($sizes.Count -eq 0) { return }
+    foreach ($row in $Gpus) {
+      $name = ([string]$row['Name']).Trim().ToLowerInvariant()
+      if ($name -eq '') { continue }
+      if ($sizes.ContainsKey($name)) { $row['MemoryBytes'] = $sizes[$name]; continue }
+      foreach ($key in @($sizes.Keys)) {
+        if ($key.Contains($name) -or $name.Contains($key)) { $row['MemoryBytes'] = $sizes[$key]; break }
+      }
+    }
+  } catch { Write-Log ('GPU memory lookup failed: ' + $_.Exception.Message) }
+}
+
+# SecurityCenter2 does not exist on Windows Server (or when the WMI provider is
+# broken), which left every protected server recorded without an antivirus.
+# Fall back to the Defender provider so the field reflects the real state.
+function Merge-AntivirusFallback($Rows) {
+  if (@($Rows).Count -gt 0) { return ,@($Rows) }
+  try {
+    $state = Get-CimInstance -Namespace 'root/Microsoft/Windows/Defender' -ClassName 'MSFT_MpComputerStatus' -ErrorAction Stop
+    if ($null -eq $state) { return ,@() }
+    if (-not (($state.AntivirusEnabled -eq $true) -or ($state.RealTimeProtectionEnabled -eq $true))) { return ,@() }
+    $script:Status['root/SecurityCenter2|AntiVirusProduct'] = [ordered]@{ attempted = $true; ok = $true; count = 1; last_attempt_at = (Get-IsoNow); last_success_at = (Get-IsoNow); error = $null; source = 'defender' }
+    return ,@([ordered]@{ displayName = 'Microsoft Defender Antivirus'; productState = $null; pathToSignedProductExe = $null; source = 'defender' })
+  } catch {
+    return ,@()
+  }
+}
+
 # ---------------------------------------------------------------- collect
 function Invoke-Collect {
   $computer = Get-First (Invoke-Inventory 'root/cimv2|Win32_ComputerSystem' 'Win32_ComputerSystem' @('Name', 'Domain', 'Manufacturer', 'Model', 'UserName', 'PartOfDomain', 'DNSHostName'))
@@ -319,6 +363,7 @@ function Invoke-Collect {
   $profiles = Invoke-Inventory 'root/cimv2|Win32_UserProfile' 'Win32_UserProfile' @('SID', 'LocalPath', 'Loaded', 'Special')
   $audio = Invoke-Inventory 'root/cimv2|Win32_SoundDevice' 'Win32_SoundDevice' @('Name', 'Manufacturer', 'ProductName', 'Status')
   $antivirus = Invoke-Inventory 'root/SecurityCenter2|AntiVirusProduct' 'AntiVirusProduct' @('displayName', 'productState', 'pathToSignedProductExe') 'root/SecurityCenter2'
+  $antivirus = Merge-AntivirusFallback $antivirus
   $cpu = Invoke-Inventory 'root/cimv2|Win32_Processor' 'Win32_Processor' @('Name', 'Manufacturer', 'NumberOfCores', 'NumberOfLogicalProcessors', 'MaxClockSpeed', 'ProcessorId')
   $boards = Invoke-Inventory 'root/cimv2|Win32_BaseBoard' 'Win32_BaseBoard' @('Manufacturer', 'Product', 'SerialNumber', 'Version')
   $memory = Invoke-Inventory 'root/cimv2|Win32_PhysicalMemory' 'Win32_PhysicalMemory' @('Capacity', 'Manufacturer', 'PartNumber', 'SerialNumber', 'Speed', 'SMBIOSMemoryType', 'DeviceLocator', 'BankLabel')
@@ -327,6 +372,7 @@ function Invoke-Collect {
   $disks = Build-Disks $storageDisks $legacyDisks
   $network = Invoke-Inventory 'root/cimv2|Win32_NetworkAdapterConfiguration' 'Win32_NetworkAdapterConfiguration' @('Description', 'MACAddress', 'IPAddress', 'IPSubnet', 'DefaultIPGateway', 'DHCPEnabled') 'root/cimv2' 'IPEnabled=True'
   $gpu = Invoke-Inventory 'root/cimv2|Win32_VideoController' 'Win32_VideoController' @('Name', 'AdapterRAM', 'DriverVersion', 'VideoProcessor')
+  Add-GpuMemoryBytes $gpu
   $monitors = Invoke-Inventory 'root/wmi|WmiMonitorID' 'WmiMonitorID' @('InstanceName', 'ManufacturerName', 'ProductCodeID', 'SerialNumberID', 'UserFriendlyName') 'root/wmi'
   $displayMonitors = Invoke-Inventory 'root/cimv2|Win32_DesktopMonitor' 'Win32_DesktopMonitor' @('Name', 'MonitorManufacturer', 'MonitorType', 'PNPDeviceID')
   $logicalDisks = Invoke-Inventory 'root/cimv2|Win32_LogicalDisk' 'Win32_LogicalDisk' @('DeviceID', 'VolumeName', 'FileSystem', 'Size', 'FreeSpace', 'DriveType') 'root/cimv2' 'DriveType=3'

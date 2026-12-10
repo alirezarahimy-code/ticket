@@ -54,6 +54,21 @@ function hwi_profile_serial(mixed $value): string
     return $v;
 }
 
+/**
+ * Windows reports Version "10.0.19045" and BuildNumber "19045" — the legacy
+ * profile concatenated both and printed the build number twice
+ * ("10.0.19045 19045"). Append the build only when it is new information.
+ */
+function hwi_profile_os_version(array $os): string
+{
+    $version = trim((string) ($os['Version'] ?? ''));
+    $build = trim((string) ($os['BuildNumber'] ?? ''));
+    if ($build === '') return $version;
+    if ($version === '') return $build;
+    if (preg_match('/(^|[.\-\s(])' . preg_quote($build, '/') . '$/', $version) === 1) return $version;
+    return $version . ' (Build ' . $build . ')';
+}
+
 /** Convert the Agent's normalized payload to the legacy 51 automatic fields. */
 function hwi_profile_auto_values(array $payload): array
 {
@@ -103,9 +118,20 @@ function hwi_profile_auto_values(array $payload): array
         return number_format($size / (1024 ** $power), 1) . ' ' . $units[$power];
     };
 
-    // Win32_VideoController.AdapterRAM is uint32; 0xFFFFFFFF is a common overflow sentinel for GPUs above 4 GiB.
-    $gpuBytes = static function (mixed $value) use ($bytes): string {
-        if (!is_numeric($value) || (float) $value >= 4294967295.0) return '';
+    // Win32_VideoController.AdapterRAM is uint32; exactly 0xFFFFFFFF is the common
+    // overflow sentinel for GPUs above 4 GiB. Agents that can read the display class
+    // registry key send the real size in MemoryBytes, which wins over the truncated
+    // WMI value — otherwise every 6/8/12/24 GB card was recorded with no memory.
+    $gpuBytes = static function (array $gpu) use ($bytes): string {
+        foreach (['MemoryBytes', 'memory_bytes'] as $exactKey) {
+            if (isset($gpu[$exactKey]) && is_numeric($gpu[$exactKey]) && (float) $gpu[$exactKey] > 0) {
+                return $bytes($gpu[$exactKey]);
+            }
+        }
+        $raw = $gpu['AdapterRAM'] ?? null;
+        if (!is_numeric($raw)) return '';
+        $value = (float) $raw;
+        if ($value <= 0 || $value === 4294967295.0) return '';
         return $bytes($value);
     };
     $usableIp = static function (mixed $candidate): string {
@@ -161,6 +187,16 @@ function hwi_profile_auto_values(array $payload): array
     if ($monitorNames === []) {
         foreach ($rows('display_monitors') as $monitor) {
             $name = trim((string) ($monitor['Name'] ?? $monitor['MonitorType'] ?? ''));
+            if ($name !== '') $monitorNames[] = $name;
+        }
+    }
+    // WmiMonitorID is unavailable on many VMs and over RDP, and Win32_DesktopMonitor
+    // often reports only "Desktop Monitor"; the PnP monitor class still carries the
+    // real panel name, so it is the last (not the first) fallback.
+    if ($monitorNames === []) {
+        foreach ($pnp as $device) {
+            if (stripos((string) ($device['PNPClass'] ?? ''), 'monitor') === false) continue;
+            $name = trim((string) ($device['Name'] ?? ''));
             if ($name !== '') $monitorNames[] = $name;
         }
     }
@@ -244,7 +280,7 @@ function hwi_profile_auto_values(array $payload): array
             ?: hwi_profile_serial($first($rows('motherboards'), 'SerialNumber')),
         'machine_model' => $computerModel,
         'windows_serial' => $os['SerialNumber'] ?? '',
-        'os_version' => trim((string) ($os['Version'] ?? '') . ' ' . (string) ($os['BuildNumber'] ?? '')),
+        'os_version' => hwi_profile_os_version($os),
         'os_install_path' => $os['WindowsDirectory'] ?? $os['SystemDrive'] ?? '',
         'user_count' => $profileCount > 0 ? (string) $profileCount : '',
         'os_install_date' => $installDate,
@@ -265,9 +301,9 @@ function hwi_profile_auto_values(array $payload): array
         'ram_total' => array_sum(array_map(static fn(array $r): int => (int) ($r['Capacity'] ?? 0), $rams)) > 0
             ? $bytes(array_sum(array_map(static fn(array $r): int => (int) ($r['Capacity'] ?? 0), $rams))) : '',
         'gpu1_model' => $gpus[0]['Name'] ?? '',
-        'gpu1_memory' => isset($gpus[0]['AdapterRAM']) ? $gpuBytes($gpus[0]['AdapterRAM']) : '',
+        'gpu1_memory' => isset($gpus[0]) ? $gpuBytes($gpus[0]) : '',
         'gpu2_model' => $gpus[1]['Name'] ?? '',
-        'gpu2_memory' => isset($gpus[1]['AdapterRAM']) ? $gpuBytes($gpus[1]['AdapterRAM']) : '',
+        'gpu2_memory' => isset($gpus[1]) ? $gpuBytes($gpus[1]) : '',
         'audio' => implode('، ', array_values(array_unique(array_filter(array_map(static fn(array $r): string => (string) ($r['Name'] ?? ''), $audio))))),
         'ip_address' => $ip,
         'mac_address' => $mac,
@@ -291,10 +327,30 @@ function hwi_profile_auto_values(array $payload): array
         'ad_description' => $directory['description'] ?? '',
     ];
 
+    // A blank field and a field the device refused to fill look identical in the
+    // profile, so the reason travels with the value. Serial numbers are the main
+    // case: firmware reports OEM placeholders ("To be filled by O.E.M.") that are
+    // deliberately discarded, and the operator must see why the cell is empty.
+    $notes = [];
+    $serialSources = [
+        'machine_serial' => [$bios['SerialNumber'] ?? '', $computer['enclosure_serial'] ?? '', $first($rows('motherboards'), 'SerialNumber')],
+        'motherboard_serial' => [$first($rows('motherboards'), 'SerialNumber')],
+        'disk1_serial' => [$disks[0]['SerialNumber'] ?? ''],
+        'disk2_serial' => [$disks[1]['SerialNumber'] ?? ''],
+    ];
+    foreach ($serialSources as $noteKey => $noteCandidates) {
+        if (trim((string) ($values[$noteKey] ?? '')) !== '') continue;
+        foreach ($noteCandidates as $noteCandidate) {
+            if (trim((string) $noteCandidate) === '') continue;
+            $notes[$noteKey] = 'دستگاه مقدار سریال داد ولی مقدار پیش‌فرض کارخانه (OEM) بود و معتبر شمرده نشد';
+            break;
+        }
+    }
+
     // Keep per-field source health beside the value. A blank caused by a failed
     // WMI query must not look identical to a successful query that found no device.
     $fieldQueries = [
-        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model'],
+        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model','hostname'],
         'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model','machine_serial'],
         'root/cimv2|Win32_BIOS' => ['machine_serial'],
         'root/microsoft/windows/storage|MSFT_PhysicalDisk' => ['disk1_model','disk1_capacity','disk1_serial','disk2_model','disk2_capacity','disk2_serial'],
@@ -338,14 +394,75 @@ function hwi_profile_auto_values(array $payload): array
         $provenance[$fieldKey][] = ['collector'=>'Active Directory','state'=>$directoryState,'count'=>null,'error'=>(string)($directory['error'] ?? '')];
     }
     $values['_field_provenance'] = $provenance;
+    $values['_field_notes'] = $notes;
     return $values;
 }
 
-/** Human-readable collection status for an automatic profile field. */
-function hwi_profile_field_status(array $autoValues, string $fieldKey): string
+/**
+ * Filled/applicable counters for the automatic and manual halves of the profile.
+ * Fields that do not apply to the device (the eight AD fields on a workgroup PC)
+ * are excluded from the automatic denominator instead of looking "missing".
+ */
+function hwi_profile_completeness(array $autoValues, array $manual): array
+{
+    $autoFilled = 0;
+    $autoApplicable = 0;
+    $autoMissing = [];
+    $manualFilled = 0;
+    $manualTotal = 0;
+    $manualMissing = [];
+    foreach (hwi_profile_sections() as $section) {
+        foreach ($section['fields'] as $field) {
+            $key = (string) $field['key'];
+            if (!empty($field['auto'])) {
+                $applicable = true;
+                foreach (($autoValues['_field_provenance'][$key] ?? []) as $source) {
+                    if (is_array($source) && ($source['state'] ?? '') === 'not_applicable') $applicable = false;
+                }
+                if (!$applicable) continue;
+                $autoApplicable++;
+                if (trim(hwi_profile_text($autoValues[$key] ?? '')) !== '') $autoFilled++;
+                else $autoMissing[] = $key;
+                continue;
+            }
+            $manualTotal++;
+            if (trim((string) ($manual[$key] ?? '')) !== '') $manualFilled++;
+            else $manualMissing[] = $key;
+        }
+    }
+    return [
+        'auto_filled' => $autoFilled,
+        'auto_total' => $autoApplicable,
+        'auto_percent' => $autoApplicable > 0 ? (int) round($autoFilled * 100 / $autoApplicable) : 0,
+        'manual_filled' => $manualFilled,
+        'manual_total' => $manualTotal,
+        'auto_missing' => $autoMissing,
+        'manual_missing' => $manualMissing,
+    ];
+}
+
+/**
+ * Human-readable collection status for an automatic profile field.
+ * $filled tells whether the cell ended up with a value: a query that succeeded
+ * while the device returned no property value (a blank ProcessorId, a missing
+ * AdapterRAM) must not be reported as a healthy automatic field.
+ */
+function hwi_profile_field_status(array $autoValues, string $fieldKey, bool $filled = true): string
 {
     $sources = $autoValues['_field_provenance'][$fieldKey] ?? [];
     if (!is_array($sources) || $sources === []) return '';
+    if (!$filled) {
+        $note = (string) ($autoValues['_field_notes'][$fieldKey] ?? '');
+        if ($note !== '') return $note;
+        $states = array_values(array_unique(array_map(static fn(array $source): string => (string) ($source['state'] ?? 'not_attempted'), array_filter($sources, 'is_array'))));
+        if (in_array('success', $states, true)) return 'برداشت انجام شد ولی دستگاه برای این فیلد مقداری برنگرداند';
+        if (in_array('failed', $states, true)) {
+            $errors = array_values(array_unique(array_filter(array_map(static fn(array $source): string => (string) ($source['error'] ?? ''), array_filter($sources, 'is_array')))));
+            return 'بررسی ناموفق' . ($errors !== [] ? ' (' . implode('، ', $errors) . ')' : '');
+        }
+        if (in_array('not_applicable', $states, true)) return 'این رایانه عضو دامنه نیست';
+        return 'این بخش در این برداشت بررسی نشده است';
+    }
     $states = array_values(array_unique(array_map(static fn(array $source): string => (string)($source['state'] ?? 'not_attempted'), array_filter($sources, 'is_array'))));
     // Fields with redundant sources (GLPI-style fallbacks): one working source is enough.
     $redundant = preg_match('/^(disk[12]_(model|capacity|serial)|machine_serial)$/', $fieldKey) === 1;

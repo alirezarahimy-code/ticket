@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Static guard for the Hardware Inventory profile extraction (1.63.13).
+
+The module promises a complete identification sheet ("شناسنامه"): 76 fields of
+which 51 are collected automatically and 25 are filled by the administrator.
+These checks fail if an automatic field silently loses its producer, if the two
+collectors drift apart, or if a field-specific extraction fix is reverted.
+
+Run: python3 tests/test_hardware_inventory_extraction_static.py
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PROFILE = ROOT / "modules/hardware-inventory/Profile.php"
+PAGE = ROOT / "modules/hardware-inventory/Page.php"
+PS1 = ROOT / "modules/hardware-inventory/agent/Collect-HardwareInventory.ps1"
+CS_COLLECTOR = ROOT / "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs"
+CS_ENRICH = ROOT / "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryEnrichment.cs"
+CS_TRANSPORT = ROOT / "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs"
+API = ROOT / "api/hardware-inventory.php"
+
+checks = 0
+failures = []
+
+
+def check(condition, message):
+    global checks
+    checks += 1
+    if not condition:
+        failures.append(message)
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+profile_src = read(PROFILE)
+page_src = read(PAGE)
+ps1_src = read(PS1)
+cs_src = read(CS_COLLECTOR)
+enrich_src = read(CS_ENRICH)
+transport_src = read(CS_TRANSPORT)
+api_src = read(API)
+
+# ---------------------------------------------------------------- catalog
+match = re.search(r"hwi_profile_sections\(\): array.*?json_decode\(<<<'HWI_PROFILE_JSON'\s*(.*?)\s*HWI_PROFILE_JSON", profile_src, re.S)
+check(match is not None, "catalog JSON not found in Profile.php")
+sections = json.loads(match.group(1)) if match else []
+
+auto_fields = [f["key"] for s in sections for f in s["fields"] if f.get("auto")]
+manual_fields = [f["key"] for s in sections for f in s["fields"] if not f.get("auto")]
+all_fields = auto_fields + manual_fields
+
+check(len(all_fields) == 76, f"expected 76 profile fields, found {len(all_fields)}")
+check(len(auto_fields) == 51, f"expected 51 automatic fields, found {len(auto_fields)}")
+check(len(manual_fields) == 25, f"expected 25 manual fields, found {len(manual_fields)}")
+check(len(set(all_fields)) == len(all_fields), "duplicate field key in the profile catalog")
+
+# ------------------------------------------------- automatic value producer
+values_block = re.search(r"\$values = \[(.*?)\n    \];", profile_src, re.S)
+check(values_block is not None, "$values array not found in hwi_profile_auto_values()")
+written = set(re.findall(r"'([a-z0-9_]+)' =>", values_block.group(1))) if values_block else set()
+missing_writer = [k for k in auto_fields if k not in written]
+check(not missing_writer, f"automatic fields with no producer: {missing_writer}")
+extra_writer = [k for k in written if k not in auto_fields]
+check(not extra_writer, f"non-catalog keys written by the collector: {extra_writer}")
+
+# ------------------------------------------------------ provenance coverage
+queries_block = re.search(r"\$fieldQueries = \[(.*?)\n    \];", profile_src, re.S)
+check(queries_block is not None, "$fieldQueries absent")
+covered = set(re.findall(r"'([a-z0-9_]+)'", queries_block.group(1))) if queries_block else set()
+covered |= {item.strip("'") for item in re.findall(r"'ad_[a-z_]+'", profile_src)}
+uncovered = [k for k in auto_fields if k not in covered]
+check(not uncovered, f"automatic fields without provenance/status source: {uncovered}")
+
+# --------------------------------------------- collector payload key parity
+expected_sections = [
+    "computer", "operating_system", "bios", "directory", "processors", "motherboards",
+    "memory_modules", "physical_disks", "logical_disks", "network_adapters",
+    "graphics_adapters", "monitors", "display_monitors", "printers", "pnp_devices",
+    "audio_devices", "antivirus_products", "user_profile_count", "network_interfaces",
+    "installed_software", "collection_status",
+]
+for key in expected_sections:
+    check(key in ps1_src, f"PowerShell collector does not emit '{key}'")
+    check(key in cs_src, f"C# collector does not emit '{key}'")
+
+# ------------------------------------------------- extractor specific fixes
+check("hwi_profile_os_version" in profile_src, "os_version de-duplication helper missing")
+check("(Build ' . $build . ')" in profile_src, "os_version must not repeat the build number")
+check("MemoryBytes" in profile_src, "profile no longer prefers registry GPU memory")
+check("$value === 4294967295.0" in profile_src, "GPU AdapterRAM sentinel must be exact (0xFFFFFFFF), not a >= comparison")
+check("HardwareInformation.qwMemorySize" in ps1_src, "PowerShell GPU memory registry lookup missing")
+check("HardwareInformation.qwMemorySize" in enrich_src, "Agent GPU memory registry lookup missing")
+check("InventoryEnrichment.ApplyGpuMemory(gpu);" in cs_src, "Agent does not apply GPU memory enrichment")
+check("Merge-AntivirusFallback" in ps1_src, "PowerShell Defender fallback missing")
+check("InventoryEnrichment.DefenderFallback" in cs_src, "Agent Defender fallback missing")
+check("'monitor' ) === false" in profile_src or "stripos((string) ($device['PNPClass'] ?? ''), 'monitor')" in profile_src,
+      "PnP monitor fallback missing")
+check("_field_notes" in profile_src, "per-field blank reasons are not reported")
+check("hwi_profile_completeness" in profile_src, "profile completeness counter missing")
+check("hwi_profile_completeness" in page_src, "profile page does not show the completeness counter")
+
+# ------------------------------------------------------- transport contract
+check('Guid.NewGuid().ToString("D")' in transport_src, "Agent nonce must be a canonical UUID (D format)")
+check('ToString("N")' not in transport_src, "Agent nonce still uses the 32-char bare-hex format")
+nonce_pattern = re.search(r"preg_match\('(/[^']*4\[0-9a-f\]\{3\}[^']*)'", api_src)
+check(nonce_pattern is not None, "API nonce validation pattern not found")
+check("agent_credentials_missing" in api_src, "API nonce rejection code changed")
+
+# ---------------------------------------------------------------- reporting
+if failures:
+    print(f"FAIL — {len(failures)} of {checks} checks failed")
+    for item in failures:
+        print("  -", item)
+    sys.exit(1)
+
+print(f"PASS — {checks} checks: 76 profile fields (51 automatic / 25 manual) all have a producer,"
+      " both collectors agree, and the extraction fixes are in place.")

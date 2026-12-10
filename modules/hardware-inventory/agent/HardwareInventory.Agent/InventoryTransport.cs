@@ -21,7 +21,10 @@ public sealed class InventoryTransport(HttpClient http, IConfiguration configura
         };
         var token = credentials.ReadToken();
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        var nonce = Guid.NewGuid().ToString("N");
+        // The API requires a canonical UUIDv4 (8-4-4-4-12, version nibble 4 and
+        // variant 8/9/a/b). "N" produced 32 bare hex characters and every request
+        // was rejected with agent_credentials_missing.
+        var nonce = Guid.NewGuid().ToString("D");
         var signedMessage = Encoding.UTF8.GetBytes(timestamp + "\n" + nonce + "\n" + payload);
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(token));
         var signature = Convert.ToHexString(hmac.ComputeHash(signedMessage)).ToLowerInvariant();

@@ -124,3 +124,30 @@ SHA‑۲۵۶ و منشور امنیتی (توکن/امضا/نرخ/CSRF/CSV) **ک
 4. صفحهٔ «موجودی سخت‌افزار» → «دریافت و پردازش شناسنامه‌های رسیده» با یک فایل JSON آزمایشی.
 5. خروجی CSV باز شود و ستون‌های سریال/مدل با ارقام لاتین نمایش داده شوند.
 6. پس از نصب، `php tools/maintain-hardware-inventory.php` (بدون `--execute`) فقط شمارش را نشان دهد.
+
+---
+
+## ۷. تکمیل استخراج شناسنامه (بازبینی نهایی)
+
+هدف این بخش: ۵۱ فیلد خودکار شناسنامه واقعاً پر شوند و دلیل خالی‌بودن هر فیلد دیده شود.
+۲۵ فیلد دستی (پلاک‌ها، پلمپ‌ها، شماره پرسنلی، مشخصات کاربر، پاور، نود شبکه، قفل‌ها و…) طبق روال، دستی می‌مانند.
+
+| مورد | قبل | بعد |
+|---|---|---|
+| نانس Agent (`InventoryTransport.cs`) | `ToString("N")` → ۳۲ hex بدون خط تیره → API هر درخواست را با `agent_credentials_missing` رد می‌کرد | `ToString("D")` → UUIDv4 استاندارد و منطبق با الگوی API |
+| حافظه کارت گرافیک | `AdapterRAM` بالای ۴ گیگابایت (0xFFFFFFFF) خالی می‌شد | خواندن `HardwareInformation.qwMemorySize` از رجیستری و ارسال `MemoryBytes`؛ PHP آن را بر مقدار WMI ترجیح می‌دهد |
+| آنتی‌ویروس روی Windows Server | `root/SecurityCenter2` وجود ندارد → فیلد خالی | بازگشت به `MSFT_MpComputerStatus` دیفندر؛ نام «Microsoft Defender Antivirus» با منبع `defender` |
+| مدل مانیتور | اگر `WmiMonitorID` و `Win32_DesktopMonitor` خالی بودند، فیلد خالی می‌ماند | بازگشت نهایی به کلاس `Monitor` در `Win32_PnPEntity` |
+| نسخهٔ سیستم‌عامل | «10.0.19045 19045» (تکرار Build) | «10.0.19045» یا «10.0.19045 (Build 19045)» فقط وقتی بیلد اطلاع تازه‌ای باشد |
+| سریال‌های OEM | خالی و بی‌توضیح | یادداشت «مقدار پیش‌فرض کارخانه بود و معتبر شمرده نشد» |
+| فیلد خودکارِ خالی با کوئری موفق | برچسب «موفق» (گمراه‌کننده) | «برداشت انجام شد ولی دستگاه مقداری برنگرداند» |
+| `hostname` | بدون منبع provenance | به `Win32_ComputerSystem` متصل شد |
+| شمارندهٔ کامل‌بودن | نبود | دو نوار پیشرفت روی صفحهٔ شناسنامه: خودکار (با کنار گذاشتن فیلدهای بی‌ربط مثل ۸ فیلد AD روی رایانهٔ غیردامنه) و دستی |
+
+فایل‌های تغییریافته: `Profile.php`، `Page.php`، `agent/Collect-HardwareInventory.ps1`،
+`agent/HardwareInventory.Agent/InventoryCollector.cs`، `InventoryTransport.cs` و فایل جدید
+`agent/HardwareInventory.Agent/InventoryEnrichment.cs`؛ به‌همراه آزمون
+`tests/test_hardware_inventory_extraction_static.py` (۶۹ بررسی).
+
+> نکته: بستهٔ ویندوزی Agent (فایل اجرایی) هنوز همراه بسته نیست؛ این بسته منبع Agent را به‌روز می‌کند و
+> ساخت فایل اجرایی با `publish-win-x64.ps1` روی ماشین ویندوز انجام می‌شود.
