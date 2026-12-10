@@ -304,6 +304,7 @@ docs/architecture/rebuild-final.sql	docs	101	2339
 docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md	docs	205	25061
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md	docs	111	11135
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.14-FA.md	docs	111	11135
+docs/hardware-inventory/REVIEW-FA-1.63.13-CODE-AUDIT.md	docs	156	15898
 docs/previews/absent-report-all-requests-fa.html	docs	545	610259
 domain-scan.php	core	1995	122544
 download-r34/index.html	other	21	1739
