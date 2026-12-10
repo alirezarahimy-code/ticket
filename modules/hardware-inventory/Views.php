@@ -13,6 +13,7 @@ function hwi_view_titles(): array
 {
     return [
         'computers' => 'رایانه‌ها و شناسنامه',
+        'guide' => 'راهنما (شروع از اینجا)',
         'software' => 'موجودی نرم‌افزار',
         'reports' => 'گزارش‌ها و خروجی',
         'audit' => 'تاریخچه و Audit',
@@ -406,6 +407,84 @@ function hwi_serve_download(string $which): never
     exit;
 }
 
+/**
+ * A plain-language guide: what the module does, in which order, and what each button
+ * produces. Written for a first-time administrator, not for a developer.
+ */
+function hwi_view_guide(PDO $pdo): void
+{
+    $ldapHost = function_exists('ldap_cfg') ? trim((string) ldap_cfg('host', '')) : '';
+    $ldapBase = function_exists('ldap_cfg') ? trim((string) ldap_cfg('base_dn', '')) : '';
+    $ldapReady = $ldapHost !== '' && $ldapBase !== '' && function_exists('ldap_connect');
+    $canPing = function_exists('exec') || function_exists('shell_exec');
+    $pending = function_exists('hwi_inbox_pending') ? hwi_inbox_pending() : 0;
+    $agentsOk = 0;
+    try {
+        $agentsOk = (int) $pdo->query('SELECT COUNT(*) FROM hardware_inventory_agents WHERE is_enabled=1')->fetchColumn();
+    } catch (Throwable) {
+        $agentsOk = 0;
+    }
+    $chip = static function (string $label, bool $ok, string $yes, string $no): string {
+        return '<li><span class="badge ' . ($ok ? 'success' : '') . '">' . ($ok ? 'آماده' : 'نیاز به تنظیم') . '</span> <b>' . e($label) . '</b>: '
+            . ($ok ? e($yes) : e($no)) . '</li>';
+    };
+
+    echo '<section class="hwi-card"><h2>این ماژول چه کاری می‌کند؟</h2>'
+        . '<p>۱) فهرست رایانه‌های دامنه را از Active Directory می‌خواند. '
+        . '۲) برای هر رایانه یک «شناسنامه» می‌سازد: ۷۶ فیلد که ۵۱ فیلد آن خودکار از خود سیستم خوانده می‌شود '
+        . 'و ۲۵ فیلد دستی را شما پر می‌کنید. '
+        . '۳) می‌تواند آنلاین/آفلاین بودن هر سیستم را بررسی کند. '
+        . '۴) تاریخچهٔ هر رایانه (RAM، دیسک، نرم‌افزار، تغییرات) را نگه می‌دارد.</p>'
+        . '<p class="muted">هیچ‌چیز به‌طور خودکار روی رایانه‌ها تغییر نمی‌کند؛ تا وقتی خودتان تیک نزنید و دکمه را نزنید، '
+        . 'هیچ عملیاتی روی سیستم‌ها اجرا نمی‌شود.</p></section>';
+
+    echo '<section class="hwi-card"><h2>وضعیت آماده‌بودن</h2><ul class="hwi-facts" style="display:block">'
+        . $chip('اتصال دامنه (LDAP)', $ldapReady, 'کنترلر ' . $ldapHost . ' و Base DN تنظیم شده است',
+            'آدرس کنترلر دامنه و Base DN را در تنظیمات سامانه وارد کنید')
+        . $chip('امکان ping از سرور', $canPing, 'سرویس وب می‌تواند وضعیت شبکه را بررسی کند',
+            'تابع exec در PHP بسته است؛ وضعیت آنلاین/آفلاین بررسی نمی‌شود')
+        . '<li><span class="badge">' . ($pending > 0 ? 'در انتظار' : 'خالی') . '</span> <b>فایل‌های شناسنامهٔ رسیده</b>: '
+        . $pending . ' فایل در پوشهٔ ورودی</li>'
+        . '<li><span class="badge">' . ($agentsOk > 0 ? 'success' : '') . '</span> <b>Agent فعال</b>: ' . $agentsOk . ' دستگاه</li>'
+        . '</ul></section>';
+
+    echo '<section class="hwi-card"><h2>پاسخ کوتاه به پرسش‌های رایج</h2>'
+        . '<h3>۱) فهرست سیستم‌های دامنه را کجا ببینم؟</h3>'
+        . '<p>تب <strong>رایانه‌ها و شناسنامه</strong> ← کارت «۲. دریافت فهرست از Active Directory» ← دکمهٔ '
+        . '<strong>دریافت / تازه‌سازی فهرست دامنه</strong>. شرطش فقط این است که در تنظیمات سامانه، آدرس کنترلر دامنه و Base DN وارد شده باشد.</p>'
+        . '<h3>۲) چطور بفهمم کدام سیستم آنلاین است؟</h3>'
+        . '<p>در همان جدول، رایانه‌های موردنظر را تیک بزنید و دکمهٔ <strong>بررسی آنلاین‌بودن انتخاب‌شده‌ها</strong> را بزنید. '
+        . 'ستون «وضعیت شبکه» برای هر ردیف «آنلاین» یا «آفلاین» می‌شود. بررسی فقط روی ردیف‌های تیک‌خورده اجرا می‌شود.</p>'
+        . '<h3>۳) چطور شناسنامهٔ یک سیستم را بگیرم؟</h3>'
+        . '<p>دو راه دارید و هر دو با «تیک زدن» شروع می‌شود:</p>'
+        . '<ul><li><strong>Collector محلی (ساده‌ترین، بدون رمز و بدون WinRM):</strong> یک‌بار روی رایانه‌ها اجرا می‌شود '
+        . '(دستی یا با GPO)، فایل JSON را در پوشهٔ اشتراکی می‌گذارد؛ بعد در همین صفحه دکمهٔ '
+        . '<strong>دریافت و پردازش شناسنامه‌ها</strong> همه را یک‌جا وارد می‌کند.</li>'
+        . '<li><strong>Agent ویندوز (خودکار و دوره‌ای):</strong> رایانه‌ها را تیک بزنید و '
+        . '<strong>نصب خودکار Agent</strong> را بزنید (نیاز به WinRM و اتصال HTTPS دارد). از آن پس خودِ Agent '
+        . 'هر چند ساعت شناسنامه را می‌فرستد و شما کاری نمی‌کنید.</li></ul>'
+        . '<h3>۴) اجرای خودکار وجود دارد؟</h3>'
+        . '<p>بله: <strong>Agent</strong> یک سرویس ویندوزی است و خودش دوره‌ای ارسال می‌کند. برای Collector هم می‌توانید '
+        . 'با GPO یک Scheduled Task روزانه بسازید. تفاوتشان فقط این است که Agent نصب راه‌دور می‌خواهد و Collector نه.</p>'
+        . '<h3>۵) «فایل را در پوشهٔ اشتراکی کپی کن» یعنی چه؟ یک‌بار روی هر سیستم؟</h3>'
+        . '<p>یعنی Collector یک فایل JSON با شناسنامهٔ همان رایانه می‌سازد و در پوشهٔ ورودی سرور می‌گذارد؛ '
+        . 'شما دستی چیزی کپی نمی‌کنید. این کار <strong>روی هر رایانه یک‌بار نصب/زمان‌بندی می‌شود</strong> '
+        . '(مثلاً با GPO برای همه) و بعد یا روزانه تکرار می‌شود یا هر وقت خواستید دستی اجرا می‌کنید. '
+        . 'پردازش فایل‌ها در سرور با یک دکمه برای همهٔ فایل‌های رسیده انجام می‌شود.</p>'
+        . '<h3>۶) فیلدهای دستی چه می‌شوند؟</h3>'
+        . '<p>۲۵ فیلد (مثل شماره پلاک/پلمب، محل استقرار، مسئول دستگاه) خودکار پر نمی‌شوند و با برداشت جدید پاک نمی‌شوند؛ '
+        . 'در صفحهٔ شناسنامهٔ هر دستگاه خودتان آن‌ها را وارد می‌کنید.</p></section>';
+
+    echo '<section class="hwi-card"><h2>مسیر پیشنهادی برای بار اول</h2><ol style="line-height:2.2">'
+        . '<li>تنظیمات سامانه ← بخش دامنه/LDAP: آدرس کنترلر، Base DN و کاربر خواندن دامنه را وارد کنید.</li>'
+        . '<li>تب رایانه‌ها ← «دریافت فهرست دامنه».</li>'
+        . '<li>چند سیستم را تیک بزنید ← «بررسی آنلاین‌بودن» تا با محیط آشنا شوید.</li>'
+        . '<li>روی یک سیستم آزمایشی Collector را اجرا کنید (فایل و راهنما در تنظیمات قابل دانلود است).</li>'
+        . '<li>«دریافت و پردازش شناسنامه‌ها» ← روی ردیف دستگاه کلیک کنید و شناسنامهٔ کامل را ببینید.</li>'
+        . '<li>وقتی نتیجه درست بود، Collector را با GPO روی همه توزیع کنید یا Agent را نصب کنید.</li></ol>'
+        . '<p class="muted">هر جا گیر کردید، همین صفحه را باز کنید؛ وضعیت چهار پیش‌نیاز در بالای همین صفحه آمده است.</p></section>';
+}
+
 function hwi_view_settings(PDO $pdo, bool $canManage): void
 {
     $dir = hwi_inbox_dir();
@@ -572,6 +651,7 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
     echo '<div class="hwi-cards">';
     try {
         match ($view) {
+            'guide' => hwi_view_guide($pdo),
             'software' => hwi_view_software($pdo),
             'reports' => hwi_view_reports($canExport),
             'audit' => hwi_view_audit($pdo),

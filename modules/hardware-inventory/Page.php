@@ -425,7 +425,7 @@ function hardware_inventory_render_page(): never
     }
 
     $hwiView = (string) ($_GET['view'] ?? '');
-    if ($selectedId === 0 && in_array($hwiView, ['software', 'reports', 'audit', 'settings'], true)) {
+    if ($selectedId === 0 && in_array($hwiView, ['guide', 'software', 'reports', 'audit', 'settings'], true)) {
         hwi_render_view($hwiView, $viewer, $canManage, $canExport);
     }
 
@@ -595,8 +595,8 @@ function hardware_inventory_render_page(): never
 
         echo '<div class="hwi-cards">';
         echo '<section><h2>۱. Collector محلی <span class="badge success">پیشنهادی</span></h2>'
-            . '<p>روی هر رایانه اجرا می‌شود، اطلاعات را محلی از WMI و رجیستری می‌خواند و یک فایل JSON در پوشهٔ ورودی می‌گذارد؛ '
-            . 'بدون WinRM، بدون HTTPS و بدون رمز ذخیره‌شده.</p>'
+            . '<p><strong>یک‌بار روی هر رایانه</strong> نصب/زمان‌بندی می‌شود (دستی یا با GPO) و از آن پس فایل شناسنامه را '
+            . 'در پوشهٔ ورودی می‌گذارد؛ بدون WinRM، بدون HTTPS و بدون رمز ذخیره‌شده.</p>'
             . '<ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">' . e(hwi_inbox_dir()) . '</b></li>'
             . '<li>فایل در انتظار پردازش: <b>' . $hwiPendingFiles . '</b></li></ul>'
             . '<div class="hwi-actions">'

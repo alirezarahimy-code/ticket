@@ -246,6 +246,7 @@ docs/HARDWARE-INVENTORY-1.63.13-AGENT-FA.md	docs	25	2806
 docs/HARDWARE-INVENTORY-1.63.13-EXTERNAL-SOURCES-FA.md	docs	26	4050
 docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md	docs	271	31625
 docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md	docs	86	10441
+docs/HARDWARE-INVENTORY-1.63.13-QUICKSTART-FA.md	docs	77	5408
 docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md	docs	100	14196
 docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md	docs	54	5819
 docs/HEALTH-PROCESS-FA.md	docs	215	12834
@@ -361,7 +362,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	296	31700
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	305	32623
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -571,11 +572,11 @@ modules/hardware-inventory/Diagnostics.php	other	131	4751
 modules/hardware-inventory/DomainIntegration.php	other	736	38427
 modules/hardware-inventory/Export.php	other	74	3015
 modules/hardware-inventory/Ingest.php	other	482	27558
-modules/hardware-inventory/Page.php	other	851	76072
+modules/hardware-inventory/Page.php	other	851	76106
 modules/hardware-inventory/Profile.php	other	479	36048
 modules/hardware-inventory/README-FA.md	other	170	25044
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
-modules/hardware-inventory/Views.php	other	587	41244
+modules/hardware-inventory/Views.php	other	667	49604
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs	other	10	437
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs	other	13	665
@@ -994,7 +995,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	180	9050
+tools/build_release_1_63_13.py	tools	181	9106
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
