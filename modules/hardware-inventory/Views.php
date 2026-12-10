@@ -92,7 +92,7 @@ function hwi_software_aggregate(PDO $pdo): array
             $name = trim((string) ($app['name'] ?? ''));
             if ($name === '') continue;
             $publisher = trim((string) ($app['publisher'] ?? ''));
-            $key = mb_strtolower($name . '|' . $publisher);
+            $key = function_exists('mb_strtolower') ? mb_strtolower($name . '|' . $publisher) : strtolower($name . '|' . $publisher);
             if (!isset($items[$key])) {
                 if (count($items) >= 20000) continue;
                 $items[$key] = ['name' => $name, 'publisher' => $publisher, 'versions' => [], 'hosts' => []];
@@ -131,7 +131,7 @@ function hwi_view_software(PDO $pdo): void
     echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="software"><div class="form-row"><input type="search" name="q" value="' . e($q) . '" placeholder="جستجوی نام نرم‌افزار یا ناشر" style="flex:1"> <button class="button" type="submit">جستجو</button> <a class="button secondary" href="index.php?page=hardware-inventory&amp;view=software">پاک‌کردن</a></div></form>';
     $rows = [];
     foreach ($agg['items'] as $key => $item) {
-        if ($q !== '' && mb_stripos($item['name'] . ' ' . $item['publisher'], $q) === false) continue;
+        if ($q !== '' && (function_exists('mb_stripos') ? mb_stripos($item['name'] . ' ' . $item['publisher'], $q) : stripos($item['name'] . ' ' . $item['publisher'], $q)) === false) continue;
         $rows[] = [$key, $item];
     }
     usort($rows, static fn(array $a, array $b): int => count($b[1]['hosts']) <=> count($a[1]['hosts']) ?: strcasecmp($a[1]['name'], $b[1]['name']));
@@ -297,8 +297,17 @@ function hwi_event_label(string $type): string
         'agent_registered' => 'ثبت هویت رایانه',
         'agent_token_rotated' => 'صدور توکن جدید',
         'agent_revoked' => 'لغو هویت رایانه',
+        'agent_created' => 'ایجاد هویت رایانه',
+        'agent_created_from_ad' => 'ایجاد هویت از Active Directory',
+        'agent_token_rotated_from_ad' => 'تعویض توکن هنگام استقرار از دامنه',
+        'agent_remote_deployment_succeeded' => 'نصب موفق Agent از راه دور',
+        'agent_remote_deployment_failed' => 'نصب ناموفق Agent از راه دور',
+        'agent_remote_deployment_blocked' => 'نصب راه‌دور مسدود شد',
+        'asset_tag_updated' => 'به‌روزرسانی شناسهٔ اموال',
+        'device_profile_viewed' => 'مشاهدهٔ شناسنامه',
+        'profile_exported' => 'خروجی شناسنامه',
         'tag_added' => 'افزودن برچسب', 'tag_removed' => 'حذف برچسب',
-        'note_added' => 'افزودن یادداشت', 'note_deleted' => 'حذف یادداشت',
+        'note_created' => 'ثبت یادداشت',
     ];
     return $labels[$type] ?? $type;
 }
@@ -325,7 +334,7 @@ function hwi_view_audit(PDO $pdo): void
         $host = (string) ($ev['hostname'] ?? '');
         echo '<tr><td>' . e((string) $ev['occurred_at']) . '</td><td>' . e(hwi_event_label((string) $ev['event_type'])) . '</td><td>'
             . ($host !== '' ? '<a href="index.php?page=hardware-inventory&amp;id=' . (int) $ev['agent_id'] . '">' . hwi_value_html($host) . '</a>' : '—')
-            . '</td><td><code dir="ltr">' . e(mb_substr((string) $ev['payload_json'], 0, 240)) . '</code></td></tr>';
+            . '</td><td><code dir="ltr">' . e(function_exists('mb_substr') ? mb_substr((string) $ev['payload_json'], 0, 240) : substr((string) $ev['payload_json'], 0, 240)) . '</code></td></tr>';
     }
     echo '</tbody></table></div></section>';
 }
@@ -386,7 +395,8 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     $rows = [
         ['پوشهٔ ورودی Collector', hwi_value_html($dir) . (is_dir($dir) ? '' : ' <span class="badge">وجود ندارد</span>'), is_dir($dir) ? (is_writable($dir) ? 'آماده' : 'قابل نوشتن نیست (دسترسی حساب Apache را بررسی کنید)') : 'پوشه را بسازید و در config.php کلید hardware_inventory ← inbox_dir را تنظیم کنید'],
         ['فایل‌های در انتظار پردازش', (string) hwi_inbox_pending($dir), 'با دکمهٔ «دریافت و پردازش» در صفحهٔ رایانه‌ها دریافت می‌شوند'],
-        ['فایل‌های پردازش‌شده / ردشده (۳۰ روز اخیر)', $count($dir . $sep . 'processed' . $sep . '*' . $sep . '*.json') . ' / ' . $count($dir . $sep . 'rejected' . $sep . '*' . $sep . '*.json'), 'پس از ۳۰ روز خودکار پاک می‌شوند'],
+        ['فایل‌های پردازش‌شده / ردشده (۳۰ روز اخیر)', $count($dir . $sep . 'processed' . $sep . '*' . $sep . '*.json') . ' / ' . $count($dir . $sep . 'rejected' . $sep . '*' . $sep . '*.json'), 'با هر بار «دریافت و پردازش»، فایل‌های قدیمی‌تر از ۳۰ روز پاک می‌شوند'],
+        ['سیاست پذیرش میزبان خارج از دامنه', setting('hwi_inbox_require_ad_host', '0') === '1' ? 'فقط اعضای فعال دامنه' : 'همهٔ رایانه‌ها (پیش‌فرض)', 'با تغییر سیاست در پایین همین صفحه قابل تنظیم است'],
         ['هویت رایانه‌ها (فعال / لغوشده)', (int) $agents['enabled'] . ' / ' . (int) $agents['disabled'], 'هویت لغوشده فایل جدید نمی‌پذیرد'],
         ['اتصال HTTPS برای این صفحه', $https ? 'بله' : 'خیر', 'مسیر Collector محلی به HTTPS نیاز ندارد؛ نصب راه‌دور و ورود رمز دامنه فقط روی HTTPS فعال است'],
         ['حداکثر اندازهٔ فایل شناسنامه', '۸ مگابایت', 'اعتبارسنجی ساختار، طول و عمق قبل از ذخیره'],
@@ -397,7 +407,8 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     foreach ($rows as [$label, $value, $note]) echo '<tr><td>' . e($label) . '</td><td>' . (str_contains((string) $value, '<') ? $value : e((string) $value)) . '</td><td>' . e($note) . '</td></tr>';
     echo '</tbody></table></div></section>';
     echo '<section class="card" style="padding:18px;margin:14px 0"><h2>قواعد پذیرش شناسنامه</h2><ul>'
-        . '<li>فقط رایانه‌ای که در Active Directory فعال است پذیرفته می‌شود.</li>'
+        . '<li>پیش‌فرض: هر رایانه‌ای که شناسنامهٔ معتبر بفرستد پذیرفته می‌شود؛ اگر «پذیرش فقط اعضای دامنه» را روشن کنید،'
+        . ' تنها رایانه‌های فعال Active Directory پذیرفته می‌شوند و در صورت در دسترس نبودن دامنه، پردازش متوقف می‌شود.</li>'
         . '<li>هویت لغوشده در ماژول، فایل جدید نمی‌پذیرد.</li>'
         . '<li>فایل کمتر از ۶۰ ثانیه عمر، در همان نوبت پردازش نمی‌شود (ناقص‌نوشته‌شدن).</li>'
         . '<li>تغییر machine_guid یک نام رایانه در «تاریخچه و Audit» ثبت می‌شود.</li>'
@@ -410,6 +421,20 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . '<a class="button secondary" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=guide">راهنمای راه‌اندازی</a>'
             . '<p style="margin-top:12px">برای اینکه رایانه‌ها فقط همین نسخهٔ Collector را نصب کنند، در پارامتر GPO مقدار <code dir="ltr">-CollectorSha256</code> را بگذارید:</p>'
             . '<p>' . hwi_value_html(hwi_tool_hashes()['collector']) . '</p></section>';
+    }
+    if ($canManage) {
+        $adRequired = setting('hwi_inbox_require_ad_host', '0') === '1';
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>سیاست پذیرش شناسنامه</h2>'
+            . '<form method="post" action="index.php?page=hardware-inventory&view=settings">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="save_inbox_policy">'
+            . '<div class="form-group"><label for="hwi-require-ad">پذیرش شناسنامه فقط از رایانه‌های فعال دامنه</label>'
+            . '<select id="hwi-require-ad" name="require_ad_host">'
+            . '<option value="0"' . ($adRequired ? '' : ' selected') . '>خیر — رایانه‌های خارج از دامنه هم پذیرفته شوند (پیش‌فرض)</option>'
+            . '<option value="1"' . ($adRequired ? ' selected' : '') . '>بله — فقط رایانه‌های فعال Active Directory</option>'
+            . '</select></div>'
+            . '<p class="muted">اگر این گزینه خاموش باشد و دامنه در دسترس نباشد، شناسنامه‌ها بر اساس نام میزبان ذخیره می‌شوند'
+            . ' و همین موضوع در پیام نتیجه اعلام می‌شود. برای محیط دامنه‌ای توصیه می‌شود روشن بماند.</p>'
+            . '<button class="button" type="submit">ذخیرهٔ سیاست</button></form></section>';
     }
     $rejected = hwi_inbox_recent_rejected();
     echo '<section class="card" style="padding:18px;margin:14px 0"><h2>آخرین فایل‌های ردشده</h2>';

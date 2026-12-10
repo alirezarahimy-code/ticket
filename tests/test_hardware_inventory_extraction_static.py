@@ -111,6 +111,17 @@ nonce_pattern = re.search(r"preg_match\('(/[^']*4\[0-9a-f\]\{3\}[^']*)'", api_sr
 check(nonce_pattern is not None, "API nonce validation pattern not found")
 check("agent_credentials_missing" in api_src, "API nonce rejection code changed")
 
+# --------------------------------------------- import policy is independent of AD
+views_src = read(ROOT / "modules/hardware-inventory/Views.php")
+check("hwi_inbox_require_ad_host" in page_src, "inbox AD policy is not read from settings")
+check("hwi_inbox_require_ad_host" in views_src, "settings page does not show the inbox AD policy")
+check("save_inbox_policy" in page_src and "save_inbox_policy" in views_src, "inbox AD policy cannot be changed from the UI")
+check("$adHosts === [] ? null" in page_src or "hwi_inbox_import(db(), $adChecked ? $adHosts : null" in page_src,
+      "inbox import must not hard-fail when the directory is unavailable")
+check("hwi_inbox_import(db(), $adChecked ? $adHosts : null" in page_src, "import still passes an empty host set")
+check("hardware_inventory_previous_tokens SET expires_at=GREATEST" in (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8"),
+      "failed deployment does not extend the previous-token grace window")
+
 # ---------------------------------------------------------------- reporting
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")

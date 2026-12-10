@@ -361,7 +361,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	153	15819
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	165	17204
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -564,13 +564,13 @@ migrations/045-hardware-inventory-profiles.sql	migrations	11	721
 migrations/046-hardware-inventory-security-hardening.sql	migrations	20	1046
 migrations/047-hardware-inventory-independent-permissions.sql	migrations	23	1081
 migrations/048-hardware-inventory-view-permission-dependency.sql	migrations	14	803
-modules/hardware-inventory/DomainIntegration.php	other	679	34723
+modules/hardware-inventory/DomainIntegration.php	other	692	35851
 modules/hardware-inventory/Ingest.php	other	381	21973
-modules/hardware-inventory/Page.php	other	677	65623
+modules/hardware-inventory/Page.php	other	701	67454
 modules/hardware-inventory/Profile.php	other	479	36048
-modules/hardware-inventory/README-FA.md	other	128	19994
+modules/hardware-inventory/README-FA.md	other	140	21646
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
-modules/hardware-inventory/Views.php	other	466	31002
+modules/hardware-inventory/Views.php	other	491	34095
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs	other	9	388
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs	other	13	665
@@ -765,7 +765,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
-tests/test_hardware_inventory_extraction_static.py	tests	122	6553
+tests/test_hardware_inventory_extraction_static.py	tests	133	7553
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_inventory_truth_static.py	tests	207	12942

@@ -117,21 +117,45 @@ function hardware_inventory_render_page(array $user): never
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
+        if ($hwiAction === 'save_inbox_policy') {
+            require_permission('hardware_inventory.manage');
+            $requireAdHost = (string) ($_POST['require_ad_host'] ?? '0') === '1' ? '1' : '0';
+            save_setting('hwi_inbox_require_ad_host', $requireAdHost);
+            flash('success', $requireAdHost === '1'
+                ? 'از این پس فقط رایانه‌هایی که در Active Directory فعال‌اند پذیرفته می‌شوند.'
+                : 'از این پس شناسنامهٔ رایانه‌های خارج از دامنه هم پذیرفته می‌شود.');
+            header('Location: index.php?page=hardware-inventory&view=settings', true, 303);
+            exit;
+        }
         if ($hwiAction === 'import_inbox') {
             require_permission('hardware_inventory.manage');
             try {
+                // The module must also work on machines that are not domain members:
+                // the directory list is a filter, not a prerequisite. It is only
+                // enforced when the administrator asks for it, and an unreachable
+                // directory never blocks the local collector again.
+                $requireAdHost = trim((string) setting('hwi_inbox_require_ad_host', '0')) === '1';
                 $adHosts = [];
-                foreach (hwi_ldap_domain_computers(10000) as $adPc) {
-                    if (!is_array($adPc) || empty($adPc['enabled'])) continue;
-                    $adName = strtolower(trim((string) ($adPc['hostname'] ?? '')));
-                    if ($adName === '') continue;
-                    $adHosts[$adName] = true;
-                    $adHosts[explode('.', $adName)[0]] = true;
+                try {
+                    foreach (hwi_ldap_domain_computers(10000) as $adPc) {
+                        if (!is_array($adPc) || empty($adPc['enabled'])) continue;
+                        $adName = strtolower(trim((string) ($adPc['hostname'] ?? '')));
+                        if ($adName === '') continue;
+                        $adHosts[$adName] = true;
+                        $adHosts[explode('.', $adName)[0]] = true;
+                    }
+                } catch (Throwable $directoryError) {
+                    if (function_exists('app_error_log')) app_error_log('[hardware-inventory] directory list unavailable during inbox import (' . get_class($directoryError) . ').');
                 }
-                if ($adHosts === []) throw new RuntimeException('فهرست رایانه‌های فعال Active Directory خالی یا در دسترس نیست؛ برای امنیت، فایل‌ها پردازش نشدند.');
-                $import = hwi_inbox_import(db(), $adHosts, (int) ($viewer['id'] ?? 0) ?: null);
+                $adChecked = $adHosts !== [];
+                if (!$adChecked && $requireAdHost) {
+                    throw new RuntimeException('بررسی Active Directory در تنظیمات اجباری شده است ولی فهرست رایانه‌های دامنه در دسترس نیست؛ فایل‌ها پردازش نشدند.');
+                }
+                $import = hwi_inbox_import(db(), $adChecked ? $adHosts : null, (int) ($viewer['id'] ?? 0) ?: null);
                 $_SESSION['hwi_inbox_results_once'] = $import['results'];
-                flash($import['rejected'] > 0 ? 'warning' : 'success', $import['imported'] . ' شناسنامه دریافت شد؛ ' . $import['rejected'] . ' فایل رد شد؛ ' . $import['skipped'] . ' فایل برای نوبت بعد ماند.');
+                $summary = $import['imported'] . ' شناسنامه دریافت شد؛ ' . $import['rejected'] . ' فایل رد شد؛ ' . $import['skipped'] . ' فایل برای نوبت بعد ماند.';
+                if (!$adChecked) $summary .= ' (فهرست Active Directory در دسترس نبود؛ تطبیق نام میزبان با دامنه انجام نشد.)';
+                flash($import['rejected'] > 0 || !$adChecked ? 'warning' : 'success', $summary);
             } catch (Throwable $e) {
                 flash('error', $e instanceof RuntimeException ? $e->getMessage() : 'پردازش پوشهٔ ورودی ناموفق بود؛ لاگ سامانه را بررسی کنید.');
                 if (!($e instanceof RuntimeException) && function_exists('app_error_log')) app_error_log('[hardware-inventory] inbox import failed (' . get_class($e) . ').');

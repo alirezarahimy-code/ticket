@@ -2440,7 +2440,7 @@ hwi_domain_last_known_ips	function	modules/hardware-inventory/DomainIntegration.
 hwi_domain_probe_selected	function	modules/hardware-inventory/DomainIntegration.php	458	other
 hwi_domain_agent_endpoint	function	modules/hardware-inventory/DomainIntegration.php	499	other
 hwi_domain_deploy_selected	function	modules/hardware-inventory/DomainIntegration.php	518	other
-hwi_domain_register_selected	function	modules/hardware-inventory/DomainIntegration.php	606	other
+hwi_domain_register_selected	function	modules/hardware-inventory/DomainIntegration.php	619	other
 HWI_INGEST_MAX_BYTES	const	modules/hardware-inventory/Ingest.php	16	other
 HWI_INBOX_SETTLE_SECONDS	const	modules/hardware-inventory/Ingest.php	18	other
 hwi_ingest_tree_error	function	modules/hardware-inventory/Ingest.php	19	other
@@ -2485,12 +2485,12 @@ hwi_report_coverage	function	modules/hardware-inventory/Views.php	250	other
 hwi_audit_log	function	modules/hardware-inventory/Views.php	264	other
 hwi_view_reports	function	modules/hardware-inventory/Views.php	273	other
 hwi_event_label	function	modules/hardware-inventory/Views.php	290	other
-hwi_view_audit	function	modules/hardware-inventory/Views.php	305	other
-hwi_inbox_recent_rejected	function	modules/hardware-inventory/Views.php	334	other
-hwi_tool_hashes	function	modules/hardware-inventory/Views.php	348	other
-hwi_serve_download	function	modules/hardware-inventory/Views.php	357	other
-hwi_view_settings	function	modules/hardware-inventory/Views.php	378	other
-hwi_render_view	function	modules/hardware-inventory/Views.php	427	other
+hwi_view_audit	function	modules/hardware-inventory/Views.php	314	other
+hwi_inbox_recent_rejected	function	modules/hardware-inventory/Views.php	343	other
+hwi_tool_hashes	function	modules/hardware-inventory/Views.php	357	other
+hwi_serve_download	function	modules/hardware-inventory/Views.php	366	other
+hwi_view_settings	function	modules/hardware-inventory/Views.php	387	other
+hwi_render_view	function	modules/hardware-inventory/Views.php	452	other
 Write-Log	write-log	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	45	other
 Get-IsoNow	get-isonow	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	56	other
 ConvertTo-Plain	convertto-plain	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	60	other

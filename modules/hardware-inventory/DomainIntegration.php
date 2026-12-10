@@ -594,8 +594,21 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
             $detail = trim((string)($process['err'] ?? ''));
             if ($process['timed_out']) $detail = 'مهلت پنج دقیقه‌ای نصب Agent تمام شد.';
             if ($detail === '') $detail = is_array($decoded) ? (string)($decoded['error'] ?? '') : 'نصب Agent موفق نبود؛ دسترسی SMB، WinRM و عضویت حساب در Administrators محلی مقصد را بررسی کنید.';
+            // The token was rotated before the installer ran. If the install fails, the
+            // machine is still running the old token, so keep that fallback valid for 30
+            // days instead of 7 and say so in the result — a failed deployment must not
+            // silently cut a reporting computer off the module.
+            $graceExtended = false;
+            try {
+                $grace = $eventPdo->prepare('UPDATE hardware_inventory_previous_tokens SET expires_at=GREATEST(expires_at, DATE_ADD(NOW(), INTERVAL 30 DAY)) WHERE agent_id=?');
+                $grace->execute([(int) $tokenRow['id']]);
+                $graceExtended = $grace->rowCount() > 0;
+            } catch (Throwable $graceError) {
+                if (function_exists('app_error_log')) app_error_log('[hardware-inventory] token grace extension failed (' . get_class($graceError) . ').');
+            }
+            if ($graceExtended) $detail .= ' — توکن قبلی این دستگاه ۳۰ روز معتبر ماند تا Agent فعلی تا تلاش دوباره از کار نیفتد.';
             $results[] = ['hostname'=>$tokenRow['hostname'],'status'=>'failed','message'=>function_exists('mb_substr')?mb_substr($detail,0,1200):substr($detail,0,1200)];
-            hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_failed', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>'smb-winrm','timed_out'=>(bool)$process['timed_out'],'error'=>$detail], (int)($user['id'] ?? 0) ?: null);
+            hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_failed', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>'smb-winrm','timed_out'=>(bool)$process['timed_out'],'token_grace_extended'=>$graceExtended,'error'=>$detail], (int)($user['id'] ?? 0) ?: null);
             $retryTokens[] = $tokenRow;
         }
     }
