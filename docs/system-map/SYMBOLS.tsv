@@ -2008,6 +2008,8 @@ global_search_normalize	function	global-search.php	17	core
 global_search_catalog	function	global-search.php	40	core
 global_search_sections	function	global-search.php	82	core
 HARDWARE_INVENTORY_INDEPENDENT_ENTRY	const	hardware-inventory.php	13	core
+hwi_entry_failure	function	hardware-inventory.php	24	core
+hwi_entry_selftest	function	hardware-inventory.php	77	core
 holiday_board_work_hours_form	function	holiday-board.php	32	core
 holiday_board_render	function	holiday-board.php	52	core
 csv_cell	function	index.php	82	core
