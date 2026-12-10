@@ -45,7 +45,7 @@ require_once __DIR__ . '/Ingest.php';
 require_once __DIR__ . '/Views.php';
 
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
-function hardware_inventory_render_page(array $user): never
+function hardware_inventory_render_page(): never
 {
     $viewer = require_permission('hardware_inventory.view');
     $canManage = user_can($viewer, 'hardware_inventory.manage');
@@ -57,14 +57,28 @@ function hardware_inventory_render_page(array $user): never
     }
 
     if (session_status() === PHP_SESSION_NONE) session_start();
+    /**
+     * Guard the long-running actions against double submits and impatient refreshes.
+     * A refused run leaves no partial state behind.
+     */
+    $hwiRequireActionBudget = static function (string $action, int $actorId, int $limit, int $window) : void {
+        if (!hwi_module_throttle(db(), 'action', $action . ':' . $actorId, $limit, $window)) {
+            flash('error', 'درخواست قبلی همین عملیات هنوز در حال اجراست یا بیش از حد مجاز تکرار شده؛ چند لحظه بعد دوباره تلاش کنید.');
+            header('Location: index.php?page=hardware-inventory', true, 303);
+            exit;
+        }
+    };
+
+
     $selectedId = max(0, (int) ($_GET['id'] ?? 0));
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId === 0) {
         require_csrf();
         $hwiAction = (string) ($_POST['hwi_action'] ?? '');
         if ($hwiAction === 'discover_domain') {
             require_permission('hardware_inventory.manage');
+            $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 6, 60);
             $found = hwi_domain_discover(10000);
-            $_SESSION['hwi_domain_computers'] = $found;
+            $_SESSION['hwi_domain_computers'] = hwi_domain_session_rows($found);
             $_SESSION['hwi_domain_selected'] = [];
             flash('success', count($found) . ' رایانه از Active Directory دریافت شد. هنوز هیچ بررسی شبکه‌ای اجرا نشده است.');
             header('Location: index.php?page=hardware-inventory', true, 303);
@@ -72,6 +86,7 @@ function hardware_inventory_render_page(array $user): never
         }
         if ($hwiAction === 'probe_domain_selected') {
             require_permission('hardware_inventory.manage');
+            $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 6, 120);
             $selectedHosts = hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? []));
             $probeResults = hwi_domain_probe_selected($selectedHosts);
             $computers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
@@ -84,7 +99,7 @@ function hardware_inventory_render_page(array $user): never
                 }
             }
             unset($pc);
-            $_SESSION['hwi_domain_computers'] = $computers;
+            $_SESSION['hwi_domain_computers'] = hwi_domain_session_rows($computers);
             $onlineCount = count(array_filter($probeResults, static fn(array $r): bool => $r['online']));
             flash('success', count($probeResults) . ' رایانه انتخاب‌شده بررسی شد؛ ' . $onlineCount . ' آنلاین و ' . (count($probeResults) - $onlineCount) . ' آفلاین/غیرقابل‌دسترسی.');
             header('Location: index.php?page=hardware-inventory', true, 303);
@@ -92,6 +107,7 @@ function hardware_inventory_render_page(array $user): never
         }
         if ($hwiAction === 'deploy_domain_selected') {
             require_permission('hardware_inventory.manage');
+            $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 3, 300);
             $deployment = hwi_domain_deploy_selected(
                 hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])),
                 ['username'=>(string)($_POST['domain_username'] ?? ''),'password'=>(string)($_POST['domain_password'] ?? '')],
@@ -113,7 +129,14 @@ function hardware_inventory_render_page(array $user): never
             $_SESSION['hwi_domain_registration_result'] = $result['devices'];
             $_SESSION['hwi_domain_registration_errors_once'] = $result['errors'] ?? [];
             $registrationErrors = count((array) ($result['errors'] ?? []));
-            flash($registrationErrors > 0 ? 'warning' : 'success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت/شناسایی شد؛ ' . $registrationErrors . ' مورد به دلیل غیرفعال بودن Agent رد شد. توکن موارد جدید فقط همین یک‌بار نمایش داده می‌شود.');
+            $issuedTokens = count((array) ($result['tokens'] ?? []));
+            $registrationMessage = count($result['devices']) . ' رایانه در ماژول شناسایی شد؛ ' . $registrationErrors . ' مورد رد شد.';
+            // Registering without deployment issues no token: claiming "the token is shown
+            // once" here made operators wait for a card that never appeared.
+            $registrationMessage .= $issuedTokens > 0
+                ? ' توکن ' . $issuedTokens . ' رایانهٔ جدید فقط همین‌بار نمایش داده می‌شود.'
+                : ' برای دریافت توکن، «نصب خودکار Agent» را اجرا کنید یا از صفحهٔ هر رایانه توکن صادر کنید.';
+            flash($registrationErrors > 0 ? 'warning' : 'success', $registrationMessage);
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
@@ -129,6 +152,7 @@ function hardware_inventory_render_page(array $user): never
         }
         if ($hwiAction === 'import_inbox') {
             require_permission('hardware_inventory.manage');
+            $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 10, 60);
             try {
                 // The module must also work on machines that are not domain members:
                 // the directory list is a filter, not a prerequisite. It is only
@@ -355,7 +379,7 @@ function hardware_inventory_render_page(array $user): never
                 WHERE a0.hostname LIKE ? OR a0.agent_uuid LIKE ? OR a0.asset_tag LIKE ?';
             $params = [$like, $like, $like];
             if ($booleanSearch !== '') {
-                $matchedIds .= ' UNION SELECT sx.agent_id FROM hardware_inventory_snapshots sx WHERE MATCH(sx.payload_json) AGAINST (? IN BOOLEAN MODE)
+                $matchedIds .= ' UNION SELECT sx.agent_id FROM hardware_inventory_snapshots sx WHERE MATCH(sx.search_text) AGAINST (? IN BOOLEAN MODE)
                     UNION SELECT tx.agent_id FROM hardware_inventory_tags tx WHERE MATCH(tx.tag) AGAINST (? IN BOOLEAN MODE)
                     UNION SELECT nx.agent_id FROM hardware_inventory_notes nx WHERE MATCH(nx.note) AGAINST (? IN BOOLEAN MODE)';
                 array_push($params, $booleanSearch, $booleanSearch, $booleanSearch);
@@ -406,7 +430,16 @@ function hardware_inventory_render_page(array $user): never
                 $ev->execute([$selectedId]);
                 $eventHistory = $ev->fetchAll(PDO::FETCH_ASSOC);
                 if ((string) ($_GET['export'] ?? '') !== 'excel') {
-                    hwi_record_event(db(), $selectedId, 'device_profile_viewed', ['snapshot_id'=>(int) ($snapshot['id'] ?? 0)], (int) ($viewer['id'] ?? 0) ?: null);
+                    // One row per device per day per session: recording every GET filled
+                    // the event table with reload noise and wrote during a read request.
+                    $viewKey = $selectedId . '|' . date('Y-m-d');
+                    $viewedProfiles = is_array($_SESSION['hwi_viewed_profiles'] ?? null) ? $_SESSION['hwi_viewed_profiles'] : [];
+                    if (!isset($viewedProfiles[$viewKey])) {
+                        $viewedProfiles[$viewKey] = true;
+                        if (count($viewedProfiles) > 400) $viewedProfiles = array_slice($viewedProfiles, -200, null, true);
+                        $_SESSION['hwi_viewed_profiles'] = $viewedProfiles;
+                        hwi_record_event(db(), $selectedId, 'device_profile_viewed', ['snapshot_id'=>(int) ($snapshot['id'] ?? 0)], (int) ($viewer['id'] ?? 0) ?: null);
+                    }
                 }
             }
         }

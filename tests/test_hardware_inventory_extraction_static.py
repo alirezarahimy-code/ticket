@@ -122,6 +122,34 @@ check("hwi_inbox_import(db(), $adChecked ? $adHosts : null" in page_src, "import
 check("hardware_inventory_previous_tokens SET expires_at=GREATEST" in (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8"),
       "failed deployment does not extend the previous-token grace window")
 
+# ------------------------------------------------ search index and API parity
+ingest_src = read(ROOT / "modules/hardware-inventory/Ingest.php")
+check("search_text" in ingest_src, "snapshots are stored without a search index")
+check("MATCH(sx.search_text)" in page_src, "list search still scans the JSON payload")
+check("ft_hwi_snapshot_search" in read(ROOT / "migrations/049-hardware-inventory-search-index.sql"),
+      "migration 049 does not create the search index")
+check("049-hardware-inventory-search-index.sql" in read(ROOT / "schema.sql"),
+      "schema.sql does not stamp migration 049")
+check("--backfill-search" in read(ROOT / "tools/maintain-hardware-inventory.php"),
+      "existing snapshots cannot be backfilled")
+
+api_sections = set(re.findall(r"'([a-z_]+)'", re.search(r"\$arraySections = \[(.*?)\];", api_src, re.S).group(1)))
+ingest_sections = set(re.findall(r"'([a-z_]+)'", re.search(r"\$arraySections = \[(.*?)\];", ingest_src, re.S).group(1)))
+check(api_sections == ingest_sections,
+      f"API and ingest validate different array sections: {sorted(api_sections ^ ingest_sections)}")
+
+# -------------------------------------------------------- operational guards
+check("hwi_module_throttle" in ingest_src, "heavy actions have no throttle")
+check("$hwiRequireActionBudget" in page_src, "heavy actions do not use the throttle")
+check("hwi_domain_session_rows" in page_src, "the full LDAP list is still parked in the session")
+check("hwi_cache_dir" in read(ROOT / "modules/hardware-inventory/Views.php"),
+      "software aggregate still caches in the system temp directory")
+check("taskkill /F /T /PID" in (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8"),
+      "timed-out PowerShell children are not killed")
+check("hwi_sa_config" not in ingest_src, "dead standalone-config hook is still referenced")
+check("require_once __DIR__ . '/modules/hardware-inventory/Page.php';" in (ROOT / "index.php").read_text(encoding="utf-8"),
+      "index.php no longer loads the module on its route")
+
 # ---------------------------------------------------------------- reporting
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")

@@ -4,9 +4,10 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require dirname(__DIR__) . '/bootstrap.php';
 
-$options = ['execute' => false, 'snapshots-days' => 365, 'events-days' => 90, 'nonces-days' => 1, 'notes-days' => 0, 'tags-days' => 0, 'profiles-days' => 0, 'keep-latest' => 3, 'batch-size' => 1000];
+$options = ['execute' => false, 'backfill-search' => false, 'snapshots-days' => 365, 'events-days' => 90, 'nonces-days' => 1, 'notes-days' => 0, 'tags-days' => 0, 'profiles-days' => 0, 'keep-latest' => 3, 'batch-size' => 1000];
 foreach (array_slice($argv, 1) as $arg) {
     if ($arg === '--execute') { $options['execute'] = true; continue; }
+    if ($arg === '--backfill-search') { $options['backfill-search'] = true; continue; }
     if (preg_match('/^--(snapshots-days|events-days|nonces-days|notes-days|tags-days|profiles-days|keep-latest|batch-size)=(\d+)$/', $arg, $match)) {
         $options[$match[1]] = (int) $match[2];
         continue;
@@ -22,6 +23,25 @@ foreach (['snapshots-days' => [1, 36500], 'events-days' => [1, 36500], 'nonces-d
 }
 
 $pdo = db();
+
+// Fill the dedicated search index for snapshots stored before migration 049.
+// Runs in bounded batches and is safe to repeat until it reports 0.
+if ($options['backfill-search']) {
+    $pending = (int) $pdo->query("SELECT COUNT(*) FROM hardware_inventory_snapshots WHERE COALESCE(search_text,'') = ''")->fetchColumn();
+    echo "Snapshots without a search index: {$pending}\n";
+    if (!$options['execute']) {
+        echo "Dry run. Re-run with --backfill-search --execute to fill them.\n";
+        exit(0);
+    }
+    $done = 0;
+    while (($batch = hwi_ingest_backfill_search($pdo, 500)) > 0) {
+        $done += $batch;
+        if ($batch < 500) break;
+    }
+    echo "Search index written for {$done} snapshot(s).\n";
+    exit(0);
+}
+
 $snapshotCutoff = date('Y-m-d H:i:s', time() - $options['snapshots-days'] * 86400);
 $eventCutoff = date('Y-m-d H:i:s', time() - $options['events-days'] * 86400);
 $nonceCutoff = date('Y-m-d H:i:s', time() - $options['nonces-days'] * 86400);

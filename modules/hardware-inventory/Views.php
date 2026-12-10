@@ -73,10 +73,29 @@ function hwi_latest_snapshots(PDO $pdo): Generator
 }
 
 /** Fleet-wide software aggregate. Cached on disk; the key changes whenever any snapshot is added. */
+/**
+ * Cache directory for derived views. sys_get_temp_dir() on Windows points at
+ * C:\Windows\Temp (shared, unbounded, cleaned by the OS at random), so the module
+ * keeps its own storage folder and only falls back to the system temp when that
+ * folder cannot be created.
+ */
+function hwi_cache_dir(): string
+{
+    static $dir = null;
+    if ($dir !== null) return $dir;
+    $base = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'hardware-inventory-cache';
+    if (!is_dir($base)) @mkdir($base, 0770, true);
+    if (is_dir($base) && is_writable($base)) {
+        hwi_inbox_protect($base);
+        return $dir = $base;
+    }
+    return $dir = rtrim(sys_get_temp_dir(), '\\/');
+}
+
 function hwi_software_aggregate(PDO $pdo): array
 {
     $stamp = $pdo->query('SELECT CONCAT(COUNT(*),":",COALESCE(MAX(id),0)) FROM hardware_inventory_snapshots')->fetchColumn();
-    $cacheFile = rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'hwi-software-' . md5(__DIR__ . (string) $stamp) . '.json';
+    $cacheFile = hwi_cache_dir() . DIRECTORY_SEPARATOR . 'hwi-software-' . md5(__DIR__ . (string) $stamp) . '.json';
     if (is_file($cacheFile) && time() - (int) filemtime($cacheFile) < 900) {
         $cached = json_decode((string) @file_get_contents($cacheFile), true);
         if (is_array($cached) && isset($cached['items'])) return $cached;
@@ -106,7 +125,7 @@ function hwi_software_aggregate(PDO $pdo): array
     }
     $result = ['computers' => $computers, 'items' => $items, 'built_at' => date('Y-m-d H:i:s')];
     @file_put_contents($cacheFile, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
-    foreach (glob(rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'hwi-software-*.json') ?: [] as $old) {
+    foreach (glob(hwi_cache_dir() . DIRECTORY_SEPARATOR . 'hwi-software-*.json') ?: [] as $old) {
         if ($old !== $cacheFile && time() - (int) @filemtime($old) > 3600) @unlink($old);
     }
     return $result;
@@ -391,9 +410,15 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     $https = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
     $count = static fn(string $pattern): int => count(glob($pattern) ?: []);
     $sep = DIRECTORY_SEPARATOR;
+    $searchPending = null;
+    try {
+        $searchPending = (int) $pdo->query("SELECT COUNT(*) FROM hardware_inventory_snapshots WHERE COALESCE(search_text,'') = ''")->fetchColumn();
+    } catch (Throwable $searchError) {
+        $searchPending = null;
+    }
     $agents = $pdo->query('SELECT COALESCE(SUM(is_enabled=1),0) AS enabled, COALESCE(SUM(is_enabled=0),0) AS disabled, COUNT(*) AS total FROM hardware_inventory_agents')->fetch(PDO::FETCH_ASSOC) ?: ['enabled' => 0, 'disabled' => 0, 'total' => 0];
     $rows = [
-        ['پوشهٔ ورودی Collector', hwi_value_html($dir) . (is_dir($dir) ? '' : ' <span class="badge">وجود ندارد</span>'), is_dir($dir) ? (is_writable($dir) ? 'آماده' : 'قابل نوشتن نیست (دسترسی حساب Apache را بررسی کنید)') : 'پوشه را بسازید و در config.php کلید hardware_inventory ← inbox_dir را تنظیم کنید'],
+        ['پوشهٔ ورودی Collector', hwi_value_html($dir) . (is_dir($dir) ? '' : ' <span class="badge">وجود ندارد</span>'), is_dir($dir) ? (is_writable($dir) ? 'آماده' : 'قابل نوشتن نیست (دسترسی حساب Apache را بررسی کنید)') : 'پوشه را بسازید و در config.php کلید hardware_inventory ← inbox_dir را تنظیم کنید', true],
         ['فایل‌های در انتظار پردازش', (string) hwi_inbox_pending($dir), 'با دکمهٔ «دریافت و پردازش» در صفحهٔ رایانه‌ها دریافت می‌شوند'],
         ['فایل‌های پردازش‌شده / ردشده (۳۰ روز اخیر)', $count($dir . $sep . 'processed' . $sep . '*' . $sep . '*.json') . ' / ' . $count($dir . $sep . 'rejected' . $sep . '*' . $sep . '*.json'), 'با هر بار «دریافت و پردازش»، فایل‌های قدیمی‌تر از ۳۰ روز پاک می‌شوند'],
         ['سیاست پذیرش میزبان خارج از دامنه', setting('hwi_inbox_require_ad_host', '0') === '1' ? 'فقط اعضای فعال دامنه' : 'همهٔ رایانه‌ها (پیش‌فرض)', 'با تغییر سیاست در پایین همین صفحه قابل تنظیم است'],
@@ -402,9 +427,16 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         ['حداکثر اندازهٔ فایل شناسنامه', '۸ مگابایت', 'اعتبارسنجی ساختار، طول و عمق قبل از ذخیره'],
         ['امضای Agent (فقط مسیر Agent سرویس)', getenv('HWI_AGENT_SIGNER_THUMBPRINT') ? 'تنظیم شده' : 'تنظیم نشده', 'برای Collector محلی PowerShell لازم نیست'],
     ];
+    if ($searchPending !== null) {
+        $rows[] = ['ایندکس جست‌وجو', $searchPending === 0 ? 'کامل' : number_format($searchPending) . ' شناسنامه بدون ایندکس',
+            'با php tools/maintain-hardware-inventory.php --backfill-search --execute تکمیل می‌شود'];
+    }
     echo '<section class="page-heading"><div><span class="eyebrow">SETTINGS</span><h1>تنظیمات و امنیت</h1><p>وضعیت واقعی پوشهٔ ورودی، هویت رایانه‌ها و قواعد امنیتی دریافت شناسنامه.</p></div></section>';
     echo '<section class="card" style="padding:18px;margin:14px 0"><div class="table-scroll"><table class="data-table"><thead><tr><th>مورد</th><th>مقدار</th><th>توضیح</th></tr></thead><tbody>';
-    foreach ($rows as [$label, $value, $note]) echo '<tr><td>' . e($label) . '</td><td>' . (str_contains((string) $value, '<') ? $value : e((string) $value)) . '</td><td>' . e($note) . '</td></tr>';
+    foreach ($rows as $row) {
+        $html = !empty($row[3]);
+        echo '<tr><td>' . e((string) $row[0]) . '</td><td>' . ($html ? (string) $row[1] : e((string) $row[1])) . '</td><td>' . e((string) $row[2]) . '</td></tr>';
+    }
     echo '</tbody></table></div></section>';
     echo '<section class="card" style="padding:18px;margin:14px 0"><h2>قواعد پذیرش شناسنامه</h2><ul>'
         . '<li>پیش‌فرض: هر رایانه‌ای که شناسنامهٔ معتبر بفرستد پذیرفته می‌شود؛ اگر «پذیرش فقط اعضای دامنه» را روشن کنید،'

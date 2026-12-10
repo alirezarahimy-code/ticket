@@ -26,6 +26,7 @@ MIGRATIONS = (
     "046-hardware-inventory-security-hardening.sql",
     "047-hardware-inventory-independent-permissions.sql",
     "048-hardware-inventory-view-permission-dependency.sql",
+    "049-hardware-inventory-search-index.sql",
 )
 BASE_PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
 REPORT = "downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md"
@@ -158,7 +159,7 @@ def main() -> None:
             "subtree scope, the receipt-print font/worker-task fixes and the request-center IT client asset fix. "
             "Adds the standalone Hardware Inventory module (page under hardware_inventory.view/manage/export, "
             "HMAC-signed HTTPS ingest API, local PowerShell collector inbox, domain LDAP discovery, Windows agent "
-            "sources), migrations 043-048 (new tables only; assets/tickets untouched), the raw-column XLSX writer, "
+            "sources), migrations 043-049 (new tables and indexes only; assets/tickets untouched), the raw-column XLSX writer, "
             "and a rollback-safe system updater that writes VERSION last."
         ),
     }

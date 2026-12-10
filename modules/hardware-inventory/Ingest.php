@@ -144,6 +144,58 @@ function hwi_ingest_fingerprint(array $payload): string
     return hash('sha256', (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 
+/**
+ * Full text that the computer list searches. Indexing the whole JSON payload made
+ * every document key ("Name", "Size", "Caption" …) match a search and turned the
+ * snapshot table into a huge FULLTEXT index. Only the values an operator types are
+ * collected here: identity, hardware, network and installed software names.
+ */
+function hwi_ingest_search_text(array $payload): string
+{
+    $parts = [];
+    $add = static function ($value) use (&$parts): void {
+        if (is_array($value)) { foreach ($value as $item) { if (!is_array($item)) { $v = trim((string) $item); if ($v !== '') $parts[] = $v; } } return; }
+        if (is_bool($value)) return;
+        $v = trim((string) $value);
+        if ($v !== '') $parts[] = $v;
+    };
+    $computer = is_array($payload['computer'] ?? null) ? $payload['computer'] : [];
+    foreach (['hostname', 'domain', 'manufacturer', 'model', 'computer_type', 'case_model', 'case_manufacturer', 'enclosure_serial', 'current_user'] as $key) $add($computer[$key] ?? '');
+    $os = is_array($payload['operating_system'] ?? null) ? $payload['operating_system'] : [];
+    foreach (['Caption', 'Version', 'BuildNumber', 'SerialNumber', 'OSArchitecture'] as $key) $add($os[$key] ?? '');
+    foreach (['manufacturer', 'SMBIOSBIOSVersion', 'SerialNumber'] as $key) $add($payload['bios'][$key] ?? '');
+    $directory = is_array($payload['directory'] ?? null) ? $payload['directory'] : [];
+    foreach (['distinguished_name', 'organizational_unit', 'operating_system', 'description'] as $key) $add($directory[$key] ?? '');
+    foreach (['processors' => ['Name', 'Manufacturer', 'ProcessorId'], 'motherboards' => ['Manufacturer', 'Product', 'SerialNumber'],
+              'memory_modules' => ['Manufacturer', 'PartNumber', 'SerialNumber', 'DeviceLocator'],
+              'physical_disks' => ['Model', 'SerialNumber', 'FriendlyName', 'MediaType'],
+              'graphics_adapters' => ['Name', 'DriverVersion'], 'monitors' => ['Name', 'MonitorType', 'InstanceName'],
+              'network_adapters' => ['Description', 'MACAddress', 'IPAddress'], 'printers' => ['Name', 'DriverName'],
+              'pnp_devices' => ['Name', 'Manufacturer', 'PNPClass'], 'audio_devices' => ['Name', 'Manufacturer'],
+              'antivirus_products' => ['displayName', 'productName']] as $section => $keys) {
+        foreach ((array) ($payload[$section] ?? []) as $row) {
+            if (!is_array($row)) continue;
+            foreach ($keys as $key) $add($row[$key] ?? '');
+        }
+    }
+    foreach ((array) ($payload['installed_software'] ?? []) as $app) {
+        if (!is_array($app)) continue;
+        $add($app['name'] ?? '');
+        $add($app['publisher'] ?? '');
+    }
+    $seen = [];
+    $clean = [];
+    foreach ($parts as $part) {
+        $key = function_exists('mb_strtolower') ? mb_strtolower($part) : strtolower($part);
+        if ($key === '' || isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $clean[] = $part;
+        if (count($clean) >= 4000) break;
+    }
+    $text = implode(' ', $clean);
+    return function_exists('mb_substr') ? mb_substr($text, 0, 60000) : substr($text, 0, 60000);
+}
+
 /** Hard cap of stored snapshots per computer (oldest removed first). Setting hwi_snapshot_max, 5..1000, default 200. */
 function hwi_snapshot_max(): int
 {
@@ -173,7 +225,9 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
     $own = !$pdo->inTransaction();
     if ($own) $pdo->beginTransaction();
     try {
-        $find = $pdo->prepare('SELECT id,is_enabled,machine_guid FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
+        // Hostname is not unique in installs created before the module shipped a
+        // duplicate check; always pick the oldest row so imports stay deterministic.
+        $find = $pdo->prepare('SELECT id,is_enabled,machine_guid FROM hardware_inventory_agents WHERE hostname=? ORDER BY id LIMIT 1 FOR UPDATE');
         $find->execute([$hostname]);
         $agent = $find->fetch(PDO::FETCH_ASSOC);
         if ($agent && (int) $agent['is_enabled'] !== 1) {
@@ -193,6 +247,7 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
             $previousGuid = trim((string) ($agent['machine_guid'] ?? ''));
         }
         $hash = hash('sha256', (string) $valid['raw']);
+        $searchText = hwi_ingest_search_text((array) ($valid['payload'] ?? []));
         $exists = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? AND captured_at=? AND payload_sha256=? LIMIT 1');
         $exists->execute([$agentId, $valid['captured'], $hash]);
         $duplicateId = (int) ($exists->fetchColumn() ?: 0);
@@ -213,13 +268,13 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
                 $sameState = is_array($oldPayload) && hwi_ingest_fingerprint($oldPayload) === hwi_ingest_fingerprint($valid['payload']);
             }
             if ($sameState) {
-                $pdo->prepare('UPDATE hardware_inventory_snapshots SET captured_at=?, received_at=NOW(), payload_sha256=?, payload_json=? WHERE id=?')
-                    ->execute([$valid['captured'], $hash, $valid['raw'], (int) $newest['id']]);
+                $pdo->prepare('UPDATE hardware_inventory_snapshots SET captured_at=?, received_at=NOW(), payload_sha256=?, payload_json=?, search_text=? WHERE id=?')
+                    ->execute([$valid['captured'], $hash, $valid['raw'], $searchText, (int) $newest['id']]);
                 $snapshotId = (int) $newest['id'];
                 $refreshed = true;
             } else {
-                $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json) VALUES(?,?,?,?)')
-                    ->execute([$agentId, $valid['captured'], $hash, $valid['raw']]);
+                $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json,search_text) VALUES(?,?,?,?,?)')
+                    ->execute([$agentId, $valid['captured'], $hash, $valid['raw'], $searchText]);
                 $snapshotId = (int) $pdo->lastInsertId();
                 $over = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 18446744073709551615 OFFSET ' . hwi_snapshot_max());
                 $over->execute([$agentId]);
@@ -245,9 +300,56 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
 }
 
 /**
+ * Cheap per-actor throttle for the heavy web actions (directory discovery, network
+ * probe, remote deployment, inbox import). They run PowerShell/LDAP work inside a
+ * request, so a double click or a repeated refresh must not start a second run.
+ * Returns false when the caller is over the limit.
+ */
+function hwi_module_throttle(PDO $pdo, string $scope, string $key, int $limit, int $windowSeconds = 60): bool
+{
+    $limit = max(1, $limit);
+    $windowSeconds = max(5, $windowSeconds);
+    $key = substr(hash('sha256', $key), 0, 64);
+    try {
+        $pdo->prepare('INSERT INTO hardware_inventory_rate_limits (scope_type,scope_key,window_started_at,request_count)
+                VALUES (?,?,NOW(),1)
+                ON DUPLICATE KEY UPDATE
+                    request_count = IF(window_started_at < NOW() - INTERVAL ? SECOND, 1, request_count + 1),
+                    window_started_at = IF(window_started_at < NOW() - INTERVAL ? SECOND, NOW(), window_started_at)')
+            ->execute([$scope, $key, $windowSeconds, $windowSeconds]);
+        $q = $pdo->prepare('SELECT request_count FROM hardware_inventory_rate_limits WHERE scope_type=? AND scope_key=?');
+        $q->execute([$scope, $key]);
+        return (int) $q->fetchColumn() <= $limit;
+    } catch (Throwable $throttleError) {
+        // Never block the workspace because the counter table is missing.
+        return true;
+    }
+}
+
+/**
+ * Fill search_text for snapshots stored before the dedicated index existed.
+ * Bounded per call so it can run from the maintenance tool without a long lock.
+ */
+function hwi_ingest_backfill_search(PDO $pdo, int $limit = 200): int
+{
+    $limit = max(1, min(2000, $limit));
+    $rows = $pdo->query("SELECT id,payload_json FROM hardware_inventory_snapshots WHERE COALESCE(search_text, '') = '' ORDER BY id LIMIT " . $limit)->fetchAll(PDO::FETCH_ASSOC);
+    if ($rows === []) return 0;
+    $update = $pdo->prepare('UPDATE hardware_inventory_snapshots SET search_text=? WHERE id=?');
+    $done = 0;
+    foreach ($rows as $row) {
+        $payload = json_decode((string) $row['payload_json'], true);
+        if (!is_array($payload)) continue;
+        $update->execute([hwi_ingest_search_text($payload), (int) $row['id']]);
+        $done++;
+    }
+    return $done;
+}
+
+/**
  * Inbox folder. Resolution order:
  *   1. environment variable HWI_INBOX_DIR (real process environment, e.g. Apache SetEnv) — Ticket never reads .env;
- *   2. config.php  =>  'hardware_inventory' => ['inbox_dir' => 'D:\\hwi-inbox']  (standalone: 'inbox_dir');
+ *   2. config.php  =>  'hardware_inventory' => ['inbox_dir' => 'D:\\hwi-inbox'];
  *   3. <application>/storage/hardware-inventory-inbox.
  * An existing folder gets a deny-all .htaccess so inventory documents can never be served over HTTP.
  */
@@ -258,7 +360,6 @@ function hwi_inbox_dir(): string
         $config = $GLOBALS['config'] ?? null;
         if (is_array($config)) $dir = trim((string) ($config['hardware_inventory']['inbox_dir'] ?? ''));
     }
-    if ($dir === '' && function_exists('hwi_sa_config')) $dir = trim((string) (hwi_sa_config()['inbox_dir'] ?? ''));
     if ($dir === '') $dir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'hardware-inventory-inbox';
     $dir = rtrim($dir, '\\/');
     hwi_inbox_protect($dir);

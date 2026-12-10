@@ -34,6 +34,7 @@ MIGRATIONS = [
     "046-hardware-inventory-security-hardening.sql",
     "047-hardware-inventory-independent-permissions.sql",
     "048-hardware-inventory-view-permission-dependency.sql",
+    "049-hardware-inventory-search-index.sql",
 ]
 
 # فایل‌هایی که ۱٫۶۳٫۱۳ عمداً تغییر داده است (بقیهٔ payload ۱٫۶۳٫۱۲ باید بایت‌به‌بایت بماند).

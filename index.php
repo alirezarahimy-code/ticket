@@ -38,7 +38,6 @@ if (is_file(__DIR__ . '/admin-layout-design.php')) {
 }
 require_once __DIR__ . '/inventory.php';
 require_once __DIR__ . '/asset-profile.php';
-require_once __DIR__ . '/modules/hardware-inventory/Page.php';
 require_once __DIR__ . '/domain-scan.php';
 require_once __DIR__ . '/asset-names.php';
 require __DIR__ . '/asset-inventory-page.php';
@@ -1701,7 +1700,10 @@ if ($page === 'domain-scan') {
 }
 
 if ($page === 'hardware-inventory') {
-    hardware_inventory_render_page($user ?? []);
+    // Loaded only for this route: the module is ~4k lines and must not be parsed
+    // (nor its class-free functions registered) on every unrelated request.
+    require_once __DIR__ . '/modules/hardware-inventory/Page.php';
+    hardware_inventory_render_page();
 }
 
 if ($page === 'assets') {

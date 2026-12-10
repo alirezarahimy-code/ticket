@@ -64,7 +64,13 @@ function hwi_domain_run_processes(array $jobs, int $concurrency, int $timeoutSec
                 if (microtime(true) <= $info['deadline']) {
                     continue;
                 }
-                @proc_terminate($info['proc']);
+                // proc_terminate only signals the direct child; the PowerShell child
+                // processes it spawned (Invoke-Command, robocopy) would keep running.
+                $pid = (int) ($status['pid'] ?? 0);
+                if ($pid > 0 && PHP_OS_FAMILY === 'Windows') {
+                    @exec('taskkill /F /T /PID ' . $pid . ' 2>NUL');
+                }
+                @proc_terminate($info['proc'], 9);
                 $timedOut = true;
             }
             $code = $timedOut ? -1 : (int) ($status['exitcode'] ?? -1);
@@ -472,7 +478,7 @@ function hwi_domain_probe_selected(array $selectedHosts): array
     }
 
     $verified = [];
-    foreach (hwi_ldap_domain_computers(2000) as $pc) {
+    foreach (hwi_ldap_domain_computers(10000) as $pc) {
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $verified[$key] = (string) $pc['hostname'];
     }
@@ -615,6 +621,22 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     return ['results'=>$results,'tokens'=>$retryTokens,'online'=>count($onlineHosts),'offline'=>count($offlineHosts = $offline)];
 }
 
+/**
+ * Keep only what the discovery table renders when the list is parked in $_SESSION.
+ * Ten thousand full LDAP rows bloated the session file; these seven keys are the
+ * whole contract between the discovery form and the view.
+ */
+function hwi_domain_session_rows(array $rows): array
+{
+    $keys = array_flip(['hostname', 'name', 'enabled', 'dn', 'os', 'os_version', 'online', 'scanned_at']);
+    $compact = [];
+    foreach ($rows as $row) {
+        if (!is_array($row)) continue;
+        $compact[] = array_intersect_key($row, $keys);
+    }
+    return $compact;
+}
+
 /** Create module-owned Agent identities for selected, freshly verified AD computers. */
 function hwi_domain_register_selected(array $selectedHosts, array $user, bool $rotateExisting = false): array
 {
@@ -628,7 +650,7 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
     if ($selected === []) throw new RuntimeException('حداقل یک رایانه معتبر انتخاب کنید.');
 
     $directory = [];
-    foreach (hwi_ldap_domain_computers(2000) as $pc) {
+    foreach (hwi_ldap_domain_computers(10000) as $pc) {
         $key = strtolower((string) ($pc['hostname'] ?? ''));
         if ($key !== '' && isset($selected[$key])) $directory[$key] = $pc;
     }

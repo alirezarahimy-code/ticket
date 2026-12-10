@@ -1635,7 +1635,8 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.13', '045-hardware-inventory-profiles.sql'),
     ('1.63.13', '046-hardware-inventory-security-hardening.sql'),
     ('1.63.13', '047-hardware-inventory-independent-permissions.sql'),
-    ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql');
+    ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql'),
+    ('1.63.13', '049-hardware-inventory-search-index.sql');
 
 
 
@@ -1745,9 +1746,10 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_snapshots (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, agent_id BIGINT UNSIGNED NOT NULL,
  captured_at DATETIME NOT NULL, received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  payload_sha256 CHAR(64) NOT NULL, payload_json MEDIUMTEXT NOT NULL,
+ search_text MEDIUMTEXT NULL,
  PRIMARY KEY (id), UNIQUE KEY uq_hwi_snapshot_dedupe (agent_id,payload_sha256),
  KEY idx_hwi_snapshot_agent_time (agent_id,captured_at),
- FULLTEXT KEY ft_hwi_snapshot_payload (payload_json),
+ FULLTEXT KEY ft_hwi_snapshot_search (search_text),
  CONSTRAINT fk_hwi_snapshot_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS hardware_inventory_events (
