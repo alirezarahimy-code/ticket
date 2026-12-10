@@ -3,6 +3,18 @@ using System.Diagnostics;
 
 SQLitePCL.Batteries_V2.Init();
 
+// Verification mode: collect and print the exact document the service would send,
+// without touching the outbox, the stored token or the API. Used by the build kit
+// and by administrators who want to compare the Agent with the local collector.
+if (args.Any(argument => string.Equals(argument, "--print-payload", StringComparison.OrdinalIgnoreCase)))
+{
+    var probe = new InventoryCollector(new DirectoryCollector());
+    var (document, capturedAt) = await probe.CollectAsync(CancellationToken.None);
+    Console.WriteLine(document);
+    Console.Error.WriteLine($"captured_at={capturedAt}");
+    return 0;
+}
+
 // Inventory collection is a background maintenance task. Keep its process
 // below normal foreground priority so interactive user work wins CPU scheduling.
 try

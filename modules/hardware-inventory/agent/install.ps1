@@ -7,7 +7,9 @@ param(
     [string]$InstallPath="$env:ProgramFiles\TicketHardwareInventory",
     [Security.SecureString]$TokenSecureString=$null,
     [string]$ExpectedSignerThumbprint,
-    [switch]$RequireSignedAgent
+    [string]$ExpectedPackageSha256,
+    [switch]$RequireSignedAgent,
+    [switch]$AllowInsecureHttp
 )
 $ErrorActionPreference = "Stop"
 
@@ -16,8 +18,11 @@ $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Run this installer from an elevated PowerShell session (Run as Administrator)."
 }
-if (-not $Endpoint.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase)) {
-    throw "HTTPS endpoint is required."
+if (-not $Endpoint.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase) -and -not $AllowInsecureHttp) {
+    throw "HTTPS endpoint is required (pass -AllowInsecureHttp only on a trusted, isolated network)."
+}
+if ($Endpoint.StartsWith("http://", [StringComparison]::OrdinalIgnoreCase)) {
+    Write-Warning "Agent token and inventory will travel over plain HTTP on this network."
 }
 
 function Set-HwiRestrictedAcl([string]$Path,[bool]$Directory) {
@@ -67,6 +72,16 @@ if (-not (Test-Path (Join-Path $PublishPath $exeName)) -and (Test-Path (Join-Pat
 }
 $sourceExe = Join-Path $PublishPath $exeName
 if (-not (Test-Path $sourceExe)) { throw "Publish output not found at $PublishPath" }
+# Integrity policy: a matching Authenticode signer, or a SHA-256 pinned in the
+# deployment manifest, or an explicit -AllowUnsigned. A code-signing certificate is
+# not available in every organisation, so the hash is the portable guarantee.
+if (-not [string]::IsNullOrWhiteSpace($ExpectedPackageSha256)) {
+    $expectedHash = ($ExpectedPackageSha256 -replace '\s','').ToLowerInvariant()
+    $actualHash = (Get-FileHash -LiteralPath $sourceExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualHash -ne $expectedHash) {
+        throw "Agent executable hash does not match the deployment manifest; refusing to install."
+    }
+}
 # Verify Authenticode before touching an existing service, token or installation.
 $signature = Get-AuthenticodeSignature -FilePath $sourceExe
 if ($signature.Status -notin @("Valid", "NotSigned")) {
@@ -181,6 +196,7 @@ try {
             MaxQueuedSnapshots = 10000
             DataDirectory = $data
             CredentialFile = $credentialFile
+            AllowInsecureHttp = [bool]$AllowInsecureHttp
         }
         Logging = @{ LogLevel = @{ Default = "Information"; "Microsoft.Hosting.Lifetime" = "Information" } }
     } | ConvertTo-Json -Depth 6

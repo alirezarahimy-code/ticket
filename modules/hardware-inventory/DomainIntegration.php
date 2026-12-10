@@ -539,10 +539,21 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
         throw new RuntimeException('بستهٔ Agent ویندوز x64 روی سرور سامانه نصب نشده است؛ پوشهٔ publish/win-x64 را از بستهٔ کامل در modules/hardware-inventory/agent قرار دهید.');
     }
     $endpoint = hwi_domain_agent_endpoint();
-    if (!preg_match('#^https://#i', $endpoint)) throw new RuntimeException('نشانی API برای Agent باید HTTPS باشد.');
+    $allowInsecureHttp = trim((string) setting('hwi_agent_allow_http', '0')) === '1';
+    if (!preg_match('#^https://#i', $endpoint)) {
+        if (!preg_match('#^http://#i', $endpoint) || !$allowInsecureHttp) {
+            throw new RuntimeException('نشانی API برای Agent باید HTTPS باشد؛ برای شبکهٔ داخلی بدون گواهی، سیاست «اجازهٔ HTTP» را در تنظیمات ماژول روشن کنید.');
+        }
+    }
+    // A code-signing certificate is optional: when it is absent the deployment pins the
+    // SHA-256 of the published executable and the installer verifies it before touching
+    // the service. Both paths are recorded in the audit trail.
     $signerThumbprint = strtoupper(preg_replace('/\\s+/', '', (string) (getenv('HWI_AGENT_SIGNER_THUMBPRINT') ?: '')));
-    if (!preg_match('/^[A-F0-9]{40}$/', $signerThumbprint)) {
-        throw new RuntimeException('برای استقرار خودکار، اثرانگشت ۴۰ رقمی گواهی Code Signing را در HWI_AGENT_SIGNER_THUMBPRINT تنظیم کنید؛ Agent بدون امضای ناشر مورد اعتماد از راه دور نصب نمی‌شود.');
+    $useSignature = (bool) preg_match('/^[A-F0-9]{40}$/', $signerThumbprint);
+    if (!$useSignature) $signerThumbprint = '';
+    $packageSha256 = (string) @hash_file('sha256', $publish . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe');
+    if (!$useSignature && !preg_match('/^[a-f0-9]{64}$/', $packageSha256)) {
+        throw new RuntimeException('بستهٔ Agent روی سرور قابل خواندن نیست؛ فایل HardwareInventory.Agent.exe در publish/win-x64 را بررسی کنید.');
     }
 
     $probe = hwi_domain_probe_selected($selectedHosts);
@@ -577,7 +588,14 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     $jobs = [];
     foreach ($tokensByHost as $key => $tokenRow) {
         $jobs[$key] = [
-            'cmd'=>[$powershell,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-ComputerName',(string)$tokenRow['hostname'],'-AgentId',(string)$tokenRow['uuid'],'-Endpoint',$endpoint,'-ExpectedSignerThumbprint',$signerThumbprint],
+            'cmd'=>array_values(array_filter([
+                $powershell,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,
+                '-ComputerName',(string)$tokenRow['hostname'],'-AgentId',(string)$tokenRow['uuid'],'-Endpoint',$endpoint,
+                '-ExpectedPackageSha256',$packageSha256,
+                $useSignature ? '-ExpectedSignerThumbprint' : null,
+                $useSignature ? $signerThumbprint : null,
+                $allowInsecureHttp && stripos($endpoint, 'https://') !== 0 ? '-AllowInsecureHttp' : null,
+            ], static fn($part): bool => $part !== null && $part !== '')),
             'env'=>['ITSM_SCAN_USER'=>$login,'ITSM_SCAN_PASS'=>$password,'ITSM_HWI_TOKEN'=>(string)$tokenRow['token']],
         ];
     }
@@ -595,7 +613,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
         $ok = !$process['timed_out'] && (int)$process['code'] === 0 && is_array($decoded) && !empty($decoded['ok']);
         if ($ok) {
             $results[] = ['hostname'=>$tokenRow['hostname'],'status'=>'deployed','message'=>'Agent نصب و سرویس ویندوز راه‌اندازی شد؛ منتظر دریافت اولین شناسنامه باشید.'];
-            hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_succeeded', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>'smb-winrm','service_status'=>(string)($decoded['service_status'] ?? 'Running')], (int)($user['id'] ?? 0) ?: null);
+            hwi_record_event($eventPdo, (int)$tokenRow['id'], 'agent_remote_deployment_succeeded', ['hostname'=>(string)$tokenRow['hostname'],'transport'=>stripos($endpoint, 'https://') === 0 ? 'smb-winrm+https' : 'smb-winrm+http','integrity'=>$useSignature ? 'authenticode' : 'sha256','package_sha256'=>$packageSha256,'service_status'=>(string)($decoded['service_status'] ?? 'Running')], (int)($user['id'] ?? 0) ?: null);
         } else {
             $detail = trim((string)($process['err'] ?? ''));
             if ($process['timed_out']) $detail = 'مهلت پنج دقیقه‌ای نصب Agent تمام شد.';

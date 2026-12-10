@@ -2440,8 +2440,8 @@ hwi_domain_last_known_ips	function	modules/hardware-inventory/DomainIntegration.
 hwi_domain_probe_selected	function	modules/hardware-inventory/DomainIntegration.php	464	other
 hwi_domain_agent_endpoint	function	modules/hardware-inventory/DomainIntegration.php	505	other
 hwi_domain_deploy_selected	function	modules/hardware-inventory/DomainIntegration.php	524	other
-hwi_domain_session_rows	function	modules/hardware-inventory/DomainIntegration.php	629	other
-hwi_domain_register_selected	function	modules/hardware-inventory/DomainIntegration.php	641	other
+hwi_domain_session_rows	function	modules/hardware-inventory/DomainIntegration.php	647	other
+hwi_domain_register_selected	function	modules/hardware-inventory/DomainIntegration.php	659	other
 HWI_INGEST_MAX_BYTES	const	modules/hardware-inventory/Ingest.php	16	other
 HWI_INBOX_SETTLE_SECONDS	const	modules/hardware-inventory/Ingest.php	18	other
 hwi_ingest_tree_error	function	modules/hardware-inventory/Ingest.php	19	other
@@ -2495,7 +2495,7 @@ hwi_inbox_recent_rejected	function	modules/hardware-inventory/Views.php	362	othe
 hwi_tool_hashes	function	modules/hardware-inventory/Views.php	376	other
 hwi_serve_download	function	modules/hardware-inventory/Views.php	385	other
 hwi_view_settings	function	modules/hardware-inventory/Views.php	406	other
-hwi_render_view	function	modules/hardware-inventory/Views.php	484	other
+hwi_render_view	function	modules/hardware-inventory/Views.php	508	other
 Write-Log	write-log	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	45	other
 Get-IsoNow	get-isonow	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	56	other
 ConvertTo-Plain	convertto-plain	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	60	other
@@ -2519,10 +2519,10 @@ Invoke-Collect	invoke-collect	modules/hardware-inventory/agent/Collect-HardwareI
 Write-Utf8NoBom	write-utf8nobom	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	426	other
 Send-ToInbox	send-toinbox	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	432	other
 Write-InstallLog	write-installlog	modules/hardware-inventory/agent/Install-HardwareInventory.ps1	36	other
-Fail	fail	modules/hardware-inventory/agent/deploy-via-smb.ps1	11	other
-Set-HwiRestrictedAcl	set-hwirestrictedacl	modules/hardware-inventory/agent/install.ps1	22	other
-Protect-HwiCredentialFile	protect-hwicredentialfile	modules/hardware-inventory/agent/install.ps1	49	other
-Protect-HwiDataDirectory	protect-hwidatadirectory	modules/hardware-inventory/agent/install.ps1	52	other
+Fail	fail	modules/hardware-inventory/agent/deploy-via-smb.ps1	13	other
+Set-HwiRestrictedAcl	set-hwirestrictedacl	modules/hardware-inventory/agent/install.ps1	27	other
+Protect-HwiCredentialFile	protect-hwicredentialfile	modules/hardware-inventory/agent/install.ps1	54	other
+Protect-HwiDataDirectory	protect-hwidatadirectory	modules/hardware-inventory/agent/install.ps1	57	other
 AppointmentRepository	class	modules/request-center/AppointmentRepository.php	14	other
 KINDS	const	modules/request-center/AppointmentRepository.php	16	other
 STATUS_PLANNED	const	modules/request-center/AppointmentRepository.php	22	other
@@ -4906,9 +4906,9 @@ main	def	tools/build_release_1_63_11.py	43	tools
 digest	def	tools/build_release_1_63_12.py	80	tools
 write_zip	def	tools/build_release_1_63_12.py	84	tools
 main	def	tools/build_release_1_63_12.py	97	tools
-digest	def	tools/build_release_1_63_13.py	91	tools
-write_zip	def	tools/build_release_1_63_13.py	95	tools
-main	def	tools/build_release_1_63_13.py	108	tools
+digest	def	tools/build_release_1_63_13.py	92	tools
+write_zip	def	tools/build_release_1_63_13.py	96	tools
+main	def	tools/build_release_1_63_13.py	109	tools
 tracked_paths	def	tools/build_release_1_63_4.py	26	tools
 allowed	def	tools/build_release_1_63_4.py	30	tools
 digest	def	tools/build_release_1_63_4.py	31	tools

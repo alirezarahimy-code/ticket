@@ -12,8 +12,9 @@ public sealed class InventoryTransport(HttpClient http, IConfiguration configura
     public async Task SendAsync(string payload, CancellationToken ct)
     {
         var options = configuration.GetSection("Inventory").Get<AgentOptions>() ?? new();
-        if (!Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new InvalidOperationException("Inventory.Endpoint must use HTTPS.");
+        if (!Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && !(options.AllowInsecureHttp && uri.Scheme == Uri.UriSchemeHttp)))
+            throw new InvalidOperationException("Inventory.Endpoint must use HTTPS unless Inventory.AllowInsecureHttp is enabled for an isolated network.");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, uri)
         {

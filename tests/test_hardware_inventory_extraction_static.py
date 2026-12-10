@@ -150,6 +150,28 @@ check("hwi_sa_config" not in ingest_src, "dead standalone-config hook is still r
 check("require_once __DIR__ . '/modules/hardware-inventory/Page.php';" in (ROOT / "index.php").read_text(encoding="utf-8"),
       "index.php no longer loads the module on its route")
 
+# ------------------------------------------- certificate-free deployment path
+install_src = read(ROOT / "modules/hardware-inventory/agent/install.ps1")
+deploy_src = read(ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1")
+domain_src = read(ROOT / "modules/hardware-inventory/DomainIntegration.php")
+options_src = read(ROOT / "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs")
+program_src = read(ROOT / "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs")
+build_src = read(ROOT / "modules/hardware-inventory/agent/build-agent.ps1")
+
+check("ExpectedPackageSha256" in install_src, "installer cannot verify a pinned package hash")
+check("Get-FileHash -LiteralPath $sourceExe" in install_src, "installer does not hash the executable before installing")
+check("$AllowInsecureHttp" in install_src, "installer still refuses a plain-HTTP endpoint unconditionally")
+check("ValidatePattern(\"^[A-Fa-f0-9]{40}$\")" not in deploy_src, "deployment still mandates a signer certificate")
+check("ExpectedPackageSha256" in deploy_src, "deployment does not pass the package hash")
+check("-AllowInsecureHttp" in domain_src, "module never passes the plain-HTTP switch")
+check("Code Signing" not in domain_src, "deployment still demands a Code Signing certificate")
+check("hwi_agent_allow_http" in domain_src and "hwi_agent_allow_http" in api_src,
+      "plain-HTTP policy is not honoured by module and API")
+check("AllowInsecureHttp" in options_src and "AllowInsecureHttp" in transport_src,
+      "Agent ignores the plain-HTTP policy")
+check("--print-payload" in program_src, "Agent has no standalone payload verification mode")
+check("agent-manifest.json" in build_src, "build kit does not emit a manifest")
+
 # ---------------------------------------------------------------- reporting
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")

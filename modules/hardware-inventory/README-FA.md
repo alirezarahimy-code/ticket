@@ -148,3 +148,14 @@ php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --pro
 - **پاک‌سازی فرایند:** در پایان مهلت، درخت فرایند PowerShell (به‌همراه فرزندان) بسته می‌شود.
 - **کش:** پوشهٔ `storage/hardware-inventory-cache` به‌جای `C:\Windows\Temp`.
 - **بارگذاری تنبل:** ماژول فقط در مسیر `page=hardware-inventory` بارگذاری می‌شود.
+
+## اجرا در هر شبکه‌ای (بدون گواهی Code Signing)
+
+1. **ساخت Agent:** روی هر ویندوز با .NET SDK 10: `powershell -ExecutionPolicy Bypass -File build-agent.ps1`
+   خروجی در `publish/win-x64/` به‌همراه `agent-manifest.json` (نسخه و SHA-256 همهٔ فایل‌ها).
+2. **بدون گواهی:** نیازی به گواهی نیست؛ نصب‌کننده هش فایل اجرایی را با مقدار ارسالی مقایسه می‌کند.
+   اگر گواهی دارید: `build-agent.ps1 -SignThumbprint <40 hex>` و `HWI_AGENT_SIGNER_THUMBPRINT` را هم تنظیم کنید.
+3. **شبکهٔ بدون TLS:** در تنظیمات ماژول «اجازهٔ حمل‌ونقل HTTP» را روشن کنید (پیش‌فرض خاموش)؛
+   نصب‌کننده به‌طور خودکار `AllowInsecureHttp` را در پیکربندی Agent می‌گذارد.
+4. **بدون دامنه:** نصب روی رایانهٔ غیرعضو دامنه کار می‌کند؛ برای نصب دستی، `install.ps1` را با دسترسی Administrator محلی اجرا کنید.
+5. **بررسی سریع:** `HardwareInventory.Agent.exe --print-payload` سند JSON را بدون تماس با سرور چاپ می‌کند.

@@ -6,4 +6,5 @@ public sealed class AgentOptions {
  public int MaxQueuedSnapshots {get;set;}=10000;
  public string DataDirectory {get;set;}=@"C:\ProgramData\TicketHardwareInventory";
  public string CredentialFile {get;set;}="agent.token.dpapi";
+ public bool AllowInsecureHttp {get;set;}=false;
 }

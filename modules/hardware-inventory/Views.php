@@ -425,7 +425,10 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         ['هویت رایانه‌ها (فعال / لغوشده)', (int) $agents['enabled'] . ' / ' . (int) $agents['disabled'], 'هویت لغوشده فایل جدید نمی‌پذیرد'],
         ['اتصال HTTPS برای این صفحه', $https ? 'بله' : 'خیر', 'مسیر Collector محلی به HTTPS نیاز ندارد؛ نصب راه‌دور و ورود رمز دامنه فقط روی HTTPS فعال است'],
         ['حداکثر اندازهٔ فایل شناسنامه', '۸ مگابایت', 'اعتبارسنجی ساختار، طول و عمق قبل از ذخیره'],
-        ['امضای Agent (فقط مسیر Agent سرویس)', getenv('HWI_AGENT_SIGNER_THUMBPRINT') ? 'تنظیم شده' : 'تنظیم نشده', 'برای Collector محلی PowerShell لازم نیست'],
+        ['امضای Agent (اختیاری)', getenv('HWI_AGENT_SIGNER_THUMBPRINT') ? 'گواهی تنظیم شده' : 'بدون گواهی — کنترل با SHA-256 بسته',
+            'بدون گواهی Code Signing هم نصب انجام می‌شود؛ هش فایل اجرایی پیش از نصب بررسی می‌شود'],
+        ['حمل‌ونقل Agent', setting('hwi_agent_allow_http', '0') === '1' ? 'HTTPS + HTTP (اجازهٔ صریح)' : 'فقط HTTPS',
+            'در شبکهٔ داخلی بدون گواهی می‌توانید HTTP را از پایین همین صفحه اجازه دهید'],
     ];
     if ($searchPending !== null) {
         $rows[] = ['ایندکس جست‌وجو', $searchPending === 0 ? 'کامل' : number_format($searchPending) . ' شناسنامه بدون ایندکس',
@@ -453,6 +456,27 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . '<a class="button secondary" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=guide">راهنمای راه‌اندازی</a>'
             . '<p style="margin-top:12px">برای اینکه رایانه‌ها فقط همین نسخهٔ Collector را نصب کنند، در پارامتر GPO مقدار <code dir="ltr">-CollectorSha256</code> را بگذارید:</p>'
             . '<p>' . hwi_value_html(hwi_tool_hashes()['collector']) . '</p></section>';
+    }
+    if ($canManage) {
+        $allowHttp = setting('hwi_agent_allow_http', '0') === '1';
+        $agentExe = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'modules' . DIRECTORY_SEPARATOR . 'hardware-inventory' . DIRECTORY_SEPARATOR . 'agent' . DIRECTORY_SEPARATOR . 'publish' . DIRECTORY_SEPARATOR . 'win-x64' . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe';
+        $agentHash = is_file($agentExe) ? (string) @hash_file('sha256', $agentExe) : '';
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>انتقال و یکپارچگی Agent</h2>'
+            . '<form method="post" action="index.php?page=hardware-inventory&view=settings">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="save_agent_transport">'
+            . '<div class="form-group"><label for="hwi-allow-http">اجازهٔ حمل‌ونقل HTTP برای Agent</label>'
+            . '<select id="hwi-allow-http" name="allow_http">'
+            . '<option value="0"' . ($allowHttp ? '' : ' selected') . '>خیر — فقط HTTPS (پیش‌فرض و امن)</option>'
+            . '<option value="1"' . ($allowHttp ? ' selected' : '') . '>بله — HTTP هم پذیرفته شود (شبکهٔ داخلی و مطمئن)</option>'
+            . '</select></div>'
+            . '<p class="muted">با روشن‌بودن این گزینه، توکن Agent و شناسنامه‌ها بدون رمزنگاری روی شبکه منتقل می‌شوند؛'
+            . ' هر درخواست HTTP در لاگ امنیتی ثبت می‌شود. فقط وقتی گواهی TLS ندارید و شبکه داخلی مطمئن است استفاده کنید.</p>'
+            . '<button class="button" type="submit">ذخیرهٔ سیاست انتقال</button></form>'
+            . '<hr style="border:0;border-top:1px solid var(--border,#e5e5e5);margin:16px 0">'
+            . '<p><strong>یکپارچگی بستهٔ Agent:</strong> '
+            . ($agentHash !== '' ? 'فایل اجرایی موجود است؛ SHA-256: <code dir="ltr">' . e($agentHash) . '</code>' : 'فایل اجرایی روی سرور نیست؛ نصب خودکار غیرفعال است')
+            . '</p><p class="muted">اگر گواهی Code Signing تنظیم نشده باشد، نصب‌کننده همین هش را پیش از دست‌زدن به سرویس بررسی می‌کند؛'
+            . ' با تنظیم <code dir="ltr">HWI_AGENT_SIGNER_THUMBPRINT</code> کنترل امضا هم اضافه می‌شود.</p></section>';
     }
     if ($canManage) {
         $adRequired = setting('hwi_inbox_require_ad_host', '0') === '1';

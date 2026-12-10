@@ -140,6 +140,16 @@ function hardware_inventory_render_page(): never
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
+        if ($hwiAction === 'save_agent_transport') {
+            require_permission('hardware_inventory.manage');
+            $allowHttp = (string) ($_POST['allow_http'] ?? '0') === '1' ? '1' : '0';
+            save_setting('hwi_agent_allow_http', $allowHttp);
+            flash($allowHttp === '1' ? 'warning' : 'success', $allowHttp === '1'
+                ? 'اجازهٔ HTTP روشن شد: توکن Agent روی شبکه به‌صورت غیررمزنگاری‌شده منتقل می‌شود. فقط در شبکهٔ داخلی و مطمئن استفاده کنید.'
+                : 'حمل‌ونقل Agent به HTTPS محدود شد.');
+            header('Location: index.php?page=hardware-inventory&view=settings', true, 303);
+            exit;
+        }
         if ($hwiAction === 'save_inbox_policy') {
             require_permission('hardware_inventory.manage');
             $requireAdHost = (string) ($_POST['require_ad_host'] ?? '0') === '1' ? '1' : '0';

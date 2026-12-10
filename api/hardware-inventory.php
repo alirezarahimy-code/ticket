@@ -89,7 +89,14 @@ function hwi_validate_payload_tree(mixed $value, int $depth, int &$nodes): ?stri
     return null;
 }
 
-if (!hwi_request_is_https()) hwi_reply(400, ['ok'=>false,'error'=>'https_required']);
+// HTTPS is the default and the only safe transport for the Agent token. Isolated
+// networks without a certificate can opt in explicitly from the module settings;
+// every accepted plain-HTTP request is recorded in the security log.
+if (!hwi_request_is_https()) {
+    $allowInsecureHttp = trim((string) setting('hwi_agent_allow_http', '0')) === '1';
+    if (!$allowInsecureHttp) hwi_reply(400, ['ok'=>false,'error'=>'https_required']);
+    hwi_security_log('agent_transport_insecure');
+}
 if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
     header('Allow: POST');
     hwi_reply(405, ['ok'=>false,'error'=>'method_not_allowed']);

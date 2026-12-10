@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory=$true)][string]$ComputerName,
     [Parameter(Mandatory=$true)][string]$AgentId,
     [Parameter(Mandatory=$true)][string]$Endpoint,
-    [Parameter(Mandatory=$true)][ValidatePattern("^[A-Fa-f0-9]{40}$")][string]$ExpectedSignerThumbprint
+    [string]$ExpectedSignerThumbprint = "",
+    [string]$ExpectedPackageSha256 = "",
+    [switch]$AllowInsecureHttp
 )
 $ErrorActionPreference = "Stop"
 $utf8 = [Text.UTF8Encoding]::new($false)
@@ -13,7 +15,10 @@ function Fail([string]$Code,[string]$Message) { throw ($Code + ': ' + $Message) 
 if ($ComputerName -notmatch '^[A-Za-z0-9._-]{1,190}$') { Fail 'BAD_HOST' 'Invalid hostname.' }
 try { [void][Guid]::Parse($AgentId) } catch { Fail 'BAD_AGENT_ID' 'Invalid Agent UUID.' }
 $uri = $null
-if (-not [Uri]::TryCreate($Endpoint,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -ne 'https') { Fail 'BAD_ENDPOINT' 'HTTPS API endpoint is required.' }
+if (-not [Uri]::TryCreate($Endpoint,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -notin @('https','http')) { Fail 'BAD_ENDPOINT' 'A valid http(s) API endpoint is required.' }
+if ($uri.Scheme -ne 'https' -and -not $AllowInsecureHttp) { Fail 'BAD_ENDPOINT' 'HTTPS API endpoint is required (enable the plain-HTTP policy in the module settings to allow http).' }
+$signedDeployment = -not [string]::IsNullOrWhiteSpace($ExpectedSignerThumbprint)
+if ($signedDeployment -and $ExpectedSignerThumbprint -notmatch '^[A-Fa-f0-9]{40}$') { Fail 'BAD_THUMBPRINT' 'The signer thumbprint must be 40 hexadecimal characters.' }
 
 $user = [string]$env:ITSM_SCAN_USER
 $pass = [string]$env:ITSM_SCAN_PASS
@@ -90,7 +95,10 @@ try {
             [string]$Endpoint,
             [string]$PublishPath,
             [Security.SecureString]$TokenSecureString,
-            [string]$ExpectedSignerThumbprint
+            [string]$ExpectedSignerThumbprint,
+            [string]$ExpectedPackageSha256,
+            [bool]$RequireSignature,
+            [bool]$AllowInsecureHttp
         )
         $ErrorActionPreference = 'Stop'
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -98,11 +106,15 @@ try {
         if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
             throw 'Remote PowerShell session is not elevated as a local Administrator.'
         }
-        $null = & $InstallerPath -AgentId $AgentId -Endpoint $Endpoint -PublishPath $PublishPath -TokenSecureString $TokenSecureString -RequireSignedAgent -ExpectedSignerThumbprint $ExpectedSignerThumbprint
+        $installArgs = @{ AgentId=$AgentId; Endpoint=$Endpoint; PublishPath=$PublishPath; TokenSecureString=$TokenSecureString }
+        if ($RequireSignature) { $installArgs['RequireSignedAgent'] = $true; $installArgs['ExpectedSignerThumbprint'] = $ExpectedSignerThumbprint }
+        if (-not [string]::IsNullOrWhiteSpace($ExpectedPackageSha256)) { $installArgs['ExpectedPackageSha256'] = $ExpectedPackageSha256 }
+        if ($AllowInsecureHttp) { $installArgs['AllowInsecureHttp'] = $true }
+        $null = & $InstallerPath @installArgs
         $service = Get-Service -Name 'TicketHardwareInventory' -ErrorAction Stop
         if ($service.Status -ne 'Running') { throw 'Agent service did not reach Running state.' }
         [pscustomobject]@{ HwiDeployOk=$true; ServiceStatus=$service.Status.ToString() }
-    } -ArgumentList @($remoteInstallerPath,$AgentId,$Endpoint,$remotePublishPath,$secureToken,$ExpectedSignerThumbprint)
+    } -ArgumentList @($remoteInstallerPath,$AgentId,$Endpoint,$remotePublishPath,$secureToken,$ExpectedSignerThumbprint,$ExpectedPackageSha256,$signedDeployment,$AllowInsecureHttp.IsPresent)
 
     $marker = @($remoteResult | Where-Object { $_.PSObject.Properties['HwiDeployOk'] -and $_.HwiDeployOk }) | Select-Object -Last 1
     if ($null -eq $marker) { Fail 'INSTALL_FAILED' 'Remote installer did not confirm that the Agent service is running.' }

@@ -69,6 +69,7 @@ ADDITIONS = (
     "modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs",
     "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
     "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
+    "modules/hardware-inventory/agent/build-agent.ps1",
     "modules/hardware-inventory/agent/Install-HardwareInventory.ps1",
     "modules/hardware-inventory/agent/README-FA.md",
     "modules/hardware-inventory/agent/deploy-via-smb.ps1",
