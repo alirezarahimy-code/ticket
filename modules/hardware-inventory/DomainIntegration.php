@@ -514,10 +514,14 @@ function hwi_domain_agent_endpoint(): string
     }
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
-    if (!$https) throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است.');
-    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    if (!$https && trim((string) setting('hwi_agent_allow_http', '0')) !== '1') {
+        throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است؛ یا در تنظیمات ماژول سیاست «اجازهٔ HTTP» را روشن کنید.');
+    }
+    // The module has its own entry page (hardware-inventory.php); dirname() gives the
+    // application root in both the old index.php route and the new page.
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'));
     $base = rtrim(str_replace('\\', '/', dirname($script)), '/.');
-    return 'https://' . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
+    return ($https ? 'https://' : 'http://') . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
 }
 
 /** Deploy and start the persistent Agent only on checked, verified, reachable hosts. */

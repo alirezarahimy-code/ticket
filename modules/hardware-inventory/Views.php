@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Hardware Inventory — secondary views (software inventory, reports/exports, audit, settings & security).
- * Reached through index.php?page=hardware-inventory&view=software|reports|audit|settings
+ * Reached through hardware-inventory.php&view=software|reports|audit|settings
  * and protected by the same permissions as the main page (view / manage / export).
  */
 
@@ -22,7 +22,7 @@ function hwi_tabs(string $active): string
 {
     $html = '<nav class="hwi-tabs" aria-label="بخش‌های موجودی سخت‌افزار" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px">';
     foreach (hwi_view_titles() as $key => $title) {
-        $href = $key === 'computers' ? 'index.php?page=hardware-inventory' : 'index.php?page=hardware-inventory&view=' . $key;
+        $href = $key === 'computers' ? 'hardware-inventory.php' : 'hardware-inventory.php&view=' . $key;
         $on = $key === $active;
         $html .= '<a class="button' . ($on ? '' : ' secondary') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . e($href) . '">' . e($title) . '</a>';
     }
@@ -142,12 +142,12 @@ function hwi_view_software(PDO $pdo): void
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>' . hwi_value_html($item['name']) . '</h2><p>ناشر: ' . (hwi_value_html($item['publisher']) ?: '—') . ' · نصب‌شده روی ' . count($item['hosts']) . ' رایانه</p>';
         echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>نسخه</th></tr></thead><tbody>';
         foreach ($item['hosts'] as $host => [$version, $agentId]) {
-            echo '<tr><td><a href="index.php?page=hardware-inventory&amp;id=' . (int) $agentId . '">' . hwi_value_html((string) $host) . '</a></td><td>' . (hwi_value_html((string) $version) ?: '—') . '</td></tr>';
+            echo '<tr><td><a href="hardware-inventory.php&amp;id=' . (int) $agentId . '">' . hwi_value_html((string) $host) . '</a></td><td>' . (hwi_value_html((string) $version) ?: '—') . '</td></tr>';
         }
-        echo '</tbody></table></div><p><a class="button secondary" href="index.php?page=hardware-inventory&amp;view=software">بازگشت به فهرست نرم‌افزارها</a></p></section>';
+        echo '</tbody></table></div><p><a class="button secondary" href="hardware-inventory.php&amp;view=software">بازگشت به فهرست نرم‌افزارها</a></p></section>';
         return;
     }
-    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="software"><div class="form-row"><input type="search" name="q" value="' . e($q) . '" placeholder="جستجوی نام نرم‌افزار یا ناشر" style="flex:1"> <button class="button" type="submit">جستجو</button> <a class="button secondary" href="index.php?page=hardware-inventory&amp;view=software">پاک‌کردن</a></div></form>';
+    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="software"><div class="form-row"><input type="search" name="q" value="' . e($q) . '" placeholder="جستجوی نام نرم‌افزار یا ناشر" style="flex:1"> <button class="button" type="submit">جستجو</button> <a class="button secondary" href="hardware-inventory.php&amp;view=software">پاک‌کردن</a></div></form>';
     $rows = [];
     foreach ($agg['items'] as $key => $item) {
         if ($q !== '' && (function_exists('mb_stripos') ? mb_stripos($item['name'] . ' ' . $item['publisher'], $q) : stripos($item['name'] . ' ' . $item['publisher'], $q)) === false) continue;
@@ -167,7 +167,7 @@ function hwi_view_software(PDO $pdo): void
         arsort($item['versions']);
         $versionText = [];
         foreach (array_slice($item['versions'], 0, 3, true) as $version => $count) $versionText[] = ($version !== '' ? $version : '—') . ' (' . $count . ')';
-        $link = 'index.php?page=hardware-inventory&amp;view=software&amp;software=' . rawurlencode((string) $key);
+        $link = 'hardware-inventory.php&amp;view=software&amp;software=' . rawurlencode((string) $key);
         echo '<tr><td><a href="' . $link . '">' . hwi_value_html($item['name']) . '</a></td><td>' . (hwi_value_html($item['publisher']) ?: '—') . '</td><td>' . count($item['hosts']) . '</td><td>' . hwi_value_html(implode('، ', $versionText)) . (count($item['versions']) > 3 ? ' …' : '') . '</td></tr>';
     }
     echo '</tbody></table></div>';
@@ -175,7 +175,7 @@ function hwi_view_software(PDO $pdo): void
     if ($pages > 1) {
         echo '<p style="margin-top:12px">';
         for ($i = 1; $i <= $pages; $i++) {
-            echo '<a class="button' . ($i === $pageNo ? '' : ' secondary') . '" style="margin:2px" href="index.php?page=hardware-inventory&amp;view=software&amp;page_no=' . $i . ($q !== '' ? '&amp;q=' . rawurlencode($q) : '') . '">' . $i . '</a>';
+            echo '<a class="button' . ($i === $pageNo ? '' : ' secondary') . '" style="margin:2px" href="hardware-inventory.php&amp;view=software&amp;page_no=' . $i . ($q !== '' ? '&amp;q=' . rawurlencode($q) : '') . '">' . $i . '</a>';
         }
         echo '</p>';
     }
@@ -302,7 +302,7 @@ function hwi_view_reports(bool $canExport): void
     echo '<div class="stats-grid">';
     foreach ($reports as [$key, $title, $text]) {
         echo '<article class="stat-card" style="align-items:flex-start;text-align:right"><strong style="font-size:1.05rem">' . e($title) . '</strong><span>' . e($text) . '</span>'
-            . ($canExport ? '<a class="button" style="margin-top:10px" href="index.php?page=hardware-inventory&amp;view=reports&amp;download=' . $key . '">دانلود CSV</a>' : '<small class="muted">دسترسی خروجی (hardware_inventory.export) لازم است.</small>') . '</article>';
+            . ($canExport ? '<a class="button" style="margin-top:10px" href="hardware-inventory.php&amp;view=reports&amp;download=' . $key . '">دانلود CSV</a>' : '<small class="muted">دسترسی خروجی (hardware_inventory.export) لازم است.</small>') . '</article>';
     }
     echo '</div><p class="muted" style="margin-top:14px">خروجی و چاپ شناسنامهٔ یک رایانه از صفحهٔ همان رایانه (دکمه‌های «چاپ / ذخیره PDF» و «Excel») در دسترس است.</p>';
 }
@@ -352,7 +352,7 @@ function hwi_view_audit(PDO $pdo): void
     foreach ($events as $ev) {
         $host = (string) ($ev['hostname'] ?? '');
         echo '<tr><td>' . e((string) $ev['occurred_at']) . '</td><td>' . e(hwi_event_label((string) $ev['event_type'])) . '</td><td>'
-            . ($host !== '' ? '<a href="index.php?page=hardware-inventory&amp;id=' . (int) $ev['agent_id'] . '">' . hwi_value_html($host) . '</a>' : '—')
+            . ($host !== '' ? '<a href="hardware-inventory.php&amp;id=' . (int) $ev['agent_id'] . '">' . hwi_value_html($host) . '</a>' : '—')
             . '</td><td><code dir="ltr">' . e(function_exists('mb_substr') ? mb_substr((string) $ev['payload_json'], 0, 240) : substr((string) $ev['payload_json'], 0, 240)) . '</code></td></tr>';
     }
     echo '</tbody></table></div></section>';
@@ -451,9 +451,9 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         . '<li>دسترسی‌ها مستقل‌اند: hardware_inventory.view / manage / export.</li></ul></section>';
     if ($canManage) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>فایل‌های راه‌اندازی رایانه‌ها</h2><p>این فایل‌ها را در پوشهٔ اشتراکی ابزارها (hwi-tools$) قرار دهید.</p>'
-            . '<a class="button" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=collector">Collect-HardwareInventory.ps1</a> '
-            . '<a class="button" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=installer">Install-HardwareInventory.ps1</a> '
-            . '<a class="button secondary" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=guide">راهنمای راه‌اندازی</a>'
+            . '<a class="button" href="hardware-inventory.php&amp;view=settings&amp;download=collector">Collect-HardwareInventory.ps1</a> '
+            . '<a class="button" href="hardware-inventory.php&amp;view=settings&amp;download=installer">Install-HardwareInventory.ps1</a> '
+            . '<a class="button secondary" href="hardware-inventory.php&amp;view=settings&amp;download=guide">راهنمای راه‌اندازی</a>'
             . '<p style="margin-top:12px">برای اینکه رایانه‌ها فقط همین نسخهٔ Collector را نصب کنند، در پارامتر GPO مقدار <code dir="ltr">-CollectorSha256</code> را بگذارید:</p>'
             . '<p>' . hwi_value_html(hwi_tool_hashes()['collector']) . '</p></section>';
     }
@@ -462,7 +462,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         $agentExe = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'modules' . DIRECTORY_SEPARATOR . 'hardware-inventory' . DIRECTORY_SEPARATOR . 'agent' . DIRECTORY_SEPARATOR . 'publish' . DIRECTORY_SEPARATOR . 'win-x64' . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe';
         $agentHash = is_file($agentExe) ? (string) @hash_file('sha256', $agentExe) : '';
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>انتقال و یکپارچگی Agent</h2>'
-            . '<form method="post" action="index.php?page=hardware-inventory&view=settings">' . csrf_field()
+            . '<form method="post" action="hardware-inventory.php&view=settings">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="save_agent_transport">'
             . '<div class="form-group"><label for="hwi-allow-http">اجازهٔ حمل‌ونقل HTTP برای Agent</label>'
             . '<select id="hwi-allow-http" name="allow_http">'
@@ -481,7 +481,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     if ($canManage) {
         $adRequired = setting('hwi_inbox_require_ad_host', '0') === '1';
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>سیاست پذیرش شناسنامه</h2>'
-            . '<form method="post" action="index.php?page=hardware-inventory&view=settings">' . csrf_field()
+            . '<form method="post" action="hardware-inventory.php&view=settings">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="save_inbox_policy">'
             . '<div class="form-group"><label for="hwi-require-ad">پذیرش شناسنامه فقط از رایانه‌های فعال دامنه</label>'
             . '<select id="hwi-require-ad" name="require_ad_host">'

@@ -30,6 +30,16 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET'
     header('Location: request-center.php?' . http_build_query($requestCenterQuery), true, 302);
     exit;
 }
+// Hardware Inventory owns its page (hardware-inventory.php). Old links keep working:
+// the whole query string is forwarded, including export=excel and snapshot ids.
+$legacyHardwareInventoryPage = is_string($_GET['page'] ?? null) ? (string) $_GET['page'] : '';
+if ($legacyHardwareInventoryPage === 'hardware-inventory') {
+    $hardwareInventoryQuery = $_GET;
+    unset($hardwareInventoryQuery['page']);
+    header('Location: hardware-inventory.php' . ($hardwareInventoryQuery !== [] ? '?' . http_build_query($hardwareInventoryQuery) : ''), true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/modules/request-center/WorkflowService.php';
 require_once __DIR__ . '/user-access-groups.php';
 require_once __DIR__ . '/xlsx-writer.php';
@@ -1699,12 +1709,6 @@ if ($page === 'domain-scan') {
     exit;
 }
 
-if ($page === 'hardware-inventory') {
-    // Loaded only for this route: the module is ~4k lines and must not be parsed
-    // (nor its class-free functions registered) on every unrelated request.
-    require_once __DIR__ . '/modules/hardware-inventory/Page.php';
-    hardware_inventory_render_page();
-}
 
 if ($page === 'assets') {
     $assetUser = require_permission('assets.view');
@@ -2554,7 +2558,7 @@ if (user_can($user, 'assets.view')) {
     $quickLinks[] = ['index.php?page=assets', 'شناسنامه‌های فنی', 'شناسنامه و مشخصات فنی سیستم‌ها'];
 }
 if (user_can($user, 'hardware_inventory.view') && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
-    $quickLinks[] = ['index.php?page=hardware-inventory', 'Inventory مستقل', 'مدیریت Agentها و تاریخچه برداشت سخت‌افزاری'];
+    $quickLinks[] = ['hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'شناسنامه، Agent و تاریخچهٔ برداشت سخت‌افزاری'];
 }
 if (user_can($user, 'traffic.view')) {
     $quickLinks[] = ['index.php?page=traffic-control', 'کنترل تردد', 'ثبت و گزارش تردد مهمانان ساختمان'];

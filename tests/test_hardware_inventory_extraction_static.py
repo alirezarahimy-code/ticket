@@ -147,8 +147,15 @@ check("hwi_cache_dir" in read(ROOT / "modules/hardware-inventory/Views.php"),
 check("taskkill /F /T /PID" in (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8"),
       "timed-out PowerShell children are not killed")
 check("hwi_sa_config" not in ingest_src, "dead standalone-config hook is still referenced")
-check("require_once __DIR__ . '/modules/hardware-inventory/Page.php';" in (ROOT / "index.php").read_text(encoding="utf-8"),
-      "index.php no longer loads the module on its route")
+entry_src = read(ROOT / "hardware-inventory.php")
+check("/Page.php" in entry_src and "hardware_inventory_render_page()" in entry_src,
+      "the module has no independent entry point")
+index_src = read(ROOT / "index.php")
+check("legacyHardwareInventoryPage" in index_src and "hardware-inventory.php" in index_src,
+      "the legacy page=hardware-inventory links are no longer redirected")
+check('href="hardware-inventory.php' in page_src or "hardware-inventory.php?" in page_src,
+      "module links still point at index.php")
+check((ROOT / "modules/hardware-inventory/.htaccess").is_file(), "module folder has no direct-access guard")
 
 # ------------------------------------------- certificate-free deployment path
 install_src = read(ROOT / "modules/hardware-inventory/agent/install.ps1")

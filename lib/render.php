@@ -93,7 +93,7 @@ function render_header(string $title, ?array $user = null): void
         }
         if (user_can($user, 'hardware_inventory.view')
             && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
-            $supportLinks[] = $submenuLink('index.php?page=hardware-inventory', 'موجودی سخت‌افزار و نرم‌افزار');
+            $supportLinks[] = $submenuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار');
         }
         $reportLinks = [];
         if (user_can($user, 'reports.view')) {
