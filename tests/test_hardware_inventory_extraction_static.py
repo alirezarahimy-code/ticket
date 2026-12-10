@@ -163,6 +163,11 @@ check("excel_download(" not in page_src.replace("hwi_excel_download(", ""),
 check((ROOT / "modules/hardware-inventory/Export.php").is_file()
       and "hwi_excel_download" in read(ROOT / "modules/hardware-inventory/Export.php"),
       "module-local Excel export is missing")
+diag_src = read(ROOT / "modules/hardware-inventory/Diagnostics.php")
+check("profiles', 'field_key" not in diag_src,
+      "diagnostics still checks a column that hardware_inventory_profiles does not have")
+check("reasons" in diag_src and "reasons" in page_src,
+      "the blocked page no longer explains which check failed")
 check("hwi_installation_status(db())" in page_src,
       "a partial installation would still crash instead of explaining itself")
 check("assets.view" not in read(ROOT / "lib/render.php").split("$supportLinks = [];")[1][:400],

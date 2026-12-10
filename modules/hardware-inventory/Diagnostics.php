@@ -61,20 +61,50 @@ function hwi_installation_status(PDO $pdo): array
         $tables[$table] = hwi_table_exists($pdo, $table);
     }
 
-    $columns = [];
-    foreach ([
+    // Only columns the module really reads are checked. They are split in two groups so
+    // an optional add-on never blocks the page: `required` stops the page, `optional`
+    // is reported as information only.
+    $requiredColumns = [
+        ['hardware_inventory_agents', 'agent_uuid'],
+        ['hardware_inventory_agents', 'token_hash'],
+        ['hardware_inventory_snapshots', 'payload_sha256'],
+        ['hardware_inventory_snapshots', 'payload_json'],
         ['hardware_inventory_snapshots', 'search_text'],
-        ['hardware_inventory_snapshots', 'machine_guid'],
-        ['hardware_inventory_profiles', 'field_key'],
-    ] as [$table, $column]) {
+        ['hardware_inventory_profiles', 'profile_json'],
+    ];
+    $optionalColumns = [
+        ['hardware_inventory_agents', 'machine_guid'],
+        ['hardware_inventory_agents', 'last_seen_at'],
+    ];
+    $columns = [];
+    foreach ($requiredColumns as [$table, $column]) {
         $columns[$table . '.' . $column] = hwi_column_exists($pdo, $table, $column);
+    }
+    $optional = [];
+    foreach ($optionalColumns as [$table, $column]) {
+        $optional[$table . '.' . $column] = hwi_column_exists($pdo, $table, $column);
+    }
+
+    $missingTables = array_keys(array_filter($tables, static fn (bool $exists): bool => !$exists));
+    $missingColumns = array_keys(array_filter($columns, static fn (bool $exists): bool => !$exists));
+    $reasons = [];
+    foreach (array_keys(array_filter($applied, static fn (bool $done): bool => !$done)) as $migration) {
+        $reasons[] = 'مهاجرت ثبت‌نشده: ' . $migration;
+    }
+    foreach ($missingTables as $table) {
+        $reasons[] = 'جدول غایب: ' . $table;
+    }
+    foreach ($missingColumns as $column) {
+        $reasons[] = 'ستون غایب: ' . $column;
     }
 
     return [
         'applied' => $applied,
         'tables' => $tables,
         'columns' => $columns,
-        'ok' => !in_array(false, $applied, true) && !in_array(false, $tables, true) && !in_array(false, $columns, true),
+        'optional' => $optional,
+        'reasons' => $reasons,
+        'ok' => $reasons === [],
     ];
 }
 

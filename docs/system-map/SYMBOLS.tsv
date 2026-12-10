@@ -2428,8 +2428,8 @@ logging_dashboard_svg_trend	function	logging-dashboard.php	96	core
 logging_dashboard_render	function	logging-dashboard.php	113	core
 hwi_module_migrations	function	modules/hardware-inventory/Diagnostics.php	15	other
 hwi_installation_status	function	modules/hardware-inventory/Diagnostics.php	31	other
-hwi_table_exists	function	modules/hardware-inventory/Diagnostics.php	80	other
-hwi_column_exists	function	modules/hardware-inventory/Diagnostics.php	91	other
+hwi_table_exists	function	modules/hardware-inventory/Diagnostics.php	110	other
+hwi_column_exists	function	modules/hardware-inventory/Diagnostics.php	121	other
 hwi_domain_timeout_ms	function	modules/hardware-inventory/DomainIntegration.php	9	other
 hwi_domain_run_processes	function	modules/hardware-inventory/DomainIntegration.php	14	other
 hwi_domain_resolve_ipv4	function	modules/hardware-inventory/DomainIntegration.php	91	other
@@ -2501,7 +2501,7 @@ hwi_inbox_recent_rejected	function	modules/hardware-inventory/Views.php	364	othe
 hwi_tool_hashes	function	modules/hardware-inventory/Views.php	378	other
 hwi_serve_download	function	modules/hardware-inventory/Views.php	387	other
 hwi_view_settings	function	modules/hardware-inventory/Views.php	408	other
-hwi_render_view	function	modules/hardware-inventory/Views.php	541	other
+hwi_render_view	function	modules/hardware-inventory/Views.php	545	other
 Write-Log	write-log	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	45	other
 Get-IsoNow	get-isonow	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	56	other
 ConvertTo-Plain	convertto-plain	modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	60	other

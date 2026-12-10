@@ -470,7 +470,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         if ($hwiStatus['ok']) {
             echo '<p style="color:#067647"><strong>سالم است:</strong> همهٔ جدول‌ها، ستون‌ها و مهاجرت‌های ماژول موجودند.</p>';
         } else {
-            echo '<p style="color:#b42318"><strong>ناقص است:</strong> موارد قرمزرنگ را با اجرای مهاجرت‌های زیر تکمیل کنید.</p>';
+            echo '<p style="color:#b42318"><strong>ناقص است:</strong> ' . e(implode('؛ ', (array) $hwiStatus['reasons'])) . '</p>';
         }
         echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>مهاجرت</th><th>ثبت‌شده در schema_updates</th></tr></thead><tbody>';
         foreach ($hwiStatus['applied'] as $migration => $done) {
@@ -484,6 +484,10 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         }
         if ($missingColumns !== []) {
             echo '<p style="color:#b42318">ستون‌های موجود نیستند: <code dir="ltr">' . e(implode(', ', $missingColumns)) . '</code></p>';
+        }
+        $missingOptional = array_keys(array_filter((array) ($hwiStatus['optional'] ?? []), static fn (bool $v): bool => !$v));
+        if ($missingOptional !== []) {
+            echo '<p class="muted">ستون‌های اختیاری غایب (صفحه را متوقف نمی‌کنند): <code dir="ltr">' . e(implode(', ', $missingOptional)) . '</code></p>';
         }
         echo '<p class="muted">اگر مهاجرت‌ها «ثبت‌شده» هستند ولی جدولی نیست، یعنی فایل SQL در نصب قبلی نصفه اجرا شده؛ '
             . 'همان فایل را دستی اجرا کنید: <code dir="ltr">mysql -u USER -p DBNAME &lt; migrations/049-hardware-inventory-search-index.sql</code></p>'

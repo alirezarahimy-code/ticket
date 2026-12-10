@@ -69,9 +69,14 @@ function hardware_inventory_render_page(): never
             echo '<tr><td><code dir="ltr">' . e($migration) . '</code></td><td>' . ($done ? 'ثبت‌شده' : '<strong>اجرا نشده</strong>') . '</td></tr>';
         }
         echo '</tbody></table></div>';
+        echo '<p><strong>دلیل توقف:</strong> ' . e(implode('؛ ', (array) $hwiInstall['reasons'])) . '</p>';
         $missingTables = array_keys(array_filter($hwiInstall['tables'], static fn (bool $v): bool => !$v));
         if ($missingTables !== []) {
             echo '<p>جدول‌های غایب: <code dir="ltr">' . e(implode(', ', $missingTables)) . '</code></p>';
+        }
+        $missingColumns = array_keys(array_filter($hwiInstall['columns'], static fn (bool $v): bool => !$v));
+        if ($missingColumns !== []) {
+            echo '<p>ستون‌های غایب: <code dir="ltr">' . e(implode(', ', $missingColumns)) . '</code></p>';
         }
         echo '<p>هر فایل ثبت‌نشده را با mysql اجرا کنید؛ مثال: '
             . '<code dir="ltr">mysql -u USER -p DBNAME &lt; migrations/043-hardware-inventory-core.sql</code></p></section>';
