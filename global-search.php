@@ -52,7 +52,7 @@ function global_search_catalog(): array
         ['key' => 'profile', 'title' => 'پروفایل من', 'url' => 'index.php?page=profile', 'keywords' => ['حساب کاربری', 'مشخصات من', 'عکس پروفایل', 'کد ملی']],
         ['key' => 'search', 'title' => 'جست‌وجوی سراسری', 'url' => 'index.php?page=search', 'keywords' => ['جستجو', 'جست‌وجو', 'search', 'پیدا کردن']],
         ['key' => 'knowledge', 'title' => 'دانش‌نامه', 'url' => 'request-center.php?page=knowledge', 'keywords' => ['راهنما', 'مقالات', 'حل مشکل', 'آموزش', 'FAQ', 'پرسش‌های متداول'], 'perm' => 'knowledge.view'],
-        ['key' => 'assets', 'title' => 'شناسنامه‌های فنی (کامپیوترها)', 'url' => 'index.php?page=assets', 'keywords' => ['شناسنامه', 'کامپیوتر', 'سیستم', 'دارایی', 'تجهیزات', 'سخت‌افزار', 'asset'], 'perm' => 'assets.view'],
+        ['key' => 'hardware-inventory', 'title' => 'موجودی سخت‌افزار و نرم‌افزار', 'url' => 'hardware-inventory.php', 'keywords' => ['شناسنامه', 'کامپیوتر', 'سیستم', 'دارایی', 'تجهیزات', 'سخت‌افزار', 'agent', 'asset'], 'perm' => 'hardware_inventory.view'],
         ['key' => 'asset', 'title' => 'جزئیات شناسنامهٔ فنی', 'url' => 'index.php?page=assets', 'keywords' => ['شناسنامه فنی', 'مشخصات سیستم', 'کارت شبکه', 'رم', 'هارد', 'ویندوز'], 'perm' => 'assets.view'],
         ['key' => 'inventory', 'title' => 'Inventory (فهرست سیستم‌ها)', 'url' => 'index.php?page=inventory', 'keywords' => ['انبار', 'فهرست سیستم', 'Inventory', 'وضعیت سیستم‌ها'], 'perm' => 'inventory.view'],
         ['key' => 'inventory-diagnostics', 'title' => 'تشخیص و عیب‌یابی Inventory', 'url' => 'index.php?page=inventory-diagnostics', 'keywords' => ['عیب‌یابی', 'خطای استخراج', 'تشخیص', 'اشکال‌زدایی', 'اسکن'], 'perm' => 'inventory.diagnostics'],

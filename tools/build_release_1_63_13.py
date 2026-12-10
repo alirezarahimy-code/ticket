@@ -51,6 +51,8 @@ ADDITIONS = (
     "lib/release-notes.php",
     "lib/render.php",
     "modules/hardware-inventory/.htaccess",
+    "modules/hardware-inventory/Diagnostics.php",
+    "modules/hardware-inventory/Export.php",
     "modules/hardware-inventory/DomainIntegration.php",
     "modules/hardware-inventory/Ingest.php",
     "modules/hardware-inventory/Page.php",

@@ -86,11 +86,8 @@ function render_header(string $title, ?array $user = null): void
         } else {
         // «پشتیبانی» دیگر صفحات مرکز درخواست‌ها را تکرار نمی‌کند؛ آن‌ها به ماژول منتقل شدند (تصمیم مالک ۲۰۲۶-۱۱-۱۴).
         // خدمات/دانش‌نامه/صف کاری/تغییر و مشکل/پنل سوپروایزر/OLA فقط داخل «مرکز درخواست‌ها» در دسترس‌اند.
-        // «شناسنامه‌های فنی» چون صفحهٔ ماژولی ندارد فعلاً اینجا می‌ماند.
+        // «شناسنامه‌های فنی» با ماژول موجودی سخت‌افزار ادغام شد؛ تنها ورودی همان ماژول است.
         $supportLinks = [];
-        if (user_can($user, 'assets.view')) {
-            $supportLinks[] = $submenuLink('index.php?page=assets', 'شناسنامه‌های فنی');
-        }
         if (user_can($user, 'hardware_inventory.view')
             && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
             $supportLinks[] = $submenuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار');

@@ -33,6 +33,12 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET'
 // Hardware Inventory owns its page (hardware-inventory.php). Old links keep working:
 // the whole query string is forwarded, including export=excel and snapshot ids.
 $legacyHardwareInventoryPage = is_string($_GET['page'] ?? null) ? (string) $_GET['page'] : '';
+// The old technical-identity page was merged into the module; the menu no longer
+// shows it and old links land on the module instead of the retired screen.
+if ($legacyHardwareInventoryPage === 'assets') {
+    header('Location: hardware-inventory.php', true, 303);
+    exit;
+}
 if ($legacyHardwareInventoryPage === 'hardware-inventory') {
     $hardwareInventoryQuery = $_GET;
     unset($hardwareInventoryQuery['page']);
@@ -2553,9 +2559,6 @@ if (is_array($rcTickets)) {
 $quickLinks = [];
 if (user_can($user, 'foodorder.self')) {
     $quickLinks[] = ['index.php?page=food-order', 'سفارش غذا', 'تقویم شمسی برنامهٔ غذایی و ثبت سفارش'];
-}
-if (user_can($user, 'assets.view')) {
-    $quickLinks[] = ['index.php?page=assets', 'شناسنامه‌های فنی', 'شناسنامه و مشخصات فنی سیستم‌ها'];
 }
 if (user_can($user, 'hardware_inventory.view') && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
     $quickLinks[] = ['hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'شناسنامه، Agent و تاریخچهٔ برداشت سخت‌افزاری'];

@@ -48,6 +48,20 @@ set_exception_handler(static function (Throwable $exception): void {
 });
 
 require_once __DIR__ . '/bootstrap.php';
+
+// Shared chrome only: the layout, the Excel writer and the optional UI widgets.
+// Authentication, permissions, settings and the activity log come from bootstrap;
+// nothing else of the ticket system is needed to render this module.
+$page = 'hardware-inventory'; // keeps the shared menu highlighting on this module
+require_once __DIR__ . '/lib/render.php';
+require_once __DIR__ . '/xlsx-writer.php';
+foreach (['admin-layout-design.php', 'lib/system-alarms.php', 'chatbot.php'] as $hwiOptionalLib) {
+    $hwiOptionalPath = __DIR__ . '/' . $hwiOptionalLib;
+    if (is_file($hwiOptionalPath) && is_readable($hwiOptionalPath)) {
+        require_once $hwiOptionalPath;
+    }
+}
+
 require_once $hwiModuleDir . '/Page.php';
 
 hardware_inventory_render_page();

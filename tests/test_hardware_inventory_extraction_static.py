@@ -156,6 +156,17 @@ check("legacyHardwareInventoryPage" in index_src and "hardware-inventory.php" in
 check('href="hardware-inventory.php' in page_src or "hardware-inventory.php?" in page_src,
       "module links still point at index.php")
 check((ROOT / "modules/hardware-inventory/.htaccess").is_file(), "module folder has no direct-access guard")
+check("/lib/render.php" in entry_src and "xlsx-writer.php" in entry_src,
+      "the module entry does not load the shared layout and Excel writer")
+check("excel_download(" not in page_src.replace("hwi_excel_download(", ""),
+      "the module still calls index.php's excel_download()")
+check((ROOT / "modules/hardware-inventory/Export.php").is_file()
+      and "hwi_excel_download" in read(ROOT / "modules/hardware-inventory/Export.php"),
+      "module-local Excel export is missing")
+check("hwi_installation_status(db())" in page_src,
+      "a partial installation would still crash instead of explaining itself")
+check("assets.view" not in read(ROOT / "lib/render.php").split("$supportLinks = [];")[1][:400],
+      "the retired شناسنامه‌های فنی menu entry is still rendered")
 
 # ------------------------------------------- certificate-free deployment path
 install_src = read(ROOT / "modules/hardware-inventory/agent/install.ps1")
