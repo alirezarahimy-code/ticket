@@ -362,7 +362,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	305	32623
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	336	35571
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -570,13 +570,13 @@ migrations/049-hardware-inventory-search-index.sql	migrations	42	1938
 modules/hardware-inventory/.htaccess	config	11	484
 modules/hardware-inventory/Diagnostics.php	other	131	4751
 modules/hardware-inventory/DomainIntegration.php	other	736	38427
-modules/hardware-inventory/Export.php	other	74	3015
+modules/hardware-inventory/Export.php	other	79	3143
 modules/hardware-inventory/Ingest.php	other	482	27558
-modules/hardware-inventory/Page.php	other	851	76106
+modules/hardware-inventory/Page.php	other	861	77032
 modules/hardware-inventory/Profile.php	other	479	36048
 modules/hardware-inventory/README-FA.md	other	170	25044
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
-modules/hardware-inventory/Views.php	other	667	49604
+modules/hardware-inventory/Views.php	other	673	50064
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs	other	10	437
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs	other	13	665
@@ -772,7 +772,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
-tests/test_hardware_inventory_extraction_static.py	tests	216	13475
+tests/test_hardware_inventory_extraction_static.py	tests	222	13977
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_inventory_truth_static.py	tests	207	12942

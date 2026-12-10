@@ -173,6 +173,12 @@ check("excel_download(" not in page_src.replace("hwi_excel_download(", ""),
 check((ROOT / "modules/hardware-inventory/Export.php").is_file()
       and "hwi_excel_download" in read(ROOT / "modules/hardware-inventory/Export.php"),
       "module-local Excel export is missing")
+views_src = read(ROOT / "modules/hardware-inventory/Views.php")
+check("hwi_stream_csv('hardware-" not in views_src, "a report still streams CSV instead of Excel")
+check(views_src.count("hwi_excel_download('hardware-") >= 4, "the four reports must all export xlsx")
+check(":has(" not in page_src.split("@supports selector(:has(*))")[0].split(".hwi-cards>section:has")[0].replace(":has(*)", "")
+      or "@supports selector(:has(*))" in page_src,
+      ":has() must stay inside its own @supports block")
 diag_src = read(ROOT / "modules/hardware-inventory/Diagnostics.php")
 check("profiles', 'field_key" not in diag_src,
       "diagnostics still checks a column that hardware_inventory_profiles does not have")

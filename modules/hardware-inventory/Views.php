@@ -212,7 +212,7 @@ function hwi_report_profiles(PDO $pdo): never
             yield $line;
         }
     })();
-    hwi_stream_csv('hardware-profiles-' . date('Ymd-His') . '.csv', $header, $rows);
+    hwi_excel_download('hardware-profiles-' . date('Ymd-His') . '.xlsx', 'شناسنامهٔ کامل رایانه‌ها', $header, $rows);
 }
 
 function hwi_report_software(PDO $pdo): never
@@ -225,14 +225,14 @@ function hwi_report_software(PDO $pdo): never
             }
         }
     })();
-    hwi_stream_csv('hardware-software-' . date('Ymd-His') . '.csv', ['رایانه', 'نرم‌افزار', 'نسخه', 'ناشر', 'محدوده نصب'], $rows);
+    hwi_excel_download('hardware-software-' . date('Ymd-His') . '.xlsx', 'موجودی نرم‌افزارها', ['رایانه', 'نرم‌افزار', 'نسخه', 'ناشر', 'محدوده نصب'], $rows);
 }
 
 function hwi_report_stale(PDO $pdo): never
 {
     $stmt = $pdo->query("SELECT a.hostname, a.is_enabled, a.last_seen_at, (SELECT MAX(s.captured_at) FROM hardware_inventory_snapshots s WHERE s.agent_id=a.id) AS last_snapshot
         FROM hardware_inventory_agents a WHERE a.is_enabled=1 AND (a.last_seen_at IS NULL OR a.last_seen_at < NOW() - INTERVAL 48 HOUR) ORDER BY a.hostname");
-    hwi_stream_csv('hardware-stale-' . date('Ymd-His') . '.csv', ['رایانه', 'آخرین ارتباط', 'آخرین برداشت'], (static function () use ($stmt): Generator {
+    hwi_excel_download('hardware-stale-' . date('Ymd-His') . '.xlsx', 'رایانه‌های بدون ارتباط اخیر', ['رایانه', 'آخرین ارتباط', 'آخرین برداشت'], (static function () use ($stmt): Generator {
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) yield [(string) $r['hostname'], (string) ($r['last_seen_at'] ?? 'هرگز'), (string) ($r['last_snapshot'] ?? 'هرگز')];
     })());
 }
@@ -279,7 +279,7 @@ function hwi_report_coverage(PDO $pdo): never
         exit('دریافت فهرست رایانه‌های Active Directory ناموفق بود؛ تنظیمات LDAP را بررسی کنید.');
     }
     $rows = hwi_coverage_rows($pdo, is_array($computers) ? $computers : []);
-    hwi_stream_csv('hardware-coverage-' . date('Ymd-His') . '.csv', ['رایانهٔ دامنه', 'وضعیت شناسنامه', 'آخرین برداشت'], (static function () use ($rows): Generator {
+    hwi_excel_download('hardware-coverage-' . date('Ymd-His') . '.xlsx', 'پوشش دامنه', ['رایانهٔ دامنه', 'وضعیت شناسنامه', 'آخرین برداشت'], (static function () use ($rows): Generator {
         foreach ($rows as $r) yield [$r['hostname'], $r['status'], $r['last_snapshot']];
     })());
 }
@@ -295,19 +295,25 @@ function hwi_audit_log(array $viewer, string $code, array $meta = []): void
 
 function hwi_view_reports(bool $canExport): void
 {
-    echo '<section class="page-heading"><div><span class="eyebrow">REPORTS</span><h1>گزارش‌ها و خروجی</h1><p>خروجی CSV (باز شدن مستقیم در Excel) از آخرین شناسنامهٔ هر رایانه.</p></div></section>';
+    echo '<section class="page-heading"><div><span class="eyebrow">REPORTS</span><h1>گزارش‌ها و خروجی</h1><p>همهٔ خروجی‌ها فایل Excel (xlsx) از آخرین شناسنامهٔ هر رایانه هستند.</p></div></section>';
     $reports = [
         ['profiles', 'شناسنامهٔ کامل همهٔ رایانه‌ها', 'یک ردیف برای هر رایانه با هر ۷۶ فیلد شناسنامه (۵۱ خودکار و ۲۵ دستی).'],
         ['software', 'موجودی نرم‌افزارها', 'یک ردیف برای هر نرم‌افزار روی هر رایانه: نام، نسخه، ناشر و محدودهٔ نصب.'],
         ['coverage', 'پوشش دامنه: کدام رایانه‌ها شناسنامه ندارند', 'همهٔ رایانه‌های فعال Active Directory با وضعیت: بدون شناسنامه، قدیمی (بیش از ۷ روز) یا به‌روز. نیاز به اتصال LDAP دارد.'],
         ['stale', 'رایانه‌های بدون ارتباط اخیر', 'رایانه‌های فعالی که بیش از ۴۸ ساعت برداشتی نفرستاده‌اند.'],
     ];
-    echo '<div class="stats-grid">';
+    echo '<section class="hwi-card"><h2>گزارش‌های آماده</h2><div class="table-scroll"><table class="data-table">'
+        . '<thead><tr><th style="width:38%">گزارش</th><th>محتوا</th><th style="width:130px">خروجی</th></tr></thead><tbody>';
     foreach ($reports as [$key, $title, $text]) {
-        echo '<article class="stat-card" style="align-items:flex-start;text-align:right"><strong style="font-size:1.05rem">' . e($title) . '</strong><span>' . e($text) . '</span>'
-            . ($canExport ? '<a class="button" style="margin-top:10px" href="hardware-inventory.php?view=reports&amp;download=' . $key . '">دانلود CSV</a>' : '<small class="muted">دسترسی خروجی (hardware_inventory.export) لازم است.</small>') . '</article>';
+        echo '<tr><td><b>' . e($title) . '</b></td><td>' . e($text) . '</td><td>'
+            . ($canExport
+                ? '<a class="button" href="hardware-inventory.php?view=reports&amp;download=' . e($key) . '">دانلود Excel</a>'
+                : '<small class="muted">مجوز خروجی لازم است</small>')
+            . '</td></tr>';
     }
-    echo '</div><p class="muted" style="margin-top:14px">خروجی و چاپ شناسنامهٔ یک رایانه از صفحهٔ همان رایانه (دکمه‌های «چاپ / ذخیره PDF» و «Excel») در دسترس است.</p>';
+    echo '</tbody></table></div>'
+        . '<p class="muted" style="margin-top:12px">فایل‌ها با پسوند xlsx هستند و در Excel باز می‌شوند؛ '
+        . 'خروجی و چاپ شناسنامهٔ یک رایانه از صفحهٔ همان رایانه (دکمه‌های «چاپ / ذخیره PDF» و «Excel») در دسترس است.</p></section>';
 }
 
 function hwi_event_label(string $type): string

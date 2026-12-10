@@ -9,7 +9,7 @@ declare(strict_types=1);
  * page (hardware-inventory.php). This helper only needs xlsx-writer.php plus the
  * Jalali converter from lib/tickets-sla.php, both loaded by bootstrap.
  */
-function hwi_excel_download(string $filename, string $title, array $headers, array $rows, array $rawColumns = []): never
+function hwi_excel_download(string $filename, string $title, array $headers, iterable $rows, array $rawColumns = [], int $maxRows = 50000): never
 {
     if (!function_exists('xlsx_build') || !function_exists('xlsx_send')) {
         throw new RuntimeException('کتابخانهٔ ساخت فایل Excel در دسترس نیست.');
@@ -52,7 +52,12 @@ function hwi_excel_download(string $filename, string $title, array $headers, arr
         static fn ($header): array => ['v' => (string) $header, 's' => 'header'],
         array_values($headers)
     );
+    $written = 0;
     foreach ($rows as $row) {
+        if ($written >= $maxRows) {
+            break;
+        }
+        $written++;
         $cells = [];
         foreach (array_values((array) $row) as $columnIndex => $value) {
             // Latin digits keep serial numbers and model names readable.
