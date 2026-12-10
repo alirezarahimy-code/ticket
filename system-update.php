@@ -382,33 +382,117 @@ function system_update_apply(array $upload, array $actor, bool $allowDowngrade =
         $applied[] = (string) $migration;
     }
 
-    // ۴. کپی فایل‌ها (بدون مسیرهای محافظت‌شده)
+    // ۴. جایگزینی فایل‌ها به‌صورت rollback-safe؛ VERSION همیشه آخرین فایل است.
     $copied = 0;
     $filesDir = $stage . '/files';
-    if (is_dir($filesDir)) {
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($filesDir, FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if (!$file->isFile()) {
-                continue;
-            }
-            $relative = ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($filesDir))), '/');
-            $top = explode('/', $relative)[0];
-            if (in_array($top, SYSTEM_UPDATE_PROTECTED, true)) {
-                continue;
-            }
-            $target = APP_ROOT . '/' . $relative;
-            if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0775, true)) {
-                throw new RuntimeException('ساخت پوشه برای ' . $relative . ' ممکن نیست.');
-            }
-            if (!copy($file->getPathname(), $target)) {
-                throw new RuntimeException('کپی فایل ' . $relative . ' ممکن نیست.');
-            }
-            $copied++;
-        }
+    $rollbackFiles = [];
+    $stagedVersion = $filesDir . '/VERSION';
+    if (!is_file($stagedVersion) || trim((string) file_get_contents($stagedVersion)) !== $version) {
+        throw new RuntimeException('نسخهٔ فایل VERSION داخل بسته با manifest یکسان نیست.');
     }
 
-    file_put_contents(APP_ROOT . '/VERSION', $version . "\n");
+    try {
+        if (is_dir($filesDir)) {
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($filesDir, FilesystemIterator::SKIP_DOTS));
+            $entries = [];
+            foreach ($iterator as $file) {
+                if (!$file->isFile()) {
+                    continue;
+                }
+                $relative = ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($filesDir))), '/');
+                if ($relative === 'VERSION' || in_array(explode('/', $relative)[0], SYSTEM_UPDATE_PROTECTED, true)) {
+                    continue;
+                }
+                $entries[] = ['source' => $file->getPathname(), 'relative' => $relative];
+            }
+            usort($entries, static fn(array $a, array $b): int => strcmp($a['relative'], $b['relative']));
+            $appRootReal = realpath(APP_ROOT);
+            if (!is_string($appRootReal)) {
+                throw new RuntimeException('مسیر ریشهٔ سامانه قابل اعتبارسنجی نیست.');
+            }
 
-    save_audit_required((int) ($actor['id'] ?? 0), 'system_updated', null, ['version' => $version, 'mode' => $package['mode'], 'from' => $package['current'], 'migrations' => $applied, 'files' => $copied, 'backup' => $backup['name']]);
+            foreach ($entries as $entry) {
+                $relative = $entry['relative'];
+                $target = APP_ROOT . '/' . $relative;
+                if (is_link($target) || (file_exists($target) && !is_file($target))) {
+                    throw new RuntimeException('مسیر مقصد فایل عادی نیست و به‌روزرسانی متوقف شد: ' . $relative);
+                }
+                if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0775, true) && !is_dir(dirname($target))) {
+                    throw new RuntimeException('ساخت پوشه برای ' . $relative . ' ممکن نیست.');
+                }
+                $parentReal = realpath(dirname($target));
+                if (!is_string($parentReal) || ($parentReal !== $appRootReal && !str_starts_with($parentReal, $appRootReal . DIRECTORY_SEPARATOR))) {
+                    throw new RuntimeException('مسیر مقصد از ریشهٔ سامانه خارج می‌شود: ' . $relative);
+                }
+
+                $rollbackPath = null;
+                if (is_file($target)) {
+                    $rollbackPath = $stage . '/rollback-files/' . $relative;
+                    if (!is_dir(dirname($rollbackPath)) && !mkdir(dirname($rollbackPath), 0700, true) && !is_dir(dirname($rollbackPath))) {
+                        throw new RuntimeException('ساخت پوشهٔ بازیابی فایل قبلی ممکن نیست: ' . $relative);
+                    }
+                    if (!copy($target, $rollbackPath)) {
+                        throw new RuntimeException('تهیهٔ نسخهٔ بازیابی فایل قبلی ناموفق بود: ' . $relative);
+                    }
+                }
+                $rollbackFiles[] = ['target' => $target, 'backup' => $rollbackPath];
+
+                if (!copy($entry['source'], $target)) {
+                    throw new RuntimeException('کپی فایل ' . $relative . ' ممکن نیست.');
+                }
+                $copied++;
+            }
+        }
+
+        $versionTarget = APP_ROOT . '/VERSION';
+        if (is_link($versionTarget) || (file_exists($versionTarget) && !is_file($versionTarget))) {
+            throw new RuntimeException('مسیر VERSION مقصد فایل نیست.');
+        }
+        $versionBackup = null;
+        if (is_file($versionTarget)) {
+            $versionBackup = $stage . '/rollback-files/VERSION';
+            if (!is_dir(dirname($versionBackup)) && !mkdir(dirname($versionBackup), 0700, true) && !is_dir(dirname($versionBackup))) {
+                throw new RuntimeException('ساخت پوشهٔ بازیابی VERSION ممکن نیست.');
+            }
+            if (!copy($versionTarget, $versionBackup)) {
+                throw new RuntimeException('تهیهٔ نسخهٔ بازیابی VERSION ناموفق بود.');
+            }
+        }
+        $rollbackFiles[] = ['target' => $versionTarget, 'backup' => $versionBackup];
+        if (!copy($stagedVersion, $versionTarget)) {
+            throw new RuntimeException('ثبت نسخهٔ جدید سامانه در VERSION ناموفق بود.');
+        }
+        $copied++;
+
+        save_audit_required((int) ($actor['id'] ?? 0), 'system_updated', null, ['version' => $version, 'mode' => $package['mode'], 'from' => $package['current'], 'migrations' => $applied, 'files' => $copied, 'backup' => $backup['name']]);
+    } catch (Throwable $applyError) {
+        $restoreErrors = [];
+        foreach (array_reverse($rollbackFiles) as $rollback) {
+            $target = (string) $rollback['target'];
+            $previous = $rollback['backup'];
+            if (is_string($previous) && is_file($previous)) {
+                if (!copy($previous, $target)) {
+                    $restoreErrors[] = $target;
+                }
+            } elseif (file_exists($target) && !unlink($target)) {
+                $restoreErrors[] = $target;
+            }
+        }
+        if ($restoreErrors !== []) {
+            throw new RuntimeException(
+                'اعمال فایل‌های به‌روزرسانی ناموفق بود و بازیابی خودکار برخی فایل‌ها نیز شکست خورد. فایل‌های پشتیبان در مسیر stage نگهداری شده‌اند: '
+                . implode(', ', $restoreErrors) . '. خطای اصلی: ' . $applyError->getMessage(),
+                0,
+                $applyError
+            );
+        }
+        throw new RuntimeException(
+            'اعمال فایل‌های به‌روزرسانی ناموفق بود؛ فایل‌های قبلی و VERSION بازیابی شدند. مهاجرت‌های افزایشی موفق که پیش‌تر ثبت شده‌اند باقی می‌مانند و در تلاش بعدی تکرار نمی‌شوند. بکاپ: '
+            . $backup['name'] . '. علت: ' . $applyError->getMessage(),
+            0,
+            $applyError
+        );
+    }
+
     return ['version' => $version, 'mode' => $package['mode'], 'from' => $package['current'], 'migrations' => $applied, 'files' => $copied, 'backup' => $backup['name']];
 }

@@ -1,0 +1,381 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Hardware Inventory — ingestion of locally collected inventory files.
+ *
+ * Method (same idea as GLPI Agent's "local inventory"): the collector runs ON the target
+ * computer, reads its own WMI/registry locally and writes one JSON document. No remote
+ * DCOM/WinRM session, no typed password and no HTTPS endpoint are needed. The Ticket server
+ * only validates the documents that arrive in a shared inbox folder (or are uploaded by hand)
+ * and stores them as snapshots; the profile page maps the newest snapshot to the 76 fields.
+ *
+ * The payload contract is the same one api/hardware-inventory.php enforces (schema_version 1).
+ * Validation rules are intentionally duplicated here instead of refactoring the live API.
+ */
+
+const HWI_INGEST_MAX_BYTES = 8 * 1024 * 1024;
+const HWI_INBOX_SETTLE_SECONDS = 60;
+
+function hwi_ingest_tree_error(mixed $value, int $depth, int &$nodes): ?string
+{
+    if ($depth > 32) return 'payload_nesting_too_deep';
+    $nodes++;
+    if ($nodes > 50000) return 'payload_too_complex';
+    if (is_string($value)) {
+        if (strlen($value) > 65536) return 'payload_string_too_long';
+        if (str_contains($value, "\0")) return 'payload_string_contains_nul';
+        return null;
+    }
+    if (is_float($value) && !is_finite($value)) return 'payload_number_invalid';
+    if (is_array($value)) {
+        if (count($value) > 10000) return 'payload_collection_too_large';
+        foreach ($value as $key => $child) {
+            if (is_string($key) && (strlen($key) > 128 || preg_match('/[\x00-\x1f\x7f]/', $key))) return 'payload_key_invalid';
+            $error = hwi_ingest_tree_error($child, $depth + 1, $nodes);
+            if ($error !== null) return $error;
+        }
+    }
+    return null;
+}
+
+/** Validate one inventory document. Returns ['ok'=>true,...parsed fields] or ['ok'=>false,'error'=>code]. */
+function hwi_ingest_validate(string $raw): array
+{
+    $fail = static fn(string $code): array => ['ok' => false, 'error' => $code];
+    if (strlen($raw) < 2 || strlen($raw) > HWI_INGEST_MAX_BYTES) return $fail('payload_size_invalid');
+    if (str_starts_with($raw, "\xEF\xBB\xBF")) $raw = substr($raw, 3); // tolerate a UTF-8 BOM from Windows editors
+    try {
+        $document = json_decode($raw, false, 64, JSON_THROW_ON_ERROR);
+        $payload = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        return $fail('json_invalid');
+    }
+    if (!$document instanceof stdClass || !is_array($payload)) return $fail('json_object_required');
+    $nodes = 0;
+    $treeError = hwi_ingest_tree_error($payload, 0, $nodes);
+    if ($treeError !== null) return $fail($treeError);
+    if (!isset($payload['schema_version']) || !is_int($payload['schema_version']) || $payload['schema_version'] !== 1) return $fail('unsupported_schema_version');
+    $computerObject = $document->computer ?? null;
+    $computer = $payload['computer'] ?? null;
+    if (!($computerObject instanceof stdClass) || !is_array($computer)) return $fail('computer_object_required');
+    if (!isset($computer['hostname']) || !is_string($computer['hostname'])) return $fail('hostname_required');
+    foreach (['operating_system', 'bios', 'directory'] as $section) {
+        if (!(($document->{$section} ?? null) instanceof stdClass)) return $fail($section . '_object_required');
+    }
+    $arraySections = [
+        'processors', 'motherboards', 'memory_modules', 'physical_disks', 'logical_disks',
+        'network_adapters', 'graphics_adapters', 'monitors', 'display_monitors', 'printers',
+        'pnp_devices', 'audio_devices', 'antivirus_products', 'network_interfaces', 'installed_software',
+    ];
+    foreach ($arraySections as $section) {
+        if (!isset($payload[$section]) || !is_array($payload[$section]) || !array_is_list($payload[$section])) return $fail($section . '_array_required');
+        if (count($payload[$section]) > 10000) return $fail($section . '_too_many_items');
+        foreach ($payload[$section] as $row) {
+            if (!is_array($row) || array_is_list($row) || count($row) > 256) return $fail($section . '_items_must_be_objects');
+        }
+    }
+    if (!isset($payload['user_profile_count']) || !is_int($payload['user_profile_count']) || $payload['user_profile_count'] < 0) return $fail('user_profile_count_invalid');
+    $hostname = trim($computer['hostname']);
+    if ($hostname === '' || strlen($hostname) > 190 || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/D', $hostname) !== 1) return $fail('hostname_invalid');
+    $capturedRaw = $payload['captured_at'] ?? null;
+    if (!is_string($capturedRaw) || $capturedRaw === '') return $fail('captured_at_required');
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,7})?(Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/D', $capturedRaw, $parts)
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
+        || (int) $parts[4] > 23 || (int) $parts[5] > 59 || (int) $parts[6] > 59) {
+        return $fail('captured_at_invalid');
+    }
+    try {
+        $capturedDate = new DateTimeImmutable($capturedRaw);
+    } catch (Throwable) {
+        return $fail('captured_at_invalid');
+    }
+    $unix = $capturedDate->getTimestamp();
+    if ($unix < time() - (90 * 86400) || $unix > time() + 300) return $fail('captured_at_out_of_range');
+    $machineGuid = $computer['machine_guid'] ?? '';
+    if ($machineGuid !== null && !is_string($machineGuid)) return $fail('machine_guid_invalid');
+    $machineGuid = trim((string) ($machineGuid ?? ''));
+    if (strlen($machineGuid) > 100) return $fail('machine_guid_too_long');
+
+    return [
+        'ok' => true,
+        'payload' => $payload,
+        'raw' => $raw,
+        'hostname' => $hostname,
+        'captured' => $capturedDate->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s'),
+        'machine_guid' => $machineGuid,
+    ];
+}
+
+function hwi_ingest_error_text(string $code): string
+{
+    static $texts = [
+        'payload_size_invalid' => 'اندازهٔ فایل نامعتبر است (خالی یا بیش از ۸ مگابایت).',
+        'json_invalid' => 'فایل JSON معتبر نیست؛ احتمالاً هنگام نوشتن ناقص مانده یا با ویرایشگر دست‌کاری شده است.',
+        'json_object_required' => 'ساختار فایل شناسنامه نیست (باید یک شیء JSON باشد).',
+        'unsupported_schema_version' => 'نسخهٔ ساختار فایل پشتیبانی نمی‌شود (schema_version باید ۱ باشد).',
+        'hostname_invalid' => 'نام رایانه در فایل نامعتبر است.',
+        'captured_at_out_of_range' => 'زمان برداشت فایل بیش از ۹۰ روز قدیمی یا در آینده است؛ ساعت رایانهٔ مبدأ را بررسی کنید.',
+        'captured_at_invalid' => 'زمان برداشت فایل نامعتبر است.',
+        'not_in_active_directory' => 'این رایانه در فهرست Active Directory (حساب فعال) پیدا نشد؛ فایل پذیرفته نشد.',
+        'agent_disabled' => 'هویت این رایانه در ماژول لغو شده است؛ فایل پذیرفته نشد.',
+    ];
+    return $texts[$code] ?? ('فایل رد شد: ' . $code);
+}
+
+function hwi_ingest_uuid(): string
+{
+    return sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0, 65535), random_int(0, 65535), random_int(0, 65535), random_int(0, 4095), random_int(0, 16383) | 32768, random_int(0, 65535), random_int(0, 65535), random_int(0, 65535));
+}
+
+/**
+ * Fingerprint of everything that matters for the inventory history (hardware, software, serials, network, AD data)
+ * with the values that change on every run removed (timestamps, free disk space, logged-in user, interface state).
+ * Two documents with the same fingerprint describe the same machine state.
+ */
+function hwi_ingest_fingerprint(array $payload): string
+{
+    unset($payload['captured_at'], $payload['collector'], $payload['collection_status']);
+    if (isset($payload['computer']) && is_array($payload['computer'])) unset($payload['computer']['current_user']);
+    if (isset($payload['operating_system']) && is_array($payload['operating_system'])) unset($payload['operating_system']['LastBootUpTime']);
+    if (isset($payload['directory']) && is_array($payload['directory'])) unset($payload['directory']['last_seen'], $payload['directory']['scanned_at'], $payload['directory']['online']);
+    foreach ((array) ($payload['logical_disks'] ?? []) as $i => $disk) if (is_array($disk)) unset($payload['logical_disks'][$i]['FreeSpace']);
+    foreach ((array) ($payload['network_interfaces'] ?? []) as $i => $nic) if (is_array($nic)) unset($payload['network_interfaces'][$i]['status']);
+    return hash('sha256', (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+/** Hard cap of stored snapshots per computer (oldest removed first). Setting hwi_snapshot_max, 5..1000, default 200. */
+function hwi_snapshot_max(): int
+{
+    $value = 200;
+    if (function_exists('setting')) {
+        try {
+            // Ticket's setting() is strictly typed (?string default): always pass a string.
+            $value = (int) setting('hwi_snapshot_max', '200');
+        } catch (Throwable) {
+            $value = 200;
+        }
+    }
+    return max(5, min(1000, $value > 0 ? $value : 200));
+}
+
+/** An unchanged machine still gets a new history row at least this often (days), so the history shows continuity. */
+const HWI_SNAPSHOT_CHECKPOINT_DAYS = 30;
+
+/**
+ * Store a validated document. Finds or creates the module-owned identity for the hostname.
+ * The identity gets a random token nobody knows: it can only receive snapshots through this
+ * server-side path, never through the public Agent API.
+ */
+function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId = null): array
+{
+    $hostname = (string) $valid['hostname'];
+    $own = !$pdo->inTransaction();
+    if ($own) $pdo->beginTransaction();
+    try {
+        $find = $pdo->prepare('SELECT id,is_enabled,machine_guid FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
+        $find->execute([$hostname]);
+        $agent = $find->fetch(PDO::FETCH_ASSOC);
+        if ($agent && (int) $agent['is_enabled'] !== 1) {
+            if ($own) $pdo->rollBack();
+            return ['ok' => false, 'error' => 'agent_disabled', 'hostname' => $hostname];
+        }
+        if (!$agent) {
+            $label = 'Local inventory: ' . $hostname;
+            $label = function_exists('mb_substr') ? mb_substr($label, 0, 120) : substr($label, 0, 120);
+            $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+            $pdo->prepare('INSERT INTO hardware_inventory_agents (agent_uuid,hostname,token_hash,token_label,is_enabled) VALUES (?,?,?,?,1)')
+                ->execute([hwi_ingest_uuid(), $hostname, hash('sha256', $token), $label]);
+            $agentId = (int) $pdo->lastInsertId();
+            $previousGuid = '';
+        } else {
+            $agentId = (int) $agent['id'];
+            $previousGuid = trim((string) ($agent['machine_guid'] ?? ''));
+        }
+        $hash = hash('sha256', (string) $valid['raw']);
+        $exists = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? AND captured_at=? AND payload_sha256=? LIMIT 1');
+        $exists->execute([$agentId, $valid['captured'], $hash]);
+        $duplicateId = (int) ($exists->fetchColumn() ?: 0);
+        $refreshed = false;
+        if ($duplicateId > 0) {
+            $snapshotId = $duplicateId;
+            $duplicate = true;
+        } else {
+            $duplicate = false;
+            // Unchanged machine: refresh the newest row in place instead of adding one row per run (bounded database growth).
+            $latest = $pdo->prepare('SELECT id,captured_at,payload_json FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1 FOR UPDATE');
+            $latest->execute([$agentId]);
+            $newest = $latest->fetch(PDO::FETCH_ASSOC);
+            $sameState = false;
+            if ($newest && strcmp((string) $valid['captured'], (string) $newest['captured_at']) > 0
+                && time() - (int) strtotime((string) $newest['captured_at']) < HWI_SNAPSHOT_CHECKPOINT_DAYS * 86400) {
+                $oldPayload = json_decode((string) $newest['payload_json'], true);
+                $sameState = is_array($oldPayload) && hwi_ingest_fingerprint($oldPayload) === hwi_ingest_fingerprint($valid['payload']);
+            }
+            if ($sameState) {
+                $pdo->prepare('UPDATE hardware_inventory_snapshots SET captured_at=?, received_at=NOW(), payload_sha256=?, payload_json=? WHERE id=?')
+                    ->execute([$valid['captured'], $hash, $valid['raw'], (int) $newest['id']]);
+                $snapshotId = (int) $newest['id'];
+                $refreshed = true;
+            } else {
+                $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json) VALUES(?,?,?,?)')
+                    ->execute([$agentId, $valid['captured'], $hash, $valid['raw']]);
+                $snapshotId = (int) $pdo->lastInsertId();
+                $over = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 18446744073709551615 OFFSET ' . hwi_snapshot_max());
+                $over->execute([$agentId]);
+                foreach ($over->fetchAll(PDO::FETCH_COLUMN) as $oldId) {
+                    $pdo->prepare('DELETE FROM hardware_inventory_snapshots WHERE id=?')->execute([(int) $oldId]);
+                }
+            }
+        }
+        $pdo->prepare("UPDATE hardware_inventory_agents SET machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?")
+            ->execute([(string) $valid['machine_guid'], $agentId]);
+        if (!$duplicate && !$refreshed) {
+            hwi_record_event($pdo, $agentId, 'local_inventory_imported', ['hostname' => $hostname, 'source' => $source, 'snapshot_id' => $snapshotId], $actorId);
+            if ($previousGuid !== '' && $valid['machine_guid'] !== '' && strcasecmp($previousGuid, (string) $valid['machine_guid']) !== 0) {
+                hwi_record_event($pdo, $agentId, 'machine_guid_changed', ['hostname' => $hostname, 'source' => $source], $actorId);
+            }
+        }
+        if ($own) $pdo->commit();
+        return ['ok' => true, 'agent_id' => $agentId, 'snapshot_id' => $snapshotId, 'duplicate' => $duplicate, 'refreshed' => $refreshed, 'hostname' => $hostname];
+    } catch (Throwable $e) {
+        if ($own && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/**
+ * Inbox folder. Resolution order:
+ *   1. environment variable HWI_INBOX_DIR (real process environment, e.g. Apache SetEnv) — Ticket never reads .env;
+ *   2. config.php  =>  'hardware_inventory' => ['inbox_dir' => 'D:\\hwi-inbox']  (standalone: 'inbox_dir');
+ *   3. <application>/storage/hardware-inventory-inbox.
+ * An existing folder gets a deny-all .htaccess so inventory documents can never be served over HTTP.
+ */
+function hwi_inbox_dir(): string
+{
+    $dir = trim((string) (getenv('HWI_INBOX_DIR') ?: ($_SERVER['HWI_INBOX_DIR'] ?? '')));
+    if ($dir === '') {
+        $config = $GLOBALS['config'] ?? null;
+        if (is_array($config)) $dir = trim((string) ($config['hardware_inventory']['inbox_dir'] ?? ''));
+    }
+    if ($dir === '' && function_exists('hwi_sa_config')) $dir = trim((string) (hwi_sa_config()['inbox_dir'] ?? ''));
+    if ($dir === '') $dir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'hardware-inventory-inbox';
+    $dir = rtrim($dir, '\\/');
+    hwi_inbox_protect($dir);
+    return $dir;
+}
+
+function hwi_inbox_protect(string $dir): void
+{
+    $file = $dir . DIRECTORY_SEPARATOR . '.htaccess';
+    if (is_dir($dir) && !is_file($file)) {
+        @file_put_contents($file, "# Inventory documents are private: never serve them over HTTP.\nRequire all denied\n<IfModule !mod_authz_core.c>\n    Deny from all\n</IfModule>\nOptions -Indexes\n");
+    }
+}
+
+/** Number of finished-looking inbox documents waiting to be imported. */
+function hwi_inbox_pending(?string $dir = null): int
+{
+    $dir ??= hwi_inbox_dir();
+    $files = is_dir($dir) ? glob($dir . DIRECTORY_SEPARATOR . '*.json') : [];
+    return is_array($files) ? count($files) : 0;
+}
+
+function hwi_inbox_move(string $from, string $dir, string $folder, string $reason = ''): void
+{
+    $targetDir = $dir . DIRECTORY_SEPARATOR . $folder . DIRECTORY_SEPARATOR . date('Y-m');
+    if (!is_dir($targetDir)) @mkdir($targetDir, 0775, true);
+    $target = $targetDir . DIRECTORY_SEPARATOR . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '-' . basename($from);
+    if (!@rename($from, $target)) {
+        if (@copy($from, $target)) @unlink($from);
+    }
+    if ($reason !== '' && is_file($target)) @file_put_contents($target . '.reason.txt', $reason);
+}
+
+/**
+ * Import every settled *.json in the inbox. $adHosts is a lower-case set of enabled AD computer
+ * names (FQDN and short names) or null to skip the AD check (tests / explicit override only).
+ * @return array{results:list<array>,imported:int,rejected:int,skipped:int}
+ */
+function hwi_inbox_import(PDO $pdo, ?array $adHosts, ?int $actorId = null, int $limit = 1000, ?string $dir = null, ?int $now = null): array
+{
+    $dir ??= hwi_inbox_dir();
+    $now ??= time();
+    $results = [];
+    $imported = $rejected = $skipped = 0;
+    if (!is_dir($dir)) return compact('results', 'imported', 'rejected', 'skipped');
+    hwi_inbox_protect($dir);
+    $files = glob($dir . DIRECTORY_SEPARATOR . '*.json') ?: [];
+    sort($files);
+    foreach (array_slice($files, 0, max(1, $limit)) as $file) {
+        $name = basename($file);
+        $mtime = @filemtime($file);
+        if ($mtime !== false && $now - $mtime < HWI_INBOX_SETTLE_SECONDS) {
+            $skipped++;
+            $results[] = ['file' => $name, 'status' => 'skipped', 'message' => 'فایل تازه نوشته شده است؛ در پردازش بعدی بررسی می‌شود.'];
+            continue;
+        }
+        $size = @filesize($file);
+        if ($size === false || $size < 2 || $size > HWI_INGEST_MAX_BYTES) {
+            hwi_inbox_move($file, $dir, 'rejected', 'payload_size_invalid');
+            $rejected++;
+            $results[] = ['file' => $name, 'status' => 'rejected', 'message' => hwi_ingest_error_text('payload_size_invalid')];
+            continue;
+        }
+        $raw = @file_get_contents($file);
+        $valid = is_string($raw) ? hwi_ingest_validate($raw) : ['ok' => false, 'error' => 'json_invalid'];
+        if (!$valid['ok']) {
+            hwi_inbox_move($file, $dir, 'rejected', (string) $valid['error']);
+            $rejected++;
+            $results[] = ['file' => $name, 'status' => 'rejected', 'message' => hwi_ingest_error_text((string) $valid['error'])];
+            continue;
+        }
+        $host = strtolower((string) $valid['hostname']);
+        $short = strtolower(explode('.', $host)[0]);
+        if ($adHosts !== null && !isset($adHosts[$host]) && !isset($adHosts[$short])) {
+            hwi_inbox_move($file, $dir, 'rejected', 'not_in_active_directory');
+            $rejected++;
+            $results[] = ['file' => $name, 'host' => (string) $valid['hostname'], 'status' => 'rejected', 'message' => hwi_ingest_error_text('not_in_active_directory')];
+            continue;
+        }
+        try {
+            $stored = hwi_ingest_store($pdo, $valid, 'inbox', $actorId);
+        } catch (Throwable $e) {
+            // Leave the file in place: a database problem must not lose the document.
+            $skipped++;
+            $results[] = ['file' => $name, 'host' => (string) $valid['hostname'], 'status' => 'skipped', 'message' => 'ذخیره در پایگاه داده ناموفق بود؛ فایل نگه داشته شد و دوباره تلاش می‌شود.'];
+            if (function_exists('app_error_log')) app_error_log('[hardware-inventory] inbox store failed (' . get_class($e) . ').');
+            continue;
+        }
+        if (!$stored['ok']) {
+            hwi_inbox_move($file, $dir, 'rejected', (string) $stored['error']);
+            $rejected++;
+            $results[] = ['file' => $name, 'host' => (string) $valid['hostname'], 'status' => 'rejected', 'message' => hwi_ingest_error_text((string) $stored['error'])];
+            continue;
+        }
+        hwi_inbox_move($file, $dir, 'processed');
+        $imported++;
+        $results[] = ['file' => $name, 'host' => (string) $valid['hostname'], 'status' => 'imported', 'snapshot_id' => $stored['snapshot_id'], 'duplicate' => $stored['duplicate'],
+            'message' => $stored['duplicate'] ? 'همین برداشت قبلاً ذخیره شده بود.' : (!empty($stored['refreshed']) ? 'شناسنامه به‌روز شد (سخت‌افزار و نرم‌افزار تغییری نکرده بود).' : 'شناسنامه دریافت و ذخیره شد (تغییر نسبت به برداشت قبل).')];
+    }
+    hwi_inbox_cleanup($dir, $now);
+    return compact('results', 'imported', 'rejected', 'skipped');
+}
+
+/** Delete processed/rejected files older than 30 days (bounded work per run). */
+function hwi_inbox_cleanup(string $dir, int $now, int $maxDays = 30, int $maxDeletes = 500): void
+{
+    $deleted = 0;
+    foreach (['processed', 'rejected'] as $folder) {
+        $base = $dir . DIRECTORY_SEPARATOR . $folder;
+        if (!is_dir($base)) continue;
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::LEAVES_ONLY);
+        foreach ($it as $f) {
+            if ($deleted >= $maxDeletes) return;
+            if ($f->isFile() && $now - $f->getMTime() > $maxDays * 86400) {
+                @unlink($f->getPathname());
+                $deleted++;
+            }
+        }
+    }
+}

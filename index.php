@@ -38,6 +38,7 @@ if (is_file(__DIR__ . '/admin-layout-design.php')) {
 }
 require_once __DIR__ . '/inventory.php';
 require_once __DIR__ . '/asset-profile.php';
+require_once __DIR__ . '/modules/hardware-inventory/Page.php';
 require_once __DIR__ . '/domain-scan.php';
 require_once __DIR__ . '/asset-names.php';
 require __DIR__ . '/asset-inventory-page.php';
@@ -75,7 +76,7 @@ function excel_cell(mixed $value): string
     return htmlspecialchars(csv_cell($value), ENT_XML1 | ENT_QUOTES, 'UTF-8');
 }
 
-function excel_download(string $filename, string $title, array $headers, array $rows, array $dateRange = []): never
+function excel_download(string $filename, string $title, array $headers, array $rows, array $dateRange = [], array $rawColumns = []): never
 {
     $from = trim((string) ($dateRange['from'] ?? $dateRange['start'] ?? ''));
     $to = trim((string) ($dateRange['to'] ?? $dateRange['end'] ?? ''));
@@ -127,7 +128,13 @@ function excel_download(string $filename, string $title, array $headers, array $
     $sheetRows[] = array_map(static fn ($header): array => ['v' => (string) $header, 's' => 'header'], array_values($headers));
     foreach ($rows as $row) {
         // همهٔ مقادیر رشته‌ای می‌شوند تا صفرهای ابتدای کدها (مثل کد ملی) حفظ شود
-        $sheetRows[] = array_map(static fn ($value): array => ['v' => is_scalar($value) ? (string) $value : '', 's' => 'body'], array_values((array) $row));
+        $cells = [];
+        foreach (array_values((array) $row) as $columnIndex => $value) {
+            $cell = ['v' => is_scalar($value) ? (string) $value : '', 's' => 'body'];
+            if (in_array($columnIndex, $rawColumns, true)) $cell['raw'] = true; // ستون‌های فنی بدون فارسی‌سازی ارقام
+            $cells[] = $cell;
+        }
+        $sheetRows[] = $cells;
     }
     // عرض ستون‌ها خودکار از بلندترین متن هر ستون محاسبه می‌شود (چون همهٔ سلول‌ها
     // تک‌خطی‌اند، عرض ثابت باعث بریده‌شدن متن‌های بلند مثل مدل CPU یا نام نرم‌افزار می‌شد).
@@ -1693,6 +1700,10 @@ if ($page === 'domain-scan') {
     exit;
 }
 
+if ($page === 'hardware-inventory') {
+    hardware_inventory_render_page($user ?? []);
+}
+
 if ($page === 'assets') {
     $assetUser = require_permission('assets.view');
     if (!is_global_ticket_role($assetUser['role']) && user_service_group($assetUser) !== 'it') {
@@ -2074,7 +2085,7 @@ if ($page === 'settings') {
             }
             echo '</ul><p class="muted">بازگردانی از خط فرمان: <code dir="ltr">php tools/asset_reset_restore.php &lt;نام-فایل&gt; --apply</code></p>';
         }
-        echo '<form method="post" onsubmit="return confirm(\'همهٔ شناسنامه‌ها پاک می‌شوند. بکاپ گرفته می‌شود ولی این کار برگشت‌ناپذیر است. مطمئنید؟\');">' . csrf_field();
+        echo '<form method="post" data-confirm="همهٔ شناسنامه‌ها پاک می‌شوند. بکاپ گرفته می‌شود ولی این کار برگشت‌ناپذیر است. مطمئنید؟">' . csrf_field();
         echo '<input type="hidden" name="action" value="reset_assets">';
         echo '<label>برای تأیید، عبارت <b>ریست</b> را بنویسید<input name="reset_confirm" required autocomplete="off" placeholder="ریست" dir="auto"></label>';
         echo '<button class="button danger" type="submit">پاک‌کردن همهٔ شناسنامه‌ها</button></form></div>';
@@ -2539,6 +2550,9 @@ if (user_can($user, 'foodorder.self')) {
 }
 if (user_can($user, 'assets.view')) {
     $quickLinks[] = ['index.php?page=assets', 'شناسنامه‌های فنی', 'شناسنامه و مشخصات فنی سیستم‌ها'];
+}
+if (user_can($user, 'hardware_inventory.view') && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it')) {
+    $quickLinks[] = ['index.php?page=hardware-inventory', 'Inventory مستقل', 'مدیریت Agentها و تاریخچه برداشت سخت‌افزاری'];
 }
 if (user_can($user, 'traffic.view')) {
     $quickLinks[] = ['index.php?page=traffic-control', 'کنترل تردد', 'ثبت و گزارش تردد مهمانان ساختمان'];

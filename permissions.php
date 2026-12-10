@@ -123,6 +123,15 @@ function permission_catalog(): array
             ],
         ],
         [
+            'key' => 'hardware_inventory',
+            'label' => 'موجودی سخت‌افزار و نرم‌افزار',
+            'items' => [
+                ['code' => 'hardware_inventory.view', 'label' => 'مشاهدهٔ موجودی و شناسنامه دستگاه‌ها'],
+                ['code' => 'hardware_inventory.manage', 'label' => 'مدیریت Agent، یادداشت، برچسب و شناسنامه دستی'],
+                ['code' => 'hardware_inventory.export', 'label' => 'خروجی گرفتن از شناسنامه دستگاه‌ها'],
+            ],
+        ],
+        [
             'key' => 'reports',
             'label' => 'گزارش و تحلیل',
             'items' => [
@@ -289,6 +298,10 @@ function role_permissions_add_parents(array $codes): array
             $set[$parent] = true;
         }
     }
+    // مدیر یا خروجی‌گیر موجودی، باید صفحه و رکوردها را هم ببیند (۱.۶۳.۱۳).
+    if (isset($set['hardware_inventory.manage']) || isset($set['hardware_inventory.export'])) {
+        $set['hardware_inventory.view'] = true;
+    }
     return array_keys($set);
 }
 
@@ -329,6 +342,10 @@ function permission_defaults(): array
     $defaults = permission_defaults_raw();
     foreach ($defaults as $role => $codes) {
         $codes = permission_food_legacy_codes($codes);
+        // حفظ دسترسی فعلی هنگام جدا شدن مجوزهای Inventory از خانوادهٔ Assets (۱.۶۳.۱۳).
+        if (in_array('assets.view', $codes, true)) $codes[] = 'hardware_inventory.view';
+        if (in_array('asset.edit', $codes, true)) $codes[] = 'hardware_inventory.manage';
+        if (in_array('asset.extract', $codes, true)) $codes[] = 'hardware_inventory.export';
         // ویرایشِ بی‌والد نباشد؛ دسترسی‌های پیش‌فرض دیگری اضافه نمی‌شود.
         $codes = role_permissions_add_parents($codes);
         // ویرایش درخواست: پیش‌تر کسانی درخواست را تغییر می‌دادند که مدیر ارجاع (ticket.assign) یا کارشناس قابل ارجاع بودند.

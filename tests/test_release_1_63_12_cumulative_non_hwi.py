@@ -49,6 +49,23 @@ REQUIRED_RELEASE_FILES = {
 }
 
 
+# فایل‌هایی که پس از انتشار بستهٔ r7 عمداً در مخزن جلوتر رفته‌اند (کار ۱.۶۳.۱۳:
+# ماژول Hardware Inventory و هم‌ترازی نسخه). بستهٔ منتشرشدهٔ r7 دست‌نخورده می‌ماند؛
+# فقط مقایسهٔ بایت‌به‌بایت برای همین فایل‌ها انجام نمی‌شود.
+POST_RELEASE_16313_WORKTREE_CHANGES = {
+    ".env.example",
+    "README.md",
+    "index.php",
+    "lib/release-notes.php",
+    "lib/render.php",
+    "permissions.php",
+    "schema.sql",
+    "system-update.php",
+    "tests/test_release_1_63_12_cumulative_non_hwi.py",
+    "xlsx-writer.php",
+}
+
+
 class Release16312CumulativeNonHwiTests(unittest.TestCase):
     def test_package_manifest_version_base_and_scope(self):
         self.assertTrue(PACKAGE.is_file(), f"release ZIP missing: {PACKAGE.name}")
@@ -75,7 +92,7 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
                 if not source.is_file() and relative.parts and relative.parts[0] == "downloads":
                     source = ROOT / "downloads" / relative.name
                 self.assertTrue(source.is_file(), f"source file missing: {name}")
-                if name != "VERSION":
+                if name != "VERSION" and name not in POST_RELEASE_16313_WORKTREE_CHANGES:
                     self.assertEqual(archive.read(f"files/{name}"), source.read_bytes(), name)
 
     def test_042_is_listed_for_execution_and_uses_portable_idempotency_guards(self):

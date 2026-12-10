@@ -1,0 +1,466 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Hardware Inventory — secondary views (software inventory, reports/exports, audit, settings & security).
+ * Reached through index.php?page=hardware-inventory&view=software|reports|audit|settings
+ * and protected by the same permissions as the main page (view / manage / export).
+ */
+
+function hwi_view_titles(): array
+{
+    return [
+        'computers' => 'رایانه‌ها و شناسنامه',
+        'software' => 'موجودی نرم‌افزار',
+        'reports' => 'گزارش‌ها و خروجی',
+        'audit' => 'تاریخچه و Audit',
+        'settings' => 'تنظیمات و امنیت',
+    ];
+}
+
+function hwi_tabs(string $active): string
+{
+    $html = '<nav class="hwi-tabs" aria-label="بخش‌های موجودی سخت‌افزار" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px">';
+    foreach (hwi_view_titles() as $key => $title) {
+        $href = $key === 'computers' ? 'index.php?page=hardware-inventory' : 'index.php?page=hardware-inventory&view=' . $key;
+        $on = $key === $active;
+        $html .= '<a class="button' . ($on ? '' : ' secondary') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . e($href) . '">' . e($title) . '</a>';
+    }
+    return $html . '</nav>';
+}
+
+/** CSV cell safe against spreadsheet formula injection. */
+function hwi_csv_cell(mixed $value): string
+{
+    $text = is_scalar($value) || $value === null ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE);
+    $text = str_replace(["\r\n", "\r", "\n"], ' ', $text);
+    if ($text !== '' && strpbrk($text[0], "=+-@\t") !== false) $text = "'" . $text;
+    return $text;
+}
+
+/** Stream a UTF-8 (BOM) CSV that Excel opens correctly. */
+function hwi_stream_csv(string $filename, array $header, iterable $rows): never
+{
+    while (ob_get_level() > 0) @ob_end_clean();
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', $filename) . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, array_map('hwi_csv_cell', $header));
+    foreach ($rows as $row) fputcsv($out, array_map('hwi_csv_cell', $row));
+    fclose($out);
+    exit;
+}
+
+/** Newest snapshot of every computer, one payload in memory at a time. @return Generator<array> */
+function hwi_latest_snapshots(PDO $pdo): Generator
+{
+    $list = $pdo->query('SELECT a.id AS agent_id, a.hostname, a.is_enabled, a.last_seen_at,
+            (SELECT s.id FROM hardware_inventory_snapshots s WHERE s.agent_id=a.id ORDER BY s.captured_at DESC,s.id DESC LIMIT 1) AS snapshot_id
+        FROM hardware_inventory_agents a ORDER BY a.hostname, a.id')->fetchAll(PDO::FETCH_ASSOC);
+    $one = $pdo->prepare('SELECT captured_at,payload_json FROM hardware_inventory_snapshots WHERE id=?');
+    foreach ($list as $row) {
+        if ((int) $row['snapshot_id'] <= 0) continue;
+        $one->execute([(int) $row['snapshot_id']]);
+        $snap = $one->fetch(PDO::FETCH_ASSOC);
+        if (!$snap) continue;
+        $payload = json_decode((string) $snap['payload_json'], true);
+        if (!is_array($payload)) continue;
+        yield $row + ['captured_at' => (string) $snap['captured_at'], 'payload' => $payload];
+    }
+}
+
+/** Fleet-wide software aggregate. Cached on disk; the key changes whenever any snapshot is added. */
+function hwi_software_aggregate(PDO $pdo): array
+{
+    $stamp = $pdo->query('SELECT CONCAT(COUNT(*),":",COALESCE(MAX(id),0)) FROM hardware_inventory_snapshots')->fetchColumn();
+    $cacheFile = rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'hwi-software-' . md5(__DIR__ . (string) $stamp) . '.json';
+    if (is_file($cacheFile) && time() - (int) filemtime($cacheFile) < 900) {
+        $cached = json_decode((string) @file_get_contents($cacheFile), true);
+        if (is_array($cached) && isset($cached['items'])) return $cached;
+    }
+    $items = [];
+    $computers = 0;
+    foreach (hwi_latest_snapshots($pdo) as $row) {
+        $computers++;
+        $list = $row['payload']['installed_software'] ?? [];
+        if (!is_array($list)) continue;
+        foreach ($list as $app) {
+            if (!is_array($app)) continue;
+            $name = trim((string) ($app['name'] ?? ''));
+            if ($name === '') continue;
+            $publisher = trim((string) ($app['publisher'] ?? ''));
+            $key = mb_strtolower($name . '|' . $publisher);
+            if (!isset($items[$key])) {
+                if (count($items) >= 20000) continue;
+                $items[$key] = ['name' => $name, 'publisher' => $publisher, 'versions' => [], 'hosts' => []];
+            }
+            $version = trim((string) ($app['version'] ?? ''));
+            $host = (string) $row['hostname'];
+            if (isset($items[$key]['hosts'][$host])) continue; // same program in machine + user scope counts once per computer
+            $items[$key]['hosts'][$host] = [$version, (int) $row['agent_id']];
+            $items[$key]['versions'][$version] = ($items[$key]['versions'][$version] ?? 0) + 1;
+        }
+    }
+    $result = ['computers' => $computers, 'items' => $items, 'built_at' => date('Y-m-d H:i:s')];
+    @file_put_contents($cacheFile, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+    foreach (glob(rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'hwi-software-*.json') ?: [] as $old) {
+        if ($old !== $cacheFile && time() - (int) @filemtime($old) > 3600) @unlink($old);
+    }
+    return $result;
+}
+
+function hwi_view_software(PDO $pdo): void
+{
+    $agg = hwi_software_aggregate($pdo);
+    $q = trim((string) ($_GET['q'] ?? ''));
+    $selectedKey = (string) ($_GET['software'] ?? '');
+    echo '<section class="page-heading"><div><span class="eyebrow">SOFTWARE</span><h1>موجودی نرم‌افزار</h1><p>نرم‌افزارهای نصب‌شده در آخرین شناسنامهٔ هر رایانه (' . (int) $agg['computers'] . ' رایانه). به‌روزرسانی آمار: ' . e((string) ($agg['built_at'] ?? '')) . '</p></div></section>';
+    if ($selectedKey !== '' && isset($agg['items'][$selectedKey])) {
+        $item = $agg['items'][$selectedKey];
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>' . hwi_value_html($item['name']) . '</h2><p>ناشر: ' . (hwi_value_html($item['publisher']) ?: '—') . ' · نصب‌شده روی ' . count($item['hosts']) . ' رایانه</p>';
+        echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>نسخه</th></tr></thead><tbody>';
+        foreach ($item['hosts'] as $host => [$version, $agentId]) {
+            echo '<tr><td><a href="index.php?page=hardware-inventory&amp;id=' . (int) $agentId . '">' . hwi_value_html((string) $host) . '</a></td><td>' . (hwi_value_html((string) $version) ?: '—') . '</td></tr>';
+        }
+        echo '</tbody></table></div><p><a class="button secondary" href="index.php?page=hardware-inventory&amp;view=software">بازگشت به فهرست نرم‌افزارها</a></p></section>';
+        return;
+    }
+    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="software"><div class="form-row"><input type="search" name="q" value="' . e($q) . '" placeholder="جستجوی نام نرم‌افزار یا ناشر" style="flex:1"> <button class="button" type="submit">جستجو</button> <a class="button secondary" href="index.php?page=hardware-inventory&amp;view=software">پاک‌کردن</a></div></form>';
+    $rows = [];
+    foreach ($agg['items'] as $key => $item) {
+        if ($q !== '' && mb_stripos($item['name'] . ' ' . $item['publisher'], $q) === false) continue;
+        $rows[] = [$key, $item];
+    }
+    usort($rows, static fn(array $a, array $b): int => count($b[1]['hosts']) <=> count($a[1]['hosts']) ?: strcasecmp($a[1]['name'], $b[1]['name']));
+    $total = count($rows);
+    $perPage = 100;
+    $pageNo = min(max(1, (int) ($_GET['page_no'] ?? 1)), max(1, (int) ceil($total / $perPage)));
+    echo '<section class="card" style="padding:18px;margin:14px 0"><p>' . $total . ' نرم‌افزار' . ($q !== '' ? ' برای «' . e($q) . '»' : '') . '</p>';
+    if ($total === 0) {
+        echo '<p class="muted">هنوز شناسنامه‌ای با فهرست نرم‌افزار دریافت نشده است.</p></section>';
+        return;
+    }
+    echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>نرم‌افزار</th><th>ناشر</th><th>تعداد رایانه</th><th>نسخه‌ها</th></tr></thead><tbody>';
+    foreach (array_slice($rows, ($pageNo - 1) * $perPage, $perPage) as [$key, $item]) {
+        arsort($item['versions']);
+        $versionText = [];
+        foreach (array_slice($item['versions'], 0, 3, true) as $version => $count) $versionText[] = ($version !== '' ? $version : '—') . ' (' . $count . ')';
+        $link = 'index.php?page=hardware-inventory&amp;view=software&amp;software=' . rawurlencode((string) $key);
+        echo '<tr><td><a href="' . $link . '">' . hwi_value_html($item['name']) . '</a></td><td>' . (hwi_value_html($item['publisher']) ?: '—') . '</td><td>' . count($item['hosts']) . '</td><td>' . hwi_value_html(implode('، ', $versionText)) . (count($item['versions']) > 3 ? ' …' : '') . '</td></tr>';
+    }
+    echo '</tbody></table></div>';
+    $pages = (int) ceil($total / $perPage);
+    if ($pages > 1) {
+        echo '<p style="margin-top:12px">';
+        for ($i = 1; $i <= $pages; $i++) {
+            echo '<a class="button' . ($i === $pageNo ? '' : ' secondary') . '" style="margin:2px" href="index.php?page=hardware-inventory&amp;view=software&amp;page_no=' . $i . ($q !== '' ? '&amp;q=' . rawurlencode($q) : '') . '">' . $i . '</a>';
+        }
+        echo '</p>';
+    }
+    echo '</section>';
+}
+
+/** Column definitions of the 76-field profile: [key => label] with auto/manual flag. */
+function hwi_profile_columns(): array
+{
+    $columns = [];
+    foreach (hwi_profile_sections() as $section) {
+        foreach ($section['fields'] as $field) $columns[] = ['key' => (string) $field['key'], 'label' => (string) $field['label'], 'auto' => !empty($field['auto'])];
+    }
+    return $columns;
+}
+
+function hwi_report_profiles(PDO $pdo): never
+{
+    $columns = hwi_profile_columns();
+    $header = ['رایانه', 'زمان برداشت'];
+    foreach ($columns as $c) $header[] = $c['label'] . ($c['auto'] ? ' (خودکار)' : ' (دستی)');
+    $manualStmt = $pdo->prepare('SELECT profile_json FROM hardware_inventory_profiles WHERE agent_id=? LIMIT 1');
+    $rows = (static function () use ($pdo, $columns, $manualStmt): Generator {
+        foreach (hwi_latest_snapshots($pdo) as $row) {
+            $auto = hwi_profile_auto_values($row['payload']);
+            $manualStmt->execute([(int) $row['agent_id']]);
+            $manual = json_decode((string) ($manualStmt->fetchColumn() ?: '[]'), true);
+            $manual = is_array($manual) ? $manual : [];
+            $line = [(string) $row['hostname'], (string) $row['captured_at']];
+            foreach ($columns as $c) $line[] = hwi_profile_text($c['auto'] ? ($auto[$c['key']] ?? '') : ($manual[$c['key']] ?? ''));
+            yield $line;
+        }
+    })();
+    hwi_stream_csv('hardware-profiles-' . date('Ymd-His') . '.csv', $header, $rows);
+}
+
+function hwi_report_software(PDO $pdo): never
+{
+    $rows = (static function () use ($pdo): Generator {
+        foreach (hwi_latest_snapshots($pdo) as $row) {
+            foreach (($row['payload']['installed_software'] ?? []) as $app) {
+                if (!is_array($app) || trim((string) ($app['name'] ?? '')) === '') continue;
+                yield [(string) $row['hostname'], (string) $app['name'], (string) ($app['version'] ?? ''), (string) ($app['publisher'] ?? ''), (string) ($app['scope'] ?? '')];
+            }
+        }
+    })();
+    hwi_stream_csv('hardware-software-' . date('Ymd-His') . '.csv', ['رایانه', 'نرم‌افزار', 'نسخه', 'ناشر', 'محدوده نصب'], $rows);
+}
+
+function hwi_report_stale(PDO $pdo): never
+{
+    $stmt = $pdo->query("SELECT a.hostname, a.is_enabled, a.last_seen_at, (SELECT MAX(s.captured_at) FROM hardware_inventory_snapshots s WHERE s.agent_id=a.id) AS last_snapshot
+        FROM hardware_inventory_agents a WHERE a.is_enabled=1 AND (a.last_seen_at IS NULL OR a.last_seen_at < NOW() - INTERVAL 48 HOUR) ORDER BY a.hostname");
+    hwi_stream_csv('hardware-stale-' . date('Ymd-His') . '.csv', ['رایانه', 'آخرین ارتباط', 'آخرین برداشت'], (static function () use ($stmt): Generator {
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) yield [(string) $r['hostname'], (string) ($r['last_seen_at'] ?? 'هرگز'), (string) ($r['last_snapshot'] ?? 'هرگز')];
+    })());
+}
+
+/**
+ * Coverage of the domain: every enabled AD computer with the age of its newest snapshot.
+ * @param list<array> $adComputers rows from hwi_ldap_domain_computers()
+ * @return list<array{hostname:string,status:string,last_snapshot:string}> missing first, then stale, then current
+ */
+function hwi_coverage_rows(PDO $pdo, array $adComputers, int $staleDays = 7, ?int $now = null): array
+{
+    $now ??= time();
+    $latest = [];
+    foreach ($pdo->query('SELECT a.hostname, MAX(s.captured_at) AS last_at FROM hardware_inventory_agents a JOIN hardware_inventory_snapshots s ON s.agent_id=a.id GROUP BY a.id, a.hostname')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $host = strtolower((string) $r['hostname']);
+        foreach ([$host, explode('.', $host)[0]] as $key) {
+            if (!isset($latest[$key]) || strcmp((string) $r['last_at'], $latest[$key]) > 0) $latest[$key] = (string) $r['last_at'];
+        }
+    }
+    $rows = [];
+    $seen = [];
+    foreach ($adComputers as $pc) {
+        if (!is_array($pc) || empty($pc['enabled'])) continue;
+        $name = trim((string) ($pc['hostname'] ?? ''));
+        if ($name === '' || isset($seen[strtolower($name)])) continue;
+        $seen[strtolower($name)] = true;
+        $last = $latest[strtolower($name)] ?? $latest[strtolower(explode('.', $name)[0])] ?? null;
+        if ($last === null) $status = 'بدون شناسنامه';
+        elseif ($now - (int) strtotime($last) > $staleDays * 86400) $status = 'قدیمی (بیش از ' . $staleDays . ' روز)';
+        else $status = 'به‌روز';
+        $rows[] = ['hostname' => $name, 'status' => $status, 'last_snapshot' => $last ?? ''];
+    }
+    $order = static fn(string $st): int => $st === 'بدون شناسنامه' ? 0 : (str_starts_with($st, 'قدیمی') ? 1 : 2);
+    usort($rows, static fn(array $a, array $b): int => $order($a['status']) <=> $order($b['status']) ?: strcasecmp($a['hostname'], $b['hostname']));
+    return $rows;
+}
+
+function hwi_report_coverage(PDO $pdo): never
+{
+    try {
+        $computers = hwi_ldap_domain_computers(10000);
+    } catch (Throwable) {
+        http_response_code(502);
+        exit('دریافت فهرست رایانه‌های Active Directory ناموفق بود؛ تنظیمات LDAP را بررسی کنید.');
+    }
+    $rows = hwi_coverage_rows($pdo, is_array($computers) ? $computers : []);
+    hwi_stream_csv('hardware-coverage-' . date('Ymd-His') . '.csv', ['رایانهٔ دامنه', 'وضعیت شناسنامه', 'آخرین برداشت'], (static function () use ($rows): Generator {
+        foreach ($rows as $r) yield [$r['hostname'], $r['status'], $r['last_snapshot']];
+    })());
+}
+
+function hwi_audit_log(array $viewer, string $code, array $meta = []): void
+{
+    // The system-wide activity log is best effort: a logging problem must never block a report.
+    try {
+        if (function_exists('activity_log')) activity_log(['user' => $viewer, 'action_code' => $code, 'meta' => $meta]);
+    } catch (Throwable) {
+    }
+}
+
+function hwi_view_reports(bool $canExport): void
+{
+    echo '<section class="page-heading"><div><span class="eyebrow">REPORTS</span><h1>گزارش‌ها و خروجی</h1><p>خروجی CSV (باز شدن مستقیم در Excel) از آخرین شناسنامهٔ هر رایانه.</p></div></section>';
+    $reports = [
+        ['profiles', 'شناسنامهٔ کامل همهٔ رایانه‌ها', 'یک ردیف برای هر رایانه با هر ۷۶ فیلد شناسنامه (۵۱ خودکار و ۲۵ دستی).'],
+        ['software', 'موجودی نرم‌افزارها', 'یک ردیف برای هر نرم‌افزار روی هر رایانه: نام، نسخه، ناشر و محدودهٔ نصب.'],
+        ['coverage', 'پوشش دامنه: کدام رایانه‌ها شناسنامه ندارند', 'همهٔ رایانه‌های فعال Active Directory با وضعیت: بدون شناسنامه، قدیمی (بیش از ۷ روز) یا به‌روز. نیاز به اتصال LDAP دارد.'],
+        ['stale', 'رایانه‌های بدون ارتباط اخیر', 'رایانه‌های فعالی که بیش از ۴۸ ساعت برداشتی نفرستاده‌اند.'],
+    ];
+    echo '<div class="stats-grid">';
+    foreach ($reports as [$key, $title, $text]) {
+        echo '<article class="stat-card" style="align-items:flex-start;text-align:right"><strong style="font-size:1.05rem">' . e($title) . '</strong><span>' . e($text) . '</span>'
+            . ($canExport ? '<a class="button" style="margin-top:10px" href="index.php?page=hardware-inventory&amp;view=reports&amp;download=' . $key . '">دانلود CSV</a>' : '<small class="muted">دسترسی خروجی (hardware_inventory.export) لازم است.</small>') . '</article>';
+    }
+    echo '</div><p class="muted" style="margin-top:14px">خروجی و چاپ شناسنامهٔ یک رایانه از صفحهٔ همان رایانه (دکمه‌های «چاپ / ذخیره PDF» و «Excel») در دسترس است.</p>';
+}
+
+function hwi_event_label(string $type): string
+{
+    static $labels = [
+        'local_inventory_imported' => 'دریافت شناسنامه (Collector محلی)',
+        'machine_guid_changed' => 'تغییر شناسهٔ ماشین (بررسی شود)',
+        'manual_profile_updated' => 'ویرایش فیلدهای دستی',
+        'agent_registered' => 'ثبت هویت رایانه',
+        'agent_token_rotated' => 'صدور توکن جدید',
+        'agent_revoked' => 'لغو هویت رایانه',
+        'tag_added' => 'افزودن برچسب', 'tag_removed' => 'حذف برچسب',
+        'note_added' => 'افزودن یادداشت', 'note_deleted' => 'حذف یادداشت',
+    ];
+    return $labels[$type] ?? $type;
+}
+
+function hwi_view_audit(PDO $pdo): void
+{
+    $type = (string) ($_GET['type'] ?? '');
+    $types = $pdo->query('SELECT DISTINCT event_type FROM hardware_inventory_events ORDER BY event_type')->fetchAll(PDO::FETCH_COLUMN);
+    echo '<section class="page-heading"><div><span class="eyebrow">AUDIT</span><h1>تاریخچه و Audit</h1><p>آخرین ۲۰۰ رخداد ماژول. عملیات سراسری (خروجی‌ها و دانلودها) در «لاگ سامانه» ثبت می‌شود.</p></div></section>';
+    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="audit"><div class="form-row"><select name="type"><option value="">همهٔ رخدادها</option>';
+    foreach ($types as $t) echo '<option value="' . e((string) $t) . '"' . ($t === $type ? ' selected' : '') . '>' . e(hwi_event_label((string) $t)) . '</option>';
+    echo '</select> <button class="button" type="submit">فیلتر</button> <a class="button secondary" href="index.php?page=activity-log">لاگ سامانه</a></div></form>';
+    $sql = 'SELECT e.id,e.event_type,e.occurred_at,e.payload_json,e.agent_id,a.hostname FROM hardware_inventory_events e LEFT JOIN hardware_inventory_agents a ON a.id=e.agent_id' . ($type !== '' ? ' WHERE e.event_type=?' : '') . ' ORDER BY e.id DESC LIMIT 200';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($type !== '' ? [$type] : []);
+    $events = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    echo '<section class="card" style="padding:18px;margin:14px 0">';
+    if ($events === []) {
+        echo '<p class="muted">رخدادی ثبت نشده است.</p></section>';
+        return;
+    }
+    echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>زمان</th><th>رخداد</th><th>رایانه</th><th>جزئیات</th></tr></thead><tbody>';
+    foreach ($events as $ev) {
+        $host = (string) ($ev['hostname'] ?? '');
+        echo '<tr><td>' . e((string) $ev['occurred_at']) . '</td><td>' . e(hwi_event_label((string) $ev['event_type'])) . '</td><td>'
+            . ($host !== '' ? '<a href="index.php?page=hardware-inventory&amp;id=' . (int) $ev['agent_id'] . '">' . hwi_value_html($host) . '</a>' : '—')
+            . '</td><td><code dir="ltr">' . e(mb_substr((string) $ev['payload_json'], 0, 240)) . '</code></td></tr>';
+    }
+    echo '</tbody></table></div></section>';
+}
+
+/** Last rejected inbox files with the stored reason (helps find why a computer never shows up). */
+function hwi_inbox_recent_rejected(int $limit = 15): array
+{
+    $dir = hwi_inbox_dir() . DIRECTORY_SEPARATOR . 'rejected';
+    $files = is_dir($dir) ? (glob($dir . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . '*.reason.txt') ?: []) : [];
+    usort($files, static fn(string $a, string $b): int => (int) @filemtime($b) <=> (int) @filemtime($a));
+    $out = [];
+    foreach (array_slice($files, 0, $limit) as $file) {
+        $code = trim((string) @file_get_contents($file));
+        $out[] = ['file' => preg_replace('/\.reason\.txt$/', '', basename($file)), 'time' => date('Y-m-d H:i', (int) @filemtime($file)), 'reason' => hwi_ingest_error_text($code)];
+    }
+    return $out;
+}
+
+/** SHA-256 of the files computers will run, for the installer's -CollectorSha256 pin. */
+function hwi_tool_hashes(): array
+{
+    $out = [];
+    foreach (['collector' => 'Collect-HardwareInventory.ps1', 'installer' => 'Install-HardwareInventory.ps1'] as $key => $file) {
+        $path = __DIR__ . '/agent/' . $file;
+        $out[$key] = is_file($path) ? (string) hash_file('sha256', $path) : '';
+    }
+    return $out;
+}
+
+function hwi_serve_download(string $which): never
+{
+    $root = dirname(__DIR__, 2);
+    $files = [
+        'collector' => [__DIR__ . '/agent/Collect-HardwareInventory.ps1', 'Collect-HardwareInventory.ps1'],
+        'installer' => [__DIR__ . '/agent/Install-HardwareInventory.ps1', 'Install-HardwareInventory.ps1'],
+        'guide' => [$root . '/docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md', 'HARDWARE-INVENTORY-LOCAL-COLLECTOR-FA.md'],
+    ];
+    if (!isset($files[$which]) || !is_file($files[$which][0])) {
+        http_response_code(404);
+        exit('فایل پیدا نشد.');
+    }
+    while (ob_get_level() > 0) @ob_end_clean();
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . $files[$which][1] . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Length: ' . (string) filesize($files[$which][0]));
+    readfile($files[$which][0]);
+    exit;
+}
+
+function hwi_view_settings(PDO $pdo, bool $canManage): void
+{
+    $dir = hwi_inbox_dir();
+    $https = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+    $count = static fn(string $pattern): int => count(glob($pattern) ?: []);
+    $sep = DIRECTORY_SEPARATOR;
+    $agents = $pdo->query('SELECT COALESCE(SUM(is_enabled=1),0) AS enabled, COALESCE(SUM(is_enabled=0),0) AS disabled, COUNT(*) AS total FROM hardware_inventory_agents')->fetch(PDO::FETCH_ASSOC) ?: ['enabled' => 0, 'disabled' => 0, 'total' => 0];
+    $rows = [
+        ['پوشهٔ ورودی Collector', hwi_value_html($dir) . (is_dir($dir) ? '' : ' <span class="badge">وجود ندارد</span>'), is_dir($dir) ? (is_writable($dir) ? 'آماده' : 'قابل نوشتن نیست (دسترسی حساب Apache را بررسی کنید)') : 'پوشه را بسازید و در config.php کلید hardware_inventory ← inbox_dir را تنظیم کنید'],
+        ['فایل‌های در انتظار پردازش', (string) hwi_inbox_pending($dir), 'با دکمهٔ «دریافت و پردازش» در صفحهٔ رایانه‌ها دریافت می‌شوند'],
+        ['فایل‌های پردازش‌شده / ردشده (۳۰ روز اخیر)', $count($dir . $sep . 'processed' . $sep . '*' . $sep . '*.json') . ' / ' . $count($dir . $sep . 'rejected' . $sep . '*' . $sep . '*.json'), 'پس از ۳۰ روز خودکار پاک می‌شوند'],
+        ['هویت رایانه‌ها (فعال / لغوشده)', (int) $agents['enabled'] . ' / ' . (int) $agents['disabled'], 'هویت لغوشده فایل جدید نمی‌پذیرد'],
+        ['اتصال HTTPS برای این صفحه', $https ? 'بله' : 'خیر', 'مسیر Collector محلی به HTTPS نیاز ندارد؛ نصب راه‌دور و ورود رمز دامنه فقط روی HTTPS فعال است'],
+        ['حداکثر اندازهٔ فایل شناسنامه', '۸ مگابایت', 'اعتبارسنجی ساختار، طول و عمق قبل از ذخیره'],
+        ['امضای Agent (فقط مسیر Agent سرویس)', getenv('HWI_AGENT_SIGNER_THUMBPRINT') ? 'تنظیم شده' : 'تنظیم نشده', 'برای Collector محلی PowerShell لازم نیست'],
+    ];
+    echo '<section class="page-heading"><div><span class="eyebrow">SETTINGS</span><h1>تنظیمات و امنیت</h1><p>وضعیت واقعی پوشهٔ ورودی، هویت رایانه‌ها و قواعد امنیتی دریافت شناسنامه.</p></div></section>';
+    echo '<section class="card" style="padding:18px;margin:14px 0"><div class="table-scroll"><table class="data-table"><thead><tr><th>مورد</th><th>مقدار</th><th>توضیح</th></tr></thead><tbody>';
+    foreach ($rows as [$label, $value, $note]) echo '<tr><td>' . e($label) . '</td><td>' . (str_contains((string) $value, '<') ? $value : e((string) $value)) . '</td><td>' . e($note) . '</td></tr>';
+    echo '</tbody></table></div></section>';
+    echo '<section class="card" style="padding:18px;margin:14px 0"><h2>قواعد پذیرش شناسنامه</h2><ul>'
+        . '<li>فقط رایانه‌ای که در Active Directory فعال است پذیرفته می‌شود.</li>'
+        . '<li>هویت لغوشده در ماژول، فایل جدید نمی‌پذیرد.</li>'
+        . '<li>فایل کمتر از ۶۰ ثانیه عمر، در همان نوبت پردازش نمی‌شود (ناقص‌نوشته‌شدن).</li>'
+        . '<li>تغییر machine_guid یک نام رایانه در «تاریخچه و Audit» ثبت می‌شود.</li>'
+        . '<li>فایل ردشده با دلیلش بایگانی می‌شود؛ فیلدهای دستی هرگز با دریافت شناسنامه تغییر نمی‌کنند.</li>'
+        . '<li>دسترسی‌ها مستقل‌اند: hardware_inventory.view / manage / export.</li></ul></section>';
+    if ($canManage) {
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>فایل‌های راه‌اندازی رایانه‌ها</h2><p>این فایل‌ها را در پوشهٔ اشتراکی ابزارها (hwi-tools$) قرار دهید.</p>'
+            . '<a class="button" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=collector">Collect-HardwareInventory.ps1</a> '
+            . '<a class="button" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=installer">Install-HardwareInventory.ps1</a> '
+            . '<a class="button secondary" href="index.php?page=hardware-inventory&amp;view=settings&amp;download=guide">راهنمای راه‌اندازی</a>'
+            . '<p style="margin-top:12px">برای اینکه رایانه‌ها فقط همین نسخهٔ Collector را نصب کنند، در پارامتر GPO مقدار <code dir="ltr">-CollectorSha256</code> را بگذارید:</p>'
+            . '<p>' . hwi_value_html(hwi_tool_hashes()['collector']) . '</p></section>';
+    }
+    $rejected = hwi_inbox_recent_rejected();
+    echo '<section class="card" style="padding:18px;margin:14px 0"><h2>آخرین فایل‌های ردشده</h2>';
+    if ($rejected === []) {
+        echo '<p class="muted">فایل ردشده‌ای وجود ندارد.</p>';
+    } else {
+        echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>زمان</th><th>فایل</th><th>دلیل</th></tr></thead><tbody>';
+        foreach ($rejected as $r) echo '<tr><td>' . e($r['time']) . '</td><td dir="ltr">' . e($r['file']) . '</td><td>' . e($r['reason']) . '</td></tr>';
+        echo '</tbody></table></div>';
+    }
+    echo '</section>';
+}
+
+/** Dispatcher called by hardware_inventory_render_page(). Never returns. */
+function hwi_render_view(string $view, array $viewer, bool $canManage, bool $canExport): never
+{
+    $pdo = db();
+    $download = (string) ($_GET['download'] ?? '');
+    if ($view === 'reports' && $download !== '') {
+        $viewer = require_permission('hardware_inventory.export');
+        if (!in_array($download, ['profiles', 'software', 'stale', 'coverage'], true)) {
+            http_response_code(404);
+            exit('گزارش نامعتبر است.');
+        }
+        hwi_audit_log($viewer, 'hardware_inventory_report_exported', ['report' => $download]);
+        match ($download) {
+            'profiles' => hwi_report_profiles($pdo),
+            'software' => hwi_report_software($pdo),
+            'stale' => hwi_report_stale($pdo),
+            'coverage' => hwi_report_coverage($pdo),
+        };
+    }
+    if ($view === 'settings' && $download !== '') {
+        $viewer = require_permission('hardware_inventory.manage');
+        hwi_audit_log($viewer, 'hardware_inventory_tool_downloaded', ['file' => $download]);
+        hwi_serve_download($download);
+    }
+    $titles = hwi_view_titles();
+    render_header($titles[$view] . ' | موجودی سخت‌افزار', $viewer);
+    echo hwi_tabs($view);
+    try {
+        match ($view) {
+            'software' => hwi_view_software($pdo),
+            'reports' => hwi_view_reports($canExport),
+            'audit' => hwi_view_audit($pdo),
+            'settings' => hwi_view_settings($pdo, $canManage),
+        };
+    } catch (Throwable $e) {
+        if (function_exists('app_error_log')) app_error_log('[hardware-inventory] view ' . $view . ' failed (' . get_class($e) . ').');
+        echo '<section class="card" style="padding:18px;margin:14px 0"><p>نمایش این بخش ناموفق بود؛ لاگ سامانه را بررسی کنید.</p></section>';
+    }
+    render_footer();
+    exit;
+}

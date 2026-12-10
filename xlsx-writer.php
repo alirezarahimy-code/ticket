@@ -177,9 +177,12 @@ function xlsx_sheet_xml(array $sheet): string
         foreach ((array) $row as $cell) {
             $value = $cell;
             $style = '';
+            $raw = false;
             if (is_array($cell)) {
                 $value = $cell['v'] ?? '';
                 $style = (string) ($cell['s'] ?? '');
+                // ۱.۶۳.۱۳ — 'raw' => true: مقدار فنی (سریال، مدل) بدون تبدیل ارقام به فارسی نوشته می‌شود.
+                $raw = !empty($cell['raw']);
             }
             $ref = xlsx_col_name($col) . $rowNumber;
             $styleAttr = ' s="' . ($styleIds[$style] ?? 0) . '"';
@@ -192,7 +195,7 @@ function xlsx_sheet_xml(array $sheet): string
             } elseif ($value === null || $value === '') {
                 $cells .= '<c r="' . $ref . '"' . $styleAttr . '/>';
             } else {
-                $text = xlsx_fa_digits((string) $value);
+                $text = $raw ? (string) $value : xlsx_fa_digits((string) $value);
                 $cells .= '<c r="' . $ref . '"' . $styleAttr . ' t="inlineStr"><is><t xml:space="preserve">' . xlsx_xml($text) . '</t></is></c>';
             }
             $col++;

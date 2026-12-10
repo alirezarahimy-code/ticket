@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Build the 1.63.13 Hardware Inventory cumulative update on top of the 1.63.12 r7 payload.
+
+The package the vendor agent produced was a delta against 1.63.10, so installing it on a
+1.63.12 system silently reverted the 1.63.11/1.63.12 fixes (release notes, supervisor grant,
+README/version). This builder takes the verified r7 payload as the base, keeps every 1.63.11
+and 1.63.12 file, and adds only the 1.63.13 differences plus the new module.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = "1.63.13"
+REQUIRES = "1.63.10"
+DATE = (2026, 12, 5, 12, 0, 0)
+SLUG = "hardware-inventory-cumulative"
+PACKAGE_DATE = "20261205"
+MIGRATIONS = (
+    "043-hardware-inventory-core.sql",
+    "044-hardware-inventory-notes-and-tags.sql",
+    "045-hardware-inventory-profiles.sql",
+    "046-hardware-inventory-security-hardening.sql",
+    "047-hardware-inventory-independent-permissions.sql",
+    "048-hardware-inventory-view-permission-dependency.sql",
+)
+BASE_PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
+REPORT = "downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md"
+
+# فایل‌هایی که نسبت به payload r7 اضافه/به‌روز شده‌اند (۱٫۶۳٫۱۳).
+ADDITIONS = (
+    ".env.example",
+    "README.md",
+    "VERSION",
+    "api/hardware-inventory.php",
+    "docs/HARDWARE-INVENTORY-1.63.13-AD-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-AGENT-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-EXTERNAL-SOURCES-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md",
+    "docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md",
+    "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+    "index.php",
+    "lib/release-notes.php",
+    "lib/render.php",
+    "modules/hardware-inventory/DomainIntegration.php",
+    "modules/hardware-inventory/Ingest.php",
+    "modules/hardware-inventory/Page.php",
+    "modules/hardware-inventory/Profile.php",
+    "modules/hardware-inventory/README-FA.md",
+    "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
+    "modules/hardware-inventory/Views.php",
+    "modules/hardware-inventory/agent/Collect-HardwareInventory.ps1",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/DiskInventory.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryWorker.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
+    "modules/hardware-inventory/agent/Install-HardwareInventory.ps1",
+    "modules/hardware-inventory/agent/README-FA.md",
+    "modules/hardware-inventory/agent/deploy-via-smb.ps1",
+    "modules/hardware-inventory/agent/install.ps1",
+    "modules/hardware-inventory/agent/publish-win-x64.ps1",
+    "modules/hardware-inventory/agent/uninstall.ps1",
+    "permissions.php",
+    "schema.sql",
+    "system-update.php",
+    "tests/test_release_1_63_12_cumulative_non_hwi.py",
+    "tools/create-hardware-inventory-agent.php",
+    "tools/hardware-inventory/Sign-Agent.ps1",
+    "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
+    "tools/maintain-hardware-inventory.php",
+    "tools/manage-hardware-inventory-agent.php",
+    "xlsx-writer.php",
+    REPORT,
+)
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def write_zip(path: Path, entries: dict[str, bytes]) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name, content in sorted(entries.items()):
+            info = zipfile.ZipInfo(name, DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, content)
+    sha = digest(path.read_bytes())
+    path.with_suffix(path.suffix + ".sha256").write_text(f"{sha}  {path.name}\n", encoding="ascii")
+    return sha
+
+
+def main() -> None:
+    if (ROOT / "VERSION").read_text(encoding="ascii").strip() != VERSION:
+        raise SystemExit(f"Root VERSION must be {VERSION}")
+    if not BASE_PACKAGE.is_file():
+        raise SystemExit(f"Cumulative 1.63.12 r7 base package missing: {BASE_PACKAGE.name}")
+
+    with zipfile.ZipFile(BASE_PACKAGE) as base:
+        base_manifest = json.loads(base.read("manifest.json"))
+    if base_manifest["version"] != "1.63.12":
+        raise SystemExit("Base package is not the 1.63.12 release")
+
+    names = set(base_manifest["files"]) | set(ADDITIONS)
+    files: dict[str, bytes] = {}
+    for name in sorted(names):
+        path = ROOT / name
+        if not path.is_file():
+            raise SystemExit(f"Required release file missing: {name}")
+        files[name] = path.read_bytes()
+    files["VERSION"] = f"{VERSION}\n".encode("ascii")
+
+    # هر فایل ۱٫۶۳٫۱۱/۱٫۶۳٫۱۲ که در بستهٔ r7 بود باید با همان محتوای مخزن در بسته بماند؛
+    # فقط فایل‌های ADDITIONS اجازهٔ تفاوت با payload r7 را دارند.
+    allowed_drift = set(ADDITIONS) | {"VERSION"}
+    with zipfile.ZipFile(BASE_PACKAGE) as base:
+        for name in base_manifest["files"]:
+            if name in ("VERSION",) or name in allowed_drift:
+                continue
+            if base.read(f"files/{name}") != files[name]:
+                raise SystemExit(f"1.63.12 payload drifted without review: {name}")
+
+    migrations = {name: (ROOT / "migrations" / name).read_bytes() for name in MIGRATIONS}
+    module_files = [name for name in files if name.startswith(("modules/hardware-inventory/", "api/hardware-inventory.php"))]
+    if not module_files:
+        raise SystemExit("Hardware Inventory module files are missing from the package")
+
+    manifest = {
+        "name": f"ticket-update-{VERSION}-{SLUG}",
+        "version": VERSION,
+        "requires_version": REQUIRES,
+        "date": "2026-12-05",
+        "title": "به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳: موجودی سخت‌افزار و نرم‌افزار (Hardware Inventory) روی پایهٔ ۱٫۶۳٫۱۲ r7",
+        "migrations": list(MIGRATIONS),
+        "release_status": "RELEASE",
+        "files": sorted(files),
+        "sha256": {name: digest(files[name]) for name in sorted(files)},
+        "description": (
+            "Cumulative 1.63.13 built on the verified 1.63.12 r7 payload (not on 1.63.10 as the vendor delta was), "
+            "so the 1.63.11 and 1.63.12 fixes are preserved: release notes for 1.63.11/1.63.12, the six-code "
+            "supervisor grant (panel/decide/reopen/queue/ticket.edit/ticket.view_all), the chart-manager absent-lunch "
+            "subtree scope, the receipt-print font/worker-task fixes and the request-center IT client asset fix. "
+            "Adds the standalone Hardware Inventory module (page under hardware_inventory.view/manage/export, "
+            "HMAC-signed HTTPS ingest API, local PowerShell collector inbox, domain LDAP discovery, Windows agent "
+            "sources), migrations 043-048 (new tables only; assets/tickets untouched), the raw-column XLSX writer, "
+            "and a rollback-safe system updater that writes VERSION last."
+        ),
+    }
+    entries = {"manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
+    entries.update({f"files/{name}": value for name, value in files.items()})
+    entries.update({f"migrations/{name}": value for name, value in migrations.items()})
+    output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-{PACKAGE_DATE}.zip"
+    sha = write_zip(output, entries)
+    print(f"UPDATE {output.name} files={len(files)} migrations={len(migrations)} bytes={output.stat().st_size} sha256={sha}")
+
+
+if __name__ == "__main__":
+    main()

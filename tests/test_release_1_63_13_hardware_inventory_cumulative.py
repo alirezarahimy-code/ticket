@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""نگهبان بستهٔ ۱٫۶۳٫۱۳ (Hardware Inventory) — بسته باید روی payload ۱٫۶۳٫۱۲ r7 ساخته شده باشد.
+
+ریشهٔ اشکال: بستهٔ ایجنت از سورس ۱٫۶۳٫۱۰ ساخته شده بود و نصب آن، اصلاحات ۱٫۶۳٫۱۱ و ۱٫۶۳٫۱۲
+را بی‌صدا برمی‌گرداند (یادداشت‌های نسخه، اعطای سوپروایز، README/VERSION). این آزمون سه چیز را
+ماشینی قفل می‌کند:
+
+1. manifest درست است (نسخه، پیش‌نیاز، مهاجرت‌ها، وضعیت انتشار).
+2. هیچ فایلی از payload ۱٫۶۳٫۱۲ r7 در بسته گم یا تغییرنکرده نشده است — مگر فایل‌هایی که
+   صریحاً در `REVIEWED_DRIFT` آمده‌اند.
+3. اصلاحات ۱۱/۱۲ در کد مخزن هنوز سر جای خود هستند (یادداشت نسخه، اعطای ۶‑مجوزی سوپروایز)
+   و برچسب مهاجرت‌ها ۱٫۶۳٫۱۳ است.
+
+اجرا: python3 tests/test_release_1_63_13_hardware_inventory_cumulative.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip"
+BASE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
+MIGRATIONS = [
+    "043-hardware-inventory-core.sql",
+    "044-hardware-inventory-notes-and-tags.sql",
+    "045-hardware-inventory-profiles.sql",
+    "046-hardware-inventory-security-hardening.sql",
+    "047-hardware-inventory-independent-permissions.sql",
+    "048-hardware-inventory-view-permission-dependency.sql",
+]
+
+# فایل‌هایی که ۱٫۶۳٫۱۳ عمداً تغییر داده است (بقیهٔ payload ۱٫۶۳٫۱۲ باید بایت‌به‌بایت بماند).
+REVIEWED_DRIFT = {
+    ".env.example",
+    "README.md",
+    "index.php",
+    "lib/release-notes.php",
+    "lib/render.php",
+    "permissions.php",
+    "schema.sql",
+    "system-update.php",
+    "tests/test_release_1_63_12_cumulative_non_hwi.py",
+    "xlsx-writer.php",
+}
+
+
+class Release16313HardwareInventoryTests(unittest.TestCase):
+    def test_manifest_contract(self):
+        self.assertTrue(PACKAGE.is_file(), f"release ZIP missing: {PACKAGE.name}")
+        with zipfile.ZipFile(PACKAGE) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertEqual(manifest["version"], "1.63.13")
+            self.assertEqual(manifest["requires_version"], "1.63.10")
+            self.assertEqual(manifest["migrations"], MIGRATIONS)
+            self.assertEqual(manifest["release_status"], "RELEASE")
+            self.assertEqual(archive.read("files/VERSION").decode().strip(), "1.63.13")
+            for name in MIGRATIONS:
+                self.assertIn(f"migrations/{name}", archive.namelist())
+            for name, expected in manifest["sha256"].items():
+                self.assertEqual(hashlib.sha256(archive.read(f"files/{name}")).hexdigest(), expected, name)
+            self.assertFalse(
+                any("RELEASE-ACCEPTANCE-1.63.14" in name for name in archive.namelist()),
+                "سند نسخهٔ ۱٫۶۳٫۱۴ نباید داخل بستهٔ ۱٫۶۳٫۱۳ باشد",
+            )
+
+    def test_1312_payload_is_preserved(self):
+        """هستهٔ این تحویل: هیچ فایلی از r7 گم/عقب‌گرد نشود."""
+        with zipfile.ZipFile(BASE) as base, zipfile.ZipFile(PACKAGE) as archive:
+            base_manifest = json.loads(base.read("manifest.json"))
+            names = set(archive.namelist())
+            for name in base_manifest["files"]:
+                if name == "VERSION":
+                    continue
+                self.assertIn(f"files/{name}", names, f"فایل payload ۱٫۶۳٫۱۲ در بسته نیست: {name}")
+                if name in REVIEWED_DRIFT:
+                    continue
+                self.assertEqual(
+                    archive.read(f"files/{name}"),
+                    base.read(f"files/{name}"),
+                    f"فایل payload ۱٫۶۳٫۱۲ بدون بازبینی تغییر کرده است: {name}",
+                )
+
+    def test_module_and_tables_are_present(self):
+        with zipfile.ZipFile(PACKAGE) as archive:
+            names = set(archive.namelist())
+            for required in (
+                "files/modules/hardware-inventory/Page.php",
+                "files/modules/hardware-inventory/Ingest.php",
+                "files/modules/hardware-inventory/DomainIntegration.php",
+                "files/modules/hardware-inventory/Views.php",
+                "files/modules/hardware-inventory/Profile.php",
+                "files/api/hardware-inventory.php",
+                "files/tools/maintain-hardware-inventory.php",
+            ):
+                self.assertIn(required, names)
+            schema = archive.read("files/schema.sql").decode("utf-8")
+            for table in ("hardware_inventory_agents", "hardware_inventory_snapshots", "hardware_inventory_events"):
+                self.assertIn(table, schema)
+
+    def test_schema_labels_migrations_as_16313(self):
+        schema = (ROOT / "schema.sql").read_text(encoding="utf-8")
+        for name in MIGRATIONS:
+            self.assertRegex(schema, rf"\('1\.63\.13', '{re.escape(name)}'\),?", f"برچسب نسخهٔ مهاجرت: {name}")
+        self.assertNotRegex(schema, r"\('1\.63\.12', '04\d-hardware-inventory")
+
+    def test_1112_fixes_survive_the_merge(self):
+        notes = (ROOT / "lib/release-notes.php").read_text(encoding="utf-8")
+        for version in ("'1.63.13'", "'1.63.12'", "'1.63.11'"):
+            self.assertIn(version, notes, f"یادداشت نسخه {version} گم شده است")
+        permissions = (ROOT / "permissions.php").read_text(encoding="utf-8")
+        start = permissions.index("function user_can_supervisor_grants()")
+        block = permissions[start : permissions.index("}", start)]
+        for code in ("supervisor.panel", "supervisor.decide", "supervisor.reopen", "queue.view", "ticket.edit", "ticket.view_all"):
+            self.assertIn(f"'{code}'", block, f"اعطای سوپروایز باید «{code}» را بدهد")
+
+    def test_sha256_sidecar_matches_zip(self):
+        sidecar = PACKAGE.with_suffix(PACKAGE.suffix + ".sha256")
+        self.assertTrue(sidecar.is_file(), f"SHA-256 sidecar missing: {sidecar.name}")
+        expected = sidecar.read_text(encoding="ascii").split()[0]
+        self.assertEqual(hashlib.sha256(PACKAGE.read_bytes()).hexdigest(), expected)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
