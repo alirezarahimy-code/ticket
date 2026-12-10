@@ -34,6 +34,54 @@ function hwi_behavior_script(): string
     return '<script' . ($nonce !== '' ? ' nonce="' . e($nonce) . '"' : '') . '>' . $js . '</script>';
 }
 
+<<<<<<< HEAD
+=======
+/**
+ * The module carries its own layout rules so it looks the same on every install:
+ * KPI cards run horizontally and wrap below each other, section cards sit in a
+ * responsive two/three-column grid, and tables keep their cells aligned.
+ * Inline styles need no extra request and the site CSP already allows style-src
+ * 'unsafe-inline'.
+ */
+function hwi_styles(): string
+{
+    return '<style>'
+        . '.hwi-shell{display:block}'
+        . '.hwi-hero{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between;align-items:center;'
+        . 'padding:22px 24px;border-radius:18px;border:1px solid var(--line,#e3e9e5);'
+        . 'background:linear-gradient(135deg,rgba(23,79,67,.07),rgba(23,79,67,.01))}'
+        . '.hwi-hero h1{margin:4px 0 6px;font-size:24px}'
+        . '.hwi-hero p{margin:0;max-width:70ch;line-height:1.9;color:var(--muted,#5b6b63)}'
+        . '.hwi-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin:16px 0}'
+        . '.hwi-kpi article{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-radius:15px;'
+        . 'border:1px solid var(--line,#e3e9e5);background:var(--white,#fff);text-align:right}'
+        . '.hwi-kpi span{font-size:12px;color:var(--muted,#5b6b63);line-height:1.7}'
+        . '.hwi-kpi strong{font-size:27px;line-height:1.1}'
+        . '.hwi-kpi small{font-size:11px;color:var(--muted,#5b6b63)}'
+        . '.hwi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;align-items:start;margin:14px 0}'
+        . '.hwi-cards>section,.hwi-cards>.card{margin:0!important;padding:18px;border-radius:16px;'
+        . 'border:1px solid var(--line,#e3e9e5);background:var(--white,#fff)}'
+        . '.hwi-cards>section:has(.table-scroll),.hwi-cards>.page-heading,.hwi-cards>nav{grid-column:1/-1}'
+        . '.hwi-card{padding:18px;border-radius:16px;border:1px solid var(--line,#e3e9e5);background:var(--white,#fff);margin:14px 0}'
+        . '.hwi-cards h2,.hwi-card h2,.hwi-cards h3{margin:0 0 8px;font-size:16px;line-height:1.6}'
+        . '.hwi-cards p,.hwi-card p{margin:6px 0;line-height:1.9}'
+        . '.hwi-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}'
+        . '.hwi-actions form{margin:0}'
+        . '.hwi-facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 0;padding:0;list-style:none;font-size:13px}'
+        . '.hwi-facts li{color:var(--muted,#5b6b63)}'
+        . '.hwi-facts b{color:inherit}'
+        . '.hwi-cards table.data-table td,.hwi-card table.data-table td,.hwi-cards table.data-table th,.hwi-card table.data-table th{vertical-align:middle}'
+        . '.hwi-cards details>summary{cursor:pointer;color:var(--muted,#5b6b63);margin-top:8px}'
+        . '.hwi-cards code,.hwi-facts code,.hwi-hero code{overflow-wrap:anywhere;word-break:break-word;direction:ltr;unicode-bidi:plaintext}'
+        . '.hwi-cards .form-row,.hwi-card .form-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}'
+        . '.hwi-cards input,.hwi-cards select,.hwi-cards textarea{max-width:100%}'
+        . '.hwi-cards table.data-table{width:100%}'
+        . '.hwi-cards table.data-table td{white-space:normal}'
+        . '@media (max-width:640px){.hwi-hero{padding:16px}.hwi-kpi strong{font-size:22px}}'
+        . '</style>';
+}
+
+>>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
 function hwi_record_event(PDO $pdo, int $agentId, string $eventType, array $details = [], ?int $actorId = null): void
 {
     $uuid = sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383) | 32768, random_int(0,65535), random_int(0,65535), random_int(0,65535));
@@ -62,6 +110,10 @@ function hardware_inventory_render_page(): never
     $hwiInstall = hwi_installation_status(db());
     if (!$hwiInstall['ok']) {
         render_header('نصب ناقص ماژول موجودی سخت‌افزار', $viewer);
+<<<<<<< HEAD
+=======
+        echo hwi_styles();
+>>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
         echo '<section class="card" style="padding:18px"><h2>نصب ماژول کامل نیست</h2>'
             . '<p>جدول‌ها یا مهاجرت‌های ماژول ناقص‌اند؛ تا تکمیل آن‌ها این صفحه کار نمی‌کند. هیچ تغییری در داده‌ها انجام نشد.</p>'
             . '<div class="table-scroll"><table class="data-table"><thead><tr><th>مهاجرت</th><th>وضعیت</th></tr></thead><tbody>';
@@ -501,7 +553,12 @@ function hardware_inventory_render_page(): never
         hwi_excel_download('hardware-profile-' . $selectedId . '.xlsx', 'شناسنامه سخت‌افزاری', ['بخش', 'عنوان فیلد', 'مقدار', 'روش تکمیل', 'وضعیت برداشت'], $exportRows, [2]); // ستون «مقدار» (سریال و مدل) لاتین می‌ماند
     }
 
+<<<<<<< HEAD
     render_header('Inventory مستقل', $viewer);
+=======
+    render_header('موجودی سخت‌افزار و نرم‌افزار', $viewer);
+    echo hwi_styles();
+>>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
     $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
     unset($_SESSION['hwi_agent_tokens_once']);
     $deploymentResults = $_SESSION['hwi_deploy_results_once'] ?? [];
@@ -534,6 +591,7 @@ function hardware_inventory_render_page(): never
         echo '</tbody></table></div></section>';
     }
     $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+<<<<<<< HEAD
     if ($canManage) {
         echo hwi_tabs('computers');
         echo hwi_behavior_script();
@@ -552,12 +610,98 @@ function hardware_inventory_render_page(): never
         }
         if (is_array($inboxResults) && $inboxResults !== []) {
             echo '<div class="table-scroll" style="margin-top:12px"><table class="data-table"><thead><tr><th>فایل</th><th>رایانه</th><th>وضعیت</th><th>توضیح</th></tr></thead><tbody>';
+=======
+    echo hwi_tabs('computers');
+    echo hwi_behavior_script();
+    echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
+        . '<h1>موجودی سخت‌افزار و نرم‌افزار</h1>'
+        . '<p>شناسنامهٔ هر رایانه از Collector محلی یا Agent دریافت می‌شود و همان‌جا کامل یا ویرایش می‌شود؛ '
+        . 'فیلدهای خودکار از برداشت و فیلدهای دستی از فرم شما پر می‌شوند.</p></div>'
+        . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و ابزارها</a></div></section>';
+    if ($canManage) {
+        $hwiPendingFiles = (int) hwi_inbox_pending();
+        $hwiSecurePage = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+
+        echo '<div class="hwi-cards">';
+        echo '<section><h2>۱. Collector محلی <span class="badge success">پیشنهادی</span></h2>'
+            . '<p>روی هر رایانه اجرا می‌شود، اطلاعات را محلی از WMI و رجیستری می‌خواند و یک فایل JSON در پوشهٔ ورودی می‌گذارد؛ '
+            . 'بدون WinRM، بدون HTTPS و بدون رمز ذخیره‌شده.</p>'
+            . '<ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">' . e(hwi_inbox_dir()) . '</b></li>'
+            . '<li>فایل در انتظار پردازش: <b>' . $hwiPendingFiles . '</b></li></ul>'
+            . '<div class="hwi-actions">'
+            . '<form method="post" action="hardware-inventory.php">' . csrf_field()
+            . '<button class="button" type="submit" name="hwi_action" value="import_inbox">دریافت و پردازش شناسنامه‌ها</button></form>'
+            . '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="upload_snapshot">'
+            . '<input type="file" name="hwi_file" accept=".json,application/json" required> '
+            . '<button class="button secondary" type="submit">بارگذاری فایل شناسنامه</button></form></div>'
+            . '<details><summary>راه‌اندازی روی رایانه‌ها</summary><p class="muted">فایل Collector و راهنمای نصب در بخش «تنظیمات» '
+            . 'قابل دانلود است و با GPO یک‌بار روی همهٔ رایانه‌ها توزیع می‌شود.</p></details></section>';
+
+        echo '<section><h2>۲. دریافت فهرست از Active Directory</h2>'
+            . '<p>فهرست رایانه‌ها فقط از LDAP خوانده می‌شود؛ تا وقتی خودتان انتخابی نکنید هیچ عملیاتی روی رایانه‌ها اجرا نمی‌شود.</p>'
+            . '<ul class="hwi-facts"><li>رایانه‌های فهرست فعلی: <b>' . count($domainComputers) . '</b></li>'
+            . '<li>وضعیت اتصال: <b>' . ($hwiSecurePage ? 'HTTPS' : 'HTTP داخلی') . '</b></li></ul>'
+            . '<div class="hwi-actions"><form method="post" action="hardware-inventory.php">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="discover_domain">'
+            . '<button class="button secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form></div></section>';
+
+        echo '<section><h2>۳. Agent ویندوز <span class="badge">اختیاری</span></h2>'
+            . '<p>استخراج دوره‌ای و خودکار. نصب از راه دور به WinRM و اعتبارنامهٔ مدیر نیاز دارد و '
+            . 'در شبکه‌های بدون گواهی، مسیر Collector ساده‌تر و مطمئن‌تر است.</p>'
+            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، سیاست انتقال و هش بسته</a></div></section>';
+        echo '</div>';
+
+        if ($domainComputers !== []) {
+            echo '<section class="hwi-card"><h2>رایانه‌های دامنه — انتخاب و عملیات</h2>'
+                . '<p class="muted">فقط رایانه‌های تیک‌خورده پردازش می‌شوند.</p>';
+            echo '<form method="post" action="hardware-inventory.php">' . csrf_field();
+            if ($hwiSecurePage) {
+                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent '
+                    . '<input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label>'
+                    . '<label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>';
+            } else {
+                echo '<p class="muted">فیلدهای رمز فقط در اتصال HTTPS نمایش داده می‌شوند؛ در HTTP داخلی ثبت هویت Agent بدون رمز انجام می‌شود.</p>';
+            }
+            echo '<div class="table-scroll"><table class="data-table"><thead><tr>'
+                . '<th><input type="checkbox" data-hwi-select-all=".hwi-domain-pc" aria-label="انتخاب همه"></th>'
+                . '<th>نام رایانه</th><th>سیستم‌عامل</th><th>حساب AD</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th>'
+                . '</tr></thead><tbody>';
+            foreach ($domainComputers as $pc) {
+                if (!is_array($pc)) continue;
+                $host = (string) ($pc['hostname'] ?? '');
+                $checked = in_array($host, (array) ($_SESSION['hwi_domain_selected'] ?? []), true);
+                $online = $pc['online'] ?? null;
+                $enabled = array_key_exists('enabled', $pc) ? (bool) $pc['enabled'] : null;
+                $adBadge = $enabled === true ? '<span class="badge success">فعال</span>' : ($enabled === false ? '<span class="badge">غیرفعال</span>' : '<span class="badge">نامشخص</span>');
+                $networkBadge = $online === true ? '<span class="badge success">آنلاین</span>' : ($online === false ? '<span class="badge">آفلاین</span>' : '<span class="badge">بررسی‌نشده</span>');
+                echo '<tr><td><input class="hwi-domain-pc" type="checkbox" name="domain_hosts[]" value="' . e($host) . '"' . ($checked ? ' checked' : '') . '></td>'
+                    . '<td><b>' . e($host) . '</b></td><td>' . e(trim((string) ($pc['os'] ?? '') . ' ' . (string) ($pc['os_version'] ?? ''))) . '</td>'
+                    . '<td>' . $adBadge . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string) ($pc['dn'] ?? '')) . '</td></tr>';
+            }
+            echo '</tbody></table></div><div class="hwi-actions">'
+                . '<button class="button secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین‌بودن انتخاب‌شده‌ها</button>'
+                . '<button class="button secondary" type="submit" name="hwi_action" value="register_domain_selected">ثبت هویت Agent</button>';
+            if ($hwiSecurePage) {
+                echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent</button>';
+            } else {
+                echo '<button class="button" type="button" disabled>نصب خودکار فقط در HTTPS</button>';
+            }
+            echo '</div><p class="muted">نصب خودکار با SMB و PowerShell Remoting انجام می‌شود؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p></form></section>';
+        }
+
+        if (is_array($inboxResults) && $inboxResults !== []) {
+            echo '<section class="hwi-card"><h2>نتیجهٔ آخرین پردازش شناسنامه‌ها</h2><div class="table-scroll">'
+                . '<table class="data-table"><thead><tr><th>فایل</th><th>رایانه</th><th>وضعیت</th><th>توضیح</th></tr></thead><tbody>';
+>>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
             foreach (array_slice($inboxResults, 0, 300) as $row) {
                 if (!is_array($row)) continue;
                 $st = (string) ($row['status'] ?? '');
                 $badge = $st === 'imported' ? '<span class="badge success">دریافت شد</span>' : ($st === 'rejected' ? '<span class="badge">ردشد</span>' : '<span class="badge">نوبت بعد</span>');
                 echo '<tr><td dir="ltr">' . e((string) ($row['file'] ?? '')) . '</td><td>' . e((string) ($row['host'] ?? '')) . '</td><td>' . $badge . '</td><td>' . e((string) ($row['message'] ?? '')) . '</td></tr>';
             }
+<<<<<<< HEAD
             echo '</tbody></table></div>';
         }
         echo '<p class="muted">راه‌اندازی روی رایانه‌ها (یک‌بار با GPO): فایل‌های agent/collector و راهنمای docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md.</p></section>';
@@ -593,6 +737,10 @@ function hardware_inventory_render_page(): never
             echo '<p class="muted">برای نمایش رایانه‌های دامنه، دکمه دریافت فهرست را اجرا کنید.</p>';
         }
         echo '</section>';
+=======
+            echo '</tbody></table></div></section>';
+        }
+>>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
     }
     $oneTimeToken = $_SESSION['hwi_agent_token_once'] ?? null;
     unset($_SESSION['hwi_agent_token_once']);
@@ -604,9 +752,15 @@ function hardware_inventory_render_page(): never
     } else {
         $snapshotsQuery = db()->query('SELECT COUNT(*) FROM hardware_inventory_snapshots');
         $snapshotTotal = (int) $snapshotsQuery->fetchColumn();
+<<<<<<< HEAD
         echo '<section class="stats-grid"><article class="stat-card"><span>کل دستگاه‌ها</span><strong>' . (int) ($dashboard['total'] ?? 0) . '</strong></article><article class="stat-card"><span>Agent فعال</span><strong>' . (int) ($dashboard['enabled'] ?? 0) . '</strong></article><article class="stat-card"><span>Agent غیرفعال</span><strong>' . (int) ($dashboard['disabled'] ?? 0) . '</strong></article><article class="stat-card"><span>نیازمند بررسی ارتباط (بیش از ۴۸ ساعت)</span><strong>' . (int) ($dashboard['stale'] ?? 0) . '</strong></article><article class="stat-card"><span>کل برداشت‌ها</span><strong>' . $snapshotTotal . '</strong><small>آخرین دریافت: ' . e((string) ($dashboard['latest_snapshot_at'] ?? 'ثبت نشده')) . '</small></article></section>';
         echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><div class="form-row"><input type="search" name="q" value="' . e($search) . '" placeholder="جستجو: نام، UUID، Asset Tag، شماره سریال، نرم‌افزار، برچسب یا یادداشت"><button class="button" type="submit">جستجو</button><a class="button secondary" href="hardware-inventory.php">پاک‌کردن</a></div></form>';
         echo '<section class="card ticket-table"><div class="table-header"><span>نام دستگاه</span><span>شناسه / برچسب</span><span>وضعیت</span><span>آخرین دریافت</span><span>برداشت‌ها</span></div>';
+=======
+        echo '<section class="hwi-kpi"><article class="stat-card"><span>کل دستگاه‌ها</span><strong>' . (int) ($dashboard['total'] ?? 0) . '</strong></article><article class="stat-card"><span>Agent فعال</span><strong>' . (int) ($dashboard['enabled'] ?? 0) . '</strong></article><article class="stat-card"><span>Agent غیرفعال</span><strong>' . (int) ($dashboard['disabled'] ?? 0) . '</strong></article><article class="stat-card"><span>نیازمند بررسی ارتباط (بیش از ۴۸ ساعت)</span><strong>' . (int) ($dashboard['stale'] ?? 0) . '</strong></article><article class="stat-card"><span>کل برداشت‌ها</span><strong>' . $snapshotTotal . '</strong><small>آخرین دریافت: ' . e((string) ($dashboard['latest_snapshot_at'] ?? 'ثبت نشده')) . '</small></article></section>';
+        echo '<form method="get" class="hwi-card" style="padding:14px;margin:14px 0"><div class="form-row"><input type="search" name="q" value="' . e($search) . '" placeholder="جستجو: نام، UUID، Asset Tag، شماره سریال، نرم‌افزار، برچسب یا یادداشت"><button class="button" type="submit">جستجو</button><a class="button secondary" href="hardware-inventory.php">پاک‌کردن</a></div></form>';
+        echo '<section class="hwi-card ticket-table"><div class="table-header"><span>نام دستگاه</span><span>شناسه / برچسب</span><span>وضعیت</span><span>آخرین دریافت</span><span>برداشت‌ها</span></div>';
+>>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
         foreach ($agents as $agent) {
             $label = trim((string) ($agent['hostname'] ?? '')) ?: (string) $agent['agent_uuid'];
             echo '<a class="table-row" href="hardware-inventory.php?id=' . (int) $agent['id'] . '"><span class="ticket-title"><b>' . e($label) . '</b><small>' . e((string) $agent['token_label']) . '</small></span><span><code>' . e((string) $agent['agent_uuid']) . '</code></span><span>' . ((int) $agent['is_enabled'] === 1 ? 'فعال' : 'غیرفعال') . '</span><span>' . e((string) ($agent['last_snapshot_at'] ?? 'هنوز دریافت نشده')) . '</span><span>' . (int) $agent['snapshot_count'] . '</span></a>';
