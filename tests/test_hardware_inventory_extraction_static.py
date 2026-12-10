@@ -156,6 +156,16 @@ check("legacyHardwareInventoryPage" in index_src and "hardware-inventory.php" in
 check('href="hardware-inventory.php' in page_src or "hardware-inventory.php?" in page_src,
       "module links still point at index.php")
 check((ROOT / "modules/hardware-inventory/.htaccess").is_file(), "module folder has no direct-access guard")
+_conflicts = []
+for _path in sorted((ROOT / "modules" / "hardware-inventory").glob("*.php")) + [
+        ROOT / "hardware-inventory.php", ROOT / "index.php", ROOT / "lib" / "render.php",
+        ROOT / "api" / "hardware-inventory.php"]:
+    _text = _path.read_text(encoding="utf-8", errors="ignore")
+    for _marker in ("<<<<<<<", ">>>>>>>", "\n=======\n"):
+        if _marker in _text:
+            _conflicts.append(str(_path.relative_to(ROOT)))
+            break
+check(_conflicts == [], "unresolved merge-conflict markers shipped in: " + ", ".join(_conflicts))
 check("/lib/render.php" in entry_src and "xlsx-writer.php" in entry_src,
       "the module entry does not load the shared layout and Excel writer")
 check("excel_download(" not in page_src.replace("hwi_excel_download(", ""),

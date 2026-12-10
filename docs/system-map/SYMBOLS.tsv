@@ -2469,9 +2469,9 @@ hwi_inbox_import	function	modules/hardware-inventory/Ingest.php	401	other
 hwi_inbox_cleanup	function	modules/hardware-inventory/Ingest.php	467	other
 hwi_value_html	function	modules/hardware-inventory/Page.php	15	other
 hwi_behavior_script	function	modules/hardware-inventory/Page.php	25	other
-hwi_styles	function	modules/hardware-inventory/Page.php	46	other
-hwi_record_event	function	modules/hardware-inventory/Page.php	85	other
-hardware_inventory_render_page	function	modules/hardware-inventory/Page.php	98	other
+hwi_styles	function	modules/hardware-inventory/Page.php	44	other
+hwi_record_event	function	modules/hardware-inventory/Page.php	81	other
+hardware_inventory_render_page	function	modules/hardware-inventory/Page.php	95	other
 hwi_profile_sections	function	modules/hardware-inventory/Profile.php	9	other
 hwi_profile_path	function	modules/hardware-inventory/Profile.php	19	other
 hwi_profile_text	function	modules/hardware-inventory/Profile.php	29	other
@@ -4114,7 +4114,8 @@ test_1312_payload_is_preserved	def	tests/test_release_1_63_13_hardware_inventory
 test_module_and_tables_are_present	def	tests/test_release_1_63_13_hardware_inventory_cumulative.py	90	tests
 test_schema_labels_migrations_as_16313	def	tests/test_release_1_63_13_hardware_inventory_cumulative.py	107	tests
 test_1112_fixes_survive_the_merge	def	tests/test_release_1_63_13_hardware_inventory_cumulative.py	113	tests
-test_sha256_sidecar_matches_zip	def	tests/test_release_1_63_13_hardware_inventory_cumulative.py	123	tests
+test_package_has_no_merge_conflict_markers	def	tests/test_release_1_63_13_hardware_inventory_cumulative.py	123	tests
+test_sha256_sidecar_matches_zip	def	tests/test_release_1_63_13_hardware_inventory_cumulative.py	135	tests
 test_1632_r21_is_a_valid_cumulative_installable_package	def	tests/test_release_1_63_2_r21_package.py	66	tests
 read	def	tests/test_release_1_63_3_day_close_guest_actuals_static.py	34	tests
 Migration038Tests	class	tests/test_release_1_63_3_day_close_guest_actuals_static.py	38	tests

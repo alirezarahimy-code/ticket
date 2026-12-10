@@ -567,13 +567,9 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
     }
     $titles = hwi_view_titles();
     render_header($titles[$view] . ' | موجودی سخت‌افزار', $viewer);
-<<<<<<< HEAD
-    echo hwi_tabs($view);
-=======
     if (function_exists('hwi_styles')) echo hwi_styles();
     echo hwi_tabs($view);
     echo '<div class="hwi-cards">';
->>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
     try {
         match ($view) {
             'software' => hwi_view_software($pdo),
@@ -583,14 +579,9 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
         };
     } catch (Throwable $e) {
         if (function_exists('app_error_log')) app_error_log('[hardware-inventory] view ' . $view . ' failed (' . get_class($e) . ').');
-<<<<<<< HEAD
-        echo '<section class="card" style="padding:18px;margin:14px 0"><p>نمایش این بخش ناموفق بود؛ لاگ سامانه را بررسی کنید.</p></section>';
-    }
-=======
         echo '<section class="hwi-card"><p>نمایش این بخش ناموفق بود؛ لاگ سامانه را بررسی کنید.</p></section>';
     }
     echo '</div>';
->>>>>>> ffa698f (hwi(1.63.13): module-owned layout — horizontal cards, tidy sections)
     render_footer();
     exit;
 }

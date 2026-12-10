@@ -361,7 +361,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	287	30868
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	296	31700
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -571,11 +571,11 @@ modules/hardware-inventory/Diagnostics.php	other	131	4751
 modules/hardware-inventory/DomainIntegration.php	other	736	38427
 modules/hardware-inventory/Export.php	other	74	3015
 modules/hardware-inventory/Ingest.php	other	482	27558
-modules/hardware-inventory/Page.php	other	926	86266
+modules/hardware-inventory/Page.php	other	851	76072
 modules/hardware-inventory/Profile.php	other	479	36048
 modules/hardware-inventory/README-FA.md	other	170	25044
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
-modules/hardware-inventory/Views.php	other	596	41677
+modules/hardware-inventory/Views.php	other	587	41244
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs	other	10	437
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs	other	13	665
@@ -771,7 +771,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
-tests/test_hardware_inventory_extraction_static.py	tests	206	12912
+tests/test_hardware_inventory_extraction_static.py	tests	216	13475
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_inventory_truth_static.py	tests	207	12942
@@ -864,7 +864,7 @@ tests/test_release_1_62_9_manual_ticket_date_guest_static.py	tests	170	8680
 tests/test_release_1_63_10_leftover_route_compat.py	tests	36	1959
 tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
 tests/test_release_1_63_12_cumulative_non_hwi.py	tests	117	5694
-tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	132	6843
+tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	144	7489
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
 tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300

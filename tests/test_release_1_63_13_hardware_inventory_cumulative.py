@@ -121,6 +121,18 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
         for code in ("supervisor.panel", "supervisor.decide", "supervisor.reopen", "queue.view", "ticket.edit", "ticket.view_all"):
             self.assertIn(f"'{code}'", block, f"اعطای سوپروایز باید «{code}» را بدهد")
 
+    def test_package_has_no_merge_conflict_markers(self):
+        """A rebase once shipped conflict markers inside PHP files; never again."""
+        with zipfile.ZipFile(PACKAGE) as archive:
+            offenders = []
+            for name in archive.namelist():
+                if not name.endswith((".php", ".ps1", ".js", ".css", ".sql")):
+                    continue
+                body = archive.read(name).decode("utf-8", "ignore")
+                if "<<<<<<<" in body or ">>>>>>>" in body or "\n=======\n" in body:
+                    offenders.append(name)
+        self.assertEqual([], offenders, "conflict markers inside the package")
+
     def test_sha256_sidecar_matches_zip(self):
         sidecar = PACKAGE.with_suffix(PACKAGE.suffix + ".sha256")
         self.assertTrue(sidecar.is_file(), f"SHA-256 sidecar missing: {sidecar.name}")
