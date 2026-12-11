@@ -27,6 +27,7 @@ MIGRATIONS = (
     "047-hardware-inventory-independent-permissions.sql",
     "048-hardware-inventory-view-permission-dependency.sql",
     "049-hardware-inventory-search-index.sql",
+    "050-hardware-inventory-drop-legacy-payload-fulltext.sql",
 )
 BASE_PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
 REPORT = "downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md"

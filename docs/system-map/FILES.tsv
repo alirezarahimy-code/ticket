@@ -130,7 +130,7 @@ actions/supervisor-actions.php	actions	5	200
 actions/ticket-actions.php	actions	5	196
 actions/user-structure-actions.php	actions	372	29121
 admin-layout-design.php	core	362	15846
-api/hardware-inventory.php	api	272	14440
+api/hardware-inventory.php	api	272	14492
 api/inventory.php	api	225	10666
 api/system-alarms.php	api	70	2533
 asset-inventory-page.php	core	88	11205
@@ -362,7 +362,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	346	36622
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	370	41066
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -482,7 +482,7 @@ food-ticket-window.php	core	335	15488
 food-ticket-worker-install-fa.html	root-misc	176	23682
 food-ticket.php	core	6496	327559
 global-search.php	core	122	12815
-hardware-inventory.php	core	160	8612
+hardware-inventory.php	core	165	8813
 help-guide.php	core	785	162137
 holiday-board.php	core	75	8205
 index.php	core	2582	260210
@@ -567,16 +567,17 @@ migrations/046-hardware-inventory-security-hardening.sql	migrations	20	1046
 migrations/047-hardware-inventory-independent-permissions.sql	migrations	23	1081
 migrations/048-hardware-inventory-view-permission-dependency.sql	migrations	14	803
 migrations/049-hardware-inventory-search-index.sql	migrations	42	1938
+migrations/050-hardware-inventory-drop-legacy-payload-fulltext.sql	migrations	25	906
 modules/hardware-inventory/.htaccess	config	11	484
-modules/hardware-inventory/Diagnostics.php	other	131	4751
-modules/hardware-inventory/DomainIntegration.php	other	736	38427
+modules/hardware-inventory/Diagnostics.php	other	134	5022
+modules/hardware-inventory/DomainIntegration.php	other	749	38902
 modules/hardware-inventory/Export.php	other	79	3143
-modules/hardware-inventory/Ingest.php	other	482	27558
-modules/hardware-inventory/Page.php	other	873	78092
+modules/hardware-inventory/Ingest.php	other	529	28838
+modules/hardware-inventory/Page.php	other	930	81371
 modules/hardware-inventory/Profile.php	other	479	36048
 modules/hardware-inventory/README-FA.md	other	170	25044
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
-modules/hardware-inventory/Views.php	other	673	50064
+modules/hardware-inventory/Views.php	other	685	51239
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs	other	10	437
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs	other	13	665
@@ -656,7 +657,7 @@ request-center.php	core	269	14065
 restart-food-worker-SERVICE.bat	root-misc	25	741
 rollback-1.38-food-orders.sql	sql-root	9	584
 run-food-worker-service.cmd	root-misc	69	3037
-schema.sql	sql-root	1845	94548
+schema.sql	sql-root	1846	94624
 session_bootstrap.php	core	161	9349
 status-food-worker-SERVICE.bat	root-misc	9	214
 status-food-worker-SERVICE.ps1	root-misc	107	4918
@@ -772,7 +773,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
-tests/test_hardware_inventory_extraction_static.py	tests	222	13977
+tests/test_hardware_inventory_extraction_static.py	tests	252	16036
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_inventory_truth_static.py	tests	207	12942
@@ -865,7 +866,7 @@ tests/test_release_1_62_9_manual_ticket_date_guest_static.py	tests	170	8680
 tests/test_release_1_63_10_leftover_route_compat.py	tests	36	1959
 tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
 tests/test_release_1_63_12_cumulative_non_hwi.py	tests	117	5694
-tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	144	7489
+tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	145	7552
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
 tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
@@ -995,7 +996,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	181	9106
+tools/build_release_1_63_13.py	tools	182	9169
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894

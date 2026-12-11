@@ -1636,7 +1636,8 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.13', '046-hardware-inventory-security-hardening.sql'),
     ('1.63.13', '047-hardware-inventory-independent-permissions.sql'),
     ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql'),
-    ('1.63.13', '049-hardware-inventory-search-index.sql');
+    ('1.63.13', '049-hardware-inventory-search-index.sql'),
+    ('1.63.13', '050-hardware-inventory-drop-legacy-payload-fulltext.sql');
 
 
 

@@ -35,6 +35,7 @@ MIGRATIONS = [
     "047-hardware-inventory-independent-permissions.sql",
     "048-hardware-inventory-view-permission-dependency.sql",
     "049-hardware-inventory-search-index.sql",
+    "050-hardware-inventory-drop-legacy-payload-fulltext.sql",
 ]
 
 # فایل‌هایی که ۱٫۶۳٫۱۳ عمداً تغییر داده است (بقیهٔ payload ۱٫۶۳٫۱۲ باید بایت‌به‌بایت بماند).

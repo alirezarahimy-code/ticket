@@ -502,6 +502,20 @@ function hwi_domain_probe_selected(array $selectedHosts): array
 }
 
 /** Build the HTTPS API URL used by the remotely installed Windows Agent. */
+/** Absolute path of the published Agent executable, or '' when the build is not deployed. */
+function hwi_agent_package_path(): string
+{
+    return __DIR__ . DIRECTORY_SEPARATOR . 'agent' . DIRECTORY_SEPARATOR . 'publish'
+        . DIRECTORY_SEPARATOR . 'win-x64' . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe';
+}
+
+/** True when a usable Agent package sits next to the module (needed for remote install). */
+function hwi_agent_package_ready(): bool
+{
+    $path = hwi_agent_package_path();
+    return is_file($path) && is_readable($path);
+}
+
 function hwi_domain_agent_endpoint(): string
 {
     $configured = trim((string) setting('hwi_agent_endpoint', ''));
@@ -512,8 +526,7 @@ function hwi_domain_agent_endpoint(): string
     if ($host === '' || in_array(strtolower($host), ['localhost','127.0.0.1'], true) || !preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/', $host)) {
         throw new RuntimeException('نشانی HTTPS سامانه مشخص نیست؛ مقدار hwi_agent_endpoint را در تنظیمات وارد کنید.');
     }
-    $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-        || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+    $https = function_exists('hwi_is_https') ? hwi_is_https() : (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off');
     if (!$https && trim((string) setting('hwi_agent_allow_http', '0')) !== '1') {
         throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است؛ یا در تنظیمات ماژول سیاست «اجازهٔ HTTP» را روشن کنید.');
     }
@@ -539,7 +552,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     if ($username === '' || $password === '') throw new RuntimeException('برای نصب Agent، حساب دامنه دارای دسترسی Administrator روی رایانه‌های انتخاب‌شده لازم است.');
     $script = __DIR__ . '/agent/deploy-via-smb.ps1';
     $publish = __DIR__ . '/agent/publish/win-x64';
-    if (!is_file($script) || !is_file($publish . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe')) {
+    if (!is_file($script) || !hwi_agent_package_ready()) {
         throw new RuntimeException('بستهٔ Agent ویندوز x64 روی سرور سامانه نصب نشده است؛ پوشهٔ publish/win-x64 را از بستهٔ کامل در modules/hardware-inventory/agent قرار دهید.');
     }
     $endpoint = hwi_domain_agent_endpoint();

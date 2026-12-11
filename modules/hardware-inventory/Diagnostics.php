@@ -22,6 +22,7 @@ function hwi_module_migrations(): array
         '047-hardware-inventory-independent-permissions.sql',
         '048-hardware-inventory-view-permission-dependency.sql',
         '049-hardware-inventory-search-index.sql',
+        '050-hardware-inventory-drop-legacy-payload-fulltext.sql',
     ];
 }
 
@@ -87,16 +88,17 @@ function hwi_installation_status(PDO $pdo): array
 
     $missingTables = array_keys(array_filter($tables, static fn (bool $exists): bool => !$exists));
     $missingColumns = array_keys(array_filter($columns, static fn (bool $exists): bool => !$exists));
+    // Only the real schema effects block the page. A migration row can legitimately be
+    // missing (fresh import, restored dump, or a package that renamed the file), and the
+    // page must still work when the tables and columns it needs are there.
     $reasons = [];
-    foreach (array_keys(array_filter($applied, static fn (bool $done): bool => !$done)) as $migration) {
-        $reasons[] = 'مهاجرت ثبت‌نشده: ' . $migration;
-    }
     foreach ($missingTables as $table) {
         $reasons[] = 'جدول غایب: ' . $table;
     }
     foreach ($missingColumns as $column) {
         $reasons[] = 'ستون غایب: ' . $column;
     }
+    $unrecorded = array_keys(array_filter($applied, static fn (bool $done): bool => !$done));
 
     return [
         'applied' => $applied,
@@ -104,6 +106,7 @@ function hwi_installation_status(PDO $pdo): array
         'columns' => $columns,
         'optional' => $optional,
         'reasons' => $reasons,
+        'unrecorded' => $unrecorded,
         'ok' => $reasons === [],
     ];
 }

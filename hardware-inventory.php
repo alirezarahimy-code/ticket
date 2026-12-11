@@ -34,7 +34,8 @@ function hwi_entry_failure(Throwable $error): void
     if (function_exists('current_user') && function_exists('is_global_ticket_role')) {
         try {
             $who = current_user();
-            $admin = is_array($who) && is_global_ticket_role((string) ($who['role'] ?? ''));
+            $role = strtolower((string) ($who['role'] ?? ''));
+            $admin = is_array($who) && in_array($role, ['admin', 'superadmin', 'super_admin'], true);
         } catch (Throwable) {
             $admin = false;
         }
@@ -143,7 +144,11 @@ require_once $hwiModuleDir . '/Diagnostics.php';
 require_once $hwiModuleDir . '/Page.php';
 
 if (isset($_GET['hwi_selftest'])) {
-    require_login();
+    if (function_exists('require_permission')) {
+        require_permission('hardware_inventory.manage');
+    } else {
+        require_login();
+    }
     hwi_entry_selftest($hwiModuleDir);
     exit;
 }

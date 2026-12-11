@@ -41,21 +41,6 @@ function hwi_csv_cell(mixed $value): string
     return $text;
 }
 
-/** Stream a UTF-8 (BOM) CSV that Excel opens correctly. */
-function hwi_stream_csv(string $filename, array $header, iterable $rows): never
-{
-    while (ob_get_level() > 0) @ob_end_clean();
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', $filename) . '"');
-    header('X-Content-Type-Options: nosniff');
-    header('Cache-Control: no-store');
-    $out = fopen('php://output', 'wb');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, array_map('hwi_csv_cell', $header));
-    foreach ($rows as $row) fputcsv($out, array_map('hwi_csv_cell', $row));
-    fclose($out);
-    exit;
-}
 
 /** Newest snapshot of every computer, one payload in memory at a time. @return Generator<array> */
 function hwi_latest_snapshots(PDO $pdo): Generator
@@ -150,7 +135,7 @@ function hwi_view_software(PDO $pdo): void
         echo '</tbody></table></div><p><a class="button secondary" href="hardware-inventory.php?view=software">بازگشت به فهرست نرم‌افزارها</a></p></section>';
         return;
     }
-    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="software"><div class="form-row"><input type="search" name="q" value="' . e($q) . '" placeholder="جستجوی نام نرم‌افزار یا ناشر" style="flex:1"> <button class="button" type="submit">جستجو</button> <a class="button secondary" href="hardware-inventory.php?view=software">پاک‌کردن</a></div></form>';
+    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="view" value="software"><div class="form-row"><input type="search" name="q" value="' . e($q) . '" placeholder="جستجوی نام نرم‌افزار یا ناشر" style="flex:1"> <button class="button" type="submit">جستجو</button> <a class="button secondary" href="hardware-inventory.php?view=software">پاک‌کردن</a></div></form>';
     $rows = [];
     foreach ($agg['items'] as $key => $item) {
         if ($q !== '' && (function_exists('mb_stripos') ? mb_stripos($item['name'] . ' ' . $item['publisher'], $q) : stripos($item['name'] . ' ' . $item['publisher'], $q)) === false) continue;
@@ -345,7 +330,7 @@ function hwi_view_audit(PDO $pdo): void
     $type = (string) ($_GET['type'] ?? '');
     $types = $pdo->query('SELECT DISTINCT event_type FROM hardware_inventory_events ORDER BY event_type')->fetchAll(PDO::FETCH_COLUMN);
     echo '<section class="page-heading"><div><span class="eyebrow">AUDIT</span><h1>تاریخچه و Audit</h1><p>آخرین ۲۰۰ رخداد ماژول. عملیات سراسری (خروجی‌ها و دانلودها) در «لاگ سامانه» ثبت می‌شود.</p></div></section>';
-    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="page" value="hardware-inventory"><input type="hidden" name="view" value="audit"><div class="form-row"><select name="type"><option value="">همهٔ رخدادها</option>';
+    echo '<form method="get" class="card" style="padding:14px;margin:14px 0"><input type="hidden" name="view" value="audit"><div class="form-row"><select name="type"><option value="">همهٔ رخدادها</option>';
     foreach ($types as $t) echo '<option value="' . e((string) $t) . '"' . ($t === $type ? ' selected' : '') . '>' . e(hwi_event_label((string) $t)) . '</option>';
     echo '</select> <button class="button" type="submit">فیلتر</button> <a class="button secondary" href="index.php?page=activity-log">لاگ سامانه</a></div></form>';
     $sql = 'SELECT e.id,e.event_type,e.occurred_at,e.payload_json,e.agent_id,a.hostname FROM hardware_inventory_events e LEFT JOIN hardware_inventory_agents a ON a.id=e.agent_id' . ($type !== '' ? ' WHERE e.event_type=?' : '') . ' ORDER BY e.id DESC LIMIT 200';
@@ -494,7 +479,7 @@ function hwi_view_guide(PDO $pdo): void
 function hwi_view_settings(PDO $pdo, bool $canManage): void
 {
     $dir = hwi_inbox_dir();
-    $https = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+    $https = function_exists('hwi_is_https') ? hwi_is_https() : (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off');
     $count = static fn(string $pattern): int => count(glob($pattern) ?: []);
     $sep = DIRECTORY_SEPARATOR;
     $searchPending = null;
@@ -550,6 +535,28 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . '<p>' . hwi_value_html(hwi_tool_hashes()['collector']) . '</p></section>';
     }
     if ($canManage) {
+        $snapshotCap = function_exists('hwi_snapshot_max') ? hwi_snapshot_max() : 0;
+        $inboxKeep = 0;
+        try {
+            $inboxKeep = (int) setting('hwi_inbox_keep_days', '0');
+        } catch (Throwable) {
+            $inboxKeep = 0;
+        }
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>نگهداشت داده (حذف خودکار)</h2>'
+            . '<p class="muted">پیش‌فرض: هیچ داده‌ای حذف نمی‌شود. هر عددی که اینجا وارد کنید، حذف خودکار را روشن می‌کند.</p>'
+            . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="save_retention">'
+            . '<div class="form-row"><label>حداکثر نسخهٔ تاریخی هر رایانه (۰ = نامحدود)'
+            . '<input type="number" min="0" max="1000" name="snapshot_max" value="' . (int) $snapshotCap . '"></label>'
+            . '<label>نگهداری فایل‌های بایگانی‌شده (روز، ۰ = همیشه)'
+            . '<input type="number" min="0" max="3650" name="inbox_keep_days" value="' . (int) $inboxKeep . '"></label>'
+            . '<button class="button secondary" type="submit">ذخیرهٔ سیاست نگهداشت</button></div></form>'
+            . '<p class="muted">' . ($snapshotCap === 0 && $inboxKeep === 0
+                ? 'وضعیت فعلی: حذف خودکار خاموش است.'
+                : 'وضعیت فعلی: سقف ' . (int) $snapshotCap . ' نسخه و نگهداری ' . (int) $inboxKeep . ' روز.')
+            . '</p></section>';
+    }
+    if ($canManage) {
         $hwiStatus = hwi_installation_status($pdo);
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>وضعیت نصب ماژول و مهاجرت‌ها</h2>';
         if ($hwiStatus['ok']) {
@@ -570,6 +577,11 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         if ($missingColumns !== []) {
             echo '<p style="color:#b42318">ستون‌های موجود نیستند: <code dir="ltr">' . e(implode(', ', $missingColumns)) . '</code></p>';
         }
+        $unrecorded = (array) ($hwiStatus['unrecorded'] ?? []);
+        if ($unrecorded !== [] && $hwiStatus['ok']) {
+            echo '<p class="muted">این مهاجرت‌ها در <code dir="ltr">schema_updates</code> ثبت نشده‌اند ولی اثرشان روی پایگاه‌داده موجود است: <code dir="ltr">'
+                . e(implode(', ', $unrecorded)) . '</code></p>';
+        }
         $missingOptional = array_keys(array_filter((array) ($hwiStatus['optional'] ?? []), static fn (bool $v): bool => !$v));
         if ($missingOptional !== []) {
             echo '<p class="muted">ستون‌های اختیاری غایب (صفحه را متوقف نمی‌کنند): <code dir="ltr">' . e(implode(', ', $missingOptional)) . '</code></p>';
@@ -581,8 +593,8 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     }
     if ($canManage) {
         $allowHttp = setting('hwi_agent_allow_http', '0') === '1';
-        $agentExe = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'modules' . DIRECTORY_SEPARATOR . 'hardware-inventory' . DIRECTORY_SEPARATOR . 'agent' . DIRECTORY_SEPARATOR . 'publish' . DIRECTORY_SEPARATOR . 'win-x64' . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe';
-        $agentHash = is_file($agentExe) ? (string) @hash_file('sha256', $agentExe) : '';
+        $agentExe = hwi_agent_package_ready() ? hwi_agent_package_path() : '';
+        $agentHash = $agentExe !== '' ? (string) @hash_file('sha256', $agentExe) : '';
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>انتقال و یکپارچگی Agent</h2>'
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="save_agent_transport">'

@@ -196,19 +196,26 @@ function hwi_ingest_search_text(array $payload): string
     return function_exists('mb_substr') ? mb_substr($text, 0, 60000) : substr($text, 0, 60000);
 }
 
-/** Hard cap of stored snapshots per computer (oldest removed first). Setting hwi_snapshot_max, 5..1000, default 200. */
+/**
+ * Optional cap of stored snapshots per computer (oldest removed first).
+ * 0 = keep everything, which is the default: history is never deleted until an
+ * administrator explicitly sets a number in the module settings.
+ */
 function hwi_snapshot_max(): int
 {
-    $value = 200;
+    $value = 0;
     if (function_exists('setting')) {
         try {
             // Ticket's setting() is strictly typed (?string default): always pass a string.
-            $value = (int) setting('hwi_snapshot_max', '200');
+            $value = (int) setting('hwi_snapshot_max', '0');
         } catch (Throwable) {
-            $value = 200;
+            $value = 0;
         }
     }
-    return max(5, min(1000, $value > 0 ? $value : 200));
+    if ($value <= 0) {
+        return 0;
+    }
+    return max(5, min(1000, $value));
 }
 
 /** An unchanged machine still gets a new history row at least this often (days), so the history shows continuity. */
@@ -276,10 +283,14 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
                 $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json,search_text) VALUES(?,?,?,?,?)')
                     ->execute([$agentId, $valid['captured'], $hash, $valid['raw'], $searchText]);
                 $snapshotId = (int) $pdo->lastInsertId();
-                $over = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 18446744073709551615 OFFSET ' . hwi_snapshot_max());
-                $over->execute([$agentId]);
-                foreach ($over->fetchAll(PDO::FETCH_COLUMN) as $oldId) {
-                    $pdo->prepare('DELETE FROM hardware_inventory_snapshots WHERE id=?')->execute([(int) $oldId]);
+                $cap = hwi_snapshot_max();
+                if ($cap > 0) {
+                    // Only runs when an administrator explicitly set a cap.
+                    $over = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 18446744073709551615 OFFSET ' . $cap);
+                    $over->execute([$agentId]);
+                    foreach ($over->fetchAll(PDO::FETCH_COLUMN) as $oldId) {
+                        $pdo->prepare('DELETE FROM hardware_inventory_snapshots WHERE id=?')->execute([(int) $oldId]);
+                    }
                 }
             }
         }
@@ -362,6 +373,10 @@ function hwi_inbox_dir(): string
     }
     if ($dir === '') $dir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'hardware-inventory-inbox';
     $dir = rtrim($dir, '\\/');
+    // Create the inbox on first use: an empty folder is better than a silent "0 files" result.
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
     hwi_inbox_protect($dir);
     return $dir;
 }
@@ -374,12 +389,28 @@ function hwi_inbox_protect(string $dir): void
     }
 }
 
-/** Number of finished-looking inbox documents waiting to be imported. */
-function hwi_inbox_pending(?string $dir = null): int
+/**
+ * Number of inbox documents waiting to be imported. A file younger than the settle
+ * window (60 s) is still being written, so it is not counted as "ready".
+ */
+function hwi_inbox_pending(?string $dir = null, ?int $now = null): int
 {
     $dir ??= hwi_inbox_dir();
     $files = is_dir($dir) ? glob($dir . DIRECTORY_SEPARATOR . '*.json') : [];
-    return is_array($files) ? count($files) : 0;
+    if (!is_array($files) || $files === []) {
+        return 0;
+    }
+    $now ??= time();
+    $settle = 60;
+    $ready = 0;
+    foreach ($files as $file) {
+        $mtime = @filemtime($file);
+        if ($mtime !== false && ($now - (int) $mtime) < $settle) {
+            continue;
+        }
+        $ready++;
+    }
+    return $ready;
 }
 
 function hwi_inbox_move(string $from, string $dir, string $folder, string $reason = ''): void
@@ -463,9 +494,25 @@ function hwi_inbox_import(PDO $pdo, ?array $adHosts, ?int $actorId = null, int $
     return compact('results', 'imported', 'rejected', 'skipped');
 }
 
-/** Delete processed/rejected files older than 30 days (bounded work per run). */
-function hwi_inbox_cleanup(string $dir, int $now, int $maxDays = 30, int $maxDeletes = 500): void
+/**
+ * Archive-folder cleanup is opt-in: files are only removed when an administrator sets
+ * hwi_inbox_keep_days > 0 in the module settings. The default keeps everything.
+ */
+function hwi_inbox_cleanup(string $dir, int $now, ?int $maxDays = null, int $maxDeletes = 500): void
 {
+    if ($maxDays === null) {
+        $maxDays = 0;
+        if (function_exists('setting')) {
+            try {
+                $maxDays = (int) setting('hwi_inbox_keep_days', '0');
+            } catch (Throwable) {
+                $maxDays = 0;
+            }
+        }
+    }
+    if ($maxDays <= 0) {
+        return;
+    }
     $deleted = 0;
     foreach (['processed', 'rejected'] as $folder) {
         $base = $dir . DIRECTORY_SEPARATOR . $folder;

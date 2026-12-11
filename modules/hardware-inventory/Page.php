@@ -41,6 +41,20 @@ function hwi_behavior_script(): string
  * Inline styles need no extra request and the site CSP already allows style-src
  * 'unsafe-inline'.
  */
+/** Single source of truth for "is this request HTTPS?" (proxy headers included). */
+function hwi_is_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    foreach (['REQUEST_SCHEME', 'HTTP_X_FORWARDED_PROTO'] as $key) {
+        if (strtolower(trim((string) ($_SERVER[$key] ?? ''))) === 'https') {
+            return true;
+        }
+    }
+    return false;
+}
+
 function hwi_styles(): string
 {
     return '<style>'
@@ -243,6 +257,20 @@ function hardware_inventory_render_page(): never
             flash($allowHttp === '1' ? 'warning' : 'success', $allowHttp === '1'
                 ? 'اجازهٔ HTTP روشن شد: توکن Agent روی شبکه به‌صورت غیررمزنگاری‌شده منتقل می‌شود. فقط در شبکهٔ داخلی و مطمئن استفاده کنید.'
                 : 'حمل‌ونقل Agent به HTTPS محدود شد.');
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'save_retention') {
+            require_permission('hardware_inventory.manage');
+            // Both limits are opt-in: 0 keeps everything. A non-zero value is stored with
+            // an explicit warning in the UI so nobody deletes history by accident.
+            $snapshotCap = max(0, min(1000, (int) ($_POST['snapshot_max'] ?? 0)));
+            $inboxDays = max(0, min(3650, (int) ($_POST['inbox_keep_days'] ?? 0)));
+            save_setting('hwi_snapshot_max', (string) $snapshotCap);
+            save_setting('hwi_inbox_keep_days', (string) $inboxDays);
+            flash('success', $snapshotCap === 0 && $inboxDays === 0
+                ? 'حذف خودکار خاموش است: هیچ داده‌ای پاک نمی‌شود.'
+                : 'سیاست نگهداشت ذخیره شد؛ تاریخچهٔ قدیمی‌تر از این سقف حذف می‌شود.');
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
@@ -553,7 +581,7 @@ function hardware_inventory_render_page(): never
         $schemaReady = false;
     }
 
-    if ($selected && (string) ($_GET['export'] ?? '') === 'excel' && function_exists('excel_download')) {
+    if ($selected && (string) ($_GET['export'] ?? '') === 'excel' && function_exists('hwi_excel_download')) {
         require_permission('hardware_inventory.export');
         $exportPayload = $snapshot ? json_decode((string) $snapshot['payload_json'], true) : [];
         $exportPayload = is_array($exportPayload) ? $exportPayload : [];
@@ -603,6 +631,9 @@ function hardware_inventory_render_page(): never
         echo '</tbody></table></div></section>';
     }
     $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+    // One-shot result of the last inbox import; read once and cleared so a refresh does not repeat it.
+    $inboxResults = $_SESSION['hwi_inbox_results_once'] ?? null;
+    unset($_SESSION['hwi_inbox_results_once']);
     echo hwi_tabs('computers');
     echo hwi_behavior_script();
     echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
@@ -612,8 +643,7 @@ function hardware_inventory_render_page(): never
         . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و ابزارها</a></div></section>';
     if ($canManage) {
         $hwiPendingFiles = (int) hwi_inbox_pending();
-        $hwiSecurePage = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-            || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+        $hwiSecurePage = hwi_is_https();
 
         echo '<div class="hwi-cards">';
         echo '<section><h2>۱. Collector محلی <span class="badge success">پیشنهادی</span></h2>'
@@ -645,6 +675,15 @@ function hardware_inventory_render_page(): never
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، سیاست انتقال و هش بسته</a></div></section>';
         echo '</div>';
 
+        if (!function_exists('ldap_connect')) {
+            echo '<section class="hwi-card" style="border-color:#f0c9c4;background:#fff7f6">'
+                . '<h2 style="color:#b42318">افزونهٔ LDAP در PHP فعال نیست</h2>'
+                . '<p>همهٔ کارهای دامنه (دریافت فهرست، بررسی آنلاین، ثبت هویت و گزارش پوشش) به این افزونه نیاز دارند. '
+                . 'در <code dir="ltr">php.ini</code> خط <code dir="ltr">extension=ldap</code> را از حالت توضیح خارج کنید و Apache را ری‌استارت کنید.</p>'
+                . '<p class="muted">پس از فعال‌شدن، وضعیت این بخش سبز می‌شود: '
+                . '<code dir="ltr">php -m | findstr ldap</code></p></section>';
+        }
+
         if ($domainComputers !== []) {
             echo '<section class="hwi-card"><h2>رایانه‌های دامنه — انتخاب و عملیات</h2>'
                 . '<p class="muted">فقط رایانه‌های تیک‌خورده پردازش می‌شوند.</p>';
@@ -675,10 +714,13 @@ function hardware_inventory_render_page(): never
             echo '</tbody></table></div><div class="hwi-actions">'
                 . '<button class="button secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین‌بودن انتخاب‌شده‌ها</button>'
                 . '<button class="button secondary" type="submit" name="hwi_action" value="register_domain_selected">ثبت هویت Agent</button>';
-            if ($hwiSecurePage) {
-                echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent</button>';
-            } else {
+            $agentReady = function_exists('hwi_agent_package_ready') && hwi_agent_package_ready();
+            if (!$hwiSecurePage) {
                 echo '<button class="button" type="button" disabled>نصب خودکار فقط در HTTPS</button>';
+            } elseif (!$agentReady) {
+                echo '<button class="button" type="button" disabled title="بستهٔ Agent روی سرور نیست">نصب خودکار (بستهٔ Agent نصب نشده)</button>';
+            } else {
+                echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent</button>';
             }
             echo '</div><p class="muted">نصب خودکار با SMB و PowerShell Remoting انجام می‌شود؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p></form></section>';
         }
@@ -714,11 +756,26 @@ function hardware_inventory_render_page(): never
         }
         if ($agents === []) echo '<div class="empty-state">Agent منطبقی پیدا نشد. برای ثبت دستگاه جدید، ابتدا ابزار CLI ساخت Agent را اجرا کنید.</div>';
         echo '</section>';
-        if ($agentTotal > $pageSize) {
+        $agentPages = (int) ceil($agentTotal / $pageSize);
+        if ($agentPages > 1) {
+            // Window of pages around the current one: a thousand computers must not
+            // print a thousand links.
+            $window = [];
+            for ($p = 1; $p <= $agentPages; $p++) {
+                if ($p === 1 || $p === $agentPages || abs($p - $agentPage) <= 3) {
+                    $window[] = $p;
+                }
+            }
             echo '<nav class="form-row" aria-label="صفحه‌بندی دستگاه‌ها" style="justify-content:center;margin:14px 0">';
-            for ($p = 1; $p <= (int) ceil($agentTotal / $pageSize); $p++) {
-                if ($p === $agentPage) echo '<strong class="button" aria-current="page">' . $p . '</strong>';
-                else echo '<a class="button secondary" href="hardware-inventory.php?q=' . rawurlencode($search) . '&amp;page_no=' . $p . '">' . $p . '</a>';
+            $previousP = 0;
+            foreach ($window as $p) {
+                if ($previousP !== 0 && $p - $previousP > 1) echo '<span class="muted">…</span>';
+                if ($p === $agentPage) {
+                    echo '<strong class="button" aria-current="page">' . $p . '</strong>';
+                } else {
+                    echo '<a class="button secondary" href="hardware-inventory.php?q=' . rawurlencode($search) . '&amp;page_no=' . $p . '">' . $p . '</a>';
+                }
+                $previousP = $p;
             }
             echo '</nav>';
         }

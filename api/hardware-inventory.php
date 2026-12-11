@@ -251,7 +251,7 @@ try {
     $payloadHash = hash('sha256', $raw);
     $safeHostname = function_exists('mb_substr') ? mb_substr($hostname, 0, 190) : substr($hostname, 0, 190);
     $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json)
-        VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)');
+        VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), captured_at=VALUES(captured_at), received_at=NOW()');
     $s->execute([$agentId, $captured, $payloadHash, $raw]);
     $snapshotId = (int) $pdo->lastInsertId();
 

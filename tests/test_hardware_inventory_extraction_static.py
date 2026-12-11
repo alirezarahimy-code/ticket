@@ -211,6 +211,36 @@ check("AllowInsecureHttp" in options_src and "AllowInsecureHttp" in transport_sr
 check("--print-payload" in program_src, "Agent has no standalone payload verification mode")
 check("agent-manifest.json" in build_src, "build kit does not emit a manifest")
 
+# ------------------------------------------------ regressions reported by the audit (1.63.13)
+page_full = read(ROOT / "modules/hardware-inventory/Page.php")
+ingest_full = read(ROOT / "modules/hardware-inventory/Ingest.php")
+domain_full = read(ROOT / "modules/hardware-inventory/DomainIntegration.php")
+entry_full = read(ROOT / "hardware-inventory.php")
+
+check("$inboxResults = $_SESSION['hwi_inbox_results_once']" in page_full,
+      "the inbox result card reads an undefined variable")
+check("function_exists('excel_download')" not in page_full,
+      "the device export still depends on index.php's excel_download()")
+check("hwi_agent_package_ready()" in page_full and "function hwi_agent_package_ready" in domain_full,
+      "the remote install button is not gated on a real Agent package")
+check("mkdir($dir, 0775, true)" in ingest_full, "the collector inbox is never created")
+check("hwi_is_https()" in page_full and "hwi_is_https()" in domain_full,
+      "HTTPS detection is not centralised")
+check("require_permission('hardware_inventory.manage')" in entry_full,
+      "the self-test page does not require the manage permission")
+check("hwi_stream_csv" not in read(ROOT / "modules/hardware-inventory/Views.php"),
+      "the dead CSV streamer is still shipped")
+check((ROOT / "migrations/050-hardware-inventory-drop-legacy-payload-fulltext.sql").is_file(),
+      "migration 050 (drop legacy payload FULLTEXT) is missing")
+check("setting('hwi_snapshot_max', '0')" in ingest_full and "if ($cap > 0)" in ingest_full,
+      "snapshots are still deleted without an explicit administrator choice")
+check("save_retention" in page_full and "save_retention" in read(ROOT / "modules/hardware-inventory/Views.php"),
+      "the retention policy has no UI")
+check("captured_at=VALUES(captured_at)" in read(ROOT / "api/hardware-inventory.php"),
+      "a repeated API payload does not refresh captured_at")
+check("'unrecorded'" in read(ROOT / "modules/hardware-inventory/Diagnostics.php"),
+      "diagnostics cannot distinguish an unrecorded-but-working migration")
+
 # ---------------------------------------------------------------- reporting
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")
