@@ -63,13 +63,25 @@ function hwi_styles(): string
         . '.hwi-cards .stat-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:right}'
         . '.hwi-cards .stat-card strong{font-size:1.05rem}'
         . '.hwi-cards .stat-card span{font-size:12.5px;line-height:1.85;color:var(--muted,#5b6b63)}'
-        . '.hwi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;align-items:start;margin:14px 0}'
-        . '.hwi-cards>section:not(.page-heading),.hwi-cards>.card{margin:0!important;padding:18px;border-radius:16px;'
-        . 'border:1px solid var(--line,#e3e9e5);background:var(--white,#fff)}'
-        . '.hwi-cards>.page-heading,.hwi-cards>nav,.hwi-cards>.hwi-wide,.hwi-cards>section.hwi-wide{grid-column:1/-1}'
-        // :has() stays in its own @supports block: an unsupported selector inside a comma list
-        // would invalidate the whole rule and squeeze every card into a narrow column.
-        . '@supports selector(:has(*)){.hwi-cards>section:has(.table-scroll){grid-column:1/-1}}'
+        // Every tab shows its cards as full-width landscape strips: the title sits in a
+        // narrow column and the content fills the rest, so nothing is squeezed anymore.
+        . '.hwi-cards{display:grid;grid-template-columns:1fr;gap:14px;align-items:stretch;margin:14px 0}'
+        . '.hwi-cards>section,.hwi-cards>.card{display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);'
+        . 'column-gap:20px;row-gap:8px;align-items:start}'
+        . '.hwi-cards>section>h2,.hwi-cards>section>h3,.hwi-cards>.card>h2,.hwi-cards>.card>h3{grid-column:1;'
+        . 'font-size:15px;line-height:1.7;align-self:start;margin:0}'
+        . '.hwi-cards>section>*:not(h2):not(h3),.hwi-cards>.card>*:not(h2):not(h3){grid-column:2}'
+        . '.hwi-cards>section>p,.hwi-cards>.card>p{margin:0 0 6px}'
+        . '.hwi-cards>section.hwi-wide,.hwi-cards>.card.hwi-wide{grid-template-columns:1fr}'
+        // A card that carries a wide table (or has no heading) becomes a single full-width column.
+        . '@supports selector(:has(*)){'
+        . '.hwi-cards>section:has(.table-scroll),.hwi-cards>.card:has(.table-scroll),'
+        . '.hwi-cards>section:not(:has(>h2)):not(:has(>h3)),.hwi-cards>.card:not(:has(>h2)):not(:has(>h3)){grid-template-columns:1fr}'
+        . '.hwi-cards>section:has(.table-scroll)>*,.hwi-cards>.card:has(.table-scroll)>*,'
+        . '.hwi-cards>section:not(:has(>h2)):not(:has(>h3))>*,.hwi-cards>.card:not(:has(>h2)):not(:has(>h3))>*{grid-column:1}}'
+        . '@media (max-width:820px){.hwi-cards>section,.hwi-cards>.card{grid-template-columns:1fr;row-gap:6px}'
+        . '.hwi-cards>section>h2,.hwi-cards>section>h3,.hwi-cards>.card>h2,.hwi-cards>.card>h3,'
+        . '.hwi-cards>section>*:not(h2):not(h3),.hwi-cards>.card>*:not(h2):not(h3){grid-column:1}}'
         . '.hwi-card{padding:18px;border-radius:16px;border:1px solid var(--line,#e3e9e5);background:var(--white,#fff);margin:14px 0}'
         . '.hwi-cards h2,.hwi-card h2,.hwi-cards h3{margin:0 0 8px;font-size:16px;line-height:1.6}'
         . '.hwi-cards p,.hwi-card p{margin:6px 0;line-height:1.9}'

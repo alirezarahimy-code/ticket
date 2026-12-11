@@ -2472,8 +2472,8 @@ hwi_inbox_cleanup	function	modules/hardware-inventory/Ingest.php	467	other
 hwi_value_html	function	modules/hardware-inventory/Page.php	15	other
 hwi_behavior_script	function	modules/hardware-inventory/Page.php	25	other
 hwi_styles	function	modules/hardware-inventory/Page.php	44	other
-hwi_record_event	function	modules/hardware-inventory/Page.php	91	other
-hardware_inventory_render_page	function	modules/hardware-inventory/Page.php	105	other
+hwi_record_event	function	modules/hardware-inventory/Page.php	103	other
+hardware_inventory_render_page	function	modules/hardware-inventory/Page.php	117	other
 hwi_profile_sections	function	modules/hardware-inventory/Profile.php	9	other
 hwi_profile_path	function	modules/hardware-inventory/Profile.php	19	other
 hwi_profile_text	function	modules/hardware-inventory/Profile.php	29	other

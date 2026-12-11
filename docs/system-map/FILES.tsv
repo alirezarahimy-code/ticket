@@ -362,7 +362,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	336	35571
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	346	36622
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -572,7 +572,7 @@ modules/hardware-inventory/Diagnostics.php	other	131	4751
 modules/hardware-inventory/DomainIntegration.php	other	736	38427
 modules/hardware-inventory/Export.php	other	79	3143
 modules/hardware-inventory/Ingest.php	other	482	27558
-modules/hardware-inventory/Page.php	other	861	77032
+modules/hardware-inventory/Page.php	other	873	78092
 modules/hardware-inventory/Profile.php	other	479	36048
 modules/hardware-inventory/README-FA.md	other	170	25044
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
