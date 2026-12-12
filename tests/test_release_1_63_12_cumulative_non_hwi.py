@@ -55,6 +55,9 @@ REQUIRED_RELEASE_FILES = {
 POST_RELEASE_16313_WORKTREE_CHANGES = {
     ".env.example",
     "README.md",
+    # 1.63.13 adds the module tables to the fresh-install schema (043-050 baseline),
+    # so the frozen 1.63.12 ZIP intentionally differs from the current worktree here.
+    "install-empty-db.sql",
     "index.php",
     "lib/release-notes.php",
     "lib/render.php",

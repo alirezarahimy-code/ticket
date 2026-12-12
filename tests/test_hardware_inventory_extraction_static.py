@@ -2,7 +2,8 @@
 """Static guard for the Hardware Inventory profile extraction (1.63.13).
 
 The module promises a complete identification sheet ("شناسنامه"): 79 fields of
-which 51 are collected automatically and 28 are filled by the administrator.
+which 57 are collected automatically (3 of them — the switch triple — may be
+corrected by the operator) and 22 are filled by the administrator.
 These checks fail if an automatic field silently loses its producer, if the two
 collectors drift apart, or if a field-specific extraction fix is reverted.
 
@@ -55,8 +56,11 @@ manual_fields = [f["key"] for s in sections for f in s["fields"] if not f.get("a
 all_fields = auto_fields + manual_fields
 
 check(len(all_fields) == 79, f"expected 79 profile fields, found {len(all_fields)}")
-check(len(auto_fields) == 51, f"expected 51 automatic fields, found {len(auto_fields)}")
-check(len(manual_fields) == 28, f"expected 28 manual fields, found {len(manual_fields)}")
+check(len(auto_fields) == 57, f"expected 57 automatic fields, found {len(auto_fields)}")
+check(len(manual_fields) == 22, f"expected 22 manual fields, found {len(manual_fields)}")
+editable_fields = [f["key"] for s2 in sections for f in s2["fields"] if f.get("editable")]
+check(editable_fields == ["switch_name", "switch_ip", "switch_port"],
+      f"the switch triple must be the only correctable automatic fields, found {editable_fields}")
 check(len(set(all_fields)) == len(all_fields), "duplicate field key in the profile catalog")
 
 # ------------------------------------------------- automatic value producer
@@ -93,6 +97,20 @@ check("hwi_profile_os_version" in profile_src, "os_version de-duplication helper
 check("(Build ' . $build . ')" in profile_src, "os_version must not repeat the build number")
 check("MemoryBytes" in profile_src, "profile no longer prefers registry GPU memory")
 check("$value === 4294967295.0" in profile_src, "GPU AdapterRAM sentinel must be exact (0xFFFFFFFF), not a >= comparison")
+check("hwi_profile_auto_values(array $payload, ?array $viewer = null)" in profile_src,
+      "the registrar of an automatic sheet is no longer resolved from the viewing operator")
+check("hwi_profile_jalali_today" in profile_src and "registry_date" in profile_src,
+      "the automatic registration date lost its Jalali producer")
+check("function hwi_profile_auto_overrides" in profile_src and "function hwi_profile_apply_overrides" in profile_src,
+      "the operator corrections on the switch triple have no storage path")
+check("function hwi_profile_counts" in profile_src, "the field counters are not derived from the catalog")
+page_src_extra = read(ROOT / "modules/hardware-inventory/Page.php")
+check("name=\"profile_editable[" in page_src_extra and "'editable'" in page_src_extra,
+      "the switch triple is not rendered as an editable automatic field")
+check("hwi_profile_apply_overrides($autoValues, $profileAutoOverrides)" in page_src_extra,
+      "the saved switch corrections are not applied to the identification sheet")
+check("hwi_profile_apply_overrides($exportAutoValues, $exportOverrides)" in page_src_extra,
+      "the Excel export ignores the saved switch corrections")
 check("HardwareInformation.qwMemorySize" in ps1_src, "PowerShell GPU memory registry lookup missing")
 check("HardwareInformation.qwMemorySize" in enrich_src, "Agent GPU memory registry lookup missing")
 check("InventoryEnrichment.ApplyGpuMemory(gpu);" in cs_src, "Agent does not apply GPU memory enrichment")
@@ -252,11 +270,18 @@ profile_json = json.loads(profile_src.split("<<<'HWI_PROFILE_JSON'\n", 1)[1].spl
 section_titles = {sec["key"]: sec["title"] for sec in profile_json}
 all_field_map = {f["key"]: f for sec in profile_json for f in sec["fields"]}
 for switch_key, switch_label in (("switch_name", "نام سوییچ"), ("switch_ip", "آی‌پی سوییچ"), ("switch_port", "پورت متصل به سوییچ")):
-    check(switch_key in all_field_map, f"the profile lost the operator field {switch_key}")
+    check(switch_key in all_field_map, f"the profile lost the field {switch_key}")
     check(all_field_map.get(switch_key, {}).get("label") == switch_label, f"{switch_key} label changed")
-    check(all_field_map.get(switch_key, {}).get("auto") is False, f"{switch_key} must stay an operator field")
+    check(all_field_map.get(switch_key, {}).get("auto") is True, f"{switch_key} must be filled from the collection")
+    check(all_field_map.get(switch_key, {}).get("editable") is True, f"{switch_key} must stay correctable by the operator")
 check("d_switch" in section_titles and section_titles.get("d_switch") == "اتصال به سوییچ",
       "the switch fields are not grouped in their own section")
+check("ReadSwitchInfo" in cs_src and "switch=switchInfo" in cs_src,
+      "the Windows Agent no longer sends the switch block the sheet reads")
+check("MSFT_NetLldpData" in cs_src and "MSFT_NetLldpData" in ps1_src,
+      "the two collectors disagree about where the switch data comes from")
+check("Get-SwitchInfo" in ps1_src and "switch = $switchInfo" in ps1_src,
+      "the PowerShell collector no longer sends the switch block")
 
 # --------------------------------------------- 32-bit safe sizes (real run fix)
 check("(float) $value" in profile_src and "(int) $value" not in profile_src.split("$bytes = static function")[1][:400],
@@ -302,5 +327,5 @@ if failures:
         print("  -", item)
     sys.exit(1)
 
-print(f"PASS — {checks} checks: 79 profile fields (51 automatic / 28 manual) all have a producer,"
+print(f"PASS — {checks} checks: 79 profile fields (57 automatic / 22 manual) all have a producer,"
       " both collectors agree, and the extraction fixes are in place.")

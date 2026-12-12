@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/bootstrap.php';
 require_once dirname(__DIR__) . '/modules/hardware-inventory/AssetBridge.php';
+require_once dirname(__DIR__) . '/modules/hardware-inventory/Ingest.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -251,9 +252,12 @@ try {
     $n->execute([$agentId, $nonce]);
     $payloadHash = hash('sha256', $raw);
     $safeHostname = function_exists('mb_substr') ? mb_substr($hostname, 0, 190) : substr($hostname, 0, 190);
-    $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json)
-        VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), captured_at=VALUES(captured_at), received_at=NOW()');
-    $s->execute([$agentId, $captured, $payloadHash, $raw]);
+    // The computer list searches search_text only (migration 049); without this the
+    // Agent path stored snapshots that no serial or software search could ever find.
+    $searchText = hwi_ingest_search_text($payload);
+    $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json,search_text)
+        VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), captured_at=VALUES(captured_at), received_at=NOW(), search_text=VALUES(search_text)');
+    $s->execute([$agentId, $captured, $payloadHash, $raw, $searchText]);
     $snapshotId = (int) $pdo->lastInsertId();
 
     $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");

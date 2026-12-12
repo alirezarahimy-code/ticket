@@ -41,3 +41,4 @@ builder.Services.AddSingleton<InventoryCollector>();
 builder.Services.AddHttpClient<InventoryTransport>(client => client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddHostedService<InventoryWorker>();
 await builder.Build().RunAsync();
+return 0;

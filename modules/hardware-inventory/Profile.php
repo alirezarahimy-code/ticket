@@ -11,7 +11,7 @@ function hwi_profile_sections(): array
     static $sections = null;
     if ($sections === null) {
         $sections = json_decode(<<<'HWI_PROFILE_JSON'
-[{"key":"g_plaque","title":"پلاک‌ها و پلمپ","fields":[{"key":"plaque_number","label":"شماره پلاک کیس","type":"text","auto":false,"full":false},{"key":"plaque_monitor","label":"شماره پلاک مانیتور","type":"text","auto":false,"full":false},{"key":"plaque_printer","label":"شماره پلاک پرینتر","type":"text","auto":false,"full":false},{"key":"plaque_printer2","label":"شماره پلاک پرینتر ۲ (در صورت لزوم)","type":"text","auto":false,"full":false},{"key":"plaque_scanner","label":"شماره پلاک اسکنر","type":"text","auto":false,"full":false},{"key":"case_seal","label":"شماره پلمپ‌های کیس","type":"textarea","auto":false,"full":true}]},{"key":"meta","title":"مشخصات ثبت","fields":[{"key":"record_number","label":"شماره شناسنامه","type":"text","auto":false,"full":false},{"key":"registrar_name","label":"نام کاربر (ثبت‌کننده)","type":"text","auto":false,"full":false},{"key":"registry_date","label":"تاریخ ثبت","type":"date","auto":false,"full":false}]},{"key":"a_user","title":"مشخصات محیط کاری و کاربر رایانه","fields":[{"key":"unit_name","label":"نام واحد","type":"text","auto":false,"full":false},{"key":"computer_type","label":"نوع رایانه","type":"text","auto":true,"full":false},{"key":"user_login","label":"نام کاربری","type":"text","auto":true,"full":false},{"key":"owner_full_name","label":"نام و نام خانوادگی","type":"text","auto":false,"full":false},{"key":"education","label":"رشته تحصیلی","type":"text","auto":false,"full":false},{"key":"phone","label":"شماره تماس","type":"text","auto":false,"full":false},{"key":"degree","label":"مدرک تحصیلی","type":"select","auto":false,"full":false,"options":["","زیر دیپلم","دیپلم","کاردانی","کارشناسی","کارشناسی ارشد","دکتری","سایر"]},{"key":"skill_level","label":"تسلط کاربر","type":"select","auto":false,"full":false,"options":["","مبتدی","متوسط","خوب","حرفه‌ای","نامشخص"]},{"key":"personnel_number","label":"شماره پرسنلی","type":"text","auto":false,"full":false},{"key":"training_skills","label":"دوره‌ها و مهارت‌های گذرانده‌شده کاربر در زمینه IT (ICDL، …) و دیگر مهارت‌ها","type":"textarea","auto":false,"full":true},{"key":"secure_info","label":"در صورتی که اطلاعات مهم و محرمانه روی رایانه ذخیره می‌شود، توضیح مختصری دهید","type":"textarea","auto":false,"full":true},{"key":"unit_software","label":"نرم‌افزارهای مرتبط با کل واحد (عنوان نرم‌افزار - کاربرد - شرکت سازنده)","type":"textarea","auto":false,"full":true}]},{"key":"b_os","title":"مشخصات سیستم‌عامل","fields":[{"key":"os_name","label":"سیستم‌عامل","type":"text","auto":true,"full":false},{"key":"hostname","label":"نام کامپیوتر","type":"text","auto":true,"full":false},{"key":"machine_serial","label":"سریال دستگاه (BIOS)","type":"text","auto":true,"full":false},{"key":"machine_model","label":"مدل دستگاه","type":"text","auto":true,"full":false},{"key":"windows_serial","label":"شناسه ویندوز (SerialNumber؛ نه کلید محصول)","type":"text","auto":true,"full":false},{"key":"os_version","label":"نسخه","type":"text","auto":true,"full":false},{"key":"os_install_path","label":"محل نصب","type":"text","auto":true,"full":false},{"key":"user_count","label":"تعداد پروفایل‌های کاربری","type":"text","auto":true,"full":false},{"key":"os_install_date","label":"تاریخ نصب","type":"date","auto":true,"full":false}]},{"key":"c_hw","title":"سخت‌افزار","fields":[{"key":"disk1_model","label":"هارد دیسک ۱","type":"text","auto":true,"full":false},{"key":"disk1_capacity","label":"ظرفیت هارد ۱","type":"text","auto":true,"full":false},{"key":"disk1_serial","label":"سریال هارد ۱","type":"text","auto":true,"full":false},{"key":"disk2_model","label":"هارد دیسک ۲","type":"text","auto":true,"full":false},{"key":"disk2_capacity","label":"ظرفیت هارد ۲","type":"text","auto":true,"full":false},{"key":"disk2_serial","label":"سریال هارد ۲","type":"text","auto":true,"full":false},{"key":"motherboard_model","label":"سازنده مادربرد","type":"text","auto":true,"full":false},{"key":"motherboard_product","label":"مدل مادربرد","type":"text","auto":true,"full":false},{"key":"motherboard_serial","label":"سریال مادربرد","type":"text","auto":true,"full":false},{"key":"cpu_model","label":"CPU","type":"text","auto":true,"full":false},{"key":"cpu_serial","label":"شناسه پردازنده (ProcessorId)","type":"text","auto":true,"full":false},{"key":"cpu_cores","label":"هسته","type":"text","auto":true,"full":false},{"key":"ram1","label":"RAM ۱","type":"text","auto":true,"full":false},{"key":"ram2","label":"RAM ۲","type":"text","auto":true,"full":false},{"key":"ram_total","label":"ظرفیت کل RAM","type":"text","auto":true,"full":false},{"key":"gpu1_model","label":"کارت گرافیک ۱","type":"text","auto":true,"full":false},{"key":"gpu1_memory","label":"حافظه گرافیک ۱","type":"text","auto":true,"full":false},{"key":"gpu2_model","label":"کارت گرافیک ۲","type":"text","auto":true,"full":false},{"key":"gpu2_memory","label":"حافظه گرافیک ۲","type":"text","auto":true,"full":false},{"key":"audio","label":"کارت صدا","type":"text","auto":true,"full":false}]},{"key":"d_net","title":"شبکه و مکان استقرار","fields":[{"key":"ip_address","label":"IP","type":"text","auto":true,"full":false},{"key":"mac_address","label":"مک آدرس","type":"text","auto":true,"full":false},{"key":"netcard","label":"کارت شبکه","type":"text","auto":true,"full":false},{"key":"net_node","label":"شماره نود شبکه","type":"text","auto":false,"full":false},{"key":"connected_internet","label":"متصل به اینترنت","type":"bool","auto":false,"full":false},{"key":"connected_network","label":"متصل به شبکه","type":"bool","auto":true,"full":false},{"key":"lock_usb","label":"قفل شده USB","type":"bool","auto":false,"full":false},{"key":"lock_case","label":"پلمپ شده کیس","type":"bool","auto":false,"full":false},{"key":"lock_cd_dvd","label":"قفل CD-DVD R/W","type":"bool","auto":false,"full":false}]},{"key":"d_switch","title":"اتصال به سوییچ","fields":[{"key":"switch_name","label":"نام سوییچ","type":"text","auto":false,"full":false},{"key":"switch_ip","label":"آی‌پی سوییچ","type":"text","auto":false,"full":false},{"key":"switch_port","label":"پورت متصل به سوییچ","type":"text","auto":false,"full":false}]},{"key":"e_peripheral","title":"تجهیزات جانبی","fields":[{"key":"monitor_model","label":"مدل مانیتور","type":"text","auto":true,"full":false},{"key":"printer_model","label":"مدل پرینتر","type":"text","auto":true,"full":false},{"key":"scanner_model","label":"مدل اسکنر","type":"text","auto":true,"full":false},{"key":"keyboard_model","label":"مدل صفحه‌کلید","type":"text","auto":true,"full":false},{"key":"mouse_model","label":"مدل ماوس","type":"text","auto":true,"full":false},{"key":"barcode_reader","label":"بارکدخوان","type":"text","auto":true,"full":false}]},{"key":"f_case","title":"کیس، پاور و آنتی‌ویروس","fields":[{"key":"antivirus","label":"آنتی‌ویروس","type":"text","auto":true,"full":false},{"key":"power_model","label":"مدل پاور","type":"text","auto":false,"full":false},{"key":"case_model","label":"مدل کیس","type":"text","auto":true,"full":false}]},{"key":"h_ad","title":"اطلاعات دامنه (Active Directory)","fields":[{"key":"ad_dn","label":"مسیر در دامنه (DN / OU)","type":"text","auto":true,"full":true},{"key":"ad_os","label":"سیستم‌عامل طبق دامنه","type":"text","auto":true,"full":false},{"key":"ad_os_version","label":"نسخه طبق دامنه","type":"text","auto":true,"full":false},{"key":"ad_last_logon","label":"آخرین ورود در دامنه","type":"date","auto":true,"full":false},{"key":"ad_last_seen","label":"آخرین مشاهدهٔ آنلاین","type":"date","auto":true,"full":false},{"key":"ad_scanned_at","label":"آخرین بررسی شبکه","type":"date","auto":true,"full":false},{"key":"ad_online","label":"در شبکه آنلاین است","type":"bool","auto":true,"full":false},{"key":"ad_description","label":"توضیحات دامنه","type":"text","auto":true,"full":true}]}]
+[{"key":"g_plaque","title":"پلاک‌ها و پلمپ","fields":[{"key":"plaque_number","label":"شماره پلاک کیس","type":"text","auto":false,"full":false},{"key":"plaque_monitor","label":"شماره پلاک مانیتور","type":"text","auto":false,"full":false},{"key":"plaque_printer","label":"شماره پلاک پرینتر","type":"text","auto":false,"full":false},{"key":"plaque_printer2","label":"شماره پلاک پرینتر ۲ (در صورت لزوم)","type":"text","auto":false,"full":false},{"key":"plaque_scanner","label":"شماره پلاک اسکنر","type":"text","auto":false,"full":false},{"key":"case_seal","label":"شماره پلمپ‌های کیس","type":"textarea","auto":false,"full":true}]},{"key":"meta","title":"مشخصات ثبت","fields":[{"key":"record_number","label":"شماره شناسنامه","type":"text","auto":true,"full":false},{"key":"registrar_name","label":"نام کاربر (ثبت‌کننده)","type":"text","auto":true,"full":false},{"key":"registry_date","label":"تاریخ ثبت","type":"text","auto":true,"full":false}]},{"key":"a_user","title":"مشخصات محیط کاری و کاربر رایانه","fields":[{"key":"unit_name","label":"نام واحد","type":"text","auto":false,"full":false},{"key":"computer_type","label":"نوع رایانه","type":"text","auto":true,"full":false},{"key":"user_login","label":"نام کاربری","type":"text","auto":true,"full":false},{"key":"owner_full_name","label":"نام و نام خانوادگی","type":"text","auto":false,"full":false},{"key":"education","label":"رشته تحصیلی","type":"text","auto":false,"full":false},{"key":"phone","label":"شماره تماس","type":"text","auto":false,"full":false},{"key":"degree","label":"مدرک تحصیلی","type":"select","auto":false,"full":false,"options":["","زیر دیپلم","دیپلم","کاردانی","کارشناسی","کارشناسی ارشد","دکتری","سایر"]},{"key":"skill_level","label":"تسلط کاربر","type":"select","auto":false,"full":false,"options":["","مبتدی","متوسط","خوب","حرفه‌ای","نامشخص"]},{"key":"personnel_number","label":"شماره پرسنلی","type":"text","auto":false,"full":false},{"key":"training_skills","label":"دوره‌ها و مهارت‌های گذرانده‌شده کاربر در زمینه IT (ICDL، …) و دیگر مهارت‌ها","type":"textarea","auto":false,"full":true},{"key":"secure_info","label":"در صورتی که اطلاعات مهم و محرمانه روی رایانه ذخیره می‌شود، توضیح مختصری دهید","type":"textarea","auto":false,"full":true},{"key":"unit_software","label":"نرم‌افزارهای مرتبط با کل واحد (عنوان نرم‌افزار - کاربرد - شرکت سازنده)","type":"textarea","auto":false,"full":true}]},{"key":"b_os","title":"مشخصات سیستم‌عامل","fields":[{"key":"os_name","label":"سیستم‌عامل","type":"text","auto":true,"full":false},{"key":"hostname","label":"نام کامپیوتر","type":"text","auto":true,"full":false},{"key":"machine_serial","label":"سریال دستگاه (BIOS)","type":"text","auto":true,"full":false},{"key":"machine_model","label":"مدل دستگاه","type":"text","auto":true,"full":false},{"key":"windows_serial","label":"شناسه ویندوز (SerialNumber؛ نه کلید محصول)","type":"text","auto":true,"full":false},{"key":"os_version","label":"نسخه","type":"text","auto":true,"full":false},{"key":"os_install_path","label":"محل نصب","type":"text","auto":true,"full":false},{"key":"user_count","label":"تعداد پروفایل‌های کاربری","type":"text","auto":true,"full":false},{"key":"os_install_date","label":"تاریخ نصب","type":"date","auto":true,"full":false}]},{"key":"c_hw","title":"سخت‌افزار","fields":[{"key":"disk1_model","label":"هارد دیسک ۱","type":"text","auto":true,"full":false},{"key":"disk1_capacity","label":"ظرفیت هارد ۱","type":"text","auto":true,"full":false},{"key":"disk1_serial","label":"سریال هارد ۱","type":"text","auto":true,"full":false},{"key":"disk2_model","label":"هارد دیسک ۲","type":"text","auto":true,"full":false},{"key":"disk2_capacity","label":"ظرفیت هارد ۲","type":"text","auto":true,"full":false},{"key":"disk2_serial","label":"سریال هارد ۲","type":"text","auto":true,"full":false},{"key":"motherboard_model","label":"سازنده مادربرد","type":"text","auto":true,"full":false},{"key":"motherboard_product","label":"مدل مادربرد","type":"text","auto":true,"full":false},{"key":"motherboard_serial","label":"سریال مادربرد","type":"text","auto":true,"full":false},{"key":"cpu_model","label":"CPU","type":"text","auto":true,"full":false},{"key":"cpu_serial","label":"شناسه پردازنده (ProcessorId)","type":"text","auto":true,"full":false},{"key":"cpu_cores","label":"هسته","type":"text","auto":true,"full":false},{"key":"ram1","label":"RAM ۱","type":"text","auto":true,"full":false},{"key":"ram2","label":"RAM ۲","type":"text","auto":true,"full":false},{"key":"ram_total","label":"ظرفیت کل RAM","type":"text","auto":true,"full":false},{"key":"gpu1_model","label":"کارت گرافیک ۱","type":"text","auto":true,"full":false},{"key":"gpu1_memory","label":"حافظه گرافیک ۱","type":"text","auto":true,"full":false},{"key":"gpu2_model","label":"کارت گرافیک ۲","type":"text","auto":true,"full":false},{"key":"gpu2_memory","label":"حافظه گرافیک ۲","type":"text","auto":true,"full":false},{"key":"audio","label":"کارت صدا","type":"text","auto":true,"full":false}]},{"key":"d_net","title":"شبکه و مکان استقرار","fields":[{"key":"ip_address","label":"IP","type":"text","auto":true,"full":false},{"key":"mac_address","label":"مک آدرس","type":"text","auto":true,"full":false},{"key":"netcard","label":"کارت شبکه","type":"text","auto":true,"full":false},{"key":"net_node","label":"شماره نود شبکه","type":"text","auto":false,"full":false},{"key":"connected_internet","label":"متصل به اینترنت","type":"bool","auto":false,"full":false},{"key":"connected_network","label":"متصل به شبکه","type":"bool","auto":true,"full":false},{"key":"lock_usb","label":"قفل شده USB","type":"bool","auto":false,"full":false},{"key":"lock_case","label":"پلمپ شده کیس","type":"bool","auto":false,"full":false},{"key":"lock_cd_dvd","label":"قفل CD-DVD R/W","type":"bool","auto":false,"full":false}]},{"key":"e_peripheral","title":"تجهیزات جانبی","fields":[{"key":"monitor_model","label":"مدل مانیتور","type":"text","auto":true,"full":false},{"key":"printer_model","label":"مدل پرینتر","type":"text","auto":true,"full":false},{"key":"scanner_model","label":"مدل اسکنر","type":"text","auto":true,"full":false},{"key":"keyboard_model","label":"مدل صفحه‌کلید","type":"text","auto":true,"full":false},{"key":"mouse_model","label":"مدل ماوس","type":"text","auto":true,"full":false},{"key":"barcode_reader","label":"بارکدخوان","type":"text","auto":true,"full":false}]},{"key":"f_case","title":"کیس، پاور و آنتی‌ویروس","fields":[{"key":"antivirus","label":"آنتی‌ویروس","type":"text","auto":true,"full":false},{"key":"power_model","label":"مدل پاور","type":"text","auto":false,"full":false},{"key":"case_model","label":"مدل کیس","type":"text","auto":true,"full":false}]},{"key":"d_switch","title":"اتصال به سوییچ","fields":[{"key":"switch_name","label":"نام سوییچ","type":"text","auto":true,"editable":true,"full":false},{"key":"switch_ip","label":"آی‌پی سوییچ","type":"text","auto":true,"editable":true,"full":false},{"key":"switch_port","label":"پورت متصل به سوییچ","type":"text","auto":true,"editable":true,"full":false}]},{"key":"h_ad","title":"اطلاعات دامنه (Active Directory)","fields":[{"key":"ad_dn","label":"مسیر در دامنه (DN / OU)","type":"text","auto":true,"full":true},{"key":"ad_os","label":"سیستم‌عامل طبق دامنه","type":"text","auto":true,"full":false},{"key":"ad_os_version","label":"نسخه طبق دامنه","type":"text","auto":true,"full":false},{"key":"ad_last_logon","label":"آخرین ورود در دامنه","type":"date","auto":true,"full":false},{"key":"ad_last_seen","label":"آخرین مشاهدهٔ آنلاین","type":"date","auto":true,"full":false},{"key":"ad_scanned_at","label":"آخرین بررسی شبکه","type":"date","auto":true,"full":false},{"key":"ad_online","label":"در شبکه آنلاین است","type":"bool","auto":true,"full":false},{"key":"ad_description","label":"توضیحات دامنه","type":"text","auto":true,"full":true}]}]
 HWI_PROFILE_JSON, true, 512, JSON_THROW_ON_ERROR);
     }
     return $sections;
@@ -33,6 +33,26 @@ function hwi_profile_text(mixed $value): string
     if (is_bool($value)) return $value ? 'بله' : 'خیر';
     if ($value === null) return '';
     return trim((string) $value);
+}
+
+/**
+ * Today's date in the solar (Jalali) calendar used by the identification sheet.
+ * Falls back to the Gregorian ISO date when the shared converter is unavailable.
+ */
+function hwi_profile_jalali_today(): string
+{
+    $gy = (int) date('Y');
+    $gm = (int) date('n');
+    $gd = (int) date('j');
+    if (function_exists('gregorian_to_jalali')) {
+        try {
+            [$jy, $jm, $jd] = gregorian_to_jalali($gy, $gm, $gd);
+            return sprintf('%04d/%02d/%02d', (int) $jy, (int) $jm, (int) $jd);
+        } catch (Throwable $e) {
+            // fall through to Gregorian
+        }
+    }
+    return date('Y-m-d');
 }
 
 /**
@@ -70,15 +90,6 @@ function hwi_profile_os_version(array $os): string
 }
 
 /** Convert the Agent's normalized payload to the legacy 51 automatic fields. */
-/**
- * Printer helpers, shared by the identification sheet and the device detail page.
- *
- * Windows reports “printers” that are not equipment at all (Microsoft Print to
- * PDF, OneNote, Evernote, XPS, fax…). They have no paper anywhere, so every view
- * hides them and lists only the real physical printer plus, when present, the
- * shared/network printer. The port is the strongest signal: a printer bound to a
- * real port is real, whatever its name says.
- */
 function hwi_printer_port_is_network(string $port): bool
 {
     $port = strtolower(trim($port));
@@ -135,12 +146,14 @@ function hwi_printers_visible(array $printers): array
     return $rows;
 }
 
-function hwi_profile_auto_values(array $payload): array
+function hwi_profile_auto_values(array $payload, ?array $viewer = null): array
 {
     $computer = is_array($payload['computer'] ?? null) ? $payload['computer'] : [];
     $os = is_array($payload['operating_system'] ?? null) ? $payload['operating_system'] : [];
     $bios = is_array($payload['bios'] ?? null) ? $payload['bios'] : [];
     $directory = is_array($payload['directory'] ?? null) ? $payload['directory'] : [];
+    // Switch data is optional: the Collector fills it from LLDP, older payloads have none.
+    $switch = is_array($payload['switch'] ?? null) ? $payload['switch'] : [];
     $rows = static function (string $key) use ($payload): array {
         $value = $payload[$key] ?? [];
         return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
@@ -175,9 +188,6 @@ function hwi_profile_auto_values(array $payload): array
         }
         return '';
     };
-    // Sizes are computed in floating point: a 2 TB disk is 2.0e12, which overflows
-    // the 32-bit integer PHP some shared hosts still run, and the old (int) cast
-    // silently turned both the capacity and the RAM total into an empty cell.
     $bytes = static function (mixed $value): string {
         if (!is_numeric($value)) return '';
         $size = (float) $value;
@@ -228,6 +238,13 @@ function hwi_profile_auto_values(array $payload): array
     if ($mac === '') $mac = $first($networks, 'MACAddress');
     $netcard = trim((string) ($primaryNetwork['Description'] ?? ''));
     if ($netcard === '') $netcard = $first($networks, 'Description');
+    // The default gateway is the nearest switch address when LLDP reports none.
+    $gatewayIp = '';
+    foreach ((array) ($primaryNetwork['DefaultIPGateway'] ?? []) as $gatewayCandidate) {
+        $gatewayIp = $usableIp($gatewayCandidate);
+        if ($gatewayIp !== '') break;
+    }
+    $switchIp = trim((string) ($switch['management_ip'] ?? '')) ?: $gatewayIp;
 
     // Summed in floating point for the same 32-bit reason as $bytes(): sixteen
     // gigabytes of RAM otherwise overflows and «ظرفیت کل RAM» stays blank.
@@ -277,13 +294,26 @@ function hwi_profile_auto_values(array $payload): array
         }
     }
 
+    $printerRows = $rows('printers');
+    $printerKind = static function (array $printer): string {
+        $port = strtolower(trim((string) ($printer['PortName'] ?? '')));
+        $network = !empty($printer['Network'])
+            || str_starts_with($port, '\\\\')
+            || str_starts_with($port, 'ip_') || str_starts_with($port, 'tcp')
+            || str_starts_with($port, 'wsd') || str_starts_with($port, 'npi')
+            || preg_match('/^\\d{1,3}(\\.\\d{1,3}){3}/', $port);
+        return $network ? 'network' : 'local';
+    };
+    // The virtual-printer rejection lives in one place (hwi_printers_visible) so the
+    // device card and the profile can never disagree about what a real printer is.
     $printerRows = hwi_printers_visible($rows('printers'));
-    // One row can carry both the physical printer and the shared one, so the sheet
-    // shows up to two — the physical device first, then the shared/network printer.
+    usort($printerRows, static fn(array $a, array $b): int =>
+        ($printerKind($a) === 'network' ? 1 : 0) <=> ($printerKind($b) === 'network' ? 1 : 0)
+    );
     $printerNames = [];
-    foreach (array_slice($printerRows, 0, 2) as $printerRow) {
-        $printerNames[] = trim((string) $printerRow['Name'])
-            . (hwi_printer_kind($printerRow) === 'network' ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)');
+    if (isset($printerRows[0])) {
+        $printerNames[] = trim((string) $printerRows[0]['Name'])
+            . ($printerKind($printerRows[0]) === 'network' ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)');
     }
     $scannerNames = [];
     $keyboardNames = [];
@@ -294,9 +324,7 @@ function hwi_profile_auto_values(array $payload): array
         $class = trim((string) ($device['PNPClass'] ?? ''));
         if ($name === '') continue;
         if (preg_match('/barcode|bar code|بارکد/i', $name)) $barcodeNames[] = $name;
-        // A barcode reader is reported as class "Image" too; listing it under both
-        // «مدل اسکنر» and «بارکدخوان» makes the sheet look like two devices.
-        if (preg_match('/scanner|image/i', $class . ' ' . $name) && !preg_match('/camera|webcam|دوربین|barcode|bar code|بارکد/i', $name)) $scannerNames[] = $name;
+        if (preg_match('/scanner|image/i', $class . ' ' . $name) && !preg_match('/camera|webcam|دوربین/i', $name)) $scannerNames[] = $name;
         if (stripos($class, 'keyboard') !== false || stripos($name, 'keyboard') !== false) $keyboardNames[] = $name;
         if (stripos($class, 'mouse') !== false || stripos($name, 'mouse') !== false) $mouseNames[] = $name;
     }
@@ -313,8 +341,30 @@ function hwi_profile_auto_values(array $payload): array
     $currentUser = trim((string) ($computer['current_user'] ?? ''));
     $currentUser = trim((string) preg_replace('/^.*\\\\/', '', $currentUser));
 
+    if (!is_array($viewer) && function_exists('current_user')) {
+        $viewer = current_user();
+    }
+    $registrarName = '';
+    if (is_array($viewer)) {
+        $registrarUsername = trim((string) ($viewer['username'] ?? ''));
+        $registrarFullName = trim((string) ($viewer['full_name'] ?? ''));
+        if ($registrarFullName === '') {
+            $registrarFullName = trim((string) ($viewer['first_name'] ?? '') . ' ' . (string) ($viewer['last_name'] ?? ''));
+        }
+        if ($registrarUsername !== '' && $registrarFullName !== '') {
+            $registrarName = $registrarUsername . ' - ' . $registrarFullName;
+        } elseif ($registrarUsername !== '') {
+            $registrarName = $registrarUsername;
+        } else {
+            $registrarName = $registrarFullName;
+        }
+    }
+
     $values = [
         'computer_type' => $computerType,
+        'record_number' => trim((string) ($computer['hostname'] ?? '')),
+        'registrar_name' => $registrarName,
+        'registry_date' => hwi_profile_jalali_today(),
         'user_login' => $currentUser,
         'os_name' => $os['Caption'] ?? '',
         'hostname' => $computer['hostname'] ?? '',
@@ -350,6 +400,9 @@ function hwi_profile_auto_values(array $payload): array
         'ip_address' => $ip,
         'mac_address' => $mac,
         'netcard' => $netcard,
+        'switch_name' => trim((string) ($switch['system_name'] ?? '')),
+        'switch_ip' => $switchIp,
+        'switch_port' => trim((string) ($switch['port_id'] ?? '')) ?: trim((string) ($switch['port_description'] ?? '')),
         'connected_network' => $networkUp,
         'monitor_model' => implode('، ', array_values(array_unique($monitorNames))),
         'printer_model' => implode('، ', array_values(array_unique($printerNames))),
@@ -389,10 +442,14 @@ function hwi_profile_auto_values(array $payload): array
         }
     }
 
+    if (trim((string) ($values['switch_port'] ?? '')) === '') {
+        $notes['switch_port'] = 'سوییچ پورت را معرفی نکرد؛ LLDP روی سوییچ یا NetLldpAgent روی رایانه فعال نیست';
+    }
+
     // Keep per-field source health beside the value. A blank caused by a failed
     // WMI query must not look identical to a successful query that found no device.
     $fieldQueries = [
-        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model','hostname'],
+        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model','hostname','record_number','registrar_name','registry_date'],
         'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model','machine_serial'],
         'root/cimv2|Win32_BIOS' => ['machine_serial'],
         'root/microsoft/windows/storage|MSFT_PhysicalDisk' => ['disk1_model','disk1_capacity','disk1_serial','disk2_model','disk2_capacity','disk2_serial'],
@@ -403,7 +460,8 @@ function hwi_profile_auto_values(array $payload): array
         'root/cimv2|Win32_BaseBoard' => ['motherboard_model','motherboard_product','motherboard_serial','machine_serial'],
         'root/cimv2|Win32_Processor' => ['cpu_model','cpu_serial','cpu_cores'],
         'root/cimv2|Win32_VideoController' => ['gpu1_model','gpu1_memory','gpu2_model','gpu2_memory'],
-        'root/cimv2|Win32_NetworkAdapterConfiguration' => ['ip_address','mac_address','netcard','connected_network'],
+        'root/cimv2|Win32_NetworkAdapterConfiguration' => ['ip_address','mac_address','netcard','connected_network','switch_ip'],
+        'lldp|MSFT_NetLldpData' => ['switch_name','switch_ip','switch_port'],
         'root/cimv2|Win32_SoundDevice' => ['audio'],
         'root/wmi|WmiMonitorID' => ['monitor_model'],
         'root/cimv2|Win32_DesktopMonitor' => ['monitor_model'],
@@ -445,6 +503,64 @@ function hwi_profile_auto_values(array $payload): array
  * Fields that do not apply to the device (the eight AD fields on a workgroup PC)
  * are excluded from the automatic denominator instead of looking "missing".
  */
+/**
+ * Values the operator typed into an automatic-but-correctable field (the switch
+ * triple). They are kept next to the manual form so a new snapshot fills the
+ * field again, while a non-empty correction always wins over the collection.
+ */
+function hwi_profile_auto_overrides(?string $profileJson): array
+{
+    if ($profileJson === null || trim($profileJson) === '') return [];
+    $decoded = json_decode($profileJson, true);
+    if (!is_array($decoded)) return [];
+    $overrides = $decoded['_auto_overrides'] ?? [];
+    if (!is_array($overrides)) return [];
+
+    $clean = [];
+    foreach ($overrides as $key => $value) {
+        if (!is_string($key) || !is_scalar($value)) continue;
+        $text = trim((string) $value);
+        if ($text !== '') $clean[$key] = $text;
+    }
+    return $clean;
+}
+
+/**
+ * Apply the operator corrections on top of the collected values so every reader
+ * (page, dashboard, handover, reports, Excel) sees the same final value.
+ */
+function hwi_profile_apply_overrides(array $values, array $overrides): array
+{
+    foreach ($overrides as $key => $value) {
+        $values[$key] = $value;
+    }
+    return $values;
+}
+
+/**
+ * Field counters shown in the guide and the reports. They are derived from the
+ * catalog instead of being typed into sentences, so a field can never be counted
+ * twice and the numbers can never drift away from the actual sheet again.
+ *
+ * @return array{total:int, auto:int, manual:int, editable:int}
+ */
+function hwi_profile_counts(): array
+{
+    $counts = ['total' => 0, 'auto' => 0, 'manual' => 0, 'editable' => 0];
+    foreach (hwi_profile_sections() as $section) {
+        foreach ($section['fields'] as $field) {
+            $counts['total']++;
+            if (!empty($field['auto'])) {
+                $counts['auto']++;
+                if (!empty($field['editable'])) $counts['editable']++;
+            } else {
+                $counts['manual']++;
+            }
+        }
+    }
+    return $counts;
+}
+
 function hwi_profile_completeness(array $autoValues, array $manual): array
 {
     $autoFilled = 0;

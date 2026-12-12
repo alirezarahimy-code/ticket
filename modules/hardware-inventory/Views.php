@@ -192,8 +192,12 @@ function hwi_report_profiles(PDO $pdo): never
         foreach (hwi_latest_snapshots($pdo) as $row) {
             $auto = hwi_profile_auto_values($row['payload']);
             $manualStmt->execute([(int) $row['agent_id']]);
-            $manual = json_decode((string) ($manualStmt->fetchColumn() ?: '[]'), true);
+            $manualRaw = (string) ($manualStmt->fetchColumn() ?: '[]');
+            $manual = json_decode($manualRaw, true);
             $manual = is_array($manual) ? $manual : [];
+            $manualOverride = hwi_profile_auto_overrides($manualRaw);
+            if ($manualOverride !== []) $auto = hwi_profile_apply_overrides($auto, $manualOverride);
+            unset($manual['_auto_overrides']);
             $line = [(string) $row['hostname'], (string) $row['captured_at']];
             foreach ($columns as $c) $line[] = hwi_profile_text($c['auto'] ? ($auto[$c['key']] ?? '') : ($manual[$c['key']] ?? ''));
             yield $line;
@@ -331,9 +335,10 @@ function hwi_audit_log(array $viewer, string $code, array $meta = []): void
 
 function hwi_view_reports(bool $canExport): void
 {
+    $hwiCounts = hwi_profile_counts();
     echo '<section class="page-heading"><div><span class="eyebrow">REPORTS</span><h1>گزارش‌ها و خروجی</h1><p>همهٔ خروجی‌ها فایل Excel (xlsx) از آخرین شناسنامهٔ هر رایانه هستند.</p></div></section>';
     $reports = [
-        ['profiles', 'شناسنامهٔ کامل همهٔ رایانه‌ها', 'یک ردیف برای هر رایانه با هر ۷۹ فیلد شناسنامه (۵۱ خودکار و ۲۸ دستی).'],
+        ['profiles', 'شناسنامهٔ کامل همهٔ رایانه‌ها', 'یک ردیف برای هر رایانه با هر ' . $hwiCounts['total'] . ' فیلد شناسنامه (' . $hwiCounts['auto'] . ' فیلد خودکار و ' . $hwiCounts['manual'] . ' فیلد دستی).'],
         ['software', 'موجودی نرم‌افزارها (هر رایانه یک ردیف)', 'برای هر رایانه: تعداد نرم‌افزار و فهرست نام و نسخه‌ها در یک سلول؛ کوتاه و خوانا. '
             . 'دو شکل دیگر هم در همان ردیف هست: «بر اساس نرم‌افزار» و «تفصیلی».', [
                 ['apps', 'بر اساس نرم‌افزار'],
@@ -472,6 +477,7 @@ function hwi_view_guide(PDO $pdo): void
     $ldapHost = function_exists('ldap_cfg') ? trim((string) ldap_cfg('host', '')) : '';
     $ldapBase = function_exists('ldap_cfg') ? trim((string) ldap_cfg('base_dn', '')) : '';
     $ldapReady = $ldapHost !== '' && $ldapBase !== '' && function_exists('ldap_connect');
+    $hwiCounts = hwi_profile_counts();
     $canPing = function_exists('exec') || function_exists('shell_exec');
     $pending = function_exists('hwi_inbox_pending') ? hwi_inbox_pending() : 0;
     $agentsOk = 0;
@@ -487,8 +493,8 @@ function hwi_view_guide(PDO $pdo): void
 
     echo '<section class="hwi-card"><h2>این ماژول چه کاری می‌کند؟</h2>'
         . '<p>۱) فهرست رایانه‌های دامنه را از Active Directory می‌خواند. '
-        . '۲) برای هر رایانه یک «شناسنامه» می‌سازد: ۷۹ فیلد که ۵۱ فیلد آن خودکار از خود سیستم خوانده می‌شود '
-        . 'و ۲۸ فیلد دستی را شما پر می‌کنید. '
+        . '۲) برای هر رایانه یک «شناسنامه» می‌سازد: ۷۹ فیلد که ' . $hwiCounts['auto'] . ' فیلد آن خودکار از خود سیستم خوانده می‌شود '
+        . 'و ' . $hwiCounts['manual'] . ' فیلد دستی را شما پر می‌کنید (سه فیلد سوییچ خودکار پر می‌شوند و در صورت نیاز اصلاح می‌شوند). '
         . '۳) می‌تواند آنلاین/آفلاین بودن هر سیستم را بررسی کند. '
         . '۴) تاریخچهٔ هر رایانه (RAM، دیسک، نرم‌افزار، تغییرات) را نگه می‌دارد.</p>'
         . '<p class="muted">هیچ‌چیز به‌طور خودکار روی رایانه‌ها تغییر نمی‌کند؛ تا وقتی خودتان تیک نزنید و دکمه را نزنید، '
@@ -528,7 +534,7 @@ function hwi_view_guide(PDO $pdo): void
         . '(مثلاً با GPO برای همه) و بعد یا روزانه تکرار می‌شود یا هر وقت خواستید دستی اجرا می‌کنید. '
         . 'پردازش فایل‌ها در سرور با یک دکمه برای همهٔ فایل‌های رسیده انجام می‌شود.</p>'
         . '<h3>۶) فیلدهای دستی چه می‌شوند؟</h3>'
-        . '<p>۲۸ فیلد (مثل شماره پلاک/پلمب، محل استقرار، مسئول دستگاه) خودکار پر نمی‌شوند و با برداشت جدید پاک نمی‌شوند؛ '
+        . '<p>' . $hwiCounts['manual'] . ' فیلد (مثل شماره پلاک/پلمب، محل استقرار، مسئول دستگاه) خودکار پر نمی‌شوند و با برداشت جدید پاک نمی‌شوند؛ '
         . 'در صفحهٔ شناسنامهٔ هر دستگاه خودتان آن‌ها را وارد می‌کنید.</p></section>';
 
     echo '<section class="hwi-card"><h2>مسیر پیشنهادی برای بار اول</h2><ol style="line-height:2.2">'
@@ -695,6 +701,10 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     }
     if ($canManage) {
         $adRequired = setting('hwi_inbox_require_ad_host', '0') === '1';
+        if ($adRequired && (!function_exists('ldap_connect') || trim((string) cfg('ldap.host', '')) === '')) {
+            echo '<section class="hwi-card" style="border-color:#f0c9c4;background:#fff7f6;margin:14px 0"><p style="margin:0"><strong>سیاست «پذیرش شناسنامه فقط از رایانه‌های فعال دامنه» روشن است، ولی LDAP تنظیم نشده.</strong> '
+                . 'در این حالت همهٔ فایل‌های Collector رد می‌شوند. یا اتصال LDAP را در تب «تنظیمات و امنیت» درست کنید یا تا آن زمان این گزینه را خاموش کنید.</p></section>';
+        }
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>سیاست پذیرش شناسنامه</h2>'
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="save_inbox_policy">'

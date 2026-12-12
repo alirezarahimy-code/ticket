@@ -91,8 +91,15 @@ function hwi_dashboard_data(PDO $pdo): array
             $payload = json_decode((string) ($autoStmt->fetchColumn() ?: '{}'), true);
             $auto = is_array($payload) ? hwi_profile_auto_values($payload) : [];
             $manualStmt->execute([(int) $agentId]);
-            $manual = json_decode((string) ($manualStmt->fetchColumn() ?: '{}'), true);
-            $stats = hwi_profile_completeness($auto, is_array($manual) ? $manual : []);
+            $manualRaw = (string) ($manualStmt->fetchColumn() ?: '{}');
+            $manual = json_decode($manualRaw, true);
+            $manual = is_array($manual) ? $manual : [];
+            // Corrections on the auto-but-correctable fields are not manual fields;
+            // counting them would inflate the "filled manually" figure.
+            $overrides = hwi_profile_auto_overrides($manualRaw);
+            if ($overrides !== []) $auto = hwi_profile_apply_overrides($auto, $overrides);
+            unset($manual['_auto_overrides']);
+            $stats = hwi_profile_completeness($auto, $manual);
             $checked++;
             $sum += (int) $stats['auto_percent'];
             if ((int) $stats['auto_percent'] < 50) $below++;
@@ -200,8 +207,12 @@ function hwi_report_network(PDO $pdo): never
         foreach (hwi_latest_snapshots($pdo) as $row) {
             $auto = hwi_profile_auto_values($row['payload']);
             $manualStmt->execute([(int) $row['agent_id']]);
-            $manual = json_decode((string) ($manualStmt->fetchColumn() ?: '{}'), true);
+            $manualRaw = (string) ($manualStmt->fetchColumn() ?: '{}');
+            $manual = json_decode($manualRaw, true);
             $manual = is_array($manual) ? $manual : [];
+            $overrides = hwi_profile_auto_overrides($manualRaw);
+            if ($overrides !== []) $auto = hwi_profile_apply_overrides($auto, $overrides);
+            unset($manual['_auto_overrides']);
             yield [
                 (string) $row['hostname'],
                 hwi_profile_text($auto['ip_address'] ?? ''),
@@ -226,8 +237,15 @@ function hwi_report_incomplete(PDO $pdo): never
         foreach (hwi_latest_snapshots($pdo) as $row) {
             $auto = hwi_profile_auto_values($row['payload']);
             $manualStmt->execute([(int) $row['agent_id']]);
-            $manual = json_decode((string) ($manualStmt->fetchColumn() ?: '{}'), true);
-            $stats = hwi_profile_completeness($auto, is_array($manual) ? $manual : []);
+            $manualRaw = (string) ($manualStmt->fetchColumn() ?: '{}');
+            $manual = json_decode($manualRaw, true);
+            $manual = is_array($manual) ? $manual : [];
+            // Corrections on the auto-but-correctable fields are not manual fields;
+            // counting them would inflate the "filled manually" figure.
+            $overrides = hwi_profile_auto_overrides($manualRaw);
+            if ($overrides !== []) $auto = hwi_profile_apply_overrides($auto, $overrides);
+            unset($manual['_auto_overrides']);
+            $stats = hwi_profile_completeness($auto, $manual);
             if ((int) $stats['auto_percent'] >= 100) continue;
             $labels = [];
             foreach (hwi_profile_columns() as $column) {

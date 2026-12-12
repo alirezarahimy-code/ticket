@@ -49,6 +49,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var printers=Query("SELECT Name,DriverName,PortName,Default,Network FROM Win32_Printer",collectionStatus,"root/cimv2|Win32_Printer");
   ct.ThrowIfCancellationRequested();
   var pnpDevices=Query("SELECT Name,Manufacturer,PNPClass,PNPDeviceID,Status FROM Win32_PnPEntity WHERE ConfigManagerErrorCode=0",collectionStatus,"root/cimv2|Win32_PnPEntity");
+  var switchInfo=ReadSwitchInfo(collectionStatus);
   var machineGuid=ReadMachineGuid(); var captured=DateTimeOffset.UtcNow;
   ct.ThrowIfCancellationRequested();
   var directoryInfo=directory.Collect(computer);
@@ -66,7 +67,7 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
    computer=new {hostname=host,domain=Get(computer,"Domain"),manufacturer=Get(computer,"Manufacturer"),model=Get(computer,"Model"),computer_type=ComputerType(enclosure),case_model=Get(enclosure,"Model"),case_manufacturer=Get(enclosure,"Manufacturer"),enclosure_serial=Get(enclosure,"SerialNumber"),current_user=Get(computer,"UserName"),part_of_domain=Get(computer,"PartOfDomain"),machine_guid=machineGuid,machine_id=StableId(machineGuid,Get(bios,"SerialNumber"),Get(computer,"Name"))},
    operating_system=os,bios,directory=directoryInfo,processors=cpu,motherboards=boards,memory_modules=memory,physical_disks=disks,logical_disks=logicalDisks,network_adapters=network,graphics_adapters=gpu,monitors,display_monitors=displayMonitors,printers,pnp_devices=pnpDevices,audio_devices=audio,antivirus_products=antivirus,user_profile_count=userProfileCount,
    network_interfaces=NetworkInterface.GetAllNetworkInterfaces().Select(n=>new {n.Name,description=n.Description,type=n.NetworkInterfaceType.ToString(),status=n.OperationalStatus.ToString(),mac=n.GetPhysicalAddress().ToString()}).ToArray(),
-   installed_software=installedSoftware,collection_status=collectionStatus
+   installed_software=installedSoftware,switch=switchInfo,collection_status=collectionStatus
   };
   return Task.FromResult((JsonSerializer.Serialize(payload),captured.ToString("O")));
  }
@@ -152,6 +153,52 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   return rows;
  }
  private static object? Get(Dictionary<string,object?> d,string k)=>d.TryGetValue(k,out var v)?v:null;
+ // The switch triple of the identification sheet comes from LLDP: the switch
+ // advertises its system name, management address and the port the frame arrived
+ // on (MSFT_NetLldpData). Without LLDP the default gateway is recorded as the
+ // switch address and the port stays empty, so the sheet explains why instead of
+ // showing a made-up value. Same contract as the PowerShell collector.
+ private static Dictionary<string,object?> ReadSwitchInfo(IDictionary<string,object?> status) {
+  var info=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
+  foreach(var key in new[]{"system_name","management_ip","port_id","port_description","system_description","gateway_ip","gateway_mac","source"}) info[key]="";
+  var gatewayIp="";
+  try {
+   using var routes=new ManagementObjectSearcher(@"\\.\root\cimv2","SELECT NextHop FROM Win32_IP4RouteTable WHERE Destination='0.0.0.0'",QueryOptions()).Get();
+   foreach(ManagementBaseObject row in routes) using(row) {
+    var hop=(row["NextHop"]?.ToString()??"").Trim();
+    if(hop.Length>0&&hop!="0.0.0.0"){gatewayIp=hop;break;}
+   }
+  } catch { }
+  info["gateway_ip"]=gatewayIp;
+  if(gatewayIp.Length>0) {
+   try {
+    using var adapters=new ManagementObjectSearcher(@"\\.\root\cimv2","SELECT MACAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",QueryOptions()).Get();
+    foreach(ManagementBaseObject row in adapters) using(row) {
+     var mac=(row["MACAddress"]?.ToString()??"").Trim();
+     if(mac.Length>0){info["gateway_mac"]=mac.ToUpperInvariant();break;}
+    }
+   } catch { }
+  }
+  var lldp=QueryWmi("SELECT * FROM MSFT_NetLldpData",status,"lldp|MSFT_NetLldpData");
+  string Pick(params string[] names){
+   foreach(var row in lldp) foreach(var name in names){
+    if(row.TryGetValue(name,out var v)&&v is not null){
+     var text=v is IEnumerable<string> many?string.Join(" ",many.Where(x=>!string.IsNullOrWhiteSpace(x))):v.ToString()??"";
+     text=text.Trim();
+     if(text.Length>0) return text.Length>200?text[..200]:text;
+    }
+   }
+   return "";
+  }
+  info["system_name"]=Pick("SystemName","SystemNameNeighbor","LldpSystemName");
+  info["management_ip"]=Pick("ManagementAddress","ManagementAddressNeighbor","LldpManagementAddress");
+  info["port_id"]=Pick("PortId","PortIdNeighbor","LldpPortId");
+  info["port_description"]=Pick("PortDescription","PortDescriptionNeighbor","LldpPortDescription");
+  info["system_description"]=Pick("SystemDescription","SystemDescriptionNeighbor","LldpSystemDescription");
+  if((string?)info["system_name"]!=""||(string?)info["port_id"]!="") info["source"]="lldp";
+  if((string?)info["management_ip"]==""&&gatewayIp.Length>0){info["management_ip"]=gatewayIp; if((string?)info["source"]=="") info["source"]="gateway";}
+  return info;
+ }
  private static string ReadMachineGuid(){try{return Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","")?.ToString()??"";}catch{return "";}}
  private static string StableId(params object?[] values){var s=string.Join("|",values.Select(v=>v?.ToString()?.Trim()).Where(v=>!string.IsNullOrWhiteSpace(v)));return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();}
  private static object[] ReadInstalledSoftware() {

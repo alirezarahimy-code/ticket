@@ -8,6 +8,16 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS
+    hardware_inventory_handovers,
+    hardware_inventory_profiles,
+    hardware_inventory_tags,
+    hardware_inventory_notes,
+    hardware_inventory_previous_tokens,
+    hardware_inventory_rate_limits,
+    hardware_inventory_events,
+    hardware_inventory_nonces,
+    hardware_inventory_snapshots,
+    hardware_inventory_agents,
     food_guest_actuals,
     user_access_group_permissions,
     user_access_group_members,

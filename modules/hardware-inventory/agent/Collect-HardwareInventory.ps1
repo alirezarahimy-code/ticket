@@ -354,6 +354,86 @@ function Merge-AntivirusFallback($Rows) {
   }
 }
 
+# ---------------------------------------------------------------- switch / port
+# The switch and the switch port that the computer is plugged into come from LLDP:
+# the switch advertises its system name, its management address and the port the
+# frame arrived on. Windows exposes received LLDP frames through the NetLldpAgent
+# component (MSFT_NetLldpData in root/StandardCimv2). When that component is not
+# installed, the default gateway is recorded as the switch address and the port
+# stays empty - the profile then says why instead of showing a fake value.
+function Get-LldpValue($Row, [string[]]$Names) {
+  foreach ($name in $Names) {
+    $value = $null
+    try { $value = $Row.$name } catch { }
+    if ($null -eq $value) { continue }
+    $text = (($value | ForEach-Object { [string]$_ }) -join ' ').Trim()
+    if ($text -ne '') { return $text }
+  }
+  return ''
+}
+
+function Get-SwitchInfo {
+  $info = [ordered]@{ system_name = ''; management_ip = ''; port_id = ''; port_description = ''; system_description = ''; gateway_ip = ''; gateway_mac = ''; source = '' }
+  $adapterMac = ''
+  try {
+    $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object -Property RouteMetric, InterfaceMetric | Select-Object -First 1
+    if ($null -ne $route) {
+      $info.gateway_ip = [string]$route.NextHop
+      try {
+        $neighbor = Get-NetNeighbor -AddressFamily IPv4 -IPAddress $route.NextHop -ErrorAction Stop | Select-Object -First 1
+        if ($null -ne $neighbor) { $info.gateway_mac = ([string]$neighbor.LinkLayerAddress).ToUpperInvariant() }
+      } catch { }
+      try {
+        $adapter = Get-NetAdapter -InterfaceIndex $route.ifIndex -ErrorAction Stop
+        if ($null -ne $adapter) { $adapterMac = ([string]$adapter.MacAddress) -replace '[^0-9A-Fa-f]', '' }
+      } catch { }
+    }
+  } catch { Write-Log ('Gateway lookup failed: ' + $_.Exception.Message) }
+
+  $rows = @()
+  $lldpAvailable = (Get-Command -Name Get-NetLldpNeighborInformation -ErrorAction SilentlyContinue) -or (Get-Command -Name Get-CimInstance -ErrorAction SilentlyContinue)
+  if (-not $lldpAvailable) {
+    $script:Status['lldp|MSFT_NetLldpData'] = [ordered]@{ attempted = $false; ok = $null; count = 0; last_attempt_at = $null; last_success_at = $null; error = 'LLDP cmdlets are not available on this computer.' }
+    if ($info.gateway_ip -ne '') { $info.source = 'gateway' }
+    return $info
+  }
+  try {
+    if (Get-Command -Name Get-NetLldpNeighborInformation -ErrorAction SilentlyContinue) {
+      $rows = @(Get-NetLldpAgent -ErrorAction Stop | Get-NetLldpNeighborInformation -ErrorAction Stop)
+    } else {
+      $rows = @(Get-CimInstance -Namespace 'root/StandardCimv2' -ClassName 'MSFT_NetLldpData' -ErrorAction Stop)
+    }
+    $script:Status['lldp|MSFT_NetLldpData'] = [ordered]@{ attempted = $true; ok = $true; count = @($rows).Count; last_attempt_at = (Get-IsoNow); last_success_at = (Get-IsoNow); error = $null }
+  } catch {
+    $rows = @()
+    $script:Status['lldp|MSFT_NetLldpData'] = [ordered]@{ attempted = $true; ok = $false; count = 0; last_attempt_at = (Get-IsoNow); last_success_at = $null; error = $_.Exception.Message }
+  }
+
+  # Prefer the neighbour whose chassis MAC equals the gateway MAC: that is the
+  # access switch this computer talks to, not an upstream device.
+  $best = $null
+  foreach ($row in @($rows)) {
+    if ($null -eq $row) { continue }
+    $chassis = ((Get-LldpValue $row @('ChassisId', 'ChassisID')) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+    if ($adapterMac -ne '' -and $chassis -ne '' -and $chassis -eq $adapterMac) { $best = $row; break }
+    if ($info.gateway_mac -ne '' -and $chassis -ne '' -and $chassis -eq (($info.gateway_mac) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()) { $best = $row; break }
+  }
+  if ($null -eq $best -and @($rows).Count -gt 0) { $best = @($rows)[0] }
+  if ($null -ne $best) {
+    $info.system_name = Get-LldpValue $best @('SystemName')
+    $info.system_description = Get-LldpValue $best @('SystemDescription')
+    $info.port_id = Get-LldpValue $best @('PortId', 'PortID')
+    $info.port_description = Get-LldpValue $best @('PortDescription')
+    $management = Get-LldpValue $best @('ManagementAddress', 'ManagementAddresses')
+    $ipMatch = [regex]::Match($management, '\b\d{1,3}(?:\.\d{1,3}){3}\b')
+    if ($ipMatch.Success) { $info.management_ip = $ipMatch.Value }
+    if ($info.system_name -ne '' -or $info.port_id -ne '') { $info.source = 'lldp' }
+  }
+  if ($info.management_ip -eq '' -and $info.system_name -ne '' -and $info.gateway_ip -ne '') { $info.management_ip = $info.gateway_ip }
+  if ($info.source -eq '' -and $info.gateway_ip -ne '') { $info.source = 'gateway' }
+  return $info
+}
+
 # ---------------------------------------------------------------- collect
 function Invoke-Collect {
   $computer = Get-First (Invoke-Inventory 'root/cimv2|Win32_ComputerSystem' 'Win32_ComputerSystem' @('Name', 'Domain', 'Manufacturer', 'Model', 'UserName', 'PartOfDomain', 'DNSHostName'))
@@ -381,6 +461,7 @@ function Invoke-Collect {
 
   $machineGuid = Get-MachineGuid
   $directory = Get-DirectoryInfo $computer
+  $switchInfo = Get-SwitchInfo
   $hostName = (Get-Text $computer 'DNSHostName').TrimEnd('.')
   if ($hostName -eq '') { $hostName = Get-Text $computer 'Name' }
   if ($hostName -eq '') { $hostName = $env:COMPUTERNAME }
@@ -419,6 +500,7 @@ function Invoke-Collect {
     user_profile_count = (Get-RealUserProfileCount $profiles)
     network_interfaces = (Get-NetworkInterfaces)
     installed_software = (Get-InstalledSoftware)
+    switch = $switchInfo
     collection_status = $script:Status
   }
   return $payload

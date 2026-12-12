@@ -36,3 +36,34 @@ table.data-table th{background:#f4f7f6;font-weight:600;color:#3d4b46}
 label{display:block;font-size:13px;color:#374151}
 input,select,textarea{width:100%;padding:9px 11px;border:1px solid #cfdad5;border-radius:10px;font:inherit;background:#fff;margin-top:4px}
 .note{background:#fffaf0;border:1px solid #f1dcb3;border-radius:12px;padding:12px 14px;font-size:13px;margin-top:12px}
+/* سه کارت شروع (بازگشت طراحی بستهٔ ۱۲۰۳) */
+.hwi-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:16px;margin:18px 0}
+.hwi-start-card{position:relative;display:flex;flex-direction:column;gap:10px;padding:24px 20px 20px;border-radius:18px;border:1px solid var(--line);background:#fff;overflow:hidden;min-width:0}
+.hwi-start-card::before{content:"";position:absolute;top:0;right:0;left:0;height:5px;background:var(--hwi-tone,#2f9e44)}
+.hwi-start-card.is-collector{background:linear-gradient(170deg,#eefaf3 0%,#fbfefc 55%,#fff 100%);--hwi-tone:#2f9e44}
+.hwi-start-card.is-directory{background:linear-gradient(170deg,#edf5fe 0%,#fafcff 55%,#fff 100%);--hwi-tone:#1971c2}
+.hwi-start-card.is-agent{background:linear-gradient(170deg,#fff6e9 0%,#fffdf8 55%,#fff 100%);--hwi-tone:#e8590c}
+.hwi-start-card header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hwi-start-card .hwi-step{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--hwi-tone,#2f9e44);color:#fff;font-weight:700;font-size:16px;flex:0 0 auto}
+.hwi-start-card h2{margin:0;font-size:16px;line-height:1.6}
+.hwi-start-card p{margin:0;line-height:1.9;color:#33433c;font-size:13.5px}
+.hwi-start-card .hwi-facts{display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:12.5px}
+.hwi-start-card .hwi-actions{margin-top:auto;padding-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+/* فهرست رایانه‌ها: جست‌وجوی زنده + جدول شبکه‌ای + ستون انتخاب */
+.hwi-live-search{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.hwi-live-search input{flex:1 1 280px;margin:0}
+.hwi-agent-table{font-size:13.5px}
+.hwi-agent-table .table-header,.hwi-agent-table .table-row{display:grid;grid-template-columns:44px minmax(180px,2.1fr) minmax(120px,1.1fr) 90px 150px 80px;gap:14px;align-items:center;padding:9px 10px}
+.hwi-agent-table .table-header{background:#f4f7f6;font-weight:600;color:#3d4b46;border-bottom:1px solid #eef1f0}
+.hwi-agent-table .table-row{border-bottom:1px solid #eef1f0}
+.hwi-agent-table .table-header>span:first-child,.hwi-agent-table .table-row>span:first-child{text-align:center}
+.hwi-agent-table small{display:block;color:var(--muted);font-size:11.5px}
+.hwi-badge-on{color:#137333;background:#e6f4ea;border-radius:999px;padding:2px 8px;font-size:11.5px}
+.hwi-badge-off{color:#b42318;background:#fdecea;border-radius:999px;padding:2px 8px;font-size:11.5px}
+/* شناسنامه: هر قطعه یک سطر */
+.hwi-field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-bottom:12px}
+.hwi-field-row:empty{display:none}
+.hwi-field-row input[readonly]{background:#f5f7f6;color:#3d4b46}
+.hwi-auto-note{display:block;margin-top:5px;font-size:11.5px;color:var(--muted)}
+.hwi-editable input{background:#fffdf5;border-color:#f1dcb3}
+@media(max-width:820px){.hwi-agent-table .table-header,.hwi-agent-table .table-row{grid-template-columns:1fr;gap:4px}.hwi-agent-table .table-header{display:none}}

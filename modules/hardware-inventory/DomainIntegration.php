@@ -34,6 +34,8 @@ function hwi_domain_run_processes(array $jobs, int $concurrency, int $timeoutSec
             $out = tempnam($tmpDir, 'itsm');
             $err = tempnam($tmpDir, 'itsm');
             if ($out === false || $err === false) {
+                if (is_string($out)) @unlink($out);
+                if (is_string($err)) @unlink($err);
                 $results[$key] = ['code' => -1, 'out' => '', 'err' => 'temp file creation failed', 'timed_out' => false, 'started' => false];
                 continue;
             }
@@ -540,8 +542,10 @@ function hwi_domain_agent_endpoint(): string
 /** Deploy and start the persistent Agent only on checked, verified, reachable hosts. */
 function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, array $user): array
 {
-    $secureRequest = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-        || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
+    $secureRequest = function_exists('hwi_is_https')
+        ? hwi_is_https()
+        : ((!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https');
     if (!$secureRequest) throw new RuntimeException('ورود رمز حساب نصب فقط از صفحهٔ HTTPS مجاز است.');
     if (count($selectedHosts) > 900) throw new RuntimeException('برای هر نوبت حداکثر ۹۰۰ رایانه را انتخاب کنید.');
     if (PHP_OS_FAMILY !== 'Windows') {
@@ -653,7 +657,7 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
             $retryTokens[] = $tokenRow;
         }
     }
-    return ['results'=>$results,'tokens'=>$retryTokens,'online'=>count($onlineHosts),'offline'=>count($offlineHosts = $offline)];
+    return ['results'=>$results,'tokens'=>$retryTokens,'online'=>count($onlineHosts),'offline'=>count($offline)];
 }
 
 /**

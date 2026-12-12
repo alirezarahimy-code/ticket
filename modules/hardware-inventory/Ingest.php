@@ -260,8 +260,11 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
         }
         $hash = hash('sha256', (string) $valid['raw']);
         $searchText = hwi_ingest_search_text((array) ($valid['payload'] ?? []));
-        $exists = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? AND captured_at=? AND payload_sha256=? LIMIT 1');
-        $exists->execute([$agentId, $valid['captured'], $hash]);
+        // Match the table's own unique key (agent_id, payload_sha256). Adding captured_at
+        // made a re-imported old file look new and then fail on the unique key, so the
+        // file stayed in the inbox and was retried forever.
+        $exists = $pdo->prepare('SELECT id FROM hardware_inventory_snapshots WHERE agent_id=? AND payload_sha256=? LIMIT 1');
+        $exists->execute([$agentId, $hash]);
         $duplicateId = (int) ($exists->fetchColumn() ?: 0);
         $refreshed = false;
         if ($duplicateId > 0) {

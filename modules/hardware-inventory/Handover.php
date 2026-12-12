@@ -36,6 +36,13 @@ function hwi_handover_context(PDO $pdo, int $agentId): ?array
     }
 
     $auto = function_exists('hwi_profile_auto_values') ? hwi_profile_auto_values($payload) : [];
+    // The operator's corrections on the auto-but-correctable fields (switch triple)
+    // must win over the collection everywhere — the hand-over paper is the signed
+    // copy, so it must never print a stale collected value.
+    if (function_exists('hwi_profile_auto_overrides') && function_exists('hwi_profile_apply_overrides')) {
+        $auto = hwi_profile_apply_overrides($auto, hwi_profile_auto_overrides(is_string($rawManual) ? $rawManual : null));
+    }
+    $manual = array_filter($manual, static fn($k): bool => $k !== '_auto_overrides', ARRAY_FILTER_USE_KEY);
     $value = static fn(string $key): string => trim((string) (hwi_profile_text($auto[$key] ?? '') ?: ($manual[$key] ?? '')));
 
     return [

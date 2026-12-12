@@ -47,6 +47,11 @@ ADDITIONS = (
     "README.md",
     "VERSION",
     "api/hardware-inventory.php",
+    # 1.63.13: the fresh-install schema now carries the module tables (043-050) and
+    # rebuild-final drops them, so a clean install and a rebuild behave like an
+    # upgraded install. Deliberate change, hence listed here.
+    "install-empty-db.sql",
+    "docs/architecture/rebuild-final.sql",
     "docs/HARDWARE-INVENTORY-1.63.13-AD-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-AGENT-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-EXTERNAL-SOURCES-FA.md",
@@ -110,6 +115,38 @@ ADDITIONS = (
     "tools/create-hardware-inventory-agent.php",
     "tools/hardware-inventory/Explain-Profile.php",
     "tools/hardware-inventory/Sign-Agent.ps1",
+    "00-INSTALL-1.63.13-FA.txt",
+    "INSTALL-INVENTORY.cmd",
+    "Install-Inventory.ps1",
+    "modules/hardware-inventory/DeploymentQueue.php",
+    "tests/test_hardware_inventory_api.php",
+    "tests/test_hardware_inventory_contract.php",
+    "tests/test_hardware_inventory_full_app_smoke.php",
+    "tests/test_hardware_inventory_migrations.php",
+    "tests/test_hardware_inventory_page_smoke.php",
+    "tests/test_hardware_inventory_doc_counts_static.py",
+    "tests/test_hwi_domain_integration_static.py",
+    "tests/test_hwi_release_package.php",
+    "tests/test_hwi_updater_1_63_13_apply.php",
+    "tests/test_hwi_updater_apply.php",
+    "tests/test_hwi_updater_base_apply.php",
+    "tests/test_hwi_updater_rollback.php",
+    "tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj",
+    "tests/hardware-inventory-agent-smoke/Program.cs",
+    "tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1",
+    "tests/hardware-inventory-agent-smoke/installer-rollback.ps1",
+    "tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1",
+    "tests/hardware-inventory-agent-smoke/MockHttpsServer/MockHttpsServer.csproj",
+    "tests/hardware-inventory-agent-smoke/MockHttpsServer/Program.cs",
+    "tools/hardware-inventory/Prepare-Agent.php",
+    "tools/hardware-inventory/Test-InventoryReadiness.php",
+    "tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1",
+    "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1",
+    "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1",
+    "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1",
+    "tools/hardware-inventory/Measure-AgentPerformance.ps1",
+    "tools/hardware-inventory/Update-DocFieldCounts.ps1",
+    "tools/run-hardware-inventory-deployment-worker.php",
     "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
     "tools/legacy-asset-tables-audit.php",
     "tools/maintain-hardware-inventory.php",
@@ -189,7 +226,7 @@ def main() -> None:
             "Adds the standalone Hardware Inventory module (page under hardware_inventory.view/manage/export, "
             "HMAC-signed HTTPS ingest API, local PowerShell collector inbox, domain LDAP discovery, Windows agent "
             "sources), migrations 043-049 (new tables and indexes only; assets/tickets untouched), the raw-column XLSX writer, "
-            "and a rollback-safe system updater that writes VERSION last."
+            "the package's own one-click installer (INSTALL-INVENTORY.cmd), the optional deployment queue (inactive until its tables exist), and a rollback-safe system updater that writes VERSION last."
         ),
     }
     entries = {"manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}

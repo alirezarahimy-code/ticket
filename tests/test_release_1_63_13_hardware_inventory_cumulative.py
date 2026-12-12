@@ -43,6 +43,10 @@ REVIEWED_DRIFT = {
     ".env.example",
     "README.md",
     "index.php",
+    # 1.63.13 deliberately teaches the fresh-install schema the module tables so a
+    # clean install matches an upgraded install (was: module tables only in
+    # schema.sql + migrations, so `install-empty-db.sql` produced a broken install).
+    "install-empty-db.sql",
     "lib/release-notes.php",
     "lib/render.php",
     "permissions.php",
