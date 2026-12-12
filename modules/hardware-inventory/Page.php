@@ -125,6 +125,7 @@ function hwi_record_event(PDO $pdo, int $agentId, string $eventType, array $deta
 
 require_once __DIR__ . '/DomainIntegration.php';
 require_once __DIR__ . '/Ingest.php';
+require_once __DIR__ . '/AssetBridge.php';
 require_once __DIR__ . '/Views.php';
 
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
@@ -271,6 +272,27 @@ function hardware_inventory_render_page(): never
             flash('success', $snapshotCap === 0 && $inboxDays === 0
                 ? 'حذف خودکار خاموش است: هیچ داده‌ای پاک نمی‌شود.'
                 : 'سیاست نگهداشت ذخیره شد؛ تاریخچهٔ قدیمی‌تر از این سقف حذف می‌شود.');
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'save_assets_bridge') {
+            require_permission('hardware_inventory.manage');
+            save_setting('hwi_assets_sync', empty($_POST['assets_sync']) ? '0' : '1');
+            flash('success', empty($_POST['assets_sync'])
+                ? 'همگام‌سازی با فهرست سیستم‌های مرکز درخواست خاموش شد؛ فهرست فعلی دست‌نخورده می‌ماند.'
+                : 'همگام‌سازی روشن شد: رایانه‌های برداشت‌شده به فهرست «سیستم مرتبط» اضافه می‌شوند.');
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'sync_assets_now') {
+            require_permission('hardware_inventory.manage');
+            $bridgeResult = function_exists('hwi_assets_sync_all') ? hwi_assets_sync_all(db()) : ['disabled' => true];
+            if (!empty($bridgeResult['disabled'])) {
+                flash('error', 'همگام‌سازی خاموش است؛ اول آن را روشن کنید.');
+            } else {
+                flash('success', 'همگام‌سازی انجام شد: ' . (int) ($bridgeResult['inserted'] ?? 0) . ' رایانهٔ تازه، '
+                    . (int) ($bridgeResult['updated'] ?? 0) . ' به‌روزرسانی، ' . (int) ($bridgeResult['error'] ?? 0) . ' خطا.');
+            }
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }

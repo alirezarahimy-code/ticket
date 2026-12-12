@@ -230,8 +230,11 @@ check("require_permission('hardware_inventory.manage')" in entry_full,
       "the self-test page does not require the manage permission")
 check("hwi_stream_csv" not in read(ROOT / "modules/hardware-inventory/Views.php"),
       "the dead CSV streamer is still shipped")
-check((ROOT / "migrations/050-hardware-inventory-drop-legacy-payload-fulltext.sql").is_file(),
-      "migration 050 (drop legacy payload FULLTEXT) is missing")
+check(not list((ROOT / "migrations").glob("050-*.sql")),
+      "migration 050 duplicates the index-drop that 049 already performs")
+check("DROP INDEX ft_hwi_snapshot_payload" in
+      read(ROOT / "migrations/049-hardware-inventory-search-index.sql"),
+      "the legacy payload FULLTEXT is no longer dropped by any migration")
 check("setting('hwi_snapshot_max', '0')" in ingest_full and "if ($cap > 0)" in ingest_full,
       "snapshots are still deleted without an explicit administrator choice")
 check("save_retention" in page_full and "save_retention" in read(ROOT / "modules/hardware-inventory/Views.php"),
@@ -272,6 +275,22 @@ check("ALTER TABLE hardware_inventory_snapshots ADD COLUMN search_text" in
       "migration 049 no longer adds the search column")
 check("return $text === '' ? ' ' : $text;" in read(ROOT / "modules/hardware-inventory/Ingest.php"),
       "an empty payload stays pending in the search backfill forever")
+
+# ------------------------------------ Request Center «سیستم مرتبط» stays fed
+bridge = ROOT / "modules/hardware-inventory/AssetBridge.php"
+check(bridge.is_file(), "the assets bridge (Request Center computer list) is missing")
+bridge_src = read(bridge) if bridge.is_file() else ""
+check("function hwi_assets_sync_enabled" in bridge_src and "setting('hwi_assets_sync', '1')" in bridge_src,
+      "the assets bridge has no on/off setting")
+check("DELETE FROM assets" not in bridge_src and "UPDATE assets SET asset_tag" not in bridge_src,
+      "the assets bridge may delete or rename an existing system row")
+check("hwi_assets_sync_payload($pdo, $payload)" in read(ROOT / "api/hardware-inventory.php"),
+      "the agent ingest path no longer feeds the Request Center list")
+check("hwi_assets_sync_payload($pdo, (array) ($valid['payload']" in read(ROOT / "modules/hardware-inventory/Ingest.php"),
+      "the collector import path no longer feeds the Request Center list")
+check("hwi_assets_sync_all" in read(ROOT / "modules/hardware-inventory/Page.php")
+      and "save_assets_bridge" in read(ROOT / "modules/hardware-inventory/Views.php"),
+      "the bridge has no UI (toggle / sync now)")
 
 # ---------------------------------------------------------------- reporting
 if failures:

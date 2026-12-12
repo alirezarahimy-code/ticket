@@ -92,7 +92,7 @@ function hwi_entry_selftest(string $moduleDir): void
 
     echo '<h2>فایل‌های ماژول (تاریخ تغییر = فایل واقعاً نصب‌شده)</h2><table border="1" cellpadding="6" cellspacing="0">'
         . '<tr><th>فایل</th><th>وضعیت</th><th>تاریخ</th><th>حجم</th></tr>';
-    foreach (['Page.php', 'Views.php', 'Ingest.php', 'Profile.php', 'DomainIntegration.php', 'Export.php', 'Diagnostics.php', '.htaccess'] as $name) {
+    foreach (['Page.php', 'Views.php', 'Ingest.php', 'Profile.php', 'DomainIntegration.php', 'AssetBridge.php', 'Export.php', 'Diagnostics.php', '.htaccess'] as $name) {
         $path = $moduleDir . '/' . $name;
         $ok = is_file($path);
         echo '<tr><td dir="ltr">' . $escape($name) . '</td><td>' . ($ok ? '✓' : '<strong style="color:#b42318">✗</strong>') . '</td>'

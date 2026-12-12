@@ -35,7 +35,6 @@ MIGRATIONS = [
     "047-hardware-inventory-independent-permissions.sql",
     "048-hardware-inventory-view-permission-dependency.sql",
     "049-hardware-inventory-search-index.sql",
-    "050-hardware-inventory-drop-legacy-payload-fulltext.sql",
 ]
 
 # فایل‌هایی که ۱٫۶۳٫۱۳ عمداً تغییر داده است (بقیهٔ payload ۱٫۶۳٫۱۲ باید بایت‌به‌بایت بماند).
@@ -50,6 +49,13 @@ REVIEWED_DRIFT = {
     "system-update.php",
     "tests/test_release_1_63_12_cumulative_non_hwi.py",
     "xlsx-writer.php",
+}
+
+
+# فایل‌های تکراری که عمداً از بسته حذف شده‌اند (کپی SQL زیر files/migrations/).
+REMOVED_FROM_PACKAGE = {
+    "migrations/041-food-monthly-prices-and-leftover-allocations.sql",
+    "migrations/042-food-invoice-finalization-state.sql",
 }
 
 
@@ -78,7 +84,7 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
             base_manifest = json.loads(base.read("manifest.json"))
             names = set(archive.namelist())
             for name in base_manifest["files"]:
-                if name == "VERSION":
+                if name == "VERSION" or name in REMOVED_FROM_PACKAGE:
                     continue
                 self.assertIn(f"files/{name}", names, f"فایل payload ۱٫۶۳٫۱۲ در بسته نیست: {name}")
                 if name in REVIEWED_DRIFT:
@@ -94,6 +100,7 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
             names = set(archive.namelist())
             for required in (
                 "files/modules/hardware-inventory/Page.php",
+                "files/modules/hardware-inventory/AssetBridge.php",
                 "files/modules/hardware-inventory/Ingest.php",
                 "files/modules/hardware-inventory/DomainIntegration.php",
                 "files/modules/hardware-inventory/Views.php",

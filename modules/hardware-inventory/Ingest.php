@@ -308,6 +308,12 @@ function hwi_ingest_store(PDO $pdo, array $valid, string $source, ?int $actorId 
             }
         }
         if ($own) $pdo->commit();
+        // Request Center reads its «سیستم مرتبط» list from `assets`; keep it fed, but a
+        // failure there must never lose a snapshot.
+        try {
+            if (function_exists('hwi_assets_sync_payload')) hwi_assets_sync_payload($pdo, (array) ($valid['payload'] ?? []));
+        } catch (Throwable) {
+        }
         return ['ok' => true, 'agent_id' => $agentId, 'snapshot_id' => $snapshotId, 'duplicate' => $duplicate, 'refreshed' => $refreshed, 'hostname' => $hostname];
     } catch (Throwable $e) {
         if ($own && $pdo->inTransaction()) $pdo->rollBack();

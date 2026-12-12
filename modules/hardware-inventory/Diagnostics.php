@@ -22,7 +22,6 @@ function hwi_module_migrations(): array
         '047-hardware-inventory-independent-permissions.sql',
         '048-hardware-inventory-view-permission-dependency.sql',
         '049-hardware-inventory-search-index.sql',
-        '050-hardware-inventory-drop-legacy-payload-fulltext.sql',
     ];
 }
 

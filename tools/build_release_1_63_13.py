@@ -27,10 +27,18 @@ MIGRATIONS = (
     "047-hardware-inventory-independent-permissions.sql",
     "048-hardware-inventory-view-permission-dependency.sql",
     "049-hardware-inventory-search-index.sql",
-    "050-hardware-inventory-drop-legacy-payload-fulltext.sql",
 )
 BASE_PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
 REPORT = "downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md"
+
+# فایل‌هایی که عمداً از بسته حذف می‌شوند: نسخهٔ کپی‌شدهٔ مهاجرت‌های ماژول غذا زیر
+# files/migrations/ است. کپی یک فایل SQL هیچ کاری انجام نمی‌دهد (اجرای مهاجرت فقط از
+# فهرست manifest انجام می‌شود) و همین الگو باعث شد در نصب‌ها فایل‌های SQL غریبه در
+# پوشهٔ migrations/ برنامه باقی بمانند. اجرای مهاجرت‌ها دست‌نخورده است.
+REMOVED = {
+    "migrations/041-food-monthly-prices-and-leftover-allocations.sql",
+    "migrations/042-food-invoice-finalization-state.sql",
+}
 
 # فایل‌هایی که نسبت به payload r7 اضافه/به‌روز شده‌اند (۱٫۶۳٫۱۳).
 ADDITIONS = (
@@ -53,6 +61,7 @@ ADDITIONS = (
     "lib/release-notes.php",
     "lib/render.php",
     "modules/hardware-inventory/.htaccess",
+    "modules/hardware-inventory/AssetBridge.php",
     "modules/hardware-inventory/Diagnostics.php",
     "modules/hardware-inventory/Export.php",
     "modules/hardware-inventory/DomainIntegration.php",
@@ -126,7 +135,7 @@ def main() -> None:
     if base_manifest["version"] != "1.63.12":
         raise SystemExit("Base package is not the 1.63.12 release")
 
-    names = set(base_manifest["files"]) | set(ADDITIONS)
+    names = (set(base_manifest["files"]) | set(ADDITIONS)) - REMOVED
     files: dict[str, bytes] = {}
     for name in sorted(names):
         path = ROOT / name
@@ -140,7 +149,7 @@ def main() -> None:
     allowed_drift = set(ADDITIONS) | {"VERSION"}
     with zipfile.ZipFile(BASE_PACKAGE) as base:
         for name in base_manifest["files"]:
-            if name in ("VERSION",) or name in allowed_drift:
+            if name in ("VERSION",) or name in allowed_drift or name in REMOVED:
                 continue
             if base.read(f"files/{name}") != files[name]:
                 raise SystemExit(f"1.63.12 payload drifted without review: {name}")

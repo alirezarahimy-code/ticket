@@ -542,6 +542,22 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         } catch (Throwable) {
             $inboxKeep = 0;
         }
+        $bridgeOn = !function_exists('hwi_assets_sync_enabled') || hwi_assets_sync_enabled();
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>فهرست «سیستم مرتبط» در مرکز درخواست</h2>'
+            . '<p class="muted">مرکز درخواست، فیلد «سیستم مرتبط» را از جدول سیستم‌های سامانه پر می‌کند. '
+            . 'این گزینه باعث می‌شود هر رایانه‌ای که شناسنامه‌اش برداشت شد، خودکار در آن فهرست هم ثبت شود '
+            . '(فقط افزودن رایانهٔ تازه و به‌روزرسانی IP؛ هیچ رکوردی حذف یا بازنویسی نمی‌شود).</p>'
+            . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="save_assets_bridge">'
+            . '<label style="display:block;margin:8px 0"><input type="checkbox" name="assets_sync" value="1"' . ($bridgeOn ? ' checked' : '') . '> '
+            . 'رایانه‌های برداشت‌شده به فهرست مرکز درخواست اضافه شوند</label>'
+            . '<button class="button secondary" type="submit">ذخیره</button></form>'
+            . ($bridgeOn
+                ? '<form method="post" action="hardware-inventory.php?view=settings" style="margin-top:10px">' . csrf_field()
+                    . '<input type="hidden" name="hwi_action" value="sync_assets_now">'
+                    . '<button class="button secondary" type="submit">همگام‌سازی همین حالا</button></form>'
+                : '')
+            . '</section>';
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>نگهداشت داده (حذف خودکار)</h2>'
             . '<p class="muted">پیش‌فرض: هیچ داده‌ای حذف نمی‌شود. هر عددی که اینجا وارد کنید، حذف خودکار را روشن می‌کند.</p>'
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
