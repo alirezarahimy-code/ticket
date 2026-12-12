@@ -39,6 +39,45 @@ if ($legacyHardwareInventoryPage === 'assets') {
     header('Location: hardware-inventory.php', true, 303);
     exit;
 }
+// The rest of the old technical-identity screens (list, editor, history, per-asset
+// detail, extractor diagnostics) belong to the module now. They are redirected instead
+// of rendering a second, competing identification sheet; the legacy tables keep their
+// data and are never touched by these redirects.
+if (in_array($legacyHardwareInventoryPage, ['inventory', 'asset', 'asset-history', 'inventory-diagnostics'], true)
+    && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET') {
+    $legacyAssetId = max(0, (int) ($_GET['id'] ?? 0));
+    $legacyHostname = '';
+    if ($legacyAssetId > 0) {
+        try {
+            $legacyLookup = db()->prepare('SELECT hostname FROM assets WHERE id = ? LIMIT 1');
+            $legacyLookup->execute([$legacyAssetId]);
+            $legacyHostname = trim((string) ($legacyLookup->fetchColumn() ?: ''));
+        } catch (Throwable) {
+            $legacyHostname = '';
+        }
+    }
+    $legacyAgentId = 0;
+    if ($legacyHostname !== '') {
+        try {
+            $legacyAgent = db()->prepare('SELECT id FROM hardware_inventory_agents
+                WHERE LOWER(TRIM(hostname)) = LOWER(?) OR LOWER(TRIM(hostname)) = LOWER(?) LIMIT 1');
+            $legacyAgent->execute([$legacyHostname, explode('.', $legacyHostname)[0]]);
+            $legacyAgentId = (int) ($legacyAgent->fetchColumn() ?: 0);
+        } catch (Throwable) {
+            $legacyAgentId = 0;
+        }
+    }
+    if ($legacyAgentId > 0) {
+        header('Location: hardware-inventory.php?id=' . $legacyAgentId, true, 302);
+        exit;
+    }
+    if ($legacyHostname !== '') {
+        header('Location: hardware-inventory.php?q=' . rawurlencode($legacyHostname), true, 302);
+        exit;
+    }
+    header('Location: hardware-inventory.php', true, 302);
+    exit;
+}
 if ($legacyHardwareInventoryPage === 'hardware-inventory') {
     $hardwareInventoryQuery = $_GET;
     unset($hardwareInventoryQuery['page']);
@@ -1324,7 +1363,7 @@ if ($page === 'search') {
             echo '<section class="search-results">';
             if($searchSections){echo '<div class="card"><h2>صفحه‌ها و بخش‌های مرتبط <span class="muted">('.count($searchSections).')</span></h2><div class="category-list">';foreach($searchSections as $result){echo '<a class="search-result" href="'.e((string)$result['url']).'"><strong>'.e((string)$result['title']).'</strong><small class="muted">باز کردن این بخش</small></a>'; }echo '</div></div>';}
             if($ticketRows){echo '<div class="card"><h2>درخواست‌ها <span class="muted">('.count($ticketRows).')</span></h2><div class="category-list">';foreach($ticketRows as $result){echo '<a class="search-result" href="request-center.php?page=ticket&id='.(int)$result['id'].'"><strong>'.e(ticket_number((int)$result['id'])).' • '.e($result['subject']).'</strong><small>'.e($result['department_name']?:'بدون معاونت').' • '.e(ticket_type_label($result['ticket_type'])).' • '.e(status_label($result['status'])).'</small></a>'; }echo '</div></div>';}
-            if($assetRows){echo '<div class="card"><h2>شناسنامه‌ها و دارایی‌ها <span class="muted">('.count($assetRows).')</span></h2><div class="category-list">';foreach($assetRows as $result){echo '<a class="search-result" href="index.php?page=inventory&id='.(int)$result['id'].'"><strong>'.asset_tag_label($result['asset_tag'],$result['hostname']).' • '.e(asset_name_or($result['hostname'])).'</strong><small>'.e($result['profile_record']?:$result['serial_number']?:'شناسه ثبت نشده').' • '.e($result['profile_owner']?:$result['department_name']?:'بدون مالک ثبت‌شده').'</small></a>'; }echo '</div></div>';}
+            if($assetRows){echo '<div class="card"><h2>شناسنامه‌ها و دارایی‌ها <span class="muted">('.count($assetRows).')</span></h2><div class="category-list">';foreach($assetRows as $result){echo '<a class="search-result" href="hardware-inventory.php?q='.rawurlencode((string)$result['hostname']).'"><strong>'.asset_tag_label($result['asset_tag'],$result['hostname']).' • '.e(asset_name_or($result['hostname'])).'</strong><small>'.e($result['profile_record']?:$result['serial_number']?:'شناسه ثبت نشده').' • '.e($result['profile_owner']?:$result['department_name']?:'بدون مالک ثبت‌شده').'</small></a>'; }echo '</div></div>';}
             if($articleRows){echo '<div class="card"><h2>دانش‌نامه <span class="muted">('.count($articleRows).')</span></h2><div class="category-list">';foreach($articleRows as $result){echo '<a class="search-result" href="index.php?page=knowledge&id='.(int)$result['id'].'"><strong>'.e($result['title']).'</strong><small>'.e($result['category']?:'راهنما').' • '.e(jalali_date($result['updated_at'],false)).'</small></a>'; }echo '</div></div>';}
             if($trafficRows){echo '<div class="card"><h2>سوابق تردد <span class="muted">('.count($trafficRows).')</span></h2><div class="category-list">';foreach($trafficRows as $result){echo '<a class="search-result" href="index.php?page=traffic-control&tab=history&search='.rawurlencode($searchTerm).'"><strong>'.e($result['full_name']).' • '.e($result['serial_no']).'</strong><small>'.e($result['visit_date']).' • '.e($result['company']?:'بدون شرکت').' • '.e($result['meeting_with']?:'بدون مقصد').'</small></a>'; }echo '</div></div>';}
             if($mediaRows){echo '<div class="card"><h2>سوابق CD/DVD <span class="muted">('.count($mediaRows).')</span></h2><div class="category-list">';foreach($mediaRows as $result){echo '<a class="search-result" href="index.php?page=cd-dvd&tab=history&search='.rawurlencode($searchTerm).'"><strong>'.e($result['media']).' • '.e($result['serial']).' • '.e($result['info_type']).'</strong><small>'.e($result['date_str']).' • '.e($result['direction']==='IN'?'ورود':'خروج').' • '.e($result['receiver']?:$result['brought_by']?:'').'</small></a>'; }echo '</div></div>';}

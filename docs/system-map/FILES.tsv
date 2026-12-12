@@ -303,6 +303,7 @@ docs/architecture/REQUEST-CENTER-T12-CHARACTERIZATION-WORKSHEET-FA.md	docs	117	1
 docs/architecture/REQUEST-CENTER-T12-SOURCE-MAPPING-FA.md	docs	84	9169
 docs/architecture/rebuild-final.sql	docs	101	2339
 docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md	docs	205	25022
+docs/hardware-inventory/LEGACY-ASSET-TABLES-FA.md	docs	51	4751
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md	docs	111	11135
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.14-FA.md	docs	111	11135
 docs/hardware-inventory/REVIEW-FA-1.63.13-CODE-AUDIT.md	docs	162	16731
@@ -482,11 +483,11 @@ food-ticket-web/template-bridge.js	food-web	26	1069
 food-ticket-window.php	core	335	15488
 food-ticket-worker-install-fa.html	root-misc	176	23682
 food-ticket.php	core	6496	327559
-global-search.php	core	122	12815
+global-search.php	core	121	12624
 hardware-inventory.php	core	165	8832
 help-guide.php	core	785	162137
 holiday-board.php	core	75	8205
-index.php	core	2582	260210
+index.php	core	2621	262021
 install-empty-db.sql	sql-root	1725	88872
 install-food-worker-SERVICE.bat	root-misc	40	857
 install-food-worker-SERVICE.ps1	root-misc	352	18384
@@ -777,6 +778,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
+tests/test_hardware_inventory_entry_points_static.py	tests	99	4920
 tests/test_hardware_inventory_extraction_static.py	tests	303	19886
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
@@ -1000,7 +1002,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	192	9930
+tools/build_release_1_63_13.py	tools	195	10090
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
@@ -1048,6 +1050,7 @@ tools/install-1.50.php	tools	91	4462
 tools/install-food-worker-SERVICE.bat	tools	21	529
 tools/install_food_ticket_worker.ps1	tools	89	3936
 tools/install_food_ticket_worker_windows.bat	tools	6	188
+tools/legacy-asset-tables-audit.php	tools	114	6454
 tools/lint-php-syntax.php	tools	24	833
 tools/local-run.sh	tools	60	3002
 tools/logging_stress_worker.php	tools	106	3480
