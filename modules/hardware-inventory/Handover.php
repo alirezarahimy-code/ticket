@@ -70,12 +70,11 @@ function hwi_handover_context(PDO $pdo, int $agentId): ?array
 /** Next form number, e.g. HWI-1403-0007 (year of the Jalali date, module prefix). */
 function hwi_handover_next_number(PDO $pdo, ?string $jalaliYear = null): string
 {
-    $year = $jalaliYear !== null && $jalaliYear !== '';
-    if (!$year) {
-        $year = function_exists('gregorian_to_jalali')
+    $year = $jalaliYear !== null && trim($jalaliYear) !== ''
+        ? trim($jalaliYear)
+        : (function_exists('gregorian_to_jalali')
             ? (string) gregorian_to_jalali((int) date('Y'), (int) date('n'), (int) date('j'))[0]
-            : date('Y');
-    }
+            : date('Y'));
     $prefix = 'HWI-' . $year . '-';
     try {
         $stmt = $pdo->prepare('SELECT form_number FROM hardware_inventory_handovers WHERE form_number LIKE ? ORDER BY id DESC LIMIT 1');

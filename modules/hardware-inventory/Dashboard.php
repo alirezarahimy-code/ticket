@@ -24,9 +24,11 @@ function hwi_dashboard_data(PDO $pdo): array
     ];
 
     try {
-        $row = $pdo->query("SELECT COUNT(*) AS total,
-                COALESCE(SUM(is_enabled = 1), 0) AS enabled,
-                COALESCE(SUM(is_enabled = 0), 0) AS disabled,
+        // Aliases must match the $data keys: the loop below copies a column only when
+        // a key with that exact name exists, so "total"/"enabled" would be dropped.
+        $row = $pdo->query("SELECT COUNT(*) AS agents_total,
+                COALESCE(SUM(is_enabled = 1), 0) AS agents_enabled,
+                COALESCE(SUM(is_enabled = 0), 0) AS agents_disabled,
                 COALESCE(SUM(is_enabled = 1 AND last_seen_at >= NOW() - INTERVAL 24 HOUR), 0) AS seen_24h,
                 COALESCE(SUM(is_enabled = 1 AND last_seen_at IS NULL), 0) AS never_seen,
                 COALESCE(SUM(is_enabled = 1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL 7 DAY)), 0) AS stale_7d

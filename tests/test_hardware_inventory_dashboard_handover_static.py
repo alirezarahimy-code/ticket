@@ -132,6 +132,17 @@ check("'apps', 'بر اساس نرم‌افزار'" in views and "'detail', 'ت�
       "the reports tab does not offer the alternative software exports")
 check("e($key) . '&amp;mode=' . e($mode)" in views, "the alternative exports are not reachable from the UI")
 
+# ---- regression: KPI aliases must match the $data keys, and the year must not be a bool
+check("AS agents_total" in dashboard and "AS agents_enabled" in dashboard,
+      "the dashboard KPI aliases drifted from the $data keys (cards would stay zero)")
+check("'agents_total' => 0" in dashboard and "array_key_exists($key, $data)" in dashboard,
+      "the dashboard copies query columns by name; aliases and keys must stay identical")
+check("AS agents_disabled" in dashboard, "the disabled counter alias is missing")
+numbering = handover.split("function hwi_handover_next_number")[1].split("function hwi_handover_record")[0]
+check("$year = $jalaliYear !== null && trim($jalaliYear) !== ''" in numbering,
+      "the form-number year is overwritten by a boolean")
+check("gregorian_to_jalali(" in numbering, "the form-number year no longer comes from the Persian calendar")
+
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")
     for item in failures:
