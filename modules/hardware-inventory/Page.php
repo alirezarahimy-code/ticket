@@ -751,7 +751,15 @@ function hardware_inventory_render_page(): never
         exit;
     }
 
+    // The module opens on the dashboard: an operator who just clicks the menu item must
+    // see the state of the fleet, not a blank identification form. The computer list and
+    // the forms stay one tab away, and ?id=… / ?q=… / POST actions still win.
     $hwiView = (string) ($_GET['view'] ?? '');
+    $hwiHasAction = isset($_GET['id']) || isset($_GET['q']) || isset($_GET['ajax']) || isset($_GET['page_no'])
+        || (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+    if ($hwiView === '' && $selectedId === 0 && !$hwiHasAction) {
+        $hwiView = 'dashboard';
+    }
     if ($hwiView === 'handover' && (int) ($_GET['print'] ?? 0) > 0 && $selectedId === 0) {
         require_permission('hardware_inventory.manage');
         $handoverRow = hwi_handover_get(db(), (int) $_GET['print']);

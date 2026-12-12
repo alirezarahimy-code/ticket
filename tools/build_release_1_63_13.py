@@ -125,6 +125,7 @@ ADDITIONS = (
     "tests/test_hardware_inventory_migrations.php",
     "tests/test_hardware_inventory_page_smoke.php",
     "tests/test_hardware_inventory_doc_counts_static.py",
+    "tests/test_hwi_handover_print_runtime.php",
     "tests/test_hwi_domain_integration_static.py",
     "tests/test_hwi_release_package.php",
     "tests/test_hwi_updater_1_63_13_apply.php",

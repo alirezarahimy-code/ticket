@@ -2,9 +2,15 @@
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>پیش‌نمایش فرم تحویل دستگاه</title><link rel="stylesheet" href="shared.css">
 <style>
+/* فونت‌های چاپ: سرتیترها B Titr و متن فرم B Nazanin. سامانه با فونت‌های همراه
+   خود (Samim/Shabnam) جایگزین امن دارد تا فرم هرگز با فونت پیش‌فرض مرورگر چاپ نشود. */
+@font-face{font-family:"Samim";src:url("../../assets/fonts/Samim-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Samim";src:url("../../assets/fonts/Samim-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("../../assets/fonts/Shabnam-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
 .print-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.sheet{background:#fff;border:1px solid #e3e9e5;border-radius:16px;padding:26px 28px;max-width:900px;margin:0 auto}
+.sheet{background:#fff;border:1px solid #e3e9e5;border-radius:16px;padding:26px 28px;max-width:900px;margin:0 auto;font-family:"B Nazanin","B Nazanin Normal","Nazanin",Shabnam,Tahoma,sans-serif;font-size:14px;line-height:1.95}
 .sheet header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:14px}
+.sheet h1,.sheet h2,.sheet th,.sheet .sign b{font-family:"B Titr","B Titr Bold","Titr",Samim,Tahoma,sans-serif;font-weight:700}
 .sheet header h1{font-size:18px;margin:0}
 .sheet header .meta{font-size:12px;text-align:left;direction:ltr}
 .sheet h2{font-size:13.5px;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid #bbb}
@@ -52,7 +58,7 @@ button{font:inherit;padding:9px 22px;border-radius:10px;border:1px solid #174f43
     <label style="margin-top:10px">توضیحات (اختیاری)<textarea rows="2">همراه دستگاه: کیبورد، ماوس، کابل برق و کابل شبکه</textarea></label>
   </section>
 
-  <form class="sheet" onsubmit="event.preventDefault();window.print();">
+  <form class="sheet" id="hwi-preview-handover-form">
     <header><div><h1>فرم تحویل دستگاه رایانه</h1><div>شمارهٔ فرم: <b dir="ltr">HWI-1405-0024</b></div></div>
       <div class="meta">تاریخ: ۱۴۰۵/۰۹/۱۳<br>چاپ توسط: رضا کریمی</div></header>
 
@@ -97,7 +103,7 @@ button{font:inherit;padding:9px 22px;border-radius:10px;border:1px solid #174f43
     <div class="sign"><div><b>تحویل‌گیرنده</b><br>نام و امضا:<br><br><br>تاریخ:</div>
       <div><b>تحویل‌دهنده / واحد فناوری اطلاعات</b><br>نام و امضا:<br><br><br>تاریخ:</div></div>
 
-    <div class="actions"><button type="submit">چاپ فرم تحویل</button>
+    <div class="actions"><button type="button" id="hwi-preview-handover-print">چاپ فرم تحویل</button>
       <a class="button secondary" href="index.html">انصراف</a></div>
   </form>
 
@@ -109,4 +115,12 @@ button{font:inherit;padding:9px 22px;border-radius:10px;border:1px solid #174f43
       <tr><td dir="ltr"><b>HWI-1405-0022</b></td><td>PC-HESAB-02</td><td>سعید نوری</td><td>حسابداری</td><td>۱۴۰۵/۰۹/۰۸</td><td>حمید رضایی</td><td><a class="button secondary" href="#">چاپ مجدد</a></td></tr>
     </tbody></table></div>
   </section>
-</div></body></html>
+</div>
+<script>
+  // دکمهٔ «چاپ فرم تحویل» باید واقعاً window.print() را صدا بزند؛ همین کار در سامانه
+  // هم با اسکریپت دارای nonce انجام می‌شود (CSP سامانه اسکریپت بدون nonce را اجرا نمی‌کند).
+  document.getElementById('hwi-preview-handover-print').addEventListener('click', function () {
+    window.print();
+  });
+</script>
+</body></html>

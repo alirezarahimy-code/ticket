@@ -66,9 +66,12 @@ function hwi_handover_context(PDO $pdo, int $agentId): ?array
             'device_mac' => $value('mac_address'),
             'plaque_number' => trim((string) ($manual['plaque_number'] ?? '')),
             'plaque_monitor' => trim((string) ($manual['plaque_monitor'] ?? '')),
-            'switch_name' => trim((string) ($manual['switch_name'] ?? '')),
-            'switch_ip' => trim((string) ($manual['switch_ip'] ?? '')),
-            'switch_port' => trim((string) ($manual['switch_port'] ?? '')),
+            // The switch triple is collected automatically and correctable by hand.
+            // Reading it from the manual JSON only made the printed form blank on
+            // every machine whose switch data came from the collector.
+            'switch_name' => $value('switch_name'),
+            'switch_ip' => $value('switch_ip'),
+            'switch_port' => $value('switch_port'),
             'record_number' => trim((string) ($manual['record_number'] ?? '')),
         ],
     ];
@@ -177,7 +180,7 @@ function hwi_handover_public_fields(array $raw): array
 }
 
 /** The A4 form exactly as it is printed, filled from a stored hand-over row. */
-function hwi_handover_print_document(PDO $pdo, array $handover, bool $autoPrint = true): never
+function hwi_handover_print_document(PDO $pdo, array $handover, bool $autoPrint = true, bool $terminate = true): void
 {
     $device = json_decode((string) ($handover['device_json'] ?? '{}'), true);
     $device = is_array($device) ? $device : [];
@@ -187,33 +190,50 @@ function hwi_handover_print_document(PDO $pdo, array $handover, bool $autoPrint 
         return '<tr><th style="width:' . $width . '">' . e($label) . '</th><td>' . (trim($value) !== '' ? e($value) : '<span class="blank">&nbsp;</span>') . '</td></tr>';
     };
     header('Content-Type: text/html; charset=utf-8');
+    // The site CSP is `script-src 'self' 'nonce-…'`: an inline <script> or an onclick=
+    // without the nonce is simply dropped by the browser, which is exactly why pressing
+    // «چاپ» never reached window.print(). The nonce below is the one from this request.
+    $handoverNonce = function_exists('csp_nonce') ? (string) csp_nonce() : '';
+    $handoverScript = static function (string $js) use ($handoverNonce): string {
+        return '<script' . ($handoverNonce !== '' ? ' nonce="' . e($handoverNonce) . '"' : '') . '>' . $js . '</script>';
+    };
+    // سرتیترها با B Titr و متن فرم با B Nazanin؛ اگر این دو فونت روی رایانهٔ چاپ
+    // نصب نباشند، فونت‌های همراه سامانه (Samim/Shabnam) جای آن‌ها می‌نشینند تا
+    // فرم هرگز با فونت پیش‌فرض مرورگر چاپ نشود.
     echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
         . '<title>فرم تحویل ' . e((string) ($handover['form_number'] ?? '')) . '</title>'
         . '<style>
-        @page{size:A4;margin:14mm}
+        @font-face{font-family:"Samim";src:url("assets/fonts/Samim-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+        @font-face{font-family:"Samim";src:url("assets/fonts/Samim-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+        @font-face{font-family:"Shabnam";src:url("assets/fonts/Shabnam-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+        @font-face{font-family:"Shabnam";src:url("assets/fonts/Shabnam-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+        @page{size:A4;margin:12mm}
         *{box-sizing:border-box}
-        body{font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;color:#111;margin:0;background:#fff;font-size:12.5px;line-height:1.75}
+        body{font-family:"B Nazanin","B Nazanin Normal","Nazanin",Shabnam,"IRANSans",Tahoma,sans-serif;color:#111;margin:0;background:#fff;font-size:14px;line-height:1.9}
         .sheet{max-width:190mm;margin:0 auto;padding:6mm}
         header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:12px}
-        header h1{font-size:17px;margin:0}
-        header .meta{font-size:11px;text-align:left;direction:ltr}
-        h2{font-size:13px;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid #bbb}
+        header h1,h2,h3,.titr{font-family:"B Titr","B Titr Bold","Titr",Samim,Tahoma,sans-serif;font-weight:700}
+        header h1{font-size:19px;margin:0}
+        header .meta{font-size:12px;text-align:left;direction:ltr}
+        h2{font-size:15px;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid #bbb}
         table{width:100%;border-collapse:collapse;margin-bottom:8px}
         th,td{border:1px solid #999;padding:5px 7px;text-align:right;vertical-align:top}
-        th{background:#f2f4f7;font-weight:600;width:34%}
+        th{background:#f2f4f7;font-family:"B Titr","B Titr Bold","Titr",Samim,Tahoma,sans-serif;font-weight:700;font-size:13px;width:34%}
         .blank{display:block;min-height:16px;border-bottom:1px dotted #bbb}
         .sign{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
-        .sign div{border:1px solid #999;border-radius:6px;height:26mm;padding:6px;font-size:11px;color:#555}
-        .sign b{color:#111;font-size:12px}
-        .note{font-size:10.5px;color:#444;margin-top:10px;line-height:1.9}
+        .sign div{border:1px solid #999;border-radius:6px;height:26mm;padding:6px;font-size:12px;color:#555}
+        .sign b{color:#111;font-size:13px;font-family:"B Titr","B Titr Bold","Titr",Samim,Tahoma,sans-serif}
+        .note{font-size:11.5px;color:#444;margin-top:10px;line-height:1.9}
         .actions{text-align:center;margin:0 0 14px}
-        .actions button{font:inherit;padding:8px 22px;border-radius:8px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer}
-        .actions a{font:inherit;margin-right:8px;color:#1d4ed8}
+        .actions button{font-family:inherit;padding:8px 22px;border-radius:8px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer}
+        .actions a{font-family:inherit;margin-right:8px;color:#1d4ed8}
+        .print-hint{font-size:12px;color:#666;margin-top:6px}
         ul{margin:4px 0 0;padding-right:18px}
-        @media print{.actions{display:none}body{font-size:12px}.sheet{padding:0;max-width:none}}
+        @media print{.actions{display:none}.print-hint{display:none}body{font-size:13px}.sheet{padding:0;max-width:none}}
         </style></head><body><div class="sheet">';
-    echo '<div class="actions"><button type="button" onclick="window.print()">چاپ فرم تحویل</button>'
-        . '<a href="hardware-inventory.php?view=handover">بازگشت</a></div>';
+    echo '<div class="actions"><button type="button" id="hwi-handover-print">چاپ فرم تحویل</button>'
+        . '<a href="hardware-inventory.php?view=handover">بازگشت</a>'
+        . '<p class="print-hint">اگر پنجرهٔ چاپ باز نشد، کلیدهای Ctrl+P (یا ⌘+P) را بزنید.</p></div>';
     echo '<header><div><h1>فرم تحویل دستگاه رایانه</h1><div>شمارهٔ فرم: <b dir="ltr">' . e((string) ($handover['form_number'] ?? '')) . '</b></div></div>'
         . '<div class="meta">تاریخ: ' . e($date) . '<br>چاپ توسط: ' . e((string) ($handover['printed_by_name'] ?? '—')) . '</div></header>';
 
@@ -261,9 +281,22 @@ function hwi_handover_print_document(PDO $pdo, array $handover, bool $autoPrint 
     echo '<div class="note">این فرم در دو نسخه تنظیم می‌شود: یک نسخه برای تحویل‌گیرنده و یک نسخه برای بایگانی واحد فناوری اطلاعات. '
         . 'شمارهٔ فرم برای پیگیری در سامانه ثبت شده است.</div>';
     echo '</div>';
-    if ($autoPrint) echo '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},450);});</script>';
+    // Wait for the webfonts before printing, otherwise the first page can print with
+    // the fallback font. The button keeps working even if the automatic call is blocked
+    // by the browser (some browsers ignore print() that is not user-initiated).
+    echo $handoverScript(
+        'function hwiHandoverPrint(){try{window.print();}catch(e){}}'
+        . 'document.getElementById("hwi-handover-print").addEventListener("click",hwiHandoverPrint);'
+        . ($autoPrint
+            ? 'var fired=false;function auto(){if(fired){return;}fired=true;hwiHandoverPrint();}'
+              . 'if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){setTimeout(auto,300);});'
+              . 'setTimeout(auto,1500);}else{window.addEventListener("load",function(){setTimeout(auto,450);});}'
+            : '')
+    );
     echo '</body></html>';
-    exit;
+    // The print page ends the request (nothing else may run after a document). The
+    // runtime test passes $terminate=false so it can inspect the very same HTML.
+    if ($terminate) exit;
 }
 
 /** Picker + editable recipient fields + the list of printed forms. */

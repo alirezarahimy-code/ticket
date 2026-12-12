@@ -59,26 +59,50 @@ function hwi_dashboard_data(PDO $pdo): array
     } catch (Throwable) {
     }
 
-    // Distribution over the newest snapshot of each computer. JSON functions keep this
-    // to one query; if the server does not support them the cards simply stay empty.
-    $latest = '(SELECT agent_id, MAX(id) AS id FROM hardware_inventory_snapshots GROUP BY agent_id)';
-    foreach ([
-        'os_top' => ['$.operating_system.Caption', 8],
-        'model_top' => ['$.computer.model', 8],
-        'manufacturer_top' => ['$.computer.manufacturer', 8],
-    ] as $bucket => [$path, $limit]) {
+    /**
+     * Distributions over the newest snapshot of every computer.
+     *
+     * They are built with hwi_profile_auto_values() — the exact function the
+     * identification sheet uses — instead of a JSON path, so the dashboard card and
+     * the computer page can never disagree about a computer's OS/model/vendor. The
+     * OS caption is also shortened («Microsoft Windows 11 Pro» → «Windows 11 Pro»)
+     * so one Windows build does not split into two rows for two Microsoft spellings.
+     */
+    $distribute = static function (callable $labelOf, int $limit) use ($pdo): array {
+        $counts = [];
         try {
-            $stmt = $pdo->query("SELECT JSON_UNQUOTE(JSON_EXTRACT(s.payload_json, '" . $path . "')) AS label, COUNT(*) AS total
-                FROM hardware_inventory_snapshots s
-                JOIN " . $latest . " l ON l.id = s.id
-                WHERE JSON_UNQUOTE(JSON_EXTRACT(s.payload_json, '" . $path . "')) IS NOT NULL
-                  AND JSON_UNQUOTE(JSON_EXTRACT(s.payload_json, '" . $path . "')) <> ''
-                GROUP BY label ORDER BY total DESC LIMIT " . (int) $limit);
-            $data[$bucket] = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $latest = '(SELECT agent_id, MAX(id) AS id FROM hardware_inventory_snapshots GROUP BY agent_id)';
+            $stmt = $pdo->query('SELECT s.payload_json FROM hardware_inventory_snapshots s JOIN ' . $latest . ' l ON l.id = s.id');
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $json) {
+                $payload = json_decode((string) $json, true);
+                if (!is_array($payload)) continue;
+                $label = trim((string) $labelOf($payload, hwi_profile_auto_values($payload)));
+                if ($label === '') continue;
+                $counts[$label] = ($counts[$label] ?? 0) + 1;
+            }
         } catch (Throwable) {
-            $data[$bucket] = [];
         }
-    }
+        arsort($counts);
+        $rows = [];
+        foreach (array_slice($counts, 0, $limit, true) as $label => $total) {
+            $rows[] = ['label' => (string) $label, 'total' => (int) $total];
+        }
+        return $rows;
+    };
+    $data['os_top'] = $distribute(static function (array $payload, array $auto): string {
+        // «Microsoft Windows 11 Pro» and «Windows 11 Pro» are the same system.
+        return trim((string) preg_replace('/^Microsoft\s+/i', '', (string) ($auto['os_name'] ?? '')));
+    }, 12);
+    $data['model_top'] = $distribute(static fn(array $payload, array $auto): string => (string) ($auto['machine_model'] ?? ''), 12);
+    $data['manufacturer_top'] = $distribute(static function (array $payload, array $auto): string {
+        // There is no separate manufacturer field: the sheet shows «سازنده + مدل» as
+        // the machine model, so the vendor is the collected manufacturer when present
+        // and otherwise the first word of that combined string.
+        $manufacturer = trim((string) (($payload['computer']['manufacturer'] ?? '')));
+        if ($manufacturer !== '') return $manufacturer;
+        $model = trim((string) ($auto['machine_model'] ?? ''));
+        return $model === '' ? '' : (string) strtok($model, ' ');
+    }, 12);
 
     try {
         $checked = 0;
@@ -118,23 +142,24 @@ function hwi_dashboard_data(PDO $pdo): array
     return $data;
 }
 
-/** Horizontal bar list: [label => count]. */
-function hwi_dashboard_bars(array $rows, int $max = 8): string
+/** One distribution table: [label => count] as an ordered list, not a squeezed bar. */
+function hwi_dashboard_bars(array $rows, int $max = 8, string $empty = 'داده‌ای برای نمایش نیست.'): string
 {
-    if ($rows === []) return '<p class="muted">داده‌ای برای نمایش نیست.</p>';
-    $top = 0;
-    foreach ($rows as $row) $top = max($top, (int) ($row['total'] ?? $row['count'] ?? 0));
-    $top = max(1, $top);
-    $html = '<div class="hwi-bars">';
+    if ($rows === []) return '<p class="muted hwi-dist-empty">' . e($empty) . '</p>';
+    $total = 0;
+    foreach ($rows as $row) $total += (int) ($row['total'] ?? $row['count'] ?? 0);
+    $total = max(1, $total);
+    $html = '<div class="hwi-dist"><table class="hwi-dist-table"><tbody>';
     foreach (array_slice($rows, 0, $max) as $row) {
         $label = trim((string) ($row['label'] ?? $row['name'] ?? '—'));
         $count = (int) ($row['total'] ?? $row['count'] ?? 0);
-        $width = max(2, (int) round($count * 100 / $top));
-        $html .= '<div class="hwi-bar-row"><span class="hwi-bar-label" title="' . e($label) . '">' . e($label !== '' ? $label : 'نامشخص') . '</span>'
-            . '<span class="hwi-bar-track"><span class="hwi-bar-fill" style="width:' . $width . '%"></span></span>'
-            . '<span class="hwi-bar-value">' . number_format($count) . '</span></div>';
+        $share = (int) round($count * 100 / $total);
+        $html .= '<tr><td class="hwi-dist-label" title="' . e($label) . '">' . e($label !== '' ? $label : 'نامشخص') . '</td>'
+            . '<td class="hwi-dist-count">' . number_format($count) . '</td>'
+            . '<td class="hwi-dist-share">' . $share . '٪</td>'
+            . '<td class="hwi-dist-track"><span style="width:' . max(2, $share) . '%"></span></td></tr>';
     }
-    return $html . '</div>';
+    return $html . '</tbody></table></div>';
 }
 
 function hwi_dashboard_styles(): string
@@ -145,14 +170,31 @@ function hwi_dashboard_styles(): string
     .hwi-kpi b{display:block;font-size:1.65rem;line-height:1.2;color:#0f172a}
     .hwi-kpi span{color:#64748b;font-size:.85rem}
     .hwi-kpi.is-warn b{color:#b45309}.hwi-kpi.is-bad b{color:#b42318}.hwi-kpi.is-good b{color:#067647}
-    .hwi-bars{display:flex;flex-direction:column;gap:8px}
-    .hwi-bar-row{display:grid;grid-template-columns:minmax(120px,34%) 1fr 56px;align-items:center;gap:10px;font-size:.88rem}
-    .hwi-bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .hwi-bar-track{background:#eef2f7;border-radius:999px;height:10px;overflow:hidden}
-    .hwi-bar-fill{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);border-radius:999px}
-    .hwi-bar-value{text-align:left;color:#475569;font-variant-numeric:tabular-nums}
-    .hwi-two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    @media(max-width:900px){.hwi-two-col{grid-template-columns:1fr}}
+    .hwi-dist-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+    @media(max-width:1000px){.hwi-dist-grid{grid-template-columns:1fr}}
+    .hwi-dist-card{margin:0}
+    .hwi-dist{overflow:hidden}
+    .hwi-dist-table{width:100%;border-collapse:collapse;font-size:.88rem}
+    .hwi-dist-table td{padding:6px 4px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+    .hwi-dist-table tr:last-child td{border-bottom:0}
+    .hwi-dist-label{max-width:0;width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .hwi-dist-count{width:52px;text-align:left;color:#0f172a;font-weight:600;font-variant-numeric:tabular-nums}
+    .hwi-dist-share{width:46px;text-align:left;color:#64748b;font-variant-numeric:tabular-nums}
+    .hwi-dist-track{width:30%;padding-left:0}
+    .hwi-dist-track span{display:block;height:8px;border-radius:999px;background:linear-gradient(90deg,#2563eb,#38bdf8);min-width:4px}
+    .hwi-dist-os .hwi-dist-track span{background:linear-gradient(90deg,#1d4ed8,#60a5fa)}
+    .hwi-dist-model .hwi-dist-track span{background:linear-gradient(90deg,#0e7490,#22d3ee)}
+    .hwi-dist-vendor .hwi-dist-track span{background:linear-gradient(90deg,#7c3aed,#c4b5fd)}
+    .hwi-dist-empty{padding:10px 2px;font-size:.85rem}
+    .hwi-collector-strip{margin:0}
+    .hwi-strip-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+    @media(max-width:900px){.hwi-strip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .hwi-strip-cell{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;text-align:center}
+    .hwi-strip-cell b{display:block;font-size:1.4rem;line-height:1.2;color:#0f172a;font-variant-numeric:tabular-nums}
+    .hwi-strip-cell span{color:#64748b;font-size:.8rem}
+    .hwi-strip-cell.is-warn{background:#fffbeb;border-color:#fde68a}.hwi-strip-cell.is-warn b{color:#b45309}
+    .hwi-strip-cell.is-good{background:#f0fdf4;border-color:#bbf7d0}.hwi-strip-cell.is-good b{color:#067647}
+    .hwi-strip-note{margin:10px 0 0;font-size:.8rem}
     </style>';
 }
 
@@ -179,14 +221,39 @@ function hwi_view_dashboard(PDO $pdo): void
         . $kpi('فرم‌های تحویل ثبت‌شده', number_format((int) $d['handovers']))
         . '</div>';
 
-    echo '<div class="hwi-two-col"><div><h3>سیستم‌عامل‌ها</h3>' . hwi_dashboard_bars((array) $d['os_top']) . '</div>'
-        . '<div><h3>مدل دستگاه‌ها</h3>' . hwi_dashboard_bars((array) $d['model_top']) . '</div></div>';
-    echo '<div class="hwi-two-col" style="margin-top:14px"><div><h3>سازنده‌ها</h3>' . hwi_dashboard_bars((array) $d['manufacturer_top']) . '</div>'
-        . '<div><h3>وضعیت ورودی Collector</h3>'
-        . '<p>فایل‌های در انتظار پردازش: <b>' . number_format((int) $d['inbox_pending']) . '</b></p>'
-        . '<p>فایل‌های پردازش‌شده: <b>' . number_format((int) $d['inbox_processed']) . '</b></p>'
-        . '<p>رایانه‌هایی که کمتر از نیم فیلد خودکار دارند: <b>' . number_format((int) $d['completeness']['below_half']) . '</b> از '
-        . number_format((int) $d['completeness']['checked']) . '</p></div></div>';
+    // Three independent cards, one per distribution: OS, device model, manufacturer.
+    // They share one style but never share one card, so a long model name cannot
+    // squeeze the operating-system list.
+    $distCards = [
+        ['سیستم‌عامل‌ها', 'os_top', 'سیستم‌عاملی از برداشت‌ها خوانده نشده است؛ Collector یا Agent را بررسی کنید.', 'hwi-dist-os'],
+        ['مدل دستگاه‌ها', 'model_top', 'مدل دستگاه در برداشت‌ها ثبت نشده است.', 'hwi-dist-model'],
+        ['سازنده‌ها', 'manufacturer_top', 'سازنده در برداشت‌ها ثبت نشده است.', 'hwi-dist-vendor'],
+    ];
+    echo '<div class="hwi-dist-grid">';
+    foreach ($distCards as [$distTitle, $distKey, $distEmpty, $distClass]) {
+        echo '<section class="hwi-card hwi-dist-card ' . $distClass . '">'
+            . '<div class="hwi-card-head"><h2>' . e($distTitle) . '</h2>'
+            . '<span class="muted">' . number_format(count((array) $d[$distKey])) . ' مورد</span></div>'
+            . hwi_dashboard_bars((array) $d[$distKey], 8, $distEmpty)
+            . '</section>';
+    }
+    echo '</div>';
+
+    // Collector intake: one full-width landscape strip under the three cards, as asked.
+    $inboxPending = (int) $d['inbox_pending'];
+    $inboxDone = (int) $d['inbox_processed'];
+    echo '<section class="hwi-card hwi-collector-strip">'
+        . '<div class="hwi-card-head"><h2>وضعیت ورودی Collector</h2><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات ورودی</a></div>'
+        . '<div class="hwi-strip-grid">'
+        . '<div class="hwi-strip-cell' . ($inboxPending > 0 ? ' is-warn' : ' is-good') . '"><b>' . number_format($inboxPending) . '</b><span>فایل در انتظار پردازش</span></div>'
+        . '<div class="hwi-strip-cell is-good"><b>' . number_format($inboxDone) . '</b><span>فایل پردازش‌شده</span></div>'
+        . '<div class="hwi-strip-cell"><b>' . number_format((int) $d['completeness']['checked']) . '</b><span>رایانهٔ بررسی‌شده</span></div>'
+        . '<div class="hwi-strip-cell' . ((int) $d['completeness']['below_half'] > 0 ? ' is-warn' : ' is-good') . '"><b>' . number_format((int) $d['completeness']['below_half']) . '</b><span>با کمتر از نیم فیلد خودکار</span></div>'
+        . '<div class="hwi-strip-cell"><b>' . (int) $d['completeness']['avg_auto'] . '٪</b><span>میانگین کامل‌بودن خودکار</span></div>'
+        . '</div>'
+        . '<p class="muted hwi-strip-note">پوشهٔ ورودی: <code dir="ltr">' . e(function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '—') . '</code>'
+        . ' — شناسنامه‌های Collector همین‌جا خوانده می‌شوند.</p>'
+        . '</section>';
 
     if ((array) $d['recent_events'] !== []) {
         echo '<h3 style="margin-top:16px">آخرین رویدادها</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>رویداد</th><th>زمان</th></tr></thead><tbody>';

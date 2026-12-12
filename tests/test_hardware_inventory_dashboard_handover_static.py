@@ -63,8 +63,35 @@ for needle, label in (
 ):
     check(needle in dashboard, f"the dashboard lost its {label} card")
 check(dashboard.count("try {") >= 5, "dashboard queries are not individually guarded")
-check("JSON_EXTRACT" in dashboard, "the dashboard no longer reads the payload for distributions")
+# Distributions must come from the profile extractor, not a raw JSON path, so the
+# dashboard and the identification sheet can never disagree about a computer.
+check("hwi_profile_auto_values($payload)" in dashboard,
+      "the dashboard no longer uses the profile extractor for its distributions")
+check("JSON_EXTRACT" not in dashboard,
+      "a dashboard distribution went back to a raw JSON path (drifts from the sheet)")
+check("$data['model_top'] = $distribute(" in dashboard, "the device-model card is not built")
+check("$data['os_top'] = $distribute(" in dashboard, "the operating-system card is not built")
+check("$data['manufacturer_top'] = $distribute(" in dashboard, "the manufacturer card is not built")
+check("preg_replace('/^Microsoft\\s+/i'" in dashboard,
+      "the OS card no longer merges «Microsoft Windows …» with «Windows …»")
 check("hwi_dashboard_styles()" in dashboard, "dashboard styles are missing")
+
+# The three distributions must be three separate cards, not two squeezed columns,
+# and the Collector intake must sit under them as one full-width strip.
+check(dashboard.count("class=\"hwi-card hwi-dist-card ") >= 1 and "hwi-dist-grid" in dashboard,
+      "the three distributions are not rendered as three separate cards")
+check("'hwi-dist-os'" in dashboard and "'hwi-dist-model'" in dashboard and "'hwi-dist-vendor'" in dashboard,
+      "the three distribution cards do not have their own classes")
+check("hwi-collector-strip" in dashboard, "the Collector intake is not a landscape strip under the cards")
+check("hwi-strip-grid" in dashboard and dashboard.count("hwi-strip-cell") >= 4,
+      "the Collector strip does not lay its figures out horizontally")
+check(".hwi-dist-grid{display:grid;grid-template-columns:repeat(3" in dashboard,
+      "the three cards are not laid out side by side")
+
+# Opening the module must land on the dashboard, not on a blank identification form.
+check("if ($hwiView === '' && $selectedId === 0 && !$hwiHasAction)" in page
+      and "$hwiView = 'dashboard';" in page,
+      "opening hardware-inventory.php does not land on the dashboard")
 
 # ---- new reports: xlsx only, listed in the UI
 for report in ("network", "incomplete", "events"):
@@ -91,6 +118,26 @@ check("@page{size:A4" in handover, "the printed form is not A4")
 check(handover.count("تحویل‌گیرنده</b>") == 1 and "تحویل‌دهنده / واحد فناوری اطلاعات" in handover,
       "the printed form lost its signature boxes")
 check("window.print()" in handover, "the printed form has no print trigger")
+# CSP: script-src 'self' 'nonce-…' drops an inline script or onclick without the nonce,
+# which is why the print button did nothing on a real install.
+check("csp_nonce()" in handover and "nonce=\"" in handover,
+      "the print page does not take the CSP nonce (its script would be blocked)")
+# Any real attribute is `onclick="`, never inside the explanatory comment.
+check('onclick="' not in handover,
+      "the print button still uses an onclick attribute (blocked by the CSP)")
+check('id="hwi-handover-print"' in handover, "the print button has no id for its nonce'd handler")
+check("document.fonts.ready" in handover, "the form prints before its webfonts are ready")
+# B Titr for headings, B Nazanin for body text, with bundled fallbacks.
+check('"B Titr"' in handover, "the printed headings are not set in B Titr")
+check('"B Nazanin"' in handover, "the printed body text is not set in B Nazanin")
+check("assets/fonts/Samim-Regular.woff2" in handover and "assets/fonts/Shabnam-Regular.woff2" in handover,
+      "the print page has no bundled fallback font")
+# The switch triple is auto-collected and correctable: it must not be read from the
+# manual profile only, or the printed form stays blank on every collector-filled machine.
+for key in ("switch_name", "switch_ip", "switch_port"):
+    check(f"'{key}' => $value('{key}')" in handover,
+          f"the printed form still reads {key} from the manual profile only (blank when collected)")
+check(handover.count("@page{size:A4") == 1, "the print page declares @page more than once")
 check("@media print" in handover, "the printed form has no print stylesheet")
 check("شمارهٔ فرم" in handover, "the printed form has no form number")
 check("تعهد تحویل‌گیرنده" in handover, "the printed form lost the recipient commitment text")

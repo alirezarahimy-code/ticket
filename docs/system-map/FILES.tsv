@@ -312,10 +312,10 @@ docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.14-FA.md	docs	111	11135
 docs/hardware-inventory/REVIEW-FA-1.63.13-CODE-AUDIT.md	docs	162	16731
 docs/hardware-inventory/REVIEW-PACKAGE-20261203-FA.md	docs	89	6033
 docs/hardware-inventory/preview/computers.html	docs	149	15398
-docs/hardware-inventory/preview/handover.html	docs	112	7725
-docs/hardware-inventory/preview/index.html	docs	96	9213
+docs/hardware-inventory/preview/handover.html	docs	126	9076
+docs/hardware-inventory/preview/index.html	docs	105	10200
 docs/hardware-inventory/preview/reports.html	docs	25	3590
-docs/hardware-inventory/preview/shared.css	docs	69	6260
+docs/hardware-inventory/preview/shared.css	docs	86	7567
 docs/previews/absent-report-all-requests-fa.html	docs	545	610259
 domain-scan.php	core	1995	122544
 download-r34/index.html	other	21	1739
@@ -580,14 +580,14 @@ migrations/049-hardware-inventory-search-index.sql	migrations	42	1938
 migrations/050-hardware-inventory-handovers.sql	migrations	30	1527
 modules/hardware-inventory/.htaccess	config	11	484
 modules/hardware-inventory/AssetBridge.php	other	191	9211
-modules/hardware-inventory/Dashboard.php	other	293	16681
+modules/hardware-inventory/Dashboard.php	other	360	21602
 modules/hardware-inventory/DeploymentQueue.php	other	381	24685
 modules/hardware-inventory/Diagnostics.php	other	135	5043
 modules/hardware-inventory/DomainIntegration.php	other	753	39063
 modules/hardware-inventory/Export.php	other	79	3143
-modules/hardware-inventory/Handover.php	other	349	21791
+modules/hardware-inventory/Handover.php	other	382	24832
 modules/hardware-inventory/Ingest.php	other	543	29730
-modules/hardware-inventory/Page.php	other	1304	114078
+modules/hardware-inventory/Page.php	other	1312	114625
 modules/hardware-inventory/Profile.php	other	637	42590
 modules/hardware-inventory/README-FA.md	other	170	25465
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
@@ -799,7 +799,7 @@ tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
 tests/test_hardware_inventory_api.php	tests	271	12603
 tests/test_hardware_inventory_contract.php	tests	290	38385
-tests/test_hardware_inventory_dashboard_handover_static.py	tests	152	9201
+tests/test_hardware_inventory_dashboard_handover_static.py	tests	199	12671
 tests/test_hardware_inventory_doc_counts_static.py	tests	77	3127
 tests/test_hardware_inventory_entry_points_static.py	tests	99	4920
 tests/test_hardware_inventory_extraction_static.py	tests	331	22205
@@ -809,6 +809,7 @@ tests/test_hardware_inventory_page_smoke.php	tests	144	8006
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_hwi_domain_integration_static.py	tests	68	3588
+tests/test_hwi_handover_print_runtime.php	tests	156	8851
 tests/test_hwi_release_package.php	tests	63	4011
 tests/test_hwi_updater_1_63_13_apply.php	tests	98	6652
 tests/test_hwi_updater_apply.php	tests	194	11445
@@ -1034,7 +1035,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	241	12747
+tools/build_release_1_63_13.py	tools	242	12796
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
