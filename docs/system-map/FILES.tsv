@@ -308,10 +308,10 @@ docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md	docs	111	11135
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.14-FA.md	docs	111	11135
 docs/hardware-inventory/REVIEW-FA-1.63.13-CODE-AUDIT.md	docs	162	16731
 docs/hardware-inventory/REVIEW-PACKAGE-20261203-FA.md	docs	89	6033
-docs/hardware-inventory/preview/computers.html	docs	22	2110
+docs/hardware-inventory/preview/computers.html	docs	31	2929
 docs/hardware-inventory/preview/handover.html	docs	112	7725
 docs/hardware-inventory/preview/index.html	docs	71	6439
-docs/hardware-inventory/preview/reports.html	docs	24	3186
+docs/hardware-inventory/preview/reports.html	docs	25	3524
 docs/hardware-inventory/preview/shared.css	docs	38	3158
 docs/previews/absent-report-all-requests-fa.html	docs	545	610259
 domain-scan.php	core	1995	122544
@@ -369,7 +369,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	482	52888
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	533	59175
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -583,11 +583,11 @@ modules/hardware-inventory/DomainIntegration.php	other	749	38902
 modules/hardware-inventory/Export.php	other	79	3143
 modules/hardware-inventory/Handover.php	other	343	21211
 modules/hardware-inventory/Ingest.php	other	540	29528
-modules/hardware-inventory/Page.php	other	997	85564
-modules/hardware-inventory/Profile.php	other	491	37128
+modules/hardware-inventory/Page.php	other	1018	87523
+modules/hardware-inventory/Profile.php	other	521	38061
 modules/hardware-inventory/README-FA.md	other	170	25220
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
-modules/hardware-inventory/Views.php	other	711	53952
+modules/hardware-inventory/Views.php	other	774	58010
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs	other	10	437
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs	other	13	665
@@ -786,7 +786,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
-tests/test_hardware_inventory_dashboard_handover_static.py	tests	115	6112
+tests/test_hardware_inventory_dashboard_handover_static.py	tests	141	8331
 tests/test_hardware_inventory_entry_points_static.py	tests	99	4920
 tests/test_hardware_inventory_extraction_static.py	tests	306	20135
 tests/test_hot_schema_guard_unit.php	tests	65	3891

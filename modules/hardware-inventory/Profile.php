@@ -70,6 +70,71 @@ function hwi_profile_os_version(array $os): string
 }
 
 /** Convert the Agent's normalized payload to the legacy 51 automatic fields. */
+/**
+ * Printer helpers, shared by the identification sheet and the device detail page.
+ *
+ * Windows reports “printers” that are not equipment at all (Microsoft Print to
+ * PDF, OneNote, Evernote, XPS, fax…). They have no paper anywhere, so every view
+ * hides them and lists only the real physical printer plus, when present, the
+ * shared/network printer. The port is the strongest signal: a printer bound to a
+ * real port is real, whatever its name says.
+ */
+function hwi_printer_port_is_network(string $port): bool
+{
+    $port = strtolower(trim($port));
+    if ($port === '') return false;
+    return str_starts_with($port, '\\\\')
+        || str_starts_with($port, 'ip_') || str_starts_with($port, 'tcp')
+        || str_starts_with($port, 'wsd') || str_starts_with($port, 'npi')
+        || preg_match('/^\d{1,3}(\.\d{1,3}){3}/', $port) === 1;
+}
+
+function hwi_printer_kind(array $printer): string
+{
+    return (!empty($printer['Network']) || hwi_printer_port_is_network((string) ($printer['PortName'] ?? '')))
+        ? 'network' : 'local';
+}
+
+/** True for OS-internal/virtual printers that must never appear as hardware. */
+function hwi_printer_is_virtual(array $printer): bool
+{
+    $name = strtolower(trim((string) ($printer['Name'] ?? '')));
+    $driver = strtolower(trim((string) ($printer['DriverName'] ?? '')));
+    $port = strtolower(trim((string) ($printer['PortName'] ?? '')));
+    foreach (['portprompt:', 'nul:', 'shrfa', 'file:', 'microsoft', 'pdf', 'xps', 'fax', 'virtual', 'redirected'] as $needle) {
+        if ($port !== '' && str_contains($port, $needle)) return true;
+    }
+    $physical = hwi_printer_port_is_network($port)
+        || str_starts_with($port, 'lpt') || str_starts_with($port, 'com')
+        || str_starts_with($port, 'usb') || str_starts_with($port, 'dot4') || str_starts_with($port, 'dof4');
+    if ($physical) return false;
+    $haystack = trim($name . ' ' . $driver);
+    foreach (['onenote', 'evernote', 'print to', 'print-to', 'microsoft print', 'pdf', 'xps', 'fax', 'document writer', 'universal document', 'paperless', 'pdfcreator', 'cutepdf', 'adobe pdf', 'acrobat', 'foxit', 'nitro', 'pdf24', 'bullzip', 'dopdf', 'primopdf', 'novapdf', 'pdf-xchange', 'pdf995', 'pdfactory', 'snagit', 'amyuni', 'webex', 'skype', 'virtual', 'redirected', 'image writer', 'notes writer', 'root document printer'] as $needle) {
+        if ($haystack !== '' && str_contains($haystack, $needle)) return true;
+    }
+    return $haystack === '' || str_contains($driver, 'microsoft') || str_contains($name, 'microsoft');
+}
+
+function hwi_printer_kind_label(array $printer): string
+{
+    return hwi_printer_kind($printer) === 'network' ? 'شبکه/اشتراکی' : 'فیزیکی (USB/LPT)';
+}
+
+/** Physical printers first, then the shared/network one; virtual printers dropped. */
+function hwi_printers_visible(array $printers): array
+{
+    $rows = [];
+    foreach ($printers as $printer) {
+        if (!is_array($printer)) continue;
+        if (trim((string) ($printer['Name'] ?? '')) === '') continue;
+        if (hwi_printer_is_virtual($printer)) continue;
+        $rows[] = $printer;
+    }
+    usort($rows, static fn(array $a, array $b): int =>
+        (hwi_printer_kind($a) === 'network' ? 1 : 0) <=> (hwi_printer_kind($b) === 'network' ? 1 : 0));
+    return $rows;
+}
+
 function hwi_profile_auto_values(array $payload): array
 {
     $computer = is_array($payload['computer'] ?? null) ? $payload['computer'] : [];
@@ -212,48 +277,13 @@ function hwi_profile_auto_values(array $payload): array
         }
     }
 
-    $printerRows = $rows('printers');
-    $printerKind = static function (array $printer): string {
-        $port = strtolower(trim((string) ($printer['PortName'] ?? '')));
-        $network = !empty($printer['Network'])
-            || str_starts_with($port, '\\\\')
-            || str_starts_with($port, 'ip_') || str_starts_with($port, 'tcp')
-            || str_starts_with($port, 'wsd') || str_starts_with($port, 'npi')
-            || preg_match('/^\\d{1,3}(\\.\\d{1,3}){3}/', $port);
-        return $network ? 'network' : 'local';
-    };
-    $printerIsVirtual = static function (array $printer) use ($printerKind): bool {
-        $name = strtolower(trim((string) ($printer['Name'] ?? '')));
-        $driver = strtolower(trim((string) ($printer['DriverName'] ?? '')));
-        $port = strtolower(trim((string) ($printer['PortName'] ?? '')));
-        foreach (['portprompt:', 'nul:', 'shrfa', 'file:', 'microsoft', 'pdf', 'xps', 'fax', 'virtual', 'redirected'] as $needle) {
-            if ($port !== '' && str_contains($port, $needle)) return true;
-        }
-        $physical = $port !== '' && (
-            str_starts_with($port, 'lpt') || str_starts_with($port, 'com')
-            || str_starts_with($port, 'usb') || str_starts_with($port, 'dot4')
-            || str_starts_with($port, 'wsd') || str_starts_with($port, 'ip_')
-            || str_starts_with($port, 'tcp') || str_starts_with($port, 'npi')
-            || str_starts_with($port, '\\\\')
-            || preg_match('/^\\d{1,3}(\\.\\d{1,3}){3}/', $port)
-        );
-        if ($physical) return false;
-        $haystack = trim($name . ' ' . $driver);
-        foreach (['onenote','evernote','print to','print-to','microsoft print','print to pdf','pdf','xps','fax','document writer','universal document','paperless','pdfcreator','cutepdf','adobe pdf','acrobat','foxit','nitro','pdf24','bullzip','dopdf','primopdf','novapdf','pdf-xchange','pdf995','pdfactory','snagit','amyuni','webex','skype','virtual','redirected','image writer','microsoft xps','microsoft shared fax','root document printer','notes writer'] as $needle) {
-            if ($haystack !== '' && str_contains($haystack, $needle)) return true;
-        }
-        return str_contains($driver, 'microsoft') || str_contains($name, 'microsoft');
-    };
-    $printerRows = array_values(array_filter($printerRows, static fn(array $printer): bool =>
-        trim((string) ($printer['Name'] ?? '')) !== '' && !$printerIsVirtual($printer)
-    ));
-    usort($printerRows, static fn(array $a, array $b): int =>
-        ($printerKind($a) === 'network' ? 1 : 0) <=> ($printerKind($b) === 'network' ? 1 : 0)
-    );
+    $printerRows = hwi_printers_visible($rows('printers'));
+    // One row can carry both the physical printer and the shared one, so the sheet
+    // shows up to two — the physical device first, then the shared/network printer.
     $printerNames = [];
-    if (isset($printerRows[0])) {
-        $printerNames[] = trim((string) $printerRows[0]['Name'])
-            . ($printerKind($printerRows[0]) === 'network' ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)');
+    foreach (array_slice($printerRows, 0, 2) as $printerRow) {
+        $printerNames[] = trim((string) $printerRow['Name'])
+            . (hwi_printer_kind($printerRow) === 'network' ? ' (پرینتر شبکه/اشتراکی)' : ' (پرینتر فیزیکی)');
     }
     $scannerNames = [];
     $keyboardNames = [];

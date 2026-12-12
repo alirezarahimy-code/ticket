@@ -106,6 +106,32 @@ check("hwi_record_event(db(), $handoverAgentId, 'handover_printed'" in page,
       "printing a hand-over is not recorded in the event history")
 check("persian_date" in handover, "the form date is not rendered in the Persian calendar")
 
+# ---- printers: only real devices, shared one allowed
+profile_src = read(ROOT / "modules/hardware-inventory/Profile.php")
+for fn in ("hwi_printer_port_is_network", "hwi_printer_kind", "hwi_printer_is_virtual", "hwi_printer_kind_label", "hwi_printers_visible"):
+    check(f"function {fn}(" in profile_src, f"{fn}() is missing from the printer filtering")
+check("'portprompt:'" in profile_src and "'nul:'" in profile_src and "'onenote'" in profile_src,
+      "the virtual-printer filter lost its port/name markers")
+check("hwi_printers_visible($rows('printers'))" in profile_src,
+      "the identification sheet does not use the shared printer filter")
+check("hwi_printers_visible($rawPrinters)" in page, "the device detail page still lists every OS printer")
+check("'printers' => ['چاپگرها'" not in page, "the raw printer table is still rendered unfiltered")
+check("چاپگر مجازی سیستم‌عامل" in page, "the detail page does not explain the hidden virtual printers")
+check("hwi_printer_kind_label($printer)" in page, "the printer table has no physical/shared column")
+
+# ---- software export: compact by default
+check("function hwi_report_software(PDO $pdo): never" in views, "the software report is missing")
+software = views.split("function hwi_report_software(PDO $pdo): never")[1].split("function hwi_report_stale")[0]
+check("$mode = (string) ($_GET['mode'] ?? 'summary');" in software,
+      "the software export does not default to the compact per-computer sheet")
+check("['رایانه', 'تعداد نرم‌افزار', 'نرم‌افزارها (نام و نسخه)']" in software,
+      "the compact software sheet lost its three columns")
+check("'apps'" in software and "'detail'" in software, "the two alternative software exports are missing")
+check("SORT_FLAG_CASE" in software and "SORT_NATURAL" in software, "the software list is not sorted naturally")
+check("'apps', 'بر اساس نرم‌افزار'" in views and "'detail', 'تفصیلی (هر نرم‌افزار یک ردیف)'" in views,
+      "the reports tab does not offer the alternative software exports")
+check("e($key) . '&amp;mode=' . e($mode)" in views, "the alternative exports are not reachable from the UI")
+
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")
     for item in failures:

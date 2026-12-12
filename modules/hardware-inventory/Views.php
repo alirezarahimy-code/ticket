@@ -202,17 +202,66 @@ function hwi_report_profiles(PDO $pdo): never
     hwi_excel_download('hardware-profiles-' . date('Ymd-His') . '.xlsx', 'شناسنامهٔ کامل رایانه‌ها', $header, $rows);
 }
 
+/**
+ * Software inventory in three shapes, because one row per program per computer
+ * turns into tens of thousands of rows on a normal fleet:
+ *   summary (default) — one row per computer with the list in a single cell;
+ *   apps              — one row per program with the number of computers;
+ *   detail            — the old one row per program per computer.
+ */
 function hwi_report_software(PDO $pdo): never
 {
-    $rows = (static function () use ($pdo): Generator {
-        foreach (hwi_latest_snapshots($pdo) as $row) {
-            foreach (($row['payload']['installed_software'] ?? []) as $app) {
-                if (!is_array($app) || trim((string) ($app['name'] ?? '')) === '') continue;
-                yield [(string) $row['hostname'], (string) $app['name'], (string) ($app['version'] ?? ''), (string) ($app['publisher'] ?? ''), (string) ($app['scope'] ?? '')];
+    $mode = (string) ($_GET['mode'] ?? 'summary');
+    if (!in_array($mode, ['summary', 'apps', 'detail'], true)) $mode = 'summary';
+    if ($mode === 'detail') {
+        $rows = (static function () use ($pdo): Generator {
+            foreach (hwi_latest_snapshots($pdo) as $row) {
+                foreach (($row['payload']['installed_software'] ?? []) as $app) {
+                    if (!is_array($app) || trim((string) ($app['name'] ?? '')) === '') continue;
+                    yield [(string) $row['hostname'], (string) $app['name'], (string) ($app['version'] ?? ''), (string) ($app['publisher'] ?? ''), (string) ($app['scope'] ?? '')];
+                }
             }
+        })();
+        hwi_excel_download('hardware-software-detail-' . date('Ymd-His') . '.xlsx', 'موجودی نرم‌افزارها (تفصیلی)', ['رایانه', 'نرم‌افزار', 'نسخه', 'ناشر', 'محدوده نصب'], $rows);
+    }
+    if ($mode === 'apps') {
+        $agg = hwi_software_aggregate($pdo);
+        $items = array_values(array_filter($agg['items'], static fn($item): bool => is_array($item) && ($item['hosts'] ?? []) !== []));
+        usort($items, static fn(array $a, array $b): int => count($b['hosts']) <=> count($a['hosts']));
+        $rows = (static function () use ($items): Generator {
+            foreach ($items as $item) {
+                $versions = array_keys($item['versions'] ?? []);
+                sort($versions, SORT_NATURAL);
+                $versions = array_slice(array_values(array_filter($versions, static fn($v): bool => trim((string) $v) !== '')), 0, 8);
+                yield [(string) $item['name'], (string) $item['publisher'], implode(' · ', $versions), count($item['hosts'])];
+            }
+        })();
+        hwi_excel_download('hardware-software-apps-' . date('Ymd-His') . '.xlsx', 'نرم‌افزارها و تعداد رایانه', ['نرم‌افزار', 'ناشر', 'نسخه‌ها', 'تعداد رایانه'], $rows);
+    }
+    // summary: one row per computer, so the sheet stays as short as the fleet.
+    $limit = 20000; // Excel cell ceiling is 32,767 characters; keep a safe margin.
+    $rows = (static function () use ($pdo, $limit): Generator {
+        foreach (hwi_latest_snapshots($pdo) as $row) {
+            $names = [];
+            foreach (($row['payload']['installed_software'] ?? []) as $app) {
+                if (!is_array($app)) continue;
+                $name = trim((string) ($app['name'] ?? ''));
+                if ($name === '') continue;
+                $version = trim((string) ($app['version'] ?? ''));
+                $label = $version !== '' ? $name . ' (' . $version . ')' : $name;
+                $names[$label] = true;
+            }
+            $names = array_keys($names);
+            sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+            $text = implode(' · ', $names);
+            if (strlen($text) > $limit) {
+                $text = (function_exists('mb_substr') ? mb_substr($text, 0, $limit, 'UTF-8') : substr($text, 0, $limit))
+                    . ' … (فهرست کامل در خروجی تفصیلی)';
+            }
+            yield [(string) $row['hostname'], count($names), $text];
         }
     })();
-    hwi_excel_download('hardware-software-' . date('Ymd-His') . '.xlsx', 'موجودی نرم‌افزارها', ['رایانه', 'نرم‌افزار', 'نسخه', 'ناشر', 'محدوده نصب'], $rows);
+    hwi_excel_download('hardware-software-' . date('Ymd-His') . '.xlsx', 'موجودی نرم‌افزارها (هر رایانه یک ردیف)', ['رایانه', 'تعداد نرم‌افزار', 'نرم‌افزارها (نام و نسخه)'], $rows);
 }
 
 function hwi_report_stale(PDO $pdo): never
@@ -285,7 +334,11 @@ function hwi_view_reports(bool $canExport): void
     echo '<section class="page-heading"><div><span class="eyebrow">REPORTS</span><h1>گزارش‌ها و خروجی</h1><p>همهٔ خروجی‌ها فایل Excel (xlsx) از آخرین شناسنامهٔ هر رایانه هستند.</p></div></section>';
     $reports = [
         ['profiles', 'شناسنامهٔ کامل همهٔ رایانه‌ها', 'یک ردیف برای هر رایانه با هر ۷۹ فیلد شناسنامه (۵۱ خودکار و ۲۸ دستی).'],
-        ['software', 'موجودی نرم‌افزارها', 'یک ردیف برای هر نرم‌افزار روی هر رایانه: نام، نسخه، ناشر و محدودهٔ نصب.'],
+        ['software', 'موجودی نرم‌افزارها (هر رایانه یک ردیف)', 'برای هر رایانه: تعداد نرم‌افزار و فهرست نام و نسخه‌ها در یک سلول؛ کوتاه و خوانا. '
+            . 'دو شکل دیگر هم در همان ردیف هست: «بر اساس نرم‌افزار» و «تفصیلی».', [
+                ['apps', 'بر اساس نرم‌افزار'],
+                ['detail', 'تفصیلی (هر نرم‌افزار یک ردیف)'],
+            ]],
         ['coverage', 'پوشش دامنه: کدام رایانه‌ها شناسنامه ندارند', 'همهٔ رایانه‌های فعال Active Directory با وضعیت: بدون شناسنامه، قدیمی (بیش از ۷ روز) یا به‌روز. نیاز به اتصال LDAP دارد.'],
         ['stale', 'رایانه‌های بدون ارتباط اخیر', 'رایانه‌های فعالی که بیش از ۴۸ ساعت برداشتی نفرستاده‌اند.'],
         ['network', 'شبکه و اتصال سوییچ', 'برای هر رایانه: IP، مک‌آدرس، کارت شبکه و نام/آی‌پی/پورت سوییچ متصل.'],
@@ -293,13 +346,20 @@ function hwi_view_reports(bool $canExport): void
         ['events', 'تاریخچهٔ رویدادها', 'همهٔ رخدادهای ماژول (برداشت، ویرایش، توکن، فرم تحویل) با زمان و جزئیات.'],
     ];
     echo '<section class="hwi-card"><h2>گزارش‌های آماده</h2><div class="table-scroll"><table class="data-table">'
-        . '<thead><tr><th style="width:38%">گزارش</th><th>محتوا</th><th style="width:130px">خروجی</th></tr></thead><tbody>';
-    foreach ($reports as [$key, $title, $text]) {
-        echo '<tr><td><b>' . e($title) . '</b></td><td>' . e($text) . '</td><td>'
-            . ($canExport
-                ? '<a class="button" href="hardware-inventory.php?view=reports&amp;download=' . e($key) . '">دانلود Excel</a>'
-                : '<small class="muted">مجوز خروجی لازم است</small>')
-            . '</td></tr>';
+        . '<thead><tr><th style="width:38%">گزارش</th><th>محتوا</th><th style="width:200px">خروجی</th></tr></thead><tbody>';
+    foreach ($reports as $report) {
+        [$key, $title, $text] = $report;
+        $alternates = is_array($report[3] ?? null) ? $report[3] : [];
+        $links = '';
+        if ($canExport) {
+            $links = '<a class="button" href="hardware-inventory.php?view=reports&amp;download=' . e($key) . '">دانلود Excel</a>';
+            foreach ($alternates as [$mode, $label]) {
+                $links .= ' <a class="button secondary" style="margin-top:6px" href="hardware-inventory.php?view=reports&amp;download=' . e($key) . '&amp;mode=' . e($mode) . '">' . e($label) . '</a>';
+            }
+        } else {
+            $links = '<small class="muted">مجوز خروجی لازم است</small>';
+        }
+        echo '<tr><td><b>' . e($title) . '</b></td><td>' . e($text) . '</td><td>' . $links . '</td></tr>';
     }
     echo '</tbody></table></div>'
         . '<p class="muted" style="margin-top:12px">فایل‌ها با پسوند xlsx هستند و در Excel باز می‌شوند؛ '
@@ -670,7 +730,10 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
             http_response_code(404);
             exit('گزارش نامعتبر است.');
         }
-        hwi_audit_log($viewer, 'hardware_inventory_report_exported', ['report' => $download]);
+        $reportMode = trim((string) ($_GET['mode'] ?? ''));
+        hwi_audit_log($viewer, 'hardware_inventory_report_exported', $reportMode !== ''
+            ? ['report' => $download, 'mode' => $reportMode]
+            : ['report' => $download]);
         match ($download) {
             'profiles' => hwi_report_profiles($pdo),
             'software' => hwi_report_software($pdo),

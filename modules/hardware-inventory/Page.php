@@ -873,7 +873,6 @@ function hardware_inventory_render_page(): never
                     'network_adapters' => ['کارت‌های شبکه', ['Description','MACAddress','IPAddress','DefaultIPGateway']],
                     'graphics_adapters' => ['پردازنده‌های گرافیکی', ['Name','VideoProcessor','DriverVersion','AdapterRAM']],
                     'monitors' => ['نمایشگرها', ['InstanceName','ManufacturerName','ProductCodeID','SerialNumberID']],
-                    'printers' => ['چاپگرها', ['Name','DriverName','PortName','Default']],
                 ];
                 foreach ($sections as $key => [$title, $fields]) {
                     $rows = is_array($data[$key] ?? null) ? $data[$key] : [];
@@ -892,6 +891,28 @@ function hardware_inventory_render_page(): never
                         echo '</tr>';
                     }
                     echo '</tbody></table></div>';
+                }
+                // Only real printers: the OS also reports virtual ones (Print to PDF,
+                // OneNote, Evernote…) that are not equipment and used to fill this table.
+                $rawPrinters = is_array($data['printers'] ?? null) ? $data['printers'] : [];
+                $printers = hwi_printers_visible($rawPrinters);
+                $hiddenPrinters = count(array_filter($rawPrinters, static fn($row): bool => is_array($row))) - count($printers);
+                echo '<h3 style="margin-top:22px">چاپگرها (' . count($printers) . ')</h3>';
+                if ($printers === []) {
+                    echo '<p class="muted">هیچ چاپگر فیزیکی یا اشتراکی روی این رایانه یافت نشد' . ($hiddenPrinters > 0 ? ' (' . $hiddenPrinters . ' چاپگر مجازی سیستم‌عامل نادیده گرفته شد)' : '') . '.</p>';
+                } else {
+                    echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>نام</th><th>نوع</th><th>درایور</th><th>پورت</th><th>پیش‌فرض</th></tr></thead><tbody>';
+                    foreach ($printers as $printer) {
+                        echo '<tr><td>' . hwi_value_html((string) ($printer['Name'] ?? '')) . '</td>'
+                            . '<td>' . e(hwi_printer_kind_label($printer)) . '</td>'
+                            . '<td>' . hwi_value_html((string) ($printer['DriverName'] ?? '')) . '</td>'
+                            . '<td dir="ltr">' . hwi_value_html((string) ($printer['PortName'] ?? '')) . '</td>'
+                            . '<td>' . (!empty($printer['Default']) ? 'بله' : '—') . '</td></tr>';
+                    }
+                    echo '</tbody></table></div>';
+                    if ($hiddenPrinters > 0) {
+                        echo '<p class="muted" style="margin-top:6px">' . $hiddenPrinters . ' چاپگر مجازی سیستم‌عامل (PDF، OneNote، Evernote و مانند آن) نمایش داده نشد.</p>';
+                    }
                 }
                 $software = is_array($data['installed_software'] ?? null) ? $data['installed_software'] : [];
                 echo '<h3 style="margin-top:22px">نرم‌افزارهای نصب‌شده (' . count($software) . ')</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>نرم‌افزار</th><th>نسخه</th><th>ناشر</th><th>شناسه رجیستری</th></tr></thead><tbody>';
