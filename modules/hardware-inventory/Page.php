@@ -126,6 +126,8 @@ function hwi_record_event(PDO $pdo, int $agentId, string $eventType, array $deta
 require_once __DIR__ . '/DomainIntegration.php';
 require_once __DIR__ . '/Ingest.php';
 require_once __DIR__ . '/AssetBridge.php';
+require_once __DIR__ . '/Dashboard.php';
+require_once __DIR__ . '/Handover.php';
 require_once __DIR__ . '/Views.php';
 
 /** Independent Hardware Inventory workspace; all device data is read from module-owned tables. */
@@ -273,6 +275,40 @@ function hardware_inventory_render_page(): never
                 ? 'حذف خودکار خاموش است: هیچ داده‌ای پاک نمی‌شود.'
                 : 'سیاست نگهداشت ذخیره شد؛ تاریخچهٔ قدیمی‌تر از این سقف حذف می‌شود.');
             header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'save_handover') {
+            require_permission('hardware_inventory.manage');
+            $handoverAgentId = max(0, (int) ($_POST['agent_id'] ?? 0));
+            $handoverContext = hwi_handover_context(db(), $handoverAgentId);
+            if ($handoverContext === null) {
+                flash('error', 'رایانه انتخاب‌شده در ماژول موجودی پیدا نشد.');
+                header('Location: hardware-inventory.php?view=handover', true, 303);
+                exit;
+            }
+            $posted = hwi_handover_public_fields($_POST);
+            if ($posted['recipient_name'] === '') {
+                flash('error', 'نام تحویل‌گیرنده الزامی است.');
+                header('Location: hardware-inventory.php?view=handover&agent=' . $handoverAgentId, true, 303);
+                exit;
+            }
+            $handoverId = hwi_handover_record(db(), $posted + [
+                'agent_id' => $handoverAgentId,
+                'hostname' => (string) $handoverContext['hostname'],
+                'asset_tag' => (string) $handoverContext['asset_tag'],
+                'device' => array_merge((array) $handoverContext['fields'], [
+                    'captured_at' => (string) $handoverContext['captured_at'],
+                ]),
+            ], (int) ($viewer['id'] ?? 0));
+            if ($handoverId <= 0) {
+                flash('error', 'ثبت فرم تحویل ناموفق بود؛ جدول فرم‌ها را بررسی کنید.');
+                header('Location: hardware-inventory.php?view=handover&agent=' . $handoverAgentId, true, 303);
+                exit;
+            }
+            if (function_exists('hwi_record_event')) {
+                try { hwi_record_event(db(), $handoverAgentId, 'handover_printed', ['form_id' => $handoverId, 'recipient' => $posted['recipient_name']], (int) ($viewer['id'] ?? 0)); } catch (Throwable) {}
+            }
+            header('Location: hardware-inventory.php?view=handover&print=' . $handoverId, true, 303);
             exit;
         }
         if ($hwiAction === 'save_assets_bridge') {
@@ -497,7 +533,16 @@ function hardware_inventory_render_page(): never
     }
 
     $hwiView = (string) ($_GET['view'] ?? '');
-    if ($selectedId === 0 && in_array($hwiView, ['guide', 'software', 'reports', 'audit', 'settings'], true)) {
+    if ($hwiView === 'handover' && (int) ($_GET['print'] ?? 0) > 0 && $selectedId === 0) {
+        require_permission('hardware_inventory.manage');
+        $handoverRow = hwi_handover_get(db(), (int) $_GET['print']);
+        if ($handoverRow === null) {
+            http_response_code(404);
+            exit('فرم تحویل پیدا نشد.');
+        }
+        hwi_handover_print_document(db(), $handoverRow);
+    }
+    if ($selectedId === 0 && in_array($hwiView, ['dashboard', 'guide', 'software', 'reports', 'audit', 'settings', 'handover'], true)) {
         hwi_render_view($hwiView, $viewer, $canManage, $canExport);
     }
 

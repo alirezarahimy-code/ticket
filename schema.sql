@@ -1636,7 +1636,8 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.13', '046-hardware-inventory-security-hardening.sql'),
     ('1.63.13', '047-hardware-inventory-independent-permissions.sql'),
     ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql'),
-    ('1.63.13', '049-hardware-inventory-search-index.sql');
+    ('1.63.13', '049-hardware-inventory-search-index.sql'),
+    ('1.63.13', '050-hardware-inventory-handovers.sql');
 
 
 
@@ -1796,6 +1797,32 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_tags (
  CONSTRAINT fk_hwi_tag_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
+-- Hardware Inventory: printed hand-over forms (فرم تحویل دستگاه).
+CREATE TABLE IF NOT EXISTS hardware_inventory_handovers (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    agent_id BIGINT UNSIGNED NOT NULL,
+    form_number VARCHAR(40) NOT NULL,
+    hostname VARCHAR(190) NOT NULL,
+    asset_tag VARCHAR(100) NULL,
+    recipient_name VARCHAR(190) NOT NULL,
+    recipient_unit VARCHAR(190) NULL,
+    recipient_personnel_number VARCHAR(100) NULL,
+    recipient_phone VARCHAR(80) NULL,
+    delivered_by VARCHAR(190) NULL,
+    device_json MEDIUMTEXT NOT NULL,
+    notes TEXT NULL,
+    printed_by INT UNSIGNED NULL,
+    printed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    signed_at DATE NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_hwi_handover_form (form_number),
+    KEY idx_hwi_handover_agent (agent_id, printed_at),
+    KEY idx_hwi_handover_date (printed_at),
+    CONSTRAINT fk_hwi_handover_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
+    CONSTRAINT fk_hwi_handover_user FOREIGN KEY (printed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Hardware Inventory: preserve the 76-field legacy equipment profile independently per managed endpoint.
 CREATE TABLE IF NOT EXISTS hardware_inventory_profiles (

@@ -230,7 +230,10 @@ check("require_permission('hardware_inventory.manage')" in entry_full,
       "the self-test page does not require the manage permission")
 check("hwi_stream_csv" not in read(ROOT / "modules/hardware-inventory/Views.php"),
       "the dead CSV streamer is still shipped")
-check(not list((ROOT / "migrations").glob("050-*.sql")),
+migration_050 = sorted((ROOT / "migrations").glob("050-*.sql"))
+check(migration_050 == [ROOT / "migrations/050-hardware-inventory-handovers.sql"],
+      "migration 050 must be the hand-over table and nothing else")
+check(all("DROP INDEX" not in item.read_text(encoding="utf-8") for item in migration_050),
       "migration 050 duplicates the index-drop that 049 already performs")
 check("DROP INDEX ft_hwi_snapshot_payload" in
       read(ROOT / "migrations/049-hardware-inventory-search-index.sql"),

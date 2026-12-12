@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Dashboard, extra reports and the hand-over form (1.63.13).
+
+Locks the three additions of this round: the dashboard view, the three new Excel
+reports and the printable hand-over form (with its stored record). Fails if a view is
+unreachable from the tabs, if a report stops producing xlsx, or if the print layout
+loses the signatures that make the paper form valid.
+
+Run: python3 tests/test_hardware_inventory_dashboard_handover_static.py
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+VIEWS = ROOT / "modules/hardware-inventory/Views.php"
+PAGE = ROOT / "modules/hardware-inventory/Page.php"
+DASHBOARD = ROOT / "modules/hardware-inventory/Dashboard.php"
+HANDOVER = ROOT / "modules/hardware-inventory/Handover.php"
+MIGRATION = ROOT / "migrations/050-hardware-inventory-handovers.sql"
+SCHEMA = ROOT / "schema.sql"
+
+checks = 0
+failures: list[str] = []
+
+
+def check(condition: bool, message: str) -> None:
+    global checks
+    checks += 1
+    if not condition:
+        failures.append(message)
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+views = read(VIEWS)
+page = read(PAGE)
+dashboard = read(DASHBOARD) if DASHBOARD.is_file() else ""
+handover = read(HANDOVER) if HANDOVER.is_file() else ""
+
+# ---- tabs and dispatch
+check("'dashboard' => 'داشبورد'" in views, "the dashboard tab is missing")
+check("'handover' => 'فرم تحویل'" in views, "the hand-over tab is missing")
+check("'dashboard' => hwi_view_dashboard($pdo)" in views, "the dashboard view is not rendered")
+check("'handover' => hwi_view_handover($pdo, $viewer, $canManage)" in views, "the hand-over view is not rendered")
+check("'dashboard', 'guide', 'software', 'reports', 'audit', 'settings', 'handover'" in page,
+      "the new views are not reachable after the computer list")
+check("hwi_view_handover($pdo, $viewer, $canManage)" in views and "view=handover&amp;print=" in handover,
+      "the hand-over form cannot be reprinted")
+
+# ---- dashboard content
+for needle, label in (
+    ("کل رایانه‌ها", "total computers"),
+    ("هرگز وصل نشده", "never-connected computers"),
+    ("برداشت‌های ذخیره‌شده", "stored snapshots"),
+    ("میانگین کامل‌بودن", "average completeness"),
+    ("سیستم‌عامل‌ها", "operating system breakdown"),
+    ("مدل دستگاه‌ها", "device model breakdown"),
+):
+    check(needle in dashboard, f"the dashboard lost its {label} card")
+check(dashboard.count("try {") >= 5, "dashboard queries are not individually guarded")
+check("JSON_EXTRACT" in dashboard, "the dashboard no longer reads the payload for distributions")
+check("hwi_dashboard_styles()" in dashboard, "dashboard styles are missing")
+
+# ---- new reports: xlsx only, listed in the UI
+for report in ("network", "incomplete", "events"):
+    check(f"'{report}' => hwi_report_" in views, f"report «{report}» is not dispatched")
+    check(re.search(rf"\['{report}', '[^']+'", views) is not None, f"report «{report}» is not listed in the reports tab")
+check("hwi_excel_download(" in dashboard, "the new reports do not produce xlsx files")
+check("hwi_csv" not in dashboard and "text/csv" not in dashboard, "a new report still produces CSV")
+check("'network', 'incomplete', 'events'" in views, "the report download whitelist does not accept the new reports")
+
+# ---- hand-over form: record + print
+check(MIGRATION.is_file(), "migration 050 (hand-over forms) is missing")
+migration_src = read(MIGRATION) if MIGRATION.is_file() else ""
+check("CREATE TABLE IF NOT EXISTS hardware_inventory_handovers" in migration_src,
+      "the hand-over table is not created")
+check("UNIQUE KEY uq_hwi_handover_form (form_number)" in migration_src, "form numbers are not unique")
+check("ON DELETE CASCADE" in migration_src, "hand-over rows are not tied to their computer")
+check("hardware_inventory_handovers" in read(SCHEMA), "schema.sql does not create the hand-over table")
+check("'050-hardware-inventory-handovers.sql'" in read(ROOT / "modules/hardware-inventory/Diagnostics.php"),
+      "the installation status does not know migration 050")
+
+for fn in ("hwi_handover_context", "hwi_handover_record", "hwi_handover_list", "hwi_handover_get", "hwi_handover_print_document", "hwi_view_handover"):
+    check(f"function {fn}(" in handover, f"{fn}() is missing")
+check("@page{size:A4" in handover, "the printed form is not A4")
+check(handover.count("تحویل‌گیرنده</b>") == 1 and "تحویل‌دهنده / واحد فناوری اطلاعات" in handover,
+      "the printed form lost its signature boxes")
+check("window.print()" in handover, "the printed form has no print trigger")
+check("@media print" in handover, "the printed form has no print stylesheet")
+check("شمارهٔ فرم" in handover, "the printed form has no form number")
+check("تعهد تحویل‌گیرنده" in handover, "the printed form lost the recipient commitment text")
+check("recipient_name" in handover and "recipient_personnel_number" in handover and "device_serial" in handover,
+      "the form does not show the recipient and device details")
+
+# ---- wiring in the page (POST + permission)
+check("hwi_action\" value=\"save_handover\"" in handover, "the hand-over form does not post its data")
+check("$hwiAction === 'save_handover'" in page, "the save action is not handled")
+check("require_permission('hardware_inventory.manage')" in page.split("$hwiAction === 'save_handover'")[1][:200],
+      "printing a form does not require the manage permission")
+check("hwi_record_event(db(), $handoverAgentId, 'handover_printed'" in page,
+      "printing a hand-over is not recorded in the event history")
+check("persian_date" in handover, "the form date is not rendered in the Persian calendar")
+
+if failures:
+    print(f"FAIL — {len(failures)} of {checks} checks failed")
+    for item in failures:
+        print("  -", item)
+    sys.exit(1)
+
+print(f"PASS — {checks} checks: dashboard, three new xlsx reports and the printable hand-over form are wired.")

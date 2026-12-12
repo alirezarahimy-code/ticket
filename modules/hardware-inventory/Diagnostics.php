@@ -22,6 +22,7 @@ function hwi_module_migrations(): array
         '047-hardware-inventory-independent-permissions.sql',
         '048-hardware-inventory-view-permission-dependency.sql',
         '049-hardware-inventory-search-index.sql',
+        '050-hardware-inventory-handovers.sql',
     ];
 }
 
@@ -54,6 +55,7 @@ function hwi_installation_status(PDO $pdo): array
         'hardware_inventory_events',
         'hardware_inventory_notes',
         'hardware_inventory_tags',
+        'hardware_inventory_handovers',
         'hardware_inventory_nonces',
         'hardware_inventory_previous_tokens',
         'hardware_inventory_rate_limits',

@@ -12,7 +12,9 @@ require_once __DIR__ . '/Diagnostics.php';
 function hwi_view_titles(): array
 {
     return [
+        'dashboard' => 'داشبورد',
         'computers' => 'رایانه‌ها و شناسنامه',
+        'handover' => 'فرم تحویل',
         'guide' => 'راهنما (شروع از اینجا)',
         'software' => 'موجودی نرم‌افزار',
         'reports' => 'گزارش‌ها و خروجی',
@@ -286,6 +288,9 @@ function hwi_view_reports(bool $canExport): void
         ['software', 'موجودی نرم‌افزارها', 'یک ردیف برای هر نرم‌افزار روی هر رایانه: نام، نسخه، ناشر و محدودهٔ نصب.'],
         ['coverage', 'پوشش دامنه: کدام رایانه‌ها شناسنامه ندارند', 'همهٔ رایانه‌های فعال Active Directory با وضعیت: بدون شناسنامه، قدیمی (بیش از ۷ روز) یا به‌روز. نیاز به اتصال LDAP دارد.'],
         ['stale', 'رایانه‌های بدون ارتباط اخیر', 'رایانه‌های فعالی که بیش از ۴۸ ساعت برداشتی نفرستاده‌اند.'],
+        ['network', 'شبکه و اتصال سوییچ', 'برای هر رایانه: IP، مک‌آدرس، کارت شبکه و نام/آی‌پی/پورت سوییچ متصل.'],
+        ['incomplete', 'شناسنامه‌های ناقص', 'رایانه‌هایی که فیلد خودکار خالی دارند، با درصد کامل‌بودن و فهرست همان فیلدهای خالی.'],
+        ['events', 'تاریخچهٔ رویدادها', 'همهٔ رخدادهای ماژول (برداشت، ویرایش، توکن، فرم تحویل) با زمان و جزئیات.'],
     ];
     echo '<section class="hwi-card"><h2>گزارش‌های آماده</h2><div class="table-scroll"><table class="data-table">'
         . '<thead><tr><th style="width:38%">گزارش</th><th>محتوا</th><th style="width:130px">خروجی</th></tr></thead><tbody>';
@@ -661,7 +666,7 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
     $download = (string) ($_GET['download'] ?? '');
     if ($view === 'reports' && $download !== '') {
         $viewer = require_permission('hardware_inventory.export');
-        if (!in_array($download, ['profiles', 'software', 'stale', 'coverage'], true)) {
+        if (!in_array($download, ['profiles', 'software', 'stale', 'coverage', 'network', 'incomplete', 'events'], true)) {
             http_response_code(404);
             exit('گزارش نامعتبر است.');
         }
@@ -671,6 +676,9 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
             'software' => hwi_report_software($pdo),
             'stale' => hwi_report_stale($pdo),
             'coverage' => hwi_report_coverage($pdo),
+            'network' => hwi_report_network($pdo),
+            'incomplete' => hwi_report_incomplete($pdo),
+            'events' => hwi_report_events($pdo),
         };
     }
     if ($view === 'settings' && $download !== '') {
@@ -685,6 +693,8 @@ function hwi_render_view(string $view, array $viewer, bool $canManage, bool $can
     echo '<div class="hwi-cards">';
     try {
         match ($view) {
+            'dashboard' => hwi_view_dashboard($pdo),
+            'handover' => hwi_view_handover($pdo, $viewer, $canManage),
             'guide' => hwi_view_guide($pdo),
             'software' => hwi_view_software($pdo),
             'reports' => hwi_view_reports($canExport),

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پیش‌نمایش فرم تحویل دستگاه</title><link rel="stylesheet" href="shared.css">
+<style>
+.print-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.sheet{background:#fff;border:1px solid #e3e9e5;border-radius:16px;padding:26px 28px;max-width:900px;margin:0 auto}
+.sheet header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:14px}
+.sheet header h1{font-size:18px;margin:0}
+.sheet header .meta{font-size:12px;text-align:left;direction:ltr}
+.sheet h2{font-size:13.5px;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid #bbb}
+form.sheet table{width:100%;border-collapse:collapse;margin-bottom:8px}
+form.sheet th,form.sheet td{border:1px solid #999;padding:6px 8px;text-align:right;vertical-align:top}
+form.sheet th{background:#f2f4f7;font-weight:600;width:34%;color:#111}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.sign div{border:1px solid #999;border-radius:6px;height:26mm;padding:6px;font-size:11.5px;color:#555}
+.actions{display:flex;gap:10px;margin-top:14px}
+button{font:inherit;padding:9px 22px;border-radius:10px;border:1px solid #174f43;background:#174f43;color:#fff;cursor:pointer}
+@media print{
+  body{background:#fff}
+  .shell{padding:0;max-width:none}
+  .print-bar,.hwi-tabs,.note-tip{display:none!important}
+  .sheet{border:0;border-radius:0;padding:0;max-width:none}
+  @page{size:A4;margin:14mm}
+}
+</style></head>
+<body><div class="shell">
+  <div class="print-bar">
+    <b>فرم تحویل دستگاه</b>
+    <span class="badge">پیش‌نمایش — همان چیزی که چاپ می‌شود</span>
+    <a class="button secondary" href="index.html">بازگشت به داشبورد</a>
+  </div>
+
+  <section class="hwi-card" style="max-width:900px;margin:0 auto 16px">
+    <h2 style="margin-top:0">۱) انتخاب رایانه</h2>
+    <div class="form-row">
+      <label>انتخاب رایانه
+        <select><option>PC-EDARI-07 — HWI-PC-EDARI-07</option><option>LAB-03</option><option>SERVER-FS01</option></select>
+      </label>
+      <label>تحویل‌دهنده (واحد فناوری اطلاعات)<input value="رضا کریمی" readonly></label>
+    </div>
+    <div class="note">اطلاعات تحویل‌گیرنده از شناسنامه خوانده می‌شود؛ هر فیلد را می‌توانید قبل از چاپ اصلاح کنید.</div>
+  </section>
+
+  <section class="hwi-card" style="max-width:900px;margin:0 auto 16px">
+    <h2 style="margin-top:0">۲) مشخصات تحویل‌گیرنده</h2>
+    <div class="form-row">
+      <label>نام و نام خانوادگی<input value="علی رحیمی"></label>
+      <label>واحد / محل خدمت<input value="واحد اداری — طبقهٔ دوم"></label>
+      <label>شماره پرسنلی<input value="۸۴۲۱۹"></label>
+      <label>شماره تماس<input value="۰۹۱۲۳۳۳۴۴۵۵"></label>
+    </div>
+    <label style="margin-top:10px">توضیحات (اختیاری)<textarea rows="2">همراه دستگاه: کیبورد، ماوس، کابل برق و کابل شبکه</textarea></label>
+  </section>
+
+  <form class="sheet" onsubmit="event.preventDefault();window.print();">
+    <header><div><h1>فرم تحویل دستگاه رایانه</h1><div>شمارهٔ فرم: <b dir="ltr">HWI-1405-0024</b></div></div>
+      <div class="meta">تاریخ: ۱۴۰۵/۰۹/۱۳<br>چاپ توسط: رضا کریمی</div></header>
+
+    <h2>مشخصات تحویل‌گیرنده</h2>
+    <table>
+      <tr><th>نام و نام خانوادگی</th><td>علی رحیمی</td></tr>
+      <tr><th>واحد / محل خدمت</th><td>واحد اداری — طبقهٔ دوم</td></tr>
+      <tr><th>شماره پرسنلی</th><td>۸۴۲۱۹</td></tr>
+      <tr><th>شماره تماس</th><td>۰۹۱۲۳۳۳۴۴۵۵</td></tr>
+    </table>
+
+    <h2>مشخصات دستگاه</h2>
+    <table>
+      <tr><th>نام کامپیوتر</th><td>PC-EDARI-07.office.local</td></tr>
+      <tr><th>شماره اموال / برچسب</th><td>HWI-PC-EDARI-07</td></tr>
+      <tr><th>مدل دستگاه</th><td>Dell Inc. OptiPlex 7080</td></tr>
+      <tr><th>سریال دستگاه</th><td>5XK2Q83</td></tr>
+      <tr><th>سیستم‌عامل</th><td>Microsoft Windows 11 Enterprise — 10.0.22631</td></tr>
+      <tr><th>پردازنده / حافظه</th><td>Intel Core i5-10500 — 16.0 GB</td></tr>
+      <tr><th>هارد دیسک</th><td>Samsung SSD 870 EVO 500GB (465.8 GB) + ST2000DM008 (1.8 TB)</td></tr>
+      <tr><th>مانیتور</th><td>DELL P2422H</td></tr>
+      <tr><th>پلاک کیس / مانیتور</th><td>۱۴۰۵۱۲۳ / ۱۴۰۵۱۲۴</td></tr>
+    </table>
+
+    <h2>شبکه و محل اتصال</h2>
+    <table>
+      <tr><th>آی‌پی دستگاه</th><td dir="ltr">192.168.10.57</td></tr>
+      <tr><th>مک‌آدرس</th><td dir="ltr">B0:7B:25:11:22:33</td></tr>
+      <tr><th>نام سوییچ</th><td>SW-EDARI-2F</td></tr>
+      <tr><th>آی‌پی سوییچ</th><td dir="ltr">192.168.10.2</td></tr>
+      <tr><th>پورت متصل به سوییچ</th><td dir="ltr">Gi1/0/24</td></tr>
+    </table>
+
+    <h2>تعهد تحویل‌گیرنده</h2>
+    <ul style="font-size:12.5px;line-height:2">
+      <li>دستگاه در وضعیت سالم و کامل تحویل گرفته شد و مشخصات بالا با دستگاه مطابقت دارد.</li>
+      <li>مسئولیت حفاظت فیزیکی و استفادهٔ صحیح از دستگاه بر عهدهٔ تحویل‌گیرنده است.</li>
+      <li>هرگونه جابه‌جایی، تعمیر یا تغییر قطعات فقط با هماهنگی واحد فناوری اطلاعات انجام می‌شود.</li>
+      <li>در صورت خرابی یا مفقودی، موضوع بلافاصله به واحد فناوری اطلاعات گزارش می‌شود.</li>
+    </ul>
+
+    <div class="sign"><div><b>تحویل‌گیرنده</b><br>نام و امضا:<br><br><br>تاریخ:</div>
+      <div><b>تحویل‌دهنده / واحد فناوری اطلاعات</b><br>نام و امضا:<br><br><br>تاریخ:</div></div>
+
+    <div class="actions"><button type="submit">چاپ فرم تحویل</button>
+      <a class="button secondary" href="index.html">انصراف</a></div>
+  </form>
+
+  <section class="hwi-card" style="max-width:900px;margin:16px auto 0">
+    <h2 style="margin-top:0">۳) فرم‌های ثبت‌شده</h2>
+    <div class="table-scroll"><table class="data-table"><thead><tr><th>شمارهٔ فرم</th><th>رایانه</th><th>تحویل‌گیرنده</th><th>واحد</th><th>تاریخ چاپ</th><th>چاپ‌کننده</th><th></th></tr></thead><tbody>
+      <tr><td dir="ltr"><b>HWI-1405-0024</b></td><td>PC-EDARI-07</td><td>علی رحیمی</td><td>واحد اداری</td><td>۱۴۰۵/۰۹/۱۳</td><td>رضا کریمی</td><td><a class="button secondary" href="#">چاپ مجدد</a></td></tr>
+      <tr><td dir="ltr"><b>HWI-1405-0023</b></td><td>LAB-03</td><td>مریم احمدی</td><td>آزمایشگاه</td><td>۱۴۰۵/۰۹/۱۲</td><td>رضا کریمی</td><td><a class="button secondary" href="#">چاپ مجدد</a></td></tr>
+      <tr><td dir="ltr"><b>HWI-1405-0022</b></td><td>PC-HESAB-02</td><td>سعید نوری</td><td>حسابداری</td><td>۱۴۰۵/۰۹/۰۸</td><td>حمید رضایی</td><td><a class="button secondary" href="#">چاپ مجدد</a></td></tr>
+    </tbody></table></div>
+  </section>
+</div></body></html>
