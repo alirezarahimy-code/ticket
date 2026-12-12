@@ -1,4 +1,4 @@
--- Hardware Inventory: preserve the 76-field legacy equipment profile independently per managed endpoint.
+-- Hardware Inventory: preserve the equipment profile (79 fields) independently per managed endpoint.
 CREATE TABLE IF NOT EXISTS hardware_inventory_profiles (
     agent_id BIGINT UNSIGNED NOT NULL,
     profile_json LONGTEXT NOT NULL,

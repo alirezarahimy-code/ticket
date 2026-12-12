@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Static guard for the Hardware Inventory profile extraction (1.63.13).
 
-The module promises a complete identification sheet ("شناسنامه"): 76 fields of
-which 51 are collected automatically and 25 are filled by the administrator.
+The module promises a complete identification sheet ("شناسنامه"): 79 fields of
+which 51 are collected automatically and 28 are filled by the administrator.
 These checks fail if an automatic field silently loses its producer, if the two
 collectors drift apart, or if a field-specific extraction fix is reverted.
 
@@ -54,9 +54,9 @@ auto_fields = [f["key"] for s in sections for f in s["fields"] if f.get("auto")]
 manual_fields = [f["key"] for s in sections for f in s["fields"] if not f.get("auto")]
 all_fields = auto_fields + manual_fields
 
-check(len(all_fields) == 76, f"expected 76 profile fields, found {len(all_fields)}")
+check(len(all_fields) == 79, f"expected 79 profile fields, found {len(all_fields)}")
 check(len(auto_fields) == 51, f"expected 51 automatic fields, found {len(auto_fields)}")
-check(len(manual_fields) == 25, f"expected 25 manual fields, found {len(manual_fields)}")
+check(len(manual_fields) == 28, f"expected 28 manual fields, found {len(manual_fields)}")
 check(len(set(all_fields)) == len(all_fields), "duplicate field key in the profile catalog")
 
 # ------------------------------------------------- automatic value producer
@@ -241,6 +241,38 @@ check("captured_at=VALUES(captured_at)" in read(ROOT / "api/hardware-inventory.p
 check("'unrecorded'" in read(ROOT / "modules/hardware-inventory/Diagnostics.php"),
       "diagnostics cannot distinguish an unrecorded-but-working migration")
 
+# ------------------------------------- switch attachment fields (79-field sheet)
+profile_json = json.loads(profile_src.split("<<<'HWI_PROFILE_JSON'\n", 1)[1].split("\nHWI_PROFILE_JSON", 1)[0])
+section_titles = {sec["key"]: sec["title"] for sec in profile_json}
+all_field_map = {f["key"]: f for sec in profile_json for f in sec["fields"]}
+for switch_key, switch_label in (("switch_name", "نام سوییچ"), ("switch_ip", "آی‌پی سوییچ"), ("switch_port", "پورت متصل به سوییچ")):
+    check(switch_key in all_field_map, f"the profile lost the operator field {switch_key}")
+    check(all_field_map.get(switch_key, {}).get("label") == switch_label, f"{switch_key} label changed")
+    check(all_field_map.get(switch_key, {}).get("auto") is False, f"{switch_key} must stay an operator field")
+check("d_switch" in section_titles and section_titles.get("d_switch") == "اتصال به سوییچ",
+      "the switch fields are not grouped in their own section")
+
+# --------------------------------------------- 32-bit safe sizes (real run fix)
+check("(float) $value" in profile_src and "(int) $value" not in profile_src.split("$bytes = static function")[1][:400],
+      "the byte formatter casts to int again; 2 TB disks and 16 GB RAM overflow on 32-bit PHP")
+check("$ramTotalBytes += (float) $ramRow['Capacity']" in profile_src and "'ram_total' => $ramTotalBytes > 0" in profile_src,
+      "total RAM is summed as an integer and overflows")
+check("barcode|bar code|بارکد" in profile_src.split("scannerNames[] = $name")[0][-400:],
+      "a barcode reader is listed as a scanner as well")
+
+# ---------------------------------------------------- migration/schema parity
+core_sql = read(ROOT / "migrations/043-hardware-inventory-core.sql")
+check("ft_hwi_snapshot_payload" not in core_sql,
+      "migration 043 still creates the payload FULLTEXT index that 049/050 have to drop")
+schema_sql = read(ROOT / "schema.sql")
+check("search_text MEDIUMTEXT NULL" in schema_sql and "ft_hwi_snapshot_search" in schema_sql,
+      "schema.sql and the migration path disagree about the search index")
+check("ALTER TABLE hardware_inventory_snapshots ADD COLUMN search_text" in
+      read(ROOT / "migrations/049-hardware-inventory-search-index.sql"),
+      "migration 049 no longer adds the search column")
+check("return $text === '' ? ' ' : $text;" in read(ROOT / "modules/hardware-inventory/Ingest.php"),
+      "an empty payload stays pending in the search backfill forever")
+
 # ---------------------------------------------------------------- reporting
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")
@@ -248,5 +280,5 @@ if failures:
         print("  -", item)
     sys.exit(1)
 
-print(f"PASS — {checks} checks: 76 profile fields (51 automatic / 25 manual) all have a producer,"
+print(f"PASS — {checks} checks: 79 profile fields (51 automatic / 28 manual) all have a producer,"
       " both collectors agree, and the extraction fixes are in place.")

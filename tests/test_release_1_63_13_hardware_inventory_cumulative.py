@@ -134,6 +134,31 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
                     offenders.append(name)
         self.assertEqual([], offenders, "conflict markers inside the package")
 
+    def test_updater_accepts_the_package(self):
+        """Replays the validation system-update.php performs before it touches a system."""
+        with zipfile.ZipFile(PACKAGE) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            names = set(archive.namelist())
+            migrations = manifest["migrations"]
+            self.assertEqual(len({m.lower() for m in migrations}), len(migrations), "duplicate migration name")
+            for migration in migrations:
+                self.assertRegex(migration, r"^\d{3}-[a-z0-9-]+\.sql$")
+                self.assertIn(f"migrations/{migration}", names, f"migration file missing from the ZIP: {migration}")
+            for name in manifest["files"]:
+                self.assertFalse(name.startswith("/") or ".." in name.split("/"),
+                                 f"unsafe path in manifest: {name}")
+                self.assertIn(f"files/{name}", names, f"declared file missing: {name}")
+            # The 1.63.12 payload legitimately carries two older food-module SQL files
+            # under files/ (they are not in this package's migration list). What must
+            # never happen again is shipping *this* module's migrations twice: an old
+            # package did that and left a foreign 049 on the target install.
+            duplicated = {n[len("files/migrations/"):] for n in names if n.startswith("files/migrations/")}
+            self.assertEqual(duplicated & set(migrations), set(),
+                             "this release ships its own migrations a second time under files/migrations")
+            archived = {n[6:] for n in names if n.startswith("files/") and not n.endswith("/")}
+            self.assertEqual(archived, set(manifest["files"]), "manifest files and ZIP content differ")
+            self.assertEqual(archive.read("files/VERSION").decode("ascii").strip(), manifest["version"])
+
     def test_sha256_sidecar_matches_zip(self):
         sidecar = PACKAGE.with_suffix(PACKAGE.suffix + ".sha256")
         self.assertTrue(sidecar.is_file(), f"SHA-256 sidecar missing: {sidecar.name}")

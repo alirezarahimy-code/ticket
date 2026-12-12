@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_snapshots (
  payload_sha256 CHAR(64) NOT NULL, payload_json MEDIUMTEXT NOT NULL,
  PRIMARY KEY (id), UNIQUE KEY uq_hwi_snapshot_dedupe (agent_id,payload_sha256),
  KEY idx_hwi_snapshot_agent_time (agent_id,captured_at),
- FULLTEXT KEY ft_hwi_snapshot_payload (payload_json),
  CONSTRAINT fk_hwi_snapshot_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS hardware_inventory_events (

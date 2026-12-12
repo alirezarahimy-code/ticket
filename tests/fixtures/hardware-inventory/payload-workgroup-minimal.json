@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-04T10:00:00+03:30",
+  "collector": {
+    "name": "Collect-HardwareInventory.ps1",
+    "version": "1.63.13",
+    "mode": "local"
+  },
+  "computer": {
+    "hostname": "LAB-03",
+    "manufacturer": "HP",
+    "model": "ProDesk 400 G4",
+    "part_of_domain": false
+  },
+  "operating_system": {
+    "Caption": "Microsoft Windows 10 Pro",
+    "Version": "10.0.19045",
+    "BuildNumber": "19045"
+  },
+  "bios": {},
+  "directory": {
+    "status": "not_domain_joined"
+  },
+  "processors": [],
+  "motherboards": [],
+  "memory_modules": [],
+  "physical_disks": [],
+  "network_adapters": [],
+  "graphics_adapters": [],
+  "monitors": [],
+  "display_monitors": [],
+  "printers": [],
+  "pnp_devices": [],
+  "audio_devices": [],
+  "antivirus_products": [],
+  "user_profile_count": 0,
+  "network_interfaces": [],
+  "installed_software": [],
+  "collection_status": {}
+}

@@ -193,7 +193,12 @@ function hwi_ingest_search_text(array $payload): string
         if (count($clean) >= 4000) break;
     }
     $text = implode(' ', $clean);
-    return function_exists('mb_substr') ? mb_substr($text, 0, 60000) : substr($text, 0, 60000);
+    $text = function_exists('mb_substr') ? mb_substr($text, 0, 60000) : substr($text, 0, 60000);
+    // A payload with nothing searchable (an empty or malformed document) must not
+    // stay "pending" forever: both the maintenance tool and the settings card count
+    // empty search_text as work left to do, so the row is marked with a single space
+    // that matches nothing in BOOLEAN MODE but is not empty.
+    return $text === '' ? ' ' : $text;
 }
 
 /**

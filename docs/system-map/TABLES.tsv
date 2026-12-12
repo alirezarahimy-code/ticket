@@ -177,8 +177,8 @@ food_leftover_allocations	migrations/041-food-monthly-prices-and-leftover-alloca
 food_reconciliation_change_audit	migrations/041-food-monthly-prices-and-leftover-allocations.sql	32
 hardware_inventory_agents	migrations/043-hardware-inventory-core.sql	3
 hardware_inventory_snapshots	migrations/043-hardware-inventory-core.sql	13
-hardware_inventory_events	migrations/043-hardware-inventory-core.sql	22
-hardware_inventory_nonces	migrations/043-hardware-inventory-core.sql	30
+hardware_inventory_events	migrations/043-hardware-inventory-core.sql	21
+hardware_inventory_nonces	migrations/043-hardware-inventory-core.sql	29
 hardware_inventory_notes	migrations/044-hardware-inventory-notes-and-tags.sql	2
 hardware_inventory_tags	migrations/044-hardware-inventory-notes-and-tags.sql	16
 hardware_inventory_profiles	migrations/045-hardware-inventory-profiles.sql	2

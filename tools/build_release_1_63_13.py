@@ -88,6 +88,7 @@ ADDITIONS = (
     "tests/test_release_1_63_12_cumulative_non_hwi.py",
     "tests/test_hardware_inventory_extraction_static.py",
     "tools/create-hardware-inventory-agent.php",
+    "tools/hardware-inventory/Explain-Profile.php",
     "tools/hardware-inventory/Sign-Agent.ps1",
     "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
     "tools/maintain-hardware-inventory.php",

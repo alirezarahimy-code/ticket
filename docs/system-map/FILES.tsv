@@ -245,9 +245,9 @@ docs/HARDWARE-INVENTORY-1.63.13-AD-FA.md	docs	16	2300
 docs/HARDWARE-INVENTORY-1.63.13-AGENT-FA.md	docs	25	2806
 docs/HARDWARE-INVENTORY-1.63.13-EXTERNAL-SOURCES-FA.md	docs	26	4050
 docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md	docs	271	31625
-docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md	docs	86	10441
-docs/HARDWARE-INVENTORY-1.63.13-QUICKSTART-FA.md	docs	77	5408
-docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md	docs	100	14196
+docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md	docs	86	10430
+docs/HARDWARE-INVENTORY-1.63.13-QUICKSTART-FA.md	docs	77	5483
+docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md	docs	100	14351
 docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md	docs	54	5819
 docs/HEALTH-PROCESS-FA.md	docs	215	12834
 docs/INSTALL-R20-ASSET-TENTER-FA.md	docs	55	4211
@@ -302,7 +302,7 @@ docs/architecture/REQUEST-CENTER-T04-WEB-DDL-AUDIT-FA.md	docs	114	10112
 docs/architecture/REQUEST-CENTER-T12-CHARACTERIZATION-WORKSHEET-FA.md	docs	117	13977
 docs/architecture/REQUEST-CENTER-T12-SOURCE-MAPPING-FA.md	docs	84	9169
 docs/architecture/rebuild-final.sql	docs	101	2339
-docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md	docs	205	25061
+docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md	docs	205	25022
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md	docs	111	11135
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.14-FA.md	docs	111	11135
 docs/hardware-inventory/REVIEW-FA-1.63.13-CODE-AUDIT.md	docs	162	16731
@@ -363,7 +363,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	370	41066
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	413	45732
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -561,9 +561,9 @@ migrations/039-liaison-manager-role-sync.sql	migrations	22	1678
 migrations/040-org-routing-departments.sql	migrations	7	1066
 migrations/041-food-monthly-prices-and-leftover-allocations.sql	migrations	43	2411
 migrations/042-food-invoice-finalization-state.sql	migrations	27	1406
-migrations/043-hardware-inventory-core.sql	migrations	35	2752
+migrations/043-hardware-inventory-core.sql	migrations	34	2698
 migrations/044-hardware-inventory-notes-and-tags.sql	migrations	27	1374
-migrations/045-hardware-inventory-profiles.sql	migrations	11	721
+migrations/045-hardware-inventory-profiles.sql	migrations	11	717
 migrations/046-hardware-inventory-security-hardening.sql	migrations	20	1046
 migrations/047-hardware-inventory-independent-permissions.sql	migrations	23	1081
 migrations/048-hardware-inventory-view-permission-dependency.sql	migrations	14	803
@@ -573,10 +573,10 @@ modules/hardware-inventory/.htaccess	config	11	484
 modules/hardware-inventory/Diagnostics.php	other	134	5022
 modules/hardware-inventory/DomainIntegration.php	other	749	38902
 modules/hardware-inventory/Export.php	other	79	3143
-modules/hardware-inventory/Ingest.php	other	529	28838
+modules/hardware-inventory/Ingest.php	other	534	29194
 modules/hardware-inventory/Page.php	other	930	81371
-modules/hardware-inventory/Profile.php	other	479	36048
-modules/hardware-inventory/README-FA.md	other	170	25044
+modules/hardware-inventory/Profile.php	other	491	37128
+modules/hardware-inventory/README-FA.md	other	170	25220
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md	other	43	4548
 modules/hardware-inventory/Views.php	other	685	51239
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1	other	482	27032
@@ -674,6 +674,9 @@ tests/download_page_helpers.py	tests	117	5457
 tests/fixture_cd_dashboard_render.php	tests	9	1099
 tests/fixture_cd_history_render.php	tests	12	1399
 tests/fixture_traffic_render.php	tests	18	1313
+tests/fixtures/hardware-inventory/payload-empty.json	tests	1	2
+tests/fixtures/hardware-inventory/payload-windows-client.json	tests	323	7241
+tests/fixtures/hardware-inventory/payload-workgroup-minimal.json	tests	40	901
 tests/fixtures/jalali-php-convert.php	tests	50	1690
 tests/fixtures/request-center-appointment-worker.php	tests	42	1792
 tests/fixtures/request-center-claim-worker.php	tests	67	1966
@@ -774,7 +777,7 @@ tests/test_food_worker_window_static.py	tests	463	23246
 tests/test_fresh_install_schema_parity.py	tests	324	15438
 tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
-tests/test_hardware_inventory_extraction_static.py	tests	252	16036
+tests/test_hardware_inventory_extraction_static.py	tests	284	18520
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_inventory_truth_static.py	tests	207	12942
@@ -867,7 +870,7 @@ tests/test_release_1_62_9_manual_ticket_date_guest_static.py	tests	170	8680
 tests/test_release_1_63_10_leftover_route_compat.py	tests	36	1959
 tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
 tests/test_release_1_63_12_cumulative_non_hwi.py	tests	117	5694
-tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	145	7552
+tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	165	9025
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
 tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
@@ -997,7 +1000,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	182	9169
+tools/build_release_1_63_13.py	tools	183	9221
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
@@ -1038,6 +1041,7 @@ tools/food_system_seed.php	tools	133	6046
 tools/food_system_stress.py	tools	478	26395
 tools/food_system_verify.php	tools	95	5660
 tools/full_system_route_smoke.py	tools	696	47775
+tools/hardware-inventory/Explain-Profile.php	tools	128	5038
 tools/hardware-inventory/Sign-Agent.ps1	tools	58	3442
 tools/hardware-inventory/Test-NetworkAcceptance.ps1	tools	103	5890
 tools/install-1.50.php	tools	91	4462

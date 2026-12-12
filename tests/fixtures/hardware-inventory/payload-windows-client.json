@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-04T09:15:00+03:30",
+  "collector": {
+    "name": "Collect-HardwareInventory.ps1",
+    "version": "1.63.13",
+    "mode": "local"
+  },
+  "computer": {
+    "hostname": "PC-EDARI-07.office.local",
+    "domain": "office.local",
+    "manufacturer": "Dell Inc.",
+    "model": "OptiPlex 7080",
+    "computer_type": "Desktop",
+    "case_model": "OptiPlex 7080",
+    "case_manufacturer": "Dell Inc.",
+    "enclosure_serial": "5XK2Q83",
+    "current_user": "OFFICE\\a.rahimi",
+    "part_of_domain": true,
+    "machine_guid": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "machine_id": "9c1b7f0a4e2d"
+  },
+  "operating_system": {
+    "Caption": "Microsoft Windows 11 Enterprise",
+    "Version": "10.0.22631",
+    "BuildNumber": "22631",
+    "SerialNumber": "00330-80000-00000-AA123",
+    "InstallDate": "20240115083000.000000+000",
+    "WindowsDirectory": "C:\\WINDOWS",
+    "SystemDrive": "C:",
+    "OSArchitecture": "64-bit"
+  },
+  "bios": {
+    "SerialNumber": "5XK2Q83",
+    "Manufacturer": "Dell Inc.",
+    "SMBIOSBIOSVersion": "2.18.0"
+  },
+  "directory": {
+    "status": "synchronized",
+    "distinguished_name": "CN=PC-EDARI-07,OU=Edari,OU=Office,DC=office,DC=local",
+    "operating_system": "Windows 11 Enterprise",
+    "operating_system_version": "10.0 (22631)",
+    "last_logon": "2026-12-03 08:41:00",
+    "last_seen": "2026-12-04 08:55:00",
+    "scanned_at": "2026-12-04 09:10:00",
+    "online": true,
+    "description": "رایانهٔ واحد اداری - طبقهٔ دوم"
+  },
+  "processors": [
+    {
+      "Name": "Intel(R) Core(TM) i5-10500 CPU @ 3.10GHz",
+      "ProcessorId": "BFEBFBFF000A0653",
+      "NumberOfCores": 6
+    }
+  ],
+  "motherboards": [
+    {
+      "Manufacturer": "Dell Inc.",
+      "Product": "0WMJ54",
+      "SerialNumber": "/5XK2Q83/CN12345/"
+    }
+  ],
+  "memory_modules": [
+    {
+      "Manufacturer": "Samsung",
+      "PartNumber": "M378A1K43CB2-CTD",
+      "Capacity": 8589934592,
+      "DeviceLocator": "DIMM A1",
+      "BankLabel": "BANK 0"
+    },
+    {
+      "Manufacturer": "Samsung",
+      "PartNumber": "M378A1K43CB2-CTD",
+      "Capacity": 8589934592,
+      "DeviceLocator": "DIMM B1",
+      "BankLabel": "BANK 2"
+    }
+  ],
+  "physical_disks": [
+    {
+      "Index": 0,
+      "Model": "Samsung SSD 870 EVO 500GB",
+      "Size": 500105249280,
+      "SerialNumber": "S5Y2NJ0R123456A"
+    },
+    {
+      "Index": 1,
+      "Model": "ST2000DM008-2FR102",
+      "Size": 2000398934016,
+      "SerialNumber": "ZFL3ABCD"
+    }
+  ],
+  "logical_disks": [
+    {
+      "DeviceID": "C:",
+      "Size": 499000000000,
+      "FreeSpace": 120000000000
+    }
+  ],
+  "network_adapters": [
+    {
+      "Description": "Intel(R) Ethernet Connection I219-LM",
+      "MACAddress": "B0:7B:25:11:22:33",
+      "IPAddress": [
+        "192.168.10.57",
+        "fe80::a1b2:c3d4"
+      ],
+      "DefaultIPGateway": [
+        "192.168.10.1"
+      ]
+    },
+    {
+      "Description": "Hyper-V Virtual Ethernet Adapter",
+      "MACAddress": "00:15:5D:01:02:03",
+      "IPAddress": [
+        "172.24.80.1"
+      ],
+      "DefaultIPGateway": []
+    }
+  ],
+  "graphics_adapters": [
+    {
+      "Name": "Intel(R) UHD Graphics 630",
+      "AdapterRAM": 4294967295,
+      "MemoryBytes": 1073741824
+    }
+  ],
+  "monitors": [
+    {
+      "UserFriendlyName": [
+        68,
+        69,
+        76,
+        76,
+        32,
+        80,
+        50,
+        52,
+        50,
+        50,
+        72
+      ],
+      "Name": "Generic PnP Monitor"
+    }
+  ],
+  "display_monitors": [
+    {
+      "Name": "DELL P2422H"
+    }
+  ],
+  "printers": [
+    {
+      "Name": "HP LaserJet Pro M404dn",
+      "PortName": "IP_192.168.10.20",
+      "DriverName": "HP LaserJet Pro M404-M405 PCL-6",
+      "Network": true
+    },
+    {
+      "Name": "Microsoft Print to PDF",
+      "PortName": "PORTPROMPT:",
+      "DriverName": "Microsoft Print To PDF",
+      "Network": false
+    }
+  ],
+  "pnp_devices": [
+    {
+      "Name": "Dell KB216 Wired Keyboard",
+      "PNPClass": "Keyboard",
+      "Status": "OK"
+    },
+    {
+      "Name": "Dell MS116 Optical Mouse",
+      "PNPClass": "Mouse",
+      "Status": "OK"
+    },
+    {
+      "Name": "Canon LiDE 300",
+      "PNPClass": "Image",
+      "Status": "OK"
+    },
+    {
+      "Name": "Honeywell Voyager 1250g Barcode Scanner",
+      "PNPClass": "HIDClass",
+      "Status": "OK"
+    },
+    {
+      "Name": "DELL P2422H",
+      "PNPClass": "Monitor",
+      "Status": "OK"
+    }
+  ],
+  "audio_devices": [
+    {
+      "Name": "Realtek(R) Audio"
+    },
+    {
+      "Name": "Intel(R) Display Audio"
+    }
+  ],
+  "antivirus_products": [
+    {
+      "displayName": "Microsoft Defender Antivirus",
+      "productState": 397568
+    }
+  ],
+  "user_profile_count": 4,
+  "network_interfaces": [
+    {
+      "Name": "Ethernet",
+      "Status": "Up",
+      "LinkSpeed": "1 Gbps"
+    }
+  ],
+  "installed_software": [
+    {
+      "name": "Microsoft Office LTSC 2021",
+      "version": "16.0.14332",
+      "publisher": "Microsoft",
+      "scope": "machine"
+    },
+    {
+      "name": "Google Chrome",
+      "version": "120.0.6099.130",
+      "publisher": "Google LLC",
+      "scope": "machine"
+    }
+  ],
+  "collection_status": {
+    "root/cimv2|Win32_ComputerSystem": {
+      "attempted": true,
+      "ok": true,
+      "count": 1,
+      "error": "",
+      "last_attempt_at": "2026-12-04T09:10:00+03:30",
+      "last_success_at": "2026-12-04T09:10:00+03:30"
+    },
+    "root/cimv2|Win32_SystemEnclosure": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_BIOS": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/microsoft/windows/storage|MSFT_PhysicalDisk": {
+      "attempted": true,
+      "ok": true,
+      "count": 2
+    },
+    "root/cimv2|Win32_OperatingSystem": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_UserProfile": {
+      "attempted": true,
+      "ok": true,
+      "count": 9
+    },
+    "root/cimv2|Win32_PhysicalMemory": {
+      "attempted": true,
+      "ok": true,
+      "count": 2
+    },
+    "root/cimv2|Win32_DiskDrive": {
+      "attempted": true,
+      "ok": true,
+      "count": 2
+    },
+    "root/cimv2|Win32_BaseBoard": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_Processor": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_VideoController": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_NetworkAdapterConfiguration": {
+      "attempted": true,
+      "ok": true,
+      "count": 2
+    },
+    "root/cimv2|Win32_SoundDevice": {
+      "attempted": true,
+      "ok": true,
+      "count": 2
+    },
+    "root/wmi|WmiMonitorID": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_DesktopMonitor": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    },
+    "root/cimv2|Win32_Printer": {
+      "attempted": true,
+      "ok": true,
+      "count": 4
+    },
+    "root/cimv2|Win32_PnPEntity": {
+      "attempted": true,
+      "ok": true,
+      "count": 63
+    },
+    "root/SecurityCenter2|AntiVirusProduct": {
+      "attempted": true,
+      "ok": true,
+      "count": 1
+    }
+  }
+}
