@@ -190,6 +190,39 @@ check("$year = $jalaliYear !== null && trim($jalaliYear) !== ''" in numbering,
       "the form-number year is overwritten by a boolean")
 check("gregorian_to_jalali(" in numbering, "the form-number year no longer comes from the Persian calendar")
 
+# ---- preview mirror: the same layout and no dead asset references -------------
+PREVIEW = ROOT / "docs/hardware-inventory/preview"
+if PREVIEW.is_dir():
+    import os
+    index_html = read(PREVIEW / "index.html")
+    handover_html = read(PREVIEW / "handover.html")
+    check(index_html.count("hwi-dist-card") == 3, "the preview dashboard does not show three separate distribution cards")
+    check("hwi-collector-strip" in index_html, "the preview dashboard has no Collector strip")
+    check("hwi-two-col" not in index_html, "the preview dashboard still uses the old two-column layout")
+    check('id="hwi-preview-handover-print"' in index_html or 'id="hwi-preview-handover-print"' in handover_html,
+          "the preview hand-over page has no print button id")
+    check("window.print()" in handover_html, "the preview print button does not call window.print()")
+    check('"B Titr"' in handover_html and '"B Nazanin"' in handover_html,
+          "the preview form is not set in B Titr / B Nazanin")
+    # Every relative asset the preview asks for must exist (fonts included); a wrong
+    # number of ../ levels silently 404s and the page falls back to a default font.
+    dead = []
+    for page in (PREVIEW / "index.html", PREVIEW / "handover.html", PREVIEW / "shared.css"):
+        text = read(page)
+        for match in re.finditer(r'(?:href|src)="([^"#:]+)"', text):
+            target = match.group(1)
+            if target.startswith(("http", "//")):
+                continue
+            if not (page.parent / target).exists():
+                dead.append(f"{page.name}: {target}")
+        for match in re.finditer(r'url\("([^"]+)"\)', text):
+            target = match.group(1)
+            if target.startswith(("http", "data:", "//")):
+                continue
+            if not (page.parent / target).exists():
+                dead.append(f"{page.name} css: {target}")
+    check(not dead, f"the preview references files that do not exist: {dead[:4]}")
+
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")
     for item in failures:

@@ -50345,7 +50345,15 @@
       "line": 36,
       "anchor": "read",
       "risk": 4,
-      "lines": 165
+      "lines": 157
+    },
+    "TEST-105.04": {
+      "path": "tests/test_hardware_inventory_dashboard_handover_static.py",
+      "area": "TEST",
+      "line": 193,
+      "anchor": "preview mirror: the same layout and no dead asset references",
+      "risk": 0,
+      "lines": 41
     },
     "TEST-106.01": {
       "path": "tests/test_hardware_inventory_doc_counts_static.py",

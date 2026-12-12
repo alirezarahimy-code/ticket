@@ -312,7 +312,7 @@ docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.14-FA.md	docs	111	11135
 docs/hardware-inventory/REVIEW-FA-1.63.13-CODE-AUDIT.md	docs	162	16731
 docs/hardware-inventory/REVIEW-PACKAGE-20261203-FA.md	docs	89	6033
 docs/hardware-inventory/preview/computers.html	docs	149	15398
-docs/hardware-inventory/preview/handover.html	docs	126	9076
+docs/hardware-inventory/preview/handover.html	docs	126	9085
 docs/hardware-inventory/preview/index.html	docs	105	10200
 docs/hardware-inventory/preview/reports.html	docs	25	3590
 docs/hardware-inventory/preview/shared.css	docs	86	7567
@@ -799,7 +799,7 @@ tests/test_global_theme_mode.py	tests	68	4028
 tests/test_group_ticket_design_repair_static.py	tests	38	2227
 tests/test_hardware_inventory_api.php	tests	271	12603
 tests/test_hardware_inventory_contract.php	tests	290	38385
-tests/test_hardware_inventory_dashboard_handover_static.py	tests	199	12671
+tests/test_hardware_inventory_dashboard_handover_static.py	tests	232	14638
 tests/test_hardware_inventory_doc_counts_static.py	tests	77	3127
 tests/test_hardware_inventory_entry_points_static.py	tests	99	4920
 tests/test_hardware_inventory_extraction_static.py	tests	331	22205

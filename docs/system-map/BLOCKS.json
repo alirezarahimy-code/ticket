@@ -79024,8 +79024,8 @@
             "id": "TEST-105",
             "path": "tests\/test_hardware_inventory_dashboard_handover_static.py",
             "area": "TEST",
-            "lines": 200,
-            "file_fingerprint": "64084e29245e",
+            "lines": 233,
+            "file_fingerprint": "fc5916d8f09e",
             "blocks": [
                 {
                     "kind": "block",
@@ -79057,9 +79057,9 @@
                     "kind": "block",
                     "anchor": "read",
                     "line_start": 36,
-                    "line_end": 200,
-                    "lines": 165,
-                    "fingerprint": "da68569f4483",
+                    "line_end": 192,
+                    "lines": 157,
+                    "fingerprint": "e6024964a0aa",
                     "risk": {
                         "score": 4,
                         "flags": {
@@ -79069,6 +79069,19 @@
                         }
                     },
                     "id": "TEST-105.03"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "preview mirror: the same layout and no dead asset references",
+                    "line_start": 193,
+                    "line_end": 233,
+                    "lines": 41,
+                    "fingerprint": "9200974759ee",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-105.04"
                 }
             ]
         },
