@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-ساخت کلیپ آموزشی: هر اسلاید به اندازهٔ صدای همان بخش روی صفحه می‌ماند،
-بعد همهٔ بخش‌ها پشت سر هم به یک mp4 تبدیل می‌شوند.
+ساخت کلیپ آموزشی — نسخهٔ ۲.
+
+هر بخش یک فایل صوتی دارد و می‌تواند چند اسلاید داشته باشد؛ صدای بخش بین
+اسلایدهایش تقسیم می‌شود (بر اساس تعداد خطوط هر اسلاید، با حداقل ۴ ثانیه).
 """
 import json
 import os
@@ -12,57 +14,112 @@ import imageio_ffmpeg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from scenes import SCENES
+from scenes import SECTIONS, all_slides
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 SLIDES = os.path.join(HERE, "slides")
-AUDIO = os.path.join(HERE, "audio")
+AUDIO = os.path.join(HERE, "audio2")
 PARTS = os.path.join(HERE, "parts")
 OUT = os.path.join(HERE, "hardware-inventory-training-fa.mp4")
+MIN_SLIDE = 6.0
+TAIL = 0.45
 
 
 def run(args):
     p = subprocess.run(args, capture_output=True, text=True)
     if p.returncode != 0:
         sys.stderr.write(p.stderr[-4000:])
-        raise SystemExit("ffmpeg failed: %s" % " ".join(args[:6]))
+        raise SystemExit("ffmpeg failed")
 
 
 def duration(path):
     p = subprocess.run([FFMPEG, "-i", path], capture_output=True, text=True)
+    t = None
     for line in p.stderr.splitlines():
         if "Duration:" in line:
             t = line.split("Duration:")[1].split(",")[0].strip()
+    if not t:
+        raise SystemExit("no duration: " + path)
     h, m, s = t.split(":")
     return int(h) * 3600 + int(m) * 60 + float(s)
 
 
+def split_time(total, weights):
+    """زمان هر اسلاید، با تضمین حداقل MIN_SLIDE.
+
+    الگوریتم: سهم نسبی حساب می‌شود؛ اگر اسلایدی کمتر از کف باشد، کف می‌گیرد
+    و بقیهٔ زمان بین بقیه به نسبت وزن‌شان پخش می‌شود. تکرار تا وقتی همه بالای کف
+    باشند یا زمان تمام شود.
+    """
+    n = len(weights)
+    if n == 1:
+        return [total]
+    floor = min(MIN_SLIDE, total / n)
+    fixed = [None] * n
+    while True:
+        free = [i for i in range(n) if fixed[i] is None]
+        remaining = total - sum(fixed[i] for i in range(n) if fixed[i] is not None)
+        wsum = sum(weights[i] for i in free)
+        changed = False
+        for i in free:
+            share = remaining * weights[i] / wsum
+            if share < floor:
+                fixed[i] = floor
+                changed = True
+        if not changed or not free:
+            break
+        if remaining <= floor * len(free):
+            for i in free:
+                fixed[i] = remaining / len(free)
+            break
+    free = [i for i in range(n) if fixed[i] is None]
+    if free:
+        remaining = total - sum(x for x in fixed if x is not None)
+        wsum = sum(weights[i] for i in free)
+        for i in free:
+            fixed[i] = remaining * weights[i] / wsum
+    return fixed
+
+
 def main():
     os.makedirs(PARTS, exist_ok=True)
-    parts, total = [], 0.0
-    for i, (sid, _title, _lines, _speech) in enumerate(SCENES, start=1):
-        slide = os.path.join(SLIDES, "%s.png" % sid)
+    plan = []
+    for i, sec in enumerate(SECTIONS, start=1):
         clip = os.path.join(AUDIO, "%02d.mp3" % i)
-        for f in (slide, clip):
-            if not os.path.exists(f):
-                raise SystemExit("missing: " + f)
+        if not os.path.exists(clip):
+            raise SystemExit("missing audio: " + clip)
         dur = duration(clip)
-        # A touch of tail padding so the last word is not cut off.
-        hold = round(dur + 0.35, 3)
-        total += hold
-        part = os.path.join(PARTS, "%02d.mp4" % i)
+        # وزن = مجموع کاراکترهای اسلاید (خطوط کد سنگین‌ترند)
+        def weight(lines):
+            # تعداد خطوط مهم‌تر از طول است: هر خط باید خوانده شود
+            return max(len(lines) * 1.0 + sum(len(x) for x in lines) / 260.0, 6.0)
+        weights = [weight(sl[2]) for sl in sec["slides"]]
+        spans = split_time(dur, weights)
+        for j, (sl) in enumerate(sec["slides"]):
+            sid = sl[0]
+            plan.append({
+                "clip": clip, "slide": os.path.join(SLIDES, sid + ".png"),
+                "sid": sid, "start": sum(spans[:j]), "len": spans[j],
+            })
+    plan[-1]["len"] += TAIL
+
+    # هر اسلاید یک قطعهٔ ویدیویی، صدا از موقعیت خودش بریده می‌شود
+    parts, total = [], 0.0
+    for k, item in enumerate(plan, start=1):
+        out = os.path.join(PARTS, "%03d.mp4" % k)
         run([
             FFMPEG, "-y",
-            "-loop", "1", "-framerate", "25", "-i", slide,
-            "-i", clip,
-            "-af", "apad=pad_dur=0.35",
+            "-loop", "1", "-framerate", "25", "-i", item["slide"],
+            "-ss", "%.3f" % item["start"], "-i", item["clip"],
+            "-af", "apad=pad_dur=1.0",
             "-c:v", "libx264", "-preset", "medium", "-crf", "20",
             "-pix_fmt", "yuv420p", "-r", "25",
             "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2",
-            "-t", str(hold), "-shortest", part,
+            "-t", "%.3f" % item["len"], out,
         ])
-        parts.append(part)
-        print("part %02d  %-12s %6.2fs" % (i, sid, hold))
+        total += item["len"]
+        parts.append(out)
+        print("  %-13s %6.2fs  (from %.1fs)" % (item["sid"], item["len"], item["start"]))
 
     lst = os.path.join(PARTS, "list.txt")
     with open(lst, "w", encoding="utf-8") as fh:
@@ -74,11 +131,10 @@ def main():
     got = duration(OUT)
     print("\nout : %s" % OUT)
     print("size: %.1f MB" % (os.path.getsize(OUT) / 1048576))
-    print("plan: %.1fs   file: %.1fs" % (total, got))
+    print("plan: %.1fs = %d:%02d   file: %.1fs" % (total, int(total) // 60, int(total) % 60, got))
     if abs(got - total) > 1.5:
         print("WARNING: duration mismatch")
-    json.dump({"planned": total, "actual": got},
-              open(os.path.join(PARTS, "timing.json"), "w"), indent=2)
+    json.dump(plan, open(os.path.join(PARTS, "plan.json"), "w"), indent=2, ensure_ascii=False)
 
 
 if __name__ == "__main__":
