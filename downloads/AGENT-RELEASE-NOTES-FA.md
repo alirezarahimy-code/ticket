@@ -8,6 +8,7 @@ x64 بدون نصب پیش‌نیاز اجرا می‌شود.
 | فایل | حجم | SHA-256 |
 |---|---:|---|
 | `HardwareInventory.Agent-1.63.13-win-x64.zip` | __BYTES__ بایت | `__SHA256__` |
+| `HardwareInventory.Agent.exe` پس از استخراج | __EXEBYTES__ بایت | — |
 
 > **این بسته خودکار ساخته و منتشر می‌شود.** workflow «Build and publish Hardware Inventory
 > agent» روی runner ویندوزی `dotnet publish` را اجرا می‌کند، ZIP و `.sha256` می‌سازد و به همین

@@ -141,9 +141,16 @@ jobs:
           $sha  = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           Write-Host ("attaching {0} bytes sha256={1}" -f $item.Length, $sha)
 
+          # The extracted exe size proves whether EnableCompressionInSingleFile took
+          # effect: ~79 MB means the flag was ignored, ~34 MB means it was applied.
+          # It is written into the notes so it can be read back through the API.
+          $exeBytes = (Get-Item 'build/agent-publish/win-x64/HardwareInventory.Agent.exe').Length
+          Write-Host ("extracted exe: {0:N0} bytes" -f $exeBytes)
+
           $notes = Get-Content 'downloads/AGENT-RELEASE-NOTES-FA.md' -Raw -Encoding utf8
           $notes = $notes.Replace('__SHA256__', $sha)
           $notes = $notes.Replace('__BYTES__', ('{0:N0}' -f $item.Length))
+          $notes = $notes.Replace('__EXEBYTES__', ('{0:N0}' -f $exeBytes))
           if ($notes -match '__[A-Z0-9]+__') { throw 'unreplaced placeholder in release notes' }
           Set-Content -Path 'build/agent-notes.md' -Value $notes -Encoding utf8 -NoNewline
 
