@@ -141,6 +141,9 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertIn(".sha256", src)
         # اگر ساخت شکست خورد، بستهٔ ناقص منتشر نشود.
         self.assertIn("too small", src)
+        # متن Release باید از هشِ واقعی ساخته شود، نه placeholder دستی.
+        self.assertIn("__SHA256__", src)
+        self.assertIn("gh release edit", src)
 
     def test_the_release_notes_send_people_to_the_simple_way_first(self) -> None:
         notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")

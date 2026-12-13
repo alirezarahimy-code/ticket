@@ -76,6 +76,8 @@ jobs:
           $sha  = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           "{0}  {1}" -f $sha, $item.Name | Set-Content -Encoding ascii -NoNewline "$zip.sha256"
           Write-Host ("zip: {0:N0} bytes  sha256: {1}" -f $item.Length, $sha)
+          # برای اینکه متن Release دقیقاً با همین فایل یکی باشد، اعداد را ذخیره می‌کنیم.
+          "{0} {1}" -f $sha, $item.Length | Set-Content -Encoding ascii "build/agent-meta.txt"
           if ($item.Length -lt 20MB) { throw 'package looks too small; publish probably failed' }
 
       - name: Upload workflow artifact
@@ -98,11 +100,20 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($tag)) { $tag = 'agent-1.63.13-win-x64' }
           $zip  = 'build/HardwareInventory.Agent-1.63.13-win-x64.zip'
           $side = "$zip.sha256"
+          # متن Release از روی فایل واقعی ساخته می‌شود؛ دیگر placeholder دستی لازم نیست.
+          $meta = (Get-Content 'build/agent-meta.txt' -Raw).Trim().Split(' ')
+          $sha  = $meta[0]
+          $len  = [int64]$meta[1]
+          $notes = (Get-Content 'downloads/AGENT-RELEASE-NOTES-FA.md' -Raw)
+          $notes = $notes.Replace('__SHA256__', $sha).Replace('__BYTES__', ('{0:N0}' -f $len))
+          Set-Content -Encoding utf8 -NoNewline 'build/agent-notes.md' $notes
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title 'بستهٔ نصبی Agent موجودی سخت‌افزار — ۱.۶۳.۱۳ (win-x64)' `
-              --notes-file downloads/AGENT-RELEASE-NOTES-FA.md
+              --notes-file build/agent-notes.md
             if ($LASTEXITCODE -ne 0) { throw 'creating the release failed' }
+          } else {
+            gh release edit $tag --notes-file build/agent-notes.md
           }
           gh release upload $tag $zip --clobber
           if ($LASTEXITCODE -ne 0) { throw 'uploading the zip failed' }
