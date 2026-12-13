@@ -113,6 +113,20 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertIn("__SHA256__", notes)
         self.assertIn("Collector", notes)
 
+    def test_the_agent_source_uses_no_reserved_keyword_as_a_json_key(self) -> None:
+        # «switch» is a C# keyword; as an anonymous-object member it fails to
+        # compile unless escaped with @, and the JSON key must stay "switch"
+        # because Profile.php reads $payload['switch'].
+        collector = (ROOT / "modules" / "hardware-inventory" / "agent"
+                     / "HardwareInventory.Agent" / "InventoryCollector.cs")
+        src = collector.read_text(encoding="utf-8")
+        bare = [line.strip() for line in src.splitlines()
+                if "switch=switchInfo" in line and "@switch" not in line]
+        self.assertEqual(bare, [], "کلید switch بدون @ در C# کامپایل نمی‌شود")
+        self.assertIn("@switch=switchInfo", src, "کلید JSON باید همان switch بماند")
+        profile = (ROOT / "modules" / "hardware-inventory" / "Profile.php").read_text(encoding="utf-8")
+        self.assertIn("$payload['switch']", profile)
+
     def test_a_github_workflow_builds_the_agent_without_a_local_machine(self) -> None:
         workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
         self.assertTrue(workflow.is_file(), "workflow ساخت Agent نیست")
