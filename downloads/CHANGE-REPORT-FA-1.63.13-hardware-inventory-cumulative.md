@@ -556,3 +556,58 @@ php tools/hardware-inventory/Explain-Profile.php --payload=tests/fixtures/hardwa
 
 ### ۲۳.۴ بستهٔ نهایی
 `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` شامل مهاجرت‌های ۰۴۱ تا ۰۵۰، ماژول کامل، اسکریپت‌های Agent و ابزارها، مستندات فارسی و آزمون‌های خودکار است؛ نصب و بازگشت با همان روش قبلی انجام می‌شود.
+
+---
+
+## ۲۴. بازسازی r2 (۲۰۲۶-۱۲-۰۵) — رفع باگ تب «رایانه‌ها و شناسنامه»
+
+**گزارش کاربر (سامانهٔ زنده با Active Directory و اتصال LDAP):** «فرم رایانه‌ها و شناسنامه باز نمی‌شود؛
+هر چه روی آن می‌زنم همان صفحهٔ داشبورد باز می‌شود.»
+
+### ۲۴.۱ علت
+در `modules/hardware-inventory/Views.php`، تابع `hwi_tabs()` برای همهٔ تب‌ها `?view=<key>` می‌ساخت
+**جز** تب `computers`:
+
+```php
+// کد معیوب در r1
+$href = $key === 'computers' ? 'hardware-inventory.php' : 'hardware-inventory.php?view=' . $key;
+```
+
+و در `Page.php` درخواست بدون پارامتر عمداً به داشبورد می‌رفت:
+
+```php
+if ($hwiView === '' && $selectedId === 0 && !$hwiHasAction) {
+    $hwiView = 'dashboard';
+}
+```
+
+پس زنجیره «کلیک تب ← نشانی بی‌پارامتر ← داشبورد» بود و فهرست رایانه‌ها از راه تب هرگز باز نمی‌شد.
+میان‌بر جستجوی سراسری (`?view=computers`) هم به همین دلیل عملاً بی‌فایده بود.
+
+### ۲۴.۲ اصلاح
+| # | تغییر | فایل |
+|---|---|---|
+| ۱ | هر تب نشانی صریح می‌گیرد: `?view=dashboard` و `?view=computers` | `Views.php` |
+| ۲ | `computers` مسیر رسمی است و به داشبورد بازنویسی نمی‌شود؛ فهرست viewها بسته شد | `Page.php` |
+| ۳ | دکمهٔ «رایانه‌ها و شناسنامه» در سرِ کارت داشبورد | `Dashboard.php` |
+| ۴ | ۱۳ ریدایرکت بعد از عمل و ۳ لینک بازگشت به فهرست | `Page.php` |
+| ۵ | ریدایرکت‌های قدیمی `index.php?page=assets` و `page=inventory` به فهرست | `index.php` |
+| ۶ | لینک‌های صفحهٔ خطا و خودآزمون به فهرست | `hardware-inventory.php` |
+| ۷ | `Cache-Control: no-store` روی پاسخ ماژول | `Page.php` |
+
+### ۲۴.۳ آزمون
+| مورد | نتیجه |
+|---|---|
+| آزمون مسیر روی همان بلوک کد در PHP: کلیک منو | `dashboard` |
+| **تب رایانه‌ها `?view=computers`** | **فهرست رایانه‌ها** |
+| جستجوی سراسری | **فهرست رایانه‌ها** |
+| `?q=…` / `?id=…` | فهرست با نتیجه / شناسنامهٔ دستگاه |
+| `?view=../../etc` | داشبورد (ورودی نامعتبر) |
+| `tests/test_hwi_tab_routing_static.py` | ۵/۵ روی r2 — هر ۵ روی r1 شکست می‌خورد |
+| `tests/test_hardware_inventory_entry_points_static.py` | ۲۴/۲۴ |
+| `tests/test_hardware_inventory_dashboard_handover_static.py` | ۱۰۰/۱۰۰ |
+
+> نکته: به‌درخواست کارفرما **شمارهٔ نسخه بالا نرفت**. همان بستهٔ ۱٫۶۳٫۱۳ با همین نام
+> (`ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip`) بازسازی شد،
+> `rev` در «تغییرات نسخه‌ها» از `20261205-r1` به `20261205-r2` رفت و `VERSION` روی
+> `1.63.13` ماند. نصب این بسته روی نسخهٔ قبلی مستقیم انجام می‌شود و هیچ مهاجرت تازه‌ای ندارد.

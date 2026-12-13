@@ -126,6 +126,7 @@ ADDITIONS = (
     "tests/test_hardware_inventory_page_smoke.php",
     "tests/test_hardware_inventory_doc_counts_static.py",
     "tests/test_hwi_handover_print_runtime.php",
+    "tests/test_hwi_tab_routing_static.py",
     "tests/test_hwi_domain_integration_static.py",
     "tests/test_hwi_release_package.php",
     "tests/test_hwi_updater_1_63_13_apply.php",
@@ -203,6 +204,15 @@ def main() -> None:
                 continue
             if base.read(f"files/{name}") != files[name]:
                 raise SystemExit(f"1.63.12 payload drifted without review: {name}")
+
+    # ── دروازهٔ r2: اصلاح تب‌ها باید داخل خود بسته باشد. اگر این دو شرط نباشند،
+    # بسته‌ای ساخته می‌شود که دوباره همان باگ «همیشه داشبورد» را دارد.
+    views_src = files["modules/hardware-inventory/Views.php"].decode("utf-8")
+    if "$href = 'hardware-inventory.php?view=' . $key" not in views_src:
+        raise SystemExit("tab links are not explicit ?view=… (1.63.13 r2 fix missing)")
+    page_src = files["modules/hardware-inventory/Page.php"].decode("utf-8")
+    if "if ($hwiView === 'computers') {" not in page_src:
+        raise SystemExit("the computers route is missing from Page.php (1.63.13 r2 fix missing)")
 
     migrations = {name: (ROOT / "migrations" / name).read_bytes() for name in MIGRATIONS}
     module_files = [name for name in files if name.startswith(("modules/hardware-inventory/", "api/hardware-inventory.php"))]

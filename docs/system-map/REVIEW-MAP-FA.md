@@ -8,12 +8,12 @@
 
 | سنجه | مقدار |
 |---|---|
-| فایل‌های کد تولیدی | 784 |
-| خطوط | 197,023 |
-| آدرس‌ها (بلوک) | 9,129 |
+| فایل‌های کد تولیدی | 783 |
+| خطوط | 196,894 |
+| آدرس‌ها (بلوک) | 9,125 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,129 آدرس |
+| باقی‌مانده | 9,125 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -27,12 +27,12 @@
 | **chatbot api** | `chatbot-api` | — | `PAGE-035.42` <sub>index.php:872</sub> | 3 |
 | **domain scan** | `domain-scan` | `domain.scan` | `PAGE-035.77` <sub>index.php:1638</sub><br>`PAGE-012.47` <sub>domain-scan.php:1810</sub><br>`PAGE-012.20` <sub>domain-scan.php:425</sub><br>`PAGE-012.17` <sub>domain-scan.php:346</sub> | 59 |
 | **food personnel link** | `food-personnel-link` | — | `PAGE-035.40` <sub>index.php:790</sub><br>`PAGE-015.09` <sub>food-personnel-link.php:205</sub><br>`PAGE-015.04` <sub>food-personnel-link.php:39</sub><br>`PAGE-015.10` <sub>food-personnel-link.php:317</sub> | 31 |
-| **food ticket** | `food-ticket` | — | `PAGE-035.36` <sub>index.php:542</sub><br>`PAGE-035.46` <sub>index.php:928</sub><br>`PAGE-035.53` <sub>index.php:981</sub><br>`TOOL-076.04` <sub>tools/food_system_router.php:21</sub> | 164 |
+| **food ticket** | `food-ticket` | — | `PAGE-035.36` <sub>index.php:542</sub><br>`PAGE-035.46` <sub>index.php:928</sub><br>`PAGE-035.53` <sub>index.php:981</sub><br>`TOOL-075.04` <sub>tools/food_system_router.php:21</sub> | 164 |
 | **governance** | `governance` | — | `PAGE-068.03` <sub>modules/request-center/Pages/governance.php:17</sub><br>`PAGE-035.52` <sub>index.php:977</sub><br>`PAGE-091.20` <sub>request-center.php:217</sub><br>`PAGE-083.11` <sub>modules/request-center/lib/governance.php:65</sub> | 35 |
 | **help** | `help` | — | `PAGE-035.60` <sub>index.php:1013</sub><br>`CORE-022.05` <sub>lib/settings-effects.php:57</sub> | 6 |
 | **local accounts** | `local-accounts` | — | `PAGE-035.50` <sub>index.php:956</sub><br>`PAGE-038.03` <sub>local-accounts.php:25</sub><br>`PAGE-038.05` <sub>local-accounts.php:81</sub><br>`PAGE-038.06` <sub>local-accounts.php:138</sub> | 11 |
 | **logging dashboard** | `logging-dashboard` | — | `PAGE-035.65` <sub>index.php:1077</sub><br>`ASSET-018.01` <sub>assets/logging-dashboard.css:1</sub><br>`PAGE-039.04` <sub>logging-dashboard.php:114</sub><br>`PAGE-039.02` <sub>logging-dashboard.php:4</sub> | 11 |
-| **release notes** | `release-notes` | — | `PAGE-035.61` <sub>index.php:1032</sub><br>`CORE-020.07` <sub>lib/release-notes.php:396</sub><br>`CORE-020.02` <sub>lib/release-notes.php:31</sub><br>`CORE-020.03` <sub>lib/release-notes.php:331</sub> | 12 |
+| **release notes** | `release-notes` | — | `PAGE-035.61` <sub>index.php:1032</sub><br>`CORE-020.07` <sub>lib/release-notes.php:380</sub><br>`CORE-020.02` <sub>lib/release-notes.php:31</sub><br>`CORE-020.03` <sub>lib/release-notes.php:315</sub> | 12 |
 | **system health** | `system-health` | — | `PAGE-035.66` <sub>index.php:1081</sub><br>`PAGE-093.28` <sub>system-health.php:947</sub><br>`PAGE-093.03` <sub>system-health.php:25</sub><br>`PAGE-093.04` <sub>system-health.php:43</sub> | 36 |
 | **اعلان‌ها** | `notifications` | — | `PAGE-035.63` <sub>index.php:1050</sub><br>`ACT-010.03` <sub>actions/notification-actions.php:23</sub><br>`PAGE-035.62` <sub>index.php:1042</sub><br>`DB-004.30` <sub>install-empty-db.sql:445</sub> | 53 |
 | **به‌روزرسانی و پشتیبان‌گیری** | `backup` | `backup.view` | `PAGE-005.04` <sub>backup.php:32</sub><br>`PAGE-005.02` <sub>backup.php:6</sub><br>`PAGE-005.03` <sub>backup.php:12</sub><br>`PAGE-005.05` <sub>backup.php:78</sub> | 46 |
@@ -49,7 +49,7 @@
 | **دارایی‌ها** | `assets` | `assets.view` | `ACT-014.09` <sub>actions/settings-actions.php:319</sub><br>`ACT-003.08` <sub>actions/asset-actions.php:200</sub><br>`PAGE-035.78` <sub>index.php:1758</sub><br>`DB-004.36` <sub>install-empty-db.sql:529</sub> | 222 |
 | **داشبورد** | `dashboard` | `dash.view` | `PAGE-035.83` <sub>index.php:2544</sub><br>`TEST-115.12` <sub>tests/test_hwi_handover_print_runtime.php:142</sub><br>`TEST-117.04` <sub>tests/test_hwi_tab_routing_static.py:52</sub><br>`CORE-021.02` <sub>lib/render.php:14</sub> | 33 |
 | **دانش‌نامه** | `knowledge` | `knowledge.view` | `PAGE-070.03` <sub>modules/request-center/Pages/knowledge.php:16</sub><br>`PAGE-091.19` <sub>request-center.php:213</sub><br>`PAGE-070.01` <sub>modules/request-center/Pages/knowledge.php:1</sub><br>`PAGE-070.02` <sub>modules/request-center/Pages/knowledge.php:4</sub> | 14 |
-| **سفارش غذا** | `food-order` | — | `PAGE-035.37` <sub>index.php:556</sub><br>`PAGE-035.54` <sub>index.php:986</sub><br>`PAGE-035.55` <sub>index.php:994</sub><br>`TOOL-076.03` <sub>tools/food_system_router.php:18</sub> | 228 |
+| **سفارش غذا** | `food-order` | — | `PAGE-035.37` <sub>index.php:556</sub><br>`PAGE-035.54` <sub>index.php:986</sub><br>`PAGE-035.55` <sub>index.php:994</sub><br>`TOOL-075.03` <sub>tools/food_system_router.php:18</sub> | 228 |
 | **شناسنامه دارایی** | `asset` | `asset.view` | `PAGE-035.79` <sub>index.php:1802</sub><br>`PAGE-002.02` <sub>asset-inventory-page.php:4</sub><br>`CORE-022.05` <sub>lib/settings-effects.php:57</sub> | 13 |
 | **شناسنامه سیستم‌ها** | `inventory` | `inventory.view` | `PAGE-037.32` <sub>inventory.php:770</sub><br>`PAGE-037.30` <sub>inventory.php:680</sub><br>`PAGE-037.02` <sub>inventory.php:7</sub><br>`PAGE-037.17` <sub>inventory.php:265</sub> | 64 |
 | **صف کاری** | `queue` | `queue.view` | `PAGE-072.03` <sub>modules/request-center/Pages/queue.php:12</sub><br>`PAGE-091.14` <sub>request-center.php:193</sub><br>`PAGE-072.01` <sub>modules/request-center/Pages/queue.php:1</sub><br>`PAGE-072.02` <sub>modules/request-center/Pages/queue.php:4</sub> | 40 |
@@ -72,7 +72,7 @@
 
 | گروه | مجوز | کد | آدرس‌های اصلی | کل |
 |---|---|---|---|---|
-| داشبورد و پایه | **مشاهدهٔ داشبورد** | `dash.view` | `PAGE-089.26` <sub>permissions.php:506</sub><br>`PAGE-089.03` <sub>permissions.php:28</sub><br>`TOOL-109.12` <sub>tools/test_access_coverage_offline.php:108</sub> | 10 |
+| داشبورد و پایه | **مشاهدهٔ داشبورد** | `dash.view` | `PAGE-089.26` <sub>permissions.php:506</sub><br>`PAGE-089.03` <sub>permissions.php:28</sub><br>`TOOL-108.12` <sub>tools/test_access_coverage_offline.php:108</sub> | 10 |
 | داشبورد و پایه | **جست‌وجوی سراسری** | `search.global` | `PAGE-035.70` <sub>index.php:1273</sub> | 3 |
 | داشبورد و پایه | **اعلان‌های من** | `notif.view` | `PAGE-035.62` <sub>index.php:1042</sub><br>`CORE-021.02` <sub>lib/render.php:14</sub> | 6 |
 | داشبورد و پایه | **ویرایش پروفایل خودم** | `profile.edit` | `PAGE-089.03` <sub>permissions.php:28</sub><br>`PAGE-035.42` <sub>index.php:872</sub><br>`PAGE-089.16` <sub>permissions.php:369</sub> | 3 |
@@ -89,8 +89,8 @@
 | درخواست | **اتصال دارایی به درخواست** | `ticket.attach_asset` | `PAGE-053.03` <sub>modules/request-center/Actions/bulk-actions.php:24</sub><br>`PAGE-089.03` <sub>permissions.php:28</sub><br>`PAGE-089.16` <sub>permissions.php:369</sub> | 3 |
 | درخواست | **صف کاری** | `queue.view` | `PAGE-072.03` <sub>modules/request-center/Pages/queue.php:12</sub><br>`CORE-021.02` <sub>lib/render.php:14</sub> | 28 |
 | درخواست | **پنل سوپروایزر** | `supervisor.panel` | `PAGE-076.03` <sub>modules/request-center/Pages/supervisor.php:16</sub><br>`PAGE-058.03` <sub>modules/request-center/Actions/supervisor-actions.php:26</sub><br>`PAGE-058.04` <sub>modules/request-center/Actions/supervisor-actions.php:175</sub> | 37 |
-| درخواست | **ویرایش** | `supervisor.decide` | `PAGE-076.03` <sub>modules/request-center/Pages/supervisor.php:16</sub><br>`PAGE-058.04` <sub>modules/request-center/Actions/supervisor-actions.php:175</sub><br>`TOOL-145.07` <sub>tools/test_key_roles_composition_offline.php:60</sub> | 18 |
-| درخواست | **بازگشایی/برگشت درخواست** | `supervisor.reopen` | `PAGE-076.03` <sub>modules/request-center/Pages/supervisor.php:16</sub><br>`PAGE-058.05` <sub>modules/request-center/Actions/supervisor-actions.php:406</sub><br>`TOOL-145.07` <sub>tools/test_key_roles_composition_offline.php:60</sub> | 12 |
+| درخواست | **ویرایش** | `supervisor.decide` | `PAGE-076.03` <sub>modules/request-center/Pages/supervisor.php:16</sub><br>`PAGE-058.04` <sub>modules/request-center/Actions/supervisor-actions.php:175</sub><br>`TOOL-144.07` <sub>tools/test_key_roles_composition_offline.php:60</sub> | 18 |
+| درخواست | **بازگشایی/برگشت درخواست** | `supervisor.reopen` | `PAGE-076.03` <sub>modules/request-center/Pages/supervisor.php:16</sub><br>`PAGE-058.05` <sub>modules/request-center/Actions/supervisor-actions.php:406</sub><br>`TOOL-144.07` <sub>tools/test_key_roles_composition_offline.php:60</sub> | 12 |
 | خدمات و دسته‌بندی | **مشاهدهٔ خدمات** | `services.view` | `PAGE-089.03` <sub>permissions.php:28</sub><br>`PAGE-031.03` <sub>global-search.php:31</sub><br>`PAGE-035.42` <sub>index.php:872</sub> | 5 |
 | خدمات و دسته‌بندی | **ویرایش** | `services.manage` | `PAGE-057.03` <sub>modules/request-center/Actions/service-actions.php:29</sub><br>`PAGE-057.07` <sub>modules/request-center/Actions/service-actions.php:176</sub><br>`PAGE-089.03` <sub>permissions.php:28</sub> | 8 |
 | خدمات و دسته‌بندی | **مدیریت دسته‌بندی خدمات** | `service_cat.manage` | `PAGE-089.03` <sub>permissions.php:28</sub><br>`ACT-017.03` <sub>actions/user-structure-actions.php:29</sub><br>`PAGE-089.16` <sub>permissions.php:369</sub> | 3 |
@@ -306,13 +306,13 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 290 | 2,300 | 34,293 |
-| `TOOL` | TOOL | 174 | 1,574 | 44,256 |
+| `TEST` | TEST | 290 | 2,300 | 34,314 |
+| `TOOL` | TOOL | 173 | 1,570 | 44,122 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
 | `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,797 |
 | `ASSET` | دارایی‌های ایستا (assets/) | 34 | 873 | 15,506 |
 | `WEB` | پنل وب غذا (food-ticket-web/) | 30 | 528 | 10,534 |
-| `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,127 |
+| `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,111 |
 | `ACT` | کنش‌ها (actions/) | 17 | 99 | 3,130 |
 | `CRON` | زمان‌بندها (cron/) | 15 | 39 | 1,686 |
 | `API` | رابط برنامه (api/) | 3 | 19 | 578 |
@@ -323,7 +323,7 @@
 
 | نشانه | معنی | بلوک |
 |---|---|---|
-| `write_no_tx` | نوشتن بدون تراکنش | 1,076 |
+| `write_no_tx` | نوشتن بدون تراکنش | 1,075 |
 | `error_suppression` | سرکوب @ | 431 |
 | `dangerous_call` | فراخوانی خطرناک | 308 |
 | `sql_concat` | الحاق در SQL | 263 |
@@ -338,17 +338,17 @@
 | # | آدرس | مسیر:خط | لنگر | ریسک | نشانه‌ها | وضعیت |
 |---|---|---|---|---|---|---|
 | 1 | `TEST-235.36` | `tests/test_request_center_t12_scenarios.php:799` | مسیر: rated | 20 | catch بی‌صدا، الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۳۰۰ خط | ⬜ در نوبت |
-| 2 | `TOOL-057.01` | `tools/diag_connection.php:1` | بلوک رویه‌ای 1-258 | 20 | catch بی‌صدا، الحاق در SQL، چاپ بدون فرار، سرکوب @، فراخوانی خطرناک، >۱۲۰ خط | ⬜ در نوبت |
+| 2 | `TOOL-056.01` | `tools/diag_connection.php:1` | بلوک رویه‌ای 1-258 | 20 | catch بی‌صدا، الحاق در SQL، چاپ بدون فرار، سرکوب @، فراخوانی خطرناک، >۱۲۰ خط | ⬜ در نوبت |
 | 3 | `PAGE-026.02` | `food-ticket-selftest.php:20` | food_ticket_selftest_run | 19 | catch بی‌صدا، الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۳۰۰ خط | ⬜ در نوبت |
 | 4 | `TOOL-002.01` | `tools/asset_dedupe.php:1` | بلوک رویه‌ای 1-301 | 19 | catch بی‌صدا، الحاق در SQL، چاپ بدون فرار، فراخوانی خطرناک، >۳۰۰ خط | ⬜ در نوبت |
-| 5 | `TOOL-101.17` | `tools/seed_test_data.php:375` | جدول شماره‌گذاری را پیش از تراکنش اصلی | 19 | catch بی‌صدا، الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۳۰۰ خط | ⬜ در نوبت |
+| 5 | `TOOL-100.17` | `tools/seed_test_data.php:375` | جدول شماره‌گذاری را پیش از تراکنش اصلی | 19 | catch بی‌صدا، الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۳۰۰ خط | ⬜ در نوبت |
 | 6 | `TEST-257.13` | `tests/test_system_update_migration_failure_gates.php:147` | بلوک رویه‌ای 147-232 | 17 | catch بی‌صدا، الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش | ⬜ در نوبت |
 | 7 | `PAGE-035.81` | `index.php:2020` | مسیر: settings | 16 | catch بی‌صدا، الحاق در SQL، ورودی خام، سرکوب @، نوشتن بدون تراکنش، >۳۰۰ خط | ⬜ در نوبت |
 | 8 | `TEST-228.08` | `tests/test_request_center_phase2_smoke_mariadb.php:158` | بلوک رویه‌ای 158-958 | 16 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۳۰۰ خط | ⬜ در نوبت |
-| 9 | `TOOL-131.01` | `tools/test_food_group_representative.php:1` | بلوک رویه‌ای 1-517 | 16 | catch بی‌صدا، الحاق در SQL، چاپ بدون فرار، نوشتن بدون تراکنش، >۳۰۰ خط | ⬜ در نوبت |
+| 9 | `TOOL-130.01` | `tools/test_food_group_representative.php:1` | بلوک رویه‌ای 1-517 | 16 | catch بی‌صدا، الحاق در SQL، چاپ بدون فرار، نوشتن بدون تراکنش، >۳۰۰ خط | ⬜ در نوبت |
 | 10 | `ACT-014.09` | `actions/settings-actions.php:319` | مسیر: reset_assets | 15 | catch بی‌صدا، الحاق در SQL، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
 | 11 | `PAGE-066.03` | `modules/request-center/Pages/create.php:19` | مسیر: new-ticket | 15 | catch بی‌صدا، الحاق در SQL، ورودی خام، سرکوب @، >۳۰۰ خط | ⬜ در نوبت |
-| 12 | `TOOL-069.01` | `tools/explain_alarms.php:1` | بلوک رویه‌ای 1-219 | 15 | catch بی‌صدا، چاپ بدون فرار، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
+| 12 | `TOOL-068.01` | `tools/explain_alarms.php:1` | بلوک رویه‌ای 1-219 | 15 | catch بی‌صدا، چاپ بدون فرار، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
 | 13 | `PAGE-025.30` | `food-ticket-runtime.php:1269` | food_ticket_events_ensure_source_delet | 14 | catch بی‌صدا، الحاق در SQL، فراخوانی خطرناک، نوشتن بدون تراکنش | ⬜ در نوبت |
 | 14 | `PAGE-030.98` | `food-ticket.php:2809` | food_ticket_cleanup_source_rows | 14 | catch بی‌صدا، الحاق در SQL، سرکوب @، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
 | 15 | `PAGE-030.144` | `food-ticket.php:5411` | food_ticket_api_upload_access_file | 14 | الحاق در SQL، ورودی خام، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
@@ -356,21 +356,21 @@
 | 17 | `PAGE-048.10` | `modules/hardware-inventory/Page.php:219` | hardware_inventory_render_page | 14 | catch بی‌صدا، الحاق در SQL، ورودی خام، >۳۰۰ خط | ⬜ در نوبت |
 | 18 | `PAGE-067.03` | `modules/request-center/Pages/detail.php:17` | مسیر: ticket | 14 | الحاق در SQL، ورودی خام، سرکوب @، نوشتن بدون تراکنش، >۳۰۰ خط | ⬜ در نوبت |
 | 19 | `TEST-222.03` | `tests/test_request_center_claim_concurrency_mariadb.php:38` | بلوک رویه‌ای 38-198 | 14 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
-| 20 | `TOOL-126.10` | `tools/test_employees_import_offline.php:121` | بلوک رویه‌ای 121-276 | 14 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
+| 20 | `TOOL-125.10` | `tools/test_employees_import_offline.php:121` | بلوک رویه‌ای 121-276 | 14 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
 | 21 | `PAGE-025.23` | `food-ticket-runtime.php:872` | food_ticket_send_windows_graphic | 13 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۱۲۰ خط | ⬜ در نوبت |
 | 22 | `PAGE-030.48` | `food-ticket.php:1044` | food_ticket_access_rows_powershell | 13 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۱۲۰ خط | ⬜ در نوبت |
 | 23 | `PAGE-030.50` | `food-ticket.php:1262` | food_ticket_access_delete_powershell_e | 13 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش | ⬜ در نوبت |
 | 24 | `PAGE-030.99` | `food-ticket.php:3013` | food_ticket_retry_failed | 13 | catch بی‌صدا، الحاق در SQL، سرکوب @، نوشتن بدون تراکنش | ⬜ در نوبت |
 | 25 | `TEST-146.08` | `tests/test_logging_mysql_integration.php:229` | Verify migration 025 changes the live  | 13 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش | ⬜ در نوبت |
 | 26 | `TOOL-003.07` | `tools/asset_reset.php:169` | ۶) حذف | 13 | catch بی‌صدا، الحاق در SQL، فراخوانی خطرناک | ⬜ در نوبت |
-| 27 | `TOOL-058.10` | `tools/diag_extract.php:265` | اگر مسیر جایگزینی پیدا شد ولی در tools | 13 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۱۲۰ خط | ⬜ در نوبت |
+| 27 | `TOOL-057.10` | `tools/diag_extract.php:265` | اگر مسیر جایگزینی پیدا شد ولی در tools | 13 | الحاق در SQL، سرکوب @، فراخوانی خطرناک، >۱۲۰ خط | ⬜ در نوبت |
 | 28 | `PAGE-009.27` | `chatbot.php:759` | chatbot_api_handle | 12 | ورودی خام، چاپ بدون فرار، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش | ⬜ در نوبت |
 | 29 | `CRON-009.01` | `cron/rebuild_logging_issues.php:1` | بلوک رویه‌ای 1-53 | 12 | الحاق در SQL، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
 | 30 | `PAGE-047.16` | `modules/hardware-inventory/Ingest.php:430` | hwi_inbox_move | 12 | الحاق در SQL، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
 | 31 | `TEST-146.06` | `tests/test_logging_mysql_integration.php:136` | Migration 025 must remain safe when th | 12 | الحاق در SQL، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
 | 32 | `TEST-234.11` | `tests/test_request_center_t12_preflight.php:210` | بلوک رویه‌ای 210-322 | 12 | catch بی‌صدا، سرکوب @، فراخوانی خطرناک، نوشتن بدون تراکنش | ⬜ در نوبت |
-| 33 | `TOOL-058.11` | `tools/diag_extract.php:406` | آیا Apache با LocalSystem بالا آمده؟ ر | 12 | الحاق در SQL، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
-| 34 | `TOOL-064.01` | `tools/diag_source_row_delete.php:1` | بلوک رویه‌ای 1-128 | 12 | الحاق در SQL، ورودی خام، سرکوب @، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
+| 33 | `TOOL-057.11` | `tools/diag_extract.php:406` | آیا Apache با LocalSystem بالا آمده؟ ر | 12 | الحاق در SQL، سرکوب @، فراخوانی خطرناک | ⬜ در نوبت |
+| 34 | `TOOL-063.01` | `tools/diag_source_row_delete.php:1` | بلوک رویه‌ای 1-128 | 12 | الحاق در SQL، ورودی خام، سرکوب @، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
 | 35 | `PAGE-025.19` | `food-ticket-runtime.php:567` | food_ticket_process_print_queue | 11 | catch بی‌صدا، الحاق در SQL، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
 | 36 | `WEB-004.01` | `food-ticket-web/assets/food-capitalio-dashboard-4179.js:1` | مقدمهٔ فایل | 11 | catch بی‌صدا، الحاق در SQL، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
 | 37 | `WEB-006.01` | `food-ticket-web/assets/food-capitalio-dashboard-r37.js:1` | مقدمهٔ فایل | 11 | catch بی‌صدا، الحاق در SQL، نوشتن بدون تراکنش، >۱۲۰ خط | ⬜ در نوبت |
@@ -3572,19 +3572,19 @@
 </details>
 
 <details>
-<summary><b>TEST-212</b> — <code>tests/test_release_1_63_14_package.py</code> (109 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TEST-212</b> — <code>tests/test_release_1_63_13_r2_tab_fix.py</code> (130 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TEST-212.01` | 1–40 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TEST-212.02` | 41–42 | بلوک | `Package16314Test` | 0 | ⬜ |
-| `TEST-212.03` | 43–47 | بلوک | `setUpClass` | 0 | ⬜ |
-| `TEST-212.04` | 48–50 | بلوک | `tearDownClass` | 0 | ⬜ |
-| `TEST-212.05` | 51–56 | بلوک | `test_checksum_sidecar_matches` | 0 | ⬜ |
-| `TEST-212.06` | 57–69 | بلوک | `test_version_requires_and_no_new_migrations` | 0 | ⬜ |
-| `TEST-212.07` | 70–82 | بلوک | `test_all_16313_files_survive_and_only_expected_fil` | 0 | ⬜ |
-| `TEST-212.08` | 83–96 | بلوک | `test_the_tab_fix_is_actually_inside_the_package` | 0 | ⬜ |
-| `TEST-212.09` | 97–109 | بلوک | `test_payload_matches_the_repository` | 0 | ⬜ |
+| `TEST-212.01` | 1–62 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TEST-212.02` | 63–64 | بلوک | `Release16313R2TabFixTest` | 0 | ⬜ |
+| `TEST-212.03` | 65–69 | بلوک | `setUpClass` | 0 | ⬜ |
+| `TEST-212.04` | 70–72 | بلوک | `tearDownClass` | 0 | ⬜ |
+| `TEST-212.05` | 73–78 | بلوک | `test_checksum_sidecar_matches_and_archive_is_sound` | 0 | ⬜ |
+| `TEST-212.06` | 79–87 | بلوک | `test_version_stays_on_16313` | 1 | ⬜ |
+| `TEST-212.07` | 88–90 | بلوک | `test_migrations_are_unchanged` | 0 | ⬜ |
+| `TEST-212.08` | 91–104 | بلوک | `test_the_tab_fix_ships_inside_the_package` | 0 | ⬜ |
+| `TEST-212.09` | 105–130 | بلوک | `test_16312_payload_did_not_regress_and_repo_matche` | 0 | ⬜ |
 
 </details>
 
@@ -5589,87 +5589,89 @@
 </details>
 
 <details>
-<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (243 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (253 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-041.01` | 1–159 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
-| `TOOL-041.02` | 160–163 | بلوک | `digest` | 0 | ⬜ |
-| `TOOL-041.03` | 164–176 | بلوک | `write_zip` | 0 | ⬜ |
-| `TOOL-041.04` | 177–243 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-041.01` | 1–160 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
+| `TOOL-041.02` | 161–164 | بلوک | `digest` | 0 | ⬜ |
+| `TOOL-041.03` | 165–177 | بلوک | `write_zip` | 0 | ⬜ |
+| `TOOL-041.04` | 178–253 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-042</b> — <code>tools/build_release_1_63_14.py</code> (144 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-042</b> — <code>tools/build_release_1_63_4.py</code> (74 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-042.01` | 1–47 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-042.02` | 48–51 | بلوک | `digest` | 0 | ⬜ |
-| `TOOL-042.03` | 52–64 | بلوک | `write_zip` | 0 | ⬜ |
-| `TOOL-042.04` | 65–144 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-042.01` | 1–26 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TOOL-042.02` | 27–29 | بلوک | `tracked_paths` | 0 | ⬜ |
+| `TOOL-042.03` | 30–30 | بلوک | `allowed` | 0 | ⬜ |
+| `TOOL-042.04` | 31–31 | بلوک | `digest` | 0 | ⬜ |
+| `TOOL-042.05` | 32–39 | بلوک | `zip_write` | 0 | ⬜ |
+| `TOOL-042.06` | 40–74 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-043</b> — <code>tools/build_release_1_63_4.py</code> (74 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-043</b> — <code>tools/build_release_1_63_5.py</code> (110 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-043.01` | 1–26 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-043.02` | 27–29 | بلوک | `tracked_paths` | 0 | ⬜ |
-| `TOOL-043.03` | 30–30 | بلوک | `allowed` | 0 | ⬜ |
-| `TOOL-043.04` | 31–31 | بلوک | `digest` | 0 | ⬜ |
-| `TOOL-043.05` | 32–39 | بلوک | `zip_write` | 0 | ⬜ |
-| `TOOL-043.06` | 40–74 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-043.01` | 1–25 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TOOL-043.02` | 26–28 | بلوک | `sha256` | 0 | ⬜ |
+| `TOOL-043.03` | 29–32 | بلوک | `git_paths` | 0 | ⬜ |
+| `TOOL-043.04` | 33–37 | بلوک | `allowed` | 0 | ⬜ |
+| `TOOL-043.05` | 38–49 | بلوک | `zip_write` | 0 | ⬜ |
+| `TOOL-043.06` | 50–110 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-044</b> — <code>tools/build_release_1_63_5.py</code> (110 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-044</b> — <code>tools/build_release_1_63_6.py</code> (112 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-044.01` | 1–25 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-044.02` | 26–28 | بلوک | `sha256` | 0 | ⬜ |
-| `TOOL-044.03` | 29–32 | بلوک | `git_paths` | 0 | ⬜ |
-| `TOOL-044.04` | 33–37 | بلوک | `allowed` | 0 | ⬜ |
-| `TOOL-044.05` | 38–49 | بلوک | `zip_write` | 0 | ⬜ |
-| `TOOL-044.06` | 50–110 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-044.01` | 1–27 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TOOL-044.02` | 28–30 | بلوک | `sha256` | 0 | ⬜ |
+| `TOOL-044.03` | 31–34 | بلوک | `git_paths` | 0 | ⬜ |
+| `TOOL-044.04` | 35–39 | بلوک | `allowed` | 0 | ⬜ |
+| `TOOL-044.05` | 40–51 | بلوک | `zip_write` | 0 | ⬜ |
+| `TOOL-044.06` | 52–112 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-045</b> — <code>tools/build_release_1_63_6.py</code> (112 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-045</b> — <code>tools/build_release_1_63_7.py</code> (113 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-045.01` | 1–27 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-045.02` | 28–30 | بلوک | `sha256` | 0 | ⬜ |
-| `TOOL-045.03` | 31–34 | بلوک | `git_paths` | 0 | ⬜ |
-| `TOOL-045.04` | 35–39 | بلوک | `allowed` | 0 | ⬜ |
-| `TOOL-045.05` | 40–51 | بلوک | `zip_write` | 0 | ⬜ |
-| `TOOL-045.06` | 52–112 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-045.01` | 1–28 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TOOL-045.02` | 29–31 | بلوک | `sha256` | 0 | ⬜ |
+| `TOOL-045.03` | 32–35 | بلوک | `git_paths` | 0 | ⬜ |
+| `TOOL-045.04` | 36–40 | بلوک | `allowed` | 0 | ⬜ |
+| `TOOL-045.05` | 41–52 | بلوک | `zip_write` | 0 | ⬜ |
+| `TOOL-045.06` | 53–113 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-046</b> — <code>tools/build_release_1_63_7.py</code> (113 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-046</b> — <code>tools/build_release_1_63_8.py</code> (113 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-046.01` | 1–28 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-046.02` | 29–31 | بلوک | `sha256` | 0 | ⬜ |
-| `TOOL-046.03` | 32–35 | بلوک | `git_paths` | 0 | ⬜ |
-| `TOOL-046.04` | 36–40 | بلوک | `allowed` | 0 | ⬜ |
-| `TOOL-046.05` | 41–52 | بلوک | `zip_write` | 0 | ⬜ |
-| `TOOL-046.06` | 53–113 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-046.01` | 1–25 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TOOL-046.02` | 26–29 | بلوک | `sha256` | 0 | ⬜ |
+| `TOOL-046.03` | 30–34 | بلوک | `git_paths` | 0 | ⬜ |
+| `TOOL-046.04` | 35–40 | بلوک | `allowed` | 0 | ⬜ |
+| `TOOL-046.05` | 41–53 | بلوک | `zip_write` | 0 | ⬜ |
+| `TOOL-046.06` | 54–113 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-047</b> — <code>tools/build_release_1_63_8.py</code> (113 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-047</b> — <code>tools/build_release_1_63_9.py</code> (113 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -5683,2293 +5685,2279 @@
 </details>
 
 <details>
-<summary><b>TOOL-048</b> — <code>tools/build_release_1_63_9.py</code> (113 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-048</b> — <code>tools/build_system_map.py</code> (471 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-048.01` | 1–25 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-048.02` | 26–29 | بلوک | `sha256` | 0 | ⬜ |
-| `TOOL-048.03` | 30–34 | بلوک | `git_paths` | 0 | ⬜ |
-| `TOOL-048.04` | 35–40 | بلوک | `allowed` | 0 | ⬜ |
-| `TOOL-048.05` | 41–53 | بلوک | `zip_write` | 0 | ⬜ |
-| `TOOL-048.06` | 54–113 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-048.01` | 1–187 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
+| `TOOL-048.02` | 188–205 | بلوک | `iter_files` | 0 | ⬜ |
+| `TOOL-048.03` | 206–217 | بلوک | `categorize` | 0 | ⬜ |
+| `TOOL-048.04` | 218–224 | بلوک | `read_text` | 0 | ⬜ |
+| `TOOL-048.05` | 225–228 | بلوک | `count_lines` | 0 | ⬜ |
+| `TOOL-048.06` | 229–246 | بلوک | `استخراج نمادها` | 0 | ⬜ |
+| `TOOL-048.07` | 247–289 | بلوک | `extract_symbols` | 0 | ⬜ |
+| `TOOL-048.08` | 290–295 | بلوک | `استخراج روتها` | 0 | ⬜ |
+| `TOOL-048.09` | 296–301 | بلوک | `extract_routes` | 0 | ⬜ |
+| `TOOL-048.10` | 302–320 | بلوک | `add` | 0 | ⬜ |
+| `TOOL-048.11` | 321–324 | بلوک | `استخراج جداول` | 0 | ⬜ |
+| `TOOL-048.12` | 325–331 | بلوک | `extract_tables` | 0 | ⬜ |
+| `TOOL-048.13` | 332–332 | بلوک | `بستههای آپدیت` | 0 | ⬜ |
+| `TOOL-048.14` | 333–353 | بلوک | `extract_updates` | 0 | ⬜ |
+| `TOOL-048.15` | 354–360 | بلوک | `tsv` | 0 | ⬜ |
+| `TOOL-048.16` | 361–427 | بلوک | `build` | 0 | ⬜ |
+| `TOOL-048.17` | 428–471 | بلوک | `main` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-049</b> — <code>tools/build_system_map.py</code> (471 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TOOL-049</b> — <code>tools/build_update_1_62_88.py</code> (194 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-049.01` | 1–187 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
-| `TOOL-049.02` | 188–205 | بلوک | `iter_files` | 0 | ⬜ |
-| `TOOL-049.03` | 206–217 | بلوک | `categorize` | 0 | ⬜ |
-| `TOOL-049.04` | 218–224 | بلوک | `read_text` | 0 | ⬜ |
-| `TOOL-049.05` | 225–228 | بلوک | `count_lines` | 0 | ⬜ |
-| `TOOL-049.06` | 229–246 | بلوک | `استخراج نمادها` | 0 | ⬜ |
-| `TOOL-049.07` | 247–289 | بلوک | `extract_symbols` | 0 | ⬜ |
-| `TOOL-049.08` | 290–295 | بلوک | `استخراج روتها` | 0 | ⬜ |
-| `TOOL-049.09` | 296–301 | بلوک | `extract_routes` | 0 | ⬜ |
-| `TOOL-049.10` | 302–320 | بلوک | `add` | 0 | ⬜ |
-| `TOOL-049.11` | 321–324 | بلوک | `استخراج جداول` | 0 | ⬜ |
-| `TOOL-049.12` | 325–331 | بلوک | `extract_tables` | 0 | ⬜ |
-| `TOOL-049.13` | 332–332 | بلوک | `بستههای آپدیت` | 0 | ⬜ |
-| `TOOL-049.14` | 333–353 | بلوک | `extract_updates` | 0 | ⬜ |
-| `TOOL-049.15` | 354–360 | بلوک | `tsv` | 0 | ⬜ |
-| `TOOL-049.16` | 361–427 | بلوک | `build` | 0 | ⬜ |
-| `TOOL-049.17` | 428–471 | بلوک | `main` | 0 | ⬜ |
+| `TOOL-049.01` | 1–44 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
+| `TOOL-049.02` | 45–48 | بلوک | `sha256` | 0 | ⬜ |
+| `TOOL-049.03` | 49–54 | بلوک | `git` | 0 | ⬜ |
+| `TOOL-049.04` | 55–64 | بلوک | `changed_files` | 0 | ⬜ |
+| `TOOL-049.05` | 65–78 | بلوک | `safe_archive_path` | 0 | ⬜ |
+| `TOOL-049.06` | 79–113 | بلوک | `validate_archive` | 0 | ⬜ |
+| `TOOL-049.07` | 114–158 | بلوک | `build` | 1 | ⬜ |
+| `TOOL-049.08` | 159–194 | بلوک | `entry` | 4 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-050</b> — <code>tools/build_update_1_62_88.py</code> (194 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
+<summary><b>TOOL-050</b> — <code>tools/ci_load_schema.php</code> (107 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-050.01` | 1–44 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-050.02` | 45–48 | بلوک | `sha256` | 0 | ⬜ |
-| `TOOL-050.03` | 49–54 | بلوک | `git` | 0 | ⬜ |
-| `TOOL-050.04` | 55–64 | بلوک | `changed_files` | 0 | ⬜ |
-| `TOOL-050.05` | 65–78 | بلوک | `safe_archive_path` | 0 | ⬜ |
-| `TOOL-050.06` | 79–113 | بلوک | `validate_archive` | 0 | ⬜ |
-| `TOOL-050.07` | 114–158 | بلوک | `build` | 1 | ⬜ |
-| `TOOL-050.08` | 159–194 | بلوک | `entry` | 4 | ⬜ |
+| `TOOL-050.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
+| `TOOL-050.02` | 26–31 | تابع | `ci_error` | 0 | ⬜ |
+| `TOOL-050.03` | 32–50 | ناحیه | `بلوک رویه‌ای 32-50` | 1 | ⬜ |
+| `TOOL-050.04` | 51–107 | ناحیه | `تقسیم بر اساس «;» با رعایت رشته‌های تک‌نقل‌قول (دو` | 4 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-051</b> — <code>tools/ci_load_schema.php</code> (107 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-051</b> — <code>tools/code_index.php</code> (571 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-051.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
-| `TOOL-051.02` | 26–31 | تابع | `ci_error` | 0 | ⬜ |
-| `TOOL-051.03` | 32–50 | ناحیه | `بلوک رویه‌ای 32-50` | 1 | ⬜ |
-| `TOOL-051.04` | 51–107 | ناحیه | `تقسیم بر اساس «;» با رعایت رشته‌های تک‌نقل‌قول (دو` | 4 | ⬜ |
+| `TOOL-051.01` | 1–33 | ناحیه | `بلوک رویه‌ای 1-33` | 0 | ⬜ |
+| `TOOL-051.02` | 34–42 | تابع | `ci_strlen` | 0 | ⬜ |
+| `TOOL-051.03` | 44–51 | تابع | `ci_substr` | 0 | ⬜ |
+| `TOOL-051.04` | 53–65 | تابع | `ci_area` | 0 | ⬜ |
+| `TOOL-051.05` | 67–73 | تابع | `ci_fingerprint` | 0 | ⬜ |
+| `TOOL-051.06` | 75–112 | تابع | `ci_anchor_label` | 0 | ⬜ |
+| `TOOL-051.07` | 114–160 | تابع | `ci_risk` | 0 | ⬜ |
+| `TOOL-051.08` | 162–363 | تابع | `ci_extract_php` | 7 | ⬜ |
+| `TOOL-051.09` | 365–395 | تابع | `ci_extract_plain` | 0 | ⬜ |
+| `TOOL-051.10` | 397–418 | تابع | `ci_absorb_docblock` | 0 | ⬜ |
+| `TOOL-051.11` | 420–449 | تابع | `ci_extract_sql` | 1 | ⬜ |
+| `TOOL-051.12` | 451–479 | تابع | `ci_blocks_from_anchors` | 0 | ⬜ |
+| `TOOL-051.13` | 481–484 | تابع | `ci_slice` | 0 | ⬜ |
+| `TOOL-051.14` | 486–494 | تابع | `ci_token_line` | 0 | ⬜ |
+| `TOOL-051.15` | 496–513 | تابع | `ci_next_name` | 0 | ⬜ |
+| `TOOL-051.16` | 515–553 | تابع | `ci_build` | 0 | ⬜ |
+| `TOOL-051.17` | 555–571 | ناحیه | `اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا` | 4 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-052</b> — <code>tools/code_index.php</code> (571 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TOOL-052</b> — <code>tools/create-hardware-inventory-agent.php</code> (24 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-052.01` | 1–33 | ناحیه | `بلوک رویه‌ای 1-33` | 0 | ⬜ |
-| `TOOL-052.02` | 34–42 | تابع | `ci_strlen` | 0 | ⬜ |
-| `TOOL-052.03` | 44–51 | تابع | `ci_substr` | 0 | ⬜ |
-| `TOOL-052.04` | 53–65 | تابع | `ci_area` | 0 | ⬜ |
-| `TOOL-052.05` | 67–73 | تابع | `ci_fingerprint` | 0 | ⬜ |
-| `TOOL-052.06` | 75–112 | تابع | `ci_anchor_label` | 0 | ⬜ |
-| `TOOL-052.07` | 114–160 | تابع | `ci_risk` | 0 | ⬜ |
-| `TOOL-052.08` | 162–363 | تابع | `ci_extract_php` | 7 | ⬜ |
-| `TOOL-052.09` | 365–395 | تابع | `ci_extract_plain` | 0 | ⬜ |
-| `TOOL-052.10` | 397–418 | تابع | `ci_absorb_docblock` | 0 | ⬜ |
-| `TOOL-052.11` | 420–449 | تابع | `ci_extract_sql` | 1 | ⬜ |
-| `TOOL-052.12` | 451–479 | تابع | `ci_blocks_from_anchors` | 0 | ⬜ |
-| `TOOL-052.13` | 481–484 | تابع | `ci_slice` | 0 | ⬜ |
-| `TOOL-052.14` | 486–494 | تابع | `ci_token_line` | 0 | ⬜ |
-| `TOOL-052.15` | 496–513 | تابع | `ci_next_name` | 0 | ⬜ |
-| `TOOL-052.16` | 515–553 | تابع | `ci_build` | 0 | ⬜ |
-| `TOOL-052.17` | 555–571 | ناحیه | `اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا` | 4 | ⬜ |
+| `TOOL-052.01` | 1–24 | ناحیه | `بلوک رویه‌ای 1-24` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-053</b> — <code>tools/create-hardware-inventory-agent.php</code> (24 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-053</b> — <code>tools/db_health_report.php</code> (129 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-053.01` | 1–24 | ناحیه | `بلوک رویه‌ای 1-24` | 0 | ⬜ |
+| `TOOL-053.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-053.02` | 22–25 | تابع | `dbh_line` | 3 | ⬜ |
+| `TOOL-053.03` | 26–35 | ناحیه | `بلوک رویه‌ای 26-35` | 0 | ⬜ |
+| `TOOL-053.04` | 36–51 | ناحیه | `۱) اندازه و تعداد ردیف جداول` | 0 | ⬜ |
+| `TOOL-053.05` | 52–69 | ناحیه | `۲) کوئری‌های کند ۷ روز اخیر (از لاگ فنی؛ کوئری‌های` | 0 | ⬜ |
+| `TOOL-053.06` | 70–129 | ناحیه | `۳) EXPLAIN کوئری‌های داغ` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-054</b> — <code>tools/db_health_report.php</code> (129 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-054</b> — <code>tools/diag_asset_duplicates.php</code> (79 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-054.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-054.02` | 22–25 | تابع | `dbh_line` | 3 | ⬜ |
-| `TOOL-054.03` | 26–35 | ناحیه | `بلوک رویه‌ای 26-35` | 0 | ⬜ |
-| `TOOL-054.04` | 36–51 | ناحیه | `۱) اندازه و تعداد ردیف جداول` | 0 | ⬜ |
-| `TOOL-054.05` | 52–69 | ناحیه | `۲) کوئری‌های کند ۷ روز اخیر (از لاگ فنی؛ کوئری‌های` | 0 | ⬜ |
-| `TOOL-054.06` | 70–129 | ناحیه | `۳) EXPLAIN کوئری‌های داغ` | 0 | ⬜ |
+| `TOOL-054.01` | 1–13 | ناحیه | `بلوک رویه‌ای 1-13` | 0 | ⬜ |
+| `TOOL-054.02` | 14–14 | تابع | `out` | 3 | ⬜ |
+| `TOOL-054.03` | 15–15 | تابع | `q` | 0 | ⬜ |
+| `TOOL-054.04` | 16–23 | ناحیه | `بلوک رویه‌ای 16-23` | 0 | ⬜ |
+| `TOOL-054.05` | 24–29 | ناحیه | `۱) تکرار بر اساس hostname دقیق` | 0 | ⬜ |
+| `TOOL-054.06` | 30–48 | ناحیه | `۲) تکرار بر اساس نام نمایشی نرمالشده (همون چی که ت` | 0 | ⬜ |
+| `TOOL-054.07` | 49–54 | ناحیه | `۳) پراکندگی منبع` | 0 | ⬜ |
+| `TOOL-054.08` | 55–59 | ناحیه | `۴) چند ردیف با hostname خالی` | 0 | ⬜ |
+| `TOOL-054.09` | 60–66 | ناحیه | `۵) source نامعتبر` | 0 | ⬜ |
+| `TOOL-054.10` | 67–72 | ناحیه | `۶) asset_profiles یتیم / خالی` | 0 | ⬜ |
+| `TOOL-054.11` | 73–79 | ناحیه | `۷) تگهای خودکار DOMAIN- و CLIENT-` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-055</b> — <code>tools/diag_asset_duplicates.php</code> (79 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
+<summary><b>TOOL-055</b> — <code>tools/diag_asset_profile.php</code> (163 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-055.01` | 1–13 | ناحیه | `بلوک رویه‌ای 1-13` | 0 | ⬜ |
-| `TOOL-055.02` | 14–14 | تابع | `out` | 3 | ⬜ |
-| `TOOL-055.03` | 15–15 | تابع | `q` | 0 | ⬜ |
-| `TOOL-055.04` | 16–23 | ناحیه | `بلوک رویه‌ای 16-23` | 0 | ⬜ |
-| `TOOL-055.05` | 24–29 | ناحیه | `۱) تکرار بر اساس hostname دقیق` | 0 | ⬜ |
-| `TOOL-055.06` | 30–48 | ناحیه | `۲) تکرار بر اساس نام نمایشی نرمالشده (همون چی که ت` | 0 | ⬜ |
-| `TOOL-055.07` | 49–54 | ناحیه | `۳) پراکندگی منبع` | 0 | ⬜ |
-| `TOOL-055.08` | 55–59 | ناحیه | `۴) چند ردیف با hostname خالی` | 0 | ⬜ |
-| `TOOL-055.09` | 60–66 | ناحیه | `۵) source نامعتبر` | 0 | ⬜ |
-| `TOOL-055.10` | 67–72 | ناحیه | `۶) asset_profiles یتیم / خالی` | 0 | ⬜ |
-| `TOOL-055.11` | 73–79 | ناحیه | `۷) تگهای خودکار DOMAIN- و CLIENT-` | 0 | ⬜ |
+| `TOOL-055.01` | 1–163 | ناحیه | `بلوک رویه‌ای 1-163` | **9** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-056</b> — <code>tools/diag_asset_profile.php</code> (163 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-056</b> — <code>tools/diag_connection.php</code> (258 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-056.01` | 1–163 | ناحیه | `بلوک رویه‌ای 1-163` | **9** | ⬜ |
+| `TOOL-056.01` | 1–258 | ناحیه | `بلوک رویه‌ای 1-258` | **20** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-057</b> — <code>tools/diag_connection.php</code> (258 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-057</b> — <code>tools/diag_extract.php</code> (853 خط، 19 آدرس، بازبینی‌شده 0/19)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-057.01` | 1–258 | ناحیه | `بلوک رویه‌ای 1-258` | **20** | ⬜ |
+| `TOOL-057.01` | 1–122 | ناحیه | `بلوک رویه‌ای 1-122` | 1 | ⬜ |
+| `TOOL-057.02` | 123–126 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-057.03` | 127–134 | ناحیه | `بلوک رویه‌ای 127-134` | 0 | ⬜ |
+| `TOOL-057.04` | 135–184 | تابع | `diag_read_password` | 5 | ⬜ |
+| `TOOL-057.05` | 185–201 | ناحیه | `بلوک رویه‌ای 185-201` | 1 | ⬜ |
+| `TOOL-057.06` | 202–217 | تابع | `diag_line` | 0 | ⬜ |
+| `TOOL-057.07` | 219–231 | تابع | `diag_tcp` | 1 | ⬜ |
+| `TOOL-057.08` | 232–234 | ناحیه | `بلوک رویه‌ای 232-234` | 0 | ⬜ |
+| `TOOL-057.09` | 235–264 | ناحیه | `۰) محیط اجرا` | 0 | ⬜ |
+| `TOOL-057.10` | 265–405 | ناحیه | `اگر مسیر جایگزینی پیدا شد ولی در tools\ نیست، به س` | **13** | ⬜ |
+| `TOOL-057.11` | 406–487 | ناحیه | `آیا Apache با LocalSystem بالا آمده؟ روی XAMPP پیش` | **12** | ⬜ |
+| `TOOL-057.12` | 488–496 | ناحیه | `۱) نام و DNS` | 2 | ⬜ |
+| `TOOL-057.13` | 497–508 | ناحیه | `۲-۴) پورت‌ها` | 0 | ⬜ |
+| `TOOL-057.14` | 509–537 | ناحیه | `۵) اتصال واقعی CIM با هر پروتکل` | 0 | ⬜ |
+| `TOOL-057.15` | 538–543 | ناحیه | `مسیر: explicit` | 0 | ⬜ |
+| `TOOL-057.16` | 544–590 | ناحیه | `مسیر: explicit` | 7 | ⬜ |
+| `TOOL-057.17` | 591–595 | ناحیه | `مسیر: explicit` | 0 | ⬜ |
+| `TOOL-057.18` | 596–629 | ناحیه | `مسیر: implicit` | 0 | ⬜ |
+| `TOOL-057.19` | 630–853 | ناحیه | `۶) SMB با اعتبارنامه — اثبات ادمین محلی بودن` | **8** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-058</b> — <code>tools/diag_extract.php</code> (853 خط، 19 آدرس، بازبینی‌شده 0/19)</summary>
+<summary><b>TOOL-058</b> — <code>tools/diag_food_duplicates.php</code> (31 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-058.01` | 1–122 | ناحیه | `بلوک رویه‌ای 1-122` | 1 | ⬜ |
-| `TOOL-058.02` | 123–126 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-058.03` | 127–134 | ناحیه | `بلوک رویه‌ای 127-134` | 0 | ⬜ |
-| `TOOL-058.04` | 135–184 | تابع | `diag_read_password` | 5 | ⬜ |
-| `TOOL-058.05` | 185–201 | ناحیه | `بلوک رویه‌ای 185-201` | 1 | ⬜ |
-| `TOOL-058.06` | 202–217 | تابع | `diag_line` | 0 | ⬜ |
-| `TOOL-058.07` | 219–231 | تابع | `diag_tcp` | 1 | ⬜ |
-| `TOOL-058.08` | 232–234 | ناحیه | `بلوک رویه‌ای 232-234` | 0 | ⬜ |
-| `TOOL-058.09` | 235–264 | ناحیه | `۰) محیط اجرا` | 0 | ⬜ |
-| `TOOL-058.10` | 265–405 | ناحیه | `اگر مسیر جایگزینی پیدا شد ولی در tools\ نیست، به س` | **13** | ⬜ |
-| `TOOL-058.11` | 406–487 | ناحیه | `آیا Apache با LocalSystem بالا آمده؟ روی XAMPP پیش` | **12** | ⬜ |
-| `TOOL-058.12` | 488–496 | ناحیه | `۱) نام و DNS` | 2 | ⬜ |
-| `TOOL-058.13` | 497–508 | ناحیه | `۲-۴) پورت‌ها` | 0 | ⬜ |
-| `TOOL-058.14` | 509–537 | ناحیه | `۵) اتصال واقعی CIM با هر پروتکل` | 0 | ⬜ |
-| `TOOL-058.15` | 538–543 | ناحیه | `مسیر: explicit` | 0 | ⬜ |
-| `TOOL-058.16` | 544–590 | ناحیه | `مسیر: explicit` | 7 | ⬜ |
-| `TOOL-058.17` | 591–595 | ناحیه | `مسیر: explicit` | 0 | ⬜ |
-| `TOOL-058.18` | 596–629 | ناحیه | `مسیر: implicit` | 0 | ⬜ |
-| `TOOL-058.19` | 630–853 | ناحیه | `۶) SMB با اعتبارنامه — اثبات ادمین محلی بودن` | **8** | ⬜ |
+| `TOOL-058.01` | 1–31 | ناحیه | `بلوک رویه‌ای 1-31` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-059</b> — <code>tools/diag_food_duplicates.php</code> (31 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-059</b> — <code>tools/diag_food_match.php</code> (111 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-059.01` | 1–31 | ناحیه | `بلوک رویه‌ای 1-31` | 0 | ⬜ |
+| `TOOL-059.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 0 | ⬜ |
+| `TOOL-059.02` | 43–57 | ناحیه | `کاربران` | 0 | ⬜ |
+| `TOOL-059.03` | 58–91 | ناحیه | `SOURCE_TABLE` | 0 | ⬜ |
+| `TOOL-059.04` | 92–111 | ناحیه | `سفارش داخلی` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-060</b> — <code>tools/diag_food_match.php</code> (111 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-060</b> — <code>tools/diag_food_ticket.php</code> (103 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-060.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 0 | ⬜ |
-| `TOOL-060.02` | 43–57 | ناحیه | `کاربران` | 0 | ⬜ |
-| `TOOL-060.03` | 58–91 | ناحیه | `SOURCE_TABLE` | 0 | ⬜ |
-| `TOOL-060.04` | 92–111 | ناحیه | `سفارش داخلی` | 0 | ⬜ |
+| `TOOL-060.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
+| `TOOL-060.02` | 27–48 | ناحیه | `Internal orders diagnostic (aggregate only; no Acc` | 0 | ⬜ |
+| `TOOL-060.03` | 49–67 | ناحیه | `User lookup 377` | 0 | ⬜ |
+| `TOOL-060.04` | 68–103 | ناحیه | `نمونهٔ ردیف‌های منبع تردد` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-061</b> — <code>tools/diag_food_ticket.php</code> (103 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-061</b> — <code>tools/diag_netprint.php</code> (112 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-061.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
-| `TOOL-061.02` | 27–48 | ناحیه | `Internal orders diagnostic (aggregate only; no Acc` | 0 | ⬜ |
-| `TOOL-061.03` | 49–67 | ناحیه | `User lookup 377` | 0 | ⬜ |
-| `TOOL-061.04` | 68–103 | ناحیه | `نمونهٔ ردیف‌های منبع تردد` | 1 | ⬜ |
+| `TOOL-061.01` | 1–112 | ناحیه | `بلوک رویه‌ای 1-112` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-062</b> — <code>tools/diag_netprint.php</code> (112 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-062</b> — <code>tools/diag_print_margin.php</code> (313 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-062.01` | 1–112 | ناحیه | `بلوک رویه‌ای 1-112` | 1 | ⬜ |
+| `TOOL-062.01` | 1–49 | ناحیه | `بلوک رویه‌ای 1-49` | 3 | ⬜ |
+| `TOOL-062.02` | 50–77 | ناحیه | `۱) تنظیمات چاپ` | 1 | ⬜ |
+| `TOOL-062.03` | 78–103 | ناحیه | `۲) مسیر فعال چاپ` | 4 | ⬜ |
+| `TOOL-062.04` | 104–129 | ناحیه | `۲.۱) ترازِ دقیق لبه‌ها (۱.۳۷): شروع چاپ = لبهٔ کاغ` | 0 | ⬜ |
+| `TOOL-062.05` | 130–158 | ناحیه | `۳) قالب فعال و فاصلهٔ بالای محتوا` | 0 | ⬜ |
+| `TOOL-062.06` | 159–186 | ناحیه | `مدل نهایی (پس از حذف عناصر بدون مقدار و تراز خودکا` | 0 | ⬜ |
+| `TOOL-062.07` | 187–247 | ناحیه | `۴) رسم واقعی و شمارش ردیف‌های سفید` | 1 | ⬜ |
+| `TOOL-062.08` | 248–313 | ناحیه | `۵) اندازه‌گیری واقعی درایور ویندوز (بدون چاپ)` | 7 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-063</b> — <code>tools/diag_print_margin.php</code> (313 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
+<summary><b>TOOL-063</b> — <code>tools/diag_source_row_delete.php</code> (128 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-063.01` | 1–49 | ناحیه | `بلوک رویه‌ای 1-49` | 3 | ⬜ |
-| `TOOL-063.02` | 50–77 | ناحیه | `۱) تنظیمات چاپ` | 1 | ⬜ |
-| `TOOL-063.03` | 78–103 | ناحیه | `۲) مسیر فعال چاپ` | 4 | ⬜ |
-| `TOOL-063.04` | 104–129 | ناحیه | `۲.۱) ترازِ دقیق لبه‌ها (۱.۳۷): شروع چاپ = لبهٔ کاغ` | 0 | ⬜ |
-| `TOOL-063.05` | 130–158 | ناحیه | `۳) قالب فعال و فاصلهٔ بالای محتوا` | 0 | ⬜ |
-| `TOOL-063.06` | 159–186 | ناحیه | `مدل نهایی (پس از حذف عناصر بدون مقدار و تراز خودکا` | 0 | ⬜ |
-| `TOOL-063.07` | 187–247 | ناحیه | `۴) رسم واقعی و شمارش ردیف‌های سفید` | 1 | ⬜ |
-| `TOOL-063.08` | 248–313 | ناحیه | `۵) اندازه‌گیری واقعی درایور ویندوز (بدون چاپ)` | 7 | ⬜ |
+| `TOOL-063.01` | 1–128 | ناحیه | `بلوک رویه‌ای 1-128` | **12** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-064</b> — <code>tools/diag_source_row_delete.php</code> (128 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-064</b> — <code>tools/diagnose_food_full.php</code> (1,159 خط، 39 آدرس، بازبینی‌شده 0/39)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-064.01` | 1–128 | ناحیه | `بلوک رویه‌ای 1-128` | **12** | ⬜ |
+| `TOOL-064.01` | 1–41 | ناحیه | `بلوک رویه‌ای 1-41` | 5 | ⬜ |
+| `TOOL-064.02` | 42–63 | ناحیه | `۰) پیش‌شرط: config.php` | 0 | ⬜ |
+| `TOOL-064.03` | 64–64 | ناحیه | `توابع کمکی دیتابیس (اطلاعات فقط از information_sch` | 0 | ⬜ |
+| `TOOL-064.04` | 65–73 | تابع | `diag_table_exists` | 0 | ⬜ |
+| `TOOL-064.05` | 74–82 | تابع | `diag_columns` | 0 | ⬜ |
+| `TOOL-064.06` | 83–90 | تابع | `diag_mask_row` | 0 | ⬜ |
+| `TOOL-064.07` | 92–111 | ناحیه | `۱) PHP و محیط` | 1 | ⬜ |
+| `TOOL-064.08` | 112–158 | ناحیه | `۲) فایل‌های کلیدی و قفل‌ها` | 7 | ⬜ |
+| `TOOL-064.09` | 159–159 | ناحیه | `۲ای) فهرست همهٔ فایل‌های PHP ریشه + هش sha256 فایل` | 0 | ⬜ |
+| `TOOL-064.10` | 160–187 | ناحیه | `هدف: تشخیص «آپدیت ناقص» (فایل‌های چند نسخه قاطی) و` | 0 | ⬜ |
+| `TOOL-064.11` | 188–328 | ناحیه | `۳) خودِ Worker: heartbeat / تسک / لاگ` | **8** | ⬜ |
+| `TOOL-064.12` | 329–329 | ناحیه | `۳ب) probe قفل‌ها` | 0 | ⬜ |
+| `TOOL-064.13` | 330–347 | ناحیه | `اگر قفل print-queue در دست کسی باشد، Worker ساکت (` | 3 | ⬜ |
+| `TOOL-064.14` | 348–348 | ناحیه | `food-worker-process.lock نمونهٔ عادی است که Worker` | 0 | ⬜ |
+| `TOOL-064.15` | 349–361 | ناحیه | `«قفل است» در اینجا یعنی Worker حداقل یک‌بار اجرا ش` | 3 | ⬜ |
+| `TOOL-064.16` | 362–596 | ناحیه | `۴) دیتابیس (فقط SELECT)` | **10** | ⬜ |
+| `TOOL-064.17` | 597–604 | ناحیه | `۵) چاپگر (فقط تست اتصال، بدون چاپ)` | 0 | ⬜ |
+| `TOOL-064.18` | 605–623 | ناحیه | `مسیر: tcp_raw` | 1 | ⬜ |
+| `TOOL-064.19` | 624–634 | ناحیه | `۶) منبع تردد (فقط وجود فایل)` | 0 | ⬜ |
+| `TOOL-064.20` | 635–717 | ناحیه | `۴ب) تحلیل عمیق «در صف چاپ»` | **9** | ⬜ |
+| `TOOL-064.21` | 718–735 | ناحیه | `لاگ چاپ امروز به تفکیک وضعیت` | 5 | ⬜ |
+| `TOOL-064.22` | 736–736 | ناحیه | `۴پ) ردیابی «فیش گروهی» پشت ردیف‌های pending` | 0 | ⬜ |
+| `TOOL-064.23` | 737–737 | ناحیه | `فرضیهٔ اصلی: ردیف‌های pending اعضای اجراهای گروهی‌` | 0 | ⬜ |
+| `TOOL-064.24` | 738–803 | ناحیه | `مسیر چاپ گروهی برای runهای غیر done ساکت برمی‌گردد` | 5 | ⬜ |
+| `TOOL-064.25` | 804–821 | ناحیه | `[food-groups] در app.log (اگر خطای عضوی رخ داده با` | 1 | ⬜ |
+| `TOOL-064.26` | 822–822 | ناحیه | `۴ت) دقیقاً همان کوئری انتخاب Worker (read-only؛ LI` | 0 | ⬜ |
+| `TOOL-064.27` | 823–961 | ناحیه | `هدف: ببینیم ۳۰ ردیف قدیمیِ قابل‌ادعا کدام‌اند و طب` | 6 | ⬜ |
+| `TOOL-064.28` | 962–962 | ناحیه | `۴خ) پیش‌نمایشِ «تطبیق سفارش» برای نمونه‌ای از pend` | 0 | ⬜ |
+| `TOOL-064.29` | 963–963 | ناحیه | `دقیقاً همان تابع prepare_queued_food را روی نمونه ` | 0 | ⬜ |
+| `TOOL-064.30` | 964–1000 | ناحیه | `اگر «سفارش فعلی با فیش فرق می‌کند» دیده شود، هر pe` | 0 | ⬜ |
+| `TOOL-064.31` | 1001–1001 | ناحیه | `۴چ) آخرین وضعیت هر رویداد در food_ticket_print_log` | 0 | ⬜ |
+| `TOOL-064.32` | 1002–1031 | ناحیه | `ردیف‌های 'printing' که هرگز به 'printed'/'failed' ` | 0 | ⬜ |
+| `TOOL-064.33` | 1032–1054 | ناحیه | `۷) پروسه‌های php/httpd با زمان شروع` | 7 | ⬜ |
+| `TOOL-064.34` | 1055–1055 | ناحیه | `۸) لاگ امروز سیستم (۱۵ خط آخر app.log + خط خام آخر` | 0 | ⬜ |
+| `TOOL-064.35` | 1056–1086 | ناحیه | `خط کامل آخر را بدون برش چاپ می‌کنیم تا کلید "queue` | 6 | ⬜ |
+| `TOOL-064.36` | 1087–1108 | ناحیه | `خط خام آخر لاگ worker (بدون برش) — کلید "queue" دا` | 1 | ⬜ |
+| `TOOL-064.37` | 1109–1109 | ناحیه | `۱۰) تاریخچهٔ queue در لاگ امروز (همهٔ چرخه‌ها)` | 0 | ⬜ |
+| `TOOL-064.38` | 1110–1153 | ناحیه | `هر خط چرخه که "queue":{...} دارد را می‌خوانیم؛ توز` | 1 | ⬜ |
+| `TOOL-064.39` | 1154–1159 | ناحیه | `۱۱) جمع‌بندی` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-065</b> — <code>tools/diagnose_food_full.php</code> (1,159 خط، 39 آدرس، بازبینی‌شده 0/39)</summary>
+<summary><b>TOOL-065</b> — <code>tools/diagnose_food_worker.php</code> (904 خط، 30 آدرس، بازبینی‌شده 0/30)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-065.01` | 1–41 | ناحیه | `بلوک رویه‌ای 1-41` | 5 | ⬜ |
-| `TOOL-065.02` | 42–63 | ناحیه | `۰) پیش‌شرط: config.php` | 0 | ⬜ |
-| `TOOL-065.03` | 64–64 | ناحیه | `توابع کمکی دیتابیس (اطلاعات فقط از information_sch` | 0 | ⬜ |
-| `TOOL-065.04` | 65–73 | تابع | `diag_table_exists` | 0 | ⬜ |
-| `TOOL-065.05` | 74–82 | تابع | `diag_columns` | 0 | ⬜ |
-| `TOOL-065.06` | 83–90 | تابع | `diag_mask_row` | 0 | ⬜ |
-| `TOOL-065.07` | 92–111 | ناحیه | `۱) PHP و محیط` | 1 | ⬜ |
-| `TOOL-065.08` | 112–158 | ناحیه | `۲) فایل‌های کلیدی و قفل‌ها` | 7 | ⬜ |
-| `TOOL-065.09` | 159–159 | ناحیه | `۲ای) فهرست همهٔ فایل‌های PHP ریشه + هش sha256 فایل` | 0 | ⬜ |
-| `TOOL-065.10` | 160–187 | ناحیه | `هدف: تشخیص «آپدیت ناقص» (فایل‌های چند نسخه قاطی) و` | 0 | ⬜ |
-| `TOOL-065.11` | 188–328 | ناحیه | `۳) خودِ Worker: heartbeat / تسک / لاگ` | **8** | ⬜ |
-| `TOOL-065.12` | 329–329 | ناحیه | `۳ب) probe قفل‌ها` | 0 | ⬜ |
-| `TOOL-065.13` | 330–347 | ناحیه | `اگر قفل print-queue در دست کسی باشد، Worker ساکت (` | 3 | ⬜ |
-| `TOOL-065.14` | 348–348 | ناحیه | `food-worker-process.lock نمونهٔ عادی است که Worker` | 0 | ⬜ |
-| `TOOL-065.15` | 349–361 | ناحیه | `«قفل است» در اینجا یعنی Worker حداقل یک‌بار اجرا ش` | 3 | ⬜ |
-| `TOOL-065.16` | 362–596 | ناحیه | `۴) دیتابیس (فقط SELECT)` | **10** | ⬜ |
-| `TOOL-065.17` | 597–604 | ناحیه | `۵) چاپگر (فقط تست اتصال، بدون چاپ)` | 0 | ⬜ |
-| `TOOL-065.18` | 605–623 | ناحیه | `مسیر: tcp_raw` | 1 | ⬜ |
-| `TOOL-065.19` | 624–634 | ناحیه | `۶) منبع تردد (فقط وجود فایل)` | 0 | ⬜ |
-| `TOOL-065.20` | 635–717 | ناحیه | `۴ب) تحلیل عمیق «در صف چاپ»` | **9** | ⬜ |
-| `TOOL-065.21` | 718–735 | ناحیه | `لاگ چاپ امروز به تفکیک وضعیت` | 5 | ⬜ |
-| `TOOL-065.22` | 736–736 | ناحیه | `۴پ) ردیابی «فیش گروهی» پشت ردیف‌های pending` | 0 | ⬜ |
-| `TOOL-065.23` | 737–737 | ناحیه | `فرضیهٔ اصلی: ردیف‌های pending اعضای اجراهای گروهی‌` | 0 | ⬜ |
-| `TOOL-065.24` | 738–803 | ناحیه | `مسیر چاپ گروهی برای runهای غیر done ساکت برمی‌گردد` | 5 | ⬜ |
-| `TOOL-065.25` | 804–821 | ناحیه | `[food-groups] در app.log (اگر خطای عضوی رخ داده با` | 1 | ⬜ |
-| `TOOL-065.26` | 822–822 | ناحیه | `۴ت) دقیقاً همان کوئری انتخاب Worker (read-only؛ LI` | 0 | ⬜ |
-| `TOOL-065.27` | 823–961 | ناحیه | `هدف: ببینیم ۳۰ ردیف قدیمیِ قابل‌ادعا کدام‌اند و طب` | 6 | ⬜ |
-| `TOOL-065.28` | 962–962 | ناحیه | `۴خ) پیش‌نمایشِ «تطبیق سفارش» برای نمونه‌ای از pend` | 0 | ⬜ |
-| `TOOL-065.29` | 963–963 | ناحیه | `دقیقاً همان تابع prepare_queued_food را روی نمونه ` | 0 | ⬜ |
-| `TOOL-065.30` | 964–1000 | ناحیه | `اگر «سفارش فعلی با فیش فرق می‌کند» دیده شود، هر pe` | 0 | ⬜ |
-| `TOOL-065.31` | 1001–1001 | ناحیه | `۴چ) آخرین وضعیت هر رویداد در food_ticket_print_log` | 0 | ⬜ |
-| `TOOL-065.32` | 1002–1031 | ناحیه | `ردیف‌های 'printing' که هرگز به 'printed'/'failed' ` | 0 | ⬜ |
-| `TOOL-065.33` | 1032–1054 | ناحیه | `۷) پروسه‌های php/httpd با زمان شروع` | 7 | ⬜ |
-| `TOOL-065.34` | 1055–1055 | ناحیه | `۸) لاگ امروز سیستم (۱۵ خط آخر app.log + خط خام آخر` | 0 | ⬜ |
-| `TOOL-065.35` | 1056–1086 | ناحیه | `خط کامل آخر را بدون برش چاپ می‌کنیم تا کلید "queue` | 6 | ⬜ |
-| `TOOL-065.36` | 1087–1108 | ناحیه | `خط خام آخر لاگ worker (بدون برش) — کلید "queue" دا` | 1 | ⬜ |
-| `TOOL-065.37` | 1109–1109 | ناحیه | `۱۰) تاریخچهٔ queue در لاگ امروز (همهٔ چرخه‌ها)` | 0 | ⬜ |
-| `TOOL-065.38` | 1110–1153 | ناحیه | `هر خط چرخه که "queue":{...} دارد را می‌خوانیم؛ توز` | 1 | ⬜ |
-| `TOOL-065.39` | 1154–1159 | ناحیه | `۱۱) جمع‌بندی` | 0 | ⬜ |
+| `TOOL-065.01` | 1–37 | ناحیه | `بلوک رویه‌ای 1-37` | 5 | ⬜ |
+| `TOOL-065.02` | 38–59 | ناحیه | `۰) پیش‌شرط: config.php` | 0 | ⬜ |
+| `TOOL-065.03` | 60–60 | ناحیه | `توابع کمکی دیتابیس (اطلاعات فقط از information_sch` | 0 | ⬜ |
+| `TOOL-065.04` | 61–69 | تابع | `diag_table_exists` | 0 | ⬜ |
+| `TOOL-065.05` | 70–78 | تابع | `diag_columns` | 0 | ⬜ |
+| `TOOL-065.06` | 79–86 | تابع | `diag_mask_row` | 0 | ⬜ |
+| `TOOL-065.07` | 88–107 | ناحیه | `۱) PHP و محیط` | 1 | ⬜ |
+| `TOOL-065.08` | 108–154 | ناحیه | `۲) فایل‌های کلیدی و قفل‌ها` | 7 | ⬜ |
+| `TOOL-065.09` | 155–295 | ناحیه | `۳) خودِ Worker: heartbeat / تسک / لاگ` | **8** | ⬜ |
+| `TOOL-065.10` | 296–296 | ناحیه | `۳ب) probe قفل‌ها` | 0 | ⬜ |
+| `TOOL-065.11` | 297–314 | ناحیه | `اگر قفل print-queue در دست کسی باشد، Worker ساکت (` | 3 | ⬜ |
+| `TOOL-065.12` | 315–315 | ناحیه | `food-worker-process.lock نمونهٔ عادی است که Worker` | 0 | ⬜ |
+| `TOOL-065.13` | 316–328 | ناحیه | `«قفل است» در اینجا یعنی Worker حداقل یک‌بار اجرا ش` | 3 | ⬜ |
+| `TOOL-065.14` | 329–525 | ناحیه | `۴) دیتابیس (فقط SELECT)` | **10** | ⬜ |
+| `TOOL-065.15` | 526–533 | ناحیه | `۵) چاپگر (فقط تست اتصال، بدون چاپ)` | 0 | ⬜ |
+| `TOOL-065.16` | 534–552 | ناحیه | `مسیر: tcp_raw` | 1 | ⬜ |
+| `TOOL-065.17` | 553–563 | ناحیه | `۶) منبع تردد (فقط وجود فایل)` | 0 | ⬜ |
+| `TOOL-065.18` | 564–646 | ناحیه | `۴ب) تحلیل عمیق «در صف چاپ»` | **9** | ⬜ |
+| `TOOL-065.19` | 647–664 | ناحیه | `لاگ چاپ امروز به تفکیک وضعیت` | 5 | ⬜ |
+| `TOOL-065.20` | 665–665 | ناحیه | `۴پ) ردیابی «فیش گروهی» پشت ردیف‌های pending` | 0 | ⬜ |
+| `TOOL-065.21` | 666–666 | ناحیه | `فرضیهٔ اصلی: ردیف‌های pending اعضای اجراهای گروهی‌` | 0 | ⬜ |
+| `TOOL-065.22` | 667–732 | ناحیه | `مسیر چاپ گروهی برای runهای غیر done ساکت برمی‌گردد` | 5 | ⬜ |
+| `TOOL-065.23` | 733–750 | ناحیه | `[food-groups] در app.log (اگر خطای عضوی رخ داده با` | 1 | ⬜ |
+| `TOOL-065.24` | 751–751 | ناحیه | `۴ت) دقیقاً همان کوئری انتخاب Worker (read-only؛ LI` | 0 | ⬜ |
+| `TOOL-065.25` | 752–832 | ناحیه | `هدف: ببینیم ۳۰ ردیف قدیمیِ قابل‌ادعا کدام‌اند و طب` | 5 | ⬜ |
+| `TOOL-065.26` | 833–855 | ناحیه | `۷) پروسه‌های php/httpd با زمان شروع` | 7 | ⬜ |
+| `TOOL-065.27` | 856–856 | ناحیه | `۸) لاگ امروز سیستم (۱۵ خط آخر app.log + خط خام آخر` | 0 | ⬜ |
+| `TOOL-065.28` | 857–876 | ناحیه | `خط کامل آخر را بدون برش چاپ می‌کنیم تا کلید "queue` | 1 | ⬜ |
+| `TOOL-065.29` | 877–898 | ناحیه | `خط خام آخر لاگ worker (بدون برش) — کلید "queue" دا` | 1 | ⬜ |
+| `TOOL-065.30` | 899–904 | ناحیه | `۱۰) جمع‌بندی` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-066</b> — <code>tools/diagnose_food_worker.php</code> (904 خط، 30 آدرس، بازبینی‌شده 0/30)</summary>
+<summary><b>TOOL-066</b> — <code>tools/diagnose_ldap.php</code> (111 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-066.01` | 1–37 | ناحیه | `بلوک رویه‌ای 1-37` | 5 | ⬜ |
-| `TOOL-066.02` | 38–59 | ناحیه | `۰) پیش‌شرط: config.php` | 0 | ⬜ |
-| `TOOL-066.03` | 60–60 | ناحیه | `توابع کمکی دیتابیس (اطلاعات فقط از information_sch` | 0 | ⬜ |
-| `TOOL-066.04` | 61–69 | تابع | `diag_table_exists` | 0 | ⬜ |
-| `TOOL-066.05` | 70–78 | تابع | `diag_columns` | 0 | ⬜ |
-| `TOOL-066.06` | 79–86 | تابع | `diag_mask_row` | 0 | ⬜ |
-| `TOOL-066.07` | 88–107 | ناحیه | `۱) PHP و محیط` | 1 | ⬜ |
-| `TOOL-066.08` | 108–154 | ناحیه | `۲) فایل‌های کلیدی و قفل‌ها` | 7 | ⬜ |
-| `TOOL-066.09` | 155–295 | ناحیه | `۳) خودِ Worker: heartbeat / تسک / لاگ` | **8** | ⬜ |
-| `TOOL-066.10` | 296–296 | ناحیه | `۳ب) probe قفل‌ها` | 0 | ⬜ |
-| `TOOL-066.11` | 297–314 | ناحیه | `اگر قفل print-queue در دست کسی باشد، Worker ساکت (` | 3 | ⬜ |
-| `TOOL-066.12` | 315–315 | ناحیه | `food-worker-process.lock نمونهٔ عادی است که Worker` | 0 | ⬜ |
-| `TOOL-066.13` | 316–328 | ناحیه | `«قفل است» در اینجا یعنی Worker حداقل یک‌بار اجرا ش` | 3 | ⬜ |
-| `TOOL-066.14` | 329–525 | ناحیه | `۴) دیتابیس (فقط SELECT)` | **10** | ⬜ |
-| `TOOL-066.15` | 526–533 | ناحیه | `۵) چاپگر (فقط تست اتصال، بدون چاپ)` | 0 | ⬜ |
-| `TOOL-066.16` | 534–552 | ناحیه | `مسیر: tcp_raw` | 1 | ⬜ |
-| `TOOL-066.17` | 553–563 | ناحیه | `۶) منبع تردد (فقط وجود فایل)` | 0 | ⬜ |
-| `TOOL-066.18` | 564–646 | ناحیه | `۴ب) تحلیل عمیق «در صف چاپ»` | **9** | ⬜ |
-| `TOOL-066.19` | 647–664 | ناحیه | `لاگ چاپ امروز به تفکیک وضعیت` | 5 | ⬜ |
-| `TOOL-066.20` | 665–665 | ناحیه | `۴پ) ردیابی «فیش گروهی» پشت ردیف‌های pending` | 0 | ⬜ |
-| `TOOL-066.21` | 666–666 | ناحیه | `فرضیهٔ اصلی: ردیف‌های pending اعضای اجراهای گروهی‌` | 0 | ⬜ |
-| `TOOL-066.22` | 667–732 | ناحیه | `مسیر چاپ گروهی برای runهای غیر done ساکت برمی‌گردد` | 5 | ⬜ |
-| `TOOL-066.23` | 733–750 | ناحیه | `[food-groups] در app.log (اگر خطای عضوی رخ داده با` | 1 | ⬜ |
-| `TOOL-066.24` | 751–751 | ناحیه | `۴ت) دقیقاً همان کوئری انتخاب Worker (read-only؛ LI` | 0 | ⬜ |
-| `TOOL-066.25` | 752–832 | ناحیه | `هدف: ببینیم ۳۰ ردیف قدیمیِ قابل‌ادعا کدام‌اند و طب` | 5 | ⬜ |
-| `TOOL-066.26` | 833–855 | ناحیه | `۷) پروسه‌های php/httpd با زمان شروع` | 7 | ⬜ |
-| `TOOL-066.27` | 856–856 | ناحیه | `۸) لاگ امروز سیستم (۱۵ خط آخر app.log + خط خام آخر` | 0 | ⬜ |
-| `TOOL-066.28` | 857–876 | ناحیه | `خط کامل آخر را بدون برش چاپ می‌کنیم تا کلید "queue` | 1 | ⬜ |
-| `TOOL-066.29` | 877–898 | ناحیه | `خط خام آخر لاگ worker (بدون برش) — کلید "queue" دا` | 1 | ⬜ |
-| `TOOL-066.30` | 899–904 | ناحیه | `۱۰) جمع‌بندی` | 0 | ⬜ |
+| `TOOL-066.01` | 1–27 | ناحیه | `بلوک رویه‌ای 1-27` | 0 | ⬜ |
+| `TOOL-066.02` | 28–36 | ناحیه | `۱) افزونه LDAP` | 0 | ⬜ |
+| `TOOL-066.03` | 37–59 | ناحیه | `۲) تنظیمات` | 0 | ⬜ |
+| `TOOL-066.04` | 60–71 | ناحیه | `۳) اتصال` | 3 | ⬜ |
+| `TOOL-066.05` | 72–88 | ناحیه | `۴) Bind` | 2 | ⬜ |
+| `TOOL-066.06` | 89–111 | ناحیه | `۵) جست‌وجو` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-067</b> — <code>tools/diagnose_ldap.php</code> (111 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-067</b> — <code>tools/diagnose_login_and_assets.php</code> (210 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-067.01` | 1–27 | ناحیه | `بلوک رویه‌ای 1-27` | 0 | ⬜ |
-| `TOOL-067.02` | 28–36 | ناحیه | `۱) افزونه LDAP` | 0 | ⬜ |
-| `TOOL-067.03` | 37–59 | ناحیه | `۲) تنظیمات` | 0 | ⬜ |
-| `TOOL-067.04` | 60–71 | ناحیه | `۳) اتصال` | 3 | ⬜ |
-| `TOOL-067.05` | 72–88 | ناحیه | `۴) Bind` | 2 | ⬜ |
-| `TOOL-067.06` | 89–111 | ناحیه | `۵) جست‌وجو` | 3 | ⬜ |
+| `TOOL-067.01` | 1–35 | ناحیه | `بلوک رویه‌ای 1-35` | 0 | ⬜ |
+| `TOOL-067.02` | 36–45 | تابع | `dline` | 0 | ⬜ |
+| `TOOL-067.03` | 46–121 | ناحیه | `بلوک رویه‌ای 46-121` | 3 | ⬜ |
+| `TOOL-067.04` | 122–210 | ناحیه | `حساب‌هایی که نام کاربری‌شان «محلی» ثبت شده — ورود ` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-068</b> — <code>tools/diagnose_login_and_assets.php</code> (210 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-068</b> — <code>tools/explain_alarms.php</code> (219 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-068.01` | 1–35 | ناحیه | `بلوک رویه‌ای 1-35` | 0 | ⬜ |
-| `TOOL-068.02` | 36–45 | تابع | `dline` | 0 | ⬜ |
-| `TOOL-068.03` | 46–121 | ناحیه | `بلوک رویه‌ای 46-121` | 3 | ⬜ |
-| `TOOL-068.04` | 122–210 | ناحیه | `حساب‌هایی که نام کاربری‌شان «محلی» ثبت شده — ورود ` | 0 | ⬜ |
+| `TOOL-068.01` | 1–219 | ناحیه | `بلوک رویه‌ای 1-219` | **15** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-069</b> — <code>tools/explain_alarms.php</code> (219 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-069</b> — <code>tools/export_domain_users.php</code> (87 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-069.01` | 1–219 | ناحیه | `بلوک رویه‌ای 1-219` | **15** | ⬜ |
+| `TOOL-069.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
+| `TOOL-069.02` | 4–65 | تابع | `dud_export` | 0 | ⬜ |
+| `TOOL-069.03` | 67–82 | تابع | `dud_main` | 0 | ⬜ |
+| `TOOL-069.04` | 83–87 | ناحیه | `بلوک رویه‌ای 83-87` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-070</b> — <code>tools/export_domain_users.php</code> (87 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-070</b> — <code>tools/find-in-system.py</code> (236 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-070.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-070.02` | 4–65 | تابع | `dud_export` | 0 | ⬜ |
-| `TOOL-070.03` | 67–82 | تابع | `dud_main` | 0 | ⬜ |
-| `TOOL-070.04` | 83–87 | ناحیه | `بلوک رویه‌ای 83-87` | 0 | ⬜ |
+| `TOOL-070.01` | 1–33 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-070.02` | 34–43 | بلوک | `normalize` | 0 | ⬜ |
+| `TOOL-070.03` | 44–51 | بلوک | `load` | 0 | ⬜ |
+| `TOOL-070.04` | 52–74 | بلوک | `score` | 0 | ⬜ |
+| `TOOL-070.05` | 75–92 | بلوک | `top` | 0 | ⬜ |
+| `TOOL-070.06` | 93–117 | بلوک | `print_features` | 0 | ⬜ |
+| `TOOL-070.07` | 118–128 | بلوک | `print_section` | 0 | ⬜ |
+| `TOOL-070.08` | 129–236 | بلوک | `main` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-071</b> — <code>tools/find-in-system.py</code> (236 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
+<summary><b>TOOL-071</b> — <code>tools/fix_absence_ticket_mismatch.php</code> (227 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-071.01` | 1–33 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-071.02` | 34–43 | بلوک | `normalize` | 0 | ⬜ |
-| `TOOL-071.03` | 44–51 | بلوک | `load` | 0 | ⬜ |
-| `TOOL-071.04` | 52–74 | بلوک | `score` | 0 | ⬜ |
-| `TOOL-071.05` | 75–92 | بلوک | `top` | 0 | ⬜ |
-| `TOOL-071.06` | 93–117 | بلوک | `print_features` | 0 | ⬜ |
-| `TOOL-071.07` | 118–128 | بلوک | `print_section` | 0 | ⬜ |
-| `TOOL-071.08` | 129–236 | بلوک | `main` | 0 | ⬜ |
+| `TOOL-071.01` | 1–93 | ناحیه | `بلوک رویه‌ای 1-93` | 0 | ⬜ |
+| `TOOL-071.02` | 94–106 | تابع | `fx_name` | 0 | ⬜ |
+| `TOOL-071.03` | 107–109 | ناحیه | `بلوک رویه‌ای 107-109` | 0 | ⬜ |
+| `TOOL-071.04` | 110–122 | ناحیه | `۱) غایب با فیش چاپ‌شده` | 0 | ⬜ |
+| `TOOL-071.05` | 123–183 | ناحیه | `۲) فیش چاپ‌شده بدون هیچ ردیف غیبت` | 0 | ⬜ |
+| `TOOL-071.06` | 184–227 | ناحیه | `اعمال` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-072</b> — <code>tools/fix_absence_ticket_mismatch.php</code> (227 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-072</b> — <code>tools/fix_food_columns.php</code> (140 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-072.01` | 1–93 | ناحیه | `بلوک رویه‌ای 1-93` | 0 | ⬜ |
-| `TOOL-072.02` | 94–106 | تابع | `fx_name` | 0 | ⬜ |
-| `TOOL-072.03` | 107–109 | ناحیه | `بلوک رویه‌ای 107-109` | 0 | ⬜ |
-| `TOOL-072.04` | 110–122 | ناحیه | `۱) غایب با فیش چاپ‌شده` | 0 | ⬜ |
-| `TOOL-072.05` | 123–183 | ناحیه | `۲) فیش چاپ‌شده بدون هیچ ردیف غیبت` | 0 | ⬜ |
-| `TOOL-072.06` | 184–227 | ناحیه | `اعمال` | 6 | ⬜ |
+| `TOOL-072.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
+| `TOOL-072.02` | 27–57 | ناحیه | `پیام روشن اگر فایل تنظیمات نیست (bootstrap در CLI ` | 0 | ⬜ |
+| `TOOL-072.03` | 58–63 | ناحیه | `۱) وجود جدول` | 0 | ⬜ |
+| `TOOL-072.04` | 64–77 | ناحیه | `۲) فهرست زندهٔ ستون‌ها (بدون تکیه بر کش)` | 0 | ⬜ |
+| `TOOL-072.05` | 78–117 | ناحیه | `۳) تشخیص توابع سامانه (همان تابعی که دکمهٔ تحویل ا` | 4 | ⬜ |
+| `TOOL-072.06` | 118–140 | ناحیه | `۴) بررسی پس از اصلاح (زنده)` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-073</b> — <code>tools/fix_food_columns.php</code> (140 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-073</b> — <code>tools/fix_manual_guest_tickets.php</code> (236 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-073.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
-| `TOOL-073.02` | 27–57 | ناحیه | `پیام روشن اگر فایل تنظیمات نیست (bootstrap در CLI ` | 0 | ⬜ |
-| `TOOL-073.03` | 58–63 | ناحیه | `۱) وجود جدول` | 0 | ⬜ |
-| `TOOL-073.04` | 64–77 | ناحیه | `۲) فهرست زندهٔ ستون‌ها (بدون تکیه بر کش)` | 0 | ⬜ |
-| `TOOL-073.05` | 78–117 | ناحیه | `۳) تشخیص توابع سامانه (همان تابعی که دکمهٔ تحویل ا` | 4 | ⬜ |
-| `TOOL-073.06` | 118–140 | ناحیه | `۴) بررسی پس از اصلاح (زنده)` | 1 | ⬜ |
+| `TOOL-073.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 0 | ⬜ |
+| `TOOL-073.02` | 43–43 | ناحیه | `غذای همان الگوی cron/food_ticket_worker.php بارگذا` | 0 | ⬜ |
+| `TOOL-073.03` | 44–65 | ناحیه | `غذا را نمی‌آورد و بدون آن هیچ‌کدام از توابع food_t` | 0 | ⬜ |
+| `TOOL-073.04` | 66–87 | ناحیه | `آرگومان‌ها` | 0 | ⬜ |
+| `TOOL-073.05` | 88–115 | ناحیه | `واکشی ردیف‌های نامزد` | 0 | ⬜ |
+| `TOOL-073.06` | 116–135 | ناحیه | `فیلتر نهایی: چاپ فیزیکی درخواست نشده باشد` | 0 | ⬜ |
+| `TOOL-073.07` | 136–158 | ناحیه | `ردیف‌هایی که در صف چاپ‌اند/چاپ فیزیکی خواسته‌اند (` | 0 | ⬜ |
+| `TOOL-073.08` | 159–186 | ناحیه | `نمایش برنامه` | 0 | ⬜ |
+| `TOOL-073.09` | 187–219 | ناحیه | `اعمال` | 0 | ⬜ |
+| `TOOL-073.10` | 220–236 | ناحیه | `اثبات بعد از اعمال` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-074</b> — <code>tools/fix_manual_guest_tickets.php</code> (236 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-074</b> — <code>tools/fix_ticket_assignments.php</code> (174 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-074.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 0 | ⬜ |
-| `TOOL-074.02` | 43–43 | ناحیه | `غذای همان الگوی cron/food_ticket_worker.php بارگذا` | 0 | ⬜ |
-| `TOOL-074.03` | 44–65 | ناحیه | `غذا را نمی‌آورد و بدون آن هیچ‌کدام از توابع food_t` | 0 | ⬜ |
-| `TOOL-074.04` | 66–87 | ناحیه | `آرگومان‌ها` | 0 | ⬜ |
-| `TOOL-074.05` | 88–115 | ناحیه | `واکشی ردیف‌های نامزد` | 0 | ⬜ |
-| `TOOL-074.06` | 116–135 | ناحیه | `فیلتر نهایی: چاپ فیزیکی درخواست نشده باشد` | 0 | ⬜ |
-| `TOOL-074.07` | 136–158 | ناحیه | `ردیف‌هایی که در صف چاپ‌اند/چاپ فیزیکی خواسته‌اند (` | 0 | ⬜ |
-| `TOOL-074.08` | 159–186 | ناحیه | `نمایش برنامه` | 0 | ⬜ |
-| `TOOL-074.09` | 187–219 | ناحیه | `اعمال` | 0 | ⬜ |
-| `TOOL-074.10` | 220–236 | ناحیه | `اثبات بعد از اعمال` | 0 | ⬜ |
+| `TOOL-074.01` | 1–27 | ناحیه | `بلوک رویه‌ای 1-27` | 0 | ⬜ |
+| `TOOL-074.02` | 28–30 | ناحیه | `choose_handling_agent در ماژول مرکز درخواست‌هاست، ` | 0 | ⬜ |
+| `TOOL-074.03` | 31–31 | ناحیه | `کنسول ویندوز (cmd) با code page 65001 کار می‌کند؛ ` | 0 | ⬜ |
+| `TOOL-074.04` | 32–50 | ناحیه | `به‌صورت Ù†Ø§Ù… نمایش داده می‌شوند و کاربر فکر می‌ک` | 5 | ⬜ |
+| `TOOL-074.05` | 51–174 | ناحیه | `۱) تیکت‌های بازی که مسئولشان ادمین اصلی است ولی در` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-075</b> — <code>tools/fix_ticket_assignments.php</code> (174 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
+<summary><b>TOOL-075</b> — <code>tools/food_system_router.php</code> (28 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-075.01` | 1–27 | ناحیه | `بلوک رویه‌ای 1-27` | 0 | ⬜ |
-| `TOOL-075.02` | 28–30 | ناحیه | `choose_handling_agent در ماژول مرکز درخواست‌هاست، ` | 0 | ⬜ |
-| `TOOL-075.03` | 31–31 | ناحیه | `کنسول ویندوز (cmd) با code page 65001 کار می‌کند؛ ` | 0 | ⬜ |
-| `TOOL-075.04` | 32–50 | ناحیه | `به‌صورت Ù†Ø§Ù… نمایش داده می‌شوند و کاربر فکر می‌ک` | 5 | ⬜ |
-| `TOOL-075.05` | 51–174 | ناحیه | `۱) تیکت‌های بازی که مسئولشان ادمین اصلی است ولی در` | 6 | ⬜ |
+| `TOOL-075.01` | 1–11 | ناحیه | `بلوک رویه‌ای 1-11` | 2 | ⬜ |
+| `TOOL-075.02` | 12–17 | ناحیه | `شرط مسیریابی` | 0 | ⬜ |
+| `TOOL-075.03` | 18–20 | ناحیه | `مسیر: food-order` | 0 | ⬜ |
+| `TOOL-075.04` | 21–28 | ناحیه | `مسیر: food-ticket` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-076</b> — <code>tools/food_system_router.php</code> (28 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-076</b> — <code>tools/food_system_seed.php</code> (134 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-076.01` | 1–11 | ناحیه | `بلوک رویه‌ای 1-11` | 2 | ⬜ |
-| `TOOL-076.02` | 12–17 | ناحیه | `شرط مسیریابی` | 0 | ⬜ |
-| `TOOL-076.03` | 18–20 | ناحیه | `مسیر: food-order` | 0 | ⬜ |
-| `TOOL-076.04` | 21–28 | ناحیه | `مسیر: food-ticket` | 0 | ⬜ |
+| `TOOL-076.01` | 1–85 | ناحیه | `بلوک رویه‌ای 1-85` | 0 | ⬜ |
+| `TOOL-076.02` | 86–86 | ناحیه | `Prebuild application sessions instead of using the` | 0 | ⬜ |
+| `TOOL-076.03` | 87–134 | ناحیه | `unrelated client-inventory collection. Each sessio` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-077</b> — <code>tools/food_system_seed.php</code> (134 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
+<summary><b>TOOL-077</b> — <code>tools/food_system_stress.py</code> (479 خط، 20 آدرس، بازبینی‌شده 0/20)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-077.01` | 1–85 | ناحیه | `بلوک رویه‌ای 1-85` | 0 | ⬜ |
-| `TOOL-077.02` | 86–86 | ناحیه | `Prebuild application sessions instead of using the` | 0 | ⬜ |
-| `TOOL-077.03` | 87–134 | ناحیه | `unrelated client-inventory collection. Each sessio` | 0 | ⬜ |
+| `TOOL-077.01` | 1–25 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-077.02` | 26–26 | بلوک | `Metrics` | 0 | ⬜ |
+| `TOOL-077.03` | 27–31 | بلوک | `__init__` | 0 | ⬜ |
+| `TOOL-077.04` | 32–37 | بلوک | `add` | 0 | ⬜ |
+| `TOOL-077.05` | 38–42 | بلوک | `fail` | 0 | ⬜ |
+| `TOOL-077.06` | 43–49 | بلوک | `api_path` | 1 | ⬜ |
+| `TOOL-077.07` | 50–85 | بلوک | `request` | 0 | ⬜ |
+| `TOOL-077.08` | 86–90 | بلوک | `expect` | 0 | ⬜ |
+| `TOOL-077.09` | 91–102 | بلوک | `parse_json` | 0 | ⬜ |
+| `TOOL-077.10` | 103–111 | بلوک | `find_order` | 0 | ⬜ |
+| `TOOL-077.11` | 112–149 | بلوک | `self_order_flow` | 0 | ⬜ |
+| `TOOL-077.12` | 150–155 | بلوک | `manager_crud` | 0 | ⬜ |
+| `TOOL-077.13` | 156–233 | بلوک | `post` | 1 | ⬜ |
+| `TOOL-077.14` | 234–237 | بلوک | `text_preview` | 0 | ⬜ |
+| `TOOL-077.15` | 238–276 | بلوک | `bulk_lifecycle` | 0 | ⬜ |
+| `TOOL-077.16` | 277–301 | بلوک | `build_read_routes` | 0 | ⬜ |
+| `TOOL-077.17` | 302–321 | بلوک | `manager_read_worker` | 0 | ⬜ |
+| `TOOL-077.18` | 322–331 | بلوک | `percentile` | 0 | ⬜ |
+| `TOOL-077.19` | 332–401 | بلوک | `write_report` | 0 | ⬜ |
+| `TOOL-077.20` | 402–479 | بلوک | `main` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-078</b> — <code>tools/food_system_stress.py</code> (479 خط، 20 آدرس، بازبینی‌شده 0/20)</summary>
+<summary><b>TOOL-078</b> — <code>tools/food_system_verify.php</code> (96 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-078.01` | 1–25 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-078.02` | 26–26 | بلوک | `Metrics` | 0 | ⬜ |
-| `TOOL-078.03` | 27–31 | بلوک | `__init__` | 0 | ⬜ |
-| `TOOL-078.04` | 32–37 | بلوک | `add` | 0 | ⬜ |
-| `TOOL-078.05` | 38–42 | بلوک | `fail` | 0 | ⬜ |
-| `TOOL-078.06` | 43–49 | بلوک | `api_path` | 1 | ⬜ |
-| `TOOL-078.07` | 50–85 | بلوک | `request` | 0 | ⬜ |
-| `TOOL-078.08` | 86–90 | بلوک | `expect` | 0 | ⬜ |
-| `TOOL-078.09` | 91–102 | بلوک | `parse_json` | 0 | ⬜ |
-| `TOOL-078.10` | 103–111 | بلوک | `find_order` | 0 | ⬜ |
-| `TOOL-078.11` | 112–149 | بلوک | `self_order_flow` | 0 | ⬜ |
-| `TOOL-078.12` | 150–155 | بلوک | `manager_crud` | 0 | ⬜ |
-| `TOOL-078.13` | 156–233 | بلوک | `post` | 1 | ⬜ |
-| `TOOL-078.14` | 234–237 | بلوک | `text_preview` | 0 | ⬜ |
-| `TOOL-078.15` | 238–276 | بلوک | `bulk_lifecycle` | 0 | ⬜ |
-| `TOOL-078.16` | 277–301 | بلوک | `build_read_routes` | 0 | ⬜ |
-| `TOOL-078.17` | 302–321 | بلوک | `manager_read_worker` | 0 | ⬜ |
-| `TOOL-078.18` | 322–331 | بلوک | `percentile` | 0 | ⬜ |
-| `TOOL-078.19` | 332–401 | بلوک | `write_report` | 0 | ⬜ |
-| `TOOL-078.20` | 402–479 | بلوک | `main` | 0 | ⬜ |
+| `TOOL-078.01` | 1–96 | ناحیه | `بلوک رویه‌ای 1-96` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-079</b> — <code>tools/food_system_verify.php</code> (96 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-079</b> — <code>tools/full_system_route_smoke.py</code> (697 خط، 18 آدرس، بازبینی‌شده 0/18)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-079.01` | 1–96 | ناحیه | `بلوک رویه‌ای 1-96` | 5 | ⬜ |
+| `TOOL-079.01` | 1–26 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-079.02` | 27–27 | بلوک | `RouteSmoke` | 0 | ⬜ |
+| `TOOL-079.03` | 28–37 | بلوک | `__init__` | 0 | ⬜ |
+| `TOOL-079.04` | 38–67 | بلوک | `request` | 0 | ⬜ |
+| `TOOL-079.05` | 68–83 | بلوک | `login` | 0 | ⬜ |
+| `TOOL-079.06` | 84–107 | بلوک | `pages` | 0 | ⬜ |
+| `TOOL-079.07` | 108–114 | بلوک | `request_xlsx` | 0 | ⬜ |
+| `TOOL-079.08` | 115–166 | بلوک | `exports_and_cron_boundaries` | 0 | ⬜ |
+| `TOOL-079.09` | 167–184 | بلوک | `get_json` | 0 | ⬜ |
+| `TOOL-079.10` | 185–243 | بلوک | `apis` | 0 | ⬜ |
+| `TOOL-079.11` | 244–325 | بلوک | `role_matrix` | 0 | ⬜ |
+| `TOOL-079.12` | 326–381 | بلوک | `inventory_api_lifecycle` | 0 | ⬜ |
+| `TOOL-079.13` | 382–387 | بلوک | `_synthetic_iranian_national_code` | 0 | ⬜ |
+| `TOOL-079.14` | 388–458 | بلوک | `traffic_control_lifecycle` | 1 | ⬜ |
+| `TOOL-079.15` | 459–496 | بلوک | `food_ticket_group_lifecycle` | 1 | ⬜ |
+| `TOOL-079.16` | 497–509 | بلوک | `requester_permission_checks` | 0 | ⬜ |
+| `TOOL-079.17` | 510–562 | بلوک | `food_order_lifecycle` | 0 | ⬜ |
+| `TOOL-079.18` | 563–697 | بلوک | `main` | 2 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-080</b> — <code>tools/full_system_route_smoke.py</code> (697 خط، 18 آدرس، بازبینی‌شده 0/18)</summary>
+<summary><b>TOOL-080</b> — <code>tools/hardware-inventory/Explain-Profile.php</code> (129 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-080.01` | 1–26 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-080.02` | 27–27 | بلوک | `RouteSmoke` | 0 | ⬜ |
-| `TOOL-080.03` | 28–37 | بلوک | `__init__` | 0 | ⬜ |
-| `TOOL-080.04` | 38–67 | بلوک | `request` | 0 | ⬜ |
-| `TOOL-080.05` | 68–83 | بلوک | `login` | 0 | ⬜ |
-| `TOOL-080.06` | 84–107 | بلوک | `pages` | 0 | ⬜ |
-| `TOOL-080.07` | 108–114 | بلوک | `request_xlsx` | 0 | ⬜ |
-| `TOOL-080.08` | 115–166 | بلوک | `exports_and_cron_boundaries` | 0 | ⬜ |
-| `TOOL-080.09` | 167–184 | بلوک | `get_json` | 0 | ⬜ |
-| `TOOL-080.10` | 185–243 | بلوک | `apis` | 0 | ⬜ |
-| `TOOL-080.11` | 244–325 | بلوک | `role_matrix` | 0 | ⬜ |
-| `TOOL-080.12` | 326–381 | بلوک | `inventory_api_lifecycle` | 0 | ⬜ |
-| `TOOL-080.13` | 382–387 | بلوک | `_synthetic_iranian_national_code` | 0 | ⬜ |
-| `TOOL-080.14` | 388–458 | بلوک | `traffic_control_lifecycle` | 1 | ⬜ |
-| `TOOL-080.15` | 459–496 | بلوک | `food_ticket_group_lifecycle` | 1 | ⬜ |
-| `TOOL-080.16` | 497–509 | بلوک | `requester_permission_checks` | 0 | ⬜ |
-| `TOOL-080.17` | 510–562 | بلوک | `food_order_lifecycle` | 0 | ⬜ |
-| `TOOL-080.18` | 563–697 | بلوک | `main` | 2 | ⬜ |
+| `TOOL-080.01` | 1–129 | ناحیه | `بلوک رویه‌ای 1-129` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-081</b> — <code>tools/hardware-inventory/Explain-Profile.php</code> (129 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-081</b> — <code>tools/hardware-inventory/Prepare-Agent.php</code> (141 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-081.01` | 1–129 | ناحیه | `بلوک رویه‌ای 1-129` | 1 | ⬜ |
+| `TOOL-081.01` | 1–29 | ناحیه | `بلوک رویه‌ای 1-29` | 0 | ⬜ |
+| `TOOL-081.02` | 30–34 | تابع | `hwi_setup_out` | 0 | ⬜ |
+| `TOOL-081.03` | 36–44 | تابع | `hwi_setup_uuid` | 0 | ⬜ |
+| `TOOL-081.04` | 46–49 | تابع | `hwi_setup_token` | 0 | ⬜ |
+| `TOOL-081.05` | 50–141 | ناحیه | `بلوک رویه‌ای 50-141` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-082</b> — <code>tools/hardware-inventory/Prepare-Agent.php</code> (141 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
+<summary><b>TOOL-082</b> — <code>tools/hardware-inventory/Test-InventoryReadiness.php</code> (182 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-082.01` | 1–29 | ناحیه | `بلوک رویه‌ای 1-29` | 0 | ⬜ |
-| `TOOL-082.02` | 30–34 | تابع | `hwi_setup_out` | 0 | ⬜ |
-| `TOOL-082.03` | 36–44 | تابع | `hwi_setup_uuid` | 0 | ⬜ |
-| `TOOL-082.04` | 46–49 | تابع | `hwi_setup_token` | 0 | ⬜ |
-| `TOOL-082.05` | 50–141 | ناحیه | `بلوک رویه‌ای 50-141` | 0 | ⬜ |
+| `TOOL-082.01` | 1–32 | ناحیه | `بلوک رویه‌ای 1-32` | 0 | ⬜ |
+| `TOOL-082.02` | 33–42 | تابع | `hwi_preflight_add` | 0 | ⬜ |
+| `TOOL-082.03` | 44–48 | تابع | `hwi_preflight_disabled_functions` | 0 | ⬜ |
+| `TOOL-082.04` | 50–61 | ناحیه | `runtime` | 4 | ⬜ |
+| `TOOL-082.05` | 62–69 | ناحیه | `LDAP is only needed for domain discovery (list of ` | 0 | ⬜ |
+| `TOOL-082.06` | 70–110 | ناحیه | `database` | 5 | ⬜ |
+| `TOOL-082.07` | 111–146 | ناحیه | `agent package` | 0 | ⬜ |
+| `TOOL-082.08` | 147–161 | ناحیه | `ingest` | 0 | ⬜ |
+| `TOOL-082.09` | 162–182 | ناحیه | `output` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-083</b> — <code>tools/hardware-inventory/Test-InventoryReadiness.php</code> (182 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TOOL-083</b> — <code>tools/install-1.50.php</code> (92 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-083.01` | 1–32 | ناحیه | `بلوک رویه‌ای 1-32` | 0 | ⬜ |
-| `TOOL-083.02` | 33–42 | تابع | `hwi_preflight_add` | 0 | ⬜ |
-| `TOOL-083.03` | 44–48 | تابع | `hwi_preflight_disabled_functions` | 0 | ⬜ |
-| `TOOL-083.04` | 50–61 | ناحیه | `runtime` | 4 | ⬜ |
-| `TOOL-083.05` | 62–69 | ناحیه | `LDAP is only needed for domain discovery (list of ` | 0 | ⬜ |
-| `TOOL-083.06` | 70–110 | ناحیه | `database` | 5 | ⬜ |
-| `TOOL-083.07` | 111–146 | ناحیه | `agent package` | 0 | ⬜ |
-| `TOOL-083.08` | 147–161 | ناحیه | `ingest` | 0 | ⬜ |
-| `TOOL-083.09` | 162–182 | ناحیه | `output` | 3 | ⬜ |
+| `TOOL-083.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 1 | ⬜ |
+| `TOOL-083.02` | 43–49 | ناحیه | `اگر دیتابیس از قبل کامل است، چیزی تغییر نمی‌کند و ` | 0 | ⬜ |
+| `TOOL-083.03` | 50–54 | ناحیه | `۱. پشتیبان` | 4 | ⬜ |
+| `TOOL-083.04` | 55–75 | ناحیه | `۲. نقش‌ها: مقادیر فعلی ENUM حفظ می‌شود و فقط نقش‌ه` | 4 | ⬜ |
+| `TOOL-083.05` | 76–83 | ناحیه | `۳. ستون اجبار تغییر رمز` | 4 | ⬜ |
+| `TOOL-083.06` | 84–92 | ناحیه | `۴. بررسی نهایی` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-084</b> — <code>tools/install-1.50.php</code> (92 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-084</b> — <code>tools/legacy-asset-tables-audit.php</code> (115 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-084.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 1 | ⬜ |
-| `TOOL-084.02` | 43–49 | ناحیه | `اگر دیتابیس از قبل کامل است، چیزی تغییر نمی‌کند و ` | 0 | ⬜ |
-| `TOOL-084.03` | 50–54 | ناحیه | `۱. پشتیبان` | 4 | ⬜ |
-| `TOOL-084.04` | 55–75 | ناحیه | `۲. نقش‌ها: مقادیر فعلی ENUM حفظ می‌شود و فقط نقش‌ه` | 4 | ⬜ |
-| `TOOL-084.05` | 76–83 | ناحیه | `۳. ستون اجبار تغییر رمز` | 4 | ⬜ |
-| `TOOL-084.06` | 84–92 | ناحیه | `۴. بررسی نهایی` | 3 | ⬜ |
+| `TOOL-084.01` | 1–115 | ناحیه | `بلوک رویه‌ای 1-115` | **10** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-085</b> — <code>tools/legacy-asset-tables-audit.php</code> (115 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-085</b> — <code>tools/lint-php-syntax.php</code> (25 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-085.01` | 1–115 | ناحیه | `بلوک رویه‌ای 1-115` | **10** | ⬜ |
+| `TOOL-085.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-086</b> — <code>tools/lint-php-syntax.php</code> (25 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-086</b> — <code>tools/logging_stress_worker.php</code> (107 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-086.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
+| `TOOL-086.01` | 1–107 | ناحیه | `بلوک رویه‌ای 1-107` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-087</b> — <code>tools/logging_stress_worker.php</code> (107 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-087</b> — <code>tools/maintain-hardware-inventory.php</code> (145 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-087.01` | 1–107 | ناحیه | `بلوک رویه‌ای 1-107` | 1 | ⬜ |
+| `TOOL-087.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
+| `TOOL-087.02` | 27–27 | ناحیه | `Fill the dedicated search index for snapshots stor` | 0 | ⬜ |
+| `TOOL-087.03` | 28–145 | ناحیه | `Runs in bounded batches and is safe to repeat unti` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-088</b> — <code>tools/maintain-hardware-inventory.php</code> (145 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
+<summary><b>TOOL-088</b> — <code>tools/manage-hardware-inventory-agent.php</code> (53 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-088.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
-| `TOOL-088.02` | 27–27 | ناحیه | `Fill the dedicated search index for snapshots stor` | 0 | ⬜ |
-| `TOOL-088.03` | 28–145 | ناحیه | `Runs in bounded batches and is safe to repeat unti` | 5 | ⬜ |
+| `TOOL-088.01` | 1–8 | ناحیه | `بلوک رویه‌ای 1-8` | 0 | ⬜ |
+| `TOOL-088.02` | 9–9 | ناحیه | `مسیر: revoke` | 0 | ⬜ |
+| `TOOL-088.03` | 10–11 | ناحیه | `مسیر: rotate` | 0 | ⬜ |
+| `TOOL-088.04` | 12–19 | ناحیه | `شرط مسیریابی` | 0 | ⬜ |
+| `TOOL-088.05` | 20–53 | ناحیه | `مسیر: revoke` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-089</b> — <code>tools/manage-hardware-inventory-agent.php</code> (53 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
+<summary><b>TOOL-089</b> — <code>tools/migrate-legacy-attachments.php</code> (42 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-089.01` | 1–8 | ناحیه | `بلوک رویه‌ای 1-8` | 0 | ⬜ |
-| `TOOL-089.02` | 9–9 | ناحیه | `مسیر: revoke` | 0 | ⬜ |
-| `TOOL-089.03` | 10–11 | ناحیه | `مسیر: rotate` | 0 | ⬜ |
-| `TOOL-089.04` | 12–19 | ناحیه | `شرط مسیریابی` | 0 | ⬜ |
-| `TOOL-089.05` | 20–53 | ناحیه | `مسیر: revoke` | 0 | ⬜ |
+| `TOOL-089.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-090</b> — <code>tools/migrate-legacy-attachments.php</code> (42 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-090</b> — <code>tools/normalize_asset_hostnames.php</code> (203 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-090.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 1 | ⬜ |
+| `TOOL-090.01` | 1–46 | ناحیه | `بلوک رویه‌ای 1-46` | 0 | ⬜ |
+| `TOOL-090.02` | 47–47 | ناحیه | `from-inventory : نام واقعی را از hardware_json برد` | 0 | ⬜ |
+| `TOOL-090.03` | 48–61 | ناحیه | `پیش از این، فقط «نمایش» تمیز می‌شد و نام جعلی در پ` | 0 | ⬜ |
+| `TOOL-090.04` | 62–84 | تابع | `normalize_should_rewrite` | 0 | ⬜ |
+| `TOOL-090.05` | 85–108 | ناحیه | `بلوک رویه‌ای 85-108` | 0 | ⬜ |
+| `TOOL-090.06` | 109–109 | ناحیه | `نام واقعی از hardware_json` | 0 | ⬜ |
+| `TOOL-090.07` | 110–110 | ناحیه | `اگر اسکن دامنه نام واقعی ویندوز را ثبت کرده باشد (` | 0 | ⬜ |
+| `TOOL-090.08` | 111–203 | ناحیه | ``hardware.computer.Name`)، همان اولویت دارد و جای ` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-091</b> — <code>tools/normalize_asset_hostnames.php</code> (203 خط، 8 آدرس، بازبینی‌شده 0/8)</summary>
+<summary><b>TOOL-091</b> — <code>tools/php_syntax_check.py</code> (30 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-091.01` | 1–46 | ناحیه | `بلوک رویه‌ای 1-46` | 0 | ⬜ |
-| `TOOL-091.02` | 47–47 | ناحیه | `from-inventory : نام واقعی را از hardware_json برد` | 0 | ⬜ |
-| `TOOL-091.03` | 48–61 | ناحیه | `پیش از این، فقط «نمایش» تمیز می‌شد و نام جعلی در پ` | 0 | ⬜ |
-| `TOOL-091.04` | 62–84 | تابع | `normalize_should_rewrite` | 0 | ⬜ |
-| `TOOL-091.05` | 85–108 | ناحیه | `بلوک رویه‌ای 85-108` | 0 | ⬜ |
-| `TOOL-091.06` | 109–109 | ناحیه | `نام واقعی از hardware_json` | 0 | ⬜ |
-| `TOOL-091.07` | 110–110 | ناحیه | `اگر اسکن دامنه نام واقعی ویندوز را ثبت کرده باشد (` | 0 | ⬜ |
-| `TOOL-091.08` | 111–203 | ناحیه | ``hardware.computer.Name`)، همان اولویت دارد و جای ` | 1 | ⬜ |
+| `TOOL-091.01` | 1–15 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-091.02` | 16–30 | بلوک | `walk` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-092</b> — <code>tools/php_syntax_check.py</code> (30 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
+<summary><b>TOOL-092</b> — <code>tools/preview_asset_names.php</code> (126 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-092.01` | 1–15 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-092.02` | 16–30 | بلوک | `walk` | 0 | ⬜ |
+| `TOOL-092.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-092.02` | 22–42 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-092.03` | 43–44 | ناحیه | `بلوک رویه‌ای 43-44` | 0 | ⬜ |
+| `TOOL-092.04` | 45–48 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-092.05` | 49–52 | تابع | `e` | 0 | ⬜ |
+| `TOOL-092.06` | 53–126 | ناحیه | `بلوک رویه‌ای 53-126` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-093</b> — <code>tools/preview_asset_names.php</code> (126 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-093</b> — <code>tools/preview_food_import.php</code> (68 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-093.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-093.02` | 22–42 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-093.03` | 43–44 | ناحیه | `بلوک رویه‌ای 43-44` | 0 | ⬜ |
-| `TOOL-093.04` | 45–48 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-093.05` | 49–52 | تابع | `e` | 0 | ⬜ |
-| `TOOL-093.06` | 53–126 | ناحیه | `بلوک رویه‌ای 53-126` | 5 | ⬜ |
+| `TOOL-093.01` | 1–68 | ناحیه | `بلوک رویه‌ای 1-68` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-094</b> — <code>tools/preview_food_import.php</code> (68 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-094</b> — <code>tools/prewindow_check.php</code> (372 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-094.01` | 1–68 | ناحیه | `بلوک رویه‌ای 1-68` | 0 | ⬜ |
+| `TOOL-094.01` | 1–45 | ناحیه | `بلوک رویه‌ای 1-45` | 5 | ⬜ |
+| `TOOL-094.02` | 46–77 | ناحیه | `آرگومان‌ها` | 0 | ⬜ |
+| `TOOL-094.03` | 78–107 | ناحیه | `۱) پنجرهٔ کاری: فردا ساعت ۱۱ در باز می‌شود؟` | 4 | ⬜ |
+| `TOOL-094.04` | 108–186 | ناحیه | `حالت مشترک: خروجی دقیقاً همان گزارش پنل (حکم یکسان` | 0 | ⬜ |
+| `TOOL-094.05` | 187–196 | ناحیه | `۲) پردازشگر و Worker` | 0 | ⬜ |
+| `TOOL-094.06` | 197–220 | ناحیه | `heartbeat: Worker باید هر چند ثانیه/دقیقه بنویسد` | 1 | ⬜ |
+| `TOOL-094.07` | 221–304 | ناحیه | `۳) صف چاپ: چه چیزی فردا چاپ می‌شود؟` | **8** | ⬜ |
+| `TOOL-094.08` | 305–326 | ناحیه | `۴) پرینتر: فقط تست TCP، بدون ارسال بایت` | 1 | ⬜ |
+| `TOOL-094.09` | 327–355 | ناحیه | `۵) آزمایش خشکِ مسیر چاپ (رندر فیش، بدون ارسال)` | 0 | ⬜ |
+| `TOOL-094.10` | 356–372 | ناحیه | `۶) حکم نهایی` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-095</b> — <code>tools/prewindow_check.php</code> (372 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-095</b> — <code>tools/print_calibration.php</code> (137 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-095.01` | 1–45 | ناحیه | `بلوک رویه‌ای 1-45` | 5 | ⬜ |
-| `TOOL-095.02` | 46–77 | ناحیه | `آرگومان‌ها` | 0 | ⬜ |
-| `TOOL-095.03` | 78–107 | ناحیه | `۱) پنجرهٔ کاری: فردا ساعت ۱۱ در باز می‌شود؟` | 4 | ⬜ |
-| `TOOL-095.04` | 108–186 | ناحیه | `حالت مشترک: خروجی دقیقاً همان گزارش پنل (حکم یکسان` | 0 | ⬜ |
-| `TOOL-095.05` | 187–196 | ناحیه | `۲) پردازشگر و Worker` | 0 | ⬜ |
-| `TOOL-095.06` | 197–220 | ناحیه | `heartbeat: Worker باید هر چند ثانیه/دقیقه بنویسد` | 1 | ⬜ |
-| `TOOL-095.07` | 221–304 | ناحیه | `۳) صف چاپ: چه چیزی فردا چاپ می‌شود؟` | **8** | ⬜ |
-| `TOOL-095.08` | 305–326 | ناحیه | `۴) پرینتر: فقط تست TCP، بدون ارسال بایت` | 1 | ⬜ |
-| `TOOL-095.09` | 327–355 | ناحیه | `۵) آزمایش خشکِ مسیر چاپ (رندر فیش، بدون ارسال)` | 0 | ⬜ |
-| `TOOL-095.10` | 356–372 | ناحیه | `۶) حکم نهایی` | 0 | ⬜ |
+| `TOOL-095.01` | 1–65 | ناحیه | `بلوک رویه‌ای 1-65` | 0 | ⬜ |
+| `TOOL-095.02` | 66–78 | ناحیه | `تنظیمات فعلی و اینکه چه چیزی روی این کارت اثر می‌گ` | 0 | ⬜ |
+| `TOOL-095.03` | 79–102 | ناحیه | `ساخت کارت با همان تابع مشترک چاپ (منبع یکتا: food_` | 2 | ⬜ |
+| `TOOL-095.04` | 103–112 | ناحیه | `ارسال به چاپگر` | 0 | ⬜ |
+| `TOOL-095.05` | 113–137 | ناحیه | `مسیر: windows_share` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-096</b> — <code>tools/print_calibration.php</code> (137 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
+<summary><b>TOOL-096</b> — <code>tools/print_test.php</code> (51 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-096.01` | 1–65 | ناحیه | `بلوک رویه‌ای 1-65` | 0 | ⬜ |
-| `TOOL-096.02` | 66–78 | ناحیه | `تنظیمات فعلی و اینکه چه چیزی روی این کارت اثر می‌گ` | 0 | ⬜ |
-| `TOOL-096.03` | 79–102 | ناحیه | `ساخت کارت با همان تابع مشترک چاپ (منبع یکتا: food_` | 2 | ⬜ |
-| `TOOL-096.04` | 103–112 | ناحیه | `ارسال به چاپگر` | 0 | ⬜ |
-| `TOOL-096.05` | 113–137 | ناحیه | `مسیر: windows_share` | 0 | ⬜ |
+| `TOOL-096.01` | 1–51 | ناحیه | `بلوک رویه‌ای 1-51` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-097</b> — <code>tools/print_test.php</code> (51 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-097</b> — <code>tools/render_code_map.py</code> (153 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-097.01` | 1–51 | ناحیه | `بلوک رویه‌ای 1-51` | 1 | ⬜ |
+| `TOOL-097.01` | 1–57 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-097.02` | 58–153 | بلوک | `addr_cell` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-098</b> — <code>tools/render_code_map.py</code> (153 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
+<summary><b>TOOL-098</b> — <code>tools/repair_source_rows.php</code> (99 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-098.01` | 1–57 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-098.02` | 58–153 | بلوک | `addr_cell` | 0 | ⬜ |
+| `TOOL-098.01` | 1–99 | ناحیه | `بلوک رویه‌ای 1-99` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-099</b> — <code>tools/repair_source_rows.php</code> (99 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-099</b> — <code>tools/run-hardware-inventory-deployment-worker.php</code> (21 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-099.01` | 1–99 | ناحیه | `بلوک رویه‌ای 1-99` | 0 | ⬜ |
+| `TOOL-099.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-100</b> — <code>tools/run-hardware-inventory-deployment-worker.php</code> (21 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-100</b> — <code>tools/seed_test_data.php</code> (1,565 خط، 18 آدرس، بازبینی‌شده 0/18)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-100.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-100.01` | 1–36 | ناحیه | `بلوک رویه‌ای 1-36` | 0 | ⬜ |
+| `TOOL-100.02` | 37–37 | ناحیه | `آرگومان‌ها` | 0 | ⬜ |
+| `TOOL-100.03` | 38–50 | تابع | `seed_usage` | 0 | ⬜ |
+| `TOOL-100.04` | 51–104 | ناحیه | `بلوک رویه‌ای 51-104` | 4 | ⬜ |
+| `TOOL-100.05` | 105–105 | ناحیه | `ابزارها` | 0 | ⬜ |
+| `TOOL-100.06` | 106–116 | تابع | `seed_manifest_load` | 0 | ⬜ |
+| `TOOL-100.07` | 118–123 | تابع | `seed_manifest_save` | 1 | ⬜ |
+| `TOOL-100.08` | 125–129 | تابع | `seed_manifest_clear` | 1 | ⬜ |
+| `TOOL-100.09` | 131–142 | تابع | `seed_delete_in` | 0 | ⬜ |
+| `TOOL-100.10` | 144–149 | تابع | `seed_col_exists` | 0 | ⬜ |
+| `TOOL-100.11` | 151–173 | تابع | `seed_next_ticket_no` | 5 | ⬜ |
+| `TOOL-100.12` | 175–197 | تابع | `seed_gregorian_to_jalali` | 0 | ⬜ |
+| `TOOL-100.13` | 199–204 | تابع | `seed_manifest_ids` | 0 | ⬜ |
+| `TOOL-100.14` | 206–339 | تابع | `seed_wipe` | 7 | ⬜ |
+| `TOOL-100.15` | 340–361 | ناحیه | `بلوک رویه‌ای 340-361` | 0 | ⬜ |
+| `TOOL-100.16` | 362–374 | ناحیه | `ساخت دادهٔ نمونه` | 0 | ⬜ |
+| `TOOL-100.17` | 375–1514 | ناحیه | `جدول شماره‌گذاری را پیش از تراکنش اصلی بساز (CREAT` | **19** | ⬜ |
+| `TOOL-100.18` | 1515–1565 | ناحیه | `گزارش پایانی` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-101</b> — <code>tools/seed_test_data.php</code> (1,565 خط، 18 آدرس، بازبینی‌شده 0/18)</summary>
+<summary><b>TOOL-101</b> — <code>tools/session-boot.py</code> (347 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-101.01` | 1–36 | ناحیه | `بلوک رویه‌ای 1-36` | 0 | ⬜ |
-| `TOOL-101.02` | 37–37 | ناحیه | `آرگومان‌ها` | 0 | ⬜ |
-| `TOOL-101.03` | 38–50 | تابع | `seed_usage` | 0 | ⬜ |
-| `TOOL-101.04` | 51–104 | ناحیه | `بلوک رویه‌ای 51-104` | 4 | ⬜ |
-| `TOOL-101.05` | 105–105 | ناحیه | `ابزارها` | 0 | ⬜ |
-| `TOOL-101.06` | 106–116 | تابع | `seed_manifest_load` | 0 | ⬜ |
-| `TOOL-101.07` | 118–123 | تابع | `seed_manifest_save` | 1 | ⬜ |
-| `TOOL-101.08` | 125–129 | تابع | `seed_manifest_clear` | 1 | ⬜ |
-| `TOOL-101.09` | 131–142 | تابع | `seed_delete_in` | 0 | ⬜ |
-| `TOOL-101.10` | 144–149 | تابع | `seed_col_exists` | 0 | ⬜ |
-| `TOOL-101.11` | 151–173 | تابع | `seed_next_ticket_no` | 5 | ⬜ |
-| `TOOL-101.12` | 175–197 | تابع | `seed_gregorian_to_jalali` | 0 | ⬜ |
-| `TOOL-101.13` | 199–204 | تابع | `seed_manifest_ids` | 0 | ⬜ |
-| `TOOL-101.14` | 206–339 | تابع | `seed_wipe` | 7 | ⬜ |
-| `TOOL-101.15` | 340–361 | ناحیه | `بلوک رویه‌ای 340-361` | 0 | ⬜ |
-| `TOOL-101.16` | 362–374 | ناحیه | `ساخت دادهٔ نمونه` | 0 | ⬜ |
-| `TOOL-101.17` | 375–1514 | ناحیه | `جدول شماره‌گذاری را پیش از تراکنش اصلی بساز (CREAT` | **19** | ⬜ |
-| `TOOL-101.18` | 1515–1565 | ناحیه | `گزارش پایانی` | 0 | ⬜ |
+| `TOOL-101.01` | 1–49 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-101.02` | 50–56 | بلوک | `read` | 0 | ⬜ |
+| `TOOL-101.03` | 57–66 | بلوک | `run` | 0 | ⬜ |
+| `TOOL-101.04` | 67–67 | بلوک | `git_info` | 0 | ⬜ |
+| `TOOL-101.05` | 68–87 | بلوک | `q` | 0 | ⬜ |
+| `TOOL-101.06` | 88–105 | بلوک | `extract_section` | 0 | ⬜ |
+| `TOOL-101.07` | 106–115 | بلوک | `skill_rows` | 0 | ⬜ |
+| `TOOL-101.08` | 116–120 | بلوک | `bullets` | 0 | ⬜ |
+| `TOOL-101.09` | 121–137 | بلوک | `refresh_map_if_stale` | 0 | ⬜ |
+| `TOOL-101.10` | 138–169 | بلوک | `block_index_status` | 0 | ⬜ |
+| `TOOL-101.11` | 170–181 | بلوک | `run_guard_tests` | 0 | ⬜ |
+| `TOOL-101.12` | 182–237 | بلوک | `build_context` | 0 | ⬜ |
+| `TOOL-101.13` | 238–323 | بلوک | `print_briefing` | 0 | ⬜ |
+| `TOOL-101.14` | 324–347 | بلوک | `main` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-102</b> — <code>tools/session-boot.py</code> (347 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-102</b> — <code>tools/set_attendance_password.php</code> (110 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-102.01` | 1–49 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-102.02` | 50–56 | بلوک | `read` | 0 | ⬜ |
-| `TOOL-102.03` | 57–66 | بلوک | `run` | 0 | ⬜ |
-| `TOOL-102.04` | 67–67 | بلوک | `git_info` | 0 | ⬜ |
-| `TOOL-102.05` | 68–87 | بلوک | `q` | 0 | ⬜ |
-| `TOOL-102.06` | 88–105 | بلوک | `extract_section` | 0 | ⬜ |
-| `TOOL-102.07` | 106–115 | بلوک | `skill_rows` | 0 | ⬜ |
-| `TOOL-102.08` | 116–120 | بلوک | `bullets` | 0 | ⬜ |
-| `TOOL-102.09` | 121–137 | بلوک | `refresh_map_if_stale` | 0 | ⬜ |
-| `TOOL-102.10` | 138–169 | بلوک | `block_index_status` | 0 | ⬜ |
-| `TOOL-102.11` | 170–181 | بلوک | `run_guard_tests` | 0 | ⬜ |
-| `TOOL-102.12` | 182–237 | بلوک | `build_context` | 0 | ⬜ |
-| `TOOL-102.13` | 238–323 | بلوک | `print_briefing` | 0 | ⬜ |
-| `TOOL-102.14` | 324–347 | بلوک | `main` | 0 | ⬜ |
+| `TOOL-102.01` | 1–110 | ناحیه | `بلوک رویه‌ای 1-110` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-103</b> — <code>tools/set_attendance_password.php</code> (110 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-103</b> — <code>tools/set_print_gap.php</code> (42 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-103.01` | 1–110 | ناحیه | `بلوک رویه‌ای 1-110` | 6 | ⬜ |
+| `TOOL-103.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-104</b> — <code>tools/set_print_gap.php</code> (42 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-104</b> — <code>tools/sync_domain_users.php</code> (41 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-104.01` | 1–42 | ناحیه | `بلوک رویه‌ای 1-42` | 0 | ⬜ |
+| `TOOL-104.01` | 1–41 | ناحیه | `بلوک رویه‌ای 1-41` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-105</b> — <code>tools/sync_domain_users.php</code> (41 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-105</b> — <code>tools/system_audit.php</code> (93 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-105.01` | 1–41 | ناحیه | `بلوک رویه‌ای 1-41` | 3 | ⬜ |
+| `TOOL-105.01` | 1–93 | ناحیه | `بلوک رویه‌ای 1-93` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-106</b> — <code>tools/system_audit.php</code> (93 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-106</b> — <code>tools/system_loadtest.php</code> (711 خط، 25 آدرس، بازبینی‌شده 0/25)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-106.01` | 1–93 | ناحیه | `بلوک رویه‌ای 1-93` | 1 | ⬜ |
+| `TOOL-106.01` | 1–38 | ناحیه | `بلوک رویه‌ای 1-38` | 0 | ⬜ |
+| `TOOL-106.02` | 39–61 | ناحیه | `پارامترها` | 0 | ⬜ |
+| `TOOL-106.03` | 62–81 | ناحیه | `بوت‌استرپ` | 1 | ⬜ |
+| `TOOL-106.04` | 82–94 | ناحیه | `ساختار گزارش` | 0 | ⬜ |
+| `TOOL-106.05` | 95–100 | تابع | `out` | 3 | ⬜ |
+| `TOOL-106.06` | 101–107 | تابع | `head` | 0 | ⬜ |
+| `TOOL-106.07` | 108–116 | تابع | `pad` | 0 | ⬜ |
+| `TOOL-106.08` | 117–121 | تابع | `row` | 0 | ⬜ |
+| `TOOL-106.09` | 122–126 | تابع | `sect` | 0 | ⬜ |
+| `TOOL-106.10` | 127–135 | تابع | `safe` | 0 | ⬜ |
+| `TOOL-106.11` | 136–139 | ناحیه | `بلوک رویه‌ای 136-139` | 0 | ⬜ |
+| `TOOL-106.12` | 140–174 | ناحیه | `بخش A — محیط` | 3 | ⬜ |
+| `TOOL-106.13` | 175–175 | ناحیه | `بخش B — کاوش قابلیت‌ها` | 0 | ⬜ |
+| `TOOL-106.14` | 176–176 | ناحیه | `این بخش مهم‌ترین قسمت برای تشخیص نسخه است: دقیقاً ` | 0 | ⬜ |
+| `TOOL-106.15` | 177–207 | ناحیه | `اصلاحات روی این نصب حاضرند و کدام نیستند.` | 0 | ⬜ |
+| `TOOL-106.16` | 208–252 | ناحیه | `بخش C — پایگاه داده و اسکیما` | 5 | ⬜ |
+| `TOOL-106.17` | 253–253 | ناحیه | `بخش D — یکپارچگی شمارهٔ درخواست (فقط‌خواندنی)` | 0 | ⬜ |
+| `TOOL-106.18` | 254–298 | ناحیه | `این بخش همان باگی را می‌سنجد که بیشترین اثر را روی` | 0 | ⬜ |
+| `TOOL-106.19` | 299–299 | ناحیه | `بخش E — کارایی صفحه‌ها (فقط‌خواندنی)` | 0 | ⬜ |
+| `TOOL-106.20` | 300–343 | ناحیه | `الگوی کوئری‌های فهرست را با داده‌های واقعی زمان می` | 0 | ⬜ |
+| `TOOL-106.21` | 344–371 | ناحیه | `بخش F — ایندکس‌های جدول درخواست` | 0 | ⬜ |
+| `TOOL-106.22` | 372–405 | ناحیه | `بخش G — سلامت لاگ و ممیزی` | 6 | ⬜ |
+| `TOOL-106.23` | 406–456 | ناحیه | `بخش H — منطق دسترسی (فقط‌خواندنی، بدون نوشتن)` | 0 | ⬜ |
+| `TOOL-106.24` | 457–677 | ناحیه | `بخش I — حالت نوشتن: ساخت کاربر و درخواست` | **9** | ⬜ |
+| `TOOL-106.25` | 678–711 | ناحیه | `جمع‌بندی` | 2 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-107</b> — <code>tools/system_loadtest.php</code> (711 خط، 25 آدرس، بازبینی‌شده 0/25)</summary>
+<summary><b>TOOL-107</b> — <code>tools/test_1_62_97_drift_offline.php</code> (267 خط، 24 آدرس، بازبینی‌شده 0/24)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-107.01` | 1–38 | ناحیه | `بلوک رویه‌ای 1-38` | 0 | ⬜ |
-| `TOOL-107.02` | 39–61 | ناحیه | `پارامترها` | 0 | ⬜ |
-| `TOOL-107.03` | 62–81 | ناحیه | `بوت‌استرپ` | 1 | ⬜ |
-| `TOOL-107.04` | 82–94 | ناحیه | `ساختار گزارش` | 0 | ⬜ |
-| `TOOL-107.05` | 95–100 | تابع | `out` | 3 | ⬜ |
-| `TOOL-107.06` | 101–107 | تابع | `head` | 0 | ⬜ |
-| `TOOL-107.07` | 108–116 | تابع | `pad` | 0 | ⬜ |
-| `TOOL-107.08` | 117–121 | تابع | `row` | 0 | ⬜ |
-| `TOOL-107.09` | 122–126 | تابع | `sect` | 0 | ⬜ |
-| `TOOL-107.10` | 127–135 | تابع | `safe` | 0 | ⬜ |
-| `TOOL-107.11` | 136–139 | ناحیه | `بلوک رویه‌ای 136-139` | 0 | ⬜ |
-| `TOOL-107.12` | 140–174 | ناحیه | `بخش A — محیط` | 3 | ⬜ |
-| `TOOL-107.13` | 175–175 | ناحیه | `بخش B — کاوش قابلیت‌ها` | 0 | ⬜ |
-| `TOOL-107.14` | 176–176 | ناحیه | `این بخش مهم‌ترین قسمت برای تشخیص نسخه است: دقیقاً ` | 0 | ⬜ |
-| `TOOL-107.15` | 177–207 | ناحیه | `اصلاحات روی این نصب حاضرند و کدام نیستند.` | 0 | ⬜ |
-| `TOOL-107.16` | 208–252 | ناحیه | `بخش C — پایگاه داده و اسکیما` | 5 | ⬜ |
-| `TOOL-107.17` | 253–253 | ناحیه | `بخش D — یکپارچگی شمارهٔ درخواست (فقط‌خواندنی)` | 0 | ⬜ |
-| `TOOL-107.18` | 254–298 | ناحیه | `این بخش همان باگی را می‌سنجد که بیشترین اثر را روی` | 0 | ⬜ |
-| `TOOL-107.19` | 299–299 | ناحیه | `بخش E — کارایی صفحه‌ها (فقط‌خواندنی)` | 0 | ⬜ |
-| `TOOL-107.20` | 300–343 | ناحیه | `الگوی کوئری‌های فهرست را با داده‌های واقعی زمان می` | 0 | ⬜ |
-| `TOOL-107.21` | 344–371 | ناحیه | `بخش F — ایندکس‌های جدول درخواست` | 0 | ⬜ |
-| `TOOL-107.22` | 372–405 | ناحیه | `بخش G — سلامت لاگ و ممیزی` | 6 | ⬜ |
-| `TOOL-107.23` | 406–456 | ناحیه | `بخش H — منطق دسترسی (فقط‌خواندنی، بدون نوشتن)` | 0 | ⬜ |
-| `TOOL-107.24` | 457–677 | ناحیه | `بخش I — حالت نوشتن: ساخت کاربر و درخواست` | **9** | ⬜ |
-| `TOOL-107.25` | 678–711 | ناحیه | `جمع‌بندی` | 2 | ⬜ |
+| `TOOL-107.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
+| `TOOL-107.02` | 27–37 | تابع | `check` | 0 | ⬜ |
+| `TOOL-107.03` | 38–50 | ناحیه | `بلوک رویه‌ای 38-50` | 1 | ⬜ |
+| `TOOL-107.04` | 51–63 | تابع | `zipFile` | 0 | ⬜ |
+| `TOOL-107.05` | 64–87 | ناحیه | `بلوک رویه‌ای 64-87` | 0 | ⬜ |
+| `TOOL-107.06` | 88–89 | ناحیه | `(الف) بلوک بارگذاری کتابخانه در food-ticket.php` | 0 | ⬜ |
+| `TOOL-107.07` | 90–96 | ناحیه | `آزمون جامع worker/چاپ/مدیریت — همان منطقی که ابزار` | 0 | ⬜ |
+| `TOOL-107.08` | 97–100 | ناحیه | `(ب) خط مسیر API در نقشهٔ دسترسی` | 0 | ⬜ |
+| `TOOL-107.09` | 101–104 | ناحیه | `(ج) بلوک هندلر API` | 0 | ⬜ |
+| `TOOL-107.10` | 105–120 | ناحیه | `مسیر: REQUEST_METHOD\|GET\|GET` | 0 | ⬜ |
+| `TOOL-107.11` | 121–122 | ناحیه | `(د) بلوک بارگذاری «تغییرات این به‌روزرسانی»` | 0 | ⬜ |
+| `TOOL-107.12` | 123–128 | ناحیه | `«تغییرات این به‌روزرسانی» داخل خود پنل (مستقل از i` | 0 | ⬜ |
+| `TOOL-107.13` | 129–136 | ناحیه | `(ه) کلید releaseNotes در payload نسخهٔ پنل` | 0 | ⬜ |
+| `TOOL-107.14` | 137–151 | ناحیه | `(و) کلید releaseNotes در payload تنظیمات` | 0 | ⬜ |
+| `TOOL-107.15` | 152–157 | ناحیه | `بلوک notesRequire یک خط خالی انتهایی جا می‌گذارد؛ ` | 0 | ⬜ |
+| `TOOL-107.16` | 158–158 | ناحیه | `بلوک‌های releaseNotes در payloadها یک خط خالی جا م` | 0 | ⬜ |
+| `TOOL-107.17` | 159–182 | ناحیه | `(هر دو بلوک با کامنت متفاوت شروع می‌شوند، پس به مت` | 0 | ⬜ |
+| `TOOL-107.18` | 183–194 | ناحیه | `کارت آزمون: تابع‌های ST_LABELS/ST_CLASS/selftestBo` | 0 | ⬜ |
+| `TOOL-107.19` | 195–196 | ناحیه | `فراخوانی کارت از داخل صفحه را بردار تا خط به حالت ` | 0 | ⬜ |
+| `TOOL-107.20` | 197–203 | ناحیه | `دو اکشن کلیک را بردار.` | 0 | ⬜ |
+| `TOOL-107.21` | 204–211 | ناحیه | `بلوک بنر «تغییرات این به‌روزرسانی» (تابع releaseNo` | 0 | ⬜ |
+| `TOOL-107.22` | 212–219 | ناحیه | `تابع بارگذاری یک‌بارهٔ بنر هم باید برود (جدا از خو` | 0 | ⬜ |
+| `TOOL-107.23` | 220–220 | ناحیه | `اکشن بستن بنر — با regex برداشته می‌شود تا با تغیی` | 0 | ⬜ |
+| `TOOL-107.24` | 221–267 | ناحیه | `حافظهٔ درون‌برنامه‌ای) نشکند؛ فقط تا پایان همان if` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-108</b> — <code>tools/test_1_62_97_drift_offline.php</code> (267 خط، 24 آدرس، بازبینی‌شده 0/24)</summary>
+<summary><b>TOOL-108</b> — <code>tools/test_access_coverage_offline.php</code> (273 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-108.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
-| `TOOL-108.02` | 27–37 | تابع | `check` | 0 | ⬜ |
-| `TOOL-108.03` | 38–50 | ناحیه | `بلوک رویه‌ای 38-50` | 1 | ⬜ |
-| `TOOL-108.04` | 51–63 | تابع | `zipFile` | 0 | ⬜ |
-| `TOOL-108.05` | 64–87 | ناحیه | `بلوک رویه‌ای 64-87` | 0 | ⬜ |
-| `TOOL-108.06` | 88–89 | ناحیه | `(الف) بلوک بارگذاری کتابخانه در food-ticket.php` | 0 | ⬜ |
-| `TOOL-108.07` | 90–96 | ناحیه | `آزمون جامع worker/چاپ/مدیریت — همان منطقی که ابزار` | 0 | ⬜ |
-| `TOOL-108.08` | 97–100 | ناحیه | `(ب) خط مسیر API در نقشهٔ دسترسی` | 0 | ⬜ |
-| `TOOL-108.09` | 101–104 | ناحیه | `(ج) بلوک هندلر API` | 0 | ⬜ |
-| `TOOL-108.10` | 105–120 | ناحیه | `مسیر: REQUEST_METHOD\|GET\|GET` | 0 | ⬜ |
-| `TOOL-108.11` | 121–122 | ناحیه | `(د) بلوک بارگذاری «تغییرات این به‌روزرسانی»` | 0 | ⬜ |
-| `TOOL-108.12` | 123–128 | ناحیه | `«تغییرات این به‌روزرسانی» داخل خود پنل (مستقل از i` | 0 | ⬜ |
-| `TOOL-108.13` | 129–136 | ناحیه | `(ه) کلید releaseNotes در payload نسخهٔ پنل` | 0 | ⬜ |
-| `TOOL-108.14` | 137–151 | ناحیه | `(و) کلید releaseNotes در payload تنظیمات` | 0 | ⬜ |
-| `TOOL-108.15` | 152–157 | ناحیه | `بلوک notesRequire یک خط خالی انتهایی جا می‌گذارد؛ ` | 0 | ⬜ |
-| `TOOL-108.16` | 158–158 | ناحیه | `بلوک‌های releaseNotes در payloadها یک خط خالی جا م` | 0 | ⬜ |
-| `TOOL-108.17` | 159–182 | ناحیه | `(هر دو بلوک با کامنت متفاوت شروع می‌شوند، پس به مت` | 0 | ⬜ |
-| `TOOL-108.18` | 183–194 | ناحیه | `کارت آزمون: تابع‌های ST_LABELS/ST_CLASS/selftestBo` | 0 | ⬜ |
-| `TOOL-108.19` | 195–196 | ناحیه | `فراخوانی کارت از داخل صفحه را بردار تا خط به حالت ` | 0 | ⬜ |
-| `TOOL-108.20` | 197–203 | ناحیه | `دو اکشن کلیک را بردار.` | 0 | ⬜ |
-| `TOOL-108.21` | 204–211 | ناحیه | `بلوک بنر «تغییرات این به‌روزرسانی» (تابع releaseNo` | 0 | ⬜ |
-| `TOOL-108.22` | 212–219 | ناحیه | `تابع بارگذاری یک‌بارهٔ بنر هم باید برود (جدا از خو` | 0 | ⬜ |
-| `TOOL-108.23` | 220–220 | ناحیه | `اکشن بستن بنر — با regex برداشته می‌شود تا با تغیی` | 0 | ⬜ |
-| `TOOL-108.24` | 221–267 | ناحیه | `حافظهٔ درون‌برنامه‌ای) نشکند؛ فقط تا پایان همان if` | 0 | ⬜ |
+| `TOOL-108.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-108.02` | 22–22 | ناحیه | `تزریق حداقلی محیط: DB وجود ندارد` | 0 | ⬜ |
+| `TOOL-108.03` | 23–26 | تابع | `db` | 0 | ⬜ |
+| `TOOL-108.04` | 28–31 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-108.05` | 33–35 | تابع | `save_setting` | 0 | ⬜ |
+| `TOOL-108.06` | 37–58 | ناحیه | `پیش‌بررسی: این آزمون باید در ریشهٔ سامانه (کنار in` | 0 | ⬜ |
+| `TOOL-108.07` | 59–69 | تابع | `check` | 0 | ⬜ |
+| `TOOL-108.08` | 70–90 | ناحیه | `بلوک رویه‌ای 70-90` | 0 | ⬜ |
+| `TOOL-108.09` | 91–103 | ناحیه | `بدون دیتابیس، جدول role_permissions آماده نیست ⇒ م` | 0 | ⬜ |
+| `TOOL-108.10` | 104–105 | ناحیه | `نقش دست‌نخورده ⇒ پیش‌فرض کد (حتی اگر ردیف‌های قدیم` | 0 | ⬜ |
+| `TOOL-108.11` | 106–107 | ناحیه | `نقش ذخیره‌شده ⇒ همان مقادیر فرم، حتی اگر با پیش‌فر` | 0 | ⬜ |
+| `TOOL-108.12` | 108–141 | ناحیه | `ذخیرهٔ «هیچ‌کدام» یک تصمیم عمدی است و باید محترم ب` | 1 | ⬜ |
+| `TOOL-108.13` | 142–142 | ناحیه | `این فهرست عمدی است: کدهایی که فقط «برچسب» هستند و ` | 0 | ⬜ |
+| `TOOL-108.14` | 143–186 | ناحیه | `افزودن کد بی‌اثر جدید یا وصل‌کردن یکی از این‌ها با` | 0 | ⬜ |
+| `TOOL-108.15` | 187–187 | ناحیه | `از ۱.۶۲.۱۸: index.php از طریق post_context_begin()` | 0 | ⬜ |
+| `TOOL-108.16` | 188–239 | ناحیه | `زنجیرهٔ واقعی سنجیده می‌شود: opener → include http` | 2 | ⬜ |
+| `TOOL-108.17` | 240–273 | ناحیه | `صفحات «تغییر و مشکل» و «OLA» در ۲۰۲۶-۱۱-۱۴ به ماژو` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-109</b> — <code>tools/test_access_coverage_offline.php</code> (273 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TOOL-109</b> — <code>tools/test_alarm_selfheal_offline.php</code> (215 خط، 25 آدرس، بازبینی‌شده 0/25)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-109.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-109.02` | 22–22 | ناحیه | `تزریق حداقلی محیط: DB وجود ندارد` | 0 | ⬜ |
-| `TOOL-109.03` | 23–26 | تابع | `db` | 0 | ⬜ |
-| `TOOL-109.04` | 28–31 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-109.05` | 33–35 | تابع | `save_setting` | 0 | ⬜ |
-| `TOOL-109.06` | 37–58 | ناحیه | `پیش‌بررسی: این آزمون باید در ریشهٔ سامانه (کنار in` | 0 | ⬜ |
-| `TOOL-109.07` | 59–69 | تابع | `check` | 0 | ⬜ |
-| `TOOL-109.08` | 70–90 | ناحیه | `بلوک رویه‌ای 70-90` | 0 | ⬜ |
-| `TOOL-109.09` | 91–103 | ناحیه | `بدون دیتابیس، جدول role_permissions آماده نیست ⇒ م` | 0 | ⬜ |
-| `TOOL-109.10` | 104–105 | ناحیه | `نقش دست‌نخورده ⇒ پیش‌فرض کد (حتی اگر ردیف‌های قدیم` | 0 | ⬜ |
-| `TOOL-109.11` | 106–107 | ناحیه | `نقش ذخیره‌شده ⇒ همان مقادیر فرم، حتی اگر با پیش‌فر` | 0 | ⬜ |
-| `TOOL-109.12` | 108–141 | ناحیه | `ذخیرهٔ «هیچ‌کدام» یک تصمیم عمدی است و باید محترم ب` | 1 | ⬜ |
-| `TOOL-109.13` | 142–142 | ناحیه | `این فهرست عمدی است: کدهایی که فقط «برچسب» هستند و ` | 0 | ⬜ |
-| `TOOL-109.14` | 143–186 | ناحیه | `افزودن کد بی‌اثر جدید یا وصل‌کردن یکی از این‌ها با` | 0 | ⬜ |
-| `TOOL-109.15` | 187–187 | ناحیه | `از ۱.۶۲.۱۸: index.php از طریق post_context_begin()` | 0 | ⬜ |
-| `TOOL-109.16` | 188–239 | ناحیه | `زنجیرهٔ واقعی سنجیده می‌شود: opener → include http` | 2 | ⬜ |
-| `TOOL-109.17` | 240–273 | ناحیه | `صفحات «تغییر و مشکل» و «OLA» در ۲۰۲۶-۱۱-۱۴ به ماژو` | 0 | ⬜ |
+| `TOOL-109.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
+| `TOOL-109.02` | 19–32 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-109.03` | 33–37 | ناحیه | `بلوک رویه‌ای 33-37` | 0 | ⬜ |
+| `TOOL-109.04` | 38–38 | ناحیه | `آژیر سلامت در دو خط، دو جای مختلف است:` | 0 | ⬜ |
+| `TOOL-109.05` | 39–39 | ناحیه | `۱.۶۲ → lib/logging-audit.php  (توابع logging_audit` | 0 | ⬜ |
+| `TOOL-109.06` | 40–40 | ناحیه | `۱.۶۳ → lib/system-alarms.php  (توابع system_alarm_` | 0 | ⬜ |
+| `TOOL-109.07` | 41–62 | ناحیه | `تست باید هر دو را بشناسد، وگرنه در یکی از دو خط با` | 0 | ⬜ |
+| `TOOL-109.08` | 63–63 | ناحیه | `این بخش به schema.sql و migrations/ نیاز دارد که د` | 0 | ⬜ |
+| `TOOL-109.09` | 64–64 | ناحیه | `نصب نه. پس اگر فایل‌ها نبودند، [SKIP] می‌دهیم نه [` | 0 | ⬜ |
+| `TOOL-109.10` | 65–101 | ناحیه | `که test_selftest_offline و test_prewindow_check_of` | 1 | ⬜ |
+| `TOOL-109.11` | 102–102 | ناحیه | `ماکت: APP_ROOT نمی‌تواند ثابت باشد، پس تابع را با ` | 0 | ⬜ |
+| `TOOL-109.12` | 103–104 | ناحیه | `و منطق را از سورس بازتولید می‌کنیم تا رفتار واقعی ` | 0 | ⬜ |
+| `TOOL-109.13` | 105–105 | ناحیه | `الگوی ساخت پوشه بین دو خط متفاوت است (۱.۶۲: mkdir(` | 0 | ⬜ |
+| `TOOL-109.14` | 106–106 | ناحیه | `۱.۶۳: mkdir($full, 0750, true) با تلاش دوم 0775). ` | 0 | ⬜ |
+| `TOOL-109.15` | 107–115 | ناحیه | `واقعی پوشه در ادامه سنجیده می‌شود — که مهم‌تر از ش` | 0 | ⬜ |
+| `TOOL-109.16` | 116–122 | ناحیه | `آزمون واقعی: ساخت پوشه در مسیر موقت` | 1 | ⬜ |
+| `TOOL-109.17` | 123–131 | ناحیه | `و پوشه‌ای که والدش وجود ندارد هم با recursive ساخت` | 1 | ⬜ |
+| `TOOL-109.18` | 132–152 | تابع | `db` | 0 | ⬜ |
+| `TOOL-109.19` | 153–158 | ناحیه | `بلوک رویه‌ای 153-158` | 0 | ⬜ |
+| `TOOL-109.20` | 159–162 | ناحیه | `نسخه از آخرین ردیف خوانده می‌شود، نه هارد‌کد` | 0 | ⬜ |
+| `TOOL-109.21` | 163–182 | ناحیه | `فراخوانی با آرایهٔ خالی نباید کاری بکند` | 1 | ⬜ |
+| `TOOL-109.22` | 183–191 | ناحیه | `فایل bat ویندوزی باید CRLF داشته باشد، وگرنه برخی ` | 0 | ⬜ |
+| `TOOL-109.23` | 192–192 | ناحیه | `۱.۶۳ متن هشدار کرون را در system-alarms.php دارد؛ ` | 0 | ⬜ |
+| `TOOL-109.24` | 193–205 | ناحیه | `اگر فایل هست، اشاره باید موجود باشد؛ اگر نیست، این` | 0 | ⬜ |
+| `TOOL-109.25` | 206–215 | ناحیه | `پاک‌سازی` | 7 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-110</b> — <code>tools/test_alarm_selfheal_offline.php</code> (215 خط، 25 آدرس، بازبینی‌شده 0/25)</summary>
+<summary><b>TOOL-110</b> — <code>tools/test_api_contract_offline.php</code> (244 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-110.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
-| `TOOL-110.02` | 19–32 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-110.03` | 33–37 | ناحیه | `بلوک رویه‌ای 33-37` | 0 | ⬜ |
-| `TOOL-110.04` | 38–38 | ناحیه | `آژیر سلامت در دو خط، دو جای مختلف است:` | 0 | ⬜ |
-| `TOOL-110.05` | 39–39 | ناحیه | `۱.۶۲ → lib/logging-audit.php  (توابع logging_audit` | 0 | ⬜ |
-| `TOOL-110.06` | 40–40 | ناحیه | `۱.۶۳ → lib/system-alarms.php  (توابع system_alarm_` | 0 | ⬜ |
-| `TOOL-110.07` | 41–62 | ناحیه | `تست باید هر دو را بشناسد، وگرنه در یکی از دو خط با` | 0 | ⬜ |
-| `TOOL-110.08` | 63–63 | ناحیه | `این بخش به schema.sql و migrations/ نیاز دارد که د` | 0 | ⬜ |
-| `TOOL-110.09` | 64–64 | ناحیه | `نصب نه. پس اگر فایل‌ها نبودند، [SKIP] می‌دهیم نه [` | 0 | ⬜ |
-| `TOOL-110.10` | 65–101 | ناحیه | `که test_selftest_offline و test_prewindow_check_of` | 1 | ⬜ |
-| `TOOL-110.11` | 102–102 | ناحیه | `ماکت: APP_ROOT نمی‌تواند ثابت باشد، پس تابع را با ` | 0 | ⬜ |
-| `TOOL-110.12` | 103–104 | ناحیه | `و منطق را از سورس بازتولید می‌کنیم تا رفتار واقعی ` | 0 | ⬜ |
-| `TOOL-110.13` | 105–105 | ناحیه | `الگوی ساخت پوشه بین دو خط متفاوت است (۱.۶۲: mkdir(` | 0 | ⬜ |
-| `TOOL-110.14` | 106–106 | ناحیه | `۱.۶۳: mkdir($full, 0750, true) با تلاش دوم 0775). ` | 0 | ⬜ |
-| `TOOL-110.15` | 107–115 | ناحیه | `واقعی پوشه در ادامه سنجیده می‌شود — که مهم‌تر از ش` | 0 | ⬜ |
-| `TOOL-110.16` | 116–122 | ناحیه | `آزمون واقعی: ساخت پوشه در مسیر موقت` | 1 | ⬜ |
-| `TOOL-110.17` | 123–131 | ناحیه | `و پوشه‌ای که والدش وجود ندارد هم با recursive ساخت` | 1 | ⬜ |
-| `TOOL-110.18` | 132–152 | تابع | `db` | 0 | ⬜ |
-| `TOOL-110.19` | 153–158 | ناحیه | `بلوک رویه‌ای 153-158` | 0 | ⬜ |
-| `TOOL-110.20` | 159–162 | ناحیه | `نسخه از آخرین ردیف خوانده می‌شود، نه هارد‌کد` | 0 | ⬜ |
-| `TOOL-110.21` | 163–182 | ناحیه | `فراخوانی با آرایهٔ خالی نباید کاری بکند` | 1 | ⬜ |
-| `TOOL-110.22` | 183–191 | ناحیه | `فایل bat ویندوزی باید CRLF داشته باشد، وگرنه برخی ` | 0 | ⬜ |
-| `TOOL-110.23` | 192–192 | ناحیه | `۱.۶۳ متن هشدار کرون را در system-alarms.php دارد؛ ` | 0 | ⬜ |
-| `TOOL-110.24` | 193–205 | ناحیه | `اگر فایل هست، اشاره باید موجود باشد؛ اگر نیست، این` | 0 | ⬜ |
-| `TOOL-110.25` | 206–215 | ناحیه | `پاک‌سازی` | 7 | ⬜ |
+| `TOOL-110.01` | 1–28 | ناحیه | `بلوک رویه‌ای 1-28` | 0 | ⬜ |
+| `TOOL-110.02` | 29–39 | تابع | `check` | 0 | ⬜ |
+| `TOOL-110.03` | 40–132 | ناحیه | `بلوک رویه‌ای 40-132` | 1 | ⬜ |
+| `TOOL-110.04` | 133–137 | ناحیه | `مسیرهای ورود عمومی صریحاً پیش از نگاشت مجوز بررسی ` | 0 | ⬜ |
+| `TOOL-110.05` | 138–140 | ناحیه | `شرط مسیریابی` | 0 | ⬜ |
+| `TOOL-110.06` | 141–143 | ناحیه | `مسیر: login\|sso-login` | 0 | ⬜ |
+| `TOOL-110.07` | 144–244 | ناحیه | `مسیر: config` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-111</b> — <code>tools/test_api_contract_offline.php</code> (244 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-111</b> — <code>tools/test_asset_dedupe_offline.php</code> (156 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-111.01` | 1–28 | ناحیه | `بلوک رویه‌ای 1-28` | 0 | ⬜ |
-| `TOOL-111.02` | 29–39 | تابع | `check` | 0 | ⬜ |
-| `TOOL-111.03` | 40–132 | ناحیه | `بلوک رویه‌ای 40-132` | 1 | ⬜ |
-| `TOOL-111.04` | 133–137 | ناحیه | `مسیرهای ورود عمومی صریحاً پیش از نگاشت مجوز بررسی ` | 0 | ⬜ |
-| `TOOL-111.05` | 138–140 | ناحیه | `شرط مسیریابی` | 0 | ⬜ |
-| `TOOL-111.06` | 141–143 | ناحیه | `مسیر: login\|sso-login` | 0 | ⬜ |
-| `TOOL-111.07` | 144–244 | ناحیه | `مسیر: config` | 0 | ⬜ |
+| `TOOL-111.01` | 1–19 | ناحیه | `بلوک رویه‌ای 1-19` | 1 | ⬜ |
+| `TOOL-111.02` | 20–20 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-111.03` | 21–26 | ناحیه | `بلوک رویه‌ای 21-26` | 0 | ⬜ |
+| `TOOL-111.04` | 27–37 | تابع | `check` | 0 | ⬜ |
+| `TOOL-111.05` | 39–48 | تابع | `source_insert_sql` | 1 | ⬜ |
+| `TOOL-111.06` | 49–51 | ناحیه | `بلوک رویه‌ای 49-51` | 0 | ⬜ |
+| `TOOL-111.07` | 52–91 | ناحیه | `همان پیاده‌سازی production: نام، سریال، MAC و اتصا` | 0 | ⬜ |
+| `TOOL-111.08` | 92–101 | ناحیه | `۱۲۵ ردیف: ۳۶ جفت تکراری که فقط از روی MAC پیدا می‌` | 0 | ⬜ |
+| `TOOL-111.09` | 102–122 | ناحیه | `توابع واقعی هویت.` | 0 | ⬜ |
+| `TOOL-111.10` | 123–156 | ناحیه | `دقیقاً SQL و پارامترهایی که هر دو مسیر درج تولید د` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-112</b> — <code>tools/test_asset_dedupe_offline.php</code> (156 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-112</b> — <code>tools/test_asset_extraction_offline.php</code> (143 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-112.01` | 1–19 | ناحیه | `بلوک رویه‌ای 1-19` | 1 | ⬜ |
-| `TOOL-112.02` | 20–20 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-112.03` | 21–26 | ناحیه | `بلوک رویه‌ای 21-26` | 0 | ⬜ |
-| `TOOL-112.04` | 27–37 | تابع | `check` | 0 | ⬜ |
-| `TOOL-112.05` | 39–48 | تابع | `source_insert_sql` | 1 | ⬜ |
-| `TOOL-112.06` | 49–51 | ناحیه | `بلوک رویه‌ای 49-51` | 0 | ⬜ |
-| `TOOL-112.07` | 52–91 | ناحیه | `همان پیاده‌سازی production: نام، سریال، MAC و اتصا` | 0 | ⬜ |
-| `TOOL-112.08` | 92–101 | ناحیه | `۱۲۵ ردیف: ۳۶ جفت تکراری که فقط از روی MAC پیدا می‌` | 0 | ⬜ |
-| `TOOL-112.09` | 102–122 | ناحیه | `توابع واقعی هویت.` | 0 | ⬜ |
-| `TOOL-112.10` | 123–156 | ناحیه | `دقیقاً SQL و پارامترهایی که هر دو مسیر درج تولید د` | 0 | ⬜ |
+| `TOOL-112.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 1 | ⬜ |
+| `TOOL-112.02` | 26–36 | تابع | `check` | 0 | ⬜ |
+| `TOOL-112.03` | 37–58 | ناحیه | `بلوک رویه‌ای 37-58` | 1 | ⬜ |
+| `TOOL-112.04` | 59–59 | ناحیه | `بارگذاری اختیاری: اگر این آزمون خارج از درخت کامل ` | 0 | ⬜ |
+| `TOOL-112.05` | 60–77 | ناحیه | `جداشده) اجرا شود، بخش‌های ۴ و ۵ رد می‌شوند نه اینک` | 0 | ⬜ |
+| `TOOL-112.06` | 78–143 | ناحیه | `خروجی نمونه با همان ساختاری که tools/collect_serve` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-113</b> — <code>tools/test_asset_extraction_offline.php</code> (143 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-113</b> — <code>tools/test_asset_hostname_cleanup_offline.php</code> (249 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-113.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 1 | ⬜ |
-| `TOOL-113.02` | 26–36 | تابع | `check` | 0 | ⬜ |
-| `TOOL-113.03` | 37–58 | ناحیه | `بلوک رویه‌ای 37-58` | 1 | ⬜ |
-| `TOOL-113.04` | 59–59 | ناحیه | `بارگذاری اختیاری: اگر این آزمون خارج از درخت کامل ` | 0 | ⬜ |
-| `TOOL-113.05` | 60–77 | ناحیه | `جداشده) اجرا شود، بخش‌های ۴ و ۵ رد می‌شوند نه اینک` | 0 | ⬜ |
-| `TOOL-113.06` | 78–143 | ناحیه | `خروجی نمونه با همان ساختاری که tools/collect_serve` | 0 | ⬜ |
+| `TOOL-113.01` | 1–23 | ناحیه | `بلوک رویه‌ای 1-23` | 0 | ⬜ |
+| `TOOL-113.02` | 24–27 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-113.03` | 28–31 | تابع | `e` | 0 | ⬜ |
+| `TOOL-113.04` | 33–57 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-113.05` | 58–68 | ناحیه | `بلوک رویه‌ای 58-68` | 0 | ⬜ |
+| `TOOL-113.06` | 69–90 | ناحیه | `۱.۶۳.۱-r17 — الگوی MAC (ستون «نام» آلوده به MAC)` | **8** | ⬜ |
+| `TOOL-113.07` | 91–101 | تابع | `check` | 0 | ⬜ |
+| `TOOL-113.08` | 103–106 | تابع | `set_style` | 0 | ⬜ |
+| `TOOL-113.09` | 107–179 | ناحیه | `بلوک رویه‌ای 107-179` | 0 | ⬜ |
+| `TOOL-113.10` | 180–180 | ناحیه | `۱.۶۳.۱-r15 — رفتار عوض شد و آگاهانه. قبلاً این ورو` | 0 | ⬜ |
+| `TOOL-113.11` | 181–181 | ناحیه | `برمی‌گرداند و همان IP در ستون «نام» می‌نشست — همان` | 0 | ⬜ |
+| `TOOL-113.12` | 182–182 | ناحیه | `داد («client 192.168.1.25»). اسم واقعی ماشین این ن` | 0 | ⬜ |
+| `TOOL-113.13` | 183–183 | ناحیه | `سامانه هنگام ورود کاربر ساخته. حالا خالی برمی‌گردد` | 0 | ⬜ |
+| `TOOL-113.14` | 184–249 | ناحیه | `Win32_ComputerSystem.Name پر شود و تا آن موقع «نام` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-114</b> — <code>tools/test_asset_hostname_cleanup_offline.php</code> (249 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-114</b> — <code>tools/test_asset_name_exact_offline.php</code> (243 خط، 19 آدرس، بازبینی‌شده 0/19)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-114.01` | 1–23 | ناحیه | `بلوک رویه‌ای 1-23` | 0 | ⬜ |
-| `TOOL-114.02` | 24–27 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-114.03` | 28–31 | تابع | `e` | 0 | ⬜ |
-| `TOOL-114.04` | 33–57 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-114.05` | 58–68 | ناحیه | `بلوک رویه‌ای 58-68` | 0 | ⬜ |
-| `TOOL-114.06` | 69–90 | ناحیه | `۱.۶۳.۱-r17 — الگوی MAC (ستون «نام» آلوده به MAC)` | **8** | ⬜ |
-| `TOOL-114.07` | 91–101 | تابع | `check` | 0 | ⬜ |
-| `TOOL-114.08` | 103–106 | تابع | `set_style` | 0 | ⬜ |
-| `TOOL-114.09` | 107–179 | ناحیه | `بلوک رویه‌ای 107-179` | 0 | ⬜ |
-| `TOOL-114.10` | 180–180 | ناحیه | `۱.۶۳.۱-r15 — رفتار عوض شد و آگاهانه. قبلاً این ورو` | 0 | ⬜ |
-| `TOOL-114.11` | 181–181 | ناحیه | `برمی‌گرداند و همان IP در ستون «نام» می‌نشست — همان` | 0 | ⬜ |
-| `TOOL-114.12` | 182–182 | ناحیه | `داد («client 192.168.1.25»). اسم واقعی ماشین این ن` | 0 | ⬜ |
-| `TOOL-114.13` | 183–183 | ناحیه | `سامانه هنگام ورود کاربر ساخته. حالا خالی برمی‌گردد` | 0 | ⬜ |
-| `TOOL-114.14` | 184–249 | ناحیه | `Win32_ComputerSystem.Name پر شود و تا آن موقع «نام` | 0 | ⬜ |
+| `TOOL-114.01` | 1–29 | ناحیه | `بلوک رویه‌ای 1-29` | 0 | ⬜ |
+| `TOOL-114.02` | 30–40 | تابع | `chk` | 0 | ⬜ |
+| `TOOL-114.03` | 41–46 | ناحیه | `بلوک رویه‌ای 41-46` | 0 | ⬜ |
+| `TOOL-114.04` | 47–55 | ناحیه | `نام‌های الگوی کارفرما: mba4-01 تا mba4-150` | 0 | ⬜ |
+| `TOOL-114.05` | 56–92 | ناحیه | `نام‌های واقعی دیگر` | 0 | ⬜ |
+| `TOOL-114.06` | 93–96 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-114.07` | 97–97 | ناحیه | `بلوک رویه‌ای 97-97` | 0 | ⬜ |
+| `TOOL-114.08` | 98–101 | تابع | `e` | 0 | ⬜ |
+| `TOOL-114.09` | 102–103 | ناحیه | `بلوک رویه‌ای 102-103` | 0 | ⬜ |
+| `TOOL-114.10` | 104–136 | ناحیه | `پیش‌فرض (تنظیم ذخیره نشده)` | 0 | ⬜ |
+| `TOOL-114.11` | 137–176 | ناحیه | `الگوی کارفرما: هر ۱۵۰ نام باید دقیقاً خودش برگردد` | 0 | ⬜ |
+| `TOOL-114.12` | 177–215 | ناحیه | `۱.۶۳.۱-r15 — IP خالص به‌عنوان نام نمایش داده نمی‌ش` | 0 | ⬜ |
+| `TOOL-114.13` | 216–216 | ناحیه | `۱.۶۳.۱-r15 — دسترسی نمایشی از asset_display_name ب` | 0 | ⬜ |
+| `TOOL-114.14` | 217–217 | ناحیه | `asset_display_name عمداً در حالت «نام واقعی نداریم` | 0 | ⬜ |
+| `TOOL-114.15` | 218–218 | ناحیه | `و asset_name_or همان را به برچسب صادقانه «نام ثبت ` | 0 | ⬜ |
+| `TOOL-114.16` | 219–225 | ناحیه | `هر دو از یک قاعده تغذیه می‌شوند، پس وجود هرکدام کا` | 0 | ⬜ |
+| `TOOL-114.17` | 226–227 | ناحیه | `فرم ثبت تیکت: گزینه‌ها با asset_display_name ساخته` | 0 | ⬜ |
+| `TOOL-114.18` | 228–234 | ناحیه | `کد واقعی: echo '<option value="' . (int) $asset['i` | 0 | ⬜ |
+| `TOOL-114.19` | 235–243 | ناحیه | `جزئیات شناسنامه هم نام نمایشی دارد (پیش‌تر خام بود` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-115</b> — <code>tools/test_asset_name_exact_offline.php</code> (243 خط، 19 آدرس، بازبینی‌شده 0/19)</summary>
+<summary><b>TOOL-115</b> — <code>tools/test_asset_names_offline.php</code> (227 خط، 24 آدرس، بازبینی‌شده 0/24)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-115.01` | 1–29 | ناحیه | `بلوک رویه‌ای 1-29` | 0 | ⬜ |
-| `TOOL-115.02` | 30–40 | تابع | `chk` | 0 | ⬜ |
-| `TOOL-115.03` | 41–46 | ناحیه | `بلوک رویه‌ای 41-46` | 0 | ⬜ |
-| `TOOL-115.04` | 47–55 | ناحیه | `نام‌های الگوی کارفرما: mba4-01 تا mba4-150` | 0 | ⬜ |
-| `TOOL-115.05` | 56–92 | ناحیه | `نام‌های واقعی دیگر` | 0 | ⬜ |
-| `TOOL-115.06` | 93–96 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-115.07` | 97–97 | ناحیه | `بلوک رویه‌ای 97-97` | 0 | ⬜ |
-| `TOOL-115.08` | 98–101 | تابع | `e` | 0 | ⬜ |
-| `TOOL-115.09` | 102–103 | ناحیه | `بلوک رویه‌ای 102-103` | 0 | ⬜ |
-| `TOOL-115.10` | 104–136 | ناحیه | `پیش‌فرض (تنظیم ذخیره نشده)` | 0 | ⬜ |
-| `TOOL-115.11` | 137–176 | ناحیه | `الگوی کارفرما: هر ۱۵۰ نام باید دقیقاً خودش برگردد` | 0 | ⬜ |
-| `TOOL-115.12` | 177–215 | ناحیه | `۱.۶۳.۱-r15 — IP خالص به‌عنوان نام نمایش داده نمی‌ش` | 0 | ⬜ |
-| `TOOL-115.13` | 216–216 | ناحیه | `۱.۶۳.۱-r15 — دسترسی نمایشی از asset_display_name ب` | 0 | ⬜ |
-| `TOOL-115.14` | 217–217 | ناحیه | `asset_display_name عمداً در حالت «نام واقعی نداریم` | 0 | ⬜ |
-| `TOOL-115.15` | 218–218 | ناحیه | `و asset_name_or همان را به برچسب صادقانه «نام ثبت ` | 0 | ⬜ |
-| `TOOL-115.16` | 219–225 | ناحیه | `هر دو از یک قاعده تغذیه می‌شوند، پس وجود هرکدام کا` | 0 | ⬜ |
-| `TOOL-115.17` | 226–227 | ناحیه | `فرم ثبت تیکت: گزینه‌ها با asset_display_name ساخته` | 0 | ⬜ |
-| `TOOL-115.18` | 228–234 | ناحیه | `کد واقعی: echo '<option value="' . (int) $asset['i` | 0 | ⬜ |
-| `TOOL-115.19` | 235–243 | ناحیه | `جزئیات شناسنامه هم نام نمایشی دارد (پیش‌تر خام بود` | 0 | ⬜ |
+| `TOOL-115.01` | 1–20 | ناحیه | `بلوک رویه‌ای 1-20` | 0 | ⬜ |
+| `TOOL-115.02` | 21–31 | تابع | `check` | 0 | ⬜ |
+| `TOOL-115.03` | 33–55 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-115.04` | 56–59 | ناحیه | `بلوک رویه‌ای 56-59` | 0 | ⬜ |
+| `TOOL-115.05` | 60–61 | ناحیه | `محیط حداقلی: setting() و e() و mb_* (همان چیزهایی ` | 0 | ⬜ |
+| `TOOL-115.06` | 62–65 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-115.07` | 66–69 | تابع | `e` | 0 | ⬜ |
+| `TOOL-115.08` | 70–73 | تابع | `set_style` | 0 | ⬜ |
+| `TOOL-115.09` | 75–83 | ناحیه | `ثابت الگوی IPv4 از فایل ماژول (تابع نیست، grabFunc` | 0 | ⬜ |
+| `TOOL-115.10` | 84–110 | ناحیه | `۱.۶۳.۱-r17 — الگوی MAC (ستون «نام» آلوده به MAC)` | 4 | ⬜ |
+| `TOOL-115.11` | 111–125 | ناحیه | `۱.۶۳.۱-r15 — IP دیگر هرگز در ستون «نام» نمی‌نشیند؛` | 0 | ⬜ |
+| `TOOL-115.12` | 126–148 | ناحیه | `۱.۶۳.۳: پیش‌فرض از short_lower به short عوض شد تا ` | 0 | ⬜ |
+| `TOOL-115.13` | 149–149 | ناحیه | `۱.۶۳.۱-r15 — دسترسی نمایشی از asset_display_name ب` | 0 | ⬜ |
+| `TOOL-115.14` | 150–150 | ناحیه | `asset_display_name در حالت «نام واقعی نداریم» عمدا` | 0 | ⬜ |
+| `TOOL-115.15` | 151–184 | ناحیه | `سلول رابط کاربری خالی می‌شد. این دو تابع از یک قاع` | 0 | ⬜ |
+| `TOOL-115.16` | 185–185 | ناحیه | `۱.۶۳.۳: پیش‌فرض «حفظ حروف اصلی» است تا نام با برچس` | 0 | ⬜ |
+| `TOOL-115.17` | 186–186 | ناحیه | `برای سنجش «پیش‌فرض»، باید تنظیم ذخیره‌شده برداشته ` | 0 | ⬜ |
+| `TOOL-115.18` | 187–199 | ناحیه | `مقدار قبلی (short_lower) را می‌سنجد نه رفتار پیش‌ف` | 0 | ⬜ |
+| `TOOL-115.19` | 200–206 | ناحیه | `پیش‌فرض ۱.۶۳.۳ = حفظ حروف؛ پس «CLIENT» با همان حرو` | 0 | ⬜ |
+| `TOOL-115.20` | 207–207 | ناحیه | `۱.۶۳.۱-r15 — رفتار عوض شد و **آگاهانه**: قبلاً این` | 0 | ⬜ |
+| `TOOL-115.21` | 208–208 | ناحیه | `تبدیل می‌شد و همان IP در ستون «نام» می‌نشست. کاربر` | 0 | ⬜ |
+| `TOOL-115.22` | 209–209 | ناحیه | `به شکل «client 192.168.1.25» می‌بیند. اسم واقعی ما` | 0 | ⬜ |
+| `TOOL-115.23` | 210–210 | ناحیه | `خودِ سامانه هنگام ورود کاربر ساخته. حالا خالی برمی` | 0 | ⬜ |
+| `TOOL-115.24` | 211–227 | ناحیه | `«نام ثبت نشده» و از Win32_ComputerSystem.Name پر ش` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-116</b> — <code>tools/test_asset_names_offline.php</code> (227 خط، 24 آدرس، بازبینی‌شده 0/24)</summary>
+<summary><b>TOOL-116</b> — <code>tools/test_asset_profile_offline.php</code> (316 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-116.01` | 1–20 | ناحیه | `بلوک رویه‌ای 1-20` | 0 | ⬜ |
-| `TOOL-116.02` | 21–31 | تابع | `check` | 0 | ⬜ |
-| `TOOL-116.03` | 33–55 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-116.04` | 56–59 | ناحیه | `بلوک رویه‌ای 56-59` | 0 | ⬜ |
-| `TOOL-116.05` | 60–61 | ناحیه | `محیط حداقلی: setting() و e() و mb_* (همان چیزهایی ` | 0 | ⬜ |
-| `TOOL-116.06` | 62–65 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-116.07` | 66–69 | تابع | `e` | 0 | ⬜ |
-| `TOOL-116.08` | 70–73 | تابع | `set_style` | 0 | ⬜ |
-| `TOOL-116.09` | 75–83 | ناحیه | `ثابت الگوی IPv4 از فایل ماژول (تابع نیست، grabFunc` | 0 | ⬜ |
-| `TOOL-116.10` | 84–110 | ناحیه | `۱.۶۳.۱-r17 — الگوی MAC (ستون «نام» آلوده به MAC)` | 4 | ⬜ |
-| `TOOL-116.11` | 111–125 | ناحیه | `۱.۶۳.۱-r15 — IP دیگر هرگز در ستون «نام» نمی‌نشیند؛` | 0 | ⬜ |
-| `TOOL-116.12` | 126–148 | ناحیه | `۱.۶۳.۳: پیش‌فرض از short_lower به short عوض شد تا ` | 0 | ⬜ |
-| `TOOL-116.13` | 149–149 | ناحیه | `۱.۶۳.۱-r15 — دسترسی نمایشی از asset_display_name ب` | 0 | ⬜ |
-| `TOOL-116.14` | 150–150 | ناحیه | `asset_display_name در حالت «نام واقعی نداریم» عمدا` | 0 | ⬜ |
-| `TOOL-116.15` | 151–184 | ناحیه | `سلول رابط کاربری خالی می‌شد. این دو تابع از یک قاع` | 0 | ⬜ |
-| `TOOL-116.16` | 185–185 | ناحیه | `۱.۶۳.۳: پیش‌فرض «حفظ حروف اصلی» است تا نام با برچس` | 0 | ⬜ |
-| `TOOL-116.17` | 186–186 | ناحیه | `برای سنجش «پیش‌فرض»، باید تنظیم ذخیره‌شده برداشته ` | 0 | ⬜ |
-| `TOOL-116.18` | 187–199 | ناحیه | `مقدار قبلی (short_lower) را می‌سنجد نه رفتار پیش‌ف` | 0 | ⬜ |
-| `TOOL-116.19` | 200–206 | ناحیه | `پیش‌فرض ۱.۶۳.۳ = حفظ حروف؛ پس «CLIENT» با همان حرو` | 0 | ⬜ |
-| `TOOL-116.20` | 207–207 | ناحیه | `۱.۶۳.۱-r15 — رفتار عوض شد و **آگاهانه**: قبلاً این` | 0 | ⬜ |
-| `TOOL-116.21` | 208–208 | ناحیه | `تبدیل می‌شد و همان IP در ستون «نام» می‌نشست. کاربر` | 0 | ⬜ |
-| `TOOL-116.22` | 209–209 | ناحیه | `به شکل «client 192.168.1.25» می‌بیند. اسم واقعی ما` | 0 | ⬜ |
-| `TOOL-116.23` | 210–210 | ناحیه | `خودِ سامانه هنگام ورود کاربر ساخته. حالا خالی برمی` | 0 | ⬜ |
-| `TOOL-116.24` | 211–227 | ناحیه | `«نام ثبت نشده» و از Win32_ComputerSystem.Name پر ش` | 0 | ⬜ |
+| `TOOL-116.01` | 1–15 | ناحیه | `بلوک رویه‌ای 1-15` | 0 | ⬜ |
+| `TOOL-116.02` | 16–26 | تابع | `check` | 0 | ⬜ |
+| `TOOL-116.03` | 28–37 | ناحیه | `استاب‌های حداقلی تا فایل‌های واقعی بدون DB بارگذار` | 0 | ⬜ |
+| `TOOL-116.04` | 38–38 | تابع | `asset_profile_printer_kind` | 0 | ⬜ |
+| `TOOL-116.05` | 39–40 | ناحیه | `بلوک رویه‌ای 39-40` | 0 | ⬜ |
+| `TOOL-116.06` | 41–134 | تابع | `sample_powershell_payload` | 0 | ⬜ |
+| `TOOL-116.07` | 135–137 | ناحیه | `بلوک رویه‌ای 135-137` | 0 | ⬜ |
+| `TOOL-116.08` | 138–138 | ناحیه | `در مسیر واقعی دامنه، نام کامپیوتر پیش از فراخوانی ` | 0 | ⬜ |
+| `TOOL-116.09` | 139–305 | ناحیه | `در مسیر «همین سرور» از gethostname استفاده می‌شود؛` | 1 | ⬜ |
+| `TOOL-116.10` | 306–316 | ناحیه | `فیلدهایی که با این payload نمونه طبعاً خالی می‌مان` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-117</b> — <code>tools/test_asset_profile_offline.php</code> (316 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-117</b> — <code>tools/test_assignee_callable_offline.php</code> (150 خط، 15 آدرس، بازبینی‌شده 0/15)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-117.01` | 1–15 | ناحیه | `بلوک رویه‌ای 1-15` | 0 | ⬜ |
-| `TOOL-117.02` | 16–26 | تابع | `check` | 0 | ⬜ |
-| `TOOL-117.03` | 28–37 | ناحیه | `استاب‌های حداقلی تا فایل‌های واقعی بدون DB بارگذار` | 0 | ⬜ |
-| `TOOL-117.04` | 38–38 | تابع | `asset_profile_printer_kind` | 0 | ⬜ |
-| `TOOL-117.05` | 39–40 | ناحیه | `بلوک رویه‌ای 39-40` | 0 | ⬜ |
-| `TOOL-117.06` | 41–134 | تابع | `sample_powershell_payload` | 0 | ⬜ |
-| `TOOL-117.07` | 135–137 | ناحیه | `بلوک رویه‌ای 135-137` | 0 | ⬜ |
-| `TOOL-117.08` | 138–138 | ناحیه | `در مسیر واقعی دامنه، نام کامپیوتر پیش از فراخوانی ` | 0 | ⬜ |
-| `TOOL-117.09` | 139–305 | ناحیه | `در مسیر «همین سرور» از gethostname استفاده می‌شود؛` | 1 | ⬜ |
-| `TOOL-117.10` | 306–316 | ناحیه | `فیلدهایی که با این payload نمونه طبعاً خالی می‌مان` | 0 | ⬜ |
+| `TOOL-117.01` | 1–22 | ناحیه | `بلوک رویه‌ای 1-22` | 0 | ⬜ |
+| `TOOL-117.02` | 23–36 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-117.03` | 37–60 | ناحیه | `بلوک رویه‌ای 37-60` | 0 | ⬜ |
+| `TOOL-117.04` | 61–64 | ناحیه | `محیط حداقلی برای بارگذاری auth-scope` | 0 | ⬜ |
+| `TOOL-117.05` | 65–68 | تابع | `user_is_primary_admin` | 0 | ⬜ |
+| `TOOL-117.06` | 69–72 | تابع | `is_global_ticket_role` | 0 | ⬜ |
+| `TOOL-117.07` | 73–73 | تابع | `is_it_agent` | 0 | ⬜ |
+| `TOOL-117.08` | 74–74 | تابع | `is_staff_role` | 0 | ⬜ |
+| `TOOL-117.09` | 75–75 | تابع | `user_can` | 0 | ⬜ |
+| `TOOL-117.10` | 76–76 | تابع | `ticket_notification_user_can` | 0 | ⬜ |
+| `TOOL-117.11` | 77–77 | تابع | `cfg` | 0 | ⬜ |
+| `TOOL-117.12` | 78–97 | ناحیه | `بلوک رویه‌ای 78-97` | 0 | ⬜ |
+| `TOOL-117.13` | 98–109 | ناحیه | `و با نام تابع پیش‌فرض` | 0 | ⬜ |
+| `TOOL-117.14` | 110–121 | ناحیه | `و با callable واقعی` | 0 | ⬜ |
+| `TOOL-117.15` | 122–150 | ناحیه | `و نام تابع ناموجود → fallback، نه خطا` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-118</b> — <code>tools/test_assignee_callable_offline.php</code> (150 خط، 15 آدرس، بازبینی‌شده 0/15)</summary>
+<summary><b>TOOL-118</b> — <code>tools/test_backfill_auto_receipts_offline.php</code> (272 خط، 30 آدرس، بازبینی‌شده 0/30)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-118.01` | 1–22 | ناحیه | `بلوک رویه‌ای 1-22` | 0 | ⬜ |
-| `TOOL-118.02` | 23–36 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-118.03` | 37–60 | ناحیه | `بلوک رویه‌ای 37-60` | 0 | ⬜ |
-| `TOOL-118.04` | 61–64 | ناحیه | `محیط حداقلی برای بارگذاری auth-scope` | 0 | ⬜ |
-| `TOOL-118.05` | 65–68 | تابع | `user_is_primary_admin` | 0 | ⬜ |
-| `TOOL-118.06` | 69–72 | تابع | `is_global_ticket_role` | 0 | ⬜ |
-| `TOOL-118.07` | 73–73 | تابع | `is_it_agent` | 0 | ⬜ |
-| `TOOL-118.08` | 74–74 | تابع | `is_staff_role` | 0 | ⬜ |
-| `TOOL-118.09` | 75–75 | تابع | `user_can` | 0 | ⬜ |
-| `TOOL-118.10` | 76–76 | تابع | `ticket_notification_user_can` | 0 | ⬜ |
-| `TOOL-118.11` | 77–77 | تابع | `cfg` | 0 | ⬜ |
-| `TOOL-118.12` | 78–97 | ناحیه | `بلوک رویه‌ای 78-97` | 0 | ⬜ |
-| `TOOL-118.13` | 98–109 | ناحیه | `و با نام تابع پیش‌فرض` | 0 | ⬜ |
-| `TOOL-118.14` | 110–121 | ناحیه | `و با callable واقعی` | 0 | ⬜ |
-| `TOOL-118.15` | 122–150 | ناحیه | `و نام تابع ناموجود → fallback، نه خطا` | 0 | ⬜ |
+| `TOOL-118.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
+| `TOOL-118.02` | 4–5 | ناحیه | `آزمون آفلاین «ثبت خودکار فیش روزهای گذشته».` | 0 | ⬜ |
+| `TOOL-118.03` | 6–6 | ناحیه | `چه چیزی را تضمین می‌کند؟` | 0 | ⬜ |
+| `TOOL-118.04` | 7–7 | ناحیه | `۱) مسیر API فقط با مجوز edit منو (food.menu_edit) ` | 0 | ⬜ |
+| `TOOL-118.05` | 8–8 | ناحیه | `۲) اعتبارسنجی بازه: تاریخ نامعتبر، برعکس، و بیش از` | 0 | ⬜ |
+| `TOOL-118.06` | 9–9 | ناحیه | `۳) روز جاری هرگز در بازهٔ خودکار پذیرفته نمی‌شود (` | 0 | ⬜ |
+| `TOOL-118.07` | 10–10 | ناحیه | `۴) موتور مشترک (food_ticket_auto_receipts_run) هما` | 0 | ⬜ |
+| `TOOL-118.08` | 11–11 | ناحیه | `ناهار فقط تعطیل، غیبت رد، فیش واقعی رد، کلید یکتا ` | 0 | ⬜ |
+| `TOOL-118.09` | 12–13 | ناحیه | `۵) ابزار CLI و کارت پنل، هر دو همین تابع مشترک را ` | 0 | ⬜ |
+| `TOOL-118.10` | 14–19 | ناحیه | `دیتابیس SQLite درون‌حافظه است؛ هیچ اتصال واقعی و ه` | 0 | ⬜ |
+| `TOOL-118.11` | 20–30 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-118.12` | 32–54 | تابع | `pick` | 0 | ⬜ |
+| `TOOL-118.13` | 55–73 | ناحیه | `بلوک رویه‌ای 55-73` | 0 | ⬜ |
+| `TOOL-118.14` | 74–74 | ناحیه | `خواندن ساده برای اطمینان از اینکه نام مسیر داخل فض` | 0 | ⬜ |
+| `TOOL-118.15` | 75–83 | ناحیه | `وگرنه به ماژول برنامهٔ غذایی پاس می‌شود و هرگز به ` | 0 | ⬜ |
+| `TOOL-118.16` | 84–130 | ناحیه | `هندلر باید تابع واقعی سامانه را صدا بزند، نه منطق ` | 0 | ⬜ |
+| `TOOL-118.17` | 131–131 | ناحیه | `فایل موتور یک‌بار و فقط یک‌بار بارگذاری می‌شود؛ fo` | 0 | ⬜ |
+| `TOOL-118.18` | 132–133 | ناحیه | `هم داخل همان فایل است، پس نه eval لازم است نه تعری` | 0 | ⬜ |
+| `TOOL-118.19` | 134–137 | تابع | `food_ticket_holiday` | 0 | ⬜ |
+| `TOOL-118.20` | 138–139 | ناحیه | `بلوک رویه‌ای 138-139` | 0 | ⬜ |
+| `TOOL-118.21` | 140–142 | تابع | `app_error_log` | 0 | ⬜ |
+| `TOOL-118.22` | 143–172 | ناحیه | `بلوک رویه‌ای 143-172` | 0 | ⬜ |
+| `TOOL-118.23` | 173–173 | ناحیه | `ساختار مو‌به‌مو مطابق food_ticket_auto_receipt_sch` | 0 | ⬜ |
+| `TOOL-118.24` | 174–197 | ناحیه | `همان هفت جدول و همان ستون‌هایی که موتور می‌خواهد.` | 5 | ⬜ |
+| `TOOL-118.25` | 198–206 | ناحیه | `سفارش‌ها: ۱ نوامبر (یکشنبه) دو شام، ۵ نوامبر (پنجش` | 5 | ⬜ |
+| `TOOL-118.26` | 207–210 | تابع | `db` | 0 | ⬜ |
+| `TOOL-118.27` | 211–226 | ناحیه | `بلوک رویه‌ای 211-226` | 0 | ⬜ |
+| `TOOL-118.28` | 227–231 | ناحیه | `روز کاری: ناهار نباید ثبت شود.` | 0 | ⬜ |
+| `TOOL-118.29` | 232–234 | ناحیه | `فیش واقعی چاپ‌شده: نباید دوباره ساخته شود.` | 5 | ⬜ |
+| `TOOL-118.30` | 235–272 | ناحیه | `۵ نوامبر را تعطیل علامت بزن تا مسیر ناهار آزموده ش` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-119</b> — <code>tools/test_backfill_auto_receipts_offline.php</code> (272 خط، 30 آدرس، بازبینی‌شده 0/30)</summary>
+<summary><b>TOOL-119</b> — <code>tools/test_brand_neutral_offline.php</code> (150 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-119.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-119.02` | 4–5 | ناحیه | `آزمون آفلاین «ثبت خودکار فیش روزهای گذشته».` | 0 | ⬜ |
-| `TOOL-119.03` | 6–6 | ناحیه | `چه چیزی را تضمین می‌کند؟` | 0 | ⬜ |
-| `TOOL-119.04` | 7–7 | ناحیه | `۱) مسیر API فقط با مجوز edit منو (food.menu_edit) ` | 0 | ⬜ |
-| `TOOL-119.05` | 8–8 | ناحیه | `۲) اعتبارسنجی بازه: تاریخ نامعتبر، برعکس، و بیش از` | 0 | ⬜ |
-| `TOOL-119.06` | 9–9 | ناحیه | `۳) روز جاری هرگز در بازهٔ خودکار پذیرفته نمی‌شود (` | 0 | ⬜ |
-| `TOOL-119.07` | 10–10 | ناحیه | `۴) موتور مشترک (food_ticket_auto_receipts_run) هما` | 0 | ⬜ |
-| `TOOL-119.08` | 11–11 | ناحیه | `ناهار فقط تعطیل، غیبت رد، فیش واقعی رد، کلید یکتا ` | 0 | ⬜ |
-| `TOOL-119.09` | 12–13 | ناحیه | `۵) ابزار CLI و کارت پنل، هر دو همین تابع مشترک را ` | 0 | ⬜ |
-| `TOOL-119.10` | 14–19 | ناحیه | `دیتابیس SQLite درون‌حافظه است؛ هیچ اتصال واقعی و ه` | 0 | ⬜ |
-| `TOOL-119.11` | 20–30 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-119.12` | 32–54 | تابع | `pick` | 0 | ⬜ |
-| `TOOL-119.13` | 55–73 | ناحیه | `بلوک رویه‌ای 55-73` | 0 | ⬜ |
-| `TOOL-119.14` | 74–74 | ناحیه | `خواندن ساده برای اطمینان از اینکه نام مسیر داخل فض` | 0 | ⬜ |
-| `TOOL-119.15` | 75–83 | ناحیه | `وگرنه به ماژول برنامهٔ غذایی پاس می‌شود و هرگز به ` | 0 | ⬜ |
-| `TOOL-119.16` | 84–130 | ناحیه | `هندلر باید تابع واقعی سامانه را صدا بزند، نه منطق ` | 0 | ⬜ |
-| `TOOL-119.17` | 131–131 | ناحیه | `فایل موتور یک‌بار و فقط یک‌بار بارگذاری می‌شود؛ fo` | 0 | ⬜ |
-| `TOOL-119.18` | 132–133 | ناحیه | `هم داخل همان فایل است، پس نه eval لازم است نه تعری` | 0 | ⬜ |
-| `TOOL-119.19` | 134–137 | تابع | `food_ticket_holiday` | 0 | ⬜ |
-| `TOOL-119.20` | 138–139 | ناحیه | `بلوک رویه‌ای 138-139` | 0 | ⬜ |
-| `TOOL-119.21` | 140–142 | تابع | `app_error_log` | 0 | ⬜ |
-| `TOOL-119.22` | 143–172 | ناحیه | `بلوک رویه‌ای 143-172` | 0 | ⬜ |
-| `TOOL-119.23` | 173–173 | ناحیه | `ساختار مو‌به‌مو مطابق food_ticket_auto_receipt_sch` | 0 | ⬜ |
-| `TOOL-119.24` | 174–197 | ناحیه | `همان هفت جدول و همان ستون‌هایی که موتور می‌خواهد.` | 5 | ⬜ |
-| `TOOL-119.25` | 198–206 | ناحیه | `سفارش‌ها: ۱ نوامبر (یکشنبه) دو شام، ۵ نوامبر (پنجش` | 5 | ⬜ |
-| `TOOL-119.26` | 207–210 | تابع | `db` | 0 | ⬜ |
-| `TOOL-119.27` | 211–226 | ناحیه | `بلوک رویه‌ای 211-226` | 0 | ⬜ |
-| `TOOL-119.28` | 227–231 | ناحیه | `روز کاری: ناهار نباید ثبت شود.` | 0 | ⬜ |
-| `TOOL-119.29` | 232–234 | ناحیه | `فیش واقعی چاپ‌شده: نباید دوباره ساخته شود.` | 5 | ⬜ |
-| `TOOL-119.30` | 235–272 | ناحیه | `۵ نوامبر را تعطیل علامت بزن تا مسیر ناهار آزموده ش` | 5 | ⬜ |
+| `TOOL-119.01` | 1–27 | ناحیه | `بلوک رویه‌ای 1-27` | 0 | ⬜ |
+| `TOOL-119.02` | 28–39 | تابع | `check` | 0 | ⬜ |
+| `TOOL-119.03` | 40–150 | ناحیه | `بلوک رویه‌ای 40-150` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-120</b> — <code>tools/test_brand_neutral_offline.php</code> (150 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
+<summary><b>TOOL-120</b> — <code>tools/test_cd_dvd_user_picker_offline.php</code> (69 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-120.01` | 1–27 | ناحیه | `بلوک رویه‌ای 1-27` | 0 | ⬜ |
-| `TOOL-120.02` | 28–39 | تابع | `check` | 0 | ⬜ |
-| `TOOL-120.03` | 40–150 | ناحیه | `بلوک رویه‌ای 40-150` | 3 | ⬜ |
+| `TOOL-120.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-120.02` | 22–32 | تابع | `check` | 0 | ⬜ |
+| `TOOL-120.03` | 33–69 | ناحیه | `بلوک رویه‌ای 33-69` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-121</b> — <code>tools/test_cd_dvd_user_picker_offline.php</code> (69 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
+<summary><b>TOOL-121</b> — <code>tools/test_column_detect_offline.php</code> (285 خط، 19 آدرس، بازبینی‌شده 0/19)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-121.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-121.02` | 22–32 | تابع | `check` | 0 | ⬜ |
-| `TOOL-121.03` | 33–69 | ناحیه | `بلوک رویه‌ای 33-69` | 0 | ⬜ |
+| `TOOL-121.01` | 1–30 | ناحیه | `بلوک رویه‌ای 1-30` | 0 | ⬜ |
+| `TOOL-121.02` | 31–31 | ناحیه | `Isolated functions log expected ALTER failures thr` | 0 | ⬜ |
+| `TOOL-121.03` | 32–35 | تابع | `app_error_log` | 0 | ⬜ |
+| `TOOL-121.04` | 37–48 | تابع | `check` | 0 | ⬜ |
+| `TOOL-121.05` | 50–72 | تابع | `grab` | 0 | ⬜ |
+| `TOOL-121.06` | 74–96 | کلاس | `FakeStatement` | 0 | ⬜ |
+| `TOOL-121.07` | 98–130 | کلاس | `FakeDb` | 4 | ⬜ |
+| `TOOL-121.08` | 131–132 | ناحیه | `بلوک رویه‌ای 131-132` | 0 | ⬜ |
+| `TOOL-121.09` | 133–137 | تابع | `db` | 0 | ⬜ |
+| `TOOL-121.10` | 138–144 | ناحیه | `بلوک رویه‌ای 138-144` | 4 | ⬜ |
+| `TOOL-121.11` | 145–146 | ناحیه | `دیتابیس زنده در دسترس نیست → مسیر دوم (db_table_co` | 0 | ⬜ |
+| `TOOL-121.12` | 147–151 | تابع | `db_table_columns` | 0 | ⬜ |
+| `TOOL-121.13` | 152–161 | ناحیه | `بلوک رویه‌ای 152-161` | 0 | ⬜ |
+| `TOOL-121.14` | 162–162 | ناحیه | `تابع قبلی قابل بازتعریف نیست؛ همان تابع از مسیر دو` | 0 | ⬜ |
+| `TOOL-121.15` | 163–164 | ناحیه | `(این جدول در آزمون‌های آفلاین با SQLite ساخته می‌ش` | 0 | ⬜ |
+| `TOOL-121.16` | 165–235 | ناحیه | `شبیه‌سازی شکل فهرست با یک آرایه موقت: تابع با (arr` | 4 | ⬜ |
+| `TOOL-121.17` | 236–247 | ناحیه | `۷-الف) ستون نیست، ALTER موفق ⇒ باید true برگردد (ق` | 0 | ⬜ |
+| `TOOL-121.18` | 248–254 | ناحیه | `۷-ب) ستون هست ⇒ هیچ ALTER نباید زده شود (سناریوی و` | 0 | ⬜ |
+| `TOOL-121.19` | 255–285 | ناحیه | `۷-ج) ستون نیست و دسترسی ALTER هم نیست ⇒ پیام روشن ` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-122</b> — <code>tools/test_column_detect_offline.php</code> (285 خط، 19 آدرس، بازبینی‌شده 0/19)</summary>
+<summary><b>TOOL-122</b> — <code>tools/test_cron_synthetic.php</code> (214 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-122.01` | 1–30 | ناحیه | `بلوک رویه‌ای 1-30` | 0 | ⬜ |
-| `TOOL-122.02` | 31–31 | ناحیه | `Isolated functions log expected ALTER failures thr` | 0 | ⬜ |
-| `TOOL-122.03` | 32–35 | تابع | `app_error_log` | 0 | ⬜ |
-| `TOOL-122.04` | 37–48 | تابع | `check` | 0 | ⬜ |
-| `TOOL-122.05` | 50–72 | تابع | `grab` | 0 | ⬜ |
-| `TOOL-122.06` | 74–96 | کلاس | `FakeStatement` | 0 | ⬜ |
-| `TOOL-122.07` | 98–130 | کلاس | `FakeDb` | 4 | ⬜ |
-| `TOOL-122.08` | 131–132 | ناحیه | `بلوک رویه‌ای 131-132` | 0 | ⬜ |
-| `TOOL-122.09` | 133–137 | تابع | `db` | 0 | ⬜ |
-| `TOOL-122.10` | 138–144 | ناحیه | `بلوک رویه‌ای 138-144` | 4 | ⬜ |
-| `TOOL-122.11` | 145–146 | ناحیه | `دیتابیس زنده در دسترس نیست → مسیر دوم (db_table_co` | 0 | ⬜ |
-| `TOOL-122.12` | 147–151 | تابع | `db_table_columns` | 0 | ⬜ |
-| `TOOL-122.13` | 152–161 | ناحیه | `بلوک رویه‌ای 152-161` | 0 | ⬜ |
-| `TOOL-122.14` | 162–162 | ناحیه | `تابع قبلی قابل بازتعریف نیست؛ همان تابع از مسیر دو` | 0 | ⬜ |
-| `TOOL-122.15` | 163–164 | ناحیه | `(این جدول در آزمون‌های آفلاین با SQLite ساخته می‌ش` | 0 | ⬜ |
-| `TOOL-122.16` | 165–235 | ناحیه | `شبیه‌سازی شکل فهرست با یک آرایه موقت: تابع با (arr` | 4 | ⬜ |
-| `TOOL-122.17` | 236–247 | ناحیه | `۷-الف) ستون نیست، ALTER موفق ⇒ باید true برگردد (ق` | 0 | ⬜ |
-| `TOOL-122.18` | 248–254 | ناحیه | `۷-ب) ستون هست ⇒ هیچ ALTER نباید زده شود (سناریوی و` | 0 | ⬜ |
-| `TOOL-122.19` | 255–285 | ناحیه | `۷-ج) ستون نیست و دسترسی ALTER هم نیست ⇒ پیام روشن ` | 0 | ⬜ |
+| `TOOL-122.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
+| `TOOL-122.02` | 26–34 | تابع | `cron_assert` | 0 | ⬜ |
+| `TOOL-122.03` | 36–53 | تابع | `cron_run` | 4 | ⬜ |
+| `TOOL-122.04` | 55–80 | تابع | `cron_insert_ticket` | 6 | ⬜ |
+| `TOOL-122.05` | 82–89 | تابع | `cron_run_assert` | 0 | ⬜ |
+| `TOOL-122.06` | 90–214 | ناحیه | `بلوک رویه‌ای 90-214` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-123</b> — <code>tools/test_cron_synthetic.php</code> (214 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-123</b> — <code>tools/test_date_input_offline.php</code> (153 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-123.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
-| `TOOL-123.02` | 26–34 | تابع | `cron_assert` | 0 | ⬜ |
-| `TOOL-123.03` | 36–53 | تابع | `cron_run` | 4 | ⬜ |
-| `TOOL-123.04` | 55–80 | تابع | `cron_insert_ticket` | 6 | ⬜ |
-| `TOOL-123.05` | 82–89 | تابع | `cron_run_assert` | 0 | ⬜ |
-| `TOOL-123.06` | 90–214 | ناحیه | `بلوک رویه‌ای 90-214` | 6 | ⬜ |
+| `TOOL-123.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-123.02` | 22–59 | تابع | `extractFunction` | 0 | ⬜ |
+| `TOOL-123.03` | 60–64 | ناحیه | `بلوک رویه‌ای 60-64` | 0 | ⬜ |
+| `TOOL-123.04` | 65–67 | ناحیه | `مبدل خود سامانه با نام مرجع (تا مسیر پشتیبان محلی ` | 4 | ⬜ |
+| `TOOL-123.05` | 68–75 | ناحیه | `توابع فایل فیش غذا (food_ticket_parse_date در نبود` | 4 | ⬜ |
+| `TOOL-123.06` | 76–86 | تابع | `check` | 0 | ⬜ |
+| `TOOL-123.07` | 87–153 | ناحیه | `بلوک رویه‌ای 87-153` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-124</b> — <code>tools/test_date_input_offline.php</code> (153 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-124</b> — <code>tools/test_delivery_flow_offline.php</code> (222 خط، 12 آدرس، بازبینی‌شده 0/12)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-124.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-124.02` | 22–59 | تابع | `extractFunction` | 0 | ⬜ |
-| `TOOL-124.03` | 60–64 | ناحیه | `بلوک رویه‌ای 60-64` | 0 | ⬜ |
-| `TOOL-124.04` | 65–67 | ناحیه | `مبدل خود سامانه با نام مرجع (تا مسیر پشتیبان محلی ` | 4 | ⬜ |
-| `TOOL-124.05` | 68–75 | ناحیه | `توابع فایل فیش غذا (food_ticket_parse_date در نبود` | 4 | ⬜ |
-| `TOOL-124.06` | 76–86 | تابع | `check` | 0 | ⬜ |
-| `TOOL-124.07` | 87–153 | ناحیه | `بلوک رویه‌ای 87-153` | 3 | ⬜ |
+| `TOOL-124.01` | 1–28 | ناحیه | `بلوک رویه‌ای 1-28` | 0 | ⬜ |
+| `TOOL-124.02` | 29–40 | تابع | `check` | 0 | ⬜ |
+| `TOOL-124.03` | 41–42 | ناحیه | `بلوک رویه‌ای 41-42` | 0 | ⬜ |
+| `TOOL-124.04` | 43–79 | کلاس | `MysqlishSqlite` | 4 | ⬜ |
+| `TOOL-124.05` | 80–91 | ناحیه | `بلوک رویه‌ای 80-91` | 5 | ⬜ |
+| `TOOL-124.06` | 92–96 | تابع | `db` | 0 | ⬜ |
+| `TOOL-124.07` | 98–107 | تابع | `db_table_columns` | 0 | ⬜ |
+| `TOOL-124.08` | 108–110 | ناحیه | `بلوک رویه‌ای 108-110` | 0 | ⬜ |
+| `TOOL-124.09` | 111–114 | تابع | `activity_log` | 0 | ⬜ |
+| `TOOL-124.10` | 116–138 | تابع | `grab` | 0 | ⬜ |
+| `TOOL-124.11` | 139–198 | ناحیه | `بلوک رویه‌ای 139-198` | 5 | ⬜ |
+| `TOOL-124.12` | 199–222 | ناحیه | `در SQLite امکان ALTER ADD COLUMN هست → سامانه خودش` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-125</b> — <code>tools/test_delivery_flow_offline.php</code> (222 خط، 12 آدرس، بازبینی‌شده 0/12)</summary>
+<summary><b>TOOL-125</b> — <code>tools/test_employees_import_offline.php</code> (276 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-125.01` | 1–28 | ناحیه | `بلوک رویه‌ای 1-28` | 0 | ⬜ |
-| `TOOL-125.02` | 29–40 | تابع | `check` | 0 | ⬜ |
-| `TOOL-125.03` | 41–42 | ناحیه | `بلوک رویه‌ای 41-42` | 0 | ⬜ |
-| `TOOL-125.04` | 43–79 | کلاس | `MysqlishSqlite` | 4 | ⬜ |
-| `TOOL-125.05` | 80–91 | ناحیه | `بلوک رویه‌ای 80-91` | 5 | ⬜ |
-| `TOOL-125.06` | 92–96 | تابع | `db` | 0 | ⬜ |
-| `TOOL-125.07` | 98–107 | تابع | `db_table_columns` | 0 | ⬜ |
-| `TOOL-125.08` | 108–110 | ناحیه | `بلوک رویه‌ای 108-110` | 0 | ⬜ |
-| `TOOL-125.09` | 111–114 | تابع | `activity_log` | 0 | ⬜ |
-| `TOOL-125.10` | 116–138 | تابع | `grab` | 0 | ⬜ |
-| `TOOL-125.11` | 139–198 | ناحیه | `بلوک رویه‌ای 139-198` | 5 | ⬜ |
-| `TOOL-125.12` | 199–222 | ناحیه | `در SQLite امکان ALTER ADD COLUMN هست → سامانه خودش` | 0 | ⬜ |
+| `TOOL-125.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
+| `TOOL-125.02` | 27–37 | تابع | `check` | 0 | ⬜ |
+| `TOOL-125.03` | 38–40 | ناحیه | `بلوک رویه‌ای 38-40` | 0 | ⬜ |
+| `TOOL-125.04` | 41–41 | ناحیه | `تابع bootstrap که ایمپورت برای نرمال‌سازی کد پرسنل` | 0 | ⬜ |
+| `TOOL-125.05` | 42–47 | تابع | `normalize_employee_number` | 0 | ⬜ |
+| `TOOL-125.06` | 48–50 | ناحیه | `بلوک رویه‌ای 48-50` | 0 | ⬜ |
+| `TOOL-125.07` | 51–73 | تابع | `db` | 4 | ⬜ |
+| `TOOL-125.08` | 74–76 | ناحیه | `بلوک رویه‌ای 74-76` | 0 | ⬜ |
+| `TOOL-125.09` | 77–120 | تابع | `make_xlsx` | 0 | ⬜ |
+| `TOOL-125.10` | 121–276 | ناحیه | `بلوک رویه‌ای 121-276` | **14** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-126</b> — <code>tools/test_employees_import_offline.php</code> (276 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-126</b> — <code>tools/test_expert_scope_runtime.php</code> (81 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-126.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
-| `TOOL-126.02` | 27–37 | تابع | `check` | 0 | ⬜ |
-| `TOOL-126.03` | 38–40 | ناحیه | `بلوک رویه‌ای 38-40` | 0 | ⬜ |
-| `TOOL-126.04` | 41–41 | ناحیه | `تابع bootstrap که ایمپورت برای نرمال‌سازی کد پرسنل` | 0 | ⬜ |
-| `TOOL-126.05` | 42–47 | تابع | `normalize_employee_number` | 0 | ⬜ |
-| `TOOL-126.06` | 48–50 | ناحیه | `بلوک رویه‌ای 48-50` | 0 | ⬜ |
-| `TOOL-126.07` | 51–73 | تابع | `db` | 4 | ⬜ |
-| `TOOL-126.08` | 74–76 | ناحیه | `بلوک رویه‌ای 74-76` | 0 | ⬜ |
-| `TOOL-126.09` | 77–120 | تابع | `make_xlsx` | 0 | ⬜ |
-| `TOOL-126.10` | 121–276 | ناحیه | `بلوک رویه‌ای 121-276` | **14** | ⬜ |
+| `TOOL-126.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-126.02` | 22–22 | ناحیه | `اگر پایگاه‌داده در دسترس نیست، این تست باید **رد ش` | 0 | ⬜ |
+| `TOOL-126.03` | 23–23 | ناحیه | `دلیل: در CI و روی کلون تازه، سرویس دیتابیس معمولاً` | 0 | ⬜ |
+| `TOOL-126.04` | 24–43 | ناحیه | `کل مجموعهٔ آزمون‌ها را قرمز می‌کند، در حالی که هیچ` | 0 | ⬜ |
+| `TOOL-126.05` | 44–44 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-126.06` | 45–45 | تابع | `setset` | 1 | ⬜ |
+| `TOOL-126.07` | 46–81 | ناحیه | `بلوک رویه‌ای 46-81` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-127</b> — <code>tools/test_expert_scope_runtime.php</code> (81 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-127</b> — <code>tools/test_explain_alarms_offline.php</code> (97 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-127.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-127.02` | 22–22 | ناحیه | `اگر پایگاه‌داده در دسترس نیست، این تست باید **رد ش` | 0 | ⬜ |
-| `TOOL-127.03` | 23–23 | ناحیه | `دلیل: در CI و روی کلون تازه، سرویس دیتابیس معمولاً` | 0 | ⬜ |
-| `TOOL-127.04` | 24–43 | ناحیه | `کل مجموعهٔ آزمون‌ها را قرمز می‌کند، در حالی که هیچ` | 0 | ⬜ |
-| `TOOL-127.05` | 44–44 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-127.06` | 45–45 | تابع | `setset` | 1 | ⬜ |
-| `TOOL-127.07` | 46–81 | ناحیه | `بلوک رویه‌ای 46-81` | 0 | ⬜ |
+| `TOOL-127.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 1 | ⬜ |
+| `TOOL-127.02` | 19–29 | تابع | `check` | 0 | ⬜ |
+| `TOOL-127.03` | 30–40 | ناحیه | `بلوک رویه‌ای 30-40` | 3 | ⬜ |
+| `TOOL-127.04` | 41–41 | ناحیه | `فقط «کد» را می‌سنجیم نه متن توضیحی: کامنت‌های // و` | 0 | ⬜ |
+| `TOOL-127.05` | 42–44 | ناحیه | `را کنار می‌گذاریم، بعد دنبال SQL نوشتنی و توابع نو` | 0 | ⬜ |
+| `TOOL-127.06` | 45–51 | ناحیه | `fwrite(STDERR, ...) نوشتن در سیستم نیست، فقط پیام ` | 4 | ⬜ |
+| `TOOL-127.07` | 52–97 | ناحیه | `SQL نوشتنی فقط اگر خارج از رشتهٔ توضیحی باشد (در e` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-128</b> — <code>tools/test_explain_alarms_offline.php</code> (97 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-128</b> — <code>tools/test_food_dupes_offline.php</code> (168 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-128.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 1 | ⬜ |
-| `TOOL-128.02` | 19–29 | تابع | `check` | 0 | ⬜ |
-| `TOOL-128.03` | 30–40 | ناحیه | `بلوک رویه‌ای 30-40` | 3 | ⬜ |
-| `TOOL-128.04` | 41–41 | ناحیه | `فقط «کد» را می‌سنجیم نه متن توضیحی: کامنت‌های // و` | 0 | ⬜ |
-| `TOOL-128.05` | 42–44 | ناحیه | `را کنار می‌گذاریم، بعد دنبال SQL نوشتنی و توابع نو` | 0 | ⬜ |
-| `TOOL-128.06` | 45–51 | ناحیه | `fwrite(STDERR, ...) نوشتن در سیستم نیست، فقط پیام ` | 4 | ⬜ |
-| `TOOL-128.07` | 52–97 | ناحیه | `SQL نوشتنی فقط اگر خارج از رشتهٔ توضیحی باشد (در e` | 6 | ⬜ |
+| `TOOL-128.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
+| `TOOL-128.02` | 4–4 | ناحیه | `آزمون آفلاین: (۱) خطای ltrim با کلید عددی در نقشهٔ` | 0 | ⬜ |
+| `TOOL-128.03` | 5–8 | ناحیه | `توابع از فایل‌های اصلی استخراج می‌شوند و دیتابیس S` | 0 | ⬜ |
+| `TOOL-128.04` | 9–29 | تابع | `extract_php_function` | 0 | ⬜ |
+| `TOOL-128.05` | 30–39 | ناحیه | `بلوک رویه‌ای 30-39` | 4 | ⬜ |
+| `TOOL-128.06` | 40–43 | تابع | `db` | 0 | ⬜ |
+| `TOOL-128.07` | 44–47 | تابع | `food_order_schema_ensure` | 0 | ⬜ |
+| `TOOL-128.08` | 48–51 | تابع | `cfg` | 0 | ⬜ |
+| `TOOL-128.09` | 52–55 | تابع | `lac_default_hash` | 0 | ⬜ |
+| `TOOL-128.10` | 56–70 | ناحیه | `بلوک رویه‌ای 56-70` | 4 | ⬜ |
+| `TOOL-128.11` | 71–81 | تابع | `check` | 0 | ⬜ |
+| `TOOL-128.12` | 83–100 | ناحیه | `بخش ۱: نقشهٔ سفارش با کلید عددی و کد ملی تکراری (ق` | 5 | ⬜ |
+| `TOOL-128.13` | 101–168 | ناحیه | `بخش ۲: کد ملی یکتا در ثبت و ویرایش کارمند` | **10** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-129</b> — <code>tools/test_food_dupes_offline.php</code> (168 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
+<summary><b>TOOL-129</b> — <code>tools/test_food_group_logic_offline.php</code> (133 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-129.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-129.02` | 4–4 | ناحیه | `آزمون آفلاین: (۱) خطای ltrim با کلید عددی در نقشهٔ` | 0 | ⬜ |
-| `TOOL-129.03` | 5–8 | ناحیه | `توابع از فایل‌های اصلی استخراج می‌شوند و دیتابیس S` | 0 | ⬜ |
-| `TOOL-129.04` | 9–29 | تابع | `extract_php_function` | 0 | ⬜ |
-| `TOOL-129.05` | 30–39 | ناحیه | `بلوک رویه‌ای 30-39` | 4 | ⬜ |
-| `TOOL-129.06` | 40–43 | تابع | `db` | 0 | ⬜ |
-| `TOOL-129.07` | 44–47 | تابع | `food_order_schema_ensure` | 0 | ⬜ |
-| `TOOL-129.08` | 48–51 | تابع | `cfg` | 0 | ⬜ |
-| `TOOL-129.09` | 52–55 | تابع | `lac_default_hash` | 0 | ⬜ |
-| `TOOL-129.10` | 56–70 | ناحیه | `بلوک رویه‌ای 56-70` | 4 | ⬜ |
-| `TOOL-129.11` | 71–81 | تابع | `check` | 0 | ⬜ |
-| `TOOL-129.12` | 83–100 | ناحیه | `بخش ۱: نقشهٔ سفارش با کلید عددی و کد ملی تکراری (ق` | 5 | ⬜ |
-| `TOOL-129.13` | 101–168 | ناحیه | `بخش ۲: کد ملی یکتا در ثبت و ویرایش کارمند` | **10** | ⬜ |
+| `TOOL-129.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
+| `TOOL-129.02` | 19–20 | ناحیه | `جایگزین‌های حداقلی توابع کمکی (همان قرارداد food-t` | 0 | ⬜ |
+| `TOOL-129.03` | 21–29 | تابع | `food_ticket_normalize_digits` | 0 | ⬜ |
+| `TOOL-129.04` | 30–31 | ناحیه | `بلوک رویه‌ای 30-31` | 0 | ⬜ |
+| `TOOL-129.05` | 32–46 | تابع | `food_ticket_code` | 0 | ⬜ |
+| `TOOL-129.06` | 47–48 | ناحیه | `بلوک رویه‌ای 47-48` | 0 | ⬜ |
+| `TOOL-129.07` | 49–52 | تابع | `food_ticket_digits` | 0 | ⬜ |
+| `TOOL-129.08` | 53–82 | ناحیه | `بلوک رویه‌ای 53-82` | 0 | ⬜ |
+| `TOOL-129.09` | 83–99 | ناحیه | `۱) محاسبهٔ حاضر/غایب/واجد شرایط/بدون سفارش/فیش‌گرف` | 0 | ⬜ |
+| `TOOL-129.10` | 100–103 | ناحیه | `۲) عضوی که قبلاً فیش گرفته دوباره واجد شرایط نمی‌ش` | 0 | ⬜ |
+| `TOOL-129.11` | 104–110 | ناحیه | `۳) استقلال تاریخ‌ها: با همان اعضا و بدون غیبت، در ` | 0 | ⬜ |
+| `TOOL-129.12` | 111–114 | ناحیه | `۴) خالص بودن تابع: اجرای دوباره با همان ورودی‌ها ن` | 0 | ⬜ |
+| `TOOL-129.13` | 115–118 | ناحیه | `۵) گروه بدون عضو` | 0 | ⬜ |
+| `TOOL-129.14` | 119–122 | ناحیه | `۶) غیبت بر سفارش اولویت دارد (کسی که سفارش دارد ول` | 0 | ⬜ |
+| `TOOL-129.15` | 123–125 | ناحیه | `۷) نرمال‌سازی کد ملی (فارسی/صفر ابتدایی) در کلید ف` | 0 | ⬜ |
+| `TOOL-129.16` | 126–126 | ناحیه | `نکته: موتور فیش (food_ticket_decide_punch) هم از f` | 0 | ⬜ |
+| `TOOL-129.17` | 127–133 | ناحیه | `حفظ می‌کند؛ پس کلیدهای گروهی و فردی دقیقاً یکسان س` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-130</b> — <code>tools/test_food_group_logic_offline.php</code> (133 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TOOL-130</b> — <code>tools/test_food_group_representative.php</code> (517 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-130.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
-| `TOOL-130.02` | 19–20 | ناحیه | `جایگزین‌های حداقلی توابع کمکی (همان قرارداد food-t` | 0 | ⬜ |
-| `TOOL-130.03` | 21–29 | تابع | `food_ticket_normalize_digits` | 0 | ⬜ |
-| `TOOL-130.04` | 30–31 | ناحیه | `بلوک رویه‌ای 30-31` | 0 | ⬜ |
-| `TOOL-130.05` | 32–46 | تابع | `food_ticket_code` | 0 | ⬜ |
-| `TOOL-130.06` | 47–48 | ناحیه | `بلوک رویه‌ای 47-48` | 0 | ⬜ |
-| `TOOL-130.07` | 49–52 | تابع | `food_ticket_digits` | 0 | ⬜ |
-| `TOOL-130.08` | 53–82 | ناحیه | `بلوک رویه‌ای 53-82` | 0 | ⬜ |
-| `TOOL-130.09` | 83–99 | ناحیه | `۱) محاسبهٔ حاضر/غایب/واجد شرایط/بدون سفارش/فیش‌گرف` | 0 | ⬜ |
-| `TOOL-130.10` | 100–103 | ناحیه | `۲) عضوی که قبلاً فیش گرفته دوباره واجد شرایط نمی‌ش` | 0 | ⬜ |
-| `TOOL-130.11` | 104–110 | ناحیه | `۳) استقلال تاریخ‌ها: با همان اعضا و بدون غیبت، در ` | 0 | ⬜ |
-| `TOOL-130.12` | 111–114 | ناحیه | `۴) خالص بودن تابع: اجرای دوباره با همان ورودی‌ها ن` | 0 | ⬜ |
-| `TOOL-130.13` | 115–118 | ناحیه | `۵) گروه بدون عضو` | 0 | ⬜ |
-| `TOOL-130.14` | 119–122 | ناحیه | `۶) غیبت بر سفارش اولویت دارد (کسی که سفارش دارد ول` | 0 | ⬜ |
-| `TOOL-130.15` | 123–125 | ناحیه | `۷) نرمال‌سازی کد ملی (فارسی/صفر ابتدایی) در کلید ف` | 0 | ⬜ |
-| `TOOL-130.16` | 126–126 | ناحیه | `نکته: موتور فیش (food_ticket_decide_punch) هم از f` | 0 | ⬜ |
-| `TOOL-130.17` | 127–133 | ناحیه | `حفظ می‌کند؛ پس کلیدهای گروهی و فردی دقیقاً یکسان س` | 0 | ⬜ |
+| `TOOL-130.01` | 1–517 | ناحیه | `بلوک رویه‌ای 1-517` | **16** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-131</b> — <code>tools/test_food_group_representative.php</code> (517 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-131</b> — <code>tools/test_food_groups.php</code> (205 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-131.01` | 1–517 | ناحیه | `بلوک رویه‌ای 1-517` | **16** | ⬜ |
+| `TOOL-131.01` | 1–205 | ناحیه | `بلوک رویه‌ای 1-205` | **10** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-132</b> — <code>tools/test_food_groups.php</code> (205 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-132</b> — <code>tools/test_food_guest_request_deadline_offline.php</code> (80 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-132.01` | 1–205 | ناحیه | `بلوک رویه‌ای 1-205` | **10** | ⬜ |
+| `TOOL-132.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
+| `TOOL-132.02` | 4–6 | ناحیه | `آزمون آفلاین مهلت ثبت سفارش مهمان در همان روز؛ بدو` | 0 | ⬜ |
+| `TOOL-132.03` | 7–27 | تابع | `extract_php_function` | 0 | ⬜ |
+| `TOOL-132.04` | 28–29 | ناحیه | `بلوک رویه‌ای 28-29` | 0 | ⬜ |
+| `TOOL-132.05` | 30–33 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-132.06` | 34–48 | ناحیه | `بلوک رویه‌ای 34-48` | 4 | ⬜ |
+| `TOOL-132.07` | 49–54 | تابع | `check` | 0 | ⬜ |
+| `TOOL-132.08` | 55–58 | تابع | `moment` | 0 | ⬜ |
+| `TOOL-132.09` | 59–80 | ناحیه | `بلوک رویه‌ای 59-80` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-133</b> — <code>tools/test_food_guest_request_deadline_offline.php</code> (80 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TOOL-133</b> — <code>tools/test_food_guest_requests.php</code> (149 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `TOOL-133.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-133.02` | 4–6 | ناحیه | `آزمون آفلاین مهلت ثبت سفارش مهمان در همان روز؛ بدو` | 0 | ⬜ |
-| `TOOL-133.03` | 7–27 | تابع | `extract_php_function` | 0 | ⬜ |
-| `TOOL-133.04` | 28–29 | ناحیه | `بلوک رویه‌ای 28-29` | 0 | ⬜ |
-| `TOOL-133.05` | 30–33 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-133.06` | 34–48 | ناحیه | `بلوک رویه‌ای 34-48` | 4 | ⬜ |
-| `TOOL-133.07` | 49–54 | تابع | `check` | 0 | ⬜ |
-| `TOOL-133.08` | 55–58 | تابع | `moment` | 0 | ⬜ |
-| `TOOL-133.09` | 59–80 | ناحیه | `بلوک رویه‌ای 59-80` | 0 | ⬜ |
+| `TOOL-133.02` | 4–4 | ناحیه | `آزمون واقعی (نیاز به دیتابیس تست و ITSM_CONFIG_PAT` | 0 | ⬜ |
+| `TOOL-133.03` | 5–17 | ناحیه | `لغو، گزارش با فیلتر معاونت، و سقف حالت «درخواست مه` | 0 | ⬜ |
+| `TOOL-133.04` | 18–23 | تابع | `check` | 0 | ⬜ |
+| `TOOL-133.05` | 24–32 | تابع | `expect_error` | 0 | ⬜ |
+| `TOOL-133.06` | 33–40 | ناحیه | `بلوک رویه‌ای 33-40` | 5 | ⬜ |
+| `TOOL-133.07` | 41–59 | ناحیه | `چارت آزمایشی: دو معاونت؛ زیر معاونت اول یک اداره (` | 1 | ⬜ |
+| `TOOL-133.08` | 60–60 | ناحیه | `نکتهٔ طراحی (مبنای فعلی کد): مجوز ثبت مهمان نقش‌مح` | 0 | ⬜ |
+| `TOOL-133.09` | 61–61 | ناحیه | `primary_admin, supervisor, support_manager, manage` | 0 | ⬜ |
+| `TOOL-133.10` | 62–76 | ناحیه | `چارت فقط «معاونت لازم برای ثبت» را تعیین می‌کند (چ` | 0 | ⬜ |
+| `TOOL-133.11` | 77–99 | ناحیه | `مقدار ارسالی فرم برای معاونت نادیده گرفته می‌شود` | 0 | ⬜ |
+| `TOOL-133.12` | 100–104 | ناحیه | `سقف حالت درخواست مهمان` | 0 | ⬜ |
+| `TOOL-133.13` | 105–120 | ناحیه | `گزارش با فیلتر معاونت` | 0 | ⬜ |
+| `TOOL-133.14` | 121–125 | ناحیه | `فهرست: معاونت کاربر در پاسخ` | 0 | ⬜ |
+| `TOOL-133.15` | 126–140 | ناحیه | `گزارش مهمان لغوشده‌ها را نگه می‌دارد (پنل: ردیف «ل` | 0 | ⬜ |
+| `TOOL-133.16` | 141–149 | ناحیه | `پاک‌سازی` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-134</b> — <code>tools/test_food_guest_requests.php</code> (149 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
+<summary><b>TOOL-134</b> — <code>tools/test_food_order_range_offline.php</code> (100 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `TOOL-134.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-134.02` | 4–4 | ناحیه | `آزمون واقعی (نیاز به دیتابیس تست و ITSM_CONFIG_PAT` | 0 | ⬜ |
-| `TOOL-134.03` | 5–17 | ناحیه | `لغو، گزارش با فیلتر معاونت، و سقف حالت «درخواست مه` | 0 | ⬜ |
-| `TOOL-134.04` | 18–23 | تابع | `check` | 0 | ⬜ |
-| `TOOL-134.05` | 24–32 | تابع | `expect_error` | 0 | ⬜ |
-| `TOOL-134.06` | 33–40 | ناحیه | `بلوک رویه‌ای 33-40` | 5 | ⬜ |
-| `TOOL-134.07` | 41–59 | ناحیه | `چارت آزمایشی: دو معاونت؛ زیر معاونت اول یک اداره (` | 1 | ⬜ |
-| `TOOL-134.08` | 60–60 | ناحیه | `نکتهٔ طراحی (مبنای فعلی کد): مجوز ثبت مهمان نقش‌مح` | 0 | ⬜ |
-| `TOOL-134.09` | 61–61 | ناحیه | `primary_admin, supervisor, support_manager, manage` | 0 | ⬜ |
-| `TOOL-134.10` | 62–76 | ناحیه | `چارت فقط «معاونت لازم برای ثبت» را تعیین می‌کند (چ` | 0 | ⬜ |
-| `TOOL-134.11` | 77–99 | ناحیه | `مقدار ارسالی فرم برای معاونت نادیده گرفته می‌شود` | 0 | ⬜ |
-| `TOOL-134.12` | 100–104 | ناحیه | `سقف حالت درخواست مهمان` | 0 | ⬜ |
-| `TOOL-134.13` | 105–120 | ناحیه | `گزارش با فیلتر معاونت` | 0 | ⬜ |
-| `TOOL-134.14` | 121–125 | ناحیه | `فهرست: معاونت کاربر در پاسخ` | 0 | ⬜ |
-| `TOOL-134.15` | 126–140 | ناحیه | `گزارش مهمان لغوشده‌ها را نگه می‌دارد (پنل: ردیف «ل` | 0 | ⬜ |
-| `TOOL-134.16` | 141–149 | ناحیه | `پاک‌سازی` | 5 | ⬜ |
+| `TOOL-134.02` | 4–4 | ناحیه | `آزمون آفلاین بازهٔ فهرست سفارش‌های غذا (my-orders ` | 0 | ⬜ |
+| `TOOL-134.03` | 5–8 | ناحیه | `توابع را مستقیم از فایل‌های اصلی استخراج می‌کند تا` | 0 | ⬜ |
+| `TOOL-134.04` | 9–30 | تابع | `extract_php_function` | 0 | ⬜ |
+| `TOOL-134.05` | 31–44 | ناحیه | `بلوک رویه‌ای 31-44` | 4 | ⬜ |
+| `TOOL-134.06` | 45–55 | تابع | `check` | 0 | ⬜ |
+| `TOOL-134.07` | 56–64 | تابع | `throws` | 0 | ⬜ |
+| `TOOL-134.08` | 66–75 | ناحیه | `۱. تبدیل تاریخ ورودی` | 0 | ⬜ |
+| `TOOL-134.09` | 76–88 | ناحیه | `۲. پیش‌فرض: از امروز تا پایان ماه شمسی بعد (سفارش ` | 5 | ⬜ |
+| `TOOL-134.10` | 89–100 | ناحیه | `۳. بازهٔ دلخواه` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-135</b> — <code>tools/test_food_order_range_offline.php</code> (100 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-135</b> — <code>tools/test_food_org_groups_offline.php</code> (102 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-135.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-135.02` | 4–4 | ناحیه | `آزمون آفلاین بازهٔ فهرست سفارش‌های غذا (my-orders ` | 0 | ⬜ |
-| `TOOL-135.03` | 5–8 | ناحیه | `توابع را مستقیم از فایل‌های اصلی استخراج می‌کند تا` | 0 | ⬜ |
-| `TOOL-135.04` | 9–30 | تابع | `extract_php_function` | 0 | ⬜ |
-| `TOOL-135.05` | 31–44 | ناحیه | `بلوک رویه‌ای 31-44` | 4 | ⬜ |
-| `TOOL-135.06` | 45–55 | تابع | `check` | 0 | ⬜ |
-| `TOOL-135.07` | 56–64 | تابع | `throws` | 0 | ⬜ |
-| `TOOL-135.08` | 66–75 | ناحیه | `۱. تبدیل تاریخ ورودی` | 0 | ⬜ |
-| `TOOL-135.09` | 76–88 | ناحیه | `۲. پیش‌فرض: از امروز تا پایان ماه شمسی بعد (سفارش ` | 5 | ⬜ |
-| `TOOL-135.10` | 89–100 | ناحیه | `۳. بازهٔ دلخواه` | 0 | ⬜ |
+| `TOOL-135.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
+| `TOOL-135.02` | 17–21 | تابع | `check` | 0 | ⬜ |
+| `TOOL-135.03` | 22–50 | ناحیه | `بلوک رویه‌ای 22-50` | 0 | ⬜ |
+| `TOOL-135.04` | 51–51 | ناحیه | `خلاصه/فوتر حذف شد، ولی تضمین «هر ردیف در یک گروه» ` | 0 | ⬜ |
+| `TOOL-135.05` | 52–52 | ناحیه | `split() هر ردیف را بی‌قید در یکی از سبدها می‌ریزد ` | 0 | ⬜ |
+| `TOOL-135.06` | 53–81 | ناحیه | `خودش می‌سازد؛ پس شمار ردیف‌های گروه‌ها همیشه = شما` | 0 | ⬜ |
+| `TOOL-135.07` | 82–84 | ناحیه | `خواستهٔ کاربر: «بینشون دیگه هیچی نباشه» — نه چیپ خ` | 0 | ⬜ |
+| `TOOL-135.08` | 85–85 | ناحیه | `یادداشت: از مرحلهٔ پنجم، نمایش سرشاخه‌ها از org_gr` | 0 | ⬜ |
+| `TOOL-135.09` | 86–102 | ناحیه | `انتظار قدیمی «نام خام چارت» برای واحد مستقل به‌روز` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-136</b> — <code>tools/test_food_org_groups_offline.php</code> (102 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TOOL-136</b> — <code>tools/test_food_personnel_link_offline.php</code> (275 خط، 22 آدرس، بازبینی‌شده 0/22)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-136.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
-| `TOOL-136.02` | 17–21 | تابع | `check` | 0 | ⬜ |
-| `TOOL-136.03` | 22–50 | ناحیه | `بلوک رویه‌ای 22-50` | 0 | ⬜ |
-| `TOOL-136.04` | 51–51 | ناحیه | `خلاصه/فوتر حذف شد، ولی تضمین «هر ردیف در یک گروه» ` | 0 | ⬜ |
-| `TOOL-136.05` | 52–52 | ناحیه | `split() هر ردیف را بی‌قید در یکی از سبدها می‌ریزد ` | 0 | ⬜ |
-| `TOOL-136.06` | 53–81 | ناحیه | `خودش می‌سازد؛ پس شمار ردیف‌های گروه‌ها همیشه = شما` | 0 | ⬜ |
-| `TOOL-136.07` | 82–84 | ناحیه | `خواستهٔ کاربر: «بینشون دیگه هیچی نباشه» — نه چیپ خ` | 0 | ⬜ |
-| `TOOL-136.08` | 85–85 | ناحیه | `یادداشت: از مرحلهٔ پنجم، نمایش سرشاخه‌ها از org_gr` | 0 | ⬜ |
-| `TOOL-136.09` | 86–102 | ناحیه | `انتظار قدیمی «نام خام چارت» برای واحد مستقل به‌روز` | 0 | ⬜ |
+| `TOOL-136.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
+| `TOOL-136.02` | 4–4 | ناحیه | `آزمون آفلاین اتصال کاربران دامین به پرسنل غذا (SQL` | 0 | ⬜ |
+| `TOOL-136.03` | 5–12 | ناحیه | `تطبیق نام، همنام‌ها، کد ملی متفاوت، ادغام، بازگشت ` | 0 | ⬜ |
+| `TOOL-136.04` | 13–23 | تابع | `check` | 0 | ⬜ |
+| `TOOL-136.05` | 24–46 | ناحیه | `بلوک رویه‌ای 24-46` | 5 | ⬜ |
+| `TOOL-136.06` | 47–53 | ناحیه | `کاربران دامین` | 0 | ⬜ |
+| `TOOL-136.07` | 54–60 | ناحیه | `پرسنل غذا` | 0 | ⬜ |
+| `TOOL-136.08` | 61–64 | ناحیه | `سفارش‌های نمونه: پرسنل غذای ۱۲ (رضا احمدی) سفارش د` | 5 | ⬜ |
+| `TOOL-136.09` | 65–77 | ناحیه | `تطبیق` | 0 | ⬜ |
+| `TOOL-136.10` | 78–82 | ناحیه | `مجوز انتخاب` | 0 | ⬜ |
+| `TOOL-136.11` | 83–94 | ناحیه | `ادغام ناموفق (تداخل سفارش در یک روز) → بدون تغییر` | 5 | ⬜ |
+| `TOOL-136.12` | 95–111 | ناحیه | `اجرای واقعی` | 0 | ⬜ |
+| `TOOL-136.13` | 112–115 | ناحیه | `انتخاب تکراری همان پرسنل غذا برای دو کاربر` | 0 | ⬜ |
+| `TOOL-136.14` | 116–119 | ناحیه | `انتخاب ناسازگار در اجرا رد می‌شود` | 0 | ⬜ |
+| `TOOL-136.15` | 120–122 | ناحیه | `نام کاربری‌های موقت نباید بماند` | 0 | ⬜ |
+| `TOOL-136.16` | 123–151 | ناحیه | `گزارش` | 5 | ⬜ |
+| `TOOL-136.17` | 152–170 | ناحیه | `کاربر دامین غیرفعال: نه تطبیق، نه گزارش تطبیق` | 5 | ⬜ |
+| `TOOL-136.18` | 171–198 | ناحیه | `اتصال دستی با کد پرسنلی (بدون تطبیق نام)` | 5 | ⬜ |
+| `TOOL-136.19` | 199–221 | ناحیه | `اتصال حساب محلی کارکنان (کد AD به‌دلیل unique بودن` | 5 | ⬜ |
+| `TOOL-136.20` | 222–235 | ناحیه | `کد دستی دامین بر نام اولویت دارد و کد هم‌ارز با صف` | 5 | ⬜ |
+| `TOOL-136.21` | 236–243 | ناحیه | `کد دستی جدید باید مقدار قدیمی و اشتباه دامین را جا` | 5 | ⬜ |
+| `TOOL-136.22` | 244–275 | ناحیه | `هم‌زمانی رکورد واقعی پرسنل غذا و حساب ورود محلی بر` | 4 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-137</b> — <code>tools/test_food_personnel_link_offline.php</code> (275 خط، 22 آدرس، بازبینی‌شده 0/22)</summary>
+<summary><b>TOOL-137</b> — <code>tools/test_food_templates.php</code> (270 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-137.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-137.02` | 4–4 | ناحیه | `آزمون آفلاین اتصال کاربران دامین به پرسنل غذا (SQL` | 0 | ⬜ |
-| `TOOL-137.03` | 5–12 | ناحیه | `تطبیق نام، همنام‌ها، کد ملی متفاوت، ادغام، بازگشت ` | 0 | ⬜ |
-| `TOOL-137.04` | 13–23 | تابع | `check` | 0 | ⬜ |
-| `TOOL-137.05` | 24–46 | ناحیه | `بلوک رویه‌ای 24-46` | 5 | ⬜ |
-| `TOOL-137.06` | 47–53 | ناحیه | `کاربران دامین` | 0 | ⬜ |
-| `TOOL-137.07` | 54–60 | ناحیه | `پرسنل غذا` | 0 | ⬜ |
-| `TOOL-137.08` | 61–64 | ناحیه | `سفارش‌های نمونه: پرسنل غذای ۱۲ (رضا احمدی) سفارش د` | 5 | ⬜ |
-| `TOOL-137.09` | 65–77 | ناحیه | `تطبیق` | 0 | ⬜ |
-| `TOOL-137.10` | 78–82 | ناحیه | `مجوز انتخاب` | 0 | ⬜ |
-| `TOOL-137.11` | 83–94 | ناحیه | `ادغام ناموفق (تداخل سفارش در یک روز) → بدون تغییر` | 5 | ⬜ |
-| `TOOL-137.12` | 95–111 | ناحیه | `اجرای واقعی` | 0 | ⬜ |
-| `TOOL-137.13` | 112–115 | ناحیه | `انتخاب تکراری همان پرسنل غذا برای دو کاربر` | 0 | ⬜ |
-| `TOOL-137.14` | 116–119 | ناحیه | `انتخاب ناسازگار در اجرا رد می‌شود` | 0 | ⬜ |
-| `TOOL-137.15` | 120–122 | ناحیه | `نام کاربری‌های موقت نباید بماند` | 0 | ⬜ |
-| `TOOL-137.16` | 123–151 | ناحیه | `گزارش` | 5 | ⬜ |
-| `TOOL-137.17` | 152–170 | ناحیه | `کاربر دامین غیرفعال: نه تطبیق، نه گزارش تطبیق` | 5 | ⬜ |
-| `TOOL-137.18` | 171–198 | ناحیه | `اتصال دستی با کد پرسنلی (بدون تطبیق نام)` | 5 | ⬜ |
-| `TOOL-137.19` | 199–221 | ناحیه | `اتصال حساب محلی کارکنان (کد AD به‌دلیل unique بودن` | 5 | ⬜ |
-| `TOOL-137.20` | 222–235 | ناحیه | `کد دستی دامین بر نام اولویت دارد و کد هم‌ارز با صف` | 5 | ⬜ |
-| `TOOL-137.21` | 236–243 | ناحیه | `کد دستی جدید باید مقدار قدیمی و اشتباه دامین را جا` | 5 | ⬜ |
-| `TOOL-137.22` | 244–275 | ناحیه | `هم‌زمانی رکورد واقعی پرسنل غذا و حساب ورود محلی بر` | 4 | ⬜ |
+| `TOOL-137.01` | 1–270 | ناحیه | `بلوک رویه‌ای 1-270` | **9** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-138</b> — <code>tools/test_food_templates.php</code> (270 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-138</b> — <code>tools/test_fresh_db_offline.php</code> (225 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-138.01` | 1–270 | ناحیه | `بلوک رویه‌ای 1-270` | **9** | ⬜ |
+| `TOOL-138.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
+| `TOOL-138.02` | 26–36 | تابع | `check` | 0 | ⬜ |
+| `TOOL-138.03` | 38–58 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-138.04` | 60–81 | کلاس | `FakeStmt` | 0 | ⬜ |
+| `TOOL-138.05` | 83–107 | کلاس | `FreshFakeDb` | 0 | ⬜ |
+| `TOOL-138.06` | 108–109 | ناحیه | `بلوک رویه‌ای 108-109` | 0 | ⬜ |
+| `TOOL-138.07` | 110–113 | تابع | `db` | 0 | ⬜ |
+| `TOOL-138.08` | 114–117 | تابع | `db_table_exists` | 0 | ⬜ |
+| `TOOL-138.09` | 118–121 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-138.10` | 122–125 | تابع | `save_setting` | 0 | ⬜ |
+| `TOOL-138.11` | 126–128 | تابع | `system_log` | 0 | ⬜ |
+| `TOOL-138.12` | 129–209 | ناحیه | `بلوک رویه‌ای 129-209` | 5 | ⬜ |
+| `TOOL-138.13` | 210–218 | تابع | `food_ticket_web_host_bootstrap_standalone` | 4 | ⬜ |
+| `TOOL-138.14` | 219–225 | ناحیه | `بلوک رویه‌ای 219-225` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-139</b> — <code>tools/test_fresh_db_offline.php</code> (225 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-139</b> — <code>tools/test_fresh_state_node.js</code> (126 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-139.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
-| `TOOL-139.02` | 26–36 | تابع | `check` | 0 | ⬜ |
-| `TOOL-139.03` | 38–58 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-139.04` | 60–81 | کلاس | `FakeStmt` | 0 | ⬜ |
-| `TOOL-139.05` | 83–107 | کلاس | `FreshFakeDb` | 0 | ⬜ |
-| `TOOL-139.06` | 108–109 | ناحیه | `بلوک رویه‌ای 108-109` | 0 | ⬜ |
-| `TOOL-139.07` | 110–113 | تابع | `db` | 0 | ⬜ |
-| `TOOL-139.08` | 114–117 | تابع | `db_table_exists` | 0 | ⬜ |
-| `TOOL-139.09` | 118–121 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-139.10` | 122–125 | تابع | `save_setting` | 0 | ⬜ |
-| `TOOL-139.11` | 126–128 | تابع | `system_log` | 0 | ⬜ |
-| `TOOL-139.12` | 129–209 | ناحیه | `بلوک رویه‌ای 129-209` | 5 | ⬜ |
-| `TOOL-139.13` | 210–218 | تابع | `food_ticket_web_host_bootstrap_standalone` | 4 | ⬜ |
-| `TOOL-139.14` | 219–225 | ناحیه | `بلوک رویه‌ای 219-225` | 3 | ⬜ |
+| `TOOL-139.01` | 1–32 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-139.02` | 33–42 | بلوک | `check` | 0 | ⬜ |
+| `TOOL-139.03` | 43–43 | بلوک | `اجرای گارد با کش مرورگر و توکن سرور مشخص.` | 0 | ⬜ |
+| `TOOL-139.04` | 44–81 | بلوک | `boot` | 1 | ⬜ |
+| `TOOL-139.05` | 82–90 | بلوک | `۱) توکن متفاوت → دور ریخته شود` | 0 | ⬜ |
+| `TOOL-139.06` | 91–95 | بلوک | `۲) دیتابیس خام → دور ریخته شود (حتی با توکن یکسان)` | 0 | ⬜ |
+| `TOOL-139.07` | 96–99 | بلوک | `۳) توکن یکسان و دیتابیس پر → کش معتبر بماند` | 0 | ⬜ |
+| `TOOL-139.08` | 100–105 | بلوک | `۴) resetLocalState آرایه‌ها را خالی می‌کند` | 0 | ⬜ |
+| `TOOL-139.09` | 106–126 | بلوک | `۵) applyDbIdentity با پاسخ زندهٔ سرور` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-140</b> — <code>tools/test_fresh_state_node.js</code> (126 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TOOL-140</b> — <code>tools/test_global_search_offline.php</code> (122 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-140.01` | 1–32 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-140.02` | 33–42 | بلوک | `check` | 0 | ⬜ |
-| `TOOL-140.03` | 43–43 | بلوک | `اجرای گارد با کش مرورگر و توکن سرور مشخص.` | 0 | ⬜ |
-| `TOOL-140.04` | 44–81 | بلوک | `boot` | 1 | ⬜ |
-| `TOOL-140.05` | 82–90 | بلوک | `۱) توکن متفاوت → دور ریخته شود` | 0 | ⬜ |
-| `TOOL-140.06` | 91–95 | بلوک | `۲) دیتابیس خام → دور ریخته شود (حتی با توکن یکسان)` | 0 | ⬜ |
-| `TOOL-140.07` | 96–99 | بلوک | `۳) توکن یکسان و دیتابیس پر → کش معتبر بماند` | 0 | ⬜ |
-| `TOOL-140.08` | 100–105 | بلوک | `۴) resetLocalState آرایه‌ها را خالی می‌کند` | 0 | ⬜ |
-| `TOOL-140.09` | 106–126 | بلوک | `۵) applyDbIdentity با پاسخ زندهٔ سرور` | 0 | ⬜ |
+| `TOOL-140.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
+| `TOOL-140.02` | 27–37 | تابع | `check` | 0 | ⬜ |
+| `TOOL-140.03` | 38–122 | ناحیه | `بلوک رویه‌ای 38-122` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-141</b> — <code>tools/test_global_search_offline.php</code> (122 خط، 3 آدرس، بازبینی‌شده 0/3)</summary>
+<summary><b>TOOL-141</b> — <code>tools/test_group_flow_offline.php</code> (709 خط، 57 آدرس، بازبینی‌شده 0/57)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-141.01` | 1–26 | ناحیه | `بلوک رویه‌ای 1-26` | 0 | ⬜ |
-| `TOOL-141.02` | 27–37 | تابع | `check` | 0 | ⬜ |
-| `TOOL-141.03` | 38–122 | ناحیه | `بلوک رویه‌ای 38-122` | 0 | ⬜ |
+| `TOOL-141.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
+| `TOOL-141.02` | 26–30 | کلاس | `OfflinePdoException` | 0 | ⬜ |
+| `TOOL-141.03` | 32–119 | کلاس | `OfflineStmt` | 0 | ⬜ |
+| `TOOL-141.04` | 121–187 | کلاس | `OfflinePdo` | 4 | ⬜ |
+| `TOOL-141.05` | 188–197 | ناحیه | `بلوک رویه‌ای 188-197` | 0 | ⬜ |
+| `TOOL-141.06` | 198–204 | تابع | `db` | 0 | ⬜ |
+| `TOOL-141.07` | 206–209 | تابع | `activity_log` | 0 | ⬜ |
+| `TOOL-141.08` | 211–214 | تابع | `system_log` | 0 | ⬜ |
+| `TOOL-141.09` | 216–224 | تابع | `db_table_columns` | 0 | ⬜ |
+| `TOOL-141.10` | 226–230 | تابع | `food_ticket_normalize_digits` | 0 | ⬜ |
+| `TOOL-141.11` | 231–248 | تابع | `food_ticket_code` | 0 | ⬜ |
+| `TOOL-141.12` | 249–252 | تابع | `food_ticket_digits` | 0 | ⬜ |
+| `TOOL-141.13` | 253–260 | تابع | `food_ticket_card_key` | 0 | ⬜ |
+| `TOOL-141.14` | 261–266 | تابع | `food_ticket_card_equals` | 0 | ⬜ |
+| `TOOL-141.15` | 267–279 | تابع | `food_ticket_parse_date` | 0 | ⬜ |
+| `TOOL-141.16` | 280–289 | تابع | `food_ticket_parse_time` | 0 | ⬜ |
+| `TOOL-141.17` | 290–298 | تابع | `food_ticket_source_key` | 0 | ⬜ |
+| `TOOL-141.18` | 299–304 | تابع | `food_ticket_normalize_event_type` | 0 | ⬜ |
+| `TOOL-141.19` | 305–309 | تابع | `food_ticket_normalize_print_status` | 0 | ⬜ |
+| `TOOL-141.20` | 310–323 | تابع | `food_ticket_add_event` | 1 | ⬜ |
+| `TOOL-141.21` | 324–329 | تابع | `food_ticket_existing_source` | 0 | ⬜ |
+| `TOOL-141.22` | 330–335 | تابع | `food_ticket_existing_ticket` | 0 | ⬜ |
+| `TOOL-141.23` | 336–339 | تابع | `food_ticket_config` | 0 | ⬜ |
+| `TOOL-141.24` | 340–343 | تابع | `food_ticket_odbc` | 0 | ⬜ |
+| `TOOL-141.25` | 344–347 | تابع | `food_ticket_order_map_lazy` | 0 | ⬜ |
+| `TOOL-141.26` | 348–351 | تابع | `food_ticket_template` | 0 | ⬜ |
+| `TOOL-141.27` | 352–356 | تابع | `food_ticket_enqueue_print` | 1 | ⬜ |
+| `TOOL-141.28` | 357–360 | تابع | `food_ticket_process_print_queue_locked` | 0 | ⬜ |
+| `TOOL-141.29` | 361–386 | تابع | `food_ticket_decide_for_user` | 6 | ⬜ |
+| `TOOL-141.30` | 387–390 | تابع | `food_ticket_delivery_supported` | 0 | ⬜ |
+| `TOOL-141.31` | 391–394 | تابع | `food_ticket_events_ensure_delivery` | 0 | ⬜ |
+| `TOOL-141.32` | 395–398 | تابع | `user_can` | 0 | ⬜ |
+| `TOOL-141.33` | 399–400 | ناحیه | `بلوک رویه‌ای 399-400` | 0 | ⬜ |
+| `TOOL-141.34` | 401–404 | تابع | `app_error_log` | 0 | ⬜ |
+| `TOOL-141.35` | 405–469 | ناحیه | `بلوک رویه‌ای 405-469` | 5 | ⬜ |
+| `TOOL-141.36` | 470–480 | ناحیه | `۱) ساخت گروه با L_UID` | 0 | ⬜ |
+| `TOOL-141.37` | 481–485 | ناحیه | `۳) شناسایی با L_UID (با نرمال‌سازی صفر ابتدایی)` | 0 | ⬜ |
+| `TOOL-141.38` | 486–494 | ناحیه | `۴) رد L_UID تکراری` | 0 | ⬜ |
+| `TOOL-141.39` | 495–503 | ناحیه | `۵) رد عضویت تکراری در دو گروه` | 0 | ⬜ |
+| `TOOL-141.40` | 504–514 | ناحیه | `۶) غیبت روزانه (Exception) + قفل‌نبودن قبل از تردد` | 0 | ⬜ |
+| `TOOL-141.41` | 515–545 | ناحیه | `۷) تردد نماینده (L_UID) → فیش اعضای واجد شرایط` | 0 | ⬜ |
+| `TOOL-141.42` | 546–565 | ناحیه | `۸) قفل بعد از تردد + رد ویرایش کاربر عادی + اجازهٔ` | 0 | ⬜ |
+| `TOOL-141.43` | 566–578 | ناحیه | `۹) تردد مجدد همان نماینده → تکرار، بدون فیش جدید` | 0 | ⬜ |
+| `TOOL-141.44` | 579–584 | ناحیه | `۱۰) کشیدن دوبارهٔ همان ردیف (≤۴ ثانیه) → نادیده` | 0 | ⬜ |
+| `TOOL-141.45` | 585–588 | ناحیه | `۱۱) استقلال تاریخ‌ها: فردا غیبتی ندارد` | 0 | ⬜ |
+| `TOOL-141.46` | 589–595 | ناحیه | `۱۲) API وضعیت غیبت (داخل فرم گروه‌ها)` | 0 | ⬜ |
+| `TOOL-141.47` | 596–602 | ناحیه | `۱۳) ذخیرهٔ گروهی غیبت از طریق API` | 0 | ⬜ |
+| `TOOL-141.48` | 603–606 | ناحیه | `۱۴) حذف همهٔ غیبت‌ها (همه حاضر)` | 0 | ⬜ |
+| `TOOL-141.49` | 607–621 | ناحیه | `۱۵) تردد با L_UID ناشناخته (سابقهٔ نمایندگی دارد)` | 0 | ⬜ |
+| `TOOL-141.50` | 622–642 | ناحیه | `۱۵-۵) آمار بازرسی: غایب‌کردن بعد از صدور فیش → توق` | 1 | ⬜ |
+| `TOOL-141.51` | 643–647 | ناحیه | `فیش متوقف‌شده در فهرست چاپ مجدد خطاها نیست (فقط pe` | 0 | ⬜ |
+| `TOOL-141.52` | 648–660 | ناحیه | `«حاضر» شدن دوباره → برگشت به صف چاپ` | 0 | ⬜ |
+| `TOOL-141.53` | 661–667 | ناحیه | `فیش چاپ‌شده هرگز با غیبت تغییر نمی‌کند` | 1 | ⬜ |
+| `TOOL-141.54` | 668–674 | ناحیه | `۱۶) گروه غیرفعال → هیچ فیش جدیدی` | 0 | ⬜ |
+| `TOOL-141.55` | 675–677 | ناحیه | `۱۷) کسی که امروز از مسیر عادی فیش گرفته، از مسیر گ` | 0 | ⬜ |
+| `TOOL-141.56` | 678–700 | ناحیه | `فیش فردی امروز (مثل تردد عادی همان کارمند)` | 0 | ⬜ |
+| `TOOL-141.57` | 701–709 | ناحیه | `۱۸) دسترسی‌ها/پاک‌سازی داده` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-142</b> — <code>tools/test_group_flow_offline.php</code> (709 خط، 57 آدرس، بازبینی‌شده 0/57)</summary>
+<summary><b>TOOL-142</b> — <code>tools/test_guest_cap_offline.php</code> (90 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-142.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
-| `TOOL-142.02` | 26–30 | کلاس | `OfflinePdoException` | 0 | ⬜ |
-| `TOOL-142.03` | 32–119 | کلاس | `OfflineStmt` | 0 | ⬜ |
-| `TOOL-142.04` | 121–187 | کلاس | `OfflinePdo` | 4 | ⬜ |
-| `TOOL-142.05` | 188–197 | ناحیه | `بلوک رویه‌ای 188-197` | 0 | ⬜ |
-| `TOOL-142.06` | 198–204 | تابع | `db` | 0 | ⬜ |
-| `TOOL-142.07` | 206–209 | تابع | `activity_log` | 0 | ⬜ |
-| `TOOL-142.08` | 211–214 | تابع | `system_log` | 0 | ⬜ |
-| `TOOL-142.09` | 216–224 | تابع | `db_table_columns` | 0 | ⬜ |
-| `TOOL-142.10` | 226–230 | تابع | `food_ticket_normalize_digits` | 0 | ⬜ |
-| `TOOL-142.11` | 231–248 | تابع | `food_ticket_code` | 0 | ⬜ |
-| `TOOL-142.12` | 249–252 | تابع | `food_ticket_digits` | 0 | ⬜ |
-| `TOOL-142.13` | 253–260 | تابع | `food_ticket_card_key` | 0 | ⬜ |
-| `TOOL-142.14` | 261–266 | تابع | `food_ticket_card_equals` | 0 | ⬜ |
-| `TOOL-142.15` | 267–279 | تابع | `food_ticket_parse_date` | 0 | ⬜ |
-| `TOOL-142.16` | 280–289 | تابع | `food_ticket_parse_time` | 0 | ⬜ |
-| `TOOL-142.17` | 290–298 | تابع | `food_ticket_source_key` | 0 | ⬜ |
-| `TOOL-142.18` | 299–304 | تابع | `food_ticket_normalize_event_type` | 0 | ⬜ |
-| `TOOL-142.19` | 305–309 | تابع | `food_ticket_normalize_print_status` | 0 | ⬜ |
-| `TOOL-142.20` | 310–323 | تابع | `food_ticket_add_event` | 1 | ⬜ |
-| `TOOL-142.21` | 324–329 | تابع | `food_ticket_existing_source` | 0 | ⬜ |
-| `TOOL-142.22` | 330–335 | تابع | `food_ticket_existing_ticket` | 0 | ⬜ |
-| `TOOL-142.23` | 336–339 | تابع | `food_ticket_config` | 0 | ⬜ |
-| `TOOL-142.24` | 340–343 | تابع | `food_ticket_odbc` | 0 | ⬜ |
-| `TOOL-142.25` | 344–347 | تابع | `food_ticket_order_map_lazy` | 0 | ⬜ |
-| `TOOL-142.26` | 348–351 | تابع | `food_ticket_template` | 0 | ⬜ |
-| `TOOL-142.27` | 352–356 | تابع | `food_ticket_enqueue_print` | 1 | ⬜ |
-| `TOOL-142.28` | 357–360 | تابع | `food_ticket_process_print_queue_locked` | 0 | ⬜ |
-| `TOOL-142.29` | 361–386 | تابع | `food_ticket_decide_for_user` | 6 | ⬜ |
-| `TOOL-142.30` | 387–390 | تابع | `food_ticket_delivery_supported` | 0 | ⬜ |
-| `TOOL-142.31` | 391–394 | تابع | `food_ticket_events_ensure_delivery` | 0 | ⬜ |
-| `TOOL-142.32` | 395–398 | تابع | `user_can` | 0 | ⬜ |
-| `TOOL-142.33` | 399–400 | ناحیه | `بلوک رویه‌ای 399-400` | 0 | ⬜ |
-| `TOOL-142.34` | 401–404 | تابع | `app_error_log` | 0 | ⬜ |
-| `TOOL-142.35` | 405–469 | ناحیه | `بلوک رویه‌ای 405-469` | 5 | ⬜ |
-| `TOOL-142.36` | 470–480 | ناحیه | `۱) ساخت گروه با L_UID` | 0 | ⬜ |
-| `TOOL-142.37` | 481–485 | ناحیه | `۳) شناسایی با L_UID (با نرمال‌سازی صفر ابتدایی)` | 0 | ⬜ |
-| `TOOL-142.38` | 486–494 | ناحیه | `۴) رد L_UID تکراری` | 0 | ⬜ |
-| `TOOL-142.39` | 495–503 | ناحیه | `۵) رد عضویت تکراری در دو گروه` | 0 | ⬜ |
-| `TOOL-142.40` | 504–514 | ناحیه | `۶) غیبت روزانه (Exception) + قفل‌نبودن قبل از تردد` | 0 | ⬜ |
-| `TOOL-142.41` | 515–545 | ناحیه | `۷) تردد نماینده (L_UID) → فیش اعضای واجد شرایط` | 0 | ⬜ |
-| `TOOL-142.42` | 546–565 | ناحیه | `۸) قفل بعد از تردد + رد ویرایش کاربر عادی + اجازهٔ` | 0 | ⬜ |
-| `TOOL-142.43` | 566–578 | ناحیه | `۹) تردد مجدد همان نماینده → تکرار، بدون فیش جدید` | 0 | ⬜ |
-| `TOOL-142.44` | 579–584 | ناحیه | `۱۰) کشیدن دوبارهٔ همان ردیف (≤۴ ثانیه) → نادیده` | 0 | ⬜ |
-| `TOOL-142.45` | 585–588 | ناحیه | `۱۱) استقلال تاریخ‌ها: فردا غیبتی ندارد` | 0 | ⬜ |
-| `TOOL-142.46` | 589–595 | ناحیه | `۱۲) API وضعیت غیبت (داخل فرم گروه‌ها)` | 0 | ⬜ |
-| `TOOL-142.47` | 596–602 | ناحیه | `۱۳) ذخیرهٔ گروهی غیبت از طریق API` | 0 | ⬜ |
-| `TOOL-142.48` | 603–606 | ناحیه | `۱۴) حذف همهٔ غیبت‌ها (همه حاضر)` | 0 | ⬜ |
-| `TOOL-142.49` | 607–621 | ناحیه | `۱۵) تردد با L_UID ناشناخته (سابقهٔ نمایندگی دارد)` | 0 | ⬜ |
-| `TOOL-142.50` | 622–642 | ناحیه | `۱۵-۵) آمار بازرسی: غایب‌کردن بعد از صدور فیش → توق` | 1 | ⬜ |
-| `TOOL-142.51` | 643–647 | ناحیه | `فیش متوقف‌شده در فهرست چاپ مجدد خطاها نیست (فقط pe` | 0 | ⬜ |
-| `TOOL-142.52` | 648–660 | ناحیه | `«حاضر» شدن دوباره → برگشت به صف چاپ` | 0 | ⬜ |
-| `TOOL-142.53` | 661–667 | ناحیه | `فیش چاپ‌شده هرگز با غیبت تغییر نمی‌کند` | 1 | ⬜ |
-| `TOOL-142.54` | 668–674 | ناحیه | `۱۶) گروه غیرفعال → هیچ فیش جدیدی` | 0 | ⬜ |
-| `TOOL-142.55` | 675–677 | ناحیه | `۱۷) کسی که امروز از مسیر عادی فیش گرفته، از مسیر گ` | 0 | ⬜ |
-| `TOOL-142.56` | 678–700 | ناحیه | `فیش فردی امروز (مثل تردد عادی همان کارمند)` | 0 | ⬜ |
-| `TOOL-142.57` | 701–709 | ناحیه | `۱۸) دسترسی‌ها/پاک‌سازی داده` | 5 | ⬜ |
+| `TOOL-142.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
+| `TOOL-142.02` | 17–18 | ناحیه | `تنظیمات تست: مقدار را از $GLOBALS['test_settings']` | 0 | ⬜ |
+| `TOOL-142.03` | 19–22 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-142.04` | 23–25 | ناحیه | `بلوک رویه‌ای 23-25` | 0 | ⬜ |
+| `TOOL-142.05` | 26–31 | تابع | `check` | 0 | ⬜ |
+| `TOOL-142.06` | 32–34 | ناحیه | `بلوک رویه‌ای 32-34` | 0 | ⬜ |
+| `TOOL-142.07` | 35–37 | ناحیه | `۱) ساعت ۱۲:۱۰ — ۴ نفر وارد شده‌اند، هیچ‌کس قبل از ` | 0 | ⬜ |
+| `TOOL-142.08` | 38–42 | ناحیه | `۲) ۱۲:۳۰ — دو نفر که فیش گرفته‌اند بعد از ۱۲ خارج ` | 0 | ⬜ |
+| `TOOL-142.09` | 43–46 | ناحیه | `۳) ۱۲:۴۵ — یک نفر جدید وارد می‌شود ⇒ ورودها ۵ ⇒ سق` | 0 | ⬜ |
+| `TOOL-142.10` | 47–50 | ناحیه | `۴) خروج قبل از ساعت قطع سقف را کم می‌کند.` | 0 | ⬜ |
+| `TOOL-142.11` | 51–54 | ناحیه | `۵) کسی نیامده ⇒ بسته؛ سقف هرگز منفی نمی‌شود.` | 0 | ⬜ |
+| `TOOL-142.12` | 55–59 | ناحیه | `۶) تردد در دسترس نیست ⇒ سقف ثابت قدیمی.` | 0 | ⬜ |
+| `TOOL-142.13` | 60–63 | ناحیه | `۷) سقف هر کارت همچنان اعمال می‌شود.` | 0 | ⬜ |
+| `TOOL-142.14` | 64–65 | ناحیه | `۸) پیش‌فرض‌ها بدون تنظیمات: حالت ثابت و ساعت قطع ۱` | 0 | ⬜ |
+| `TOOL-142.15` | 66–73 | ناحیه | `بازهٔ ۱۱ تا ۱۵: قبل از ۱۱ و از ۱۵ به بعد سقف صفر ا` | 0 | ⬜ |
+| `TOOL-142.16` | 74–90 | ناحیه | `۹) ساعت‌های قابل تنظیم: شروع، قطع و پایان از فرم ک` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-143</b> — <code>tools/test_guest_cap_offline.php</code> (90 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
+<summary><b>TOOL-143</b> — <code>tools/test_it_expert_routing_offline.php</code> (283 خط، 25 آدرس، بازبینی‌شده 0/25)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-143.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
-| `TOOL-143.02` | 17–18 | ناحیه | `تنظیمات تست: مقدار را از $GLOBALS['test_settings']` | 0 | ⬜ |
-| `TOOL-143.03` | 19–22 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-143.04` | 23–25 | ناحیه | `بلوک رویه‌ای 23-25` | 0 | ⬜ |
-| `TOOL-143.05` | 26–31 | تابع | `check` | 0 | ⬜ |
-| `TOOL-143.06` | 32–34 | ناحیه | `بلوک رویه‌ای 32-34` | 0 | ⬜ |
-| `TOOL-143.07` | 35–37 | ناحیه | `۱) ساعت ۱۲:۱۰ — ۴ نفر وارد شده‌اند، هیچ‌کس قبل از ` | 0 | ⬜ |
-| `TOOL-143.08` | 38–42 | ناحیه | `۲) ۱۲:۳۰ — دو نفر که فیش گرفته‌اند بعد از ۱۲ خارج ` | 0 | ⬜ |
-| `TOOL-143.09` | 43–46 | ناحیه | `۳) ۱۲:۴۵ — یک نفر جدید وارد می‌شود ⇒ ورودها ۵ ⇒ سق` | 0 | ⬜ |
-| `TOOL-143.10` | 47–50 | ناحیه | `۴) خروج قبل از ساعت قطع سقف را کم می‌کند.` | 0 | ⬜ |
-| `TOOL-143.11` | 51–54 | ناحیه | `۵) کسی نیامده ⇒ بسته؛ سقف هرگز منفی نمی‌شود.` | 0 | ⬜ |
-| `TOOL-143.12` | 55–59 | ناحیه | `۶) تردد در دسترس نیست ⇒ سقف ثابت قدیمی.` | 0 | ⬜ |
-| `TOOL-143.13` | 60–63 | ناحیه | `۷) سقف هر کارت همچنان اعمال می‌شود.` | 0 | ⬜ |
-| `TOOL-143.14` | 64–65 | ناحیه | `۸) پیش‌فرض‌ها بدون تنظیمات: حالت ثابت و ساعت قطع ۱` | 0 | ⬜ |
-| `TOOL-143.15` | 66–73 | ناحیه | `بازهٔ ۱۱ تا ۱۵: قبل از ۱۱ و از ۱۵ به بعد سقف صفر ا` | 0 | ⬜ |
-| `TOOL-143.16` | 74–90 | ناحیه | `۹) ساعت‌های قابل تنظیم: شروع، قطع و پایان از فرم ک` | 0 | ⬜ |
+| `TOOL-143.01` | 1–19 | ناحیه | `بلوک رویه‌ای 1-19` | 0 | ⬜ |
+| `TOOL-143.02` | 20–33 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-143.03` | 34–36 | ناحیه | `بلوک رویه‌ای 34-36` | 0 | ⬜ |
+| `TOOL-143.04` | 37–43 | ناحیه | `فهرست تنظیمات — همان چیزی که دیتابیس در settings ن` | 0 | ⬜ |
+| `TOOL-143.05` | 44–47 | تابع | `key_role_user_ids` | 0 | ⬜ |
+| `TOOL-143.06` | 48–51 | تابع | `user_is_key_role` | 0 | ⬜ |
+| `TOOL-143.07` | 52–56 | تابع | `user_is_primary_admin` | 0 | ⬜ |
+| `TOOL-143.08` | 57–60 | تابع | `is_it_agent` | 0 | ⬜ |
+| `TOOL-143.09` | 61–64 | تابع | `ticket_notification_user_can` | 0 | ⬜ |
+| `TOOL-143.10` | 65–65 | تابع | `cfg` | 0 | ⬜ |
+| `TOOL-143.11` | 66–69 | تابع | `is_global_ticket_role` | 0 | ⬜ |
+| `TOOL-143.12` | 70–73 | تابع | `is_staff_role` | 0 | ⬜ |
+| `TOOL-143.13` | 76–111 | کلاس | `FakeStmt` | 0 | ⬜ |
+| `TOOL-143.14` | 112–116 | کلاس | `FakeDb` | 0 | ⬜ |
+| `TOOL-143.15` | 117–117 | تابع | `db` | 0 | ⬜ |
+| `TOOL-143.16` | 118–118 | تابع | `ticket_org_manager_rank_sql` | 0 | ⬜ |
+| `TOOL-143.17` | 119–119 | تابع | `ticket_org_auto_role_sql` | 0 | ⬜ |
+| `TOOL-143.18` | 120–124 | ناحیه | `بلوک رویه‌ای 120-124` | 0 | ⬜ |
+| `TOOL-143.19` | 125–171 | تابع | `load_choose_handling_agent` | 4 | ⬜ |
+| `TOOL-143.20` | 172–230 | ناحیه | `بلوک رویه‌ای 172-230` | 0 | ⬜ |
+| `TOOL-143.21` | 231–235 | ناحیه | `کارشناس IT نباید مسئول تیکت پشتیبانی شود` | 0 | ⬜ |
+| `TOOL-143.22` | 236–251 | ناحیه | `و برعکس` | 0 | ⬜ |
+| `TOOL-143.23` | 252–252 | ناحیه | `قانون لازم‌الاجرا (تصمیم مالک، ۲۰۲۶-۱۱-۱۶): «هیچ ا` | 0 | ⬜ |
+| `TOOL-143.24` | 253–253 | ناحیه | `مسئول انجام تیکت شود.» پیش از این تست، خلاف این را` | 0 | ⬜ |
+| `TOOL-143.25` | 254–283 | ناحیه | `پشتیبان ادمین اصلی بود — یعنی همان باگی که مالک با` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-144</b> — <code>tools/test_it_expert_routing_offline.php</code> (283 خط، 25 آدرس، بازبینی‌شده 0/25)</summary>
+<summary><b>TOOL-144</b> — <code>tools/test_key_roles_composition_offline.php</code> (199 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-144.01` | 1–19 | ناحیه | `بلوک رویه‌ای 1-19` | 0 | ⬜ |
-| `TOOL-144.02` | 20–33 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-144.03` | 34–36 | ناحیه | `بلوک رویه‌ای 34-36` | 0 | ⬜ |
-| `TOOL-144.04` | 37–43 | ناحیه | `فهرست تنظیمات — همان چیزی که دیتابیس در settings ن` | 0 | ⬜ |
-| `TOOL-144.05` | 44–47 | تابع | `key_role_user_ids` | 0 | ⬜ |
-| `TOOL-144.06` | 48–51 | تابع | `user_is_key_role` | 0 | ⬜ |
-| `TOOL-144.07` | 52–56 | تابع | `user_is_primary_admin` | 0 | ⬜ |
-| `TOOL-144.08` | 57–60 | تابع | `is_it_agent` | 0 | ⬜ |
-| `TOOL-144.09` | 61–64 | تابع | `ticket_notification_user_can` | 0 | ⬜ |
-| `TOOL-144.10` | 65–65 | تابع | `cfg` | 0 | ⬜ |
-| `TOOL-144.11` | 66–69 | تابع | `is_global_ticket_role` | 0 | ⬜ |
-| `TOOL-144.12` | 70–73 | تابع | `is_staff_role` | 0 | ⬜ |
-| `TOOL-144.13` | 76–111 | کلاس | `FakeStmt` | 0 | ⬜ |
-| `TOOL-144.14` | 112–116 | کلاس | `FakeDb` | 0 | ⬜ |
-| `TOOL-144.15` | 117–117 | تابع | `db` | 0 | ⬜ |
-| `TOOL-144.16` | 118–118 | تابع | `ticket_org_manager_rank_sql` | 0 | ⬜ |
-| `TOOL-144.17` | 119–119 | تابع | `ticket_org_auto_role_sql` | 0 | ⬜ |
-| `TOOL-144.18` | 120–124 | ناحیه | `بلوک رویه‌ای 120-124` | 0 | ⬜ |
-| `TOOL-144.19` | 125–171 | تابع | `load_choose_handling_agent` | 4 | ⬜ |
-| `TOOL-144.20` | 172–230 | ناحیه | `بلوک رویه‌ای 172-230` | 0 | ⬜ |
-| `TOOL-144.21` | 231–235 | ناحیه | `کارشناس IT نباید مسئول تیکت پشتیبانی شود` | 0 | ⬜ |
-| `TOOL-144.22` | 236–251 | ناحیه | `و برعکس` | 0 | ⬜ |
-| `TOOL-144.23` | 252–252 | ناحیه | `قانون لازم‌الاجرا (تصمیم مالک، ۲۰۲۶-۱۱-۱۶): «هیچ ا` | 0 | ⬜ |
-| `TOOL-144.24` | 253–253 | ناحیه | `مسئول انجام تیکت شود.» پیش از این تست، خلاف این را` | 0 | ⬜ |
-| `TOOL-144.25` | 254–283 | ناحیه | `پشتیبان ادمین اصلی بود — یعنی همان باگی که مالک با` | 0 | ⬜ |
+| `TOOL-144.01` | 1–20 | ناحیه | `بلوک رویه‌ای 1-20` | 0 | ⬜ |
+| `TOOL-144.02` | 21–34 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-144.03` | 35–40 | تابع | `skip` | 0 | ⬜ |
+| `TOOL-144.04` | 41–45 | ناحیه | `بلوک رویه‌ای 41-45` | 0 | ⬜ |
+| `TOOL-144.05` | 46–54 | ناحیه | `کارشناس IT نباید primary_admin شود (اصلاح ۱.۶۲.۹۸)` | 1 | ⬜ |
+| `TOOL-144.06` | 55–59 | ناحیه | `کارشناس پشتیبانی: هیچ UPDATE role ای برایش نباید ب` | 1 | ⬜ |
+| `TOOL-144.07` | 60–181 | ناحیه | `سوپروایز: افزودن role="supervisor" نباید باشد` | 2 | ⬜ |
+| `TOOL-144.08` | 182–183 | ناحیه | `شبیه‌سازی سبک: کاربری در هر دو فهرست` | 0 | ⬜ |
+| `TOOL-144.09` | 184–184 | تابع | `key_role_user_ids` | 0 | ⬜ |
+| `TOOL-144.10` | 185–199 | ناحیه | `بلوک رویه‌ای 185-199` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-145</b> — <code>tools/test_key_roles_composition_offline.php</code> (199 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-145</b> — <code>tools/test_live_ui_node.js</code> (322 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-145.01` | 1–20 | ناحیه | `بلوک رویه‌ای 1-20` | 0 | ⬜ |
-| `TOOL-145.02` | 21–34 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-145.03` | 35–40 | تابع | `skip` | 0 | ⬜ |
-| `TOOL-145.04` | 41–45 | ناحیه | `بلوک رویه‌ای 41-45` | 0 | ⬜ |
-| `TOOL-145.05` | 46–54 | ناحیه | `کارشناس IT نباید primary_admin شود (اصلاح ۱.۶۲.۹۸)` | 1 | ⬜ |
-| `TOOL-145.06` | 55–59 | ناحیه | `کارشناس پشتیبانی: هیچ UPDATE role ای برایش نباید ب` | 1 | ⬜ |
-| `TOOL-145.07` | 60–181 | ناحیه | `سوپروایز: افزودن role="supervisor" نباید باشد` | 2 | ⬜ |
-| `TOOL-145.08` | 182–183 | ناحیه | `شبیه‌سازی سبک: کاربری در هر دو فهرست` | 0 | ⬜ |
-| `TOOL-145.09` | 184–184 | تابع | `key_role_user_ids` | 0 | ⬜ |
-| `TOOL-145.10` | 185–199 | ناحیه | `بلوک رویه‌ای 185-199` | 0 | ⬜ |
+| `TOOL-145.01` | 1–37 | بلوک | `مقدمهٔ فایل` | 4 | ⬜ |
+| `TOOL-145.02` | 38–47 | بلوک | `check` | 0 | ⬜ |
+| `TOOL-145.03` | 48–48 | بلوک | `اجرای app.js در یک صفحهٔ ساختگی و برگرداندن window` | 0 | ⬜ |
+| `TOOL-145.04` | 49–59 | بلوک | `boot` | 4 | ⬜ |
+| `TOOL-145.05` | 60–65 | بلوک | `pressKey` | 0 | ⬜ |
+| `TOOL-145.06` | 66–69 | بلوک | `rowVisible` | 0 | ⬜ |
+| `TOOL-145.07` | 70–150 | بلوک | `الف) صفحهٔ شناسنامه‌های فنی` | 0 | ⬜ |
+| `TOOL-145.08` | 151–250 | بلوک | `ب) کمبوی زندهٔ «سیستم مرتبط»` | 0 | ⬜ |
+| `TOOL-145.09` | 251–254 | بلوک | `۱.۳۷.۲: قاعدهٔ حوزه‌محور برای «سیستم مرتبط»` | 0 | ⬜ |
+| `TOOL-145.10` | 255–322 | بلوک | `submitForm` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-146</b> — <code>tools/test_live_ui_node.js</code> (322 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-146</b> — <code>tools/test_login_and_asset_names_r15_offline.php</code> (374 خط، 51 آدرس، بازبینی‌شده 0/51)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-146.01` | 1–37 | بلوک | `مقدمهٔ فایل` | 4 | ⬜ |
-| `TOOL-146.02` | 38–47 | بلوک | `check` | 0 | ⬜ |
-| `TOOL-146.03` | 48–48 | بلوک | `اجرای app.js در یک صفحهٔ ساختگی و برگرداندن window` | 0 | ⬜ |
-| `TOOL-146.04` | 49–59 | بلوک | `boot` | 4 | ⬜ |
-| `TOOL-146.05` | 60–65 | بلوک | `pressKey` | 0 | ⬜ |
-| `TOOL-146.06` | 66–69 | بلوک | `rowVisible` | 0 | ⬜ |
-| `TOOL-146.07` | 70–150 | بلوک | `الف) صفحهٔ شناسنامه‌های فنی` | 0 | ⬜ |
-| `TOOL-146.08` | 151–250 | بلوک | `ب) کمبوی زندهٔ «سیستم مرتبط»` | 0 | ⬜ |
-| `TOOL-146.09` | 251–254 | بلوک | `۱.۳۷.۲: قاعدهٔ حوزه‌محور برای «سیستم مرتبط»` | 0 | ⬜ |
-| `TOOL-146.10` | 255–322 | بلوک | `submitForm` | 0 | ⬜ |
+| `TOOL-146.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
+| `TOOL-146.02` | 19–30 | تابع | `check` | 0 | ⬜ |
+| `TOOL-146.03` | 31–52 | ناحیه | `بلوک رویه‌ای 31-52` | 0 | ⬜ |
+| `TOOL-146.04` | 53–76 | ناحیه | `اثبات رفتاری: توکن غلط ⇒ خروج، نه ادامهٔ اجرا` | 5 | ⬜ |
+| `TOOL-146.05` | 77–77 | ناحیه | `ماژول نام را مستقل بارگذاری می‌کنیم (تنظیمات را شب` | 0 | ⬜ |
+| `TOOL-146.06` | 78–81 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-146.07` | 82–102 | ناحیه | `بلوک رویه‌ای 82-102` | 0 | ⬜ |
+| `TOOL-146.08` | 103–107 | ناحیه | `نام‌های واقعی باید دست‌نخورده بمانند — دقیقاً همان` | 0 | ⬜ |
+| `TOOL-146.09` | 108–123 | ناحیه | `نام کامل دامنه در حالت full واقعاً کامل است` | 0 | ⬜ |
+| `TOOL-146.10` | 124–158 | ناحیه | `اثبات رفتاری برای تابع تشخیص جعلی` | 5 | ⬜ |
+| `TOOL-146.11` | 159–187 | ناحیه | `اثبات رفتاری: پرچم Secure برای هر مقدار تنظیم` | 5 | ⬜ |
+| `TOOL-146.12` | 188–188 | ناحیه | `به‌جای تطبیق رشته در سورس (که کوتیشن‌های فرار مشکل` | 0 | ⬜ |
+| `TOOL-146.13` | 189–199 | ناحیه | `فرم را از index.php بیرون می‌کشیم و رفتارش را می‌س` | 0 | ⬜ |
+| `TOOL-146.14` | 200–200 | ناحیه | `asset-names.php همین بالاتر (بخش ۲) کامل بارگذاری ` | 0 | ⬜ |
+| `TOOL-146.15` | 201–201 | ناحیه | `دوباره‌سازی توابع نه لازم است و نه درست — بازتعریف` | 0 | ⬜ |
+| `TOOL-146.16` | 202–204 | ناحیه | `جای نسخهٔ واقعی می‌گذاشت و همان باگ را پنهان می‌کر` | 0 | ⬜ |
+| `TOOL-146.17` | 205–230 | ناحیه | `دقیقاً همان چیزی که کاربر دید: نام + IP + MAC در ی` | 0 | ⬜ |
+| `TOOL-146.18` | 231–231 | ناحیه | `باگ واقعی: Read-Host داخل shell_exec هیچ کنسولی ند` | 0 | ⬜ |
+| `TOOL-146.19` | 232–236 | ناحیه | `برمی‌گرداند — رمز خالی و پیام گمراه‌کنندهٔ «اعتبار` | 4 | ⬜ |
+| `TOOL-146.20` | 237–239 | ناحیه | `باگ واقعی: کدهای ANSI در cmd.exe قدیمی به‌صورت ←[3` | 0 | ⬜ |
+| `TOOL-146.21` | 240–245 | ناحیه | `دکمهٔ اجرا: php.exe روی IIS در PATH نیست` | 0 | ⬜ |
+| `TOOL-146.22` | 246–252 | ناحیه | `سند دستور اجرا` | 0 | ⬜ |
+| `TOOL-146.23` | 253–253 | ناحیه | `روی XAMPP، Apache با LocalSystem اجرا می‌شود و PHP` | 0 | ⬜ |
+| `TOOL-146.24` | 254–254 | ناحیه | `پس استخراج از راه دور از پنل هیچ دسترسی شبکه‌ای ند` | 0 | ⬜ |
+| `TOOL-146.25` | 255–258 | ناحیه | `تشخیص داده و صریح گفته شود، نه اینکه کاربر دنبال ف` | 0 | ⬜ |
+| `TOOL-146.26` | 259–261 | ناحیه | `نشت رمز: خط فرمان فرآیند برای هر کاربری در Task Ma` | 0 | ⬜ |
+| `TOOL-146.27` | 262–263 | ناحیه | `اثر جانبی روی کلاینت: پوشهٔ آزمون باید پاک شود.` | 0 | ⬜ |
+| `TOOL-146.28` | 264–267 | ناحیه | `سند باید XAMPP را اول حساب کند، نه IIS` | 0 | ⬜ |
+| `TOOL-146.29` | 268–274 | ناحیه | `فایل batch باید xampp را قبل از بقیه بگردد` | 0 | ⬜ |
+| `TOOL-146.30` | 275–275 | ناحیه | `کاربر «diag_extract.php ندارم» گفت. فایل فقط داخل ` | 0 | ⬜ |
+| `TOOL-146.31` | 276–276 | ناحیه | `اما بدتر: ابزار bootstrap را اجباری require می‌کرد` | 0 | ⬜ |
+| `TOOL-146.32` | 277–281 | ناحیه | `بود می‌مرد — یعنی دقیقاً وقتی که به تشخیص نیاز است` | 0 | ⬜ |
+| `TOOL-146.33` | 282–292 | ناحیه | `هیچ وابستگی دیگری نباید باشد: یک فایل، اجرا در هر ` | 1 | ⬜ |
+| `TOOL-146.34` | 293–293 | ناحیه | `خروجی واقعی نشان داد tools\collect_via_smb.ps1 روی` | 0 | ⬜ |
+| `TOOL-146.35` | 294–297 | ناحیه | `روش دوم SMB برای همهٔ مقصدها بی‌صدا شکست می‌خورد.` | 0 | ⬜ |
+| `TOOL-146.36` | 298–302 | ناحیه | `0x80090311 در خروجی واقعی آمد و هیچ نگاشتی نداشت` | 0 | ⬜ |
+| `TOOL-146.37` | 303–305 | ناحیه | `عضویت دامنه کافی نیست: باید خودِ DC هم دیده شود` | 0 | ⬜ |
+| `TOOL-146.38` | 306–309 | ناحیه | `نام سرویس Apache روی Server 2016 با Apache2.4 ثابت` | 0 | ⬜ |
+| `TOOL-146.39` | 310–311 | ناحیه | `«نتیجه خوانده نشد» باید خودش علت را بگوید` | 0 | ⬜ |
+| `TOOL-146.40` | 312–318 | ناحیه | `نصب‌کنندهٔ فایل‌ها` | 2 | ⬜ |
+| `TOOL-146.41` | 319–319 | ناحیه | `کاربر گفت: سرور عضو دامنه، حساب ادمین دامنه، رمز د` | 0 | ⬜ |
+| `TOOL-146.42` | 320–324 | ناحیه | `پس هیچ پیامی نباید «پیش‌نیاز را بررسی کنید» بگوید ` | 0 | ⬜ |
+| `TOOL-146.43` | 325–326 | ناحیه | `«Access is denied» با هویت سرور، به استخراج پنل رب` | 0 | ⬜ |
+| `TOOL-146.44` | 327–334 | ناحیه | `پیام‌های قطعی «ادمین نیست» باید تفکیک شوند` | 1 | ⬜ |
+| `TOOL-146.45` | 335–337 | ناحیه | `نبود فایل SMB نباید بی‌صدا باشد` | 0 | ⬜ |
+| `TOOL-146.46` | 338–342 | ناحیه | `جمع‌بندی پویا` | 0 | ⬜ |
+| `TOOL-146.47` | 343–343 | ناحیه | `باگ واقعی: lib/logging-csrf.php هندلر سراسری استثن` | 0 | ⬜ |
+| `TOOL-146.48` | 344–344 | ناحیه | `با «[FATAL] PDOException …» خارج می‌شود. پس try/ca` | 0 | ⬜ |
+| `TOOL-146.49` | 345–349 | ناحیه | `هیچ‌وقت اجرا نمی‌شد و ابزار خودش می‌مرد.` | 0 | ⬜ |
+| `TOOL-146.50` | 350–350 | ناحیه | `باگ سوم: bootstrap.php اگر config.php نباشد header` | 0 | ⬜ |
+| `TOOL-146.51` | 351–374 | ناحیه | `می‌میرد. ابزار باید خودش این را پیش از لود کردن بب` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-147</b> — <code>tools/test_login_and_asset_names_r15_offline.php</code> (374 خط، 51 آدرس، بازبینی‌شده 0/51)</summary>
+<summary><b>TOOL-147</b> — <code>tools/test_manual_guest_delivery_offline.php</code> (302 خط، 24 آدرس، بازبینی‌شده 0/24)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-147.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
-| `TOOL-147.02` | 19–30 | تابع | `check` | 0 | ⬜ |
-| `TOOL-147.03` | 31–52 | ناحیه | `بلوک رویه‌ای 31-52` | 0 | ⬜ |
-| `TOOL-147.04` | 53–76 | ناحیه | `اثبات رفتاری: توکن غلط ⇒ خروج، نه ادامهٔ اجرا` | 5 | ⬜ |
-| `TOOL-147.05` | 77–77 | ناحیه | `ماژول نام را مستقل بارگذاری می‌کنیم (تنظیمات را شب` | 0 | ⬜ |
-| `TOOL-147.06` | 78–81 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-147.07` | 82–102 | ناحیه | `بلوک رویه‌ای 82-102` | 0 | ⬜ |
-| `TOOL-147.08` | 103–107 | ناحیه | `نام‌های واقعی باید دست‌نخورده بمانند — دقیقاً همان` | 0 | ⬜ |
-| `TOOL-147.09` | 108–123 | ناحیه | `نام کامل دامنه در حالت full واقعاً کامل است` | 0 | ⬜ |
-| `TOOL-147.10` | 124–158 | ناحیه | `اثبات رفتاری برای تابع تشخیص جعلی` | 5 | ⬜ |
-| `TOOL-147.11` | 159–187 | ناحیه | `اثبات رفتاری: پرچم Secure برای هر مقدار تنظیم` | 5 | ⬜ |
-| `TOOL-147.12` | 188–188 | ناحیه | `به‌جای تطبیق رشته در سورس (که کوتیشن‌های فرار مشکل` | 0 | ⬜ |
-| `TOOL-147.13` | 189–199 | ناحیه | `فرم را از index.php بیرون می‌کشیم و رفتارش را می‌س` | 0 | ⬜ |
-| `TOOL-147.14` | 200–200 | ناحیه | `asset-names.php همین بالاتر (بخش ۲) کامل بارگذاری ` | 0 | ⬜ |
-| `TOOL-147.15` | 201–201 | ناحیه | `دوباره‌سازی توابع نه لازم است و نه درست — بازتعریف` | 0 | ⬜ |
-| `TOOL-147.16` | 202–204 | ناحیه | `جای نسخهٔ واقعی می‌گذاشت و همان باگ را پنهان می‌کر` | 0 | ⬜ |
-| `TOOL-147.17` | 205–230 | ناحیه | `دقیقاً همان چیزی که کاربر دید: نام + IP + MAC در ی` | 0 | ⬜ |
-| `TOOL-147.18` | 231–231 | ناحیه | `باگ واقعی: Read-Host داخل shell_exec هیچ کنسولی ند` | 0 | ⬜ |
-| `TOOL-147.19` | 232–236 | ناحیه | `برمی‌گرداند — رمز خالی و پیام گمراه‌کنندهٔ «اعتبار` | 4 | ⬜ |
-| `TOOL-147.20` | 237–239 | ناحیه | `باگ واقعی: کدهای ANSI در cmd.exe قدیمی به‌صورت ←[3` | 0 | ⬜ |
-| `TOOL-147.21` | 240–245 | ناحیه | `دکمهٔ اجرا: php.exe روی IIS در PATH نیست` | 0 | ⬜ |
-| `TOOL-147.22` | 246–252 | ناحیه | `سند دستور اجرا` | 0 | ⬜ |
-| `TOOL-147.23` | 253–253 | ناحیه | `روی XAMPP، Apache با LocalSystem اجرا می‌شود و PHP` | 0 | ⬜ |
-| `TOOL-147.24` | 254–254 | ناحیه | `پس استخراج از راه دور از پنل هیچ دسترسی شبکه‌ای ند` | 0 | ⬜ |
-| `TOOL-147.25` | 255–258 | ناحیه | `تشخیص داده و صریح گفته شود، نه اینکه کاربر دنبال ف` | 0 | ⬜ |
-| `TOOL-147.26` | 259–261 | ناحیه | `نشت رمز: خط فرمان فرآیند برای هر کاربری در Task Ma` | 0 | ⬜ |
-| `TOOL-147.27` | 262–263 | ناحیه | `اثر جانبی روی کلاینت: پوشهٔ آزمون باید پاک شود.` | 0 | ⬜ |
-| `TOOL-147.28` | 264–267 | ناحیه | `سند باید XAMPP را اول حساب کند، نه IIS` | 0 | ⬜ |
-| `TOOL-147.29` | 268–274 | ناحیه | `فایل batch باید xampp را قبل از بقیه بگردد` | 0 | ⬜ |
-| `TOOL-147.30` | 275–275 | ناحیه | `کاربر «diag_extract.php ندارم» گفت. فایل فقط داخل ` | 0 | ⬜ |
-| `TOOL-147.31` | 276–276 | ناحیه | `اما بدتر: ابزار bootstrap را اجباری require می‌کرد` | 0 | ⬜ |
-| `TOOL-147.32` | 277–281 | ناحیه | `بود می‌مرد — یعنی دقیقاً وقتی که به تشخیص نیاز است` | 0 | ⬜ |
-| `TOOL-147.33` | 282–292 | ناحیه | `هیچ وابستگی دیگری نباید باشد: یک فایل، اجرا در هر ` | 1 | ⬜ |
-| `TOOL-147.34` | 293–293 | ناحیه | `خروجی واقعی نشان داد tools\collect_via_smb.ps1 روی` | 0 | ⬜ |
-| `TOOL-147.35` | 294–297 | ناحیه | `روش دوم SMB برای همهٔ مقصدها بی‌صدا شکست می‌خورد.` | 0 | ⬜ |
-| `TOOL-147.36` | 298–302 | ناحیه | `0x80090311 در خروجی واقعی آمد و هیچ نگاشتی نداشت` | 0 | ⬜ |
-| `TOOL-147.37` | 303–305 | ناحیه | `عضویت دامنه کافی نیست: باید خودِ DC هم دیده شود` | 0 | ⬜ |
-| `TOOL-147.38` | 306–309 | ناحیه | `نام سرویس Apache روی Server 2016 با Apache2.4 ثابت` | 0 | ⬜ |
-| `TOOL-147.39` | 310–311 | ناحیه | `«نتیجه خوانده نشد» باید خودش علت را بگوید` | 0 | ⬜ |
-| `TOOL-147.40` | 312–318 | ناحیه | `نصب‌کنندهٔ فایل‌ها` | 2 | ⬜ |
-| `TOOL-147.41` | 319–319 | ناحیه | `کاربر گفت: سرور عضو دامنه، حساب ادمین دامنه، رمز د` | 0 | ⬜ |
-| `TOOL-147.42` | 320–324 | ناحیه | `پس هیچ پیامی نباید «پیش‌نیاز را بررسی کنید» بگوید ` | 0 | ⬜ |
-| `TOOL-147.43` | 325–326 | ناحیه | `«Access is denied» با هویت سرور، به استخراج پنل رب` | 0 | ⬜ |
-| `TOOL-147.44` | 327–334 | ناحیه | `پیام‌های قطعی «ادمین نیست» باید تفکیک شوند` | 1 | ⬜ |
-| `TOOL-147.45` | 335–337 | ناحیه | `نبود فایل SMB نباید بی‌صدا باشد` | 0 | ⬜ |
-| `TOOL-147.46` | 338–342 | ناحیه | `جمع‌بندی پویا` | 0 | ⬜ |
-| `TOOL-147.47` | 343–343 | ناحیه | `باگ واقعی: lib/logging-csrf.php هندلر سراسری استثن` | 0 | ⬜ |
-| `TOOL-147.48` | 344–344 | ناحیه | `با «[FATAL] PDOException …» خارج می‌شود. پس try/ca` | 0 | ⬜ |
-| `TOOL-147.49` | 345–349 | ناحیه | `هیچ‌وقت اجرا نمی‌شد و ابزار خودش می‌مرد.` | 0 | ⬜ |
-| `TOOL-147.50` | 350–350 | ناحیه | `باگ سوم: bootstrap.php اگر config.php نباشد header` | 0 | ⬜ |
-| `TOOL-147.51` | 351–374 | ناحیه | `می‌میرد. ابزار باید خودش این را پیش از لود کردن بب` | 1 | ⬜ |
+| `TOOL-147.01` | 1–40 | ناحیه | `بلوک رویه‌ای 1-40` | 0 | ⬜ |
+| `TOOL-147.02` | 41–51 | تابع | `chk` | 0 | ⬜ |
+| `TOOL-147.03` | 52–65 | ناحیه | `بلوک رویه‌ای 52-65` | 0 | ⬜ |
+| `TOOL-147.04` | 66–90 | تابع | `body_of` | 0 | ⬜ |
+| `TOOL-147.05` | 91–99 | ناحیه | `بلوک رویه‌ای 91-99` | 0 | ⬜ |
+| `TOOL-147.06` | 100–113 | ناحیه | `۱) print_status` | 0 | ⬜ |
+| `TOOL-147.07` | 114–123 | ناحیه | `۲) delivery_status = delivered` | 0 | ⬜ |
+| `TOOL-147.08` | 124–142 | ناحیه | `۳) meal_type` | 0 | ⬜ |
+| `TOOL-147.09` | 143–160 | ناحیه | `۴) مسیر کارمند دست‌نخورده` | 0 | ⬜ |
+| `TOOL-147.10` | 161–166 | ناحیه | `۵) فراخوانی مهمان وعده را می‌فرستد` | 0 | ⬜ |
+| `TOOL-147.11` | 167–181 | ناحیه | `۶) خواندن وعده از بدنهٔ درخواست` | 0 | ⬜ |
+| `TOOL-147.12` | 182–182 | ناحیه | `۷) قرارداد گزارش‌ها` | 0 | ⬜ |
+| `TOOL-147.13` | 183–196 | ناحیه | `اگر روزی شرط گزارش عوض شود، این آزمون می‌گوید قرار` | 0 | ⬜ |
+| `TOOL-147.14` | 197–218 | ناحیه | `۸) رابط کاربری: وعده و برچسب درست` | 0 | ⬜ |
+| `TOOL-147.15` | 219–219 | ناحیه | `۹) تاریخچهٔ ثبت دستی وعده را برمی‌گرداند` | 0 | ⬜ |
+| `TOOL-147.16` | 220–220 | ناحیه | `کوئری با کوتیشن فرارکرده نوشته می‌شود، پس فقط وجود` | 0 | ⬜ |
+| `TOOL-147.17` | 221–230 | ناحیه | `می‌شود و آزمون به جزئیات نحوی کوتیشن وابسته نیست.` | 0 | ⬜ |
+| `TOOL-147.18` | 231–231 | ناحیه | `۱۰) تعمیر خودکار مهمان‌های قدیمی` | 0 | ⬜ |
+| `TOOL-147.19` | 232–232 | ناحیه | `کاربر نباید مجبور باشد برای ۶ مهمانِ ثبت‌شده ابزار` | 0 | ⬜ |
+| `TOOL-147.20` | 233–233 | ناحیه | `گزارش تحویل باز می‌شود، reconcile_range صدا زده می` | 0 | ⬜ |
+| `TOOL-147.21` | 234–268 | ناحیه | `قدیمیِ خراب را هم خودش درست کند — با همان گاردهای ` | 0 | ⬜ |
+| `TOOL-147.22` | 269–269 | ناحیه | `گزارش تحویل باید این همگام‌سازی را صدا بزند — وگرن` | 0 | ⬜ |
+| `TOOL-147.23` | 270–279 | ناحیه | `اجرا نمی‌شود و کاربر همچنان به ابزار CLI وابسته اس` | 0 | ⬜ |
+| `TOOL-147.24` | 280–302 | ناحیه | `۱۱) ابزار تعمیر` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-148</b> — <code>tools/test_manual_guest_delivery_offline.php</code> (302 خط، 24 آدرس، بازبینی‌شده 0/24)</summary>
+<summary><b>TOOL-148</b> — <code>tools/test_module_grant_offline.php</code> (154 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-148.01` | 1–40 | ناحیه | `بلوک رویه‌ای 1-40` | 0 | ⬜ |
-| `TOOL-148.02` | 41–51 | تابع | `chk` | 0 | ⬜ |
-| `TOOL-148.03` | 52–65 | ناحیه | `بلوک رویه‌ای 52-65` | 0 | ⬜ |
-| `TOOL-148.04` | 66–90 | تابع | `body_of` | 0 | ⬜ |
-| `TOOL-148.05` | 91–99 | ناحیه | `بلوک رویه‌ای 91-99` | 0 | ⬜ |
-| `TOOL-148.06` | 100–113 | ناحیه | `۱) print_status` | 0 | ⬜ |
-| `TOOL-148.07` | 114–123 | ناحیه | `۲) delivery_status = delivered` | 0 | ⬜ |
-| `TOOL-148.08` | 124–142 | ناحیه | `۳) meal_type` | 0 | ⬜ |
-| `TOOL-148.09` | 143–160 | ناحیه | `۴) مسیر کارمند دست‌نخورده` | 0 | ⬜ |
-| `TOOL-148.10` | 161–166 | ناحیه | `۵) فراخوانی مهمان وعده را می‌فرستد` | 0 | ⬜ |
-| `TOOL-148.11` | 167–181 | ناحیه | `۶) خواندن وعده از بدنهٔ درخواست` | 0 | ⬜ |
-| `TOOL-148.12` | 182–182 | ناحیه | `۷) قرارداد گزارش‌ها` | 0 | ⬜ |
-| `TOOL-148.13` | 183–196 | ناحیه | `اگر روزی شرط گزارش عوض شود، این آزمون می‌گوید قرار` | 0 | ⬜ |
-| `TOOL-148.14` | 197–218 | ناحیه | `۸) رابط کاربری: وعده و برچسب درست` | 0 | ⬜ |
-| `TOOL-148.15` | 219–219 | ناحیه | `۹) تاریخچهٔ ثبت دستی وعده را برمی‌گرداند` | 0 | ⬜ |
-| `TOOL-148.16` | 220–220 | ناحیه | `کوئری با کوتیشن فرارکرده نوشته می‌شود، پس فقط وجود` | 0 | ⬜ |
-| `TOOL-148.17` | 221–230 | ناحیه | `می‌شود و آزمون به جزئیات نحوی کوتیشن وابسته نیست.` | 0 | ⬜ |
-| `TOOL-148.18` | 231–231 | ناحیه | `۱۰) تعمیر خودکار مهمان‌های قدیمی` | 0 | ⬜ |
-| `TOOL-148.19` | 232–232 | ناحیه | `کاربر نباید مجبور باشد برای ۶ مهمانِ ثبت‌شده ابزار` | 0 | ⬜ |
-| `TOOL-148.20` | 233–233 | ناحیه | `گزارش تحویل باز می‌شود، reconcile_range صدا زده می` | 0 | ⬜ |
-| `TOOL-148.21` | 234–268 | ناحیه | `قدیمیِ خراب را هم خودش درست کند — با همان گاردهای ` | 0 | ⬜ |
-| `TOOL-148.22` | 269–269 | ناحیه | `گزارش تحویل باید این همگام‌سازی را صدا بزند — وگرن` | 0 | ⬜ |
-| `TOOL-148.23` | 270–279 | ناحیه | `اجرا نمی‌شود و کاربر همچنان به ابزار CLI وابسته اس` | 0 | ⬜ |
-| `TOOL-148.24` | 280–302 | ناحیه | `۱۱) ابزار تعمیر` | 0 | ⬜ |
+| `TOOL-148.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
+| `TOOL-148.02` | 17–28 | ناحیه | `کش نقش‌ها را به‌جای دیتابیس پر می‌کنیم: بازرس فقط ` | 0 | ⬜ |
+| `TOOL-148.03` | 29–34 | تابع | `check` | 0 | ⬜ |
+| `TOOL-148.04` | 35–39 | ناحیه | `بلوک رویه‌ای 35-39` | 0 | ⬜ |
+| `TOOL-148.05` | 40–99 | ناحیه | `مسیرهای فیش را از خود فایل می‌خوانیم تا آزمون با ت` | 0 | ⬜ |
+| `TOOL-148.06` | 100–100 | تابع | `food_ticket_is_primary_admin` | 0 | ⬜ |
+| `TOOL-148.07` | 101–126 | ناحیه | `بلوک رویه‌ای 101-126` | 5 | ⬜ |
+| `TOOL-148.08` | 127–134 | ناحیه | `پیش‌فرض نقش user: بخش‌های چاپ فیش و نظارت برداشته ` | 0 | ⬜ |
+| `TOOL-148.09` | 135–154 | ناحیه | `چاپ فیش فقط برای ادمین اصلی، مدیر پشتیبانی (محدود)` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-149</b> — <code>tools/test_module_grant_offline.php</code> (154 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TOOL-149</b> — <code>tools/test_org_role_sync_offline.php</code> (84 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-149.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
-| `TOOL-149.02` | 17–28 | ناحیه | `کش نقش‌ها را به‌جای دیتابیس پر می‌کنیم: بازرس فقط ` | 0 | ⬜ |
-| `TOOL-149.03` | 29–34 | تابع | `check` | 0 | ⬜ |
-| `TOOL-149.04` | 35–39 | ناحیه | `بلوک رویه‌ای 35-39` | 0 | ⬜ |
-| `TOOL-149.05` | 40–99 | ناحیه | `مسیرهای فیش را از خود فایل می‌خوانیم تا آزمون با ت` | 0 | ⬜ |
-| `TOOL-149.06` | 100–100 | تابع | `food_ticket_is_primary_admin` | 0 | ⬜ |
-| `TOOL-149.07` | 101–126 | ناحیه | `بلوک رویه‌ای 101-126` | 5 | ⬜ |
-| `TOOL-149.08` | 127–134 | ناحیه | `پیش‌فرض نقش user: بخش‌های چاپ فیش و نظارت برداشته ` | 0 | ⬜ |
-| `TOOL-149.09` | 135–154 | ناحیه | `چاپ فیش فقط برای ادمین اصلی، مدیر پشتیبانی (محدود)` | 0 | ⬜ |
+| `TOOL-149.01` | 1–1 | ناحیه | `بلوک رویه‌ای 1-1` | 0 | ⬜ |
+| `TOOL-149.02` | 2–12 | ناحیه | `آزمون همگام‌سازی نقش با سمت‌های چارت سازمانی (روی ` | 0 | ⬜ |
+| `TOOL-149.03` | 13–13 | تابع | `db` | 0 | ⬜ |
+| `TOOL-149.04` | 14–16 | ناحیه | `بلوک رویه‌ای 14-16` | 0 | ⬜ |
+| `TOOL-149.05` | 17–17 | تابع | `check` | 0 | ⬜ |
+| `TOOL-149.06` | 18–18 | تابع | `roleOf` | 0 | ⬜ |
+| `TOOL-149.07` | 19–41 | ناحیه | `بلوک رویه‌ای 19-41` | 6 | ⬜ |
+| `TOOL-149.08` | 42–47 | ناحیه | `۱) کاربر «کاربر» معاون می‌شود → مدیر` | 1 | ⬜ |
+| `TOOL-149.09` | 48–52 | ناحیه | `۲) کارشناس هم با سمت معاونت به مدیر تبدیل می‌شود (` | 1 | ⬜ |
+| `TOOL-149.10` | 53–57 | ناحیه | `۳) برداشتن سمت → بازگشت به نقش قبلی` | 1 | ⬜ |
+| `TOOL-149.11` | 58–66 | ناحیه | `۴) بازرس و سوپروایزر با سمت مدیریتی تغییر نمی‌کنند` | 1 | ⬜ |
+| `TOOL-149.12` | 67–74 | ناحیه | `۵) عضو مدیریت (جدول چند مدیر) هم مدیر می‌شود` | 1 | ⬜ |
+| `TOOL-149.13` | 75–79 | ناحیه | `۶) مدیر دستی (غیر خودکار) با برداشتن سمت‌ها دست‌نخ` | 1 | ⬜ |
+| `TOOL-149.14` | 80–84 | ناحیه | `پاکسازی فقط داده‌های همین اجرای مصنوعی؛ سایر واحده` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-150</b> — <code>tools/test_org_role_sync_offline.php</code> (84 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-150</b> — <code>tools/test_orphan_ticket_offline.php</code> (409 خط، 43 آدرس، بازبینی‌شده 0/43)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-150.01` | 1–1 | ناحیه | `بلوک رویه‌ای 1-1` | 0 | ⬜ |
-| `TOOL-150.02` | 2–12 | ناحیه | `آزمون همگام‌سازی نقش با سمت‌های چارت سازمانی (روی ` | 0 | ⬜ |
-| `TOOL-150.03` | 13–13 | تابع | `db` | 0 | ⬜ |
-| `TOOL-150.04` | 14–16 | ناحیه | `بلوک رویه‌ای 14-16` | 0 | ⬜ |
-| `TOOL-150.05` | 17–17 | تابع | `check` | 0 | ⬜ |
-| `TOOL-150.06` | 18–18 | تابع | `roleOf` | 0 | ⬜ |
-| `TOOL-150.07` | 19–41 | ناحیه | `بلوک رویه‌ای 19-41` | 6 | ⬜ |
-| `TOOL-150.08` | 42–47 | ناحیه | `۱) کاربر «کاربر» معاون می‌شود → مدیر` | 1 | ⬜ |
-| `TOOL-150.09` | 48–52 | ناحیه | `۲) کارشناس هم با سمت معاونت به مدیر تبدیل می‌شود (` | 1 | ⬜ |
-| `TOOL-150.10` | 53–57 | ناحیه | `۳) برداشتن سمت → بازگشت به نقش قبلی` | 1 | ⬜ |
-| `TOOL-150.11` | 58–66 | ناحیه | `۴) بازرس و سوپروایزر با سمت مدیریتی تغییر نمی‌کنند` | 1 | ⬜ |
-| `TOOL-150.12` | 67–74 | ناحیه | `۵) عضو مدیریت (جدول چند مدیر) هم مدیر می‌شود` | 1 | ⬜ |
-| `TOOL-150.13` | 75–79 | ناحیه | `۶) مدیر دستی (غیر خودکار) با برداشتن سمت‌ها دست‌نخ` | 1 | ⬜ |
-| `TOOL-150.14` | 80–84 | ناحیه | `پاکسازی فقط داده‌های همین اجرای مصنوعی؛ سایر واحده` | 0 | ⬜ |
+| `TOOL-150.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
+| `TOOL-150.02` | 4–5 | ناحیه | `آزمون آفلاین «فیش یتیم» — فیشی که در صف چاپ ماند و` | 0 | ⬜ |
+| `TOOL-150.03` | 6–6 | ناحیه | `رخداد واقعی (۱۴۰۵/۰۸/۲۵): پرینتر خراب شد و کارکنان` | 0 | ⬜ |
+| `TOOL-150.04` | 7–7 | ناحیه | `چاپ ماندند. کاربر خواست همان روز را دستی ثبت کند، ` | 0 | ⬜ |
+| `TOOL-150.05` | 8–8 | ناحیه | `۱) فرانت آن‌ها را «دارای فیش این روز» نشان می‌داد ` | 0 | ⬜ |
+| `TOOL-150.06` | 9–9 | ناحیه | `۲) سرور هر رویداد غیر از no_food را «تکراری» می‌دا` | 0 | ⬜ |
+| `TOOL-150.07` | 10–10 | ناحیه | `۳) تصمیم‌گیر موتور هم repeat برمی‌گرداند.` | 0 | ⬜ |
+| `TOOL-150.08` | 11–11 | ناحیه | `۴) گزارش تحویل آن‌ها را نشان نمی‌داد (چون تحویل ثب` | 0 | ⬜ |
+| `TOOL-150.09` | 12–13 | ناحیه | `نتیجه: غذا نه در گزارش بود و نه راهی برای اصلاح.` | 0 | ⬜ |
+| `TOOL-150.10` | 14–14 | ناحیه | `این آزمون تضمین می‌کند:` | 0 | ⬜ |
+| `TOOL-150.11` | 15–15 | ناحیه | `الف) فیش واقعاً چاپ‌شده «یتیم» شمرده نمی‌شود (دست ` | 0 | ⬜ |
+| `TOOL-150.12` | 16–16 | ناحیه | `ب) فیش در صف (pending/printing/print_error/failed/` | 0 | ⬜ |
+| `TOOL-150.13` | 17–17 | ناحیه | `ج) هر چهار لایه همان قاعده را دارند — نه سه‌تای هم` | 0 | ⬜ |
+| `TOOL-150.14` | 18–23 | ناحیه | `د) تبدیل همان ردیف انجام می‌شود، نه ساخت ردیف دوم.` | 0 | ⬜ |
+| `TOOL-150.15` | 24–32 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-150.16` | 33–48 | ناحیه | `بلوک رویه‌ای 33-48` | 0 | ⬜ |
+| `TOOL-150.17` | 49–54 | ناحیه | `تابع را از فایل اصلی استخراج و همان‌جا اجرا می‌کنی` | 0 | ⬜ |
+| `TOOL-150.18` | 55–62 | ناحیه | `چاپ‌شده ⇒ فیش واقعی، دست نزن` | 0 | ⬜ |
+| `TOOL-150.19` | 63–76 | ناحیه | `در صف چاپ ⇒ یتیم` | 0 | ⬜ |
+| `TOOL-150.20` | 77–83 | ناحیه | `ورودی نامعتبر` | 0 | ⬜ |
+| `TOOL-150.21` | 84–92 | ناحیه | `لایهٔ ۱ — تشخیص تکراری در food_ticket_groups` | 0 | ⬜ |
+| `TOOL-150.22` | 93–96 | ناحیه | `لایهٔ ۲ — گارد ticket_key` | 0 | ⬜ |
+| `TOOL-150.23` | 97–104 | ناحیه | `لایهٔ ۳ — تبدیل همان ردیف` | 0 | ⬜ |
+| `TOOL-150.24` | 105–125 | ناحیه | `لایهٔ ۴ — تصمیم‌گیر موتور` | 0 | ⬜ |
+| `TOOL-150.25` | 126–128 | ناحیه | `برچسب وضعیت نباید «دارای فیش این روز» باشد` | 0 | ⬜ |
+| `TOOL-150.26` | 129–129 | ناحیه | `auto_printed هم فیش واقعی است؛ پیش‌تر فقط 'printed` | 0 | ⬜ |
+| `TOOL-150.27` | 130–135 | ناحیه | `چاپ خودکار به شاخهٔ آخر می‌افتاد و «تردد این روز ث` | 0 | ⬜ |
+| `TOOL-150.28` | 136–140 | ناحیه | `payload سرور باید delivery_status بدهد` | 0 | ⬜ |
+| `TOOL-150.29` | 141–141 | ناحیه | `ردیفِ نمایشی باید «فیش‌دار» باشد، نه صرفاً آخرین ر` | 0 | ⬜ |
+| `TOOL-150.30` | 142–148 | ناحیه | `فیش صبح داشته باشد و تردد گروه (repeat) بعدازظهر ب` | 0 | ⬜ |
+| `TOOL-150.31` | 149–149 | ناحیه | `رخداد واقعی یعنی ده‌ها نفر یک‌جا در صف مانده‌اند. ` | 0 | ⬜ |
+| `TOOL-150.32` | 150–152 | ناحیه | `ثبت دستی است که کاربر نمی‌خواهد؛ یک دکمه باید همه ` | 0 | ⬜ |
+| `TOOL-150.33` | 153–153 | ناحیه | `شمارش از کل کارکنان است، نه از نتیجهٔ جستجو: اگر ک` | 0 | ⬜ |
+| `TOOL-150.34` | 154–170 | ناحیه | `باشد، ردیف یتیم بیرون از نتیجه می‌ماند و دکمه ناپد` | 0 | ⬜ |
+| `TOOL-150.35` | 171–171 | ناحیه | `اگر index.html همان ?v= قدیمی را نگه دارد، مرورگر ` | 0 | ⬜ |
+| `TOOL-150.36` | 172–172 | ناحیه | `می‌خواند و کاربر چک‌باکس‌های قفل را می‌بیند — یعنی` | 0 | ⬜ |
+| `TOOL-150.37` | 173–218 | ناحیه | `ولی در عمل هنوز هست. این بررسی مانع تکرار آن است.` | 0 | ⬜ |
+| `TOOL-150.38` | 219–219 | ناحیه | `این پنج مورد با آزمون زنده روی نصب واقعی پیدا شدند` | 0 | ⬜ |
+| `TOOL-150.39` | 220–388 | ناحیه | `کافی بود که «ثبت گروهی» کار نکند، بدون این‌که پیام` | 2 | ⬜ |
+| `TOOL-150.40` | 389–389 | ناحیه | `گزارش همچنان فقط «تحویل‌شده» را نشان می‌دهد. فیش ی` | 0 | ⬜ |
+| `TOOL-150.41` | 390–390 | ناحیه | `چون تحویل نشده. اصلاح این است که کاربر بتواند ثبتش` | 0 | ⬜ |
+| `TOOL-150.42` | 391–391 | ناحیه | `food-order.php عمداً در بستهٔ افزایشی نیست (تغییر ` | 0 | ⬜ |
+| `TOOL-150.43` | 392–409 | ناحیه | `بررسی می‌شود؛ وگرنه اعلام می‌شود که بررسی نشد — نه` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-151</b> — <code>tools/test_orphan_ticket_offline.php</code> (409 خط، 43 آدرس، بازبینی‌شده 0/43)</summary>
+<summary><b>TOOL-151</b> — <code>tools/test_panel_printer_node.js</code> (526 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-151.01` | 1–3 | ناحیه | `بلوک رویه‌ای 1-3` | 0 | ⬜ |
-| `TOOL-151.02` | 4–5 | ناحیه | `آزمون آفلاین «فیش یتیم» — فیشی که در صف چاپ ماند و` | 0 | ⬜ |
-| `TOOL-151.03` | 6–6 | ناحیه | `رخداد واقعی (۱۴۰۵/۰۸/۲۵): پرینتر خراب شد و کارکنان` | 0 | ⬜ |
-| `TOOL-151.04` | 7–7 | ناحیه | `چاپ ماندند. کاربر خواست همان روز را دستی ثبت کند، ` | 0 | ⬜ |
-| `TOOL-151.05` | 8–8 | ناحیه | `۱) فرانت آن‌ها را «دارای فیش این روز» نشان می‌داد ` | 0 | ⬜ |
-| `TOOL-151.06` | 9–9 | ناحیه | `۲) سرور هر رویداد غیر از no_food را «تکراری» می‌دا` | 0 | ⬜ |
-| `TOOL-151.07` | 10–10 | ناحیه | `۳) تصمیم‌گیر موتور هم repeat برمی‌گرداند.` | 0 | ⬜ |
-| `TOOL-151.08` | 11–11 | ناحیه | `۴) گزارش تحویل آن‌ها را نشان نمی‌داد (چون تحویل ثب` | 0 | ⬜ |
-| `TOOL-151.09` | 12–13 | ناحیه | `نتیجه: غذا نه در گزارش بود و نه راهی برای اصلاح.` | 0 | ⬜ |
-| `TOOL-151.10` | 14–14 | ناحیه | `این آزمون تضمین می‌کند:` | 0 | ⬜ |
-| `TOOL-151.11` | 15–15 | ناحیه | `الف) فیش واقعاً چاپ‌شده «یتیم» شمرده نمی‌شود (دست ` | 0 | ⬜ |
-| `TOOL-151.12` | 16–16 | ناحیه | `ب) فیش در صف (pending/printing/print_error/failed/` | 0 | ⬜ |
-| `TOOL-151.13` | 17–17 | ناحیه | `ج) هر چهار لایه همان قاعده را دارند — نه سه‌تای هم` | 0 | ⬜ |
-| `TOOL-151.14` | 18–23 | ناحیه | `د) تبدیل همان ردیف انجام می‌شود، نه ساخت ردیف دوم.` | 0 | ⬜ |
-| `TOOL-151.15` | 24–32 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-151.16` | 33–48 | ناحیه | `بلوک رویه‌ای 33-48` | 0 | ⬜ |
-| `TOOL-151.17` | 49–54 | ناحیه | `تابع را از فایل اصلی استخراج و همان‌جا اجرا می‌کنی` | 0 | ⬜ |
-| `TOOL-151.18` | 55–62 | ناحیه | `چاپ‌شده ⇒ فیش واقعی، دست نزن` | 0 | ⬜ |
-| `TOOL-151.19` | 63–76 | ناحیه | `در صف چاپ ⇒ یتیم` | 0 | ⬜ |
-| `TOOL-151.20` | 77–83 | ناحیه | `ورودی نامعتبر` | 0 | ⬜ |
-| `TOOL-151.21` | 84–92 | ناحیه | `لایهٔ ۱ — تشخیص تکراری در food_ticket_groups` | 0 | ⬜ |
-| `TOOL-151.22` | 93–96 | ناحیه | `لایهٔ ۲ — گارد ticket_key` | 0 | ⬜ |
-| `TOOL-151.23` | 97–104 | ناحیه | `لایهٔ ۳ — تبدیل همان ردیف` | 0 | ⬜ |
-| `TOOL-151.24` | 105–125 | ناحیه | `لایهٔ ۴ — تصمیم‌گیر موتور` | 0 | ⬜ |
-| `TOOL-151.25` | 126–128 | ناحیه | `برچسب وضعیت نباید «دارای فیش این روز» باشد` | 0 | ⬜ |
-| `TOOL-151.26` | 129–129 | ناحیه | `auto_printed هم فیش واقعی است؛ پیش‌تر فقط 'printed` | 0 | ⬜ |
-| `TOOL-151.27` | 130–135 | ناحیه | `چاپ خودکار به شاخهٔ آخر می‌افتاد و «تردد این روز ث` | 0 | ⬜ |
-| `TOOL-151.28` | 136–140 | ناحیه | `payload سرور باید delivery_status بدهد` | 0 | ⬜ |
-| `TOOL-151.29` | 141–141 | ناحیه | `ردیفِ نمایشی باید «فیش‌دار» باشد، نه صرفاً آخرین ر` | 0 | ⬜ |
-| `TOOL-151.30` | 142–148 | ناحیه | `فیش صبح داشته باشد و تردد گروه (repeat) بعدازظهر ب` | 0 | ⬜ |
-| `TOOL-151.31` | 149–149 | ناحیه | `رخداد واقعی یعنی ده‌ها نفر یک‌جا در صف مانده‌اند. ` | 0 | ⬜ |
-| `TOOL-151.32` | 150–152 | ناحیه | `ثبت دستی است که کاربر نمی‌خواهد؛ یک دکمه باید همه ` | 0 | ⬜ |
-| `TOOL-151.33` | 153–153 | ناحیه | `شمارش از کل کارکنان است، نه از نتیجهٔ جستجو: اگر ک` | 0 | ⬜ |
-| `TOOL-151.34` | 154–170 | ناحیه | `باشد، ردیف یتیم بیرون از نتیجه می‌ماند و دکمه ناپد` | 0 | ⬜ |
-| `TOOL-151.35` | 171–171 | ناحیه | `اگر index.html همان ?v= قدیمی را نگه دارد، مرورگر ` | 0 | ⬜ |
-| `TOOL-151.36` | 172–172 | ناحیه | `می‌خواند و کاربر چک‌باکس‌های قفل را می‌بیند — یعنی` | 0 | ⬜ |
-| `TOOL-151.37` | 173–218 | ناحیه | `ولی در عمل هنوز هست. این بررسی مانع تکرار آن است.` | 0 | ⬜ |
-| `TOOL-151.38` | 219–219 | ناحیه | `این پنج مورد با آزمون زنده روی نصب واقعی پیدا شدند` | 0 | ⬜ |
-| `TOOL-151.39` | 220–388 | ناحیه | `کافی بود که «ثبت گروهی» کار نکند، بدون این‌که پیام` | 2 | ⬜ |
-| `TOOL-151.40` | 389–389 | ناحیه | `گزارش همچنان فقط «تحویل‌شده» را نشان می‌دهد. فیش ی` | 0 | ⬜ |
-| `TOOL-151.41` | 390–390 | ناحیه | `چون تحویل نشده. اصلاح این است که کاربر بتواند ثبتش` | 0 | ⬜ |
-| `TOOL-151.42` | 391–391 | ناحیه | `food-order.php عمداً در بستهٔ افزایشی نیست (تغییر ` | 0 | ⬜ |
-| `TOOL-151.43` | 392–409 | ناحیه | `بررسی می‌شود؛ وگرنه اعلام می‌شود که بررسی نشد — نه` | 0 | ⬜ |
+| `TOOL-151.01` | 1–39 | بلوک | `مقدمهٔ فایل` | 4 | ⬜ |
+| `TOOL-151.02` | 40–66 | بلوک | `check` | 0 | ⬜ |
+| `TOOL-151.03` | 67–67 | بلوک | `تبدیل مقدار ذخیره‌شده به ساختار align_state سرور (` | 0 | ⬜ |
+| `TOOL-151.04` | 68–112 | بلوک | `alignStateFrom` | 1 | ⬜ |
+| `TOOL-151.05` | 113–148 | بلوک | `response` | 4 | ⬜ |
+| `TOOL-151.06` | 149–186 | بلوک | `method` | 0 | ⬜ |
+| `TOOL-151.07` | 187–187 | بلوک | `headers` | 0 | ⬜ |
+| `TOOL-151.08` | 188–268 | بلوک | `fd` | 1 | ⬜ |
+| `TOOL-151.09` | 269–272 | بلوک | `nextTick` | 0 | ⬜ |
+| `TOOL-151.10` | 273–273 | بلوک | `تا وقتی شرط درست شود (یا مهلت تمام شود) صبر می‌کند` | 0 | ⬜ |
+| `TOOL-151.11` | 274–376 | بلوک | `waitFor` | 0 | ⬜ |
+| `TOOL-151.12` | 377–519 | بلوک | `alignBody` | 2 | ⬜ |
+| `TOOL-151.13` | 520–526 | بلوک | `finish` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-152</b> — <code>tools/test_panel_printer_node.js</code> (526 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
+<summary><b>TOOL-152</b> — <code>tools/test_prewindow_check_offline.php</code> (128 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-152.01` | 1–39 | بلوک | `مقدمهٔ فایل` | 4 | ⬜ |
-| `TOOL-152.02` | 40–66 | بلوک | `check` | 0 | ⬜ |
-| `TOOL-152.03` | 67–67 | بلوک | `تبدیل مقدار ذخیره‌شده به ساختار align_state سرور (` | 0 | ⬜ |
-| `TOOL-152.04` | 68–112 | بلوک | `alignStateFrom` | 1 | ⬜ |
-| `TOOL-152.05` | 113–148 | بلوک | `response` | 4 | ⬜ |
-| `TOOL-152.06` | 149–186 | بلوک | `method` | 0 | ⬜ |
-| `TOOL-152.07` | 187–187 | بلوک | `headers` | 0 | ⬜ |
-| `TOOL-152.08` | 188–268 | بلوک | `fd` | 1 | ⬜ |
-| `TOOL-152.09` | 269–272 | بلوک | `nextTick` | 0 | ⬜ |
-| `TOOL-152.10` | 273–273 | بلوک | `تا وقتی شرط درست شود (یا مهلت تمام شود) صبر می‌کند` | 0 | ⬜ |
-| `TOOL-152.11` | 274–376 | بلوک | `waitFor` | 0 | ⬜ |
-| `TOOL-152.12` | 377–519 | بلوک | `alignBody` | 2 | ⬜ |
-| `TOOL-152.13` | 520–526 | بلوک | `finish` | 0 | ⬜ |
+| `TOOL-152.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
+| `TOOL-152.02` | 17–23 | تابع | `check` | 0 | ⬜ |
+| `TOOL-152.03` | 24–65 | ناحیه | `بلوک رویه‌ای 24-65` | 0 | ⬜ |
+| `TOOL-152.04` | 66–66 | ناحیه | `فقط روزهایی که در تقویم این نصب «تعطیل» نیستند؛ تع` | 0 | ⬜ |
+| `TOOL-152.05` | 67–128 | ناحیه | `و بررسی جداگانه‌ای دارند (تست ۱۶).` | 1 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-153</b> — <code>tools/test_prewindow_check_offline.php</code> (128 خط، 5 آدرس، بازبینی‌شده 0/5)</summary>
+<summary><b>TOOL-153</b> — <code>tools/test_primary_admin_routing_runtime.php</code> (96 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-153.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 0 | ⬜ |
-| `TOOL-153.02` | 17–23 | تابع | `check` | 0 | ⬜ |
-| `TOOL-153.03` | 24–65 | ناحیه | `بلوک رویه‌ای 24-65` | 0 | ⬜ |
-| `TOOL-153.04` | 66–66 | ناحیه | `فقط روزهایی که در تقویم این نصب «تعطیل» نیستند؛ تع` | 0 | ⬜ |
-| `TOOL-153.05` | 67–128 | ناحیه | `و بررسی جداگانه‌ای دارند (تست ۱۶).` | 1 | ⬜ |
+| `TOOL-153.01` | 1–39 | ناحیه | `بلوک رویه‌ای 1-39` | 0 | ⬜ |
+| `TOOL-153.02` | 40–53 | ناحیه | `دو کاربر آزمون؛ پاک‌سازی در پایان.` | 5 | ⬜ |
+| `TOOL-153.03` | 54–54 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-153.04` | 55–55 | تابع | `setset` | 1 | ⬜ |
+| `TOOL-153.05` | 57–58 | ناحیه | `علی = ادمین اصلی که در فهرست کارشناس آی تی هم هست` | 0 | ⬜ |
+| `TOOL-153.06` | 59–96 | ناحیه | `رضا = ادمین اصلی که در هیچ فهرستی نیست` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-154</b> — <code>tools/test_primary_admin_routing_runtime.php</code> (96 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-154</b> — <code>tools/test_print_bottom_fit_offline.php</code> (372 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-154.01` | 1–39 | ناحیه | `بلوک رویه‌ای 1-39` | 0 | ⬜ |
-| `TOOL-154.02` | 40–53 | ناحیه | `دو کاربر آزمون؛ پاک‌سازی در پایان.` | 5 | ⬜ |
-| `TOOL-154.03` | 54–54 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-154.04` | 55–55 | تابع | `setset` | 1 | ⬜ |
-| `TOOL-154.05` | 57–58 | ناحیه | `علی = ادمین اصلی که در فهرست کارشناس آی تی هم هست` | 0 | ⬜ |
-| `TOOL-154.06` | 59–96 | ناحیه | `رضا = ادمین اصلی که در هیچ فهرستی نیست` | 0 | ⬜ |
+| `TOOL-154.01` | 1–4 | ناحیه | `بلوک رویه‌ای 1-4` | 0 | ⬜ |
+| `TOOL-154.02` | 5–8 | تابع | `system_log` | 0 | ⬜ |
+| `TOOL-154.03` | 9–33 | ناحیه | `بلوک رویه‌ای 9-33` | 0 | ⬜ |
+| `TOOL-154.04` | 34–37 | تابع | `app_error_log` | 0 | ⬜ |
+| `TOOL-154.05` | 38–41 | ناحیه | `بلوک رویه‌ای 38-41` | 0 | ⬜ |
+| `TOOL-154.06` | 42–52 | تابع | `check` | 0 | ⬜ |
+| `TOOL-154.07` | 54–76 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-154.08` | 78–83 | تابع | `evalOnce` | 4 | ⬜ |
+| `TOOL-154.09` | 84–111 | ناحیه | `بلوک رویه‌ای 84-111` | 0 | ⬜ |
+| `TOOL-154.10` | 112–343 | ناحیه | `همان وضعیت شکایت: طرح ۲۰ میلی‌متر بالا خالی داشته ` | **8** | ⬜ |
+| `TOOL-154.11` | 344–372 | ناحیه | `پروفایل پیلود: باید دو خط لاگ با فرمان عقب‌راندن و` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-155</b> — <code>tools/test_print_bottom_fit_offline.php</code> (372 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
+<summary><b>TOOL-155</b> — <code>tools/test_print_top_trim_offline.php</code> (170 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-155.01` | 1–4 | ناحیه | `بلوک رویه‌ای 1-4` | 0 | ⬜ |
-| `TOOL-155.02` | 5–8 | تابع | `system_log` | 0 | ⬜ |
-| `TOOL-155.03` | 9–33 | ناحیه | `بلوک رویه‌ای 9-33` | 0 | ⬜ |
-| `TOOL-155.04` | 34–37 | تابع | `app_error_log` | 0 | ⬜ |
-| `TOOL-155.05` | 38–41 | ناحیه | `بلوک رویه‌ای 38-41` | 0 | ⬜ |
-| `TOOL-155.06` | 42–52 | تابع | `check` | 0 | ⬜ |
-| `TOOL-155.07` | 54–76 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-155.08` | 78–83 | تابع | `evalOnce` | 4 | ⬜ |
-| `TOOL-155.09` | 84–111 | ناحیه | `بلوک رویه‌ای 84-111` | 0 | ⬜ |
-| `TOOL-155.10` | 112–343 | ناحیه | `همان وضعیت شکایت: طرح ۲۰ میلی‌متر بالا خالی داشته ` | **8** | ⬜ |
-| `TOOL-155.11` | 344–372 | ناحیه | `پروفایل پیلود: باید دو خط لاگ با فرمان عقب‌راندن و` | 6 | ⬜ |
+| `TOOL-155.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
+| `TOOL-155.02` | 26–36 | تابع | `check` | 0 | ⬜ |
+| `TOOL-155.03` | 38–60 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-155.04` | 61–68 | ناحیه | `بلوک رویه‌ای 61-68` | 4 | ⬜ |
+| `TOOL-155.05` | 69–117 | ناحیه | `همان وضعیت قالب پیش‌فرضِ بدون لوگو: اولین متن در y` | 0 | ⬜ |
+| `TOOL-155.06` | 118–118 | تابع | `app_error_log` | 0 | ⬜ |
+| `TOOL-155.07` | 119–170 | ناحیه | `بلوک رویه‌ای 119-170` | 7 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-156</b> — <code>tools/test_print_top_trim_offline.php</code> (170 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-156</b> — <code>tools/test_release_134_offline.php</code> (179 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-156.01` | 1–25 | ناحیه | `بلوک رویه‌ای 1-25` | 0 | ⬜ |
-| `TOOL-156.02` | 26–36 | تابع | `check` | 0 | ⬜ |
-| `TOOL-156.03` | 38–60 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-156.04` | 61–68 | ناحیه | `بلوک رویه‌ای 61-68` | 4 | ⬜ |
-| `TOOL-156.05` | 69–117 | ناحیه | `همان وضعیت قالب پیش‌فرضِ بدون لوگو: اولین متن در y` | 0 | ⬜ |
-| `TOOL-156.06` | 118–118 | تابع | `app_error_log` | 0 | ⬜ |
-| `TOOL-156.07` | 119–170 | ناحیه | `بلوک رویه‌ای 119-170` | 7 | ⬜ |
+| `TOOL-156.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
+| `TOOL-156.02` | 19–29 | تابع | `check` | 0 | ⬜ |
+| `TOOL-156.03` | 31–51 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-156.04` | 52–56 | ناحیه | `بلوک رویه‌ای 52-56` | 0 | ⬜ |
+| `TOOL-156.05` | 57–90 | ناحیه | `گزارش‌ها پس از «مرکز درخواست‌ها» به این فایل‌ها من` | 1 | ⬜ |
+| `TOOL-156.06` | 91–91 | ناحیه | `آزمون واقعی food_ticket_group_resolve: ردیفی که فق` | 0 | ⬜ |
+| `TOOL-156.07` | 92–95 | تابع | `food_ticket_code` | 0 | ⬜ |
+| `TOOL-156.08` | 96–99 | تابع | `food_ticket_card_key` | 0 | ⬜ |
+| `TOOL-156.09` | 100–103 | تابع | `food_ticket_group_find_by_uid` | 0 | ⬜ |
+| `TOOL-156.10` | 104–112 | ناحیه | `بلوک رویه‌ای 104-112` | 4 | ⬜ |
+| `TOOL-156.11` | 113–116 | تابع | `cfg` | 0 | ⬜ |
+| `TOOL-156.12` | 117–120 | تابع | `food_ticket_config` | 0 | ⬜ |
+| `TOOL-156.13` | 121–124 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-156.14` | 125–127 | ناحیه | `بلوک رویه‌ای 125-127` | 4 | ⬜ |
+| `TOOL-156.15` | 128–132 | تابع | `food_ticket_env_value` | 0 | ⬜ |
+| `TOOL-156.16` | 133–179 | ناحیه | `بلوک رویه‌ای 133-179` | 7 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-157</b> — <code>tools/test_release_134_offline.php</code> (179 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
+<summary><b>TOOL-157</b> — <code>tools/test_release_notes_offline.php</code> (176 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-157.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
-| `TOOL-157.02` | 19–29 | تابع | `check` | 0 | ⬜ |
-| `TOOL-157.03` | 31–51 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-157.04` | 52–56 | ناحیه | `بلوک رویه‌ای 52-56` | 0 | ⬜ |
-| `TOOL-157.05` | 57–90 | ناحیه | `گزارش‌ها پس از «مرکز درخواست‌ها» به این فایل‌ها من` | 1 | ⬜ |
-| `TOOL-157.06` | 91–91 | ناحیه | `آزمون واقعی food_ticket_group_resolve: ردیفی که فق` | 0 | ⬜ |
-| `TOOL-157.07` | 92–95 | تابع | `food_ticket_code` | 0 | ⬜ |
-| `TOOL-157.08` | 96–99 | تابع | `food_ticket_card_key` | 0 | ⬜ |
-| `TOOL-157.09` | 100–103 | تابع | `food_ticket_group_find_by_uid` | 0 | ⬜ |
-| `TOOL-157.10` | 104–112 | ناحیه | `بلوک رویه‌ای 104-112` | 4 | ⬜ |
-| `TOOL-157.11` | 113–116 | تابع | `cfg` | 0 | ⬜ |
-| `TOOL-157.12` | 117–120 | تابع | `food_ticket_config` | 0 | ⬜ |
-| `TOOL-157.13` | 121–124 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-157.14` | 125–127 | ناحیه | `بلوک رویه‌ای 125-127` | 4 | ⬜ |
-| `TOOL-157.15` | 128–132 | تابع | `food_ticket_env_value` | 0 | ⬜ |
-| `TOOL-157.16` | 133–179 | ناحیه | `بلوک رویه‌ای 133-179` | 7 | ⬜ |
+| `TOOL-157.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 1 | ⬜ |
+| `TOOL-157.02` | 17–27 | تابع | `check` | 0 | ⬜ |
+| `TOOL-157.03` | 28–29 | ناحیه | `بلوک رویه‌ای 28-29` | 0 | ⬜ |
+| `TOOL-157.04` | 30–30 | تابع | `e` | 0 | ⬜ |
+| `TOOL-157.05` | 31–32 | ناحیه | `بلوک رویه‌ای 31-32` | 0 | ⬜ |
+| `TOOL-157.06` | 33–33 | تابع | `csp_nonce` | 0 | ⬜ |
+| `TOOL-157.07` | 34–47 | ناحیه | `بلوک رویه‌ای 34-47` | 0 | ⬜ |
+| `TOOL-157.08` | 48–48 | ناحیه | `قاعدهٔ واقعی: نزولی بودن نسخه‌ها — نه «اولی حتماً ` | 0 | ⬜ |
+| `TOOL-157.09` | 49–49 | ناحیه | `(۱.۶۳.۱، ۱.۶۴…) این تست باید سبز بماند؛ پین‌کردن ب` | 0 | ⬜ |
+| `TOOL-157.10` | 50–104 | ناحیه | `به «نگهبان گذشته» تبدیل می‌کند نه «نگهبان قاعده».` | 0 | ⬜ |
+| `TOOL-157.11` | 105–105 | ناحیه | `ریشهٔ باگ: روی خودِ عنصرِ کارت `display:flex` گذاش` | 0 | ⬜ |
+| `TOOL-157.12` | 106–107 | ناحیه | `(که فقط display:none سطح مرورگر است) غلبه می‌کرد و` | 0 | ⬜ |
+| `TOOL-157.13` | 108–152 | ناحیه | `فقط قاعدهٔ پایه سنجیده می‌شود، نه @media print.` | 0 | ⬜ |
+| `TOOL-157.14` | 153–176 | ناحیه | `مجموع آیتم‌های **همهٔ** نسخه‌ها — با هر نسخهٔ تازه` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-158</b> — <code>tools/test_release_notes_offline.php</code> (176 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-158</b> — <code>tools/test_role_permissions_offline.php</code> (207 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-158.01` | 1–16 | ناحیه | `بلوک رویه‌ای 1-16` | 1 | ⬜ |
-| `TOOL-158.02` | 17–27 | تابع | `check` | 0 | ⬜ |
-| `TOOL-158.03` | 28–29 | ناحیه | `بلوک رویه‌ای 28-29` | 0 | ⬜ |
-| `TOOL-158.04` | 30–30 | تابع | `e` | 0 | ⬜ |
-| `TOOL-158.05` | 31–32 | ناحیه | `بلوک رویه‌ای 31-32` | 0 | ⬜ |
-| `TOOL-158.06` | 33–33 | تابع | `csp_nonce` | 0 | ⬜ |
-| `TOOL-158.07` | 34–47 | ناحیه | `بلوک رویه‌ای 34-47` | 0 | ⬜ |
-| `TOOL-158.08` | 48–48 | ناحیه | `قاعدهٔ واقعی: نزولی بودن نسخه‌ها — نه «اولی حتماً ` | 0 | ⬜ |
-| `TOOL-158.09` | 49–49 | ناحیه | `(۱.۶۳.۱، ۱.۶۴…) این تست باید سبز بماند؛ پین‌کردن ب` | 0 | ⬜ |
-| `TOOL-158.10` | 50–104 | ناحیه | `به «نگهبان گذشته» تبدیل می‌کند نه «نگهبان قاعده».` | 0 | ⬜ |
-| `TOOL-158.11` | 105–105 | ناحیه | `ریشهٔ باگ: روی خودِ عنصرِ کارت `display:flex` گذاش` | 0 | ⬜ |
-| `TOOL-158.12` | 106–107 | ناحیه | `(که فقط display:none سطح مرورگر است) غلبه می‌کرد و` | 0 | ⬜ |
-| `TOOL-158.13` | 108–152 | ناحیه | `فقط قاعدهٔ پایه سنجیده می‌شود، نه @media print.` | 0 | ⬜ |
-| `TOOL-158.14` | 153–176 | ناحیه | `مجموع آیتم‌های **همهٔ** نسخه‌ها — با هر نسخهٔ تازه` | 6 | ⬜ |
+| `TOOL-158.01` | 1–31 | ناحیه | `بلوک رویه‌ای 1-31` | 0 | ⬜ |
+| `TOOL-158.02` | 32–42 | تابع | `check` | 0 | ⬜ |
+| `TOOL-158.03` | 44–68 | کلاس | `MysqlishSqlite` | 5 | ⬜ |
+| `TOOL-158.04` | 69–74 | ناحیه | `بلوک رویه‌ای 69-74` | 4 | ⬜ |
+| `TOOL-158.05` | 75–79 | تابع | `db` | 0 | ⬜ |
+| `TOOL-158.06` | 80–82 | ناحیه | `بلوک رویه‌ای 80-82` | 0 | ⬜ |
+| `TOOL-158.07` | 83–86 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-158.08` | 87–90 | تابع | `save_setting` | 0 | ⬜ |
+| `TOOL-158.09` | 91–93 | ناحیه | `بلوک رویه‌ای 91-93` | 0 | ⬜ |
+| `TOOL-158.10` | 94–102 | تابع | `seedRows` | 1 | ⬜ |
+| `TOOL-158.11` | 104–111 | تابع | `rowsOf` | 0 | ⬜ |
+| `TOOL-158.12` | 113–118 | تابع | `sortedCopy` | 0 | ⬜ |
+| `TOOL-158.13` | 119–145 | ناحیه | `بلوک رویه‌ای 119-145` | 0 | ⬜ |
+| `TOOL-158.14` | 146–181 | ناحیه | `حتی اگر پیش‌فرض کد عوض شود، نقش ویرایش‌شده دست‌نخو` | 0 | ⬜ |
+| `TOOL-158.15` | 182–183 | ناحیه | `نقش user: ردیف‌هایش دقیقاً همان پیش‌فرض قدیم است ⇒` | 0 | ⬜ |
+| `TOOL-158.16` | 184–207 | ناحیه | `نقش support_manager: یک کد عمداً برداشته شده ⇒ بای` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-159</b> — <code>tools/test_role_permissions_offline.php</code> (207 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
+<summary><b>TOOL-159</b> — <code>tools/test_scan_errors_offline.php</code> (238 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-159.01` | 1–31 | ناحیه | `بلوک رویه‌ای 1-31` | 0 | ⬜ |
-| `TOOL-159.02` | 32–42 | تابع | `check` | 0 | ⬜ |
-| `TOOL-159.03` | 44–68 | کلاس | `MysqlishSqlite` | 5 | ⬜ |
-| `TOOL-159.04` | 69–74 | ناحیه | `بلوک رویه‌ای 69-74` | 4 | ⬜ |
-| `TOOL-159.05` | 75–79 | تابع | `db` | 0 | ⬜ |
-| `TOOL-159.06` | 80–82 | ناحیه | `بلوک رویه‌ای 80-82` | 0 | ⬜ |
-| `TOOL-159.07` | 83–86 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-159.08` | 87–90 | تابع | `save_setting` | 0 | ⬜ |
-| `TOOL-159.09` | 91–93 | ناحیه | `بلوک رویه‌ای 91-93` | 0 | ⬜ |
-| `TOOL-159.10` | 94–102 | تابع | `seedRows` | 1 | ⬜ |
-| `TOOL-159.11` | 104–111 | تابع | `rowsOf` | 0 | ⬜ |
-| `TOOL-159.12` | 113–118 | تابع | `sortedCopy` | 0 | ⬜ |
-| `TOOL-159.13` | 119–145 | ناحیه | `بلوک رویه‌ای 119-145` | 0 | ⬜ |
-| `TOOL-159.14` | 146–181 | ناحیه | `حتی اگر پیش‌فرض کد عوض شود، نقش ویرایش‌شده دست‌نخو` | 0 | ⬜ |
-| `TOOL-159.15` | 182–183 | ناحیه | `نقش user: ردیف‌هایش دقیقاً همان پیش‌فرض قدیم است ⇒` | 0 | ⬜ |
-| `TOOL-159.16` | 184–207 | ناحیه | `نقش support_manager: یک کد عمداً برداشته شده ⇒ بای` | 0 | ⬜ |
+| `TOOL-159.01` | 1–14 | ناحیه | `بلوک رویه‌ای 1-14` | 0 | ⬜ |
+| `TOOL-159.02` | 15–15 | ناحیه | `domain-scan.php بدون APP_ROOT بی‌صدا خارج می‌شود؛ ` | 0 | ⬜ |
+| `TOOL-159.03` | 16–19 | ناحیه | `بدون هیچ خروجی و با کد خروج صفر تمام می‌شد و عملاً` | 0 | ⬜ |
+| `TOOL-159.04` | 20–20 | ناحیه | `آزمون کاملاً آفلاین است: setting() (که در حالت عاد` | 0 | ⬜ |
+| `TOOL-159.05` | 21–22 | ناحیه | `با مقدار پیش‌فرض جایگزین می‌کنیم تا domain_scan_fa` | 0 | ⬜ |
+| `TOOL-159.06` | 23–26 | تابع | `setting` | 0 | ⬜ |
+| `TOOL-159.07` | 27–31 | ناحیه | `بلوک رویه‌ای 27-31` | 0 | ⬜ |
+| `TOOL-159.08` | 32–42 | تابع | `check` | 0 | ⬜ |
+| `TOOL-159.09` | 43–95 | ناحیه | `بلوک رویه‌ای 43-95` | 0 | ⬜ |
+| `TOOL-159.10` | 96–96 | ناحیه | `نام‌های نمایشی با حالت پیش‌فرض short_lower کوچک می` | 0 | ⬜ |
+| `TOOL-159.11` | 97–120 | ناحیه | `پس انتظار تست هم شکل نمایشی است، نه نام خام ردیف.` | 0 | ⬜ |
+| `TOOL-159.12` | 121–128 | ناحیه | `فرم تلاش دوباره در index.php است و هندلرش (domain_` | 0 | ⬜ |
+| `TOOL-159.13` | 129–129 | ناحیه | `ALL_PROTOCOLS_FAILED ممکن است در متن خود «Access i` | 0 | ⬜ |
+| `TOOL-159.14` | 130–238 | ناحیه | `باید به کد سرتاسری all_protocols نگاشت شود، نه acc` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-160</b> — <code>tools/test_scan_errors_offline.php</code> (238 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-160</b> — <code>tools/test_schema_baseline_offline.php</code> (139 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-160.01` | 1–14 | ناحیه | `بلوک رویه‌ای 1-14` | 0 | ⬜ |
-| `TOOL-160.02` | 15–15 | ناحیه | `domain-scan.php بدون APP_ROOT بی‌صدا خارج می‌شود؛ ` | 0 | ⬜ |
-| `TOOL-160.03` | 16–19 | ناحیه | `بدون هیچ خروجی و با کد خروج صفر تمام می‌شد و عملاً` | 0 | ⬜ |
-| `TOOL-160.04` | 20–20 | ناحیه | `آزمون کاملاً آفلاین است: setting() (که در حالت عاد` | 0 | ⬜ |
-| `TOOL-160.05` | 21–22 | ناحیه | `با مقدار پیش‌فرض جایگزین می‌کنیم تا domain_scan_fa` | 0 | ⬜ |
-| `TOOL-160.06` | 23–26 | تابع | `setting` | 0 | ⬜ |
-| `TOOL-160.07` | 27–31 | ناحیه | `بلوک رویه‌ای 27-31` | 0 | ⬜ |
-| `TOOL-160.08` | 32–42 | تابع | `check` | 0 | ⬜ |
-| `TOOL-160.09` | 43–95 | ناحیه | `بلوک رویه‌ای 43-95` | 0 | ⬜ |
-| `TOOL-160.10` | 96–96 | ناحیه | `نام‌های نمایشی با حالت پیش‌فرض short_lower کوچک می` | 0 | ⬜ |
-| `TOOL-160.11` | 97–120 | ناحیه | `پس انتظار تست هم شکل نمایشی است، نه نام خام ردیف.` | 0 | ⬜ |
-| `TOOL-160.12` | 121–128 | ناحیه | `فرم تلاش دوباره در index.php است و هندلرش (domain_` | 0 | ⬜ |
-| `TOOL-160.13` | 129–129 | ناحیه | `ALL_PROTOCOLS_FAILED ممکن است در متن خود «Access i` | 0 | ⬜ |
-| `TOOL-160.14` | 130–238 | ناحیه | `باید به کد سرتاسری all_protocols نگاشت شود، نه acc` | 0 | ⬜ |
+| `TOOL-160.01` | 1–23 | ناحیه | `بلوک رویه‌ای 1-23` | 0 | ⬜ |
+| `TOOL-160.02` | 24–34 | تابع | `check` | 0 | ⬜ |
+| `TOOL-160.03` | 35–71 | ناحیه | `بلوک رویه‌ای 35-71` | 2 | ⬜ |
+| `TOOL-160.04` | 72–88 | ناحیه | `مهاجرت‌هایی که ALTER/CREATE دارند و در baseline نی` | 0 | ⬜ |
+| `TOOL-160.05` | 89–89 | ناحیه | `قاعدهٔ کلی — بدون استثنا: هر مهاجرت ساختاریِ روی د` | 0 | ⬜ |
+| `TOOL-160.06` | 90–90 | ناحیه | `باشد. «ثبت‌نشده ماندن» همان هشدار کاذب است، حتی اگ` | 0 | ⬜ |
+| `TOOL-160.07` | 91–97 | ناحیه | `باشد؛ چون فایلش به‌هرحال روی همین دیسک نشسته و گار` | 0 | ⬜ |
+| `TOOL-160.08` | 98–98 | ناحیه | `۰۳۵: جدولش را install-empty-db می‌سازد ولی ردیف ثب` | 0 | ⬜ |
+| `TOOL-160.09` | 99–99 | ناحیه | `فقط وقتی سنجیده می‌شود که فایلش (یا جدولش) در همین` | 0 | ⬜ |
+| `TOOL-160.10` | 100–139 | ناحیه | `هیچ‌کدام نیست و همان‌جا هم هشدار کاذبی در کار نیست` | 2 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-161</b> — <code>tools/test_schema_baseline_offline.php</code> (139 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TOOL-161</b> — <code>tools/test_selftest_offline.php</code> (282 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-161.01` | 1–23 | ناحیه | `بلوک رویه‌ای 1-23` | 0 | ⬜ |
-| `TOOL-161.02` | 24–34 | تابع | `check` | 0 | ⬜ |
-| `TOOL-161.03` | 35–71 | ناحیه | `بلوک رویه‌ای 35-71` | 2 | ⬜ |
-| `TOOL-161.04` | 72–88 | ناحیه | `مهاجرت‌هایی که ALTER/CREATE دارند و در baseline نی` | 0 | ⬜ |
-| `TOOL-161.05` | 89–89 | ناحیه | `قاعدهٔ کلی — بدون استثنا: هر مهاجرت ساختاریِ روی د` | 0 | ⬜ |
-| `TOOL-161.06` | 90–90 | ناحیه | `باشد. «ثبت‌نشده ماندن» همان هشدار کاذب است، حتی اگ` | 0 | ⬜ |
-| `TOOL-161.07` | 91–97 | ناحیه | `باشد؛ چون فایلش به‌هرحال روی همین دیسک نشسته و گار` | 0 | ⬜ |
-| `TOOL-161.08` | 98–98 | ناحیه | `۰۳۵: جدولش را install-empty-db می‌سازد ولی ردیف ثب` | 0 | ⬜ |
-| `TOOL-161.09` | 99–99 | ناحیه | `فقط وقتی سنجیده می‌شود که فایلش (یا جدولش) در همین` | 0 | ⬜ |
-| `TOOL-161.10` | 100–139 | ناحیه | `هیچ‌کدام نیست و همان‌جا هم هشدار کاذبی در کار نیست` | 2 | ⬜ |
+| `TOOL-161.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
+| `TOOL-161.02` | 22–32 | تابع | `check` | 0 | ⬜ |
+| `TOOL-161.03` | 34–45 | کلاس | `FakeStmt` | 0 | ⬜ |
+| `TOOL-161.04` | 47–66 | کلاس | `FakeDb` | 0 | ⬜ |
+| `TOOL-161.05` | 67–69 | ناحیه | `بلوک رویه‌ای 67-69` | 0 | ⬜ |
+| `TOOL-161.06` | 70–73 | تابع | `db` | 0 | ⬜ |
+| `TOOL-161.07` | 74–75 | ناحیه | `بلوک رویه‌ای 74-75` | 0 | ⬜ |
+| `TOOL-161.08` | 76–81 | تابع | `db_table_exists` | 0 | ⬜ |
+| `TOOL-161.09` | 82–83 | ناحیه | `بلوک رویه‌ای 82-83` | 0 | ⬜ |
+| `TOOL-161.10` | 84–87 | تابع | `cfg` | 0 | ⬜ |
+| `TOOL-161.11` | 88–89 | ناحیه | `بلوک رویه‌ای 88-89` | 0 | ⬜ |
+| `TOOL-161.12` | 90–90 | تابع | `user_can` | 0 | ⬜ |
+| `TOOL-161.13` | 91–282 | ناحیه | `بلوک رویه‌ای 91-282` | 6 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-162</b> — <code>tools/test_selftest_offline.php</code> (282 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
+<summary><b>TOOL-162</b> — <code>tools/test_smb_collect_offline.php</code> (77 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `TOOL-162.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-162.02` | 22–32 | تابع | `check` | 0 | ⬜ |
-| `TOOL-162.03` | 34–45 | کلاس | `FakeStmt` | 0 | ⬜ |
-| `TOOL-162.04` | 47–66 | کلاس | `FakeDb` | 0 | ⬜ |
-| `TOOL-162.05` | 67–69 | ناحیه | `بلوک رویه‌ای 67-69` | 0 | ⬜ |
-| `TOOL-162.06` | 70–73 | تابع | `db` | 0 | ⬜ |
-| `TOOL-162.07` | 74–75 | ناحیه | `بلوک رویه‌ای 74-75` | 0 | ⬜ |
-| `TOOL-162.08` | 76–81 | تابع | `db_table_exists` | 0 | ⬜ |
-| `TOOL-162.09` | 82–83 | ناحیه | `بلوک رویه‌ای 82-83` | 0 | ⬜ |
-| `TOOL-162.10` | 84–87 | تابع | `cfg` | 0 | ⬜ |
-| `TOOL-162.11` | 88–89 | ناحیه | `بلوک رویه‌ای 88-89` | 0 | ⬜ |
-| `TOOL-162.12` | 90–90 | تابع | `user_can` | 0 | ⬜ |
-| `TOOL-162.13` | 91–282 | ناحیه | `بلوک رویه‌ای 91-282` | 6 | ⬜ |
+| `TOOL-162.02` | 22–77 | ناحیه | `عملگر «>» در PowerShell 5.1 خروجی را UTF-16LE می‌ن` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-163</b> — <code>tools/test_smb_collect_offline.php</code> (77 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
+<summary><b>TOOL-163</b> — <code>tools/test_source_delete_offline.php</code> (218 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-163.01` | 1–21 | ناحیه | `بلوک رویه‌ای 1-21` | 0 | ⬜ |
-| `TOOL-163.02` | 22–77 | ناحیه | `عملگر «>» در PowerShell 5.1 خروجی را UTF-16LE می‌ن` | 0 | ⬜ |
+| `TOOL-163.01` | 1–24 | ناحیه | `بلوک رویه‌ای 1-24` | 0 | ⬜ |
+| `TOOL-163.02` | 25–28 | تابع | `app_error_log` | 0 | ⬜ |
+| `TOOL-163.03` | 29–32 | ناحیه | `بلوک رویه‌ای 29-32` | 0 | ⬜ |
+| `TOOL-163.04` | 33–70 | تابع | `extractFunction` | 0 | ⬜ |
+| `TOOL-163.05` | 71–95 | ناحیه | `بلوک رویه‌ای 71-95` | 4 | ⬜ |
+| `TOOL-163.06` | 96–106 | تابع | `check` | 0 | ⬜ |
+| `TOOL-163.07` | 107–218 | ناحیه | `بلوک رویه‌ای 107-218` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-164</b> — <code>tools/test_source_delete_offline.php</code> (218 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-164</b> — <code>tools/test_source_time_delete_offline.php</code> (98 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-164.01` | 1–24 | ناحیه | `بلوک رویه‌ای 1-24` | 0 | ⬜ |
-| `TOOL-164.02` | 25–28 | تابع | `app_error_log` | 0 | ⬜ |
-| `TOOL-164.03` | 29–32 | ناحیه | `بلوک رویه‌ای 29-32` | 0 | ⬜ |
-| `TOOL-164.04` | 33–70 | تابع | `extractFunction` | 0 | ⬜ |
-| `TOOL-164.05` | 71–95 | ناحیه | `بلوک رویه‌ای 71-95` | 4 | ⬜ |
-| `TOOL-164.06` | 96–106 | تابع | `check` | 0 | ⬜ |
-| `TOOL-164.07` | 107–218 | ناحیه | `بلوک رویه‌ای 107-218` | 3 | ⬜ |
+| `TOOL-164.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
+| `TOOL-164.02` | 19–42 | ناحیه | `استخراج تابع‌های خالصِ ساخت شرط، بدون بارگذاری کل ` | **9** | ⬜ |
+| `TOOL-164.03` | 43–43 | تابع | `food_ticket_normalize_digits` | 0 | ⬜ |
+| `TOOL-164.04` | 44–98 | ناحیه | `بلوک رویه‌ای 44-98` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-165</b> — <code>tools/test_source_time_delete_offline.php</code> (98 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-165</b> — <code>tools/test_supervisor_grant_runtime.php</code> (102 خط، 12 آدرس، بازبینی‌شده 0/12)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-165.01` | 1–18 | ناحیه | `بلوک رویه‌ای 1-18` | 0 | ⬜ |
-| `TOOL-165.02` | 19–42 | ناحیه | `استخراج تابع‌های خالصِ ساخت شرط، بدون بارگذاری کل ` | **9** | ⬜ |
-| `TOOL-165.03` | 43–43 | تابع | `food_ticket_normalize_digits` | 0 | ⬜ |
-| `TOOL-165.04` | 44–98 | ناحیه | `بلوک رویه‌ای 44-98` | 0 | ⬜ |
+| `TOOL-165.01` | 1–24 | ناحیه | `بلوک رویه‌ای 1-24` | 0 | ⬜ |
+| `TOOL-165.02` | 25–25 | ناحیه | `اگر پایگاه‌داده در دسترس نیست، این تست باید **رد ش` | 0 | ⬜ |
+| `TOOL-165.03` | 26–26 | ناحیه | `دلیل: در CI و روی کلون تازه، سرویس دیتابیس معمولاً` | 0 | ⬜ |
+| `TOOL-165.04` | 27–45 | ناحیه | `کل مجموعهٔ آزمون‌ها را قرمز می‌کند، در حالی که هیچ` | 0 | ⬜ |
+| `TOOL-165.05` | 46–50 | تابع | `ok` | 0 | ⬜ |
+| `TOOL-165.06` | 52–55 | تابع | `setset` | 1 | ⬜ |
+| `TOOL-165.07` | 57–62 | ناحیه | `صحنه: کاربر ۹۹ با نقش واقعی «agent»، فقط در فهرست ` | 0 | ⬜ |
+| `TOOL-165.08` | 63–63 | ناحیه | `نقش «user» عمداً: نقش agent خودش queue.view دارد و` | 0 | ⬜ |
+| `TOOL-165.09` | 64–64 | ناحیه | `که آن دسترسی از نقش آمده یا از فهرست سوپروایزر. با` | 0 | ⬜ |
+| `TOOL-165.10` | 65–73 | ناحیه | `حتماً از اعطای فهرست آمده است.` | 0 | ⬜ |
+| `TOOL-165.11` | 74–74 | ناحیه | `تصمیم مالک (۲۰۲۶-۱۲-۰۴): عضو فهرست سوپروایزر باید ` | 0 | ⬜ |
+| `TOOL-165.12` | 75–102 | ناحیه | `مدیریت کند — نه فقط پنل را باز کند.` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-166</b> — <code>tools/test_supervisor_grant_runtime.php</code> (102 خط، 12 آدرس، بازبینی‌شده 0/12)</summary>
+<summary><b>TOOL-166</b> — <code>tools/test_ticket_txn_offline.php</code> (241 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-166.01` | 1–24 | ناحیه | `بلوک رویه‌ای 1-24` | 0 | ⬜ |
-| `TOOL-166.02` | 25–25 | ناحیه | `اگر پایگاه‌داده در دسترس نیست، این تست باید **رد ش` | 0 | ⬜ |
-| `TOOL-166.03` | 26–26 | ناحیه | `دلیل: در CI و روی کلون تازه، سرویس دیتابیس معمولاً` | 0 | ⬜ |
-| `TOOL-166.04` | 27–45 | ناحیه | `کل مجموعهٔ آزمون‌ها را قرمز می‌کند، در حالی که هیچ` | 0 | ⬜ |
-| `TOOL-166.05` | 46–50 | تابع | `ok` | 0 | ⬜ |
-| `TOOL-166.06` | 52–55 | تابع | `setset` | 1 | ⬜ |
-| `TOOL-166.07` | 57–62 | ناحیه | `صحنه: کاربر ۹۹ با نقش واقعی «agent»، فقط در فهرست ` | 0 | ⬜ |
-| `TOOL-166.08` | 63–63 | ناحیه | `نقش «user» عمداً: نقش agent خودش queue.view دارد و` | 0 | ⬜ |
-| `TOOL-166.09` | 64–64 | ناحیه | `که آن دسترسی از نقش آمده یا از فهرست سوپروایزر. با` | 0 | ⬜ |
-| `TOOL-166.10` | 65–73 | ناحیه | `حتماً از اعطای فهرست آمده است.` | 0 | ⬜ |
-| `TOOL-166.11` | 74–74 | ناحیه | `تصمیم مالک (۲۰۲۶-۱۲-۰۴): عضو فهرست سوپروایزر باید ` | 0 | ⬜ |
-| `TOOL-166.12` | 75–102 | ناحیه | `مدیریت کند — نه فقط پنل را باز کند.` | 0 | ⬜ |
+| `TOOL-166.01` | 1–28 | ناحیه | `بلوک رویه‌ای 1-28` | 0 | ⬜ |
+| `TOOL-166.02` | 29–39 | تابع | `check` | 0 | ⬜ |
+| `TOOL-166.03` | 41–61 | تابع | `grabFunction` | 0 | ⬜ |
+| `TOOL-166.04` | 63–74 | کلاس | `FakeStmt` | 0 | ⬜ |
+| `TOOL-166.05` | 76–131 | کلاس | `FakeDb` | 4 | ⬜ |
+| `TOOL-166.06` | 132–133 | ناحیه | `بلوک رویه‌ای 132-133` | 0 | ⬜ |
+| `TOOL-166.07` | 134–137 | تابع | `db` | 0 | ⬜ |
+| `TOOL-166.08` | 138–138 | ناحیه | `بلوک رویه‌ای 138-138` | 0 | ⬜ |
+| `TOOL-166.09` | 139–142 | تابع | `system_log` | 0 | ⬜ |
+| `TOOL-166.10` | 143–143 | ناحیه | `بلوک رویه‌ای 143-143` | 0 | ⬜ |
+| `TOOL-166.11` | 144–147 | تابع | `__test_register_shutdown` | 0 | ⬜ |
+| `TOOL-166.12` | 148–214 | ناحیه | `بلوک رویه‌ای 148-214` | 4 | ⬜ |
+| `TOOL-166.13` | 215–215 | ناحیه | `۱.۳۷.۲: مرز بدنه با «اکشن بعدی» تعیین می‌شود، نه ب` | 0 | ⬜ |
+| `TOOL-166.14` | 216–241 | ناحیه | `کامنت/اعتبارسنجی در create_ticket این آزمون را بی‌` | 3 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-167</b> — <code>tools/test_ticket_txn_offline.php</code> (241 خط، 14 آدرس، بازبینی‌شده 0/14)</summary>
+<summary><b>TOOL-167</b> — <code>tools/test_traffic_form_offline.php</code> (75 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-167.01` | 1–28 | ناحیه | `بلوک رویه‌ای 1-28` | 0 | ⬜ |
-| `TOOL-167.02` | 29–39 | تابع | `check` | 0 | ⬜ |
-| `TOOL-167.03` | 41–61 | تابع | `grabFunction` | 0 | ⬜ |
-| `TOOL-167.04` | 63–74 | کلاس | `FakeStmt` | 0 | ⬜ |
-| `TOOL-167.05` | 76–131 | کلاس | `FakeDb` | 4 | ⬜ |
-| `TOOL-167.06` | 132–133 | ناحیه | `بلوک رویه‌ای 132-133` | 0 | ⬜ |
-| `TOOL-167.07` | 134–137 | تابع | `db` | 0 | ⬜ |
-| `TOOL-167.08` | 138–138 | ناحیه | `بلوک رویه‌ای 138-138` | 0 | ⬜ |
-| `TOOL-167.09` | 139–142 | تابع | `system_log` | 0 | ⬜ |
-| `TOOL-167.10` | 143–143 | ناحیه | `بلوک رویه‌ای 143-143` | 0 | ⬜ |
-| `TOOL-167.11` | 144–147 | تابع | `__test_register_shutdown` | 0 | ⬜ |
-| `TOOL-167.12` | 148–214 | ناحیه | `بلوک رویه‌ای 148-214` | 4 | ⬜ |
-| `TOOL-167.13` | 215–215 | ناحیه | `۱.۳۷.۲: مرز بدنه با «اکشن بعدی» تعیین می‌شود، نه ب` | 0 | ⬜ |
-| `TOOL-167.14` | 216–241 | ناحیه | `کامنت/اعتبارسنجی در create_ticket این آزمون را بی‌` | 3 | ⬜ |
+| `TOOL-167.01` | 1–12 | ناحیه | `بلوک رویه‌ای 1-12` | 0 | ⬜ |
+| `TOOL-167.02` | 13–14 | ناحیه | `تابع اعتبارسنجی کد ملی در index.php است؛ اینجا فقط` | 0 | ⬜ |
+| `TOOL-167.03` | 15–27 | تابع | `valid_iranian_national_code` | 0 | ⬜ |
+| `TOOL-167.04` | 28–33 | ناحیه | `بلوک رویه‌ای 28-33` | 0 | ⬜ |
+| `TOOL-167.05` | 34–39 | تابع | `check` | 0 | ⬜ |
+| `TOOL-167.06` | 41–49 | تابع | `tryValidate` | 0 | ⬜ |
+| `TOOL-167.07` | 51–55 | ناحیه | `کد ملی اشتباه ⇒ فیلد national_code` | 0 | ⬜ |
+| `TOOL-167.08` | 56–59 | ناحیه | `کد ملی با ارقام فارسی و معتبر ⇒ بدون خطا` | 0 | ⬜ |
+| `TOOL-167.09` | 60–63 | ناحیه | `نام خالی ⇒ فیلد full_name` | 0 | ⬜ |
+| `TOOL-167.10` | 64–67 | ناحیه | `ورودی درست ⇒ بدون خطا (با کد ملی موردقبول stub)` | 0 | ⬜ |
+| `TOOL-167.11` | 68–75 | ناحیه | `خطای عمومی (بدون فیلد) ⇒ TrafficInputException با ` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-168</b> — <code>tools/test_traffic_form_offline.php</code> (75 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
+<summary><b>TOOL-168</b> — <code>tools/test_traffic_import_offline.php</code> (179 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-168.01` | 1–12 | ناحیه | `بلوک رویه‌ای 1-12` | 0 | ⬜ |
-| `TOOL-168.02` | 13–14 | ناحیه | `تابع اعتبارسنجی کد ملی در index.php است؛ اینجا فقط` | 0 | ⬜ |
-| `TOOL-168.03` | 15–27 | تابع | `valid_iranian_national_code` | 0 | ⬜ |
-| `TOOL-168.04` | 28–33 | ناحیه | `بلوک رویه‌ای 28-33` | 0 | ⬜ |
-| `TOOL-168.05` | 34–39 | تابع | `check` | 0 | ⬜ |
-| `TOOL-168.06` | 41–49 | تابع | `tryValidate` | 0 | ⬜ |
-| `TOOL-168.07` | 51–55 | ناحیه | `کد ملی اشتباه ⇒ فیلد national_code` | 0 | ⬜ |
-| `TOOL-168.08` | 56–59 | ناحیه | `کد ملی با ارقام فارسی و معتبر ⇒ بدون خطا` | 0 | ⬜ |
-| `TOOL-168.09` | 60–63 | ناحیه | `نام خالی ⇒ فیلد full_name` | 0 | ⬜ |
-| `TOOL-168.10` | 64–67 | ناحیه | `ورودی درست ⇒ بدون خطا (با کد ملی موردقبول stub)` | 0 | ⬜ |
-| `TOOL-168.11` | 68–75 | ناحیه | `خطای عمومی (بدون فیلد) ⇒ TrafficInputException با ` | 0 | ⬜ |
+| `TOOL-168.01` | 1–179 | ناحیه | `بلوک رویه‌ای 1-179` | **9** | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-169</b> — <code>tools/test_traffic_import_offline.php</code> (179 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-169</b> — <code>tools/test_ui_features_offline.php</code> (45 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-169.01` | 1–179 | ناحیه | `بلوک رویه‌ای 1-179` | **9** | ⬜ |
+| `TOOL-169.01` | 1–45 | ناحیه | `بلوک رویه‌ای 1-45` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-170</b> — <code>tools/test_ui_features_offline.php</code> (45 خط، 1 آدرس، بازبینی‌شده 0/1)</summary>
+<summary><b>TOOL-170</b> — <code>tools/test_web_host_offline.php</code> (142 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-170.01` | 1–45 | ناحیه | `بلوک رویه‌ای 1-45` | 0 | ⬜ |
+| `TOOL-170.01` | 1–58 | ناحیه | `بلوک رویه‌ای 1-58` | 0 | ⬜ |
+| `TOOL-170.02` | 59–83 | ناحیه | `۱) نسخهٔ فعلی روی دیسک: رفتار «قبل» نباید تغییر کن` | 0 | ⬜ |
+| `TOOL-170.03` | 84–107 | ناحیه | `۲) نسخهٔ تازه‌تر پنل: شمارهٔ نسخه‌ها و نام فایل‌ها` | 0 | ⬜ |
+| `TOOL-170.04` | 108–114 | ناحیه | `۳) نسخه‌ای که لنگر brand را ندارد (نام برند عوض شد` | 0 | ⬜ |
+| `TOOL-170.05` | 115–120 | ناحیه | `۴) خروجی دوباره میزبانی شود → تزریق مضاعف/پیشوند م` | 0 | ⬜ |
+| `TOOL-170.06` | 121–127 | ناحیه | `۵) حالت پنل مستقل (C#): مسیر ../assets/style.css ب` | 0 | ⬜ |
+| `TOOL-170.07` | 128–142 | ناحیه | `۶) HTML حداقلی/شکسته: نباید خطا بدهد و باید بوت‌اس` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-171</b> — <code>tools/test_web_host_offline.php</code> (142 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-171</b> — <code>tools/test_xlsx_style_offline.php</code> (169 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-171.01` | 1–58 | ناحیه | `بلوک رویه‌ای 1-58` | 0 | ⬜ |
-| `TOOL-171.02` | 59–83 | ناحیه | `۱) نسخهٔ فعلی روی دیسک: رفتار «قبل» نباید تغییر کن` | 0 | ⬜ |
-| `TOOL-171.03` | 84–107 | ناحیه | `۲) نسخهٔ تازه‌تر پنل: شمارهٔ نسخه‌ها و نام فایل‌ها` | 0 | ⬜ |
-| `TOOL-171.04` | 108–114 | ناحیه | `۳) نسخه‌ای که لنگر brand را ندارد (نام برند عوض شد` | 0 | ⬜ |
-| `TOOL-171.05` | 115–120 | ناحیه | `۴) خروجی دوباره میزبانی شود → تزریق مضاعف/پیشوند م` | 0 | ⬜ |
-| `TOOL-171.06` | 121–127 | ناحیه | `۵) حالت پنل مستقل (C#): مسیر ../assets/style.css ب` | 0 | ⬜ |
-| `TOOL-171.07` | 128–142 | ناحیه | `۶) HTML حداقلی/شکسته: نباید خطا بدهد و باید بوت‌اس` | 0 | ⬜ |
+| `TOOL-171.01` | 1–17 | ناحیه | `بلوک رویه‌ای 1-17` | 0 | ⬜ |
+| `TOOL-171.02` | 18–24 | تابع | `check` | 0 | ⬜ |
+| `TOOL-171.03` | 26–94 | ناحیه | `ساخت یک فایل واقعی مثل خروجی شناسنامه` | 0 | ⬜ |
+| `TOOL-171.04` | 95–130 | ناحیه | `عرض خودکار وقتی widths داده نشود` | 7 | ⬜ |
+| `TOOL-171.05` | 131–148 | ناحیه | `simplexml ممکن است در CLI نصب نباشد؛ اعتبار XML را` | 0 | ⬜ |
+| `TOOL-171.06` | 149–169 | ناحیه | `اعتبار همهٔ اجزای XML` | 5 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-172</b> — <code>tools/test_xlsx_style_offline.php</code> (169 خط، 6 آدرس، بازبینی‌شده 0/6)</summary>
+<summary><b>TOOL-172</b> — <code>tools/topic_index.py</code> (209 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-172.01` | 1–17 | ناحیه | `بلوک رویه‌ای 1-17` | 0 | ⬜ |
-| `TOOL-172.02` | 18–24 | تابع | `check` | 0 | ⬜ |
-| `TOOL-172.03` | 26–94 | ناحیه | `ساخت یک فایل واقعی مثل خروجی شناسنامه` | 0 | ⬜ |
-| `TOOL-172.04` | 95–130 | ناحیه | `عرض خودکار وقتی widths داده نشود` | 7 | ⬜ |
-| `TOOL-172.05` | 131–148 | ناحیه | `simplexml ممکن است در CLI نصب نباشد؛ اعتبار XML را` | 0 | ⬜ |
-| `TOOL-172.06` | 149–169 | ناحیه | `اعتبار همهٔ اجزای XML` | 5 | ⬜ |
+| `TOOL-172.01` | 1–26 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
+| `TOOL-172.02` | 27–30 | بلوک | `read` | 0 | ⬜ |
+| `TOOL-172.03` | 31–32 | بلوک | `-` | 0 | ⬜ |
+| `TOOL-172.04` | 33–34 | بلوک | `-` | 0 | ⬜ |
+| `TOOL-172.05` | 35–51 | بلوک | `page_labels` | 0 | ⬜ |
+| `TOOL-172.06` | 52–67 | بلوک | `permission_catalog` | 0 | ⬜ |
+| `TOOL-172.07` | 68–75 | بلوک | `page_permissions` | 0 | ⬜ |
+| `TOOL-172.08` | 76–87 | بلوک | `db_tables` | 0 | ⬜ |
+| `TOOL-172.09` | 88–89 | بلوک | `-` | 0 | ⬜ |
+| `TOOL-172.10` | 90–97 | بلوک | `-` | 1 | ⬜ |
+| `TOOL-172.11` | 98–117 | بلوک | `build_inverted` | 0 | ⬜ |
+| `TOOL-172.12` | 118–157 | بلوک | `rank` | 1 | ⬜ |
+| `TOOL-172.13` | 158–209 | بلوک | `main` | 0 | ⬜ |
 
 </details>
 
 <details>
-<summary><b>TOOL-173</b> — <code>tools/topic_index.py</code> (209 خط، 13 آدرس، بازبینی‌شده 0/13)</summary>
+<summary><b>TOOL-173</b> — <code>tools/verify_1_62_97.php</code> (166 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-173.01` | 1–26 | بلوک | `مقدمهٔ فایل` | 0 | ⬜ |
-| `TOOL-173.02` | 27–30 | بلوک | `read` | 0 | ⬜ |
-| `TOOL-173.03` | 31–32 | بلوک | `-` | 0 | ⬜ |
-| `TOOL-173.04` | 33–34 | بلوک | `-` | 0 | ⬜ |
-| `TOOL-173.05` | 35–51 | بلوک | `page_labels` | 0 | ⬜ |
-| `TOOL-173.06` | 52–67 | بلوک | `permission_catalog` | 0 | ⬜ |
-| `TOOL-173.07` | 68–75 | بلوک | `page_permissions` | 0 | ⬜ |
-| `TOOL-173.08` | 76–87 | بلوک | `db_tables` | 0 | ⬜ |
-| `TOOL-173.09` | 88–89 | بلوک | `-` | 0 | ⬜ |
-| `TOOL-173.10` | 90–97 | بلوک | `-` | 1 | ⬜ |
-| `TOOL-173.11` | 98–117 | بلوک | `build_inverted` | 0 | ⬜ |
-| `TOOL-173.12` | 118–157 | بلوک | `rank` | 1 | ⬜ |
-| `TOOL-173.13` | 158–209 | بلوک | `main` | 0 | ⬜ |
-
-</details>
-
-<details>
-<summary><b>TOOL-174</b> — <code>tools/verify_1_62_97.php</code> (166 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
-
-| آدرس | خط | نوع | لنگر | ریسک | وضعیت |
-|---|---|---|---|---|---|
-| `TOOL-174.01` | 1–43 | ناحیه | `بلوک رویه‌ای 1-43` | 1 | ⬜ |
-| `TOOL-174.02` | 44–65 | ناحیه | `۰) نسخهٔ نصب‌شده` | 1 | ⬜ |
-| `TOOL-174.03` | 66–92 | ناحیه | `۱) کتابخانه` | 1 | ⬜ |
-| `TOOL-174.04` | 93–109 | ناحیه | `۲) food-ticket.php` | 0 | ⬜ |
-| `TOOL-174.05` | 110–128 | ناحیه | `۳) پنل` | 0 | ⬜ |
-| `TOOL-174.06` | 129–151 | ناحیه | `۴) آیا چیزی به VERSION گره خورده؟` | 0 | ⬜ |
-| `TOOL-174.07` | 152–166 | ناحیه | `۵) نتیجه` | 0 | ⬜ |
+| `TOOL-173.01` | 1–43 | ناحیه | `بلوک رویه‌ای 1-43` | 1 | ⬜ |
+| `TOOL-173.02` | 44–65 | ناحیه | `۰) نسخهٔ نصب‌شده` | 1 | ⬜ |
+| `TOOL-173.03` | 66–92 | ناحیه | `۱) کتابخانه` | 1 | ⬜ |
+| `TOOL-173.04` | 93–109 | ناحیه | `۲) food-ticket.php` | 0 | ⬜ |
+| `TOOL-173.05` | 110–128 | ناحیه | `۳) پنل` | 0 | ⬜ |
+| `TOOL-173.06` | 129–151 | ناحیه | `۴) آیا چیزی به VERSION گره خورده؟` | 0 | ⬜ |
+| `TOOL-173.07` | 152–166 | ناحیه | `۵) نتیجه` | 0 | ⬜ |
 
 </details>
 
@@ -15232,20 +15220,20 @@
 </details>
 
 <details>
-<summary><b>CORE-020</b> — <code>lib/release-notes.php</code> (597 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>CORE-020</b> — <code>lib/release-notes.php</code> (581 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `CORE-020.01` | 1–30 | ناحیه | `بلوک رویه‌ای 1-30` | 0 | ⬜ |
-| `CORE-020.02` | 31–329 | تابع | `release_notes_all` | 1 | ⬜ |
-| `CORE-020.03` | 331–335 | تابع | `release_notes_version_key` | 1 | ⬜ |
-| `CORE-020.04` | 337–354 | تابع | `release_notes_current` | 0 | ⬜ |
-| `CORE-020.05` | 356–380 | تابع | `release_notes_history` | 0 | ⬜ |
-| `CORE-020.06` | 382–394 | تابع | `release_notes_render_items` | 0 | ⬜ |
-| `CORE-020.07` | 396–492 | تابع | `release_notes_dashboard_card` | 4 | ⬜ |
-| `CORE-020.08` | 494–547 | تابع | `release_notes_history_html` | 0 | ⬜ |
-| `CORE-020.09` | 549–565 | تابع | `release_notes_page_html` | 0 | ⬜ |
-| `CORE-020.10` | 567–596 | تابع | `release_notes_page_single` | 0 | ⬜ |
+| `CORE-020.02` | 31–313 | تابع | `release_notes_all` | 1 | ⬜ |
+| `CORE-020.03` | 315–319 | تابع | `release_notes_version_key` | 1 | ⬜ |
+| `CORE-020.04` | 321–338 | تابع | `release_notes_current` | 0 | ⬜ |
+| `CORE-020.05` | 340–364 | تابع | `release_notes_history` | 0 | ⬜ |
+| `CORE-020.06` | 366–378 | تابع | `release_notes_render_items` | 0 | ⬜ |
+| `CORE-020.07` | 380–476 | تابع | `release_notes_dashboard_card` | 4 | ⬜ |
+| `CORE-020.08` | 478–531 | تابع | `release_notes_history_html` | 0 | ⬜ |
+| `CORE-020.09` | 533–549 | تابع | `release_notes_page_html` | 0 | ⬜ |
+| `CORE-020.10` | 551–580 | تابع | `release_notes_page_single` | 0 | ⬜ |
 
 </details>
 
