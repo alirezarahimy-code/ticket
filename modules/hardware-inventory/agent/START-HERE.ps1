@@ -1,19 +1,19 @@
-# ============================================================================
-#  نصب Agent موجودی سخت‌افزار — یک کلیک، بدون پارامتر
-#  Hardware Inventory Agent installer — one click, no parameters
+﻿# ============================================================================
+#  نصب Agent موجودی سختافزار -- یک کلیک، بدون پارامتر
+#  Hardware Inventory Agent installer -- one click, no parameters
 # ============================================================================
 #
 #  کافی است START-HERE.cmd را دوبار کلیک کنید. همین.
 #
-#  این فایل سه کار را خودش انجام می‌دهد و هیچ‌کدام را از شما نمی‌پرسد:
+#  این فایل سه کار را خودش انجام میدهد و هیچکدام را از شما نمیپرسد:
 #
-#    1. دسترسی Administrator می‌گیرد
-#    2. نشانی سامانه را یک‌بار می‌پرسد و ذخیره می‌کند (بار بعد نمی‌پرسد)
-#    3. اگر روی خود سرور اجرا شود: شناسه و توکن را خودکار از سامانه می‌گیرد
-#       اگر روی رایانهٔ دیگر: دقیقاً می‌گوید کدام صفحه را باز کنید
+#    1. دسترسی Administrator میگیرد
+#    2. نشانی سامانه را یکبار میپرسد و ذخیره میکند (بار بعد نمیپرسد)
+#    3. اگر روی خود سرور اجرا شود: شناسه و توکن را خودکار از سامانه میگیرد
+#       اگر روی رایانهٔ دیگر: دقیقاً میگوید کدام صفحه را باز کنید
 #
-#  اگر هیچ‌کدام ممکن نشد، مسیر بدون توکن (Collector) را پیشنهاد می‌دهد که
-#  همان نتیجه را می‌دهد: شناسنامه رایانه در سامانه دیده می‌شود.
+#  اگر هیچکدام ممکن نشد، مسیر بدون توکن (Collector) را پیشنهاد میدهد که
+#  همان نتیجه را میدهد: شناسنامه رایانه در سامانه دیده میشود.
 # ============================================================================
 
 [CmdletBinding()]
@@ -79,8 +79,8 @@ function Pause-Close {
 function Stop-Here([string]$problem, [string]$fix) {
     Write-Host ''
     Write-Host '############################################################' -ForegroundColor Red
-    Write-Host '#  متوقف شد — کار انجام نشد' -ForegroundColor Red
-    Write-Host '#  STOPPED — nothing was installed' -ForegroundColor Red
+    Write-Host '#  متوقف شد -- کار انجام نشد' -ForegroundColor Red
+    Write-Host '#  STOPPED -- nothing was installed' -ForegroundColor Red
     Write-Host '############################################################' -ForegroundColor Red
     Write-Host ''
     Write-Host 'مشکل / Problem:' -ForegroundColor Red
@@ -117,7 +117,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
         Write-Host ''
         Write-Host 'دسترسی Administrator داده نشد.' -ForegroundColor Red
         Write-Host 'Administrator rights were refused.' -ForegroundColor Red
-        Write-Host 'راه درست: روی START-HERE.cmd راست‌کلیک کنید و «Run as administrator» را بزنید.' -ForegroundColor Yellow
+        Write-Host 'راه درست: روی START-HERE.cmd راستکلیک کنید و "Run as administrator" را بزنید.' -ForegroundColor Yellow
         Pause-Close
     }
     exit
@@ -126,8 +126,8 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 Write-Host ''
 Write-Host '############################################################' -ForegroundColor Cyan
 Write-Host '#                                                          #' -ForegroundColor Cyan
-Write-Host '#   موجودی سخت‌افزار — نصب Agent                            #' -ForegroundColor Cyan
-Write-Host '#   Hardware Inventory — Agent setup                        #' -ForegroundColor Cyan
+Write-Host '#   موجودی سختافزار -- نصب Agent                            #' -ForegroundColor Cyan
+Write-Host '#   Hardware Inventory -- Agent setup                        #' -ForegroundColor Cyan
 Write-Host '#   نسخه ۱.۶۳.۱۳                                            #' -ForegroundColor Cyan
 Write-Host '#                                                          #' -ForegroundColor Cyan
 Write-Host '############################################################' -ForegroundColor Cyan
@@ -135,7 +135,7 @@ Write-Host '############################################################' -Foreg
 Load-Config
 
 # ---------------------------------------------------------------------------
-#  1. فایل‌های لازم
+#  1. فایلهای لازم
 # ---------------------------------------------------------------------------
 $exe = Join-Path $root 'publish\win-x64\HardwareInventory.Agent.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
@@ -145,12 +145,12 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
 }
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
     Stop-Here "فایل HardwareInventory.Agent.exe پیدا نشد. داخل پوشه این است: $root" `
-        "۱) ZIP را کامل استخراج کنید: روی ZIP راست‌کلیک ← Extract All ← Extract.`n   فقط فایل اجرایی exe را بیرون نکشید؛ همهٔ پوشه‌ها لازم است.`n`n  ۲) ساختار درست بعد از استخراج:`n     START-HERE.cmd`n     publish\win-x64\HardwareInventory.Agent.exe`n     install.ps1"
+        "۱) ZIP را کامل استخراج کنید: روی ZIP راستکلیک <- Extract All <- Extract.`n   فقط فایل اجرایی exe را بیرون نکشید؛ همهٔ پوشهها لازم است.`n`n  ۲) ساختار درست بعد از استخراج:`n     START-HERE.cmd`n     publish\win-x64\HardwareInventory.Agent.exe`n     install.ps1"
 }
 $installer = Join-Path $root 'install.ps1'
 if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
     Stop-Here "فایل install.ps1 پیدا نشد. داخل پوشه این است: $root" `
-        "ZIP را دوباره و کامل استخراج کنید. install.ps1 باید کنار START-HERE.cmd باشد.`n  اگر آن را از ZIP بیرون کشیده‌اید، بقیهٔ فایل‌ها جا مانده‌اند."
+        "ZIP را دوباره و کامل استخراج کنید. install.ps1 باید کنار START-HERE.cmd باشد.`n  اگر آن را از ZIP بیرون کشیدهاید، بقیهٔ فایلها جا ماندهاند."
 }
 $exeItem = Get-Item -LiteralPath $exe
 $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -160,7 +160,7 @@ Write-Log "exe path: $exe"
 # A truncated 34 MB download is a common failure; catch it before the service.
 if ($exeItem.Length -lt 20MB) {
     Stop-Here ("فایل Agent خیلی کوچک است ({0:N0} بایت). فایل کامل حدود ۳۴ مگابایت است." -f $exeItem.Length) `
-        "دانلود نیمه‌کاره مانده یا ZIP ناقص است. ZIP را دوباره دانلود کنید و sha256 را با فایل .sha256 کنارش مقایسه کنید:`n  Get-FileHash .\HardwareInventory.Agent-1.63.13-win-x64.zip -Algorithm SHA256"
+        "دانلود نیمهکاره مانده یا ZIP ناقص است. ZIP را دوباره دانلود کنید و sha256 را با فایل .sha256 کنارش مقایسه کنید:`n  Get-FileHash .\HardwareInventory.Agent-1.63.13-win-x64.zip -Algorithm SHA256"
 }
 
 # ---------------------------------------------------------------------------
@@ -187,15 +187,15 @@ if ([string]::IsNullOrWhiteSpace($ServerUrl)) {
     Write-Host ' نشانی سامانهٔ تیکت را وارد کنید و Enter بزنید.' -ForegroundColor White
     Write-Host ' Enter the Ticket address and press Enter.' -ForegroundColor White
     Write-Host ''
-    Write-Host '  یعنی همان آدرسی که در مرورگر باز می‌کنید، بدون /hardware-inventory.php' -ForegroundColor DarkGray
+    Write-Host '  یعنی همان آدرسی که در مرورگر باز میکنید، بدون /hardware-inventory.php' -ForegroundColor DarkGray
     Write-Host '  مثال: http://srv-ticket/ticket     مثال: https://ticket.local' -ForegroundColor DarkGray
     Write-Host ''
     $ServerUrl = Read-Host ' نشانی / Address'
 }
 $ServerUrl = ([string]$ServerUrl).Trim().Trim('"').TrimEnd('/')
 if ($ServerUrl -match '^https?://(localhost|127\.0\.0\.1|\[::1\])([:/]|$)') {
-    Stop-Here "نشانی «localhost» یا 127.0.0.1 داده‌اید. این آدرس یعنی «همین رایانه»." `
-        "اگر روی خودِ سرور هستید، این درست است و ادامه می‌دهد.`n  اگر روی رایانهٔ دیگری هستید، نشانی واقعی سرور را بدهید (مثلاً http://SERVER/ticket).`n  برای ادامه روی همین سرور، فایل start-here.json را پاک نکنید و همین اسکریپت را دوباره اجرا کنید."
+    Stop-Here "نشانی "localhost" یا 127.0.0.1 دادهاید. این آدرس یعنی "همین رایانه"." `
+        "اگر روی خودِ سرور هستید، این درست است و ادامه میدهد.`n  اگر روی رایانهٔ دیگری هستید، نشانی واقعی سرور را بدهید (مثلاً http://SERVER/ticket).`n  برای ادامه روی همین سرور، فایل start-here.json را پاک نکنید و همین اسکریپت را دوباره اجرا کنید."
 }
 if ($ServerUrl -notmatch '^https?://') {
     Stop-Here "نشانی باید با http:// یا https:// شروع شود. چیزی که وارد کردید: '$ServerUrl'" `
@@ -228,7 +228,7 @@ try {
 }
 if (-not $reachable) {
     Stop-Here "سامانه از این رایانه پاسخ نداد:`n  $ServerUrl`n  خطا: $probeNote" `
-        "۱) در مرورگر همین رایانه این نشانی را امتحان کنید:`n     $ServerUrl`n   اگر مرورگر هم باز نکرد، نشانی یا شبکه اشتباه است.`n`n  ۲) اگر مرورگر باز می‌کند ولی اینجا نه، پروکسی یا فایروال مانع است.`n`n  ۳) اگر نشانی را غلط زدید، فایل start-here.json را پاک کنید و دوباره اجرا کنید."
+        "۱) در مرورگر همین رایانه این نشانی را امتحان کنید:`n     $ServerUrl`n   اگر مرورگر هم باز نکرد، نشانی یا شبکه اشتباه است.`n`n  ۲) اگر مرورگر باز میکند ولی اینجا نه، پروکسی یا فایروال مانع است.`n`n  ۳) اگر نشانی را غلط زدید، فایل start-here.json را پاک کنید و دوباره اجرا کنید."
 }
 Say "دسترسی برقرار است ($probeNote)" 'Green'
 
@@ -304,24 +304,24 @@ if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Tok
 
 if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Token)) {
     Head 'یک قدم دستی لازم است'
-    Write-Host ' Agent برای اتصال، یک «شناسه» و یک «توکن» می‌خواهد و این دو را' -ForegroundColor White
-    Write-Host ' فقط خود سامانه می‌سازد. هر دو را همین‌جا می‌چسبانید.' -ForegroundColor White
+    Write-Host ' Agent برای اتصال، یک "شناسه" و یک "توکن" میخواهد و این دو را' -ForegroundColor White
+    Write-Host ' فقط خود سامانه میسازد. هر دو را همینجا میچسبانید.' -ForegroundColor White
     Write-Host ''
-    Write-Host ' قدم ۱ — این نشانی را در مرورگر باز کنید:' -ForegroundColor Yellow
+    Write-Host ' قدم ۱ -- این نشانی را در مرورگر باز کنید:' -ForegroundColor Yellow
     Write-Host "   $ServerUrl/hardware-inventory.php?view=computers" -ForegroundColor Cyan
     Write-Host ''
-    Write-Host ' قدم ۲ — دکمهٔ «Agent جدید» (یا «ساخت Agent») را بزنید.' -ForegroundColor Yellow
-    Write-Host '   سامانه «شناسه» و «توکن» را یک‌بار نشان می‌دهد. کپی کنید.' -ForegroundColor DarkGray
+    Write-Host ' قدم ۲ -- دکمهٔ "Agent جدید" (یا "ساخت Agent") را بزنید.' -ForegroundColor Yellow
+    Write-Host '   سامانه "شناسه" و "توکن" را یکبار نشان میدهد. کپی کنید.' -ForegroundColor DarkGray
     Write-Host ''
-    Write-Host ' قدم ۳ — اینجا بچسبانید:' -ForegroundColor Yellow
+    Write-Host ' قدم ۳ -- اینجا بچسبانید:' -ForegroundColor Yellow
     Write-Host ''
     $AgentId = (Read-Host '   شناسه / AgentId').Trim().Trim('"')
     $Token   = (Read-Host '   توکن / Token').Trim().Trim('"')
 
     if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Token)) {
         Write-Host ''
-        Write-Host ' بدون شناسه و توکن، Agent نصب نمی‌شود.' -ForegroundColor Yellow
-        Write-Host ' یک راه دیگر هست که هیچ توکنی نمی‌خواهد و همین نتیجه را می‌دهد:' -ForegroundColor White
+        Write-Host ' بدون شناسه و توکن، Agent نصب نمیشود.' -ForegroundColor Yellow
+        Write-Host ' یک راه دیگر هست که هیچ توکنی نمیخواهد و همین نتیجه را میدهد:' -ForegroundColor White
         Write-Host ' Collector محلی (بدون سرویس، بدون رمز).' -ForegroundColor White
         Write-Host ''
         $choice = Read-Host '  Collector را همین حالا اجرا کنم؟ بله = y / خیر = n'
@@ -329,7 +329,7 @@ if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Tok
             $UseCollector = $true
         } else {
             Stop-Here 'شناسه و توکن داده نشد و Collector هم انتخاب نشد.' `
-                "هرگاه خواستید، همین START-HERE.cmd را دوباره اجرا کنید.`n  یا در سامانه: رایانه‌ها و شناسنامه ← تنظیمات ← «ساده‌ترین راه»"
+                "هرگاه خواستید، همین START-HERE.cmd را دوباره اجرا کنید.`n  یا در سامانه: رایانهها و شناسنامه <- تنظیمات <- "سادهترین راه""
         }
     } else {
         Save-Config
@@ -349,15 +349,15 @@ if ($UseCollector) {
         Stop-Here 'فایل Collector در بسته نیست.' 'ZIP را کامل استخراج کنید (one-line-collector.ps1 باید کنار START-HERE.cmd باشد).'
     }
     Say "Collector: $oneliner"
-    Say 'نصب Collector و ساخت تسک زمان‌بندی‌شده...'
+    Say 'نصب Collector و ساخت تسک زمانبندیشده...'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $oneliner -ServerUrl $ServerUrl
     if ($LASTEXITCODE -ne 0) {
         Stop-Here "نصب Collector ناموفق بود (کد $LASTEXITCODE)." `
-            "این پیام را برای من بفرستید: $logPath`n  یا در سامانه ← تنظیمات ← «ساده‌ترین راه» را ببینید."
+            "این پیام را برای من بفرستید: $logPath`n  یا در سامانه <- تنظیمات <- "سادهترین راه" را ببینید."
     }
     Say 'Collector نصب شد.' 'Green'
     Head 'پایان'
-    Write-Host ' شناسنامهٔ این رایانه در اجرای بعدی تسک (یا با اجرای دستی آن) ارسال می‌شود.' -ForegroundColor White
+    Write-Host ' شناسنامهٔ این رایانه در اجرای بعدی تسک (یا با اجرای دستی آن) ارسال میشود.' -ForegroundColor White
     Write-Host " در سامانه ببینید: $ServerUrl/hardware-inventory.php?view=computers" -ForegroundColor Cyan
     Pause-Close
     exit 0
@@ -380,7 +380,7 @@ if ($Token) { $serviceArguments['TokenSecureString'] = (ConvertTo-SecureString $
 if ($endpoint -like 'http://*') { $serviceArguments['AllowInsecureHttp'] = $true }
 
 if ($WhatIf) {
-    Say 'WhatIf روشن است — چیزی نصب نمی‌شود. پارامترها:' 'Yellow'
+    Say 'WhatIf روشن است -- چیزی نصب نمیشود. پارامترها:' 'Yellow'
     foreach ($key in ($serviceArguments.Keys | Sort-Object)) {
         $value = $serviceArguments[$key]
         if ($key -eq 'TokenSecureString') { $value = '***' }
@@ -395,9 +395,9 @@ try {
 } catch {
     $message = $_.Exception.Message
     Write-Log "install.ps1 failed: $message"
-    $hint = "۱) مطمئن شوید پنجره Administrator است (بالای پنجره نوشته باشد).`n  ۲) اگر نوشت «HTTPS endpoint is required» یعنی سامانه HTTP را مجاز نکرده است.`n  ۳) فایل START-HERE.log را بفرستید."
+    $hint = "۱) مطمئن شوید پنجره Administrator است (بالای پنجره نوشته باشد).`n  ۲) اگر نوشت "HTTPS endpoint is required" یعنی سامانه HTTP را مجاز نکرده است.`n  ۳) فایل START-HERE.log را بفرستید."
     if ($message -match 'HTTPS endpoint') {
-        $hint = "سامانه برای Agent فقط HTTPS را قبول می‌کند و شما http:// داده‌اید.`n  در سامانه: رایانه‌ها و شناسنامه ← تنظیمات ← «اجازهٔ HTTP» را روشن کنید (فقط شبکهٔ داخلی).`n  یا نشانی را https:// بدهید.`n  سپس همین START-HERE.cmd را دوباره اجرا کنید."
+        $hint = "سامانه برای Agent فقط HTTPS را قبول میکند و شما http:// دادهاید.`n  در سامانه: رایانهها و شناسنامه <- تنظیمات <- "اجازهٔ HTTP" را روشن کنید (فقط شبکهٔ داخلی).`n  یا نشانی را https:// بدهید.`n  سپس همین START-HERE.cmd را دوباره اجرا کنید."
     }
     if ($message -match 'Publish output not found|not found at') {
         $hint = "فایل exe پیدا نشد. ZIP را کامل استخراج کنید؛ پوشهٔ publish\win\x64 باید کنار START-HERE.cmd باشد.`n  مسیری که این اسکریپت گشت: $(Split-Path -Parent $exe)"
@@ -406,21 +406,21 @@ try {
 }
 
 # ---------------------------------------------------------------------------
-#  7. بررسی نهایی — واقعاً کار می‌کند؟
+#  7. بررسی نهایی -- واقعاً کار میکند؟
 # ---------------------------------------------------------------------------
 Head 'بررسی نتیجه'
 Start-Sleep -Seconds 3
 $service = Get-Service -Name 'TicketHardwareInventory' -ErrorAction SilentlyContinue
 if (-not $service) {
     Stop-Here 'نصب تمام شد اما سرویس TicketHardwareInventory پیدا نشد.' `
-        "فایل START-HERE.log را بفرستید.`n  در Event Viewer ← Windows Logs ← Application دنبال خطای TicketHardwareInventory بگردید."
+        "فایل START-HERE.log را بفرستید.`n  در Event Viewer <- Windows Logs <- Application دنبال خطای TicketHardwareInventory بگردید."
 }
 $color = 'Yellow'
 if ($service.Status -eq 'Running') { $color = 'Green' }
-Say ("سرویس: {0} — وضعیت: {1}" -f $service.Name, $service.Status) $color
+Say ("سرویس: {0} -- وضعیت: {1}" -f $service.Name, $service.Status) $color
 
 if ($service.Status -ne 'Running') {
-    Say 'تلاش برای راه‌اندازی...' 'Yellow'
+    Say 'تلاش برای راهاندازی...' 'Yellow'
     try { Start-Service -Name $service.Name -ErrorAction Stop; Start-Sleep -Seconds 2 } catch { }
     $service.Refresh()
     Say ("وضعیت بعد از تلاش: {0}" -f $service.Status) 'Yellow'

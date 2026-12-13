@@ -59596,8 +59596,8 @@
             "id": "PAGE-048",
             "path": "modules\/hardware-inventory\/Page.php",
             "area": "PAGE",
-            "lines": 1403,
-            "file_fingerprint": "4c20f09d4d47",
+            "lines": 1407,
+            "file_fingerprint": "389d02132cb9",
             "blocks": [
                 {
                     "kind": "region",
@@ -59631,7 +59631,7 @@
                     "line_start": 21,
                     "line_end": 49,
                     "lines": 29,
-                    "fingerprint": "b1921c941d8f",
+                    "fingerprint": "07dc341bc475",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -59722,9 +59722,9 @@
                     "kind": "function",
                     "anchor": "hardware_inventory_render_page",
                     "line_start": 219,
-                    "line_end": 1402,
-                    "lines": 1184,
-                    "fingerprint": "01a6f02ec006",
+                    "line_end": 1406,
+                    "lines": 1188,
+                    "fingerprint": "3b5c552d8e4f",
                     "risk": {
                         "score": 14,
                         "flags": {
@@ -80069,8 +80069,8 @@
             "id": "TEST-116",
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
-            "lines": 279,
-            "file_fingerprint": "7aabe1b24ac3",
+            "lines": 309,
+            "file_fingerprint": "bd5f3bbfaa5c",
             "blocks": [
                 {
                     "kind": "block",
@@ -80273,11 +80273,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "anchor": "test_persian_powershell_files_start_with_a_utf8_bom",
                     "line_start": 223,
-                    "line_end": 231,
-                    "lines": 9,
-                    "fingerprint": "9b29a8ea1501",
+                    "line_end": 242,
+                    "lines": 20,
+                    "fingerprint": "f0a983e2d64e",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80286,11 +80286,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
-                    "line_start": 232,
-                    "line_end": 238,
-                    "lines": 7,
-                    "fingerprint": "9dfd44313dd0",
+                    "anchor": "test_the_one_line_input_opts_out_of_browser_digit_conversion",
+                    "line_start": 243,
+                    "line_end": 252,
+                    "lines": 10,
+                    "fingerprint": "106c3d545f50",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80299,11 +80299,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
-                    "line_start": 239,
-                    "line_end": 252,
-                    "lines": 14,
-                    "fingerprint": "5c86e11fd8c5",
+                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "line_start": 253,
+                    "line_end": 261,
+                    "lines": 9,
+                    "fingerprint": "9b29a8ea1501",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80312,11 +80312,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
-                    "line_start": 253,
-                    "line_end": 270,
-                    "lines": 18,
-                    "fingerprint": "6aaee3769999",
+                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
+                    "line_start": 262,
+                    "line_end": 268,
+                    "lines": 7,
+                    "fingerprint": "9dfd44313dd0",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80325,16 +80325,42 @@
                 },
                 {
                     "kind": "block",
+                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+                    "line_start": 269,
+                    "line_end": 282,
+                    "lines": 14,
+                    "fingerprint": "5c86e11fd8c5",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.20"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+                    "line_start": 283,
+                    "line_end": 300,
+                    "lines": 18,
+                    "fingerprint": "6aaee3769999",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.21"
+                },
+                {
+                    "kind": "block",
                     "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
-                    "line_start": 271,
-                    "line_end": 279,
+                    "line_start": 301,
+                    "line_end": 309,
                     "lines": 9,
                     "fingerprint": "0ecb6c7fc01d",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-116.20"
+                    "id": "TEST-116.22"
                 }
             ]
         },
@@ -106356,16 +106382,16 @@
             "id": "TOOL-041",
             "path": "tools\/build_release_1_63_13.py",
             "area": "TOOL",
-            "lines": 270,
-            "file_fingerprint": "a4bfb08af45a",
+            "lines": 272,
+            "file_fingerprint": "92c0c57b1d46",
             "blocks": [
                 {
                     "kind": "block",
                     "anchor": "مقدمهٔ فایل",
                     "line_start": 1,
-                    "line_end": 173,
-                    "lines": 173,
-                    "fingerprint": "1297d731c403",
+                    "line_end": 175,
+                    "lines": 175,
+                    "fingerprint": "76d19bff9421",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -106378,8 +106404,8 @@
                 {
                     "kind": "block",
                     "anchor": "digest",
-                    "line_start": 174,
-                    "line_end": 177,
+                    "line_start": 176,
+                    "line_end": 179,
                     "lines": 4,
                     "fingerprint": "c581e00793a0",
                     "risk": {
@@ -106391,8 +106417,8 @@
                 {
                     "kind": "block",
                     "anchor": "write_zip",
-                    "line_start": 178,
-                    "line_end": 190,
+                    "line_start": 180,
+                    "line_end": 192,
                     "lines": 13,
                     "fingerprint": "d6bd11ed7a0f",
                     "risk": {
@@ -106404,8 +106430,8 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 191,
-                    "line_end": 270,
+                    "line_start": 193,
+                    "line_end": 272,
                     "lines": 80,
                     "fingerprint": "67edac1b6136",
                     "risk": {

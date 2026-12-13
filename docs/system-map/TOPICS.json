@@ -39754,7 +39754,7 @@
       "line": 219,
       "anchor": "hardware_inventory_render_page",
       "risk": 14,
-      "lines": 1184
+      "lines": 1188
     },
     "PAGE-049.01": {
       "path": "modules/hardware-inventory/Profile.php",
@@ -51008,38 +51008,54 @@
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
       "line": 223,
-      "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+      "anchor": "test_persian_powershell_files_start_with_a_utf8_bom",
       "risk": 0,
-      "lines": 9
+      "lines": 20
     },
     "TEST-116.17": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 232,
-      "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
+      "line": 243,
+      "anchor": "test_the_one_line_input_opts_out_of_browser_digit_conversion",
       "risk": 0,
-      "lines": 7
+      "lines": 10
     },
     "TEST-116.18": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 239,
-      "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+      "line": 253,
+      "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
       "risk": 0,
-      "lines": 14
+      "lines": 9
     },
     "TEST-116.19": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 253,
-      "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+      "line": 262,
+      "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
       "risk": 0,
-      "lines": 18
+      "lines": 7
     },
     "TEST-116.20": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 271,
+      "line": 269,
+      "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+      "risk": 0,
+      "lines": 14
+    },
+    "TEST-116.21": {
+      "path": "tests/test_hwi_one_line_collector_static.py",
+      "area": "TEST",
+      "line": 283,
+      "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+      "risk": 0,
+      "lines": 18
+    },
+    "TEST-116.22": {
+      "path": "tests/test_hwi_one_line_collector_static.py",
+      "area": "TEST",
+      "line": 301,
       "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
       "risk": 0,
       "lines": 9
@@ -65362,12 +65378,12 @@
       "line": 1,
       "anchor": "مقدمهٔ فایل",
       "risk": 2,
-      "lines": 173
+      "lines": 175
     },
     "TOOL-041.02": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 174,
+      "line": 176,
       "anchor": "digest",
       "risk": 0,
       "lines": 4
@@ -65375,7 +65391,7 @@
     "TOOL-041.03": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 178,
+      "line": 180,
       "anchor": "write_zip",
       "risk": 0,
       "lines": 13
@@ -65383,7 +65399,7 @@
     "TOOL-041.04": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 191,
+      "line": 193,
       "anchor": "main",
       "risk": 1,
       "lines": 80

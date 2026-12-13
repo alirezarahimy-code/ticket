@@ -220,6 +220,36 @@ class AgentReleaseToolingTest(unittest.TestCase):
             bare_lf = raw.count(b"\n") - raw.count(b"\r\n")
             self.assertEqual(bare_lf, 0, f"{name} must use CRLF, found {bare_lf} bare LF")
 
+    def test_persian_powershell_files_start_with_a_utf8_bom(self) -> None:
+        # This is what actually broke Deploy-ToDomain.ps1 on the operator's
+        # machine: Windows PowerShell 5.1 assumes ANSI without a BOM, so the
+        # Persian text became mojibake and the parser reported
+        # "Missing closing '}'" at unrelated lines.
+        targets = [
+            ROOT / "tools" / "hardware-inventory" / "Deploy-ToDomain.ps1",
+            ROOT / "tools" / "hardware-inventory" / "one-line-collector.ps1",
+            ROOT / "modules" / "hardware-inventory" / "agent" / "START-HERE.ps1",
+        ]
+        for path in targets:
+            raw = path.read_bytes()
+            has_persian = any(0x0600 <= b <= 0x06FF for b in raw.decode("utf-8", "ignore").encode("utf-8"))
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), f"{path.name} needs a UTF-8 BOM")
+            # And no em-dash or guillemets: they render as garbage on an ANSI console
+            # and have broken the parser before.
+            text = raw.decode("utf-8-sig")
+            for ch in ("\u2014", "\u00ab", "\u00bb", "\u2190", "\u2192"):
+                self.assertNotIn(ch, text, f"{path.name} contains {ch!r} which breaks ANSI consoles")
+
+    def test_the_one_line_input_opts_out_of_browser_digit_conversion(self) -> None:
+        # assets/fa-digits.js rewrites every text input after load. Without the
+        # opt-out the copied command carried Persian digits even though the
+        # server-side exemption was correct. Both defences must exist.
+        page = (ROOT / "modules" / "hardware-inventory" / "Page.php").read_text(encoding="utf-8")
+        line = [l for l in page.splitlines() if "hwi-one-line" in l and "value=" in l][0]
+        self.assertIn('data-fa-digits="off"', line)
+        # and the copy handler re-normalises as a second net
+        self.assertIn("faDigitsToLatin", page)
+
     def test_the_agent_package_ships_no_debug_symbols_and_is_compressed(self) -> None:
         workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
         src = workflow.read_text(encoding="utf-8")

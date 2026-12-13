@@ -1,0 +1,405 @@
+# راهنمای دقیق برای ۲۰۰ رایانه در دامنه — دستور به دستور
+
+> این سند هیچ حدسی ندارد. هر دستور گفته که **روی کدام رایانه** و **در کدام پوشه**
+> اجرا شود، و بعدش **دقیقاً چه چیزی باید ببینید**.
+>
+> علامت‌ها:
+> 🖥️ **SERVER** = رایانه‌ای که سامانه (XAMPP) روی آن است
+> 💻 **CLIENT** = هر رایانهٔ دیگر (۲۰۰ عدد)
+> ▶️ = دستوری که باید بزنید
+> ✅ = چیزی که باید ببینید
+
+---
+
+## پیش‌نیاز: فقط یک چیز
+
+روی **SERVER**، پوشهٔ سامانه را پیدا کنید. در PowerShell (Run as administrator):
+
+```
+▶️ Test-Path 'C:\xampp\htdocs\ticket\VERSION'
+```
+✅ `True`
+
+اگر `False` بود، این‌ها را به ترتیب امتحان کنید تا یکی `True` بدهد:
+
+```
+▶️ Test-Path 'D:\xampp\htdocs\ticket\VERSION'
+▶️ Test-Path 'C:\laragon\www\ticket\VERSION'
+▶️ Test-Path 'C:\wamp64\www\ticket\VERSION'
+```
+
+> از اینجا به بعد هر جا `$ROOT` نوشته‌ام، یعنی همان مسیری که `True` داد.
+> برای سادگی یک بار تعریفش کنید و تا آخر همان پنجرهٔ PowerShell باز بماند:
+
+```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
+```
+
+---
+
+# بخش الف — روی SERVER
+
+## گام ۱: نصب بستهٔ به‌روزرسانی
+
+**روی SERVER**
+
+```
+▶️ Get-FileHash "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip" -Algorithm SHA256
+▶️ (Get-Item "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip").Length
+```
+
+✅ باید ببینید:
+- `1562161` (یا عددی که در پیام همراه بسته نوشته شده)
+- SHA-256 که با آن یکی باشد
+
+سپس بسته را از همان مسیری که همیشه نصب می‌کنید نصب کنید.
+
+✅ بعد از نصب، در سامانه: `VERSION` باید `1.63.13` باشد.
+
+```
+▶️ Get-Content "$ROOT\VERSION"
+```
+✅ `1.63.13`
+
+---
+
+## گام ۲: بررسی اینکه ابزار توزیع سر جایش هست
+
+**روی SERVER**
+
+```
+▶️ Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"
+```
+✅ `True`
+
+اگر `False` بود: بستهٔ گام ۱ نصب نشده. **به گام ۱ برگردید، ادامه ندهید.**
+
+---
+
+## گام ۳: بررسی ماژول ActiveDirectory
+
+این ماژول برای خواندن فهرست رایانه‌ها لازم است.
+
+**روی SERVER**
+
+```
+▶️ Get-Module -ListAvailable -Name ActiveDirectory | Select-Object Name, Version
+```
+
+✅ باید یک خط با `ActiveDirectory` ببینید.
+
+اگر **هیچ خطی** ندید:
+
+- اگر SERVER یک Windows Server است:
+```
+▶️ Install-WindowsFeature RSAT-AD-PowerShell
+```
+- اگر SERVER ویندوز ۱۰ یا ۱۱ است:
+```
+▶️ Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0
+```
+
+بعد دوباره دستور اول را بزنید تا خط `ActiveDirectory` را ببینید. **تا این خط را
+نبینید، گام بعدی کار نمی‌کند.**
+
+---
+
+## گام ۴: آزمایش خشک — هیچ تغییری نمی‌دهد
+
+**روی SERVER**
+
+```
+▶️ cd "$ROOT\tools\hardware-inventory"
+▶️ .\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -WhatIf
+```
+
+> `CORP` را با **نام کوتاه دامنهٔ خودتان** عوض کنید. برای پیدا کردنش:
+> ```
+> ▶️ $env:USERDNSDOMAIN
+> ```
+> اگر `ticket.local` داد، نام کوتاه معمولاً `TICKET` است.
+> برای اطمینان کامل:
+> ```
+> ▶️ (Get-ADDomain).NetBIOSName
+> ```
+
+✅ باید این‌ها را ببینید:
+
+```
+[HWI] دامنه: corp.local
+[HWI] سامانه: C:\xampp\htdocs\ticket  (نسخه 1.63.13)
+=== آماده سازی پوشه ها ===
+[HWI] [WhatIf] ساخت C:\hwi-tools
+[HWI] [WhatIf] ساخت C:\hwi-inbox
+...
+[HWI] [WhatIf] GPO ساخته نمی شود.
+=== پایان ===
+```
+
+**هیچ خط `FAIL` یا `متوقف شد` نباید باشد.**
+
+اگر `متوقف شد` دیدید، متنش را بخوانید — دقیقاً می‌گوید چه چیزی کم است.
+
+---
+
+## گام ۵: اجرای واقعی
+
+**روی SERVER** — فقط اگر گام ۴ بی‌مشکل بود:
+
+```
+▶️ .\Deploy-ToDomain.ps1 -DomainNetbios "CORP"
+```
+
+✅ باید ببینید:
+
+```
+[HWI] ساخته شد: C:\hwi-tools
+[HWI] ساخته شد: C:\hwi-inbox
+[HWI] Collector و نصب کننده در پوشه ابزار کپی شدند.
+[HWI] مجوزها تنظیم شدند (ابزار: خواندن -- ورودی: نوشتن).
+[HWI] اشتراک ساخته شد: \\SERVER\hwi-tools$
+[HWI] اشتراک ساخته شد: \\SERVER\hwi-inbox$
+=== ساخت GPO ===
+[HWI] GPO ساخته شد: Ticket Hardware Inventory Collector
+```
+
+---
+
+## گام ۶: بررسی دو پوشهٔ مشترک
+
+**روی SERVER**
+
+```
+▶️ Get-SmbShare -Name 'hwi-tools$','hwi-inbox$' | Format-Table Name, Path
+```
+✅ دو خط: `hwi-tools$` → `C:\hwi-tools` و `hwi-inbox$` → `C:\hwi-inbox`
+
+```
+▶️ Test-Path 'C:\hwi-tools\Collect-HardwareInventory.ps1'
+▶️ Test-Path 'C:\hwi-tools\Install-HardwareInventory.ps1'
+```
+✅ هر دو `True`
+
+```
+▶️ Get-ChildItem 'C:\hwi-tools' | Select-Object Name, Length
+```
+✅ دو فایل: `Collect-HardwareInventory.ps1` (حدود ۳۱ KB) و `Install-HardwareInventory.ps1` (حدود ۵ KB)
+
+---
+
+## گام ۷: گفتن مسیر ورودی به سامانه
+
+سامانه باید بداند شناسنامه‌ها را کجا بخواند.
+
+**روی SERVER** — فایل `$ROOT\config.php` را باز کنید (با Notepad یا VS Code) و
+داخل آرایهٔ اصلی `return [` این خط را اضافه کنید:
+
+```php
+'hardware_inventory' => ['inbox_dir' => '\\\\SERVER\\hwi-inbox$'],
+```
+
+> `SERVER` را با **نام واقعی** رایانه عوض کنید (همان که `$env:COMPUTERNAME` می‌دهد).
+> در PHP هر `\` باید دوبار نوشته شود، پس چهار بک‌اسلش ابتدای مسیر می‌شود.
+
+برای اطمینان از نام:
+
+```
+▶️ $env:COMPUTERNAME
+```
+
+سپس Apache را ری‌استارت کنید (XAMPP Control Panel ← Apache ← Stop ← Start).
+
+✅ بررسی:
+
+```
+▶️ cd "$ROOT"
+▶️ C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"
+```
+✅ باید `\\SERVER\hwi-inbox$` چاپ شود — نه یک مسیر `C:\...`
+
+---
+
+## گام ۸: اضافه کردن اسکریپت به GPO
+
+**روی SERVER** — این تنها مرحله‌ای است که اسکریپت نمی‌تواند خودکار انجام دهد.
+
+```
+▶️ gpmc.msc
+```
+
+سپس دقیقاً این ۷ کلیک:
+
+1. در درخت سمت چپ: `Forest: corp.local` ← `Domains` ← `corp.local` ← **Group Policy Objects**
+2. در لیست وسط، روی **Ticket Hardware Inventory Collector** کلیک کنید
+3. راست‌کلیک ← **Edit**
+4. پنجرهٔ جدید باز می‌شود. در درخت سمت چپ بروید به:
+   `Computer Configuration` ← `Policies` ← `Windows Settings` ←
+   `Scripts (Startup/Shutdown)`
+5. روی **Startup** دوبار کلیک کنید
+6. در پنجرهٔ Startup Properties: دکمهٔ **Add…** را بزنید
+7. پر کنید:
+
+| فیلد | مقدار دقیق |
+|---|---|
+| **Script Name** | `powershell.exe` |
+| **Script Parameters** | `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "\\SERVER\hwi-tools$\Install-HardwareInventory.ps1" -ToolsShare "\\SERVER\hwi-tools$" -InboxPath "\\SERVER\hwi-inbox$"` |
+
+> `SERVER` را با نام واقعی رایانه عوض کنید. **هر دو** جای مسیر.
+
+`OK` ← `OK` ← پنجرهٔ Edit را ببندید
+
+✅ در پنجرهٔ Startup باید یک خط با `powershell.exe` ببینید.
+
+---
+
+## گام ۹: لینک کردن GPO به OU رایانه‌ها
+
+**روی SERVER** — در همان `gpmc.msc`
+
+1. OU که رایانه‌ها داخلش هستند را پیدا کنید. برای دیدنش:
+```
+▶️ Get-ADComputer -Filter 'Enabled -eq $true' | Select-Object -First 1 -ExpandProperty DistinguishedName
+```
+✅ مثلاً `CN=PC-01,OU=Workstations,OU=Corp,DC=corp,DC=local`
+→ یعنی OU مورد نظر `OU=Workstations,OU=Corp,DC=corp,DC=local` است
+
+2. در `gpmc.msc` روی آن OU راست‌کلیک کنید
+3. **Link an Existing GPO…**
+4. `Ticket Hardware Inventory Collector` را انتخاب کنید ← `OK`
+
+✅ زیر آن OU، GPO با آیکون لینک دیده می‌شود.
+
+---
+
+## گام ۱۰: اجبار کردن اعمال، بدون انتظار برای ری‌استارت
+
+**روی SERVER**
+
+```
+▶️ $pcs = (Get-ADComputer -Filter 'Enabled -eq $true' -SearchBase 'OU=Workstations,OU=Corp,DC=corp,DC=local').Name
+▶️ $pcs.Count
+```
+✅ تعداد رایانه‌ها — باید نزدیک ۲۰۰ باشد
+
+```
+▶️ Invoke-Command -ComputerName $pcs -ScriptBlock { gpupdate /force } -ThrottleLimit 30 -ErrorAction SilentlyContinue
+```
+
+✅ برای هر رایانه یک خط `Updating policy...` می‌آید. خطاها را نادیده بگیرید
+(رایانه‌های خاموش).
+
+---
+
+# بخش ب — بررسی نتیجه
+
+## گام ۱۱: شمارش فایل‌های رسیده
+
+**روی SERVER** — ۱۵ دقیقه بعد از گام ۱۰:
+
+```
+▶️ (Get-ChildItem 'C:\hwi-inbox' -Filter *.json).Count
+```
+✅ عددی که به‌تدریج به ۲۰۰ نزدیک می‌شود
+
+اگر صفر ماند، به گام ۱۳ بروید.
+
+---
+
+## گام ۱۲: پردازش در سامانه
+
+**در مرورگر روی SERVER**
+
+```
+▶️ Start-Process "http://localhost/ticket/hardware-inventory.php?view=computers"
+```
+
+در صفحه: دکمهٔ **«دریافت و پردازش شناسنامه‌ها»** را بزنید.
+
+✅ پیام سبز: «... شناسنامه پردازش شد»
+
+سپس ستون‌های بالا: **کلی** باید نزدیک ۲۰۰ باشد.
+
+---
+
+## گام ۱۳: اگر رایانه‌ای وصل نشد
+
+**روی SERVER** — فهرست رایانه‌های گم‌شده:
+
+```
+▶️ $sent = (Get-ChildItem 'C:\hwi-inbox' -Filter *.json).BaseName
+▶️ $all  = (Get-ADComputer -Filter 'Enabled -eq $true' -SearchBase 'OU=Workstations,OU=Corp,DC=corp,DC=local').Name
+▶️ $all | Where-Object { $sent -notcontains $_ }
+```
+
+سپس روی **یکی** از آن‌ها دستی بررسی کنید:
+
+```
+▶️ Invoke-Command -ComputerName 'PC-07' -ScriptBlock {
+     Test-Path 'C:\ProgramData\TicketHardwareInventory\Collect-HardwareInventory.ps1'
+     Get-Content 'C:\ProgramData\TicketHardwareInventory\install.log' -ErrorAction SilentlyContinue
+   }
+```
+
+✅ اگر `True` داد و لاگ داشت: نصب شده، مشکل در نوشتن است ← گام ۱۴
+✅ اگر `False` داد: GPO اعمال نشده ← گام ۱۵
+
+---
+
+## گام ۱۴: اگر نصب شده ولی فایل نمی‌فرستد
+
+**روی SERVER** — مجوز پوشهٔ ورودی:
+
+```
+▶️ icacls C:\hwi-inbox
+```
+✅ باید شامل `Everyone:(OI)(CI)(W)` باشد
+
+اگر نبود:
+```
+▶️ icacls C:\hwi-inbox /grant '*S-1-5-32-545:(OI)(CI)W'
+```
+
+---
+
+## گام ۱۵: اگر GPO اعمال نشده
+
+**روی CLIENT مورد نظر** — به‌عنوان Administrator:
+
+```
+▶️ gpresult /r /scope computer | Select-String "Ticket Hardware"
+```
+✅ باید نام GPO را ببینید
+
+اگر ندیدید:
+
+```
+▶️ gpupdate /force
+▶️ Restart-Computer
+```
+
+پس از بوت، دوباره:
+
+```
+▶️ Test-Path 'C:\ProgramData\TicketHardwareInventory\Collect-HardwareInventory.ps1'
+```
+
+---
+
+# خلاصهٔ یک‌صفحه‌ای
+
+| گام | کجا | دستور | چه باید ببینید |
+|---:|---|---|---|
+| ۱ | SERVER | نصب بستهٔ `1,62xxxxx` بایتی | `VERSION` = `1.63.13` |
+| ۲ | SERVER | `Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"` | `True` |
+| ۳ | SERVER | `Get-Module -ListAvailable ActiveDirectory` | یک خط |
+| ۴ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -WhatIf` | بدون `متوقف شد` |
+| ۵ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP"` | «اشتراک ساخته شد» ×۲ |
+| ۶ | SERVER | `Get-SmbShare -Name 'hwi-tools$','hwi-inbox$'` | دو خط |
+| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache | `hwi_inbox_dir()` = `\\SERVER\hwi-inbox$` |
+| ۸ | SERVER | `gpmc.msc` ← ۷ کلیک | خط `powershell.exe` در Startup |
+| ۹ | SERVER | Link GPO به OU | آیکون لینک |
+| ۱۰ | SERVER | `Invoke-Command ... gpupdate /force` | `Updating policy...` |
+| ۱۱ | SERVER | `(Get-ChildItem C:\hwi-inbox -Filter *.json).Count` | نزدیک ۲۰۰ |
+| ۱۲ | مرورگر | «دریافت و پردازش شناسنامه‌ها» | پیام سبز |
+
+**روی هیچ CLIENT دستوری اجرا نمی‌شود. صفر بار.**

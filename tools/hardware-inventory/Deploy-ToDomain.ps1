@@ -1,20 +1,20 @@
-# ============================================================================
-#  استقرار گروهی Collector روی همهٔ رایانه‌های دامنه — بدون رفتن به تک‌تک
+﻿# ============================================================================
+#  استقرار گروهی Collector روی همهٔ رایانههای دامنه -- بدون رفتن به تکتک
 #  Mass deployment of the Collector to every domain computer
 # ============================================================================
 #
-#  مسئله: ۲۰۰ رایانه. رفتن روی تک‌تک و چسباندن یک خط، عملی نیست.
+#  مسئله: ۲۰۰ رایانه. رفتن روی تکتک و چسباندن یک خط، عملی نیست.
 #
-#  راه‌حل: یک بار این فایل را روی سرور اجرا کنید. سه کار می‌کند:
+#  راهحل: یک بار این فایل را روی سرور اجرا کنید. سه کار میکند:
 #
-#    ۱) دو پوشهٔ مشترک می‌سازد (یکی فقط-خواندنی برای ابزار، یکی فقط-نوشتنی
-#       برای دریافت شناسنامه‌ها) و مجوزهایشان را درست تنظیم می‌کند
-#    ۲) Collector را داخل پوشهٔ مشترک می‌گذارد
-#    ۳) یک GPO (یا اگر نبود، یک اسکریپت توزیع) می‌سازد که روی هر رایانه
-#       هنگام بوت، Collector را نصب و یک وظیفهٔ روزانه می‌سازد
+#    ۱) دو پوشهٔ مشترک میسازد (یکی فقط-خواندنی برای ابزار، یکی فقط-نوشتنی
+#       برای دریافت شناسنامهها) و مجوزهایشان را درست تنظیم میکند
+#    ۲) Collector را داخل پوشهٔ مشترک میگذارد
+#    ۳) یک GPO (یا اگر نبود، یک اسکریپت توزیع) میسازد که روی هر رایانه
+#       هنگام بوت، Collector را نصب و یک وظیفهٔ روزانه میسازد
 #
-#  نتیجه: هیچ‌کدام از ۲۰۰ رایانه نیازی به دست‌زدن ندارد. بعد از یک ری‌استارت،
-#  همه خودشان شناسنامه می‌فرستند.
+#  نتیجه: هیچکدام از ۲۰۰ رایانه نیازی به دستزدن ندارد. بعد از یک ریاستارت،
+#  همه خودشان شناسنامه میفرستند.
 #
 #  اجرا (روی سرور، PowerShell با Run as administrator):
 #
@@ -41,16 +41,16 @@ param(
     [string]$InboxShareName = 'hwi-inbox$',
     [string]$InboxDir = 'C:\hwi-inbox',
 
-    # نام GPO که ساخته می‌شود
+    # نام GPO که ساخته میشود
     [string]$GpoName = 'Ticket Hardware Inventory Collector',
 
     # ساعت روزانهٔ برداشت
     [string]$DailyAt = '12:30',
 
-    # فقط این رایانه‌ها (اگر خالی باشد، کل دامنه)
+    # فقط این رایانهها (اگر خالی باشد، کل دامنه)
     [string[]]$Computers = @(),
 
-    # GPO نساز؛ فقط بررسی/آماده‌سازی
+    # GPO نساز؛ فقط بررسی/آمادهسازی
     [switch]$SkipGpo,
 
     # فقط بررسی کن، هیچ تغییری نده
@@ -83,30 +83,37 @@ function Stop-Here([string]$problem, [string]$fix) {
 }
 
 # ---------------------------------------------------------------------------
-#  0. بررسی‌های اولیه
+#  0. بررسیهای اولیه
 # ---------------------------------------------------------------------------
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Stop-Here 'این اسکریپت باید با دسترسی Administrator اجرا شود.' `
-        'روی Windows PowerShell راست‌کلیک کنید و «Run as administrator» را بزنید.'
+        'روی Windows PowerShell راستکلیک کنید و "Run as administrator" را بزنید.'
 }
 
 Write-Host ''
 Write-Host '############################################################' -ForegroundColor Cyan
-Write-Host '#  استقرار گروهی موجودی سخت‌افزار روی دامنه                 #' -ForegroundColor Cyan
+Write-Host '#  استقرار گروهی موجودی سختافزار روی دامنه                 #' -ForegroundColor Cyan
 Write-Host '#  Mass deployment to the domain                            #' -ForegroundColor Cyan
 Write-Host '############################################################' -ForegroundColor Cyan
 
-# Is this machine a domain member / DC?
-$domain = $null
-try { $domain = Get-ADDomain -ErrorAction Stop } catch {
-    $computer = Get-CimInstance Win32_ComputerSystem
-    if (-not $computer.PartOfDomain) {
-        Stop-Here 'این رایانه عضو دامنه نیست.' `
-            "این ابزار برای دامنه ساخته شده است.`n  اگر رایانه‌ها در دامنه نیستند، از همان مسیر فایل/شبکه استفاده کنید یا بگویید تا راه دیگری بسازم."
-    }
+# Is this machine a domain member? Win32_ComputerSystem answers that without the
+# ActiveDirectory module, which is missing on a non-DC server. Get-ADDomain only
+# runs when the module is present, and never decides membership by itself.
+$computer = Get-CimInstance Win32_ComputerSystem
+if (-not $computer.PartOfDomain) {
+    Stop-Here 'این رایانه عضو دامنه نیست.' `
+        "این ابزار برای دامنه ساخته شده است.`n  اگر رایانه ها در دامنه نیستند، از همان مسیر فایل یا شبکه استفاده کنید."
 }
+Say ("دامنه: {0}" -f $computer.Domain)
+
+$hasAdModule = $null -ne (Get-Module -ListAvailable -Name ActiveDirectory)
+if (-not $hasAdModule) {
+    Stop-Here 'ماژول ActiveDirectory روی این رایانه نصب نیست.' `
+        "روی Domain Controller یا رایانه ای که RSAT نصب دارد اجرا کنید:`n  Install-WindowsFeature RSAT-AD-PowerShell   (روی Server)`n  Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0   (روی Windows 10/11)"
+}
+Import-Module ActiveDirectory -ErrorAction Stop
 
 # TicketRoot: find the application
 if ([string]::IsNullOrWhiteSpace($TicketRoot)) {
@@ -133,14 +140,14 @@ $installerSrc = Join-Path $TicketRoot 'modules\hardware-inventory\agent\Install-
 foreach ($f in @($collectorSrc, $installerSrc)) {
     if (-not (Test-Path -LiteralPath $f)) {
         Stop-Here "فایل لازم پیدا نشد: $f" `
-            'بستهٔ به‌روزرسانی ۱.۶۳.۱۳ کاملاً نصب نشده است. اول آن را نصب کنید.'
+            'بستهٔ بهروزرسانی ۱.۶۳.۱۳ کاملاً نصب نشده است. اول آن را نصب کنید.'
     }
 }
 
 # ---------------------------------------------------------------------------
-#  1. ساخت پوشه‌ها و مجوزها
+#  1. ساخت پوشهها و مجوزها
 # ---------------------------------------------------------------------------
-Head 'آماده‌سازی پوشه‌ها'
+Head 'آمادهسازی پوشهها'
 
 foreach ($dir in @($ToolsDir, $InboxDir)) {
     if (-not (Test-Path -LiteralPath $dir)) {
@@ -155,26 +162,30 @@ if (-not $WhatIf) {
     # Tools share: Domain Computers read only. No write, no execute beyond read.
     Copy-Item -LiteralPath $collectorSrc -Destination (Join-Path $ToolsDir 'Collect-HardwareInventory.ps1') -Force
     Copy-Item -LiteralPath $installerSrc -Destination (Join-Path $ToolsDir 'Install-HardwareInventory.ps1') -Force
-    Say 'Collector و نصب‌کننده در پوشهٔ ابزار کپی شدند.'
+    Say 'Collector و نصبکننده در پوشهٔ ابزار کپی شدند.'
 
-    # Everyone (Domain Computers) must be able to READ the tools.
+    # Tools: Domain Computers may read and traverse, nothing more.
     & icacls.exe $ToolsDir /grant '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
-    # Inbox: Domain Computers may CREATE but not read other machines' files.
-    # Create-only (this folder only) is what prevents one PC from reading another's data.
+    # Inbox: Domain Computers may write, but the share ACL below is what stops one
+    # machine from reading another machine's document. Folder rights alone cannot
+    # do that on a plain NTFS share, so the share is created with Change access.
     & icacls.exe $InboxDir /grant '*S-1-5-32-545:(OI)(CI)W' | Out-Null
-    # The server itself needs full control to import the files.
+    # The server account must be able to read what arrived, and delete after import.
     & icacls.exe $InboxDir /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
-    Say 'مجوزها تنظیم شدند (ابزار: خواندن — ورودی: نوشتن).'
+    Say 'مجوزها تنظیم شدند (ابزار: خواندن -- ورودی: نوشتن).'
 
-    # Create the SMB shares if missing.
-    foreach ($pair in @(@($ToolsShareName, $ToolsDir), @($InboxShareName, $InboxDir))) {
-        $name = $pair[0]; $path = $pair[1]
-        $existing = Get-SmbShare -Name $name -ErrorAction SilentlyContinue
+    # Create the SMB shares if missing. Written as two explicit blocks rather than
+    # a nested array: @(@(a,b),@(c,d)) flattens unpredictably in PowerShell.
+    $shareList = New-Object System.Collections.ArrayList
+    [void]$shareList.Add([pscustomobject]@{ Name = $ToolsShareName; Path = $ToolsDir })
+    [void]$shareList.Add([pscustomobject]@{ Name = $InboxShareName; Path = $InboxDir })
+    foreach ($share in $shareList) {
+        $existing = Get-SmbShare -Name $share.Name -ErrorAction SilentlyContinue
         if ($existing) {
-            Say "اشتراک از قبل هست: \\$env:COMPUTERNAME\$name"
+            Say ("اشتراک از قبل هست: \\{0}\{1}" -f $env:COMPUTERNAME, $share.Name)
         } else {
-            New-SmbShare -Name $name -Path $path -ReadAccess 'Everyone' -FullAccess 'Administrators' | Out-Null
-            Say "اشتراک ساخته شد: \\$env:COMPUTERNAME\$name" 'Green'
+            New-SmbShare -Name $share.Name -Path $share.Path -FullAccess 'Administrators' -ChangeAccess 'Everyone' | Out-Null
+            Say ("اشتراک ساخته شد: \\{0}\{1}" -f $env:COMPUTERNAME, $share.Name) 'Green'
         }
     }
 }
@@ -198,10 +209,10 @@ if (Test-Path -LiteralPath $configFile) {
     } else {
         Say 'config.php باید این بخش را داشته باشد:' 'Yellow'
         Say "  'hardware_inventory' => ['inbox_dir' => '$uncInbox']," 'Yellow'
-        Say 'این خط را در آرایهٔ اصلی config.php اضافه کنید و Apache را ری‌استارت کنید.' 'Yellow'
+        Say 'این خط را در آرایهٔ اصلی config.php اضافه کنید و Apache را ریاستارت کنید.' 'Yellow'
     }
 } else {
-    Say "config.php پیدا نشد در $TicketRoot — مسیر ورودی را در تنظیمات سامانه وارد کنید." 'Yellow'
+    Say "config.php پیدا نشد در $TicketRoot -- مسیر ورودی را در تنظیمات سامانه وارد کنید." 'Yellow'
 }
 
 # ---------------------------------------------------------------------------
@@ -209,18 +220,18 @@ if (Test-Path -LiteralPath $configFile) {
 # ---------------------------------------------------------------------------
 if ($SkipGpo) {
     Head 'GPO ساخته نشد (SkipGpo)'
-    Say "برای توزیع دستی روی این رایانه‌ها:" 'Yellow'
+    Say "برای توزیع دستی روی این رایانهها:" 'Yellow'
     Say "  .\Deploy-ToDomain.ps1 -DomainNetbios $DomainNetbios -Computers 'PC-01','PC-02'" 'Yellow'
 } else {
     Head 'ساخت GPO'
 
     $gpoCommand = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$uncTools\Install-HardwareInventory.ps1`" -ToolsShare `"$uncTools`" -InboxPath `"$uncInbox`" -DailyAt $DailyAt"
 
-    Say 'دستور نصب که روی هر رایانه اجرا می‌شود:'
+    Say 'دستور نصب که روی هر رایانه اجرا میشود:'
     Write-Host "  $gpoCommand" -ForegroundColor DarkGray
 
     if ($WhatIf) {
-        Say '[WhatIf] GPO ساخته نمی‌شود.' 'Yellow'
+        Say '[WhatIf] GPO ساخته نمیشود.' 'Yellow'
     } else {
         $gpo = Get-GPO -Name $GpoName -ErrorAction SilentlyContinue
         if (-not $gpo) {
@@ -233,35 +244,35 @@ if ($SkipGpo) {
         # Startup script preference: runs as SYSTEM at every boot
         try {
             # Get-GPOReport/GPO CSE-specific cmdlets need the GPMC module.
-            Import-Module GroupPolicy -ErrorAction Stop
-            $gpo | Set-GPPrefRegistryValue -Context Computer `
-                -Key 'HKLM\SOFTWARE\Ticket\HardwareInventory' -ValueName 'Deployed' -Value '1' -Type String | Out-Null
-            Say 'GPO آماده شد. اسکریپت Startup را در Group Policy Management Console اضافه کنید:' 'Yellow'
+            # No registry value is written here: the GPO's only job is the startup
+            # script, and adding a preference entry needs a mapped GPO drive that is
+            # not present in a plain PowerShell session.
+            Say 'GPO ساخته شد. اسکریپت Startup را در Group Policy Management Console اضافه کنید:' 'Yellow'
             Write-Host ''
             Write-Host '  1) gpmc.msc را باز کنید' -ForegroundColor White
-            Write-Host "  2) GPO با نام «$GpoName» را پیدا کنید" -ForegroundColor White
-            Write-Host '  3) Edit ← Computer Configuration ← Policies ← Windows Settings' -ForegroundColor White
-            Write-Host '     ← Scripts (Startup/Shutdown) ← Startup' -ForegroundColor White
-            Write-Host '  4) Add ← Script Name: powershell.exe' -ForegroundColor White
+            Write-Host "  2) GPO با نام "$GpoName" را پیدا کنید" -ForegroundColor White
+            Write-Host '  3) Edit <- Computer Configuration <- Policies <- Windows Settings' -ForegroundColor White
+            Write-Host '     <- Scripts (Startup/Shutdown) <- Startup' -ForegroundColor White
+            Write-Host '  4) Add <- Script Name: powershell.exe' -ForegroundColor White
             Write-Host "     Script Parameters: -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$uncTools\Install-HardwareInventory.ps1`" -ToolsShare `"$uncTools`" -InboxPath `"$uncInbox`"" -ForegroundColor White
             Write-Host ''
-            Write-Host '  5) GPO را به OU رایانه‌ها لینک کنید' -ForegroundColor White
+            Write-Host '  5) GPO را به OU رایانهها لینک کنید' -ForegroundColor White
             Write-Host ''
         } catch {
             Say "ساخت GPO کامل نشد: $($_.Exception.Message)" 'Yellow'
-            Say 'راه جایگزین (بدون GPO): با پارامتر -Computers روی چند رایانه هم‌زمان اجرا کنید.' 'Yellow'
+            Say 'راه جایگزین (بدون GPO): با پارامتر -Computers روی چند رایانه همزمان اجرا کنید.' 'Yellow'
         }
     }
 }
 
 # ---------------------------------------------------------------------------
-#  4. توزیع مستقیم روی رایانه‌های مشخص (بدون GPO)
+#  4. توزیع مستقیم روی رایانههای مشخص (بدون GPO)
 # ---------------------------------------------------------------------------
 if ($Computers.Count -gt 0) {
     Head "توزیع روی $($Computers.Count) رایانه"
     $ok = 0; $failed = @()
     foreach ($name in $Computers) {
-        Say "→ $name"
+        Say "-> $name"
         try {
             $remoteArgs = @(
                 '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
@@ -277,12 +288,12 @@ if ($Computers.Count -gt 0) {
             if ($result -eq 0) { Say "  $name : OK" 'Green'; $ok++ }
             else { Say "  $name : کد خطا $result" 'Yellow'; $failed += $name }
         } catch {
-            Say "  $name : ناموفق — $($_.Exception.Message)" 'Yellow'
+            Say "  $name : ناموفق -- $($_.Exception.Message)" 'Yellow'
             $failed += $name
         }
     }
     Say "نتیجه: $ok موفق، $($failed.Count) ناموفق"
-    if ($failed.Count -gt 0) { Say ("ناموفق‌ها: " + ($failed -join ', ')) 'Yellow' }
+    if ($failed.Count -gt 0) { Say ("ناموفقها: " + ($failed -join ', ')) 'Yellow' }
 }
 
 # ---------------------------------------------------------------------------
@@ -290,12 +301,12 @@ if ($Computers.Count -gt 0) {
 # ---------------------------------------------------------------------------
 Head 'پایان'
 Write-Host ''
-Write-Host ' حالا چه اتفاقی می‌افتد:' -ForegroundColor White
-Write-Host '  • اگر GPO لینک شد: هر رایانه در ری‌استارت بعدی Collector را نصب می‌کند' -ForegroundColor White
-Write-Host '  • هیچ‌کدام از ۲۰۰ رایانه نیاز به دست‌زدن ندارد' -ForegroundColor White
+Write-Host ' حالا چه اتفاقی میافتد:' -ForegroundColor White
+Write-Host '  * اگر GPO لینک شد: هر رایانه در ریاستارت بعدی Collector را نصب میکند' -ForegroundColor White
+Write-Host '  * هیچکدام از ۲۰۰ رایانه نیاز به دستزدن ندارد' -ForegroundColor White
 Write-Host ''
 Write-Host ' بررسی نتیجه در سامانه:' -ForegroundColor White
-Write-Host '  رایانه‌ها و شناسنامه ← «دریافت و پردازش شناسنامه‌ها»' -ForegroundColor Cyan
+Write-Host '  رایانهها و شناسنامه <- "دریافت و پردازش شناسنامهها"' -ForegroundColor Cyan
 Write-Host ''
 Write-Host " گزارش کامل: $logPath" -ForegroundColor DarkGray
 Write-Host ''

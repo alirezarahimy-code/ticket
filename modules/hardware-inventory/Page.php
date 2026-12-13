@@ -29,7 +29,7 @@ function hwi_behavior_script(): string
         . "if(t.hasAttribute('data-hwi-select-all')){document.querySelectorAll(t.getAttribute('data-hwi-select-all')).forEach(function(x){x.checked=t.checked;});}
         else if(t.hasAttribute('data-hwi-select-online')){document.querySelectorAll(t.getAttribute('data-hwi-select-online')).forEach(function(x){if(x.getAttribute('data-online')==='1'){x.checked=true;}});}"
         . "else if(t.hasAttribute('data-hwi-toggle-all')){var boxes=document.querySelectorAll(t.getAttribute('data-hwi-toggle-all'));var on=!Array.prototype.every.call(boxes,function(x){return x.checked;});Array.prototype.forEach.call(boxes,function(x){x.checked=on;});}"
-        . "else if(t.hasAttribute('data-hwi-copy')){var el=document.getElementById(t.getAttribute('data-hwi-copy'));if(el&&navigator.clipboard){navigator.clipboard.writeText(el.value);}}"
+        . "else if(t.hasAttribute('data-hwi-copy')){var el=document.getElementById(t.getAttribute('data-hwi-copy'));if(el&&navigator.clipboard){var v=el.value;if(window.faDigitsToLatin){v=window.faDigitsToLatin(v);}navigator.clipboard.writeText(v);}}"
         . "else if(t.hasAttribute('data-hwi-print')){window.print();}"
         . "else if(t.hasAttribute('data-hwi-select')){t.select();}});})();"
         . "(function(){function __hwiBind(){var input=document.getElementById('hwi-live-search'),region=document.getElementById('hwi-list-region'),state=document.getElementById('hwi-search-state');"
@@ -1021,7 +1021,11 @@ function hardware_inventory_render_page(): never
             . '<p style="margin:6px 0 10px">روی هر رایانه، PowerShell را با <b>Run as administrator</b> باز کنید و این خط را بچسبانید. '
             . 'خودش مسیر پوشه را از سامانه می‌گیرد، Collector را نصب می‌کند، یک وظیفهٔ روزانه می‌سازد و همین حالا یک‌بار برداشت می‌کند.</p>'
             . '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-            . '<input id="hwi-one-line" readonly type="text" dir="ltr" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
+            // data-fa-digits="off" is mandatory here: assets/fa-digits.js rewrites every
+            // text input on load, which turned t=1797194011 into t=۱۷۹۷۱۹۴۰۱۱ inside the
+            // command the user copies. The server-side exemption alone cannot help,
+            // because the conversion happens in the browser after the page renders.
+            . '<input id="hwi-one-line" readonly type="text" dir="ltr" data-fa-digits="off" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
             . '<button class="button" type="button" data-hwi-copy="hwi-one-line">کپی فرمان</button></div>'
             . ($hwiHostWarning !== '' ? '<p style="margin:8px 0 0;color:#b45309"><b>توجه:</b> ' . e($hwiHostWarning) . '</p>' : '')
             . '<p class="muted" style="margin:10px 0 0">بعد از اجرا: دکمهٔ «دریافت و پردازش شناسنامه‌ها» در همین کارت پایین. '

@@ -135,6 +135,8 @@ ADDITIONS = (
     "docs/HARDWARE-INVENTORY-SIMPLE-FA.md",
     "docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md",
     "docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md",
+    "docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md",
+    "tools/hardware-inventory/Test-PowerShellFiles.ps1",
     "tools/hardware-inventory/Deploy-ToDomain.ps1",
     "modules/hardware-inventory/agent/START-HERE.ps1",
     "modules/hardware-inventory/agent/START-HERE.cmd",

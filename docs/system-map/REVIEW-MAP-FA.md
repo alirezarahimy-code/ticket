@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 785 |
-| خطوط | 197,520 |
-| آدرس‌ها (بلوک) | 9,150 |
+| خطوط | 197,556 |
+| آدرس‌ها (بلوک) | 9,152 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,150 آدرس |
+| باقی‌مانده | 9,152 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -306,10 +306,10 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 291 | 2,320 | 34,593 |
-| `TOOL` | TOOL | 174 | 1,575 | 44,307 |
+| `TEST` | TEST | 291 | 2,322 | 34,623 |
+| `TOOL` | TOOL | 174 | 1,575 | 44,309 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
-| `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,947 |
+| `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,951 |
 | `ASSET` | دارایی‌های ایستا (assets/) | 34 | 873 | 15,506 |
 | `WEB` | پنل وب غذا (food-ticket-web/) | 30 | 528 | 10,534 |
 | `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,123 |
@@ -2077,7 +2077,7 @@
 </details>
 
 <details>
-<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (279 خط، 20 آدرس، بازبینی‌شده 0/20)</summary>
+<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (309 خط، 22 آدرس، بازبینی‌شده 0/22)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -2096,11 +2096,13 @@
 | `TEST-116.13` | 187–196 | بلوک | `test_powershell_commands_are_never_shown_in_persia` | 0 | ⬜ |
 | `TEST-116.14` | 197–212 | بلوک | `test_domain_deployment_supports_hundreds_of_comput` | 0 | ⬜ |
 | `TEST-116.15` | 213–222 | بلوک | `test_windows_scripts_use_crlf_line_endings` | 0 | ⬜ |
-| `TEST-116.16` | 223–231 | بلوک | `test_the_agent_package_ships_no_debug_symbols_and_` | 0 | ⬜ |
-| `TEST-116.17` | 232–238 | بلوک | `test_the_readme_does_not_claim_the_exe_is_a_plain_` | 0 | ⬜ |
-| `TEST-116.18` | 239–252 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
-| `TEST-116.19` | 253–270 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
-| `TEST-116.20` | 271–279 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
+| `TEST-116.16` | 223–242 | بلوک | `test_persian_powershell_files_start_with_a_utf8_bo` | 0 | ⬜ |
+| `TEST-116.17` | 243–252 | بلوک | `test_the_one_line_input_opts_out_of_browser_digit_` | 0 | ⬜ |
+| `TEST-116.18` | 253–261 | بلوک | `test_the_agent_package_ships_no_debug_symbols_and_` | 0 | ⬜ |
+| `TEST-116.19` | 262–268 | بلوک | `test_the_readme_does_not_claim_the_exe_is_a_plain_` | 0 | ⬜ |
+| `TEST-116.20` | 269–282 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
+| `TEST-116.21` | 283–300 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
+| `TEST-116.22` | 301–309 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
 
 </details>
 
@@ -5617,14 +5619,14 @@
 </details>
 
 <details>
-<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (270 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (272 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-041.01` | 1–173 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
-| `TOOL-041.02` | 174–177 | بلوک | `digest` | 0 | ⬜ |
-| `TOOL-041.03` | 178–190 | بلوک | `write_zip` | 0 | ⬜ |
-| `TOOL-041.04` | 191–270 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-041.01` | 1–175 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
+| `TOOL-041.02` | 176–179 | بلوک | `digest` | 0 | ⬜ |
+| `TOOL-041.03` | 180–192 | بلوک | `write_zip` | 0 | ⬜ |
+| `TOOL-041.04` | 193–272 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
@@ -11871,7 +11873,7 @@
 </details>
 
 <details>
-<summary><b>PAGE-048</b> — <code>modules/hardware-inventory/Page.php</code> (1,403 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>PAGE-048</b> — <code>modules/hardware-inventory/Page.php</code> (1,407 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -11884,7 +11886,7 @@
 | `PAGE-048.07` | 158–164 | تابع | `hwi_record_event` | 1 | ⬜ |
 | `PAGE-048.08` | 165–172 | ناحیه | `بلوک رویه‌ای 165-172` | 0 | ⬜ |
 | `PAGE-048.09` | 173–217 | تابع | `hwi_agent_list_html` | 0 | ⬜ |
-| `PAGE-048.10` | 219–1402 | تابع | `hardware_inventory_render_page` | **14** | ⬜ |
+| `PAGE-048.10` | 219–1406 | تابع | `hardware_inventory_render_page` | **14** | ⬜ |
 
 </details>
 

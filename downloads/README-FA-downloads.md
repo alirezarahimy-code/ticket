@@ -18,7 +18,7 @@
 
 | فایل | حجم | SHA-256 |
 |---|---:|---|
-| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,577,530 بایت | `e83b8bd1dcec9100f264c003fc161abfd2741b866f9db1b47ae4ff38322b1e16` |
+| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,585,630 بایت | `ba3d58bf569e8bf2e71f3f6a5b97c3b6180ae3917f0cdbb0d5f1a5dcdb42a520` |
 
 **بازسازی r2 چه چیزی را رفع می‌کند؟** در r1 تب «رایانه‌ها و شناسنامه» به
 `hardware-inventory.php` بدون پارامتر لینک شده بود؛ چون صفحه پیش‌فرض داشبورد است،

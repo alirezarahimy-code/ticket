@@ -1,31 +1,31 @@
-# ============================================================================
-#  نصب Collector موجودی سخت‌افزار — یک خط، بدون پیکربندی
-#  Install the Hardware Inventory collector — one line, zero configuration
+﻿# ============================================================================
+#  نصب Collector موجودی سختافزار -- یک خط، بدون پیکربندی
+#  Install the Hardware Inventory collector -- one line, zero configuration
 # ============================================================================
 #
 #  چرا این فایل؟
-#  روش قبلی سه مدرک می‌خواست (AgentId، Endpoint با HTTPS، توکن) و یک سرویس
-#  ویندوز نصب می‌کرد. برای «هر کسی که بتواند با آن کار کند» این تنها راه نیست:
+#  روش قبلی سه مدرک میخواست (AgentId، Endpoint با HTTPS، توکن) و یک سرویس
+#  ویندوز نصب میکرد. برای "هر کسی که بتواند با آن کار کند" این تنها راه نیست:
 #  Collector محلی هیچ رمزی لازم ندارد. تنها چیزی که لازم دارد نشانی یک پوشهٔ
-#  مشترک روی سرور است — و همین را می‌شود از خود سامانه پرسید.
+#  مشترک روی سرور است -- و همین را میشود از خود سامانه پرسید.
 #
 #  این اسکریپت:
-#    ۱) مسیر پوشهٔ ورودی را از خود سامانه می‌گیرد (بدون پرسیدن از کاربر)
-#    ۲) Collector را در ProgramData کپی می‌کند
-#    ۳) یک وظیفهٔ زمان‌بندی‌شده (SYSTEM، روزانه + زمان ورود) می‌سازد
-#    ۴) یک‌بار همین حالا اجرا می‌کند تا فوراً در سامانه دیده شود
-#    ۵) در پایان یک خط گزارش سرخ/سبز می‌دهد
+#    ۱) مسیر پوشهٔ ورودی را از خود سامانه میگیرد (بدون پرسیدن از کاربر)
+#    ۲) Collector را در ProgramData کپی میکند
+#    ۳) یک وظیفهٔ زمانبندیشده (SYSTEM، روزانه + زمان ورود) میسازد
+#    ۴) یکبار همین حالا اجرا میکند تا فوراً در سامانه دیده شود
+#    ۵) در پایان یک خط گزارش سرخ/سبز میدهد
 #
-#  استفاده — روی خود رایانه، در PowerShell (Run as Administrator):
+#  استفاده -- روی خود رایانه، در PowerShell (Run as Administrator):
 #
 #     irm "https://RAW/SERVER/tools/hardware-inventory/one-line-collector.ps1" | iex
 #
-#  یا با پارامترها (اگر معرفی خودکار را نمی‌خواهید):
+#  یا با پارامترها (اگر معرفی خودکار را نمیخواهید):
 #
 #     .\one-line-collector.ps1 -ServerUrl "http://ticket.local" -InboxPath "\\server\hwi-inbox$"
 #
-#  بعد از نصب: در سامانه ← موجودی سخت‌افزار ← «رایانه‌ها و شناسنامه» ← دکمهٔ
-#  «دریافت و پردازش شناسنامه‌ها». همین. هیچ سرویسی، هیچ توکنی، هیچ گواهی‌ای.
+#  بعد از نصب: در سامانه <- موجودی سختافزار <- "رایانهها و شناسنامه" <- دکمهٔ
+#  "دریافت و پردازش شناسنامهها". همین. هیچ سرویسی، هیچ توکنی، هیچ گواهیای.
 #
 param(
     [string]$ServerUrl = '',
@@ -47,7 +47,7 @@ try {
 } catch { }
 # A self-signed certificate on an internal server is normal (https://localhost/ticket).
 # The collector sends no credentials, so accepting the certificate here is a
-# deliberate, documented trade-off — without it the one-liner cannot run at all.
+# deliberate, documented trade-off -- without it the one-liner cannot run at all.
 $script:HwiSkipCertCheck = $false
 function Enable-InternalCertificate {
     param([switch]$Quiet)
@@ -83,7 +83,7 @@ if (-not $ServerUrl) {
     if ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $maybeRoot 'VERSION'))) {
         $port = 80
         $ServerUrl = "http://$($env:COMPUTERNAME)/ticket"
-        Say "ریشهٔ سامانه در همین رایانه پیدا شد؛ سعی می‌کنم نشانی را خودم تشخیص دهم."
+        Say "ریشهٔ سامانه در همین رایانه پیدا شد؛ سعی میکنم نشانی را خودم تشخیص دهم."
     }
 }
 # When run as:  irm "http://host/ticket/hardware-inventory.php?view=settings&download=oneliner&t=..&k=.." | iex
@@ -105,13 +105,13 @@ if (-not $ServerUrl -or -not $SetupKey) {
 if (-not $ServerUrl) {
     Bad 'نشانی سامانه را بدهید: -ServerUrl "http://SERVER/ticket"'
 }
-# «localhost» روی این رایانه یعنی همین رایانه. اگر این خط روی یک کلاینت اجرا
-# شود، به سامانه وصل نمی‌شود و خطای SSL می‌دهد — بی‌ربط به گواهی.
+# "localhost" روی این رایانه یعنی همین رایانه. اگر این خط روی یک کلاینت اجرا
+# شود، به سامانه وصل نمیشود و خطای SSL میدهد -- بیربط به گواهی.
 if ($ServerUrl -match '^https?://(localhost|127\.0\.0\.1|\[::1\])([:/]|$)') {
-    Bad ("این خط نشانی سامانه را «localhost» دارد، یعنی «همین رایانه».`n" +
-         '  روی رایانه‌های دیگر این آدرس به خودشان اشاره می‌کند، نه به سرور.`n' +
-         '  راه درست: صفحهٔ «رایانه‌ها و شناسنامه ← تنظیمات» را با نشانی واقعی سرور باز کنید`n' +
-         "  (مثلاً http://SERVER/ticket — نه localhost) و خط را دوباره کپی کنید.`n" +
+    Bad ("این خط نشانی سامانه را "localhost" دارد، یعنی "همین رایانه".`n" +
+         '  روی رایانههای دیگر این آدرس به خودشان اشاره میکند، نه به سرور.`n' +
+         '  راه درست: صفحهٔ "رایانهها و شناسنامه <- تنظیمات" را با نشانی واقعی سرور باز کنید`n' +
+         "  (مثلاً http://SERVER/ticket -- نه localhost) و خط را دوباره کپی کنید.`n" +
          '  یا: -ServerUrl "http://SERVER/ticket"')
 }
 $ServerUrl = $ServerUrl.TrimEnd('/')
@@ -137,14 +137,14 @@ try {
             $probeError = $_.Exception.Message
         }
     }
-    # اگر ۴۰۳ برگشت یعنی سامانه هست ولی کاربر وارد نشده/مجوز ندارد — پیام روشن بده.
+    # اگر ۴۰۳ برگشت یعنی سامانه هست ولی کاربر وارد نشده/مجوز ندارد -- پیام روشن بده.
     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 403) {
-        Bad 'سامانه پیدا شد ولی این حساب اجازهٔ «مدیریت موجودی سخت‌افزار» ندارد. با حساب مدیر سامانه در مرورگر وارد شوید، بعد دوباره اجرا کنید.'
+        Bad 'سامانه پیدا شد ولی این حساب اجازهٔ "مدیریت موجودی سختافزار" ندارد. با حساب مدیر سامانه در مرورگر وارد شوید، بعد دوباره اجرا کنید.'
     }
     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 302) {
-        Bad ("سامانه شما را به صفحهٔ ورود فرستاد، یعنی این دستور «مجوز نصب» نداشت.`n" +
-             '  راه درست: خط آماده‌شدهٔ داخل خود سامانه را کپی کنید (رایانه‌ها و شناسنامه ← تنظیمات ← «ساده‌ترین راه»)؛ آن خط مجوز را همراه دارد.`n' +
-             '  اگر آن خط را عوض کرده‌اید، دوباره از سامانه کپی کنید.')
+        Bad ("سامانه شما را به صفحهٔ ورود فرستاد، یعنی این دستور "مجوز نصب" نداشت.`n" +
+             '  راه درست: خط آمادهشدهٔ داخل خود سامانه را کپی کنید (رایانهها و شناسنامه <- تنظیمات <- "سادهترین راه")؛ آن خط مجوز را همراه دارد.`n' +
+             '  اگر آن خط را عوض کردهاید، دوباره از سامانه کپی کنید.')
     }
     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 403) {
         Bad ("مجوز نصب منقضی یا نامعتبر است.`n" +
@@ -156,7 +156,7 @@ if (-not $probe) {
     if (-not $InboxPath) {
         Bad "نتوانستم سامانه را بخوانم ($probeError). اگر سامانه از این رایانه در دسترس نیست، مسیر پوشه را دستی بدهید: -InboxPath `"\\SERVER\hwi-inbox$`""
     }
-    Say 'سامانه پاسخ نداد؛ با مسیر دستی ادامه می‌دهم.'
+    Say 'سامانه پاسخ نداد؛ با مسیر دستی ادامه میدهم.'
     $collectorUrl = "$ServerUrl/hardware-inventory.php?view=settings&download=collector"
 } else {
     if (-not $InboxPath) { $InboxPath = [string]$probe.inbox_path }
@@ -196,7 +196,7 @@ if (-not (Test-Path -LiteralPath $collector)) { Bad 'فایل Collector روی �
 $configPath = Join-Path $dest 'config.json'
 $configBody = [ordered]@{ InboxPath = $InboxPath; JitterSeconds = 90 } | ConvertTo-Json
 [System.IO.File]::WriteAllText($configPath, $configBody, (New-Object System.Text.UTF8Encoding($false)))
-Say 'config.json نوشته شد (مسیر پوشه + پخش‌شدن تصادفی بار).'
+Say 'config.json نوشته شد (مسیر پوشه + پخششدن تصادفی بار).'
 
 if ($PrintJson) {
     $collector | ForEach-Object { Say "collector: $_" }
@@ -205,7 +205,7 @@ if ($PrintJson) {
     return
 }
 
-# ---- ۵) وظیفهٔ زمان‌بندی: روزانه + زمان ورود، با SYSTEM -------------------
+# ---- ۵) وظیفهٔ زمانبندی: روزانه + زمان ورود، با SYSTEM -------------------
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 # NOT $args: that is a PowerShell automatic variable.
 $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$collector`""
@@ -218,9 +218,9 @@ $trigLogon = New-ScheduledTaskTrigger -AtLogOn
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($trigDaily, $trigLogon) -Principal $principal -Settings $settings -Description 'Hardware Inventory collector (Ticket)' | Out-Null
-Say "وظیفهٔ «$TaskName» ثبت شد (روزانه ساعت $Hour + زمان ورود، با SYSTEM)."
+Say "وظیفهٔ "$TaskName" ثبت شد (روزانه ساعت $Hour + زمان ورود، با SYSTEM)."
 
-# ---- ۶) همین حالا یک‌بار اجرا کن -----------------------------------------
+# ---- ۶) همین حالا یکبار اجرا کن -----------------------------------------
 if (-not $NoRunNow) {
     Say 'اجرای نخست (همین حالا)…'
     & $ps -NoProfile -ExecutionPolicy Bypass -File $collector | Out-Null
@@ -234,10 +234,10 @@ if (-not $NoRunNow) {
         Say "مسیر را بررسی کنید: $InboxPath"
         Say 'دسترسی: حساب SYSTEM باید روی این پوشه دسترسی Create (نوشتن فایل جدید) داشته باشد.'
     } else {
-        Say "برداشت اجرا شد ولی نشانه‌ای از تحویل نبود. لاگ: $log"
+        Say "برداشت اجرا شد ولی نشانهای از تحویل نبود. لاگ: $log"
     }
 }
 
 Write-Host ''
-Say 'تمام. حالا در سامانه: موجودی سخت‌افزار ← «رایانه‌ها و شناسنامه» ← دکمهٔ «دریافت و پردازش شناسنامه‌ها».'
+Say 'تمام. حالا در سامانه: موجودی سختافزار <- "رایانهها و شناسنامه" <- دکمهٔ "دریافت و پردازش شناسنامهها".'
 Say "برای حذف:  Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false"
