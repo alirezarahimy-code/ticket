@@ -91,6 +91,26 @@ jobs:
           $sha  = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           "{0}  {1}" -f $sha, $item.Name | Set-Content -Encoding ascii -NoNewline "$zip.sha256"
           Write-Host ("zip: {0:N0} bytes  sha256: {1}" -f $item.Length, $sha)
+
+          # Publish the exact file list so the package can be checked from outside
+          # without downloading 34 MB. This is the authoritative manifest.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          try {
+            $rows = foreach ($entry in $archive.Entries) {
+              if ($entry.Name) { [pscustomobject]@{ Name = $entry.FullName; Bytes = $entry.Length } }
+            }
+          } finally { $archive.Dispose() }
+          $rows = @($rows | Sort-Object Name)
+          Write-Host '--- package contents ---'
+          $rows | ForEach-Object { Write-Host ("  {0,10:N0}  {1}" -f $_.Bytes, $_.Name) }
+          if ($env:GITHUB_STEP_SUMMARY) {
+            $md = @('# Agent package contents', '',
+                    ('zip: `{0}` — {1:N0} bytes — sha256 `{2}`' -f $item.Name, $item.Length, $sha), '',
+                    '| bytes | file |', '|---:|---|')
+            $md += $rows | ForEach-Object { '| {0:N0} | `{1}` |' -f $_.Bytes, $_.Name }
+            $md -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
           if ($item.Length -lt 20MB) { throw 'package looks too small; publish probably failed' }
 
       - name: Upload workflow artifact
