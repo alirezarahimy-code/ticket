@@ -133,6 +133,7 @@ ADDITIONS = (
     "tools/publish-agent-release.ps1",
     "downloads/AGENT-RELEASE-NOTES-FA.md",
     "docs/HARDWARE-INVENTORY-SIMPLE-FA.md",
+    ".github/workflows/hardware-inventory-agent-release.yml",
     "tests/test_hwi_domain_integration_static.py",
     "tests/test_hwi_release_package.php",
     "tests/test_hwi_updater_1_63_13_apply.php",

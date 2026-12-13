@@ -1,0 +1,110 @@
+name: Build and publish Hardware Inventory agent
+
+# چرا این workflow؟
+#   بستهٔ Agent حدود ۳۳ مگابایت است و در مخزن گیت نمی‌گنجد (سقف حجم فایل و
+#   تاریخچهٔ باینری). تا امروز تنها راه، ساختن روی یک رایانهٔ ویندوزی با
+#   .NET SDK بود. runner ویندوزی گیت‌هاب همین کار را بدون هیچ نصب محلی انجام
+#   می‌دهد و خروجی را روی همان Release می‌گذارد که لینک ثابت دارد.
+#
+# چطور اجرا می‌شود؟
+#   ۱) دستی:  Actions ← «Build and publish Hardware Inventory agent» ← Run workflow
+#   ۲) با tag:  git tag agent-build-1 <sha>  &&  git push origin agent-build-1
+#
+# خروجی:
+#   Release با تگ agent-1.63.13-win-x64 و داراییِ
+#   HardwareInventory.Agent-1.63.13-win-x64.zip  (+ فایل .sha256)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'برچسب Release (پیش‌فرض agent-1.63.13-win-x64)'
+        required: false
+        default: 'agent-1.63.13-win-x64'
+        type: string
+  push:
+    tags:
+      - 'agent-build-*'
+
+permissions:
+  contents: write
+
+jobs:
+  agent:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish self-contained win-x64 agent
+        shell: pwsh
+        run: |
+          $proj = 'modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj'
+          $out  = 'build/agent-publish/win-x64'
+          dotnet publish $proj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o $out
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
+          if (-not (Test-Path "$out/HardwareInventory.Agent.exe")) {
+            throw 'HardwareInventory.Agent.exe was not produced'
+          }
+          Get-ChildItem $out -File | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Assemble the release zip
+        shell: pwsh
+        run: |
+          $src = 'build/agent-publish/win-x64'
+          $zip = 'build/HardwareInventory.Agent-1.63.13-win-x64.zip'
+          # installer/uninstaller/config must travel next to the exe
+          foreach ($extra in @(
+              'modules/hardware-inventory/agent/install.ps1',
+              'modules/hardware-inventory/agent/uninstall.ps1',
+              'modules/hardware-inventory/agent/Install-HardwareInventory.ps1',
+              'modules/hardware-inventory/agent/deploy-via-smb.ps1',
+              'modules/hardware-inventory/agent/Collect-HardwareInventory.ps1',
+              'modules/hardware-inventory/README-FA.md')) {
+            Copy-Item -LiteralPath $extra -Destination $src -Force
+          }
+          Compress-Archive -Path "$src/*" -DestinationPath $zip -CompressionLevel Optimal
+          $item = Get-Item $zip
+          $sha  = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "{0}  {1}" -f $sha, $item.Name | Set-Content -Encoding ascii -NoNewline "$zip.sha256"
+          Write-Host ("zip: {0:N0} bytes  sha256: {1}" -f $item.Length, $sha)
+          if ($item.Length -lt 20MB) { throw 'package looks too small; publish probably failed' }
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hardware-inventory-agent-win-x64
+          path: |
+            build/HardwareInventory.Agent-1.63.13-win-x64.zip
+            build/HardwareInventory.Agent-1.63.13-win-x64.zip.sha256
+
+      - name: Attach to the release (stable tag)
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/agent-build-')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # ورودی workflow_dispatch را صریح به محیط بدهیم؛ در PowerShell خودکار نمی‌آید.
+          RELEASE_TAG: ${{ github.event.inputs.release_tag || 'agent-1.63.13-win-x64' }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = 'agent-1.63.13-win-x64' }
+          $zip  = 'build/HardwareInventory.Agent-1.63.13-win-x64.zip'
+          $side = "$zip.sha256"
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title 'بستهٔ نصبی Agent موجودی سخت‌افزار — ۱.۶۳.۱۳ (win-x64)' `
+              --notes-file downloads/AGENT-RELEASE-NOTES-FA.md
+            if ($LASTEXITCODE -ne 0) { throw 'creating the release failed' }
+          }
+          gh release upload $tag $zip --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'uploading the zip failed' }
+          gh release upload $tag $side --clobber
+          Write-Host "attached to release $tag"

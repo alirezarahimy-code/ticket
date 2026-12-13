@@ -18,7 +18,7 @@
 
 | فایل | حجم | SHA-256 |
 |---|---:|---|
-| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,544,876 بایت | `c5ab28ab977981268c0d094e4264b40084360425b799790c08c1c542e997b227` |
+| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,547,643 بایت | `2546c67a03c4bec6e9983ac8897cb730c9192798d5e54a51d1bbe367c0d918ef` |
 
 **بازسازی r2 چه چیزی را رفع می‌کند؟** در r1 تب «رایانه‌ها و شناسنامه» به
 `hardware-inventory.php` بدون پارامتر لینک شده بود؛ چون صفحه پیش‌فرض داشبورد است،
@@ -42,8 +42,14 @@
 - <https://github.com/alirezarahimy-code/ticket/releases/tag/agent-1.63.13-win-x64>
 - راهنما: [`AGENT-RELEASE-NOTES-FA.md`](AGENT-RELEASE-NOTES-FA.md)
 
-انتشار از روی رایانهٔ خودتان (فایل را از filebin گرفته‌اید):
+دو راه برای پر کردن این Release (هیچ‌کدام نیاز به آپلود دستی در گیت‌هاب ندارد):
 
+**۱) ساخت از سورس در گیت‌هاب (پیشنهادی، بدون نصب چیزی روی رایانهٔ شما)**
+Actions ← «Build and publish Hardware Inventory agent» ← Run workflow.
+runner ویندوزی، `dotnet publish` را اجرا می‌کند، ZIP و `.sha256` می‌سازد و به
+همین Release می‌چسباند.
+
+**۲) اگر فایل ۳۳ مگابایتی را از قبل دارید**
 ```powershell
 # پیش‌نیاز یک‌بار: winget install --id GitHub.cli   سپس   gh auth login
 .\tools\publish-agent-release.ps1 -Zip "C:\Downloads\HardwareInventory.Agent-1.63.13-win-x64.zip"

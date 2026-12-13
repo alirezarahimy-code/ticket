@@ -8,6 +8,7 @@ path	category	lines	bytes
 .github/workflows/ci.yml	workflows	229	10670
 .github/workflows/critical-system-stress.yml	workflows	54	1926
 .github/workflows/food-system-stress.yml	workflows	223	10114
+.github/workflows/hardware-inventory-agent-release.yml	workflows	110	5035
 .github/workflows/logging-acceptance.yml	workflows	169	6563
 .github/workflows/logging-contract.yml	workflows	43	2180
 .github/workflows/publish-release.yml	workflows	224	9907
@@ -321,7 +322,7 @@ docs/hardware-inventory/preview/shared.css	docs	86	7567
 docs/previews/absent-report-all-requests-fa.html	docs	545	610259
 domain-scan.php	core	1995	122544
 download-r34/index.html	other	21	1739
-downloads/AGENT-RELEASE-NOTES-FA.md	history-downloads	55	2973
+downloads/AGENT-RELEASE-NOTES-FA.md	history-downloads	64	3547
 downloads/ASSET-NAMES-README-FA.md	history-downloads	171	6283
 downloads/CD-ORG-README-FA.md	history-downloads	108	5152
 downloads/CHANGE-REPORT-FA-1.62.43.md	history-downloads	16	1879
@@ -414,7 +415,7 @@ downloads/MANUAL-GUEST-README-FA.md	history-downloads	211	8354
 downloads/ORG-TREE-UPDATE-README-FA-1.62.56-CUMULATIVE.md	history-downloads	9	1486
 downloads/PREWINDOW-CHECKLIST-FA.md	history-downloads	122	7175
 downloads/README-AGGREGATE-UPDATE.md	history-downloads	15	609
-downloads/README-FA-downloads.md	history-downloads	458	26149
+downloads/README-FA-downloads.md	history-downloads	464	26612
 downloads/README-RECOVERY-FA.md	history-downloads	45	2543
 downloads/README-SEED-1.63.3-R1-FA.txt	history-downloads	24	2184
 downloads/RELEASE-ASSETS-1.63.1.txt	history-downloads	133	7878
@@ -437,7 +438,7 @@ downloads/TICKET-HARDENING-1.62.87-UPDATE-NOTE-fa.txt	history-downloads	113	7178
 downloads/TICKET-NUMBER-REPAIR-1.62.83-CHANGE-REPORT-fa.md	history-downloads	172	10838
 downloads/TICKET-NUMBER-REPAIR-1.62.83-UPDATE-NOTE-fa.txt	history-downloads	91	7839
 downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
-downloads/index.html	history-downloads	47	10377
+downloads/index.html	history-downloads	47	10421
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 food-order-import.php	core	480	26762
@@ -814,7 +815,7 @@ tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_hwi_domain_integration_static.py	tests	68	3588
 tests/test_hwi_handover_print_runtime.php	tests	156	8851
-tests/test_hwi_one_line_collector_static.py	tests	123	7511
+tests/test_hwi_one_line_collector_static.py	tests	138	8445
 tests/test_hwi_release_package.php	tests	63	4011
 tests/test_hwi_tab_routing_static.py	tests	105	5576
 tests/test_hwi_updater_1_63_13_apply.php	tests	98	6652
@@ -1044,7 +1045,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	262	14161
+tools/build_release_1_63_13.py	tools	263	14223
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894

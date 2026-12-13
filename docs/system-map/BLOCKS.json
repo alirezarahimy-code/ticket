@@ -80069,8 +80069,8 @@
             "id": "TEST-116",
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
-            "lines": 124,
-            "file_fingerprint": "079f4e11ff67",
+            "lines": 139,
+            "file_fingerprint": "16174ec2161b",
             "blocks": [
                 {
                     "kind": "block",
@@ -80180,16 +80180,29 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
+                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
                     "line_start": 116,
-                    "line_end": 124,
+                    "line_end": 130,
+                    "lines": 15,
+                    "fingerprint": "ae59ed188524",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.09"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
+                    "line_start": 131,
+                    "line_end": 139,
                     "lines": 9,
                     "fingerprint": "0ecb6c7fc01d",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-116.09"
+                    "id": "TEST-116.10"
                 }
             ]
         },
@@ -106211,16 +106224,16 @@
             "id": "TOOL-041",
             "path": "tools\/build_release_1_63_13.py",
             "area": "TOOL",
-            "lines": 263,
-            "file_fingerprint": "56b66e8c66f5",
+            "lines": 264,
+            "file_fingerprint": "b4696a3b61be",
             "blocks": [
                 {
                     "kind": "block",
                     "anchor": "مقدمهٔ فایل",
                     "line_start": 1,
-                    "line_end": 166,
-                    "lines": 166,
-                    "fingerprint": "461ca07f25e0",
+                    "line_end": 167,
+                    "lines": 167,
+                    "fingerprint": "21005e6cf387",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -106233,8 +106246,8 @@
                 {
                     "kind": "block",
                     "anchor": "digest",
-                    "line_start": 167,
-                    "line_end": 170,
+                    "line_start": 168,
+                    "line_end": 171,
                     "lines": 4,
                     "fingerprint": "c581e00793a0",
                     "risk": {
@@ -106246,8 +106259,8 @@
                 {
                     "kind": "block",
                     "anchor": "write_zip",
-                    "line_start": 171,
-                    "line_end": 183,
+                    "line_start": 172,
+                    "line_end": 184,
                     "lines": 13,
                     "fingerprint": "d6bd11ed7a0f",
                     "risk": {
@@ -106259,8 +106272,8 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 184,
-                    "line_end": 263,
+                    "line_start": 185,
+                    "line_end": 264,
                     "lines": 80,
                     "fingerprint": "67edac1b6136",
                     "risk": {

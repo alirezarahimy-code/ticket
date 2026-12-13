@@ -113,6 +113,21 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertIn("__SHA256__", notes)
         self.assertIn("Collector", notes)
 
+    def test_a_github_workflow_builds_the_agent_without_a_local_machine(self) -> None:
+        workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
+        self.assertTrue(workflow.is_file(), "workflow ساخت Agent نیست")
+        src = workflow.read_text(encoding="utf-8")
+        # باید روی runner ویندوزی و با dotnet publish بسازد، نه با آپلود دستی.
+        self.assertIn("runs-on: windows-latest", src)
+        self.assertIn("dotnet publish", src)
+        self.assertIn("PublishSingleFile=true", src)
+        # و به همان تگ پایدار بچسباند + هش کنارش بگذارد.
+        self.assertIn("agent-1.63.13-win-x64", src)
+        self.assertIn("gh release upload", src)
+        self.assertIn(".sha256", src)
+        # اگر ساخت شکست خورد، بستهٔ ناقص منتشر نشود.
+        self.assertIn("too small", src)
+
     def test_the_release_notes_send_people_to_the_simple_way_first(self) -> None:
         notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")
         self.assertIn("ساده‌ترین راه", notes)

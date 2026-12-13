@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 785 |
-| خطوط | 197,278 |
-| آدرس‌ها (بلوک) | 9,139 |
+| خطوط | 197,294 |
+| آدرس‌ها (بلوک) | 9,140 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,139 آدرس |
+| باقی‌مانده | 9,140 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -306,8 +306,8 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 291 | 2,309 | 34,438 |
-| `TOOL` | TOOL | 174 | 1,575 | 44,300 |
+| `TEST` | TEST | 291 | 2,310 | 34,453 |
+| `TOOL` | TOOL | 174 | 1,575 | 44,301 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
 | `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,879 |
 | `ASSET` | دارایی‌های ایستا (assets/) | 34 | 873 | 15,506 |
@@ -2077,7 +2077,7 @@
 </details>
 
 <details>
-<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (124 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (139 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -2089,7 +2089,8 @@
 | `TEST-116.06` | 80–90 | بلوک | `test_the_easy_way_is_visible_on_the_computers_tab` | 0 | ⬜ |
 | `TEST-116.07` | 91–93 | بلوک | `AgentReleaseToolingTest` | 0 | ⬜ |
 | `TEST-116.08` | 94–115 | بلوک | `test_publishers_exist_and_refuse_bad_input` | 0 | ⬜ |
-| `TEST-116.09` | 116–124 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
+| `TEST-116.09` | 116–130 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
+| `TEST-116.10` | 131–139 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
 
 </details>
 
@@ -5606,14 +5607,14 @@
 </details>
 
 <details>
-<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (263 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (264 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-041.01` | 1–166 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
-| `TOOL-041.02` | 167–170 | بلوک | `digest` | 0 | ⬜ |
-| `TOOL-041.03` | 171–183 | بلوک | `write_zip` | 0 | ⬜ |
-| `TOOL-041.04` | 184–263 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-041.01` | 1–167 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
+| `TOOL-041.02` | 168–171 | بلوک | `digest` | 0 | ⬜ |
+| `TOOL-041.03` | 172–184 | بلوک | `write_zip` | 0 | ⬜ |
+| `TOOL-041.04` | 185–264 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
