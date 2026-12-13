@@ -250,15 +250,34 @@ if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Tok
         }
     }
 
-    $prepare = Join-Path $root 'Prepare-Agent.php'
-    if (-not (Test-Path -LiteralPath $prepare)) {
-        $prepare = Join-Path (Split-Path -Parent (Split-Path -Parent $root)) 'tools\hardware-inventory\Prepare-Agent.php'
+    # Find Prepare-Agent.php by walking UP from this folder and also by looking at
+    # the server root we were given. The old code guessed exactly two levels up,
+    # which is wrong from modules\hardware-inventory\agent (it needs three).
+    $prepare = ''
+    $prepareRel = 'tools\hardware-inventory\Prepare-Agent.php'
+    $probe = $root
+    for ($depth = 0; $depth -lt 6 -and $prepare -eq ''; $depth++) {
+        $candidate = Join-Path $probe $prepareRel
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $prepare = $candidate; break }
+        $parent = Split-Path -Parent $probe
+        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $probe) { break }
+        $probe = $parent
     }
+    if ($prepare -eq '') {
+        # Last resort: the server root typed by the operator (only valid if this is that machine).
+        $candidate = Join-Path $root $prepareRel
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $prepare = $candidate }
+    }
+    if ($prepare -ne '') { Write-Log "Prepare-Agent found: $prepare" }
 
     if (-not [string]::IsNullOrWhiteSpace($PhpPath) -and (Test-Path -LiteralPath $prepare)) {
         Say "PHP پیدا شد: $PhpPath"
         Say 'ثبت این رایانه در سامانه...'
-        $out = (& $PhpPath $prepare "--enroll=$env:COMPUTERNAME" 2>&1 | Out-String)
+        # Pass the endpoint explicitly: Prepare-Agent falls back to guessing the
+        # local host name otherwise, which produces a wrong URL on any machine
+        # whose browser uses a different name than the server's own hostname.
+        $enrollEndpoint = "$ServerUrl/api/hardware-inventory.php"
+        $out = (& $PhpPath $prepare "--enroll=$env:COMPUTERNAME" "--endpoint=$enrollEndpoint" 2>&1 | Out-String)
         Write-Log "Prepare-Agent: $out"
         $s = $out.IndexOf('{'); $e = $out.LastIndexOf('}')
         if ($s -ge 0 -and $e -gt $s) {

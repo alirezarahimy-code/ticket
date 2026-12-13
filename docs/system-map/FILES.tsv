@@ -610,11 +610,11 @@ modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryWorker.cs	othe
 modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs	other	189	7214
 modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs	other	44	1930
 modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json	other	4	399
-modules/hardware-inventory/agent/HowToInstall-FA.txt	other	114	4665
+modules/hardware-inventory/agent/HowToInstall-FA.txt	other	114	4779
 modules/hardware-inventory/agent/Install-HardwareInventory.ps1	other	95	5535
-modules/hardware-inventory/agent/README-FA.md	other	80	7950
-modules/hardware-inventory/agent/START-HERE.cmd	other	21	699
-modules/hardware-inventory/agent/START-HERE.ps1	other	423	23213
+modules/hardware-inventory/agent/README-FA.md	other	80	8030
+modules/hardware-inventory/agent/START-HERE.cmd	other	21	720
+modules/hardware-inventory/agent/START-HERE.ps1	other	442	24812
 modules/hardware-inventory/agent/build-agent.ps1	other	83	4253
 modules/hardware-inventory/agent/deploy-via-smb.ps1	other	133	8318
 modules/hardware-inventory/agent/install.ps1	other	280	15389
@@ -818,7 +818,7 @@ tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_hwi_domain_integration_static.py	tests	68	3588
 tests/test_hwi_handover_print_runtime.php	tests	156	8851
-tests/test_hwi_one_line_collector_static.py	tests	232	14319
+tests/test_hwi_one_line_collector_static.py	tests	242	14936
 tests/test_hwi_release_package.php	tests	63	4011
 tests/test_hwi_tab_routing_static.py	tests	105	5576
 tests/test_hwi_updater_1_63_13_apply.php	tests	98	6652

@@ -174,6 +174,16 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertIn("۳۹٬۸۹۴٬۳۱۱", readme)
         self.assertNotIn("تک‌فایل و خودکفا", readme)
 
+    def test_windows_scripts_use_crlf_line_endings(self) -> None:
+        # cmd.exe reads an LF-only .cmd unreliably (labels and blocks fail), and
+        # PowerShell shows a stray character in some consoles. A double-clicked
+        # installer must not depend on the editor that produced it.
+        for name in ("START-HERE.cmd", "START-HERE.ps1"):
+            path = ROOT / "modules" / "hardware-inventory" / "agent" / name
+            raw = path.read_bytes()
+            bare_lf = raw.count(b"\n") - raw.count(b"\r\n")
+            self.assertEqual(bare_lf, 0, f"{name} must use CRLF, found {bare_lf} bare LF")
+
     def test_the_agent_package_ships_no_debug_symbols_and_is_compressed(self) -> None:
         workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
         src = workflow.read_text(encoding="utf-8")

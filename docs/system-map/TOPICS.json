@@ -50976,38 +50976,46 @@
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
       "line": 177,
-      "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+      "anchor": "test_windows_scripts_use_crlf_line_endings",
       "risk": 0,
-      "lines": 9
+      "lines": 10
     },
     "TEST-116.13": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 186,
-      "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
+      "line": 187,
+      "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
       "risk": 0,
-      "lines": 7
+      "lines": 9
     },
     "TEST-116.14": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 193,
-      "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+      "line": 196,
+      "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
       "risk": 0,
-      "lines": 14
+      "lines": 7
     },
     "TEST-116.15": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 207,
-      "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+      "line": 203,
+      "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
       "risk": 0,
-      "lines": 18
+      "lines": 14
     },
     "TEST-116.16": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 225,
+      "line": 217,
+      "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+      "risk": 0,
+      "lines": 18
+    },
+    "TEST-116.17": {
+      "path": "tests/test_hwi_one_line_collector_static.py",
+      "area": "TEST",
+      "line": 235,
       "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
       "risk": 0,
       "lines": 9

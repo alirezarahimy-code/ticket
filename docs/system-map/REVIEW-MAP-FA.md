@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 785 |
-| خطوط | 197,426 |
-| آدرس‌ها (بلوک) | 9,146 |
+| خطوط | 197,436 |
+| آدرس‌ها (بلوک) | 9,147 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,146 آدرس |
+| باقی‌مانده | 9,147 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -306,7 +306,7 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 291 | 2,316 | 34,547 |
+| `TEST` | TEST | 291 | 2,317 | 34,557 |
 | `TOOL` | TOOL | 174 | 1,575 | 44,304 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
 | `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,914 |
@@ -2077,7 +2077,7 @@
 </details>
 
 <details>
-<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (233 خط، 16 آدرس، بازبینی‌شده 0/16)</summary>
+<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (243 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -2092,11 +2092,12 @@
 | `TEST-116.09` | 116–138 | بلوک | `test_a_client_pc_can_learn_the_inbox_without_a_log` | 2 | ⬜ |
 | `TEST-116.10` | 139–169 | بلوک | `test_the_agent_package_has_one_entry_point_that_ne` | 0 | ⬜ |
 | `TEST-116.11` | 170–176 | بلوک | `test_the_readme_states_the_measured_exe_size_not_a` | 0 | ⬜ |
-| `TEST-116.12` | 177–185 | بلوک | `test_the_agent_package_ships_no_debug_symbols_and_` | 0 | ⬜ |
-| `TEST-116.13` | 186–192 | بلوک | `test_the_readme_does_not_claim_the_exe_is_a_plain_` | 0 | ⬜ |
-| `TEST-116.14` | 193–206 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
-| `TEST-116.15` | 207–224 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
-| `TEST-116.16` | 225–233 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
+| `TEST-116.12` | 177–186 | بلوک | `test_windows_scripts_use_crlf_line_endings` | 0 | ⬜ |
+| `TEST-116.13` | 187–195 | بلوک | `test_the_agent_package_ships_no_debug_symbols_and_` | 0 | ⬜ |
+| `TEST-116.14` | 196–202 | بلوک | `test_the_readme_does_not_claim_the_exe_is_a_plain_` | 0 | ⬜ |
+| `TEST-116.15` | 203–216 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
+| `TEST-116.16` | 217–234 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
+| `TEST-116.17` | 235–243 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
 
 </details>
 
