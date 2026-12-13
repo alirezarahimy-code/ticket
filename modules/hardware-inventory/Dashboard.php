@@ -203,7 +203,8 @@ function hwi_view_dashboard(PDO $pdo): void
     $d = hwi_dashboard_data($pdo);
     echo hwi_dashboard_styles();
     echo '<section class="hwi-card"><div class="hwi-card-head"><h2>داشبورد موجودی</h2>'
-        . '<a class="button secondary" href="hardware-inventory.php?view=reports">گزارش‌ها</a></div>'
+        . '<span><a class="button" href="hardware-inventory.php?view=computers">رایانه‌ها و شناسنامه</a> '
+        . '<a class="button secondary" href="hardware-inventory.php?view=reports">گزارش‌ها</a></span></div>'
         . '<p class="muted">آخرین برداشت ثبت‌شده: ' . e((string) ($d['latest_capture'] ?? '—')) . '</p>';
 
     $kpi = static function (string $label, string $value, string $tone = ''): string {

@@ -70,7 +70,7 @@ function hwi_entry_failure(Throwable $error): void
     } else {
         echo '<p>یک خطای غیرمنتظره رخ داد. اگر تکرار شد، همین نشانی و زمان آن را به مدیر سامانه بگویید.</p>';
     }
-    echo '<p><a href="hardware-inventory.php">بازگشت به صفحهٔ موجودی سخت‌افزار</a> · <a href="index.php">صفحهٔ اصلی</a></p>'
+    echo '<p><a href="hardware-inventory.php?view=computers">بازگشت به صفحهٔ موجودی سخت‌افزار</a> · <a href="index.php">صفحهٔ اصلی</a></p>'
         . '</div></body></html>';
 }
 
@@ -116,7 +116,7 @@ function hwi_entry_selftest(string $moduleDir): void
             echo '<p>بررسی نصب ممکن نشد: ' . $escape($e->getMessage()) . '</p>';
         }
     }
-    echo '<p><a href="hardware-inventory.php">بازگشت</a></p></body></html>';
+    echo '<p><a href="hardware-inventory.php?view=computers">بازگشت</a></p></body></html>';
 }
 
 require_once __DIR__ . '/bootstrap.php';

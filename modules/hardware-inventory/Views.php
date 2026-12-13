@@ -27,7 +27,10 @@ function hwi_tabs(string $active): string
 {
     $html = '<nav class="hwi-tabs" aria-label="بخش‌های موجودی سخت‌افزار" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px">';
     foreach (hwi_view_titles() as $key => $title) {
-        $href = $key === 'computers' ? 'hardware-inventory.php' : 'hardware-inventory.php?view=' . $key;
+        // هر تب نشانی صریح خودش را دارد — از جمله «رایانه‌ها و شناسنامه».
+        // پیش از این این تب به `hardware-inventory.php` (بدون query) می‌رفت و چون
+        // صفحه به‌طور پیش‌فرض روی داشبورد باز می‌شد، کلیک روی آن هیچ کاری نمی‌کرد.
+        $href = 'hardware-inventory.php?view=' . $key;
         $on = $key === $active;
         $html .= '<a class="button' . ($on ? '' : ' secondary') . '"' . ($on ? ' aria-current="page"' : '') . ' href="' . e($href) . '">' . e($title) . '</a>';
     }

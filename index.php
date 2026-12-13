@@ -36,7 +36,7 @@ $legacyHardwareInventoryPage = is_string($_GET['page'] ?? null) ? (string) $_GET
 // The old technical-identity page was merged into the module; the menu no longer
 // shows it and old links land on the module instead of the retired screen.
 if ($legacyHardwareInventoryPage === 'assets') {
-    header('Location: hardware-inventory.php', true, 303);
+    header('Location: hardware-inventory.php?view=computers', true, 303);
     exit;
 }
 // The rest of the old technical-identity screens (list, editor, history, per-asset
@@ -75,7 +75,7 @@ if (in_array($legacyHardwareInventoryPage, ['inventory', 'asset', 'asset-history
         header('Location: hardware-inventory.php?q=' . rawurlencode($legacyHostname), true, 302);
         exit;
     }
-    header('Location: hardware-inventory.php', true, 302);
+    header('Location: hardware-inventory.php?view=computers', true, 302);
     exit;
 }
 if ($legacyHardwareInventoryPage === 'hardware-inventory') {

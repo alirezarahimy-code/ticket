@@ -222,6 +222,12 @@ function hardware_inventory_render_page(): never
     $viewer = require_permission('hardware_inventory.view');
     $canManage = user_can($viewer, 'hardware_inventory.manage');
     $canExport = user_can($viewer, 'hardware_inventory.export');
+    // Tab links are real URLs (?view=…). Without no-store, a browser back-navigation can
+    // replay the previously cached dashboard for a different tab address.
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
+    }
     if (!is_global_ticket_role((string) ($viewer['role'] ?? '')) && user_service_group($viewer) !== 'it') {
         security_log_access_denied($viewer, 'hardware_inventory.scope.it', 'hardware-inventory');
         http_response_code(403);
@@ -263,7 +269,7 @@ function hardware_inventory_render_page(): never
     $hwiRequireActionBudget = static function (string $action, int $actorId, int $limit, int $window) : void {
         if (!hwi_module_throttle(db(), 'action', $action . ':' . $actorId, $limit, $window)) {
             flash('error', 'درخواست قبلی همین عملیات هنوز در حال اجراست یا بیش از حد مجاز تکرار شده؛ چند لحظه بعد دوباره تلاش کنید.');
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
     };
@@ -277,7 +283,7 @@ function hardware_inventory_render_page(): never
             return $run();
         } catch (Throwable $domainFailure) {
             flash('error', 'عملیات دامنه انجام نشد: ' . $domainFailure->getMessage());
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
     };
@@ -293,7 +299,7 @@ function hardware_inventory_render_page(): never
             $_SESSION['hwi_domain_computers'] = hwi_domain_session_rows($found);
             $_SESSION['hwi_domain_selected'] = [];
             flash('success', count($found) . ' رایانه از Active Directory دریافت شد. هنوز هیچ بررسی شبکه‌ای اجرا نشده است.');
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'probe_domain_selected') {
@@ -314,7 +320,7 @@ function hardware_inventory_render_page(): never
             $_SESSION['hwi_domain_computers'] = hwi_domain_session_rows($computers);
             $onlineCount = count(array_filter($probeResults, static fn(array $r): bool => $r['online']));
             flash('success', count($probeResults) . ' رایانه انتخاب‌شده بررسی شد؛ ' . $onlineCount . ' آنلاین و ' . (count($probeResults) - $onlineCount) . ' آفلاین/غیرقابل‌دسترسی.');
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'deploy_domain_selected') {
@@ -331,7 +337,7 @@ function hardware_inventory_render_page(): never
             $deployedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'deployed'));
             $failedCount = count(array_filter($deployment['results'], static fn(array $r): bool => $r['status'] === 'failed'));
             flash($failedCount > 0 ? 'warning' : 'success', $deployedCount . ' Agent نصب و سرویس آن راه‌اندازی شد؛ دریافت اولین شناسنامه در انتظار است. ' . $failedCount . ' مورد ناموفق و ' . $deployment['offline'] . ' مورد آفلاین بود.');
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'register_domain_selected') {
@@ -349,7 +355,7 @@ function hardware_inventory_render_page(): never
                 ? ' توکن ' . $issuedTokens . ' رایانهٔ جدید فقط همین‌بار نمایش داده می‌شود.'
                 : ' برای دریافت توکن، «نصب خودکار Agent» را اجرا کنید یا از صفحهٔ هر رایانه توکن صادر کنید.';
             flash($registrationErrors > 0 ? 'warning' : 'success', $registrationMessage);
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'probe_agents') {
@@ -358,7 +364,7 @@ function hardware_inventory_render_page(): never
             $agentIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['agent_ids'] ?? [])), static fn (int $id): bool => $id > 0)));
             if ($agentIds === []) {
                 flash('warning', 'ابتدا حداقل یک رایانه را از فهرست تیک بزنید.');
-                header('Location: hardware-inventory.php', true, 303);
+                header('Location: hardware-inventory.php?view=computers', true, 303);
                 exit;
             }
             $agentIds = array_slice($agentIds, 0, 200);
@@ -389,7 +395,7 @@ function hardware_inventory_render_page(): never
             $_SESSION['hwi_agent_ping_map'] = $pingMap;
             $onlineCount = count(array_filter($pingMap, static fn (bool $v): bool => $v));
             flash('success', count($pingMap) . ' رایانه بررسی شد؛ ' . $onlineCount . ' آنلاین و ' . (count($pingMap) - $onlineCount) . ' آفلاین.');
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'extract_profiles') {
@@ -397,7 +403,7 @@ function hardware_inventory_render_page(): never
             $agentIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['agent_ids'] ?? [])), static fn (int $id): bool => $id > 0)));
             if ($agentIds === []) {
                 flash('warning', 'ابتدا حداقل یک رایانه را از فهرست تیک بزنید.');
-                header('Location: hardware-inventory.php', true, 303);
+                header('Location: hardware-inventory.php?view=computers', true, 303);
                 exit;
             }
             $agentIds = array_slice($agentIds, 0, 200);
@@ -418,7 +424,7 @@ function hardware_inventory_render_page(): never
                 $processed++;
             }
             flash('success', $processed . ' شناسنامهٔ انتخاب‌شده پردازش شد. دادهٔ سخت‌افزاری هر رایانه توسط Agent/Collector روی خود آن رایانه جمع‌آوری می‌شود؛ این دکمه شناسنامهٔ آن‌ها را از آخرین برداشت دریافت‌شده می‌سازد.');
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'save_agent_transport') {
@@ -571,7 +577,7 @@ function hardware_inventory_render_page(): never
                 flash('error', $e instanceof RuntimeException ? $e->getMessage() : 'پردازش پوشهٔ ورودی ناموفق بود؛ لاگ سامانه را بررسی کنید.');
                 if (!($e instanceof RuntimeException) && function_exists('app_error_log')) app_error_log('[hardware-inventory] inbox import failed (' . get_class($e) . ').');
             }
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ($hwiAction === 'upload_snapshot') {
@@ -598,7 +604,7 @@ function hardware_inventory_render_page(): never
                     }
                 }
             }
-            header('Location: hardware-inventory.php', true, 303);
+            header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
         if ((string) ($_POST['hwi_action'] ?? '') === 'create_agent') {
@@ -622,7 +628,7 @@ function hardware_inventory_render_page(): never
             $_SESSION['hwi_agent_token_once'] = ['uuid' => $uuid, 'token' => $token, 'operation' => 'created'];
             flash('success', 'Agent جدید ثبت شد. توکن فقط همین یک‌بار نمایش داده می‌شود.');
         }
-        header('Location: hardware-inventory.php', true, 303);
+        header('Location: hardware-inventory.php?view=computers', true, 303);
         exit;
     }
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && $selectedId > 0) {
@@ -751,14 +757,21 @@ function hardware_inventory_render_page(): never
         exit;
     }
 
-    // The module opens on the dashboard: an operator who just clicks the menu item must
-    // see the state of the fleet, not a blank identification form. The computer list and
-    // the forms stay one tab away, and ?id=… / ?q=… / POST actions still win.
+    // Landing: the dashboard is what a fresh click shows, but it is a real route now
+    // (view=dashboard). ?view=computers — used by the tab and by the global search —
+    // must reach the computer list, so it counts as an explicit view and is NOT
+    // rewritten to the dashboard. ?id=… / ?q=… / POST actions still win.
     $hwiView = (string) ($_GET['view'] ?? '');
+    if (!in_array($hwiView, ['dashboard', 'computers', 'handover', 'guide', 'software', 'reports', 'audit', 'settings'], true)) {
+        $hwiView = '';
+    }
     $hwiHasAction = isset($_GET['id']) || isset($_GET['q']) || isset($_GET['ajax']) || isset($_GET['page_no'])
         || (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
     if ($hwiView === '' && $selectedId === 0 && !$hwiHasAction) {
         $hwiView = 'dashboard';
+    }
+    if ($hwiView === 'computers') {
+        $hwiView = ''; // the list itself is rendered below, not by hwi_render_view()
     }
     if ($hwiView === 'handover' && (int) ($_GET['print'] ?? 0) > 0 && $selectedId === 0) {
         require_permission('hardware_inventory.manage');
@@ -954,7 +967,7 @@ function hardware_inventory_render_page(): never
         echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
             . '<h1>شناسنامهٔ ' . e((string) ($selected['hostname'] ?? $selected['agent_uuid'])) . '</h1>'
             . '<p>فیلدهای خودکار از آخرین برداشت پر می‌شوند و قابل ویرایش نیستند؛ فیلدهای دستی را همین‌جا تکمیل کنید.</p></div>'
-            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php">بازگشت به فهرست رایانه‌ها</a></div></section>';
+            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=computers">بازگشت به فهرست رایانه‌ها</a></div></section>';
     } else {
         echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
             . '<h1>موجودی سخت‌افزار و نرم‌افزار</h1>'
@@ -1114,11 +1127,11 @@ function hardware_inventory_render_page(): never
             $ramBytes = array_sum(array_map(static fn($r): int => is_array($r) ? (int) ($r['Capacity'] ?? 0) : 0, $ramRows));
             $cpuNames = array_values(array_filter(array_map(static fn($r): string => is_array($r) ? (string) ($r['Name'] ?? '') : '', $cpuRows)));
             $cpuLabel = $cpuNames !== [] ? implode(' · ', array_unique($cpuNames)) : 'نامشخص';
-            echo '<section class="card" style="padding:20px;margin-top:18px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><h2 style="margin:0">شناسنامه: ' . e((string) ($computer['hostname'] ?? $selected['hostname'] ?? $selected['agent_uuid'])) . '</h2><a class="button secondary" href="hardware-inventory.php">بازگشت به فهرست</a></div><p>زمان برداشت: ' . e((string) ($snapshot['captured_at'] ?? 'بدون داده')) . ' · آخرین ارتباط: ' . e((string) ($selected['last_seen_at'] ?? 'نامشخص')) . '</p>';
+            echo '<section class="card" style="padding:20px;margin-top:18px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><h2 style="margin:0">شناسنامه: ' . e((string) ($computer['hostname'] ?? $selected['hostname'] ?? $selected['agent_uuid'])) . '</h2><a class="button secondary" href="hardware-inventory.php?view=computers">بازگشت به فهرست</a></div><p>زمان برداشت: ' . e((string) ($snapshot['captured_at'] ?? 'بدون داده')) . ' · آخرین ارتباط: ' . e((string) ($selected['last_seen_at'] ?? 'نامشخص')) . '</p>';
             if (!$snapshot) {
                 echo '<div class="hwi-card" style="margin:12px 0;border-color:#f0c9c4;background:#fff7f6"><h3 style="margin:0 0 6px;color:#b42318">هنوز شناسنامه‌ای برای این رایانه دریافت نشده است</h3>'
                     . '<p>به همین دلیل همهٔ فیلدهای خودکار خالی‌اند. یکی از این دو کار را انجام دهید:</p>'
-                    . '<p>فایل JSON Collector را همین‌جا بارگذاری کنید، یا آن را در پوشهٔ ورودی سرور بگذارید و از <a href="hardware-inventory.php">فهرست رایانه‌ها</a> دکمهٔ «دریافت و پردازش شناسنامه‌ها» را بزنید.</p>';
+                    . '<p>فایل JSON Collector را همین‌جا بارگذاری کنید، یا آن را در پوشهٔ ورودی سرور بگذارید و از <a href="hardware-inventory.php?view=computers">فهرست رایانه‌ها</a> دکمهٔ «دریافت و پردازش شناسنامه‌ها» را بزنید.</p>';
                 if ($canManage) {
                     echo '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
                         . '<input type="hidden" name="hwi_action" value="upload_snapshot">'
