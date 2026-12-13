@@ -17,7 +17,7 @@
 <a class="button primary" href="https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip" download>دانلود بستهٔ به‌روزرسانی (ZIP)</a>
 <a class="button secondary" href="https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip.sha256" download>دریافت SHA-256</a>
 <a class="button secondary" href="CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md">گزارش تغییرات و آزمون</a></div>
-<p class="filename">ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip<br>1,524,658 بایت · ماژول مستقل موجودی سخت‌افزار (Agent ویندوز، Collector محلی، اتصال دامنه، مهاجرت‌های ۰۴۳–۰۵۰) + رفع باگ تب رایانه‌ها در بازسازی r2.</p></section>
+<p class="filename">ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip<br>1,544,876 بایت · ماژول مستقل موجودی سخت‌افزار (Agent ویندوز، Collector محلی، اتصال دامنه، مهاجرت‌های ۰۴۳–۰۵۰) + رفع باگ تب رایانه‌ها در بازسازی r2.</p></section>
 <section class="package"><h2>پس از نصب — چطور بررسی کنم؟</h2>
 <ol>
 <li>صفحه را با <code>Ctrl+F5</code> تازه کنید.</li>
@@ -29,6 +29,13 @@
 <p>اگر باز هم داشبورد آمد، یعنی فایل‌های قدیمی (r1) روی سرور مانده‌اند؛ نشانی <code>hardware-inventory.php?hwi_selftest=1</code> تاریخ فایل‌های واقعاً نصب‌شده را نشان می‌دهد.</p></section>
 <h2>نسخهٔ قبلی (۱.۶۳.۱۲ r7)</h2><p>اگر فقط اصلاحات ۱.۶۳.۱۲ را می‌خواهید و ماژول موجودی سخت‌افزار را نصب نمی‌کنید، همان بستهٔ r7 معتبر است: <code>ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip</code></p>
 <h2>پس از نصب</h2><p>صفحه را با <code>Ctrl+F5</code> تازه‌سازی کنید، فرم «ثبت درخواست جدید» را در هر دو حوزهٔ IT و پشتیبانی بررسی کنید، در «طراحی فیش» یک‌بار «به‌روزرسانی پیش‌نمایش» را بزنید، با حساب یک مدیر معاونت گزارش «غایبین ناهار» را ببینید (باید فقط زیرمجموعهٔ خودش باشد) و با مدیری که در فهرست سوپروایزر است وارد «مرکز درخواست‌ها» شوید (باید درخواست‌ها و صف تصمیم‌ها پر باشد).</p>
+<section class="package"><h2>بستهٔ Agent ویندوز (اختیاری) — ۱.۶۳.۱۳ win-x64</h2>
+<p><b>برای شروع به Agent نیاز ندارید.</b> ساده‌ترین راه، جمع‌کنندهٔ محلی است: یک خط PowerShell روی هر رایانه، بدون توکن و بدون گواهی — در سامانه: موجودی سخت‌افزار ← رایانه‌ها و شناسنامه ← کارت سبز.</p>
+<p>بستهٔ Agent حدود ۳۳ مگابایت است و در مخزن گیت نگه‌داری نمی‌شود (سقف حجم فایل و تاریخچهٔ باینری). جایش، GitHub Release است تا لینک ثابت و SHA-256 داشته باشد:</p>
+<div class="actions">
+<a class="button primary" href="https://github.com/alirezarahimy-code/ticket/releases/tag/agent-1.63.13-win-x64">Release بستهٔ Agent</a>
+<a class="button secondary" href="AGENT-RELEASE-NOTES-FA.md">راهنمای Agent و مقایسه با Collector</a></div>
+<p class="filename">HardwareInventory.Agent-1.63.13-win-x64.zip<br>self-contained win-x64 · بدون نیاز به .NET Runtime · اگر Release خالی بود یعنی هنوز منتشر نشده؛ با <code>tools/publish-agent-release.ps1</code> از رایانهٔ خودتان یک‌فرمان منتشرش کنید.</p></section>
 <section class="package"><h2>نصب از صفر — سورس کامل ۱.۶۳.۱۲</h2>
 <p>اگر سامانه‌ای روی سرور ندارید یا می‌خواهید نصب اولیهٔ تمیز داشته باشید، این بستهٔ کامل را بردارید. درخت کامل برنامه است (نه دلتا) و بعد از آن می‌توانید همین بستهٔ ۱.۶۳.۱۳ را رویش نصب کنید.</p>
 <div class="actions">

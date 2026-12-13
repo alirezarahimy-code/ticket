@@ -127,6 +127,12 @@ ADDITIONS = (
     "tests/test_hardware_inventory_doc_counts_static.py",
     "tests/test_hwi_handover_print_runtime.php",
     "tests/test_hwi_tab_routing_static.py",
+    "tests/test_hwi_one_line_collector_static.py",
+    "tools/hardware-inventory/one-line-collector.ps1",
+    "tools/publish-agent-release.py",
+    "tools/publish-agent-release.ps1",
+    "downloads/AGENT-RELEASE-NOTES-FA.md",
+    "docs/HARDWARE-INVENTORY-SIMPLE-FA.md",
     "tests/test_hwi_domain_integration_static.py",
     "tests/test_hwi_release_package.php",
     "tests/test_hwi_updater_1_63_13_apply.php",
@@ -213,6 +219,10 @@ def main() -> None:
     page_src = files["modules/hardware-inventory/Page.php"].decode("utf-8")
     if "if ($hwiView === 'computers') {" not in page_src:
         raise SystemExit("the computers route is missing from Page.php (1.63.13 r2 fix missing)")
+    if "tests/test_hwi_one_line_collector_static.py" not in files:
+        raise SystemExit("the one-line collector test is missing from the package")
+    if "tools/hardware-inventory/one-line-collector.ps1" not in files:
+        raise SystemExit("the zero-config collector script is missing from the package")
 
     migrations = {name: (ROOT / "migrations" / name).read_bytes() for name in MIGRATIONS}
     module_files = [name for name in files if name.startswith(("modules/hardware-inventory/", "api/hardware-inventory.php"))]

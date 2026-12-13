@@ -18,7 +18,7 @@
 
 | فایل | حجم | SHA-256 |
 |---|---:|---|
-| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,524,658 بایت | `9bdc00fc76bb9449e59292762640cbb75f62b3cdec575004a39ecadb4629389e` |
+| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,544,876 بایت | `c5ab28ab977981268c0d094e4264b40084360425b799790c08c1c542e997b227` |
 
 **بازسازی r2 چه چیزی را رفع می‌کند؟** در r1 تب «رایانه‌ها و شناسنامه» به
 `hardware-inventory.php` بدون پارامتر لینک شده بود؛ چون صفحه پیش‌فرض داشبورد است،
@@ -31,6 +31,27 @@
 
 گزارش کامل: [`CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md`](CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md) (بخش ۲۴) ·
 نگهبان: `tests/test_hwi_tab_routing_static.py` (۵ بررسی؛ روی کد r1 هر ۵ شکست می‌خورد).
+
+---
+
+## بستهٔ Agent ویندوز — Release جدا
+
+بستهٔ `HardwareInventory.Agent-1.63.13-win-x64.zip` (حدود ۳۳ مگابایت) **در مخزن نیست**
+و به‌صورت GitHub Release منتشر می‌شود:
+
+- <https://github.com/alirezarahimy-code/ticket/releases/tag/agent-1.63.13-win-x64>
+- راهنما: [`AGENT-RELEASE-NOTES-FA.md`](AGENT-RELEASE-NOTES-FA.md)
+
+انتشار از روی رایانهٔ خودتان (فایل را از filebin گرفته‌اید):
+
+```powershell
+# پیش‌نیاز یک‌بار: winget install --id GitHub.cli   سپس   gh auth login
+.\tools\publish-agent-release.ps1 -Zip "C:\Downloads\HardwareInventory.Agent-1.63.13-win-x64.zip"
+```
+
+**برای شروع Agent لازم نیست.** جمع‌کنندهٔ محلی (Collector) بدون توکن و گواهی کار
+می‌کند: یک خط PowerShell روی هر رایانه. راهنمای ساده:
+[`docs/HARDWARE-INVENTORY-SIMPLE-FA.md`](../docs/HARDWARE-INVENTORY-SIMPLE-FA.md)
 
 ---
 

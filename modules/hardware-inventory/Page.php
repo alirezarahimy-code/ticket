@@ -961,6 +961,42 @@ function hardware_inventory_render_page(): never
     unset($_SESSION['hwi_inbox_results_once']);
     echo hwi_tabs('computers');
     echo hwi_behavior_script();
+
+    // ── ساده‌ترین راه: یک خط، بدون پیکربندی ────────────────────────────────
+    // Collector محلی هیچ توکن و هیچ گواهی و هیچ سرویسی لازم ندارد؛ فقط باید بداند
+    // JSON را کجا بگذارد. خودِ سامانه این را می‌داند، پس اسکریپت یک‌خطی هم می‌تواند
+    // بپرسد. این کارت همان خط را آماده روی صفحه می‌گذارد تا کپی شود.
+    if (!$selected) {
+        $hwiSetupScheme = hwi_is_https() ? 'https' : 'http';
+        $hwiSetupHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        $hwiSetupBase = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'))), '/');
+        $hwiSetupAbs = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupBase . '/hardware-inventory.php';
+        // The script itself is served by the module (tools/ is denied by Apache).
+        $hwiSetupScript = $hwiSetupBase . '/hardware-inventory.php?view=settings&download=oneliner';
+        $hwiInbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
+        $hwiInboxShared = $hwiInbox !== '' && str_starts_with($hwiInbox, '\\\\');
+        $hwiOneLine = 'irm "' . $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript . '" | iex';
+        echo '<section class="hwi-card" style="border-color:#bfe3c8;background:#f6fdf8">'
+            . '<div class="hwi-card-head"><h2>ساده‌ترین راه: یک خط روی هر رایانه</h2><span class="badge success">بدون توکن · بدون گواهی · بدون سرویس</span></div>'
+            . '<p style="margin:6px 0 10px">روی هر رایانه، PowerShell را با <b>Run as administrator</b> باز کنید و این خط را بچسبانید. '
+            . 'خودش مسیر پوشه را از سامانه می‌گیرد، Collector را نصب می‌کند، یک وظیفهٔ روزانه می‌سازد و همین حالا یک‌بار برداشت می‌کند.</p>'
+            . '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+            . '<input id="hwi-one-line" readonly type="text" dir="ltr" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
+            . '<button class="button" type="button" data-hwi-copy="hwi-one-line">کپی فرمان</button></div>'
+            . '<p class="muted" style="margin:10px 0 0">بعد از اجرا: دکمهٔ «دریافت و پردازش شناسنامه‌ها» در همین کارت پایین. '
+            . ($hwiInboxShared ? '' : '<b style="color:#b45309">توجه: پوشهٔ ورودی الان مسیر محلی سرور است؛ برای رایانه‌های دیگر باید پوشهٔ مشترک (UNC) تنظیم شود.</b>')
+            . '</p>'
+            . '<details style="margin-top:10px"><summary>اگر این روش را نمی‌خواهید — تفاوت راه‌ها</summary>'
+            . '<table class="data-table" style="margin-top:8px"><thead><tr><th>راه</th><th>چه چیزی لازم دارد</th><th>برای چه کسی</th></tr></thead><tbody>'
+            . '<tr><td><b>یک خط (بالا)</b></td><td>فقط دسترسی Administrator روی همان رایانه</td><td>همه — پیشنهادی</td></tr>'
+            . '<tr><td>کارت ۱: Collector با GPO</td><td>دسترسی به Group Policy</td><td>وقتی ده‌ها رایانه دارید</td></tr>'
+            . '<tr><td>بارگذاری دستی JSON</td><td>اجرای Collector با <code>-OutFile</code> و آپلود فایل</td><td>یک رایانه، بدون شبکه</td></tr>'
+            . '<tr><td>Agent ویندوز (کارت ۳)</td><td>HTTPS + توکن + نصب سرویس</td><td>شبکهٔ دامنه‌ای با گواهی TLS</td></tr>'
+            . '</tbody></table>'
+            . '<p class="muted">Collector و Agent هر دو یک JSON تولید می‌کنند؛ Collector سبک‌تر است و رمز ذخیره نمی‌کند. برای شروع، Collector کافی است.</p></details>'
+            . '</section>';
+    }
+
     if ($selected) {
         // Detail view: one computer, one page. The list, start cards and KPIs stay on the
         // computers tab so the operator does not scroll through 60 fields to pick a device.

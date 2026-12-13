@@ -153,6 +153,49 @@ if (isset($_GET['hwi_selftest'])) {
     exit;
 }
 
+/**
+ * One-click collector setup: the installer script on a client PC asks this endpoint
+ * where to deliver the JSON, so nobody has to type a UNC path by hand.
+ *
+ * Deliberately minimal: it reveals nothing about the fleet (no hostnames, no counts),
+ * only the inbox path, the collector download URL and a version. It still requires a
+ * logged-in user with hardware_inventory.manage, so an anonymous visitor gets 403/302.
+ */
+if (isset($_GET['hwi_collector_setup'])) {
+    if (function_exists('require_permission')) {
+        require_permission('hardware_inventory.manage');
+    } else {
+        require_login();
+    }
+    $scheme = (function_exists('hwi_is_https') && hwi_is_https()) ? 'https' : 'http';
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    $base = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'))), '/');
+    $abs = $scheme . '://' . $host . $base . '/hardware-inventory.php';
+    $inbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
+    // A UNC path is the only form a client PC can use; a local Windows path helps
+    // only when the server and the client are the same machine.
+    $usable = $inbox !== '' && (str_starts_with($inbox, '\\\\') || str_starts_with($inbox, '//')
+        || preg_match('#^[A-Za-z]:[\\\\/]#', $inbox) === 1);
+    $payload = [
+        'ok' => true,
+        'version' => trim((string) @file_get_contents(__DIR__ . '/VERSION')),
+        'inbox_path' => $inbox,
+        'inbox_usable' => $usable,
+        'inbox_writable' => $inbox !== '' && is_dir($inbox) && is_writable($inbox),
+        'collector_url' => $abs . '?view=settings&download=collector',
+        'installer_url' => $abs . '?view=settings&download=installer',
+        'hint' => $usable
+            ? ''
+            : 'پوشهٔ ورودی روی این سرور مسیر محلی است؛ برای دریافت از رایانه‌های دیگر باید یک پوشهٔ مشترک (UNC) در config.php تنظیم شود.',
+    ];
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+    }
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 $hwiBufferLevel = ob_get_level();
 ob_start();
 try {

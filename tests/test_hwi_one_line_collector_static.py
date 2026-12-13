@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""نگهبان «نصب یک‌خطی Collector» — ساده‌کردن استخراج.
+
+کارفرما گفت «خیلی پیچیده شده استخراج» و «هر کسی هم باید بتواند کار کند». راه
+حل: Collector محلی به هیچ توکن و گواهی و سرویسی نیاز ندارد؛ تنها ورودی‌اش مسیر
+پوشهٔ ورودی است و همان را می‌شود از خود سامانه پرسید.
+
+این تست قفل می‌کند:
+  ۱) اسکریپت یک‌خطی وجود دارد و «صفر پیکربندی» است (هیچ AgentId/توکن/گواهی).
+  ۲) مسیر پیکربندی را از سامانه می‌پرسد، Collector را از سامانه می‌گیرد،
+     وظیفهٔ زمان‌بندی می‌سازد و یک‌بار همین حالا اجرا می‌کند.
+  ۳) سامانه یک نقطهٔ پایانی کوچک برای همین پرسش دارد و **فقط** با مجوز مدیریت.
+  ۴) اسکریپت از مسیر ماژول دانلود می‌شود، نه از `tools/` (که Apache بسته است).
+  ۵) کارت «ساده‌ترین راه» با فرمان کپی‌شدنی در فهرست رایانه‌ها هست.
+"""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "tools" / "hardware-inventory" / "one-line-collector.ps1"
+ENTRY = ROOT / "hardware-inventory.php"
+VIEWS = ROOT / "modules" / "hardware-inventory" / "Views.php"
+PAGE = ROOT / "modules" / "hardware-inventory" / "Page.php"
+TOOLS_HTACCESS = ROOT / "tools" / ".htaccess"
+
+
+class OneLineCollectorTest(unittest.TestCase):
+    def test_script_exists_and_needs_no_credentials(self) -> None:
+        self.assertTrue(SCRIPT.is_file(), "اسکریپت یک‌خطی نیست")
+        body = SCRIPT.read_text(encoding="utf-8")
+        # «صفر پیکربندی»: پارامتر اجباری امنیتی نباید وجود داشته باشد.
+        self.assertNotIn("Mandatory=$true", body, "اسکریپت نباید ورودی اجباری بخواهد")
+        # فقط خطوط کد بررسی می‌شوند؛ در توضیحات عمداً نوشته‌ایم که این‌ها لازم نیستند.
+        code = "\n".join(
+            line for line in body.splitlines() if not line.lstrip().startswith("#") and line.strip()
+        )
+        for needle in ("AgentId", "TokenSecureString", "RequireSignedAgent"):
+            self.assertNotIn(needle, code, f"اسکریپت به {needle} وابسته شده است")
+        # مسیر از سامانه پرسیده می‌شود.
+        self.assertIn("hwi_collector_setup=1", body)
+        self.assertIn("inbox_path", body)
+        # Collector از سامانه گرفته می‌شود (نه فایل دستی).
+        self.assertIn("download=collector", body)
+        # وظیفهٔ زمان‌بندی + اجرای فوری + پیام روشن.
+        self.assertIn("Register-ScheduledTask", body)
+        self.assertIn("Unregister-ScheduledTask", body)  # دستور حذف هم داده می‌شود
+        self.assertIn("SYSTEM", body)
+        # $args یک متغیر خودکار PowerShell است؛ استفاده از آن سکوت‌آمیز خراب می‌شود.
+        self.assertNotIn("$args =", body, "متغیر خودکار $args بازنویسی شده است")
+        self.assertIn("$psArgs", body)
+
+    def test_server_endpoint_is_minimal_and_permission_gated(self) -> None:
+        entry = ENTRY.read_text(encoding="utf-8")
+        self.assertIn("hwi_collector_setup", entry)
+        start = entry.index("if (isset($_GET['hwi_collector_setup']))")
+        body = entry[start : start + 2200]
+        # بدون مجوز مدیریت اجرا نشود.
+        self.assertIn("require_permission('hardware_inventory.manage')", body)
+        # هیچ داده‌ای از ناوگان لو نرود؛ فقط مسیر و نسخه.
+        for leaked in ("hardware_inventory_agents", "hostname", "SELECT"):
+            self.assertNotIn(leaked, body, f"نقطهٔ پایانی دادهٔ اضافه لو می‌دهد: {leaked}")
+        self.assertIn("inbox_path", body)
+        self.assertIn("collector_url", body)
+        self.assertIn("application/json", body)
+
+    def test_script_is_served_by_the_module_not_by_tools(self) -> None:
+        views = VIEWS.read_text(encoding="utf-8")
+        self.assertIn("'oneliner' =>", views)
+        self.assertIn("one-line-collector.ps1", views)
+        # tools/ عمداً بسته است؛ اگر باز شود، کل ابزارها عمومی می‌شوند.
+        self.assertIn("Require all denied", TOOLS_HTACCESS.read_text(encoding="utf-8"))
+        page = PAGE.read_text(encoding="utf-8")
+        self.assertIn("download=oneliner", page)
+        self.assertIn("data-hwi-copy=\"hwi-one-line\"", page)
+
+    def test_the_easy_way_is_visible_on_the_computers_tab(self) -> None:
+        page = PAGE.read_text(encoding="utf-8")
+        self.assertIn("ساده‌ترین راه: یک خط روی هر رایانه", page)
+        self.assertIn("irm \"", page)
+        # راه‌ها مقایسه شده‌اند تا کاربر بداند کدام را انتخاب کند.
+        for way in ("یک خط (بالا)", "بارگذاری دستی JSON", "Agent ویندوز"):
+            self.assertIn(way, page, f"مقایسهٔ راه‌ها بدون «{way}»")
+        # پیام روشن وقتی پوشهٔ ورودی مسیر محلی است (رایانه‌های دیگر نمی‌توانند بنویسند).
+        self.assertIn("پوشهٔ مشترک (UNC)", page)
+
+
+class AgentReleaseToolingTest(unittest.TestCase):
+    """بستهٔ ۳۳ مگابایتی Agent در مخزن نمی‌گنجد؛ باید Release شود و تأییدپذیر باشد."""
+
+    def test_publishers_exist_and_refuse_bad_input(self) -> None:
+        py = ROOT / "tools" / "publish-agent-release.py"
+        ps = ROOT / "tools" / "publish-agent-release.ps1"
+        self.assertTrue(py.is_file())
+        self.assertTrue(ps.is_file())
+        py_src = py.read_text(encoding="utf-8")
+        ps_src = ps.read_text(encoding="utf-8")
+        # هر دو باید اندازهٔ غیرمنتظره/بستهٔ اشتباه را رد کنند و هش بسازند.
+        for src, label in ((py_src, "py"), (ps_src, "ps1")):
+            self.assertIn("sha256", src.lower(), label)
+        self.assertIn("MIN_BYTES", py_src)
+        self.assertIn("minBytes", ps_src)
+        self.assertIn("HardwareInventory.Agent.exe", py_src)
+        self.assertIn("HardwareInventory.Agent.exe", ps_src)
+        # تگ پایدار تا لینک ثابت بماند.
+        self.assertIn("agent-1.63.13-win-x64", py_src)
+        self.assertIn("agent-1.63.13-win-x64", ps_src)
+        # یادداشت انتشار با جای‌نگهدار هش.
+        notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")
+        self.assertIn("__SHA256__", notes)
+        self.assertIn("Collector", notes)
+
+    def test_the_release_notes_send_people_to_the_simple_way_first(self) -> None:
+        notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")
+        self.assertIn("ساده‌ترین راه", notes)
+        self.assertIn("بدون توکن", notes)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

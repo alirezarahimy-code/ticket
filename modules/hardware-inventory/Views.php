@@ -456,6 +456,9 @@ function hwi_serve_download(string $which): never
     $files = [
         'collector' => [__DIR__ . '/agent/Collect-HardwareInventory.ps1', 'Collect-HardwareInventory.ps1'],
         'installer' => [__DIR__ . '/agent/Install-HardwareInventory.ps1', 'Install-HardwareInventory.ps1'],
+        // The zero-config one-liner. tools/ is denied by Apache on purpose, so it is
+        // served from here instead of being made world-readable.
+        'oneliner' => [$root . '/tools/hardware-inventory/one-line-collector.ps1', 'one-line-collector.ps1'],
         'guide' => [$root . '/docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md', 'HARDWARE-INVENTORY-LOCAL-COLLECTOR-FA.md'],
     ];
     if (!isset($files[$which]) || !is_file($files[$which][0])) {
