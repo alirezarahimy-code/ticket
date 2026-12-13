@@ -193,6 +193,10 @@ if ([string]::IsNullOrWhiteSpace($ServerUrl)) {
     $ServerUrl = Read-Host ' نشانی / Address'
 }
 $ServerUrl = ([string]$ServerUrl).Trim().Trim('"').TrimEnd('/')
+if ($ServerUrl -match '^https?://(localhost|127\.0\.0\.1|\[::1\])([:/]|$)') {
+    Stop-Here "نشانی «localhost» یا 127.0.0.1 داده‌اید. این آدرس یعنی «همین رایانه»." `
+        "اگر روی خودِ سرور هستید، این درست است و ادامه می‌دهد.`n  اگر روی رایانهٔ دیگری هستید، نشانی واقعی سرور را بدهید (مثلاً http://SERVER/ticket).`n  برای ادامه روی همین سرور، فایل start-here.json را پاک نکنید و همین اسکریپت را دوباره اجرا کنید."
+}
 if ($ServerUrl -notmatch '^https?://') {
     Stop-Here "نشانی باید با http:// یا https:// شروع شود. چیزی که وارد کردید: '$ServerUrl'" `
         "درست: http://srv-ticket/ticket`n  درست: https://ticket.example.local/ticket`n  نادرست: srv-ticket/ticket  (بدون http)"

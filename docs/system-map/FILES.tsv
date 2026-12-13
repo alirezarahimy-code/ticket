@@ -616,7 +616,7 @@ modules/hardware-inventory/agent/HowToInstall-FA.txt	other	114	4779
 modules/hardware-inventory/agent/Install-HardwareInventory.ps1	other	95	5535
 modules/hardware-inventory/agent/README-FA.md	other	80	8030
 modules/hardware-inventory/agent/START-HERE.cmd	other	21	720
-modules/hardware-inventory/agent/START-HERE.ps1	other	442	24812
+modules/hardware-inventory/agent/START-HERE.ps1	other	446	25432
 modules/hardware-inventory/agent/build-agent.ps1	other	83	4253
 modules/hardware-inventory/agent/deploy-via-smb.ps1	other	133	8318
 modules/hardware-inventory/agent/install.ps1	other	280	15389
@@ -1103,7 +1103,7 @@ tools/hardware-inventory/Sign-Agent.ps1	tools	58	3442
 tools/hardware-inventory/Test-InventoryReadiness.php	tools	181	11153
 tools/hardware-inventory/Test-NetworkAcceptance.ps1	tools	103	5890
 tools/hardware-inventory/Update-DocFieldCounts.ps1	tools	32	1954
-tools/hardware-inventory/one-line-collector.ps1	tools	234	13691
+tools/hardware-inventory/one-line-collector.ps1	tools	243	14601
 tools/install-1.50.php	tools	91	4462
 tools/install-food-worker-SERVICE.bat	tools	21	529
 tools/install_food_ticket_worker.ps1	tools	89	3936
