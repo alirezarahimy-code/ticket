@@ -80069,8 +80069,8 @@
             "id": "TEST-116",
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
-            "lines": 226,
-            "file_fingerprint": "191f20d20605",
+            "lines": 233,
+            "file_fingerprint": "7794c71b6e53",
             "blocks": [
                 {
                     "kind": "block",
@@ -80208,11 +80208,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "anchor": "test_the_readme_states_the_measured_exe_size_not_a_guess",
                     "line_start": 170,
-                    "line_end": 178,
-                    "lines": 9,
-                    "fingerprint": "9b29a8ea1501",
+                    "line_end": 176,
+                    "lines": 7,
+                    "fingerprint": "25b48a31c887",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80221,11 +80221,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
-                    "line_start": 179,
+                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "line_start": 177,
                     "line_end": 185,
-                    "lines": 7,
-                    "fingerprint": "9dfd44313dd0",
+                    "lines": 9,
+                    "fingerprint": "9b29a8ea1501",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80234,11 +80234,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
                     "line_start": 186,
-                    "line_end": 199,
-                    "lines": 14,
-                    "fingerprint": "5c86e11fd8c5",
+                    "line_end": 192,
+                    "lines": 7,
+                    "fingerprint": "9dfd44313dd0",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80247,11 +80247,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
-                    "line_start": 200,
-                    "line_end": 217,
-                    "lines": 18,
-                    "fingerprint": "6aaee3769999",
+                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+                    "line_start": 193,
+                    "line_end": 206,
+                    "lines": 14,
+                    "fingerprint": "5c86e11fd8c5",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80260,16 +80260,29 @@
                 },
                 {
                     "kind": "block",
+                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+                    "line_start": 207,
+                    "line_end": 224,
+                    "lines": 18,
+                    "fingerprint": "6aaee3769999",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.15"
+                },
+                {
+                    "kind": "block",
                     "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
-                    "line_start": 218,
-                    "line_end": 226,
+                    "line_start": 225,
+                    "line_end": 233,
                     "lines": 9,
                     "fingerprint": "0ecb6c7fc01d",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-116.15"
+                    "id": "TEST-116.16"
                 }
             ]
         },

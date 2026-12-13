@@ -167,6 +167,13 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertNotIn("$args =", script)
         self.assertNotIn("$args ", script)
 
+    def test_the_readme_states_the_measured_exe_size_not_a_guess(self) -> None:
+        # A wrong number here is how the user ended up with a 79 MB exe after being
+        # told it was a 34 MB single file. The measured size comes from CI.
+        readme = (ROOT / "modules" / "hardware-inventory" / "agent" / "README-FA.md").read_text(encoding="utf-8")
+        self.assertIn("۳۹٬۸۹۴٬۳۱۱", readme)
+        self.assertNotIn("تک‌فایل و خودکفا", readme)
+
     def test_the_agent_package_ships_no_debug_symbols_and_is_compressed(self) -> None:
         workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
         src = workflow.read_text(encoding="utf-8")

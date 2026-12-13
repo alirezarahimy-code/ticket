@@ -8,7 +8,7 @@ path	category	lines	bytes
 .github/workflows/ci.yml	workflows	229	10670
 .github/workflows/critical-system-stress.yml	workflows	54	1926
 .github/workflows/food-system-stress.yml	workflows	223	10114
-.github/workflows/hardware-inventory-agent-release.yml	workflows	145	7364
+.github/workflows/hardware-inventory-agent-release.yml	workflows	172	9026
 .github/workflows/logging-acceptance.yml	workflows	169	6563
 .github/workflows/logging-contract.yml	workflows	43	2180
 .github/workflows/publish-release.yml	workflows	224	9907
@@ -322,7 +322,7 @@ docs/hardware-inventory/preview/shared.css	docs	86	7567
 docs/previews/absent-report-all-requests-fa.html	docs	545	610259
 domain-scan.php	core	1995	122544
 download-r34/index.html	other	21	1739
-downloads/AGENT-RELEASE-NOTES-FA.md	history-downloads	60	3523
+downloads/AGENT-RELEASE-NOTES-FA.md	history-downloads	61	3612
 downloads/ASSET-NAMES-README-FA.md	history-downloads	171	6283
 downloads/CD-ORG-README-FA.md	history-downloads	108	5152
 downloads/CHANGE-REPORT-FA-1.62.43.md	history-downloads	16	1879
@@ -612,7 +612,7 @@ modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs	other	44	193
 modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json	other	4	399
 modules/hardware-inventory/agent/HowToInstall-FA.txt	other	114	4665
 modules/hardware-inventory/agent/Install-HardwareInventory.ps1	other	95	5535
-modules/hardware-inventory/agent/README-FA.md	other	79	7777
+modules/hardware-inventory/agent/README-FA.md	other	80	7950
 modules/hardware-inventory/agent/START-HERE.cmd	other	21	699
 modules/hardware-inventory/agent/START-HERE.ps1	other	423	23213
 modules/hardware-inventory/agent/build-agent.ps1	other	83	4253
@@ -818,7 +818,7 @@ tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
 tests/test_hwi_domain_integration_static.py	tests	68	3588
 tests/test_hwi_handover_print_runtime.php	tests	156	8851
-tests/test_hwi_one_line_collector_static.py	tests	225	13842
+tests/test_hwi_one_line_collector_static.py	tests	232	14319
 tests/test_hwi_release_package.php	tests	63	4011
 tests/test_hwi_tab_routing_static.py	tests	105	5576
 tests/test_hwi_updater_1_63_13_apply.php	tests	98	6652
