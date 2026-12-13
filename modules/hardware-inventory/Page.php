@@ -974,7 +974,8 @@ function hardware_inventory_render_page(): never
         // The script itself is served by the module (tools/ is denied by Apache).
         $hwiSetupScript = $hwiSetupBase . '/hardware-inventory.php?view=settings&download=oneliner';
         $hwiInbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
-        $hwiInboxShared = $hwiInbox !== '' && str_starts_with($hwiInbox, '\\\\');
+        $hwiInboxShared = $hwiInbox !== '' && (str_starts_with($hwiInbox, '\\\\')
+            || str_starts_with($hwiInbox, '//') || preg_match('#^[A-Za-z]:[\\\\/]#', $hwiInbox) === 1);
         $hwiOneLine = 'irm "' . $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript . '" | iex';
         echo '<section class="hwi-card" style="border-color:#bfe3c8;background:#f6fdf8">'
             . '<div class="hwi-card-head"><h2>ساده‌ترین راه: یک خط روی هر رایانه</h2><span class="badge success">بدون توکن · بدون گواهی · بدون سرویس</span></div>'

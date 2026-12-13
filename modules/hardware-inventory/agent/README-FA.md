@@ -1,19 +1,38 @@
-# Windows Agent
+# Windows Agent — موجودی سخت‌افزار
 
-ساخت با .NET SDK 10 روی Windows:
+## از کجا شروع کنم؟
+
+**`START-HERE.cmd` را راست‌کلیک کنید و «Run as administrator» را بزنید.**
+همین. هیچ پارامتری لازم نیست. راهنمای سادهٔ همین پوشه: `HowToInstall-FA.txt`
+
+## این بسته چیست و چه چیزی داخلش اجرا می‌شود
+
+`HardwareInventory.Agent.exe` یک برنامهٔ **self-contained** است: .NET Runtime
+لازم ندارد. اما **یک فایل واقعی نیست**: بستهٔ .NET درون آن فشرده شده و هنگام
+اجرا در `%TEMP%` باز می‌شود. بنابراین:
+
+| واقعیت | یعنی چه |
+|---|---|
+| exe حدود ۳۴ مگابایت | آرشیو فشردهٔ runtime + کد |
+| در حافظه/دیسک باز می‌شود | اولین اجرا چند ثانیه بیشتر طول می‌کشد |
+| `%TEMP%` نیاز به فضای آزاد دارد | حدود ۸۰ مگابایت موقت |
+
+## ساخت (برای توسعه‌دهنده)
+
 ~~~powershell
 .\publish-win-x64.ps1
 ~~~
 
-نصب پس از ساخت و ایجاد Agent در صفحه «Inventory مستقل» سامانه (توکن در پنجره نصب به‌صورت مخفی پرسیده می‌شود):
+## نصب دستی (اگر START-HERE را نمی‌خواهید)
+
+پس از ساخت Agent در صفحهٔ «رایانه‌ها و شناسنامه»، توکن را از پنجرهٔ نصب
+مخفی می‌پرسد:
+
 ~~~powershell
 .\install.ps1 -AgentId "UUID" -Endpoint "https://ticket.example/api/hardware-inventory.php"
 ~~~
 
-پس از استخراج بستهٔ Windows x64، فایل‌های `HardwareInventory.Agent.exe`، `install.ps1` و `uninstall.ps1` کنار هم هستند؛ PowerShell را با دسترسی Administrator باز کنید و `./install.ps1 -AgentId "UUID" -Endpoint "https://ticket.example/api/hardware-inventory.php"` را اجرا کنید. توکن به‌صورت مخفی درخواست می‌شود.\n\nAgent به‌صورت Windows Service اجرا می‌شود. توکن با DPAPI LocalMachine محافظت و برداشت‌های ارسال‌نشده در SQLite با WAL و synchronous=FULL نگهداری می‌شوند. WMI/CIM و رجیستری Uninstall منبع داده‌اند؛ Win32_Product استفاده نمی‌شود. برداشت شامل ComputerSystem، BIOS، OS، CPU، BaseBoard، RAM، دیسک، شبکه، GPU، مانیتور، چاپگر و نرم‌افزارهای ثبت‌شده است. در سیستم عضو Domain، Agent با اعتبارنامهٔ حساب سرویس از LDAP اطلاعات Computer Object، OU، گروه‌های کامپیوتر و آخرین تغییر را می‌خواند و در صورت وجود، GPOهای اعمال‌شده را از RSOP/WMI ثبت می‌کند. در قطع ارتباط با Domain، خطا باعث از دست‌رفتن برداشت سخت‌افزاری نمی‌شود و وضعیت AD به‌صورت unavailable ثبت خواهد شد.
-
-سرویس باید با حسابی اجرا شود که اجازه خواندن WMI و رجیستری موردنیاز را دارد. برای استقرار سازمانی، نصب از طریق GPO/SCCM/Intune و حساب سرویس کم‌اختیار پیشنهاد می‌شود.
-
+اگر `TokenSecureString` داده نشود، توکن به‌صورت مخفی پرسیده می‌شود.
 
 ## حذف سرویس
 برای حذف سرویس و فایل‌های اجرایی بدون حذف صف آفلاین و توکن محافظت‌شده:

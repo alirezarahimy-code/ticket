@@ -113,6 +113,53 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertIn("__SHA256__", notes)
         self.assertIn("Collector", notes)
 
+    def test_the_agent_package_has_one_entry_point_that_needs_no_arguments(self) -> None:
+        agent = ROOT / "modules" / "hardware-inventory" / "agent"
+        cmd = agent / "START-HERE.cmd"
+        ps1 = agent / "START-HERE.ps1"
+        self.assertTrue(cmd.is_file(), "START-HERE.cmd نیست")
+        self.assertTrue(ps1.is_file(), "START-HERE.ps1 نیست")
+        self.assertTrue((agent / "HowToInstall-FA.txt").is_file(), "راهنمای ساده نیست")
+
+        batch = cmd.read_text(encoding="utf-8")
+        self.assertIn("START-HERE.ps1", batch)
+        self.assertIn("chcp 65001", batch)  # Persian text must not become mojibake
+        self.assertIn("pause", batch)       # a double-clicked window must not vanish
+
+        script = ps1.read_text(encoding="utf-8")
+        # The whole point: no mandatory parameter, the server address is asked for.
+        self.assertIn("Read-Host", script)
+        self.assertNotIn("[Parameter(Mandatory=$true)]", script)
+        # It must take Administrator rights by itself.
+        self.assertIn("-Verb RunAs", script)
+        self.assertIn("WindowsBuiltInRole]::Administrator", script)
+        # And it must fail with an explanation, never with a raw stack trace.
+        self.assertIn("Stop-Here", script)
+        self.assertIn("START-HERE.log", script)
+        # The truncated-download case (the 25 MB upload cap trap) is caught early.
+        self.assertIn("20MB", script)
+        # Collector fallback exists, because the Agent needs a token and not everyone has one.
+        self.assertIn("UseCollector", script)
+        # $args is automatic in PowerShell; overwriting it breaks silently.
+        self.assertNotIn("$args =", script)
+        self.assertNotIn("$args ", script)
+
+    def test_the_agent_package_ships_no_debug_symbols_and_is_compressed(self) -> None:
+        workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
+        src = workflow.read_text(encoding="utf-8")
+        # The 79 MB unpacked executable was the real cause of the "34 MB zip" surprise.
+        self.assertIn("EnableCompressionInSingleFile=true", src)
+        self.assertIn("DebugType=none", src)
+        self.assertIn("debug symbols leaked", src)
+        self.assertIn("START-HERE.cmd is missing", src)
+
+    def test_the_readme_does_not_claim_the_exe_is_a_plain_single_file(self) -> None:
+        readme = (ROOT / "modules" / "hardware-inventory" / "agent" / "README-FA.md").read_text(encoding="utf-8")
+        # It used to say "تک‌فایل و خودکفا", which is what confused the user.
+        self.assertIn("self-contained", readme)
+        self.assertIn("%TEMP%", readme)
+        self.assertIn("START-HERE.cmd", readme)
+
     def test_the_agent_source_uses_no_reserved_keyword_as_a_json_key(self) -> None:
         # «switch» is a C# keyword; as an anonymous-object member it fails to
         # compile unless escaped with @, and the JSON key must stay "switch"

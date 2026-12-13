@@ -39754,7 +39754,7 @@
       "line": 219,
       "anchor": "hardware_inventory_render_page",
       "risk": 14,
-      "lines": 1143
+      "lines": 1144
     },
     "PAGE-049.01": {
       "path": "modules/hardware-inventory/Profile.php",
@@ -50952,22 +50952,46 @@
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
       "line": 116,
-      "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+      "anchor": "test_the_agent_package_has_one_entry_point_that_needs_no_arguments",
       "risk": 0,
-      "lines": 14
+      "lines": 31
     },
     "TEST-116.10": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 130,
-      "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+      "line": 147,
+      "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
       "risk": 0,
-      "lines": 18
+      "lines": 9
     },
     "TEST-116.11": {
       "path": "tests/test_hwi_one_line_collector_static.py",
       "area": "TEST",
-      "line": 148,
+      "line": 156,
+      "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
+      "risk": 0,
+      "lines": 7
+    },
+    "TEST-116.12": {
+      "path": "tests/test_hwi_one_line_collector_static.py",
+      "area": "TEST",
+      "line": 163,
+      "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+      "risk": 0,
+      "lines": 14
+    },
+    "TEST-116.13": {
+      "path": "tests/test_hwi_one_line_collector_static.py",
+      "area": "TEST",
+      "line": 177,
+      "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+      "risk": 0,
+      "lines": 18
+    },
+    "TEST-116.14": {
+      "path": "tests/test_hwi_one_line_collector_static.py",
+      "area": "TEST",
+      "line": 195,
       "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
       "risk": 0,
       "lines": 9
@@ -65290,12 +65314,12 @@
       "line": 1,
       "anchor": "مقدمهٔ فایل",
       "risk": 2,
-      "lines": 167
+      "lines": 170
     },
     "TOOL-041.02": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 168,
+      "line": 171,
       "anchor": "digest",
       "risk": 0,
       "lines": 4
@@ -65303,7 +65327,7 @@
     "TOOL-041.03": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 172,
+      "line": 175,
       "anchor": "write_zip",
       "risk": 0,
       "lines": 13
@@ -65311,7 +65335,7 @@
     "TOOL-041.04": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 185,
+      "line": 188,
       "anchor": "main",
       "risk": 1,
       "lines": 80

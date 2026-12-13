@@ -47,8 +47,13 @@ jobs:
         run: |
           $proj = 'modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj'
           $out  = 'build/agent-publish/win-x64'
+          # DebugType=none keeps the .pdb out of the package (26 KB of symbols the
+          # customer cannot use). EnableCompressionInSingleFile shrinks the 79 MB
+          # executable to roughly 30 MB; the bundled runtime is decompressed on
+          # first start, which is already how self-extract works.
           dotnet publish $proj -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none `
             -o $out
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
           if (-not (Test-Path "$out/HardwareInventory.Agent.exe")) {
@@ -68,9 +73,19 @@ jobs:
               'modules/hardware-inventory/agent/Install-HardwareInventory.ps1',
               'modules/hardware-inventory/agent/deploy-via-smb.ps1',
               'modules/hardware-inventory/agent/Collect-HardwareInventory.ps1',
+              # START-HERE is the only file the user must run: it asks for the server
+              # address once, then installs without any AgentId/Token typing.
+              'modules/hardware-inventory/agent/START-HERE.cmd',
+              'modules/hardware-inventory/agent/START-HERE.ps1',
+              'modules/hardware-inventory/agent/HowToInstall-FA.txt',
               'modules/hardware-inventory/README-FA.md')) {
             Copy-Item -LiteralPath $extra -Destination $src -Force
           }
+          # A .pdb means DebugType was not applied; the package must stay clean.
+          $pdbs = @(Get-ChildItem $src -Filter *.pdb -Recurse)
+          if ($pdbs.Count -gt 0) { throw "debug symbols leaked into the package: $($pdbs.Name -join ', ')" }
+          # START-HERE must be present, otherwise the zip has no entry point.
+          if (-not (Test-Path "$src/START-HERE.cmd")) { throw 'START-HERE.cmd is missing from the package' }
           Compress-Archive -Path "$src/*" -DestinationPath $zip -CompressionLevel Optimal
           $item = Get-Item $zip
           $sha  = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
