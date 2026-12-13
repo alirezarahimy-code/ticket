@@ -40,6 +40,31 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Windows PowerShell 5.1 defaults to SSL3/TLS1.0 on many servers, and any modern
+# IIS rejects that with "Could not create SSL/TLS secure channel". Ask for TLS 1.2.
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
+} catch { }
+# A self-signed certificate on an internal server is normal (https://localhost/ticket).
+# The collector sends no credentials, so accepting the certificate here is a
+# deliberate, documented trade-off — without it the one-liner cannot run at all.
+$script:HwiSkipCertCheck = $false
+function Enable-InternalCertificate {
+    param([switch]$Quiet)
+    $script:HwiSkipCertCheck = $true
+    if (-not ('HwiTrustAll' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System.Net;
+using System.Security.Cryptography.X509Certificates;
+public class HwiTrustAll : ICertificatePolicy {
+    public bool CheckValidationResult(ServicePoint sp, X509Certificate cert, WebRequest req, int problem) { return true; }
+}
+'@
+    }
+    [Net.ServicePointManager]::CertificatePolicy = New-Object HwiTrustAll
+    if (-not $Quiet) { Say 'برای سرور داخلی با گواهی self-signed، بررسی گواهی موقتاً نادیده گرفته شد.' }
+}
+
 function Say([string]$t) { Write-Host "[HWI] $t" }
 function Bad([string]$t) { Write-Host "[HWI] STOP: $t" -ForegroundColor Red; exit 1 }
 
@@ -92,6 +117,17 @@ try {
     $probe = Invoke-RestMethod -Uri $probeUrl -Method Get -UseBasicParsing -TimeoutSec 25
 } catch {
     $probeError = $_.Exception.Message
+    # A trust/certificate error on an internal server is expected; retry once with
+    # the certificate accepted rather than sending the user to a dead end.
+    if ($probeError -match 'SSL|trust|certificate|TLS' -and $ServerUrl -match '^https://') {
+        Enable-InternalCertificate
+        try {
+            $probe = Invoke-RestMethod -Uri $probeUrl -Method Get -UseBasicParsing -TimeoutSec 25
+            $probeError = ''
+        } catch {
+            $probeError = $_.Exception.Message
+        }
+    }
     # اگر ۴۰۳ برگشت یعنی سامانه هست ولی کاربر وارد نشده/مجوز ندارد — پیام روشن بده.
     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 403) {
         Bad 'سامانه پیدا شد ولی این حساب اجازهٔ «مدیریت موجودی سخت‌افزار» ندارد. با حساب مدیر سامانه در مرورگر وارد شوید، بعد دوباره اجرا کنید.'

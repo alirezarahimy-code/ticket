@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 785 |
-| خطوط | 197,437 |
-| آدرس‌ها (بلوک) | 9,147 |
+| خطوط | 197,520 |
+| آدرس‌ها (بلوک) | 9,150 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,147 آدرس |
+| باقی‌مانده | 9,150 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -306,13 +306,13 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 291 | 2,317 | 34,557 |
-| `TOOL` | TOOL | 174 | 1,575 | 44,305 |
+| `TEST` | TEST | 291 | 2,320 | 34,593 |
+| `TOOL` | TOOL | 174 | 1,575 | 44,307 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
-| `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,914 |
+| `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,947 |
 | `ASSET` | دارایی‌های ایستا (assets/) | 34 | 873 | 15,506 |
 | `WEB` | پنل وب غذا (food-ticket-web/) | 30 | 528 | 10,534 |
-| `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,111 |
+| `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,123 |
 | `ACT` | کنش‌ها (actions/) | 17 | 99 | 3,130 |
 | `CRON` | زمان‌بندها (cron/) | 15 | 39 | 1,686 |
 | `API` | رابط برنامه (api/) | 3 | 19 | 578 |
@@ -2077,7 +2077,7 @@
 </details>
 
 <details>
-<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (243 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (279 خط، 20 آدرس، بازبینی‌شده 0/20)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -2092,12 +2092,15 @@
 | `TEST-116.09` | 116–138 | بلوک | `test_a_client_pc_can_learn_the_inbox_without_a_log` | 2 | ⬜ |
 | `TEST-116.10` | 139–169 | بلوک | `test_the_agent_package_has_one_entry_point_that_ne` | 0 | ⬜ |
 | `TEST-116.11` | 170–176 | بلوک | `test_the_readme_states_the_measured_exe_size_not_a` | 0 | ⬜ |
-| `TEST-116.12` | 177–186 | بلوک | `test_windows_scripts_use_crlf_line_endings` | 0 | ⬜ |
-| `TEST-116.13` | 187–195 | بلوک | `test_the_agent_package_ships_no_debug_symbols_and_` | 0 | ⬜ |
-| `TEST-116.14` | 196–202 | بلوک | `test_the_readme_does_not_claim_the_exe_is_a_plain_` | 0 | ⬜ |
-| `TEST-116.15` | 203–216 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
-| `TEST-116.16` | 217–234 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
-| `TEST-116.17` | 235–243 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
+| `TEST-116.12` | 177–186 | بلوک | `test_the_signed_url_does_not_produce_a_double_ques` | 0 | ⬜ |
+| `TEST-116.13` | 187–196 | بلوک | `test_powershell_commands_are_never_shown_in_persia` | 0 | ⬜ |
+| `TEST-116.14` | 197–212 | بلوک | `test_domain_deployment_supports_hundreds_of_comput` | 0 | ⬜ |
+| `TEST-116.15` | 213–222 | بلوک | `test_windows_scripts_use_crlf_line_endings` | 0 | ⬜ |
+| `TEST-116.16` | 223–231 | بلوک | `test_the_agent_package_ships_no_debug_symbols_and_` | 0 | ⬜ |
+| `TEST-116.17` | 232–238 | بلوک | `test_the_readme_does_not_claim_the_exe_is_a_plain_` | 0 | ⬜ |
+| `TEST-116.18` | 239–252 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
+| `TEST-116.19` | 253–270 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
+| `TEST-116.20` | 271–279 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
 
 </details>
 
@@ -5614,14 +5617,14 @@
 </details>
 
 <details>
-<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (268 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
+<summary><b>TOOL-041</b> — <code>tools/build_release_1_63_13.py</code> (270 خط، 4 آدرس، بازبینی‌شده 0/4)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
-| `TOOL-041.01` | 1–171 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
-| `TOOL-041.02` | 172–175 | بلوک | `digest` | 0 | ⬜ |
-| `TOOL-041.03` | 176–188 | بلوک | `write_zip` | 0 | ⬜ |
-| `TOOL-041.04` | 189–268 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-041.01` | 1–173 | بلوک | `مقدمهٔ فایل` | 2 | ⬜ |
+| `TOOL-041.02` | 174–177 | بلوک | `digest` | 0 | ⬜ |
+| `TOOL-041.03` | 178–190 | بلوک | `write_zip` | 0 | ⬜ |
+| `TOOL-041.04` | 191–270 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
@@ -11868,7 +11871,7 @@
 </details>
 
 <details>
-<summary><b>PAGE-048</b> — <code>modules/hardware-inventory/Page.php</code> (1,370 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>PAGE-048</b> — <code>modules/hardware-inventory/Page.php</code> (1,403 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -11881,7 +11884,7 @@
 | `PAGE-048.07` | 158–164 | تابع | `hwi_record_event` | 1 | ⬜ |
 | `PAGE-048.08` | 165–172 | ناحیه | `بلوک رویه‌ای 165-172` | 0 | ⬜ |
 | `PAGE-048.09` | 173–217 | تابع | `hwi_agent_list_html` | 0 | ⬜ |
-| `PAGE-048.10` | 219–1369 | تابع | `hardware_inventory_render_page` | **14** | ⬜ |
+| `PAGE-048.10` | 219–1402 | تابع | `hardware_inventory_render_page` | **14** | ⬜ |
 
 </details>
 
@@ -14931,7 +14934,7 @@
 </details>
 
 <details>
-<summary><b>CORE-006</b> — <code>lib/fa-digits.php</code> (265 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>CORE-006</b> — <code>lib/fa-digits.php</code> (277 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -14940,10 +14943,10 @@
 | `CORE-006.03` | 34–39 | تابع | `fa_digits_normalize_map` | 0 | ⬜ |
 | `CORE-006.04` | 41–48 | تابع | `fa_digits_normalize_digits` | 0 | ⬜ |
 | `CORE-006.05` | 50–78 | تابع | `fa_digits_normalize_deep` | 0 | ⬜ |
-| `CORE-006.06` | 80–131 | تابع | `fa_digits_text` | 0 | ⬜ |
-| `CORE-006.07` | 133–141 | تابع | `fa_digits_skip_tags` | 0 | ⬜ |
-| `CORE-006.08` | 143–233 | تابع | `fa_digits_html` | 0 | ⬜ |
-| `CORE-006.09` | 235–264 | تابع | `fa_digits_output_callback` | 0 | ⬜ |
+| `CORE-006.06` | 80–143 | تابع | `fa_digits_text` | 0 | ⬜ |
+| `CORE-006.07` | 145–153 | تابع | `fa_digits_skip_tags` | 0 | ⬜ |
+| `CORE-006.08` | 155–245 | تابع | `fa_digits_html` | 0 | ⬜ |
+| `CORE-006.09` | 247–276 | تابع | `fa_digits_output_callback` | 0 | ⬜ |
 
 </details>
 

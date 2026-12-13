@@ -83,6 +83,18 @@ function fa_digits_text(string $text): string
     if ($text === '' || !preg_match('/[0-9]/', $text)) {
         return $text;
     }
+    // ⚠️ ۱.۶۳.۱۳ — یک خط فرمان PowerShell/CMD هرگز نباید فارسی شود.
+    // خط نصب Collector به‌صورت متن داخل صفحه چاپ می‌شود و کاربر آن را کپی
+    // می‌کند؛ قبلاً «t=1797193279» به «t=۱۷۹۷۱۹۳۲۷۹» تبدیل می‌شد و کاربر
+    // همان را در PowerShell می‌چسباند. PowerShell ارقام فارسی را نمی‌شناسد،
+    // پس یا خطا می‌داد یا مقدار را غلط می‌خواند. هر تکه‌ای که به «irm » یا
+    // «Invoke-» یا «powershell » شروع شود، ماشینی است و دست‌نخورده می‌ماند.
+    if (preg_match('/(?:^|[\s>"\'])\s*(?:irm|iwr|iex|Invoke-|powershell|pwsh|Get-|Set-|Start-|New-|Import-|Unregister-|Register-)/i', $text)) {
+        // فقط اگر شبیه خط فرمان است، نه متن فارسی که تصادفاً این کلمه را دارد.
+        if (preg_match('/[\-\/]\w+|\|\s*(?:iex|Out-|Set-)|https?:\/\//i', $text)) {
+            return $text;
+        }
+    }
     $tokens = [];
     // NB: در ورودی باینری/UTF-8 نامعتبر، preg_replace_callback مقدار null می‌دهد؛
     // در آن صورت متن اصلی را دست‌نخورده برمی‌گردانیم تا هیچ بایتی پاک/جابجا نشود.

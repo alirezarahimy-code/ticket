@@ -969,6 +969,32 @@ function hardware_inventory_render_page(): never
     if (!$selected) {
         $hwiSetupScheme = hwi_is_https() ? 'https' : 'http';
         $hwiSetupHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        // «localhost» فقط روی همین سرور معنا دارد. اگر کارت را از روی سرور باز
+        // کنید و خط را کپی کنید، روی ۲۰۰ رایانهٔ دیگر به هیچ‌جا وصل نمی‌شود.
+        // نام واقعی سرور را از تنظیمات می‌خوانیم و اگر موجود بود، جایگزین می‌کنیم.
+        $hwiHostOnly = strtolower((string) (parse_url('http://' . $hwiSetupHost, PHP_URL_HOST) ?? ''));
+        $hwiHostPort = (string) (parse_url('http://' . $hwiSetupHost, PHP_URL_PORT) ?? '');
+        $hwiRealHost = trim((string) (function_exists('setting') ? setting('hwi_agent_host', '') : ''));
+        if ($hwiRealHost === '' && function_exists('setting')) {
+            $stored = trim((string) setting('hwi_agent_endpoint', ''));
+            if ($stored !== '') {
+                $parsed = parse_url($stored);
+                if (is_array($parsed) && !empty($parsed['host'])) {
+                    $hwiRealHost = (string) $parsed['host'] . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
+                }
+            }
+        }
+        $hwiIsLoopback = in_array($hwiHostOnly, ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+        $hwiHostWarning = '';
+        if ($hwiIsLoopback) {
+            if ($hwiRealHost !== '') {
+                $hwiSetupHost = $hwiRealHost . ($hwiHostPort !== '' && !str_contains($hwiRealHost, ':') ? ':' . $hwiHostPort : '');
+                $hwiHostWarning = '';
+            } else {
+                $hwiHostWarning = 'این خط الان «localhost» دارد و فقط روی خود سرور کار می‌کند. '
+                    . 'برای رایانه‌های دیگر، نشانی واقعی سرور را در همین مرورگر باز کنید و صفحه را رفرش کنید تا خط درست ساخته شود.';
+            }
+        }
         $hwiSetupBase = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'))), '/');
         $hwiSetupAbs = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupBase . '/hardware-inventory.php';
         // The script itself is served by the module (tools/ is denied by Apache).
@@ -982,7 +1008,13 @@ function hardware_inventory_render_page(): never
         $hwiSetupSecret = function_exists('cfg') ? (string) cfg('app.key', 'itsm-rate-key') : 'itsm-rate-key';
         $hwiSetupStamp = time();
         $hwiSetupKey = hash_hmac('sha256', 'hwi-setup|' . $hwiSetupStamp, $hwiSetupSecret);
-        $hwiSetupUrl = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript . '?t=' . $hwiSetupStamp . '&k=' . $hwiSetupKey;
+        // $hwiSetupScript already starts a query (?view=settings), so the token
+        // must be appended with "&". Using "?" produced ".../oneliner?t=1&k=.."
+        // with a doubled question mark, which the server parses as a bogus
+        // filename and never runs the PHP endpoint.
+        $hwiSetupSep = str_contains($hwiSetupScript, '?') ? '&' : '?';
+        $hwiSetupUrl = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript
+            . $hwiSetupSep . 't=' . $hwiSetupStamp . '&k=' . $hwiSetupKey;
         $hwiOneLine = 'irm "' . $hwiSetupUrl . '" | iex';
         echo '<section class="hwi-card" style="border-color:#bfe3c8;background:#f6fdf8">'
             . '<div class="hwi-card-head"><h2>ساده‌ترین راه: یک خط روی هر رایانه</h2><span class="badge success">بدون توکن · بدون گواهی · بدون سرویس</span></div>'
@@ -991,6 +1023,7 @@ function hardware_inventory_render_page(): never
             . '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
             . '<input id="hwi-one-line" readonly type="text" dir="ltr" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
             . '<button class="button" type="button" data-hwi-copy="hwi-one-line">کپی فرمان</button></div>'
+            . ($hwiHostWarning !== '' ? '<p style="margin:8px 0 0;color:#b45309"><b>توجه:</b> ' . e($hwiHostWarning) . '</p>' : '')
             . '<p class="muted" style="margin:10px 0 0">بعد از اجرا: دکمهٔ «دریافت و پردازش شناسنامه‌ها» در همین کارت پایین. '
             . ($hwiInboxShared ? '' : '<b style="color:#b45309">توجه: پوشهٔ ورودی الان مسیر محلی سرور است؛ برای رایانه‌های دیگر باید پوشهٔ مشترک (UNC) تنظیم شود.</b>')
             . '</p>'

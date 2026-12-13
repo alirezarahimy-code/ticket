@@ -174,6 +174,42 @@ class AgentReleaseToolingTest(unittest.TestCase):
         self.assertIn("۳۹٬۸۹۴٬۳۱۱", readme)
         self.assertNotIn("تک‌فایل و خودکفا", readme)
 
+    def test_the_signed_url_does_not_produce_a_double_question_mark(self) -> None:
+        # ?view=settings&download=oneliner already opened the query. Appending
+        # "?t=.." produced ".../oneliner?t=..&k=..", which Apache treats as a
+        # filename, so the endpoint never ran and the user got HTML.
+        page = (ROOT / "modules" / "hardware-inventory" / "Page.php").read_text(encoding="utf-8")
+        self.assertIn("$hwiSetupSep", page)
+        self.assertIn("str_contains($hwiSetupScript, '?')", page)
+        # and no line may concatenate the script with a literal '?' any more
+        self.assertNotIn("$hwiSetupScript . '?t='", page)
+
+    def test_powershell_commands_are_never_shown_in_persian_digits(self) -> None:
+        # fa_digits_text() rewrote t=1797193279 into t=۱۷۹7193279 in the copied
+        # command, and PowerShell cannot parse Persian digits.
+        fa = (ROOT / "lib" / "fa-digits.php").read_text(encoding="utf-8")
+        self.assertIn("irm", fa)
+        self.assertIn("Invoke-", fa)
+        self.assertIn("powershell", fa)
+        # the exemption must be narrow: it needs a command-shaped line
+        self.assertIn("https?:", fa)
+
+    def test_domain_deployment_supports_hundreds_of_computers(self) -> None:
+        # 200 PCs cannot be installed by hand. There must be a mass path.
+        script = ROOT / "tools" / "hardware-inventory" / "Deploy-ToDomain.ps1"
+        self.assertTrue(script.is_file(), "اسکریپت استقرار گروهی نیست")
+        body = script.read_text(encoding="utf-8")
+        self.assertIn("New-SmbShare", body)          # creates the shares
+        self.assertIn("Install-HardwareInventory.ps1", body)
+        self.assertIn("-ToolsShare", body)
+        self.assertIn("icacls", body)                # permissions are set explicitly
+        self.assertIn("Computers", body)             # direct push without GPO
+        self.assertIn("WhatIf", body)                # dry run before touching 200 PCs
+        self.assertNotIn("$args =", body, "$args خودکار است")
+        # CRLF, like every Windows script in this package
+        raw = script.read_bytes()
+        self.assertEqual(raw.count(b"\n") - raw.count(b"\r\n"), 0)
+
     def test_windows_scripts_use_crlf_line_endings(self) -> None:
         # cmd.exe reads an LF-only .cmd unreliably (labels and blocks fail), and
         # PowerShell shows a stray character in some consoles. A double-clicked

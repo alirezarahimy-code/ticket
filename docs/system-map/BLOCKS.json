@@ -41036,8 +41036,8 @@
             "id": "CORE-006",
             "path": "lib\/fa-digits.php",
             "area": "CORE",
-            "lines": 265,
-            "file_fingerprint": "965af7a24c1f",
+            "lines": 277,
+            "file_fingerprint": "505b6557e360",
             "blocks": [
                 {
                     "kind": "region",
@@ -41108,9 +41108,9 @@
                     "kind": "function",
                     "anchor": "fa_digits_text",
                     "line_start": 80,
-                    "line_end": 131,
-                    "lines": 52,
-                    "fingerprint": "98c65fb545dd",
+                    "line_end": 143,
+                    "lines": 64,
+                    "fingerprint": "20054a11c66f",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -41120,8 +41120,8 @@
                 {
                     "kind": "function",
                     "anchor": "fa_digits_skip_tags",
-                    "line_start": 133,
-                    "line_end": 141,
+                    "line_start": 145,
+                    "line_end": 153,
                     "lines": 9,
                     "fingerprint": "b04ca61ad601",
                     "risk": {
@@ -41133,8 +41133,8 @@
                 {
                     "kind": "function",
                     "anchor": "fa_digits_html",
-                    "line_start": 143,
-                    "line_end": 233,
+                    "line_start": 155,
+                    "line_end": 245,
                     "lines": 91,
                     "fingerprint": "39603c7865f9",
                     "risk": {
@@ -41146,8 +41146,8 @@
                 {
                     "kind": "function",
                     "anchor": "fa_digits_output_callback",
-                    "line_start": 235,
-                    "line_end": 264,
+                    "line_start": 247,
+                    "line_end": 276,
                     "lines": 30,
                     "fingerprint": "380c82791527",
                     "risk": {
@@ -59596,8 +59596,8 @@
             "id": "PAGE-048",
             "path": "modules\/hardware-inventory\/Page.php",
             "area": "PAGE",
-            "lines": 1370,
-            "file_fingerprint": "17c44b1988ab",
+            "lines": 1403,
+            "file_fingerprint": "4c20f09d4d47",
             "blocks": [
                 {
                     "kind": "region",
@@ -59722,9 +59722,9 @@
                     "kind": "function",
                     "anchor": "hardware_inventory_render_page",
                     "line_start": 219,
-                    "line_end": 1369,
-                    "lines": 1151,
-                    "fingerprint": "47ae31ec7d82",
+                    "line_end": 1402,
+                    "lines": 1184,
+                    "fingerprint": "01a6f02ec006",
                     "risk": {
                         "score": 14,
                         "flags": {
@@ -80069,8 +80069,8 @@
             "id": "TEST-116",
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
-            "lines": 243,
-            "file_fingerprint": "bf226634df93",
+            "lines": 279,
+            "file_fingerprint": "7aabe1b24ac3",
             "blocks": [
                 {
                     "kind": "block",
@@ -80221,11 +80221,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_windows_scripts_use_crlf_line_endings",
+                    "anchor": "test_the_signed_url_does_not_produce_a_double_question_mark",
                     "line_start": 177,
                     "line_end": 186,
                     "lines": 10,
-                    "fingerprint": "6917a7e4af3d",
+                    "fingerprint": "29c706e3e26e",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80234,11 +80234,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "anchor": "test_powershell_commands_are_never_shown_in_persian_digits",
                     "line_start": 187,
-                    "line_end": 195,
-                    "lines": 9,
-                    "fingerprint": "9b29a8ea1501",
+                    "line_end": 196,
+                    "lines": 10,
+                    "fingerprint": "8a8deae1f7a9",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80247,11 +80247,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
-                    "line_start": 196,
-                    "line_end": 202,
-                    "lines": 7,
-                    "fingerprint": "9dfd44313dd0",
+                    "anchor": "test_domain_deployment_supports_hundreds_of_computers",
+                    "line_start": 197,
+                    "line_end": 212,
+                    "lines": 16,
+                    "fingerprint": "ea88800263e4",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80260,11 +80260,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
-                    "line_start": 203,
-                    "line_end": 216,
-                    "lines": 14,
-                    "fingerprint": "5c86e11fd8c5",
+                    "anchor": "test_windows_scripts_use_crlf_line_endings",
+                    "line_start": 213,
+                    "line_end": 222,
+                    "lines": 10,
+                    "fingerprint": "6917a7e4af3d",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80273,11 +80273,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
-                    "line_start": 217,
-                    "line_end": 234,
-                    "lines": 18,
-                    "fingerprint": "6aaee3769999",
+                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "line_start": 223,
+                    "line_end": 231,
+                    "lines": 9,
+                    "fingerprint": "9b29a8ea1501",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80286,16 +80286,55 @@
                 },
                 {
                     "kind": "block",
+                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
+                    "line_start": 232,
+                    "line_end": 238,
+                    "lines": 7,
+                    "fingerprint": "9dfd44313dd0",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.17"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+                    "line_start": 239,
+                    "line_end": 252,
+                    "lines": 14,
+                    "fingerprint": "5c86e11fd8c5",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.18"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+                    "line_start": 253,
+                    "line_end": 270,
+                    "lines": 18,
+                    "fingerprint": "6aaee3769999",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.19"
+                },
+                {
+                    "kind": "block",
                     "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
-                    "line_start": 235,
-                    "line_end": 243,
+                    "line_start": 271,
+                    "line_end": 279,
                     "lines": 9,
                     "fingerprint": "0ecb6c7fc01d",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-116.17"
+                    "id": "TEST-116.20"
                 }
             ]
         },
@@ -106317,16 +106356,16 @@
             "id": "TOOL-041",
             "path": "tools\/build_release_1_63_13.py",
             "area": "TOOL",
-            "lines": 268,
-            "file_fingerprint": "a55f7e99a0c4",
+            "lines": 270,
+            "file_fingerprint": "a4bfb08af45a",
             "blocks": [
                 {
                     "kind": "block",
                     "anchor": "مقدمهٔ فایل",
                     "line_start": 1,
-                    "line_end": 171,
-                    "lines": 171,
-                    "fingerprint": "445fd8c648e4",
+                    "line_end": 173,
+                    "lines": 173,
+                    "fingerprint": "1297d731c403",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -106339,8 +106378,8 @@
                 {
                     "kind": "block",
                     "anchor": "digest",
-                    "line_start": 172,
-                    "line_end": 175,
+                    "line_start": 174,
+                    "line_end": 177,
                     "lines": 4,
                     "fingerprint": "c581e00793a0",
                     "risk": {
@@ -106352,8 +106391,8 @@
                 {
                     "kind": "block",
                     "anchor": "write_zip",
-                    "line_start": 176,
-                    "line_end": 188,
+                    "line_start": 178,
+                    "line_end": 190,
                     "lines": 13,
                     "fingerprint": "d6bd11ed7a0f",
                     "risk": {
@@ -106365,8 +106404,8 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 189,
-                    "line_end": 268,
+                    "line_start": 191,
+                    "line_end": 270,
                     "lines": 80,
                     "fingerprint": "67edac1b6136",
                     "risk": {
