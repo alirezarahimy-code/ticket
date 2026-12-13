@@ -35773,8 +35773,8 @@
             "id": "PAGE-032",
             "path": "hardware-inventory.php",
             "area": "PAGE",
-            "lines": 209,
-            "file_fingerprint": "6c0a3a976ed6",
+            "lines": 236,
+            "file_fingerprint": "957cbaf468fc",
             "blocks": [
                 {
                     "kind": "region",
@@ -35886,9 +35886,9 @@
                     "kind": "region",
                     "anchor": "nothing else of the ticket system is needed to render this m",
                     "line_start": 132,
-                    "line_end": 209,
-                    "lines": 78,
-                    "fingerprint": "a2556a359923",
+                    "line_end": 236,
+                    "lines": 105,
+                    "fingerprint": "9d920dcd9679",
                     "risk": {
                         "score": 3,
                         "flags": {
@@ -59596,8 +59596,8 @@
             "id": "PAGE-048",
             "path": "modules\/hardware-inventory\/Page.php",
             "area": "PAGE",
-            "lines": 1363,
-            "file_fingerprint": "943bf7719544",
+            "lines": 1370,
+            "file_fingerprint": "17c44b1988ab",
             "blocks": [
                 {
                     "kind": "region",
@@ -59722,9 +59722,9 @@
                     "kind": "function",
                     "anchor": "hardware_inventory_render_page",
                     "line_start": 219,
-                    "line_end": 1362,
-                    "lines": 1144,
-                    "fingerprint": "b91e8c27235b",
+                    "line_end": 1369,
+                    "lines": 1151,
+                    "fingerprint": "47ae31ec7d82",
                     "risk": {
                         "score": 14,
                         "flags": {
@@ -80069,8 +80069,8 @@
             "id": "TEST-116",
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
-            "lines": 203,
-            "file_fingerprint": "1a054e01c6b5",
+            "lines": 226,
+            "file_fingerprint": "191f20d20605",
             "blocks": [
                 {
                     "kind": "block",
@@ -80117,7 +80117,7 @@
                     "line_start": 56,
                     "line_end": 69,
                     "lines": 14,
-                    "fingerprint": "f48f969ea232",
+                    "fingerprint": "03396d7d9374",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -80180,24 +80180,26 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_package_has_one_entry_point_that_needs_no_arguments",
+                    "anchor": "test_a_client_pc_can_learn_the_inbox_without_a_login_cookie",
                     "line_start": 116,
-                    "line_end": 146,
-                    "lines": 31,
-                    "fingerprint": "c17eb515776a",
+                    "line_end": 138,
+                    "lines": 23,
+                    "fingerprint": "5a93defb51a3",
                     "risk": {
-                        "score": 0,
-                        "flags": []
+                        "score": 2,
+                        "flags": {
+                            "raw_input": 2
+                        }
                     },
                     "id": "TEST-116.09"
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
-                    "line_start": 147,
-                    "line_end": 155,
-                    "lines": 9,
-                    "fingerprint": "9b29a8ea1501",
+                    "anchor": "test_the_agent_package_has_one_entry_point_that_needs_no_arguments",
+                    "line_start": 139,
+                    "line_end": 169,
+                    "lines": 31,
+                    "fingerprint": "c17eb515776a",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80206,11 +80208,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
-                    "line_start": 156,
-                    "line_end": 162,
-                    "lines": 7,
-                    "fingerprint": "9dfd44313dd0",
+                    "anchor": "test_the_agent_package_ships_no_debug_symbols_and_is_compressed",
+                    "line_start": 170,
+                    "line_end": 178,
+                    "lines": 9,
+                    "fingerprint": "9b29a8ea1501",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80219,11 +80221,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
-                    "line_start": 163,
-                    "line_end": 176,
-                    "lines": 14,
-                    "fingerprint": "5c86e11fd8c5",
+                    "anchor": "test_the_readme_does_not_claim_the_exe_is_a_plain_single_file",
+                    "line_start": 179,
+                    "line_end": 185,
+                    "lines": 7,
+                    "fingerprint": "9dfd44313dd0",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80232,11 +80234,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
-                    "line_start": 177,
-                    "line_end": 194,
-                    "lines": 18,
-                    "fingerprint": "6aaee3769999",
+                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
+                    "line_start": 186,
+                    "line_end": 199,
+                    "lines": 14,
+                    "fingerprint": "5c86e11fd8c5",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80245,16 +80247,29 @@
                 },
                 {
                     "kind": "block",
+                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+                    "line_start": 200,
+                    "line_end": 217,
+                    "lines": 18,
+                    "fingerprint": "6aaee3769999",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.14"
+                },
+                {
+                    "kind": "block",
                     "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
-                    "line_start": 195,
-                    "line_end": 203,
+                    "line_start": 218,
+                    "line_end": 226,
                     "lines": 9,
                     "fingerprint": "0ecb6c7fc01d",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-116.14"
+                    "id": "TEST-116.15"
                 }
             ]
         },

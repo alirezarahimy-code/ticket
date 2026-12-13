@@ -57,7 +57,7 @@ class OneLineCollectorTest(unittest.TestCase):
         entry = ENTRY.read_text(encoding="utf-8")
         self.assertIn("hwi_collector_setup", entry)
         start = entry.index("if (isset($_GET['hwi_collector_setup']))")
-        body = entry[start : start + 2200]
+        body = entry[start : start + 4200]  # the token branch made the block longer
         # بدون مجوز مدیریت اجرا نشود.
         self.assertIn("require_permission('hardware_inventory.manage')", body)
         # هیچ داده‌ای از ناوگان لو نرود؛ فقط مسیر و نسخه.
@@ -112,6 +112,29 @@ class AgentReleaseToolingTest(unittest.TestCase):
         notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")
         self.assertIn("__SHA256__", notes)
         self.assertIn("Collector", notes)
+
+    def test_a_client_pc_can_learn_the_inbox_without_a_login_cookie(self) -> None:
+        # require_login() redirects to the login page, and a client PC has no
+        # session. The one-liner therefore never worked off-server. A signed,
+        # expiring token is the fix, and it must be verified, not trusted.
+        entry = ENTRY.read_text(encoding="utf-8")
+        start = entry.index("if (isset($_GET['hwi_collector_setup']))")
+        body = entry[start : start + 3200]
+        self.assertIn("hwi-setup|", body)                  # domain separation
+        self.assertIn("hash_hmac('sha256'", body)
+        self.assertIn("hash_equals", body)                 # timing-safe compare
+        self.assertIn("7 * 24 * 3600", body)               # bounded lifetime
+        # A bad token must be refused before any data is produced.
+        self.assertIn("403", body)
+
+        page = (ROOT / "modules" / "hardware-inventory" / "Page.php").read_text(encoding="utf-8")
+        self.assertIn("hwi-setup|", page, "کارت صفحه توکن امضا نمی‌سازد")
+        self.assertIn("?t=", page)
+
+        script = (ROOT / "tools" / "hardware-inventory" / "one-line-collector.ps1").read_text(encoding="utf-8")
+        self.assertIn("$SetupKey", script)
+        self.assertIn("Get-CimInstance Win32_Process", script)  # recover URL from the invoking command line
+        self.assertIn("مجوز نصب", script)                        # explains the 403/302 case
 
     def test_the_agent_package_has_one_entry_point_that_needs_no_arguments(self) -> None:
         agent = ROOT / "modules" / "hardware-inventory" / "agent"

@@ -30,6 +30,8 @@
 param(
     [string]$ServerUrl = '',
     [string]$InboxPath = '',
+    [int]$SetupStamp = 0,
+    [string]$SetupKey = '',
     [string]$TaskName = 'TicketHardwareInventory-Collector',
     [int]$Hour = 12,
     [switch]$NoRunNow,
@@ -59,6 +61,22 @@ if (-not $ServerUrl) {
         Say "ریشهٔ سامانه در همین رایانه پیدا شد؛ سعی می‌کنم نشانی را خودم تشخیص دهم."
     }
 }
+# When run as:  irm "http://host/ticket/hardware-inventory.php?view=settings&download=oneliner&t=..&k=.." | iex
+# neither ServerUrl nor the token arrive as parameters, but the full URL is still
+# visible in our own command line. Recover all three from it.
+if (-not $ServerUrl -or -not $SetupKey) {
+    $rawCommand = ''
+    try { $rawCommand = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$PID").CommandLine } catch { }
+    if (-not $rawCommand) { try { $rawCommand = [Environment]::CommandLine } catch { } }
+    if ($rawCommand -match '(https?://[^"'']+?/hardware-inventory\.php)\?[^"'']*?[?&]t=(\d+)[^"'']*?[?&]k=([0-9a-f]{64})') {
+        if (-not $ServerUrl) { $ServerUrl = $Matches[1] -replace '/hardware-inventory\.php$', '' }
+        if (-not $SetupStamp) { $SetupStamp = [int]$Matches[2] }
+        if (-not $SetupKey)   { $SetupKey = $Matches[3] }
+        Say 'نشانی و مجوز نصب از همان خط فرمان خوانده شد.'
+    } elseif ($rawCommand -match '(https?://[^"'' ]+?)/hardware-inventory\.php') {
+        if (-not $ServerUrl) { $ServerUrl = $Matches[1] }
+    }
+}
 if (-not $ServerUrl) {
     Bad 'نشانی سامانه را بدهید: -ServerUrl "http://SERVER/ticket"'
 }
@@ -69,6 +87,7 @@ Say "بررسی سامانه: $ServerUrl"
 $probe = $null
 $probeError = ''
 $probeUrl = "$ServerUrl/hardware-inventory.php?hwi_collector_setup=1"
+if ($SetupKey) { $probeUrl += "&t=$SetupStamp&k=$SetupKey" }
 try {
     $probe = Invoke-RestMethod -Uri $probeUrl -Method Get -UseBasicParsing -TimeoutSec 25
 } catch {
@@ -78,7 +97,13 @@ try {
         Bad 'سامانه پیدا شد ولی این حساب اجازهٔ «مدیریت موجودی سخت‌افزار» ندارد. با حساب مدیر سامانه در مرورگر وارد شوید، بعد دوباره اجرا کنید.'
     }
     if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 302) {
-        Bad 'سامانه شما را به صفحهٔ ورود فرستاد. اول در مرورگر با همان آدرس وارد شوید، بعد این اسکریپت را اجرا کنید.'
+        Bad ("سامانه شما را به صفحهٔ ورود فرستاد، یعنی این دستور «مجوز نصب» نداشت.`n" +
+             '  راه درست: خط آماده‌شدهٔ داخل خود سامانه را کپی کنید (رایانه‌ها و شناسنامه ← تنظیمات ← «ساده‌ترین راه»)؛ آن خط مجوز را همراه دارد.`n' +
+             '  اگر آن خط را عوض کرده‌اید، دوباره از سامانه کپی کنید.')
+    }
+    if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 403) {
+        Bad ("مجوز نصب منقضی یا نامعتبر است.`n" +
+             '  خط فرمان را دوباره از سامانه کپی کنید؛ هر خط تا ۷ روز معتبر است.')
     }
 }
 

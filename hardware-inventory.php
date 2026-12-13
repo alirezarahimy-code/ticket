@@ -162,10 +162,37 @@ if (isset($_GET['hwi_selftest'])) {
  * logged-in user with hardware_inventory.manage, so an anonymous visitor gets 403/302.
  */
 if (isset($_GET['hwi_collector_setup'])) {
-    if (function_exists('require_permission')) {
-        require_permission('hardware_inventory.manage');
-    } else {
-        require_login();
+    // Two ways in:
+    //   1. a logged-in manager (the browser) — unchanged;
+    //   2. a short-lived signed token (?k=...&t=...) so a CLIENT PC can learn the
+    //      inbox path without a login. The one-liner used to require cookies the
+    //      client never has, so it always ended in a 302 to the login page.
+    //      The token grants exactly one thing: the inbox path and a version.
+    $hwiSetupToken = (string) ($_GET['k'] ?? '');
+    $hwiSetupStamp = (int) ($_GET['t'] ?? 0);
+    $hwiSetupAuthorized = false;
+    if ($hwiSetupToken !== '' && $hwiSetupStamp > 0) {
+        $ttl = 7 * 24 * 3600; // a week: enough to deploy to a building
+        $skew = 300;
+        $now = time();
+        if (abs($now - $hwiSetupStamp) <= $ttl + $skew) {
+            $secret = (string) cfg('app.key', 'itsm-rate-key');
+            $expected = hash_hmac('sha256', 'hwi-setup|' . $hwiSetupStamp, $secret);
+            $hwiSetupAuthorized = hash_equals($expected, $hwiSetupToken);
+        }
+        if (!$hwiSetupAuthorized) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'error' => 'setup token expired or invalid; ask the manager for a fresh one'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+    if (!$hwiSetupAuthorized) {
+        if (function_exists('require_permission')) {
+            require_permission('hardware_inventory.manage');
+        } else {
+            require_login();
+        }
     }
     $scheme = (function_exists('hwi_is_https') && hwi_is_https()) ? 'https' : 'http';
     $host = (string) ($_SERVER['HTTP_HOST'] ?? '');

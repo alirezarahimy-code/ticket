@@ -976,7 +976,14 @@ function hardware_inventory_render_page(): never
         $hwiInbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
         $hwiInboxShared = $hwiInbox !== '' && (str_starts_with($hwiInbox, '\\\\')
             || str_starts_with($hwiInbox, '//') || preg_match('#^[A-Za-z]:[\\\\/]#', $hwiInbox) === 1);
-        $hwiOneLine = 'irm "' . $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript . '" | iex';
+        // The client PC has no login cookie, so the one-line command must carry a
+        // signed, expiring proof instead. It is computed here, on the authenticated
+        // page, and authorises nothing beyond reading the inbox path.
+        $hwiSetupSecret = function_exists('cfg') ? (string) cfg('app.key', 'itsm-rate-key') : 'itsm-rate-key';
+        $hwiSetupStamp = time();
+        $hwiSetupKey = hash_hmac('sha256', 'hwi-setup|' . $hwiSetupStamp, $hwiSetupSecret);
+        $hwiSetupUrl = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript . '?t=' . $hwiSetupStamp . '&k=' . $hwiSetupKey;
+        $hwiOneLine = 'irm "' . $hwiSetupUrl . '" | iex';
         echo '<section class="hwi-card" style="border-color:#bfe3c8;background:#f6fdf8">'
             . '<div class="hwi-card-head"><h2>ساده‌ترین راه: یک خط روی هر رایانه</h2><span class="badge success">بدون توکن · بدون گواهی · بدون سرویس</span></div>'
             . '<p style="margin:6px 0 10px">روی هر رایانه، PowerShell را با <b>Run as administrator</b> باز کنید و این خط را بچسبانید. '
