@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 785 |
-| خطوط | 197,294 |
-| آدرس‌ها (بلوک) | 9,140 |
+| خطوط | 197,311 |
+| آدرس‌ها (بلوک) | 9,141 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,140 آدرس |
+| باقی‌مانده | 9,141 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -306,7 +306,7 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 291 | 2,310 | 34,453 |
+| `TEST` | TEST | 291 | 2,311 | 34,470 |
 | `TOOL` | TOOL | 174 | 1,575 | 44,301 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
 | `PAGE` | صفحات (ریشه) | 98 | 1,850 | 67,879 |
@@ -2077,7 +2077,7 @@
 </details>
 
 <details>
-<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (139 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>TEST-116</b> — <code>tests/test_hwi_one_line_collector_static.py</code> (156 خط، 11 آدرس، بازبینی‌شده 0/11)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -2089,8 +2089,9 @@
 | `TEST-116.06` | 80–90 | بلوک | `test_the_easy_way_is_visible_on_the_computers_tab` | 0 | ⬜ |
 | `TEST-116.07` | 91–93 | بلوک | `AgentReleaseToolingTest` | 0 | ⬜ |
 | `TEST-116.08` | 94–115 | بلوک | `test_publishers_exist_and_refuse_bad_input` | 0 | ⬜ |
-| `TEST-116.09` | 116–130 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
-| `TEST-116.10` | 131–139 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
+| `TEST-116.09` | 116–129 | بلوک | `test_the_agent_source_uses_no_reserved_keyword_as_` | 0 | ⬜ |
+| `TEST-116.10` | 130–147 | بلوک | `test_a_github_workflow_builds_the_agent_without_a_` | 0 | ⬜ |
+| `TEST-116.11` | 148–156 | بلوک | `test_the_release_notes_send_people_to_the_simple_w` | 0 | ⬜ |
 
 </details>
 

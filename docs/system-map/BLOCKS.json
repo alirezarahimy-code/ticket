@@ -80069,8 +80069,8 @@
             "id": "TEST-116",
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
-            "lines": 139,
-            "file_fingerprint": "16174ec2161b",
+            "lines": 156,
+            "file_fingerprint": "f3b6e6543459",
             "blocks": [
                 {
                     "kind": "block",
@@ -80180,11 +80180,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+                    "anchor": "test_the_agent_source_uses_no_reserved_keyword_as_a_json_key",
                     "line_start": 116,
-                    "line_end": 130,
-                    "lines": 15,
-                    "fingerprint": "ae59ed188524",
+                    "line_end": 129,
+                    "lines": 14,
+                    "fingerprint": "5c86e11fd8c5",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80193,16 +80193,29 @@
                 },
                 {
                     "kind": "block",
+                    "anchor": "test_a_github_workflow_builds_the_agent_without_a_local_machine",
+                    "line_start": 130,
+                    "line_end": 147,
+                    "lines": 18,
+                    "fingerprint": "6aaee3769999",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-116.10"
+                },
+                {
+                    "kind": "block",
                     "anchor": "test_the_release_notes_send_people_to_the_simple_way_first",
-                    "line_start": 131,
-                    "line_end": 139,
+                    "line_start": 148,
+                    "line_end": 156,
                     "lines": 9,
                     "fingerprint": "0ecb6c7fc01d",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-116.10"
+                    "id": "TEST-116.11"
                 }
             ]
         },
