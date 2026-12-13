@@ -243,6 +243,7 @@ docs/EXECUTION-STATUS-1.62.76-FA.md	docs	17	1494
 docs/FOOD-MANUAL-GUEST-FA.md	docs	261	10593
 docs/GUIDE-FA-install-1.63.1.md	docs	304	12135
 docs/GUIDE-FA-install-1.63.2.md	docs	56	3923
+docs/GUIDE-FA-install-full-1.63.12.md	docs	142	6403
 docs/HANDOFF-FA.md	docs	409	64377
 docs/HARDWARE-INVENTORY-1.63.13-AD-FA.md	docs	16	2300
 docs/HARDWARE-INVENTORY-1.63.13-AGENT-FA.md	docs	25	2806
@@ -403,6 +404,7 @@ downloads/FRESH-INSTALL-SCHEMA-1.62.82-UPDATE-NOTE-fa.txt	history-downloads	47	3
 downloads/FULL-PACKAGE-1.62.73-FA.md	history-downloads	23	2027
 downloads/FULL-PACKAGE-1.62.73-R2-FA.md	history-downloads	24	2439
 downloads/GUIDE-FA-install-1.63.1.md	history-downloads	22	1235
+downloads/GUIDE-FA-install-full-1.63.12.md	history-downloads	142	6403
 downloads/LOGGING-1.62.76-SYNC-REPORT-fa.md	history-downloads	137	14802
 downloads/LOGGING-1.62.77-SYNC-REPORT-fa.md	history-downloads	110	11227
 downloads/MAIN-1.62.77-MERGE-REPORT-fa.md	history-downloads	136	9327
@@ -410,7 +412,7 @@ downloads/MANUAL-GUEST-README-FA.md	history-downloads	211	8354
 downloads/ORG-TREE-UPDATE-README-FA-1.62.56-CUMULATIVE.md	history-downloads	9	1486
 downloads/PREWINDOW-CHECKLIST-FA.md	history-downloads	122	7175
 downloads/README-AGGREGATE-UPDATE.md	history-downloads	15	609
-downloads/README-FA-downloads.md	history-downloads	404	23442
+downloads/README-FA-downloads.md	history-downloads	429	24987
 downloads/README-RECOVERY-FA.md	history-downloads	45	2543
 downloads/README-SEED-1.63.3-R1-FA.txt	history-downloads	24	2184
 downloads/RELEASE-ASSETS-1.63.1.txt	history-downloads	133	7878
@@ -433,7 +435,7 @@ downloads/TICKET-HARDENING-1.62.87-UPDATE-NOTE-fa.txt	history-downloads	113	7178
 downloads/TICKET-NUMBER-REPAIR-1.62.83-CHANGE-REPORT-fa.md	history-downloads	172	10838
 downloads/TICKET-NUMBER-REPAIR-1.62.83-UPDATE-NOTE-fa.txt	history-downloads	91	7839
 downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
-downloads/index.html	history-downloads	21	5512
+downloads/index.html	history-downloads	28	6816
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 food-order-import.php	core	480	26762
@@ -683,7 +685,7 @@ tests/.htaccess	tests	1	19
 tests/ArchitectureTest.php	tests	177	4538
 tests/README.md	tests	68	11795
 tests/SecurityTest.php	tests	251	8900
-tests/download_page_helpers.py	tests	117	5457
+tests/download_page_helpers.py	tests	123	5975
 tests/fixture_cd_dashboard_render.php	tests	9	1099
 tests/fixture_cd_history_render.php	tests	12	1399
 tests/fixture_traffic_render.php	tests	18	1313
@@ -909,6 +911,7 @@ tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	182	10082
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
 tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
+tests/test_release_full_1_63_12.py	tests	120	5667
 tests/test_release_notes_popup.js	tests	193	9350
 tests/test_repair_16236_full_source_restore.py	tests	162	7687
 tests/test_request_center_access_matrix_static.py	tests	214	10391
@@ -1028,6 +1031,7 @@ tools/build_full_1_62_94.py	tools	226	12328
 tools/build_full_1_62_95.py	tools	277	17642
 tools/build_full_1_62_97.py	tools	256	14429
 tools/build_full_1_63_1.py	tools	227	10748
+tools/build_full_1_63_12.py	tools	201	10127
 tools/build_full_1_63_1_r14.py	tools	203	9501
 tools/build_full_1_63_3.py	tools	151	9187
 tools/build_manual_guest_package.py	tools	327	13423

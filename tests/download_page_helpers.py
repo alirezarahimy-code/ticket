@@ -72,8 +72,14 @@ def published_package_names() -> list[str]:
         href = html.unescape(raw_href.strip())
         path = unquote(urlsplit(href).path)
         name = Path(path).name
-        if name.lower().endswith(".zip") and name not in names:
-            names.append(name)
+        if not name.lower().endswith(".zip") or name in names:
+            continue
+        # «بستهٔ کامل» کانال دیگری است: درخت سورس برای نصب از صفر، بدون manifest.json
+        # و بدون منطق «نسخهٔ قبل». صفحه می‌تواند کنار بستهٔ آپدیت، لینک نصب از صفر هم
+        # داشته باشد؛ این‌ها در قواعد «فقط جدیدترین بستهٔ به‌روزرسانی» شمرده نمی‌شوند.
+        if name.startswith("ticket-full-"):
+            continue
+        names.append(name)
     return names
 
 

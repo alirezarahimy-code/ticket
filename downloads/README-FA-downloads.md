@@ -26,6 +26,31 @@
 
 ---
 
+## بستهٔ سورس کامل ۱.۶۳.۱۲ — نصب از صفر
+
+**اگر سامانه ندارید یا می‌خواهید نصب اولیهٔ تمیز داشته باشید.**
+
+**[⬇ دانلود بستهٔ کامل ۱.۶۳.۱۲](https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-full-1.63.12-20261205.zip)** ·
+**[SHA-256](https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-full-1.63.12-20261205.zip.sha256)**
+
+```
+نام فایل : ticket-full-1.63.12-20261205.zip
+حجم     : 13,172,852 بایت
+SHA-256 : d250f6ede12ba0cdbbd417d7ceb1c5585c263775f432f14dab21a2d272973c2a
+```
+
+**۱٫۰۵۳ فایل** — درخت کامل برنامه (نه دلتا)، شامل همهٔ اصلاحات تا ۱.۶۳.۱۲
+(۱.۶۳.۱۱ + r7) و `schema.sql` با ۸۷ جدول؛ هیچ `upgrade-*.sql` لازم نیست.
+ماژول ۱.۶۳.۱۳ (موجودی سخت‌افزار) عمداً **در این بسته نیست** و آپدیت جداست.
+
+- `config.php` و `installed.lock` عمداً نیستند؛ `storage/uploads` هم نیست.
+- درخت از کامیت `14291fa` ساخته شد و ۷۵ فایل غیرِ `downloads/` آن بایت‌به‌بایت با
+  بستهٔ تأییدشدهٔ `ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip` یکسان است
+  (نگهبان: `tests/test_release_full_1_63_12.py`).
+- راهنمای نصب از صفر: [`GUIDE-FA-install-full-1.63.12.md`](GUIDE-FA-install-full-1.63.12.md)
+
+---
+
 ## آرشیو بسته‌های قدیمی‌تر
 
 > بخش زیر مستند تاریخی است؛ برای نصب جدید از بستهٔ ۱.۶۳.۲-r21 در ابتدای این فایل استفاده کنید.
