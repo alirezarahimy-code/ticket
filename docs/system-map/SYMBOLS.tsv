@@ -5101,9 +5101,9 @@ main	def	tools/build_release_1_63_11.py	43	tools
 digest	def	tools/build_release_1_63_12.py	80	tools
 write_zip	def	tools/build_release_1_63_12.py	84	tools
 main	def	tools/build_release_1_63_12.py	97	tools
-digest	def	tools/build_release_1_63_13.py	169	tools
-write_zip	def	tools/build_release_1_63_13.py	173	tools
-main	def	tools/build_release_1_63_13.py	186	tools
+digest	def	tools/build_release_1_63_13.py	170	tools
+write_zip	def	tools/build_release_1_63_13.py	174	tools
+main	def	tools/build_release_1_63_13.py	187	tools
 tracked_paths	def	tools/build_release_1_63_4.py	26	tools
 allowed	def	tools/build_release_1_63_4.py	30	tools
 digest	def	tools/build_release_1_63_4.py	31	tools

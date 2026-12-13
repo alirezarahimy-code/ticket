@@ -133,6 +133,7 @@ ADDITIONS = (
     "tools/publish-agent-release.ps1",
     "downloads/AGENT-RELEASE-NOTES-FA.md",
     "docs/HARDWARE-INVENTORY-SIMPLE-FA.md",
+    "docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md",
     "modules/hardware-inventory/agent/START-HERE.ps1",
     "modules/hardware-inventory/agent/START-HERE.cmd",
     "modules/hardware-inventory/agent/HowToInstall-FA.txt",

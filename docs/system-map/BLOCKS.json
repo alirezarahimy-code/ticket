@@ -106317,16 +106317,16 @@
             "id": "TOOL-041",
             "path": "tools\/build_release_1_63_13.py",
             "area": "TOOL",
-            "lines": 267,
-            "file_fingerprint": "06021e4c95df",
+            "lines": 268,
+            "file_fingerprint": "a55f7e99a0c4",
             "blocks": [
                 {
                     "kind": "block",
                     "anchor": "مقدمهٔ فایل",
                     "line_start": 1,
-                    "line_end": 170,
-                    "lines": 170,
-                    "fingerprint": "9a1ea3e5683e",
+                    "line_end": 171,
+                    "lines": 171,
+                    "fingerprint": "445fd8c648e4",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -106339,8 +106339,8 @@
                 {
                     "kind": "block",
                     "anchor": "digest",
-                    "line_start": 171,
-                    "line_end": 174,
+                    "line_start": 172,
+                    "line_end": 175,
                     "lines": 4,
                     "fingerprint": "c581e00793a0",
                     "risk": {
@@ -106352,8 +106352,8 @@
                 {
                     "kind": "block",
                     "anchor": "write_zip",
-                    "line_start": 175,
-                    "line_end": 187,
+                    "line_start": 176,
+                    "line_end": 188,
                     "lines": 13,
                     "fingerprint": "d6bd11ed7a0f",
                     "risk": {
@@ -106365,8 +106365,8 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 188,
-                    "line_end": 267,
+                    "line_start": 189,
+                    "line_end": 268,
                     "lines": 80,
                     "fingerprint": "67edac1b6136",
                     "risk": {

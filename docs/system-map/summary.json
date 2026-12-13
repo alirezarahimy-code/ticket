@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/build_system_map.py",
-  "total_files_indexed": 1682,
-  "total_lines_indexed": 362116,
+  "total_files_indexed": 1683,
+  "total_lines_indexed": 362403,
   "categories": {
     "actions": 17,
     "api": 3,
@@ -11,7 +11,7 @@
     "config": 12,
     "core": 47,
     "cron": 23,
-    "docs": 99,
+    "docs": 100,
     "food-web": 35,
     "history-downloads": 119,
     "history-updates": 430,

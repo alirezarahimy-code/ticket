@@ -255,6 +255,7 @@ docs/HARDWARE-INVENTORY-1.63.13-QUICKSTART-FA.md	docs	77	5483
 docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md	docs	108	16139
 docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md	docs	54	5819
 docs/HARDWARE-INVENTORY-SIMPLE-FA.md	docs	116	6730
+docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md	docs	286	11141
 docs/HEALTH-PROCESS-FA.md	docs	215	12834
 docs/INSTALL-R20-ASSET-TENTER-FA.md	docs	55	4211
 docs/LOGGING-1.62.76-PACKAGE-SCOPE-FA.md	docs	41	3042
@@ -1048,7 +1049,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	141	7264
-tools/build_release_1_63_13.py	tools	266	14393
+tools/build_release_1_63_13.py	tools	267	14443
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894

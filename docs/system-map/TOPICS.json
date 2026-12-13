@@ -65338,12 +65338,12 @@
       "line": 1,
       "anchor": "مقدمهٔ فایل",
       "risk": 2,
-      "lines": 170
+      "lines": 171
     },
     "TOOL-041.02": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 171,
+      "line": 172,
       "anchor": "digest",
       "risk": 0,
       "lines": 4
@@ -65351,7 +65351,7 @@
     "TOOL-041.03": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 175,
+      "line": 176,
       "anchor": "write_zip",
       "risk": 0,
       "lines": 13
@@ -65359,7 +65359,7 @@
     "TOOL-041.04": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 188,
+      "line": 189,
       "anchor": "main",
       "risk": 1,
       "lines": 80
