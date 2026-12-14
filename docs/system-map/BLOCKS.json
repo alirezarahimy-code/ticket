@@ -80829,7 +80829,7 @@
             "path": "tests\/test_hwi_release_r3_static.py",
             "area": "TEST",
             "lines": 146,
-            "file_fingerprint": "87c795ae6a9e",
+            "file_fingerprint": "f777e3c69312",
             "blocks": [
                 {
                     "kind": "block",
@@ -81060,7 +81060,7 @@
                     "line_start": 125,
                     "line_end": 130,
                     "lines": 6,
-                    "fingerprint": "cc80eb357497",
+                    "fingerprint": "505ad94247a8",
                     "risk": {
                         "score": 0,
                         "flags": []

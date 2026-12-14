@@ -722,7 +722,7 @@ PowerShell به‌جای اجرا، «`Root:`» را نشان می‌داد و �
 
 - `docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md`: حجم `1562161` و هش `ff75a92f…a061bb` (کهنه از
   یک ساخت قبلی) → با روش **فایل `.sha256` کنار بسته** جایگزین شد؛ در همان صفحه، حجم
-  `HardwareInventory.Agent.exe` از `39894316` به `39894317` اصلاح شد (عدد واقعی از
+  `HardwareInventory.Agent.exe` از `39894316` به `39894309` اصلاح شد (عدد واقعی از
   Release فعلی)؛ جای‌نگهدارهای `http://SERVER/ticket` به `srv-ticket` تغییر کرد.
 - `docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md`: حجم `1562161` → حذف شد و به تطبیق هش با
   `.sha256` و خط `0 problems` تغییر کرد؛ **گام ۲** حالا خودِ `Test-PowerShellFiles.ps1`

@@ -18,7 +18,7 @@
 
 | فایل | حجم | SHA-256 |
 |---|---:|---|
-| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,592,328 بایت | `5a2c55633f24df7a01a4668610db87718cea450c27223187f606f88863f340c2` |
+| `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip` | 1,592,332 بایت | `a3504d687e7bc0b900716a7aa5c2245afebade450d44d10eed28250caab4d859` |
 
 **بازسازی r2 چه چیزی را رفع می‌کند؟** در r1 تب «رایانه‌ها و شناسنامه» به
 `hardware-inventory.php` بدون پارامتر لینک شده بود؛ چون صفحه پیش‌فرض داشبورد است،
@@ -40,7 +40,7 @@ PowerShell فقط `Root:` نشان می‌داد (چون `$ROOT` در آن پن�
   `tools/hardware-inventory/Update-DocFieldCounts.ps1` BOM و CRLF گرفتند.
 - عددهای کهنهٔ حجم/هش در `HARDWARE-INVENTORY-STEP-BY-STEP-FA.md` و
   `HARDWARE-INVENTORY-EXACT-STEPS-FA.md` حذف شد و جای‌شان تطبیق با فایل `.sha256`
-  آمد؛ اندازهٔ `HardwareInventory.Agent.exe` به `39894317` و حجم بستهٔ Agent
+  آمد؛ اندازهٔ `HardwareInventory.Agent.exe` به `39894309` و حجم بستهٔ Agent
   در `00-INSTALL-1.63.13-FA.txt` به «حدود ۳۴ مگابایت» اصلاح شد.
 - `rev` از `20261205-r2` به `20261214-r3` رفت. جزئیات: بخش ۲۶ گزارش تغییرات.
 

@@ -124,7 +124,7 @@ class DocTruthTests(unittest.TestCase):
 
     def test_step_by_step_doc_quotes_the_real_exe_size_and_server(self) -> None:
         text = STEP.read_text(encoding="utf-8")
-        self.assertIn("39894317", text)
+        self.assertIn("39894309", text)
         self.assertNotIn("http://SERVER/", text)
         self.assertIn("srv-ticket", text)
 

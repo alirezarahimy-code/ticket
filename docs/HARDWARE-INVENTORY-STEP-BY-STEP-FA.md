@@ -149,7 +149,7 @@ $ROOT = 'C:\xampp\htdocs\ticket'
 Get-ChildItem "$ROOT\modules\hardware-inventory\agent\publish\win-x64\" | Select-Object Name, Length
 ```
 
-باید `HardwareInventory.Agent.exe` با حجم **`39894317`** بایت (حدود ۴۰ مگابایت)
+باید `HardwareInventory.Agent.exe` با حجم **`39894309`** بایت (حدود ۴۰ مگابایت)
 در میان آن‌ها باشد. اگر حجم متفاوت بود، ZIP ناقص استخراج شده.
 
 **چرا این مسیر؟**
