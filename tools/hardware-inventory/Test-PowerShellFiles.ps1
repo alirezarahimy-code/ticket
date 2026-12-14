@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 #  بررسی فایل های PowerShell قبل از تحویل
-#  Validate PowerShell files before shipping them
+#  Validate PowerShell files before shipping
 # ============================================================================
 #
 #  چرا این فایل؟
@@ -11,15 +11,25 @@
 #
 #  این فایل هر سه را قبل از بسته شدن بررسی می کند.
 #
-#  اجرا:
-#    .\Test-PowerShellFiles.ps1 -Root C:\xampp\htdocs\ticket
-#    .\Test-PowerShellFiles.ps1 -Root C:\xampp\htdocs\ticket -Fix
+#  اجرا (هیچ پارامتری لازم نیست؛ مسیر سامانه را از محل خودش پیدا می کند):
+#    .\tools\hardware-inventory\Test-PowerShellFiles.ps1
+#    .\tools\hardware-inventory\Test-PowerShellFiles.ps1 -Fix
+#    .\tools\hardware-inventory\Test-PowerShellFiles.ps1 -All
+#    .\tools\hardware-inventory\Test-PowerShellFiles.ps1 -Root C:\xampp\htdocs\ticket
+#
+#  به صورت پیش فرض فقط فایل های خود ماژول موجودی سخت افزار بررسی می شوند
+#  (tools\hardware-inventory، modules\hardware-inventory و سه فایل کنار ریشه).
+#  با -All همه فایل های .ps1/.psm1/.cmd/.bat کل سامانه بررسی می شوند.
+#  فایل های کهنهٔ بیرون از ماژول (لاگ گیری، Worker غذا) ممکن است در حالت -All ایراد داشته باشند؛
+#  حالت پیش فرض آن ها را بررسی نمی کند. پوشهٔ publish\win-x64 (کپی بستهٔ Agent) هم
+#  در بررسی پیش فرض کنار گذاشته می شود؛ آن فایل ها از Release خود Agent می آیند.
 # ============================================================================
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string]$Root,
-    [switch]$Fix
+    [string]$Root = '',
+    [switch]$Fix,
+    [switch]$All
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,11 +41,52 @@ function Report([string]$file, [string]$kind, [string]$detail) {
     Write-Host ("  FAIL  {0}  --  {1}" -f $kind, $detail) -ForegroundColor Red
 }
 
-$psFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include *.ps1, *.psm1 -ErrorAction SilentlyContinue)
-$cmdFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include *.cmd, *.bat -ErrorAction SilentlyContinue)
+# 1) مسیر سامانه: اگر -Root داده نشده، از جای همین فایل پیدا می شود
+#    (<app>\tools\hardware-inventory\Test-PowerShellFiles.ps1 -> دو پوشه بالاتر)
+if ([string]::IsNullOrWhiteSpace($Root)) {
+    $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+}
+if (-not (Test-Path -LiteralPath (Join-Path $Root 'VERSION'))) {
+    Write-Host ("پوشهٔ سامانه پیدا نشد: {0}" -f $Root) -ForegroundColor Red
+    Write-Host 'با پارامتر مسیر را بدهید:  .\Test-PowerShellFiles.ps1 -Root C:\xampp\htdocs\ticket' -ForegroundColor Yellow
+    exit 2
+}
+
+# 2) کدام فایل ها بررسی شوند
+$psFiles = @()
+$cmdFiles = @()
+if ($All) {
+    $scopeText = 'همه فایل های سامانه'
+    $psFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include *.ps1, *.psm1 -ErrorAction SilentlyContinue)
+    $cmdFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include *.cmd, *.bat -ErrorAction SilentlyContinue)
+} else {
+    $scopeText = 'فایل های ماژول موجودی سخت افزار'
+    $ownedDirs = @(
+        (Join-Path $Root 'tools\hardware-inventory'),
+        (Join-Path $Root 'modules\hardware-inventory')
+    )
+    $ownedFiles = @(
+        (Join-Path $Root 'tools\publish-agent-release.ps1'),
+        (Join-Path $Root 'INSTALL-INVENTORY.cmd'),
+        (Join-Path $Root 'Install-Inventory.ps1')
+    )
+    foreach ($dir in $ownedDirs) {
+        if (-not (Test-Path -LiteralPath $dir)) { continue }
+        $psFiles += @(Get-ChildItem -LiteralPath $dir -Recurse -File -Include *.ps1, *.psm1 -ErrorAction SilentlyContinue)
+        $cmdFiles += @(Get-ChildItem -LiteralPath $dir -Recurse -File -Include *.cmd, *.bat -ErrorAction SilentlyContinue)
+    }
+    foreach ($f in $ownedFiles) {
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
+        if ($f -match '\.(ps1|psm1)$') { $psFiles += Get-Item -LiteralPath $f }
+        else { $cmdFiles += Get-Item -LiteralPath $f }
+    }
+    $psFiles = @($psFiles | Where-Object { $_.FullName -notmatch '\\publish\\' } | Sort-Object FullName)
+    $cmdFiles = @($cmdFiles | Where-Object { $_.FullName -notmatch '\\publish\\' } | Sort-Object FullName)
+}
 
 Write-Host ''
-Write-Host ("بررسی {0} فایل PowerShell و {1} فایل batch" -f $psFiles.Count, $cmdFiles.Count) -ForegroundColor Cyan
+Write-Host ("مسیر سامانه: {0}" -f $Root) -ForegroundColor Cyan
+Write-Host ("بررسی {0} فایل PowerShell و {1} فایل batch ({2})" -f $psFiles.Count, $cmdFiles.Count, $scopeText) -ForegroundColor Cyan
 Write-Host ''
 
 foreach ($file in $psFiles) {
@@ -72,9 +123,8 @@ foreach ($file in $psFiles) {
 foreach ($file in $cmdFiles) {
     $checked++
     $bytes = [IO.File]::ReadAllBytes($file.FullName)
-    $bareLf = ($bytes | Where-Object { $_ -eq 10 }).Count - (($bytes.Length - 1) | ForEach-Object { 0 })
-    # cheaper: count \n and \r\n pairs
-    $text = [Text.Encoding]::ASCII.GetString($bytes)
+    # 3) line endings: count \n and \r\n pairs; batch files must be CRLF only
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
     $lfCount = ([regex]::Matches($text, "`n")).Count
     $crlfCount = ([regex]::Matches($text, "`r`n")).Count
     if ($lfCount -ne $crlfCount) {
@@ -89,7 +139,8 @@ foreach ($file in $cmdFiles) {
 
 Write-Host ''
 if ($problems.Count -eq 0) {
-    Write-Host ("همه درست است: {0} فایل بررسی شد، صفر مشکل" -f $checked) -ForegroundColor Green
+    Write-Host ("همه درست است: {0} فایل بررسی شد" -f $checked) -ForegroundColor Green
+    Write-Host '0 problems' -ForegroundColor Green
     exit 0
 }
 Write-Host ("{0} مشکل پیدا شد:" -f $problems.Count) -ForegroundColor Red

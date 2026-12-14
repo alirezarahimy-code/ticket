@@ -29,7 +29,9 @@
 ```
 
 > از اینجا به بعد هر جا `$ROOT` نوشته‌ام، یعنی همان مسیری که `True` داد.
-> برای سادگی یک بار تعریفش کنید و تا آخر همان پنجرهٔ PowerShell باز بماند:
+> **مهم:** هر پنجرهٔ PowerShell تازه، حافظه‌اش خالی است. پس در هر جایی که یک
+> پنجرهٔ تازه باز می‌کنید، **اول همان خط زیر را بزنید** تا `$ROOT` تعریف شود.
+> (در همهٔ دستورهای این سند، هر جا لازم بوده این خط هم آمده است.)
 
 ```
 ▶️ $ROOT = 'C:\xampp\htdocs\ticket'
@@ -43,36 +45,64 @@
 
 **روی SERVER**
 
+فایل بسته و فایل `.sha256` کنارش را در پوشهٔ Downloads بگذارید. بعد:
+
 ```
-▶️ Get-FileHash "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip" -Algorithm SHA256
-▶️ (Get-Item "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip").Length
+▶️ $zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip"
+▶️ (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+▶️ (Get-Content "$zip.sha256") -split '\s+' | Select-Object -First 1
+▶️ (Get-Item $zip).Length
 ```
 
-✅ باید ببینید:
-- `1562161` (یا عددی که در پیام همراه بسته نوشته شده)
-- SHA-256 که با آن یکی باشد
+✅ خط اول و خط دوم باید **دقیقاً یکی** باشند (هر دو ۶۴ کاراکتر هگز).
+خط سوم فقط حجم است؛ همین که فایلی با این حجم ساخته شد کافی است.
+اگر دو هش یکی نبود، دانلود ناقص است: دوباره دانلود کنید و نصب نکنید.
 
 سپس بسته را از همان مسیری که همیشه نصب می‌کنید نصب کنید.
 
-✅ بعد از نصب، در سامانه: `VERSION` باید `1.63.13` باشد.
+✅ بعد از نصب، در سامانه باید `VERSION` برابر `1.63.13` باشد. در PowerShell:
 
 ```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
 ▶️ Get-Content "$ROOT\VERSION"
 ```
 ✅ `1.63.13`
 
 ---
 
-## گام ۲: بررسی اینکه ابزار توزیع سر جایش هست
+## گام ۲: بررسی اینکه ابزارها سر جایش هست و سالم‌اند
 
-**روی SERVER**
+**روی SERVER** — پنجرهٔ PowerShell با دسترسی Administrator. این بلوک را یک‌جا بزنید
+(خط اول `$ROOT` را دوباره تعریف می‌کند، پس در پنجرهٔ تازه هم کار می‌کند):
 
 ```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
 ▶️ Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"
+▶️ Test-Path "$ROOT\tools\hardware-inventory\Test-PowerShellFiles.ps1"
 ```
-✅ `True`
+✅ هر دو باید `True` باشند.
 
-اگر `False` بود: بستهٔ گام ۱ نصب نشده. **به گام ۱ برگردید، ادامه ندهید.**
+اگر یکی `False` بود: بستهٔ گام ۱ نصب نشده. **به گام ۱ برگردید، ادامه ندهید.**
+
+بعد سلامت همهٔ فایل‌های PowerShell ماژول را بررسی کنید. این ابزار خودش مسیر
+سامانه را از محل فایل پیدا می‌کند، پس `-Root` لازم نیست:
+
+```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
+▶️ cd "$ROOT"
+▶️ .\tools\hardware-inventory\Test-PowerShellFiles.ps1
+```
+✅ دو خط آخر باید این باشد (خروجی سبز):
+
+```
+همه درست است: 23 فایل بررسی شد
+0 problems
+```
+
+> اگر تعداد فایل کمی فرق داشت اشکالی ندارد؛ مهم خط `0 problems` است.
+> اگر `-Root ""` را هم بدهید، اسکریپت حالا خطا نمی‌دهد و مسیر خودش را برمی‌دارد.
+> اگر در صفحه `Root:` دیدید، یعنی PowerShell منتظر مقدار پارامتر است؛ `Ctrl+C`
+> بزنید و همان فرمان بالا را بدون `-Root` اجرا کنید.
 
 ---
 
@@ -109,6 +139,7 @@
 **روی SERVER**
 
 ```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
 ▶️ cd "$ROOT\tools\hardware-inventory"
 ▶️ .\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -WhatIf
 ```
@@ -147,6 +178,8 @@
 **روی SERVER** — فقط اگر گام ۴ بی‌مشکل بود:
 
 ```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
+▶️ cd "$ROOT\tools\hardware-inventory"
 ▶️ .\Deploy-ToDomain.ps1 -DomainNetbios "CORP"
 ```
 
@@ -212,6 +245,7 @@
 ✅ بررسی:
 
 ```
+▶️ $ROOT = 'C:\xampp\htdocs\ticket'
 ▶️ cd "$ROOT"
 ▶️ C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"
 ```
@@ -315,7 +349,7 @@
 
 در صفحه: دکمهٔ **«دریافت و پردازش شناسنامه‌ها»** را بزنید.
 
-✅ پیام سبز: «... شناسنامه پردازش شد»
+✅ پیام سبز مثل: «12 شناسنامهٔ انتخاب‌شده پردازش شد» (عدد جلوتر تعداد واقعی است)
 
 سپس ستون‌های بالا: **کلی** باید نزدیک ۲۰۰ باشد.
 
@@ -389,17 +423,20 @@
 
 | گام | کجا | دستور | چه باید ببینید |
 |---:|---|---|---|
-| ۱ | SERVER | نصب بستهٔ `1,62xxxxx` بایتی | `VERSION` = `1.63.13` |
-| ۲ | SERVER | `Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"` | `True` |
-| ۳ | SERVER | `Get-Module -ListAvailable ActiveDirectory` | یک خط |
-| ۴ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -WhatIf` | بدون `متوقف شد` |
-| ۵ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP"` | «اشتراک ساخته شد» ×۲ |
-| ۶ | SERVER | `Get-SmbShare -Name 'hwi-tools$','hwi-inbox$'` | دو خط |
-| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache | `hwi_inbox_dir()` = `\\SERVER\hwi-inbox$` |
-| ۸ | SERVER | `gpmc.msc` ← ۷ کلیک | خط `powershell.exe` در Startup |
-| ۹ | SERVER | Link GPO به OU | آیکون لینک |
-| ۱۰ | SERVER | `Invoke-Command ... gpupdate /force` | `Updating policy...` |
-| ۱۱ | SERVER | `(Get-ChildItem C:\hwi-inbox -Filter *.json).Count` | نزدیک ۲۰۰ |
-| ۱۲ | مرورگر | «دریافت و پردازش شناسنامه‌ها» | پیام سبز |
+| ۱ | SERVER | مقایسهٔ هش فایل بسته با فایل `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip.sha256` و نصب بسته | `Get-Content "$ROOT\VERSION"` = `1.63.13` |
+| ۲ | SERVER | `Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"` و `Test-Path "$ROOT\tools\hardware-inventory\Test-PowerShellFiles.ps1"` و بعد `.\tools\hardware-inventory\Test-PowerShellFiles.ps1` | دو `True` و خط `0 problems` |
+| ۳ | SERVER | `Get-Module -ListAvailable -Name ActiveDirectory \| Select-Object Name, Version` | یک خط با `ActiveDirectory` |
+| ۴ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -WhatIf` | بدون خط `متوقف شد` |
+| ۵ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP"` | دو خط `اشتراک ساخته شد` |
+| ۶ | SERVER | `Get-SmbShare -Name 'hwi-tools$','hwi-inbox$' \| Format-Table Name, Path` | دو خط: `hwi-tools$` و `hwi-inbox$` |
+| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache + `C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"` | `\\srv-ticket\hwi-inbox$` |
+| ۸ | SERVER | `gpmc.msc` ← ۷ کلیک (جدول گام ۸) | خط `powershell.exe` در Startup |
+| ۹ | SERVER | Link GPO به OU رایانه‌ها | آیکون لینک زیر OU |
+| ۱۰ | SERVER | `$pcs = (Get-ADComputer -Filter 'Enabled -eq $true' -SearchBase 'OU=Workstations,OU=Corp,DC=corp,DC=local').Name` سپس `Invoke-Command -ComputerName $pcs -ScriptBlock { gpupdate /force } -ThrottleLimit 30 -ErrorAction SilentlyContinue` | خط `Updating policy...` برای هر رایانهٔ روشن |
+| ۱۱ | SERVER | `(Get-ChildItem 'C:\hwi-inbox' -Filter *.json).Count` | عددی که به ۲۰۰ نزدیک می‌شود |
+| ۱۲ | مرورگر | دکمهٔ «دریافت و پردازش شناسنامه‌ها» | پیام سبز «N شناسنامهٔ انتخاب‌شده پردازش شد» |
+| ۱۳ | SERVER | `$all \| Where-Object { $sent -notcontains $_ }` (فهرست گام ۱۳) | نام رایانه‌های گم‌شده |
+| ۱۴ | SERVER | `icacls C:\hwi-inbox` | شامل `Everyone:(OI)(CI)(W)` |
+| ۱۵ | CLIENT | `gpresult /r /scope computer \| Select-String "Ticket Hardware"` | نام GPO |
 
 **روی هیچ CLIENT دستوری اجرا نمی‌شود. صفر بار.**

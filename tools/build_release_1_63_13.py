@@ -128,6 +128,7 @@ ADDITIONS = (
     "tests/test_hwi_handover_print_runtime.php",
     "tests/test_hwi_tab_routing_static.py",
     "tests/test_hwi_one_line_collector_static.py",
+    "tests/test_hwi_release_r3_static.py",
     "tools/hardware-inventory/one-line-collector.ps1",
     "tools/publish-agent-release.py",
     "tools/publish-agent-release.ps1",

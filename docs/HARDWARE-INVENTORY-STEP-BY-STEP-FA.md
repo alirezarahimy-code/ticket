@@ -24,21 +24,24 @@
 
 ## مرحلهٔ ۱ — نصب بستهٔ به‌روزرسانی
 
-1. فایل جدید را دانلود کنید:
-   `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip`
-2. قبل از نصب، حجم و هش را چک کنید (این دو باید **دقیقاً** یکی باشند):
+1. دو فایل جدید را دانلود کنید (ZIP و فایل `.sha256` کنارش):
+   - `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip`
+   - `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip.sha256`
+2. قبل از نصب، هش فایل را با همان مقداری که در فایل `.sha256` است مقایسه کنید:
 
 ```powershell
-Get-FileHash .\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip -Algorithm SHA256
-(Get-Item .\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip).Length
+$zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip"
+(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+(Get-Content "$zip.sha256") -split '\s+' | Select-Object -First 1
+(Get-Item $zip).Length
 ```
 
 | مورد | مقدار درست |
 |---|---|
-| حجم | `1562161` بایت |
-| SHA-256 | `ff75a92f4c7db64b5a85f3644b774b976f9613ebe4a7d9ffe515009884a061bb` |
+| SHA-256 | همان رشتهٔ ۶۴ کاراکتریِ داخل فایل `.sha256` — دو خط اول باید یکی باشند |
+| حجم | عددی که خط سوم چاپ می‌کند (کنار فایل `.sha256` هم در پیام همراه بسته نوشته شده) |
 
-اگر فرق داشت، دانلود ناقص است. **دوباره دانلود کنید، نصب نکنید.**
+اگر دو هش یکی نبود، دانلود ناقص است. **دوباره دانلود کنید، نصب نکنید.**
 
 3. بسته را از مسیر همیشگی سامانه نصب کنید
    (`سامانه ← به‌روزرسانی سامانه`، یا روشی که همیشه استفاده می‌کنید).
@@ -62,7 +65,7 @@ C:\wamp64\www\ticket
 ```
 
 برای اطمینان: در مرورگر آدرسی که باز می‌کنید را ببینید.
-اگر `http://SERVER/ticket/` است، پوشه معمولاً `…\htdocs\ticket` است.
+اگر `http://srv-ticket/ticket/` است، پوشه معمولاً `...\htdocs\ticket` است.
 
 آن را در یک **PowerShell با دسترسی Administrator** امتحان کنید:
 
@@ -74,6 +77,9 @@ Test-Path 'C:\xampp\htdocs\ticket\VERSION'
 تا `True` بدهد.
 
 > ⚠️ از این به بعد، هر جا `$ROOT` نوشته‌ام، منظور همین مسیری است که `True` داد.
+> **نکتهٔ مهم:** PowerShell در هر پنجرهٔ تازه، متغیرهای قبلی را به یاد نمی‌آورد.
+> پس در هر مرحله‌ای که پنجرهٔ تازه باز کردید، خط `$ROOT = …` را همان‌جا هم می‌بینید
+> و باید با آن مرحله یک‌جا اجرا شود.
 
 ---
 
@@ -83,7 +89,7 @@ Test-Path 'C:\xampp\htdocs\ticket\VERSION'
 در PowerShell (Administrator) بزنید:
 
 ```powershell
-$ROOT = 'C:\xampp\htdocs\ticket'   # ← مسیر خودتان
+$ROOT = 'C:\xampp\htdocs\ticket'   # ← اگر مسیر دیگری است، همان را بگذارید
 Get-ChildItem "$ROOT\modules\hardware-inventory\agent\" -Filter "START-HERE*"
 Get-ChildItem "$ROOT\modules\hardware-inventory\agent\" -Filter "HowToInstall*"
 ```
@@ -97,6 +103,17 @@ HowToInstall-FA.txt
 ```
 
 **اگر نبودند:** یعنی بستهٔ به‌روزرسانی نصب نشده. به مرحلهٔ ۱ برگردید.
+
+بعد سلامت همهٔ فایل‌های PowerShell ماژول را چک کنید (باز هم با `$ROOT` همان بلوک):
+
+```powershell
+$ROOT = 'C:\xampp\htdocs\ticket'
+Set-Location "$ROOT"
+.\tools\hardware-inventory\Test-PowerShellFiles.ps1
+```
+
+باید آخر خروجی، سبز، بنویسد: `0 problems`.
+این ابزار خودش مسیر سامانه را از محل فایلش پیدا می‌کند، پس `-Root` دادن لازم نیست.
 
 > این سه فایل **هیچ کاری نمی‌کنند** مگر اینکه خودتان اجرا کنید.
 > فقط روی دیسک منتظر هستند. بی‌خطرند.
@@ -112,24 +129,27 @@ HowToInstall-FA.txt
 2. یک پوشه درست کنید:
 
 ```powershell
+$ROOT = 'C:\xampp\htdocs\ticket'
 New-Item -ItemType Directory -Force -Path "$ROOT\modules\hardware-inventory\agent\publish\win-x64"
 ```
 
 3. **همهٔ** محتوای پوشهٔ استخراج‌شده را داخل آن کپی کنید:
 
 ```powershell
+$ROOT = 'C:\xampp\htdocs\ticket'
 # مسیر پوشه‌ای که استخراج کردید را جایگزین کنید:
-$SRC = 'C:\Users\YOU\Downloads\HardwareInventory.Agent-1.63.13-win-x64'
+$SRC = "$env:USERPROFILE\Downloads\HardwareInventory.Agent-1.63.13-win-x64"
 Copy-Item "$SRC\*" "$ROOT\modules\hardware-inventory\agent\publish\win-x64\" -Recurse -Force
 ```
 
 4. چک کنید:
 
 ```powershell
+$ROOT = 'C:\xampp\htdocs\ticket'
 Get-ChildItem "$ROOT\modules\hardware-inventory\agent\publish\win-x64\" | Select-Object Name, Length
 ```
 
-باید `HardwareInventory.Agent.exe` با حجم **`39894316`** بایت (حدود ۴۰ مگابایت)
+باید `HardwareInventory.Agent.exe` با حجم **`39894317`** بایت (حدود ۴۰ مگابایت)
 در میان آن‌ها باشد. اگر حجم متفاوت بود، ZIP ناقص استخراج شده.
 
 **چرا این مسیر؟**
@@ -143,13 +163,13 @@ Get-ChildItem "$ROOT\modules\hardware-inventory\agent\publish\win-x64\" | Select
 Agent به این آدرس POST می‌کند:
 
 ```
-http://SERVER/ticket/api/hardware-inventory.php
+http://srv-ticket/ticket/api/hardware-inventory.php
 ```
 
 در مرورگر همان رایانهٔ سرور، این را باز کنید:
 
 ```
-http://SERVER/ticket/api/hardware-inventory.php
+http://srv-ticket/ticket/api/hardware-inventory.php
 ```
 
 **باید JSON برگرداند** (چیزی شبیه `{"ok":false,"error":"…"}`).
@@ -163,10 +183,10 @@ http://SERVER/ticket/api/hardware-inventory.php
 
 ## مرحلهٔ ۶ — اجرای START-HERE
 
-1. در Explorer به این پوشه بروید:
+1. در Explorer به این پوشه بروید (در نوار آدرس Explorer همان را بچسبانید):
 
 ```
-$ROOT\modules\hardware-inventory\agent\
+C:\xampp\htdocs\ticket\modules\hardware-inventory\agent\
 ```
 
 2. روی `START-HERE.cmd` **راست‌کلیک** کنید ← `Run as administrator`.
@@ -179,7 +199,7 @@ $ROOT\modules\hardware-inventory\agent\
 4. اولین سؤال: **نشانی سامانه**. بزنید و Enter:
 
 ```
-http://SERVER/ticket
+http://srv-ticket/ticket
 ```
 
 (بدون `/hardware-inventory.php` در آخر. بدون `/api`.)
@@ -213,7 +233,7 @@ http://SERVER/ticket
 یا مستقیم:
 
 ```
-http://SERVER/ticket/hardware-inventory.php?view=computers
+http://srv-ticket/ticket/hardware-inventory.php?view=computers
 ```
 
 2. اگر رایانه در فهرست نیست، برای برداشت فوری:
@@ -276,7 +296,7 @@ Restart-Service TicketHardwareInventory
 
 ```
 مرحله ۰  فایل‌های قدیمی را پاک کن
-مرحله ۱  بستهٔ 1562161 بایتی را نصب کن → نسخه باید ۱.۶۳.۱۳ شود
+مرحله ۱  بستهٔ ۱.۶۳.۱۳ را بعد از تطبیق هش با فایل .sha256 نصب کن → نسخه باید ۱.۶۳.۱۳ شود
 مرحله ۲  مسیر سامانه را پیدا کن (Test-Path …\VERSION → True)
 مرحله ۳  مطمئن شو START-HERE.cmd سر جایش ساخته شده
 مرحله ۴  Agent را در publish\win-x64 کپی کن

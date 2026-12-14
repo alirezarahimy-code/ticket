@@ -682,3 +682,65 @@ irm "http://SERVER/ticket/hardware-inventory.php?view=settings&download=oneliner
 (بدون AgentId/توکن/ورودی اجباری)، مجوزدار بودن نقطهٔ پایانی و نبود دادهٔ ناوگان در آن،
 سرو شدن اسکریپت از مسیر ماژول (نه `tools/` که بسته است)، دیده‌شدن کارت ساده، و
 وجود ابزار انتشار Release با اعتبارسنجی.
+
+---
+
+## ۲۶. بازسازی r3 (۲۰۲۶-۱۲-۱۴) — رفع سه ایراد ابزار بررسی و مستندها
+
+**بازخورد کارفرما (گام ۳ اجرای مستند):** «تست پد ها یک بار ترو شد ولی بعد دوباره فالس هستش» —
+یعنی `Test-Path` دو ابزار `True` داد، ولی اجرای `.\tools\hardware-inventory\Test-PowerShellFiles.ps1 -Root "$ROOT"`
+جوابی نداد و فقط علامت `Root:` آمد.
+
+ریشه: `$ROOT` در PowerShell **داخل هر پنجرهٔ تازهٔ تازه تعریف نشده است**. مستند `$ROOT` را
+یک‌بار در ابتدا تعریف می‌کرد و بعد در گام ۳ به پنجرهٔ تازه ارجاع می‌داد؛ آن‌جا مقدار
+`$ROOT` خالی بود و دستور به `-Root ""` تبدیل می‌شد. چون پارامتر `$Root` اجباری بود،
+PowerShell به‌جای اجرا، «`Root:`» را نشان می‌داد و منتظر مقدار می‌ماند. فایل‌ها سر
+جایشان بودند؛ `Test-Path` درست `True` گفته بود.
+
+### ۲۶.۱ `Test-PowerShellFiles.ps1` — دیگر پارامتر اجباری ندارد
+
+- `$Root` اختیاری شد و اگر داده نشود، مسیر سامانه از محل خود فایل پیدا می‌شود
+  (`Test-PowerShellFiles.ps1` در `<app>\tools\hardware-inventory\` → دو پوشه بالاتر = `<app>`).
+  اگر `VERSION` در آن مسیر نبود، با پیام روشن خطا می‌دهد (کد خروج ۲).
+- دامنهٔ بررسی پیش‌فرض **فایل‌های خود ماژول موجودی سخت‌افزار** است (۲۳ فایل:
+  `tools\hardware-inventory\`، `modules\hardware-inventory\` و سه فایل کنار ریشه) تا
+  خروجی روی سامانهٔ زنده «`0 problems`» باشد. سوئیچ `-All` همهٔ `.ps1/.psm1/.cmd/.bat`
+  کل سامانه را بررسی می‌کند (فایل‌های کهنهٔ بیرون از ماژول — لاگ‌گیری و Worker غذا —
+  ممکن است در این حالت ایراد داشته باشند و در پیام هشدار ذکر شده است).
+- خط خروجی ثابت شد: بالا «همه درست است: N فایل بررسی شد» و خط بعدی «`0 problems`» —
+  همان جمله‌ای که مستندها می‌گویند.
+
+### ۲۶.۲ سه فایل در دامنهٔ ماژول با انکودینگ/خط پایان درست
+
+| فایل | قبل | بعد |
+|---|---|---|
+| `INSTALL-INVENTORY.cmd` | خط پایان LF | CRLF (`cmd.exe` درست می‌خواند) |
+| `tools/publish-agent-release.ps1` | بدون BOM و LF | UTF-8 BOM + CRLF |
+| `tools/hardware-inventory/Update-DocFieldCounts.ps1` | بدون BOM و LF | UTF-8 BOM + CRLF |
+
+### ۲۶.۳ عددهای نادرست مستندها
+
+- `docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md`: حجم `1562161` و هش `ff75a92f…a061bb` (کهنه از
+  یک ساخت قبلی) → با روش **فایل `.sha256` کنار بسته** جایگزین شد؛ در همان صفحه، حجم
+  `HardwareInventory.Agent.exe` از `39894316` به `39894317` اصلاح شد (عدد واقعی از
+  Release فعلی)؛ جای‌نگهدارهای `http://SERVER/ticket` به `srv-ticket` تغییر کرد.
+- `docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md`: حجم `1562161` → حذف شد و به تطبیق هش با
+  `.sha256` و خط `0 problems` تغییر کرد؛ **گام ۲** حالا خودِ `Test-PowerShellFiles.ps1`
+  را هم اجرا می‌کند و هر بلوک دستور `$ROOT = …` را در خودش دارد تا در پنجرهٔ تازه هم کار کند؛
+  جدول خلاصهٔ یک‌صفحه‌ای کامل و بدون «...» شد (۱۵ ردیف، همهٔ دستورها کامل).
+- `00-INSTALL-1.63.13-FA.txt`: «حدود ۷۶ مگابایت» برای بستهٔ Agent → «حدود ۳۴ مگابایت»
+  (حجم واقعی دارایی Release: ۳۴٬۵۶۰٬۶۱۶ بایت).
+
+### ۲۶.۴ بستهٔ Agent روی Release
+
+آخرین دارایی Release (`agent-1.63.13-win-x64`) از `ce26559` ساخته شده بود و اصلاح
+`aa96305` (BOM و CRLF فایل `START-HERE.ps1`) را نداشت؛ اجرای مجدد workflow
+ (`workflow_dispatch`) که فقط در `workflow_dispatch`/تگ `agent-build-*` به Release
+ می‌چسبد، این کار را انجام می‌دهد.
+
+### ۲۶.۵ آزمون
+
+`tests/test_hwi_one_line_collector_static.py` و نگهبان‌های بستهٔ ۱٫۶۳٫۱۳ سبز؛
+`tools/hardware-inventory/Test-PowerShellFiles.ps1` دیگر `[Parameter(Mandatory = $true)]`
+ندارد و `-Root`/`-Fix`/`-All` دارد. عدد `205 فایل` و هش بسته در `downloads/README-FA-downloads.md`
+پس از این بازسازی به‌روزرسانی می‌شود.

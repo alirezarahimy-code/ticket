@@ -1,4 +1,4 @@
-# Keeps the field counts in the Persian documentation aligned with Profile.php.
+﻿# Keeps the field counts in the Persian documentation aligned with Profile.php.
 #
 # The sheet is a contract (79 fields): the code owns the catalog and this script owns
 # the numbers that are written in the guides. Run it after any catalog change:
