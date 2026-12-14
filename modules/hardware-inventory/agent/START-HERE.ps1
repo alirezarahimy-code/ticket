@@ -8,12 +8,12 @@
 #  این فایل سه کار را خودش انجام میدهد و هیچکدام را از شما نمیپرسد:
 #
 #    1. دسترسی Administrator میگیرد
-#    2. نشانی سامانه را یکبار میپرسد و ذخیره میکند (بار بعد نمیپرسد)
+#    2. نشانی HTTPS سامانه را یکبار میپرسد و ذخیره میکند (بار بعد نمیپرسد)
 #    3. اگر روی خود سرور اجرا شود: شناسه و توکن را خودکار از سامانه میگیرد
 #       اگر روی رایانهٔ دیگر: دقیقاً میگوید کدام صفحه را باز کنید
 #
-#  اگر هیچکدام ممکن نشد، مسیر بدون توکن (Collector) را پیشنهاد میدهد که
-#  همان نتیجه را میدهد: شناسنامه رایانه در سامانه دیده میشود.
+#  اگر ثبت Agent ممکن نشد، نصب را متوقف میکند. Collector Legacy فقط از فرمان
+#  مجاز و کوتاه‌عمر صفحهٔ تنظیمات اجرا میشود و این نصب‌کننده آن را دور نمیزند.
 # ============================================================================
 
 [CmdletBinding()]
@@ -22,7 +22,6 @@ param(
     [string]$PhpPath = '',
     [string]$AgentId = '',
     [string]$Token = '',
-    [switch]$UseCollector,
     [switch]$Uninstall,
     [switch]$WhatIf
 )
@@ -109,7 +108,6 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     Write-Host '[Inventory] درخواست دسترسی Administrator...' -ForegroundColor Yellow
     $restart = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
     if ($ServerUrl)   { $restart += @('-ServerUrl',  "`"$ServerUrl`"") }
-    if ($UseCollector){ $restart += '-UseCollector' }
     if ($Uninstall)   { $restart += '-Uninstall' }
     try {
         Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $restart -Wait
@@ -188,25 +186,40 @@ if ([string]::IsNullOrWhiteSpace($ServerUrl)) {
     Write-Host ' Enter the Ticket address and press Enter.' -ForegroundColor White
     Write-Host ''
     Write-Host '  یعنی همان آدرسی که در مرورگر باز میکنید، بدون /hardware-inventory.php' -ForegroundColor DarkGray
-    Write-Host '  مثال: http://srv-ticket/ticket     مثال: https://ticket.local' -ForegroundColor DarkGray
+    Write-Host '  مثال: https://ticket.example.local/ticket' -ForegroundColor DarkGray
     Write-Host ''
     $ServerUrl = Read-Host ' نشانی / Address'
 }
-$ServerUrl = ([string]$ServerUrl).Trim().Trim('"').TrimEnd('/')
-if ($ServerUrl -match '^https?://(localhost|127\.0\.0\.1|\[::1\])([:/]|$)') {
-    Stop-Here "نشانی "localhost" یا 127.0.0.1 دادهاید. این آدرس یعنی "همین رایانه"." `
-        "اگر روی خودِ سرور هستید، این درست است و ادامه میدهد.`n  اگر روی رایانهٔ دیگری هستید، نشانی واقعی سرور را بدهید (مثلاً http://SERVER/ticket).`n  برای ادامه روی همین سرور، فایل start-here.json را پاک نکنید و همین اسکریپت را دوباره اجرا کنید."
+$ServerUrl = ([string]$ServerUrl).Trim().Trim('"')
+$serverUri = $null
+if (-not [Uri]::TryCreate($ServerUrl, [UriKind]::Absolute, [ref]$serverUri)) {
+    Stop-Here 'نشانی سامانه معتبر نیست.' 'یک نشانی HTTPS کامل وارد کنید؛ نمونه: https://ticket.example.local/ticket'
 }
-if ($ServerUrl -notmatch '^https?://') {
-    Stop-Here "نشانی باید با http:// یا https:// شروع شود. چیزی که وارد کردید: '$ServerUrl'" `
-        "درست: http://srv-ticket/ticket`n  درست: https://ticket.example.local/ticket`n  نادرست: srv-ticket/ticket  (بدون http)"
+if ($serverUri.Scheme -ne [Uri]::UriSchemeHttps) {
+    Stop-Here 'Agent فقط HTTPS را می‌پذیرد؛ HTTP و انتقال بدون رمزنگاری پشتیبانی نمی‌شوند.' 'برای سامانه گواهی TLS معتبر و مورد اعتماد Windows نصب کنید؛ سپس نشانی https:// را وارد کنید.'
 }
-Say "Ticket: $ServerUrl"
+if ($serverUri.IsLoopback) {
+    Stop-Here 'نشانی localhost یا loopback برای مقصد Agent پذیرفته نیست.' 'از نام DNS سرور استفاده کنید که در گواهی HTTPS آن درج شده باشد؛ اعتبارسنجی گواهی را خاموش نکنید.'
+}
+if (-not [string]::IsNullOrEmpty($serverUri.UserInfo) -or -not [string]::IsNullOrEmpty($serverUri.Query) -or -not [string]::IsNullOrEmpty($serverUri.Fragment)) {
+    Stop-Here 'نشانی سامانه نباید نام کاربری، رمز، query یا fragment داشته باشد.' 'فقط نشانی پایه HTTPS را وارد کنید؛ مسیر hardware-inventory.php را اضافه نکنید.'
+}
+if ($serverUri.AbsolutePath -match '(?i)/(?:api/)?hardware-inventory\.php/?$') {
+    Stop-Here 'نشانی پایه وارد کنید؛ مسیر API یا hardware-inventory.php را اضافه نکنید.' 'نمونه: https://ticket.example.local/ticket'
+}
+$ServerUrl = $serverUri.GetLeftPart([UriPartial]::Path).TrimEnd('/')
+try {
+    # Windows PowerShell 5.1 may not enable TLS 1.2 by default. This adds TLS 1.2
+    # without replacing normal certificate-chain or hostname validation.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {
+    Stop-Here 'تنظیم TLS 1.2 در PowerShell ممکن نشد.' 'Windows PowerShell را به‌روز کنید؛ از HTTP یا غیرفعال‌کردن بررسی گواهی استفاده نکنید.'
+}
+Say "HTTPS Ticket: $ServerUrl"
 Save-Config
 
-# Reachability. A wrong address is the #1 cause of "installed but nothing happens",
-# so check it BEFORE touching the service. Any HTTP answer counts as reachable;
-# the settings page requires a login, so a 302/403 is still proof the server is there.
+# Reachability is checked before touching the service. Invoke-WebRequest keeps
+# normal TLS certificate and hostname validation; certificate errors are fatal.
 Write-Host ''
 Write-Host 'بررسی دسترسی به سامانه...' -ForegroundColor DarkGray
 $reachable = $false
@@ -227,8 +240,12 @@ try {
     }
 }
 if (-not $reachable) {
+    if ($probeNote -match '(?i)SSL|trust|certificate|TLS|secure channel') {
+        Stop-Here "اعتبارسنجی TLS یا گواهی سرور شکست خورد:`n  $probeNote" `
+            'گواهی معتبر و زنجیرهٔ CA را روی Windows نصب کنید و مطمئن شوید نام DNS در گواهی منطبق است. اعتبارسنجی TLS را خاموش نکنید.'
+    }
     Stop-Here "سامانه از این رایانه پاسخ نداد:`n  $ServerUrl`n  خطا: $probeNote" `
-        "۱) در مرورگر همین رایانه این نشانی را امتحان کنید:`n     $ServerUrl`n   اگر مرورگر هم باز نکرد، نشانی یا شبکه اشتباه است.`n`n  ۲) اگر مرورگر باز میکند ولی اینجا نه، پروکسی یا فایروال مانع است.`n`n  ۳) اگر نشانی را غلط زدید، فایل start-here.json را پاک کنید و دوباره اجرا کنید."
+        "۱) نام DNS و مسیر سامانه را بررسی کنید.`n  ۲) دسترسی شبکه و فایروال را بررسی کنید.`n  ۳) اگر نشانی را اشتباه وارد کرده‌اید، start-here.json را اصلاح کنید و دوباره اجرا کنید."
 }
 Say "دسترسی برقرار است ($probeNote)" 'Green'
 
@@ -319,52 +336,14 @@ if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Tok
     $Token   = (Read-Host '   توکن / Token').Trim().Trim('"')
 
     if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Token)) {
-        Write-Host ''
-        Write-Host ' بدون شناسه و توکن، Agent نصب نمیشود.' -ForegroundColor Yellow
-        Write-Host ' یک راه دیگر هست که هیچ توکنی نمیخواهد و همین نتیجه را میدهد:' -ForegroundColor White
-        Write-Host ' Collector محلی (بدون سرویس، بدون رمز).' -ForegroundColor White
-        Write-Host ''
-        $choice = Read-Host '  Collector را همین حالا اجرا کنم؟ بله = y / خیر = n'
-        if ($choice -match '^(y|yes|b|بله|ب)$') {
-            $UseCollector = $true
-        } else {
-            Stop-Here 'شناسه و توکن داده نشد و Collector هم انتخاب نشد.' `
-                "هرگاه خواستید، همین START-HERE.cmd را دوباره اجرا کنید.`n  یا در سامانه: رایانهها و شناسنامه <- تنظیمات <- "سادهترین راه""
-        }
-    } else {
-        Save-Config
+        Stop-Here 'شناسه یا توکن Agent وارد نشد؛ نصب سرویس انجام نشد.' `
+            "برای Agent، شناسه و توکن یک‌باره را از مدیر سامانه بگیرید. برای Collector قدیمی فقط فرمان HTTPS کوتاه‌عمر صفحهٔ تنظیمات را اجرا کنید؛ START-HERE مجوز Collector صادر یا دور نمی‌زند."
     }
+    Save-Config
 }
 
 # ---------------------------------------------------------------------------
-#  5. مسیر Collector (بدون توکن)
-# ---------------------------------------------------------------------------
-if ($UseCollector) {
-    Head 'نصب Collector محلی'
-    $oneliner = Join-Path $root 'one-line-collector.ps1'
-    if (-not (Test-Path -LiteralPath $oneliner)) {
-        $oneliner = Join-Path $root 'Collect-HardwareInventory.ps1'
-    }
-    if (-not (Test-Path -LiteralPath $oneliner)) {
-        Stop-Here 'فایل Collector در بسته نیست.' 'ZIP را کامل استخراج کنید (one-line-collector.ps1 باید کنار START-HERE.cmd باشد).'
-    }
-    Say "Collector: $oneliner"
-    Say 'نصب Collector و ساخت تسک زمانبندیشده...'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $oneliner -ServerUrl $ServerUrl
-    if ($LASTEXITCODE -ne 0) {
-        Stop-Here "نصب Collector ناموفق بود (کد $LASTEXITCODE)." `
-            "این پیام را برای من بفرستید: $logPath`n  یا در سامانه <- تنظیمات <- "سادهترین راه" را ببینید."
-    }
-    Say 'Collector نصب شد.' 'Green'
-    Head 'پایان'
-    Write-Host ' شناسنامهٔ این رایانه در اجرای بعدی تسک (یا با اجرای دستی آن) ارسال میشود.' -ForegroundColor White
-    Write-Host " در سامانه ببینید: $ServerUrl/hardware-inventory.php?view=computers" -ForegroundColor Cyan
-    Pause-Close
-    exit 0
-}
-
-# ---------------------------------------------------------------------------
-#  6. نصب سرویس Agent
+#  5. نصب سرویس Agent
 # ---------------------------------------------------------------------------
 $endpoint = "$ServerUrl/api/hardware-inventory.php"
 Head 'نصب سرویس Agent'
@@ -377,7 +356,6 @@ $serviceArguments = @{
     ExpectedPackageSha256 = $exeHash
 }
 if ($Token) { $serviceArguments['TokenSecureString'] = (ConvertTo-SecureString $Token -AsPlainText -Force) }
-if ($endpoint -like 'http://*') { $serviceArguments['AllowInsecureHttp'] = $true }
 
 if ($WhatIf) {
     Say 'WhatIf روشن است -- چیزی نصب نمیشود. پارامترها:' 'Yellow'
@@ -395,9 +373,9 @@ try {
 } catch {
     $message = $_.Exception.Message
     Write-Log "install.ps1 failed: $message"
-    $hint = "۱) مطمئن شوید پنجره Administrator است (بالای پنجره نوشته باشد).`n  ۲) اگر نوشت "HTTPS endpoint is required" یعنی سامانه HTTP را مجاز نکرده است.`n  ۳) فایل START-HERE.log را بفرستید."
-    if ($message -match 'HTTPS endpoint') {
-        $hint = "سامانه برای Agent فقط HTTPS را قبول میکند و شما http:// دادهاید.`n  در سامانه: رایانهها و شناسنامه <- تنظیمات <- "اجازهٔ HTTP" را روشن کنید (فقط شبکهٔ داخلی).`n  یا نشانی را https:// بدهید.`n  سپس همین START-HERE.cmd را دوباره اجرا کنید."
+    $hint = "۱) مطمئن شوید پنجره Administrator است.`n  ۲) نشانی API باید HTTPS باشد و گواهی آن روی Windows معتبر بماند.`n  ۳) اعتبارسنجی TLS را خاموش نکنید؛ خطا و گواهی را در START-HERE.log بررسی کنید."
+    if ($message -match 'HTTPS endpoint|valid HTTPS') {
+        $hint = 'HTTP پذیرفته نمی‌شود. گواهی معتبر سرور، زنجیرهٔ CA و تطابق نام DNS را بررسی کنید؛ هیچ راهی برای نادیده‌گرفتن گواهی TLS وجود ندارد.'
     }
     if ($message -match 'Publish output not found|not found at') {
         $hint = "فایل exe پیدا نشد. ZIP را کامل استخراج کنید؛ پوشهٔ publish\win\x64 باید کنار START-HERE.cmd باشد.`n  مسیری که این اسکریپت گشت: $(Split-Path -Parent $exe)"

@@ -127,20 +127,23 @@ class DeployWithoutGroupPolicyModuleTests(unittest.TestCase):
         self.assertTrue(self.raw.startswith(b"\xef\xbb\xbf"))
         self.assertEqual(self.raw.count(b"\r\n"), self.raw.count(b"\n"))
 
-    def test_exact_steps_cover_the_group_policy_module(self) -> None:
+    def test_exact_steps_are_agent_first_and_do_not_prescribe_collector_gpo(self) -> None:
         text = EXACT.read_text(encoding="utf-8")
-        self.assertIn("Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0", text)
-        self.assertIn("Install-WindowsFeature GPMC", text)
-        self.assertIn("NER-PC-IT", text)
-        self.assertNotIn("\\\\SERVER\\\\hwi-inbox$", text)
+        self.assertIn("TicketHardwareInventory", text)
+        self.assertIn("HTTPS", text)
+        self.assertIn("۳ تا ۵ رایانه", text)
+        self.assertIn("Inbox پیش‌فرض خاموش", text)
+        self.assertNotIn("Group Policy Objects <- New", text)
+        self.assertNotIn("Everyone", text.split("## ج) گسترش دامنه", 1)[-1])
 
-    def test_docs_do_not_show_a_two_backslash_php_path(self) -> None:
+    def test_docs_do_not_present_http_or_public_collector_write_as_the_main_route(self) -> None:
         for path in (EXACT, STEP, ROOT / "docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md"):
             text = path.read_text(encoding="utf-8")
-            for line in text.splitlines():
-                if "inbox_dir" in line and "=>" in line and "\\" in line:
-                    # must contain four backslashes before the server name
-                    self.assertIn("\\\\\\\\", line, f"{path.name}: {line}")
+            self.assertNotIn("http://SERVER/", text)
+            self.assertNotIn("Domain Computers: Change", text)
+        full = (ROOT / "docs/HARDWARE-INVENTORY-1.63.13-END-TO-END-FA.md").read_text(encoding="utf-8")
+        self.assertIn("HTTPS با گواهی معتبر", full)
+        self.assertIn("توکن اختصاصی هر رایانه", full)
 
 
 class InScopeEncodingTests(unittest.TestCase):
@@ -190,17 +193,22 @@ class DocTruthTests(unittest.TestCase):
         self.assertIn("Test-PowerShellFiles.ps1", text)
         self.assertIn("0 problems", text)
 
-    def test_step_by_step_doc_quotes_the_real_exe_size_and_server(self) -> None:
+    def test_step_by_step_doc_tracks_r6_install_path_and_transport_policy(self) -> None:
         text = STEP.read_text(encoding="utf-8")
-        self.assertIn("39894309", text)
+        self.assertIn("20261204-r6", text)
+        self.assertIn("START-HERE.cmd", text)
+        self.assertIn("HTTPS معتبر", text)
+        self.assertIn("Inbox", text)
+        self.assertNotIn("39894309", text)
         self.assertNotIn("http://SERVER/", text)
-        self.assertNotIn("srv-ticket", text)
-        self.assertIn("NER-PC-IT", text)
 
-    def test_install_note_quotes_the_real_agent_package_size(self) -> None:
+    def test_install_note_names_both_release_assets_and_tls_requirement(self) -> None:
         text = INSTALL_NOTE.read_text(encoding="utf-8")
-        self.assertIn("۳۴ مگابایت", text)
-        self.assertNotIn("۷۶ مگابایت", text)
+        self.assertIn("ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip", text)
+        self.assertIn("HardwareInventory.Agent-1.63.13-win-x64.zip", text)
+        self.assertIn(".sha256", text)
+        self.assertIn("HTTPS معتبر", text)
+        self.assertNotIn("بدون گواهی", text)
 
     def test_exact_steps_summary_table_has_no_ellipsis(self) -> None:
         text = EXACT.read_text(encoding="utf-8")

@@ -46,11 +46,11 @@ function hwi_dashboard_data(PDO $pdo): array
     }
 
     try {
-        $data['inbox_pending'] = count(hwi_inbox_pending());
+        $data['inbox_pending'] = hwi_inbox_pending();
     } catch (Throwable) {
     }
     try {
-        $data['inbox_processed'] = count(hwi_inbox_processed());
+        $data['inbox_processed'] = hwi_inbox_processed();
     } catch (Throwable) {
     }
     try {
@@ -71,7 +71,14 @@ function hwi_dashboard_data(PDO $pdo): array
     $distribute = static function (callable $labelOf, int $limit) use ($pdo): array {
         $counts = [];
         try {
-            $latest = '(SELECT agent_id, MAX(id) AS id FROM hardware_inventory_snapshots GROUP BY agent_id)';
+            // Match the application-wide latest rule (captured_at DESC, id DESC),
+            // rather than assuming higher ids always mean newer capture times.
+            $latest = '(SELECT s1.agent_id, MAX(s1.id) AS id
+                FROM hardware_inventory_snapshots s1
+                JOIN (SELECT agent_id, MAX(captured_at) AS captured_at
+                      FROM hardware_inventory_snapshots GROUP BY agent_id) latest_capture
+                  ON latest_capture.agent_id=s1.agent_id AND latest_capture.captured_at=s1.captured_at
+                GROUP BY s1.agent_id)';
             $stmt = $pdo->query('SELECT s.payload_json FROM hardware_inventory_snapshots s JOIN ' . $latest . ' l ON l.id = s.id');
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $json) {
                 $payload = json_decode((string) $json, true);
@@ -276,19 +283,16 @@ function hwi_report_network(PDO $pdo): never
             $auto = hwi_profile_auto_values($row['payload']);
             $manualStmt->execute([(int) $row['agent_id']]);
             $manualRaw = (string) ($manualStmt->fetchColumn() ?: '{}');
-            $manual = json_decode($manualRaw, true);
-            $manual = is_array($manual) ? $manual : [];
             $overrides = hwi_profile_auto_overrides($manualRaw);
             if ($overrides !== []) $auto = hwi_profile_apply_overrides($auto, $overrides);
-            unset($manual['_auto_overrides']);
             yield [
                 (string) $row['hostname'],
                 hwi_profile_text($auto['ip_address'] ?? ''),
                 hwi_profile_text($auto['mac_address'] ?? ''),
                 hwi_profile_text($auto['netcard'] ?? ''),
-                (string) ($manual['switch_name'] ?? ''),
-                (string) ($manual['switch_ip'] ?? ''),
-                (string) ($manual['switch_port'] ?? ''),
+                hwi_profile_text($auto['switch_name'] ?? ''),
+                hwi_profile_text($auto['switch_ip'] ?? ''),
+                hwi_profile_text($auto['switch_port'] ?? ''),
                 (string) $row['captured_at'],
             ];
         }

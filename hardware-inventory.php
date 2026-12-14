@@ -158,69 +158,83 @@ if (isset($_GET['hwi_selftest'])) {
  * where to deliver the JSON, so nobody has to type a UNC path by hand.
  *
  * Deliberately minimal: it reveals nothing about the fleet (no hostnames, no counts),
- * only the inbox path, the collector download URL and a version. It still requires a
- * logged-in user with hardware_inventory.manage, so an anonymous visitor gets 403/302.
+ * only the Inbox path, a scoped Collector download URL and a version. It requires a
+ * 15-minute HTTPS capability issued by an authenticated manager; the Inbox is opt-in.
  */
+if (isset($_GET['hwi_collector_bootstrap'])) {
+    $stampRaw = (string) ($_GET['t'] ?? '');
+    $token = (string) ($_GET['k'] ?? '');
+    $stamp = preg_match('/^[0-9]{1,12}$/D', $stampRaw) === 1 ? (int) $stampRaw : 0;
+    $enabled = function_exists('setting') && (string) setting('hwi_inbox_enabled', '0') === '1';
+    if (!function_exists('hwi_is_https') || !hwi_is_https() || !$enabled
+        || !function_exists('hwi_collector_capability_valid')
+        || !hwi_collector_capability_valid('setup', $stamp, $token)) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        exit('Collector bootstrap capability expired, invalid, or disabled.');
+    }
+    hwi_serve_download('oneliner');
+}
+
 if (isset($_GET['hwi_collector_setup'])) {
-    // Two ways in:
-    //   1. a logged-in manager (the browser) — unchanged;
-    //   2. a short-lived signed token (?k=...&t=...) so a CLIENT PC can learn the
-    //      inbox path without a login. The one-liner used to require cookies the
-    //      client never has, so it always ended in a 302 to the login page.
-    //      The token grants exactly one thing: the inbox path and a version.
-    $hwiSetupToken = (string) ($_GET['k'] ?? '');
-    $hwiSetupStamp = (int) ($_GET['t'] ?? 0);
-    $hwiSetupAuthorized = false;
-    if ($hwiSetupToken !== '' && $hwiSetupStamp > 0) {
-        $ttl = 7 * 24 * 3600; // a week: enough to deploy to a building
-        $skew = 300;
-        $now = time();
-        if (abs($now - $hwiSetupStamp) <= $ttl + $skew) {
-            $secret = (string) cfg('app.key', 'itsm-rate-key');
-            $expected = hash_hmac('sha256', 'hwi-setup|' . $hwiSetupStamp, $secret);
-            $hwiSetupAuthorized = hash_equals($expected, $hwiSetupToken);
-        }
-        if (!$hwiSetupAuthorized) {
-            http_response_code(403);
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['ok' => false, 'error' => 'setup token expired or invalid; ask the manager for a fresh one'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+
+    $hwiStampRaw = (string) ($_GET['t'] ?? '');
+    $hwiToken = (string) ($_GET['k'] ?? '');
+    $hwiStamp = preg_match('/^[0-9]{1,12}$/D', $hwiStampRaw) === 1 ? (int) $hwiStampRaw : 0;
+    $hwiInboxEnabled = function_exists('setting') && (string) setting('hwi_inbox_enabled', '0') === '1';
+    if (!function_exists('hwi_is_https') || !hwi_is_https()
+        || !$hwiInboxEnabled
+        || !function_exists('hwi_collector_capability_valid')
+        || !hwi_collector_capability_valid('setup', $hwiStamp, $hwiToken)) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'collector setup is disabled or the HTTPS capability is expired/invalid'], JSON_UNESCAPED_SLASHES);
+        exit;
     }
-    if (!$hwiSetupAuthorized) {
-        if (function_exists('require_permission')) {
-            require_permission('hardware_inventory.manage');
-        } else {
-            require_login();
-        }
+
+    $abs = hwi_collector_public_url();
+    if ($abs === null) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'invalid public server address'], JSON_UNESCAPED_SLASHES);
+        exit;
     }
-    $scheme = (function_exists('hwi_is_https') && hwi_is_https()) ? 'https' : 'http';
-    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
-    $base = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'))), '/');
-    $abs = $scheme . '://' . $host . $base . '/hardware-inventory.php';
     $inbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
-    // A UNC path is the only form a client PC can use; a local Windows path helps
-    // only when the server and the client are the same machine.
-    $usable = $inbox !== '' && (str_starts_with($inbox, '\\\\') || str_starts_with($inbox, '//')
-        || preg_match('#^[A-Za-z]:[\\\\/]#', $inbox) === 1);
+    $usable = $inbox !== '' && (str_starts_with($inbox, '\\\\') || str_starts_with($inbox, '//'));
+    $downloadStamp = time();
+    $downloadToken = hwi_collector_capability_token('collector-download', $downloadStamp);
+    $collectorUrl = $abs . '?hwi_collector_download=1&t=' . $downloadStamp . '&k=' . $downloadToken;
     $payload = [
         'ok' => true,
         'version' => trim((string) @file_get_contents(__DIR__ . '/VERSION')),
         'inbox_path' => $inbox,
         'inbox_usable' => $usable,
         'inbox_writable' => $inbox !== '' && is_dir($inbox) && is_writable($inbox),
-        'collector_url' => $abs . '?view=settings&download=collector',
-        'installer_url' => $abs . '?view=settings&download=installer',
+        'collector_url' => $collectorUrl,
         'hint' => $usable
-            ? ''
-            : 'پوشهٔ ورودی روی این سرور مسیر محلی است؛ برای دریافت از رایانه‌های دیگر باید یک پوشهٔ مشترک (UNC) در config.php تنظیم شود.',
+            ? 'Collector Inbox is unauthenticated; only use it with a dedicated restricted share and active-domain-host filtering. Agent is the authenticated option.'
+            : 'The Inbox is a local server path; configure a dedicated restricted UNC share for remote Collector systems.',
     ];
-    if (!headers_sent()) {
-        header('Content-Type: application/json; charset=utf-8');
-        header('Cache-Control: no-store');
-    }
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+if (isset($_GET['hwi_collector_download'])) {
+    $stampRaw = (string) ($_GET['t'] ?? '');
+    $token = (string) ($_GET['k'] ?? '');
+    $stamp = preg_match('/^[0-9]{1,12}$/D', $stampRaw) === 1 ? (int) $stampRaw : 0;
+    $enabled = function_exists('setting') && (string) setting('hwi_inbox_enabled', '0') === '1';
+    if (!function_exists('hwi_is_https') || !hwi_is_https() || !$enabled
+        || !function_exists('hwi_collector_capability_valid')
+        || !hwi_collector_capability_valid('collector-download', $stamp, $token)) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        exit('Collector download capability expired, invalid, or disabled.');
+    }
+    hwi_serve_download('collector');
 }
 
 $hwiBufferLevel = ob_get_level();

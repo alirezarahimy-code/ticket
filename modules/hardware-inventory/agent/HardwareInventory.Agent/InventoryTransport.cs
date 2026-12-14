@@ -13,8 +13,8 @@ public sealed class InventoryTransport(HttpClient http, IConfiguration configura
     {
         var options = configuration.GetSection("Inventory").Get<AgentOptions>() ?? new();
         if (!Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttps && !(options.AllowInsecureHttp && uri.Scheme == Uri.UriSchemeHttp)))
-            throw new InvalidOperationException("Inventory.Endpoint must use HTTPS unless Inventory.AllowInsecureHttp is enabled for an isolated network.");
+            || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("Inventory.Endpoint must be a valid HTTPS URI; plaintext HTTP is not supported.");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, uri)
         {

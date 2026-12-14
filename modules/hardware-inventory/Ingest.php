@@ -438,6 +438,16 @@ function hwi_inbox_pending(?string $dir = null, ?int $now = null): int
     return $ready;
 }
 
+/** Number of JSON documents in the processed archive (year-month folders). */
+function hwi_inbox_processed(?string $dir = null): int
+{
+    $dir ??= hwi_inbox_dir();
+    $archive = $dir . DIRECTORY_SEPARATOR . 'processed';
+    if (!is_dir($archive)) return 0;
+    $files = glob($archive . DIRECTORY_SEPARATOR . '*' . DIRECTORY_SEPARATOR . '*.json');
+    return is_array($files) ? count($files) : 0;
+}
+
 function hwi_inbox_move(string $from, string $dir, string $folder, string $reason = ''): void
 {
     $targetDir = $dir . DIRECTORY_SEPARATOR . $folder . DIRECTORY_SEPARATOR . date('Y-m');

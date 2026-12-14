@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-#  استقرار گروهی Collector روی همهٔ رایانههای دامنه -- بدون رفتن به تکتک
+#  استقرار Collector روی رایانه‌های مجاز دامنه -- بدون رفتن به تکتک
 #  Mass deployment of the Collector to every domain computer
 # ============================================================================
 #
@@ -7,7 +7,7 @@
 #
 #  راهحل: یک بار این فایل را روی سرور اجرا کنید. سه کار میکند:
 #
-#    ۱) دو پوشهٔ مشترک میسازد (یکی فقط-خواندنی برای ابزار، یکی فقط-نوشتنی
+#    ۱) دو پوشهٔ مشترک میسازد (یکی فقط-خواندنی برای ابزار، یکی فقط-ایجاد برای
 #       برای دریافت شناسنامهها) و مجوزهایشان را درست تنظیم میکند
 #    ۲) Collector را داخل پوشهٔ مشترک میگذارد
 #    ۳) یک GPO (یا اگر نبود، یک اسکریپت توزیع) میسازد که روی هر رایانه
@@ -37,9 +37,15 @@ param(
     [string]$ToolsShareName = 'hwi-tools$',
     [string]$ToolsDir = 'C:\hwi-tools',
 
-    # مسیر پوشهٔ مشترک ورودی (فقط-نوشتنی برای همه)
+    # مسیر پوشهٔ مشترک ورودی (فقط-نوشتنی برای رایانه‌های عضو گروه مجاز)
     [string]$InboxShareName = 'hwi-inbox$',
     [string]$InboxDir = 'C:\hwi-inbox',
+
+    # فقط رایانه‌های عضو این گروه امنیتی می‌توانند ابزار را بخوانند و در Inbox فایل بسازند.
+    [string]$CollectorGroup = '',
+
+    # حساب اجرای Apache/PHP که باید فایل‌های دریافت‌شده را پردازش کند.
+    [string]$InboxServiceAccount = 'SYSTEM',
 
     # نام GPO که ساخته میشود
     [string]$GpoName = 'Ticket Hardware Inventory Collector',
@@ -115,6 +121,39 @@ if (-not $hasAdModule) {
 }
 Import-Module ActiveDirectory -ErrorAction Stop
 
+# The inbox is intentionally not writable by Everyone, Users or all domain PCs.
+# The allow-list is a security group containing only the authorized computer accounts.
+try { $adDomain = Get-ADDomain -ErrorAction Stop }
+catch { Stop-Here 'دامنهٔ Active Directory پیدا نشد.' 'روی سرور عضو همان دامنه اجرا کنید و اتصال/مجوز Active Directory را بررسی کنید.' }
+if ($DomainNetbios -ine [string]$adDomain.NetBIOSName) {
+    Stop-Here ("نام دامنه با دامنهٔ این سرور یکی نیست: {0}" -f $adDomain.NetBIOSName) 'پارامتر -DomainNetbios را با مقدار (Get-ADDomain).NetBIOSName برابر کنید.'
+}
+$DomainNetbios = [string]$adDomain.NetBIOSName
+if ([string]::IsNullOrWhiteSpace($CollectorGroup)) { $CollectorGroup = "$DomainNetbios\HWI-Collectors" }
+if ($CollectorGroup -notmatch '^[^\\]+\\[^\\]+$') {
+    Stop-Here 'نام گروه Collector معتبر نیست.' 'از قالب DOMAIN\HWI-Collectors استفاده کنید.'
+}
+$collectorGroupParts = $CollectorGroup.Split('\', 2)
+if ($collectorGroupParts[0] -ine $DomainNetbios) {
+    Stop-Here 'گروه Collector باید در همین دامنه باشد.' ("گروه مجاز نمونه: {0}\HWI-Collectors" -f $DomainNetbios)
+}
+$collectorSam = $collectorGroupParts[1]
+try { $collectorAdGroup = Get-ADGroup -Identity $collectorSam -ErrorAction Stop }
+catch { Stop-Here ("گروه امنیتی پیدا نشد: {0}" -f $CollectorGroup) 'یک گروه امنیتی Global به نام HWI-Collectors بسازید و رایانه‌های مجاز را عضو کنید.' }
+if ([string]$collectorAdGroup.GroupCategory -ne 'Security' -or [string]$collectorAdGroup.GroupScope -ne 'Global') {
+    Stop-Here 'گروه Collector باید از نوع Global Security باشد.' 'یک گروه Global از نوع Security بسازید؛ از گروه توزیعی یا Domain Computers استفاده نکنید.'
+}
+$collectorMembers = @(Get-ADGroupMember -Identity $collectorAdGroup -Recursive -ErrorAction Stop)
+if ($collectorMembers.Count -eq 0) {
+    Stop-Here 'گروه Collector هیچ رایانهٔ مجازی ندارد.' 'فقط حساب‌های رایانه‌ای مجاز (نامی که به $ ختم می‌شود) را عضو گروه کنید.'
+}
+$nonComputerMembers = @($collectorMembers | Where-Object { [string]$_.ObjectClass -ne 'computer' })
+if ($nonComputerMembers.Count -gt 0) {
+    Stop-Here 'گروه Collector باید فقط شامل حساب‌های رایانه‌ای باشد.' 'کاربرها و گروه‌های دیگر را حذف کنید؛ Collector با حساب ماشین به SMB می‌رسد.'
+}
+$collectorGroupSid = $collectorAdGroup.SID.Value
+Say ("گروه مجاز Collector: {0} ({1} رایانه)" -f $CollectorGroup, $collectorMembers.Count)
+
 # TicketRoot: find the application
 if ([string]::IsNullOrWhiteSpace($TicketRoot)) {
     $candidates = @(
@@ -159,35 +198,62 @@ foreach ($dir in @($ToolsDir, $InboxDir)) {
 }
 
 if (-not $WhatIf) {
-    # Tools share: Domain Computers read only. No write, no execute beyond read.
     Copy-Item -LiteralPath $collectorSrc -Destination (Join-Path $ToolsDir 'Collect-HardwareInventory.ps1') -Force
     Copy-Item -LiteralPath $installerSrc -Destination (Join-Path $ToolsDir 'Install-HardwareInventory.ps1') -Force
     Say 'Collector و نصبکننده در پوشهٔ ابزار کپی شدند.'
 
-    # Tools: Domain Computers may read and traverse, nothing more.
-    & icacls.exe $ToolsDir /grant '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
-    # Inbox: Domain Computers may write, but the share ACL below is what stops one
-    # machine from reading another machine's document. Folder rights alone cannot
-    # do that on a plain NTFS share, so the share is created with Change access.
-    & icacls.exe $InboxDir /grant '*S-1-5-32-545:(OI)(CI)W' | Out-Null
-    # The server account must be able to read what arrived, and delete after import.
-    & icacls.exe $InboxDir /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
-    Say 'مجوزها تنظیم شدند (ابزار: خواندن -- ورودی: نوشتن).'
+    # Rebuild the directory ACLs from a clean state so inherited Everyone/Users
+    # entries cannot silently keep granting access on an older pre-existing folder.
+    $systemAce = '*S-1-5-18:(OI)(CI)F'
+    $adminsAce = '*S-1-5-32-544:(OI)(CI)F'
+    $toolsAces = @($systemAce, $adminsAce, "*$collectorGroupSid`:(OI)(CI)RX")
+    & icacls.exe $ToolsDir /reset /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'بازنشانی ACL پوشهٔ ابزار ناموفق بود.' 'مجوزهای NTFS و حساب Administrator را بررسی کنید.' }
+    & icacls.exe $ToolsDir /inheritance:r /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'حذف ACL ارث‌رسیدهٔ پوشهٔ ابزار ناموفق بود.' 'مجوزهای NTFS را بررسی کنید.' }
+    & icacls.exe $ToolsDir /grant:r @toolsAces /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'اعطای ACL محدود به پوشهٔ ابزار ناموفق بود.' 'عضویت Domain Computers و مجوزهای NTFS را بررسی کنید.' }
 
-    # Create the SMB shares if missing. Written as two explicit blocks rather than
-    # a nested array: @(@(a,b),@(c,d)) flattens unpredictably in PowerShell.
-    $shareList = New-Object System.Collections.ArrayList
-    [void]$shareList.Add([pscustomobject]@{ Name = $ToolsShareName; Path = $ToolsDir })
-    [void]$shareList.Add([pscustomobject]@{ Name = $InboxShareName; Path = $InboxDir })
-    foreach ($share in $shareList) {
-        $existing = Get-SmbShare -Name $share.Name -ErrorAction SilentlyContinue
-        if ($existing) {
-            Say ("اشتراک از قبل هست: \\{0}\{1}" -f $env:COMPUTERNAME, $share.Name)
-        } else {
-            New-SmbShare -Name $share.Name -Path $share.Path -FullAccess 'Administrators' -ChangeAccess 'Everyone' | Out-Null
-            Say ("اشتراک ساخته شد: \\{0}\{1}" -f $env:COMPUTERNAME, $share.Name) 'Green'
-        }
+    # The Collector receives only X (traverse) + WD (create file) on the inbox
+    # directory itself. It cannot list, read, overwrite or delete any uploaded file.
+    $inboxAces = @($systemAce, $adminsAce)
+    if ($InboxServiceAccount -notin @('SYSTEM', 'NT AUTHORITY\SYSTEM')) {
+        $inboxAces += "${InboxServiceAccount}:(OI)(CI)M"
     }
+    & icacls.exe $InboxDir /reset /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'بازنشانی ACL پوشهٔ ورودی ناموفق بود.' 'مجوزهای NTFS و حساب Administrator را بررسی کنید.' }
+    & icacls.exe $InboxDir /inheritance:r /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'حذف ACL ارث‌رسیدهٔ پوشهٔ ورودی ناموفق بود.' 'مجوزهای NTFS را بررسی کنید.' }
+    & icacls.exe $InboxDir /grant:r @inboxAces /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'اعطای ACL سرور به پوشهٔ ورودی ناموفق بود.' 'حساب Apache/PHP را با -InboxServiceAccount مشخص کنید.' }
+    & icacls.exe $InboxDir /grant "*$collectorGroupSid`:(X,WD)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Here 'اعطای مجوز ایجاد فایل به گروه Collector ناموفق بود.' 'SID گروه و مجوز NTFS را بررسی کنید.' }
+
+    function Set-HwiShareAcl([string]$Name, [string]$Path, [string]$Account, [string]$Right) {
+        $existing = Get-SmbShare -Name $Name -ErrorAction SilentlyContinue
+        if ($existing -and [IO.Path]::GetFullPath($existing.Path).TrimEnd('\') -ine [IO.Path]::GetFullPath($Path).TrimEnd('\')) {
+            Stop-Here ("اشتراک {0} از قبل به مسیر دیگری اشاره می‌کند: {1}" -f $Name, $existing.Path) 'مسیر اشتراک موجود را دستی بررسی کنید؛ اسکریپت آن را تغییر نمی‌دهد.'
+        }
+        if (-not $existing) {
+            New-SmbShare -Name $Name -Path $Path -FullAccess 'BUILTIN\Administrators' | Out-Null
+        }
+        foreach ($ace in @(Get-SmbShareAccess -Name $Name -ErrorAction Stop)) {
+            Revoke-SmbShareAccess -Name $Name -AccountName $ace.AccountName -Force -Confirm:$false | Out-Null
+        }
+        Grant-SmbShareAccess -Name $Name -AccountName 'BUILTIN\Administrators' -AccessRight Full -Force | Out-Null
+        Grant-SmbShareAccess -Name $Name -AccountName $Account -AccessRight $Right -Force | Out-Null
+        $unexpected = @(Get-SmbShareAccess -Name $Name | Where-Object {
+            $_.AccountName -notin @('BUILTIN\Administrators', $Account) -or $_.AccessControlType -ne 'Allow'
+        })
+        if ($unexpected.Count -gt 0) {
+            Stop-Here ("ACL اشتراک {0} شامل مجوز پیش‌بینی‌نشده است." -f $Name) 'ACL اشتراک را دستی بازبینی کنید؛ اشتراک را فعال نگذارید.'
+        }
+        Say ("ACL اشتراک {0}: مدیران Full، {1} {2}" -f $Name, $Account, $Right) 'Green'
+    }
+
+    Set-HwiShareAcl $ToolsShareName $ToolsDir $CollectorGroup 'Read'
+    Set-HwiShareAcl $InboxShareName $InboxDir $CollectorGroup 'Change'
+    Say 'مجوزها تنظیم شدند: ابزار فقط خواندنی؛ Inbox فقط برای گروه رایانه‌های مجاز و بدون خواندن/فهرست/حذف.'
 }
 
 $uncTools = "\\$env:COMPUTERNAME\$ToolsShareName"
@@ -224,7 +290,7 @@ if (Test-Path -LiteralPath $configFile) {
 if ($SkipGpo) {
     Head 'GPO ساخته نشد (SkipGpo)'
     Say "برای توزیع دستی روی این رایانه‌ها:" 'Yellow'
-    Say "  .\Deploy-ToDomain.ps1 -DomainNetbios $DomainNetbios -Computers 'PC-01','PC-02'" 'Yellow'
+    Say "  .\Deploy-ToDomain.ps1 -DomainNetbios $DomainNetbios -CollectorGroup $CollectorGroup -Computers 'PC-01','PC-02'" 'Yellow'
 } else {
     Head 'ساخت GPO'
 

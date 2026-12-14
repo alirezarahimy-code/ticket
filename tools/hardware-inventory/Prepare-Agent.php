@@ -7,13 +7,13 @@ declare(strict_types=1);
  * This tool exists so a non-technical operator can run one file and get a ready
  * Agent installation. It does two things and prints the result as JSON:
  *
- *   1. Saves the API address the Agent must call (setting hwi_agent_endpoint)
- *      when it is missing, and keeps the plain-HTTP policy consistent with it.
+ *   1. Requires a configured HTTPS API address (setting hwi_agent_endpoint)
+ *      or an explicit --endpoint; no HTTP fallback is permitted.
  *   2. Enrolls one hostname: it reuses the existing Agent row for that host or
  *      creates it, rotates the token and prints the new UUID and token once.
  *
  *   php tools/hardware-inventory/Prepare-Agent.php --enroll=PC-01
- *   php tools/hardware-inventory/Prepare-Agent.php --enroll=PC-01 --endpoint=http://server/ticket/api/hardware-inventory.php
+ *   php tools/hardware-inventory/Prepare-Agent.php --enroll=PC-01 --endpoint=https://ticket.example/ticket/api/hardware-inventory.php
  *   php tools/hardware-inventory/Prepare-Agent.php
  *
  * Nothing is deleted. An existing Agent keeps its identity; only its token is
@@ -56,31 +56,23 @@ foreach (array_slice($argv, 1) as $arg) {
 }
 
 try {
-    $appRoot = dirname(__DIR__, 2);
-    $basePath = '/' . basename($appRoot);
-    $localHost = (string) (gethostname() ?: '');
     $explicit = trim((string) ($options['endpoint'] ?? ''));
     $stored = trim((string) setting('hwi_agent_endpoint', ''));
     $endpoint = $explicit !== '' ? $explicit : $stored;
 
     if ($endpoint === '') {
-        if ($localHost === '') {
-            throw new RuntimeException('نام سرور خوانده نشد؛ نشانی API را با --endpoint وارد کنید.');
-        }
-        $endpoint = 'http://' . $localHost . $basePath . '/api/hardware-inventory.php';
+        throw new RuntimeException('نشانی HTTPS برای API تنظیم نشده است؛ آن را در تنظیمات ماژول یا با --endpoint وارد کنید.');
     }
     if (
-        preg_match('#^https?://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$#', $endpoint) !== 1
-        || !str_ends_with($endpoint, '/api/hardware-inventory.php')
+        preg_match('#^https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$#i', $endpoint) !== 1
+        || !str_ends_with(strtolower($endpoint), '/api/hardware-inventory.php')
     ) {
-        throw new RuntimeException('نشانی API معتبر نیست؛ نمونهٔ درست: http://SERVER/ticket/api/hardware-inventory.php');
+        throw new RuntimeException('نشانی API باید HTTPS معتبر و با مسیر /api/hardware-inventory.php باشد؛ نمونه: https://SERVER/ticket/api/hardware-inventory.php');
     }
 
-    $isHttps = str_starts_with(strtolower($endpoint), 'https://');
     save_setting('hwi_agent_endpoint', $endpoint);
-    save_setting('hwi_agent_allow_http', $isHttps ? '0' : '1');
 
-    $result = ['ok' => true, 'endpoint' => $endpoint, 'allow_http' => !$isHttps];
+    $result = ['ok' => true, 'endpoint' => $endpoint];
 
     $hostname = trim((string) ($options['enroll'] ?? ''));
     if ($hostname !== '') {

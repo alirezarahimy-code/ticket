@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$AgentId,
     [string]$PublishPath=(Join-Path $PSScriptRoot "publish\win-x64"),
@@ -8,8 +8,7 @@ param(
     [Security.SecureString]$TokenSecureString=$null,
     [string]$ExpectedSignerThumbprint,
     [string]$ExpectedPackageSha256,
-    [switch]$RequireSignedAgent,
-    [switch]$AllowInsecureHttp
+    [switch]$RequireSignedAgent
 )
 $ErrorActionPreference = "Stop"
 
@@ -18,11 +17,9 @@ $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Run this installer from an elevated PowerShell session (Run as Administrator)."
 }
-if (-not $Endpoint.StartsWith("https://", [StringComparison]::OrdinalIgnoreCase) -and -not $AllowInsecureHttp) {
-    throw "HTTPS endpoint is required (pass -AllowInsecureHttp only on a trusted, isolated network)."
-}
-if ($Endpoint.StartsWith("http://", [StringComparison]::OrdinalIgnoreCase)) {
-    Write-Warning "Agent token and inventory will travel over plain HTTP on this network."
+$endpointUri = $null
+if (-not [Uri]::TryCreate($Endpoint, [UriKind]::Absolute, [ref]$endpointUri) -or $endpointUri.Scheme -ne [Uri]::UriSchemeHttps) {
+    throw "A valid HTTPS endpoint is required. Plain HTTP is not supported and TLS certificate validation must remain enabled."
 }
 
 function Set-HwiRestrictedAcl([string]$Path,[bool]$Directory) {
@@ -196,7 +193,6 @@ try {
             MaxQueuedSnapshots = 10000
             DataDirectory = $data
             CredentialFile = $credentialFile
-            AllowInsecureHttp = [bool]$AllowInsecureHttp
         }
         Logging = @{ LogLevel = @{ Default = "Information"; "Microsoft.Hosting.Lifetime" = "Information" } }
     } | ConvertTo-Json -Depth 6

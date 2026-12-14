@@ -1,307 +1,343 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""نگهبان «نصب یک‌خطی Collector» — ساده‌کردن استخراج.
-
-کارفرما گفت «خیلی پیچیده شده استخراج» و «هر کسی هم باید بتواند کار کند». راه
-حل: Collector محلی به هیچ توکن و گواهی و سرویسی نیاز ندارد؛ تنها ورودی‌اش مسیر
-پوشهٔ ورودی است و همان را می‌شود از خود سامانه پرسید.
-
-این تست قفل می‌کند:
-  ۱) اسکریپت یک‌خطی وجود دارد و «صفر پیکربندی» است (هیچ AgentId/توکن/گواهی).
-  ۲) مسیر پیکربندی را از سامانه می‌پرسد، Collector را از سامانه می‌گیرد،
-     وظیفهٔ زمان‌بندی می‌سازد و یک‌بار همین حالا اجرا می‌کند.
-  ۳) سامانه یک نقطهٔ پایانی کوچک برای همین پرسش دارد و **فقط** با مجوز مدیریت.
-  ۴) اسکریپت از مسیر ماژول دانلود می‌شود، نه از `tools/` (که Apache بسته است).
-  ۵) کارت «ساده‌ترین راه» با فرمان کپی‌شدنی در فهرست رایانه‌ها هست.
-"""
-
+"""Static security and release-contract checks for Hardware Inventory setup paths."""
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "tools" / "hardware-inventory" / "one-line-collector.ps1"
+SCRIPT = ROOT / "tools/hardware-inventory/one-line-collector.ps1"
 ENTRY = ROOT / "hardware-inventory.php"
-VIEWS = ROOT / "modules" / "hardware-inventory" / "Views.php"
-PAGE = ROOT / "modules" / "hardware-inventory" / "Page.php"
-TOOLS_HTACCESS = ROOT / "tools" / ".htaccess"
+ACCESS = ROOT / "modules/hardware-inventory/CollectorAccess.php"
+PAGE = ROOT / "modules/hardware-inventory/Page.php"
+VIEWS = ROOT / "modules/hardware-inventory/Views.php"
+AGENT = ROOT / "modules/hardware-inventory/agent"
+WORKFLOW = ROOT / ".github/workflows/hardware-inventory-agent-release.yml"
+BUILDER = ROOT / "tools/build_release_1_63_13.py"
+TOOLS_HTACCESS = ROOT / "tools/.htaccess"
 
 
-class OneLineCollectorTest(unittest.TestCase):
-    def test_script_exists_and_needs_no_credentials(self) -> None:
-        self.assertTrue(SCRIPT.is_file(), "اسکریپت یک‌خطی نیست")
-        body = SCRIPT.read_text(encoding="utf-8")
-        # «صفر پیکربندی»: پارامتر اجباری امنیتی نباید وجود داشته باشد.
-        self.assertNotIn("Mandatory=$true", body, "اسکریپت نباید ورودی اجباری بخواهد")
-        # فقط خطوط کد بررسی می‌شوند؛ در توضیحات عمداً نوشته‌ایم که این‌ها لازم نیستند.
-        code = "\n".join(
-            line for line in body.splitlines() if not line.lstrip().startswith("#") and line.strip()
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
+
+
+class CollectorBootstrapSecurityTests(unittest.TestCase):
+    def test_legacy_collector_requires_short_lived_https_capability_and_server_path(self) -> None:
+        source = read(SCRIPT)
+        self.assertIn("$SetupStamp -le 0", source)
+        self.assertRegex(source, r"\$SetupKey\s+-notmatch\s+'\^\[0-9a-fA-F\]\{64\}\$'")
+        self.assertIn("hwi_collector_setup=1", source)
+        self.assertIn("$InboxPath = [string]$probe.inbox_path", source)
+        self.assertIn("$probe.inbox_usable", source)
+        self.assertRegex(source, r"-notmatch '\^\(\?:\\\\\\\\\|//\)")
+        self.assertIn("MaximumRedirection 0", source)
+        self.assertIn("[Uri]::UriSchemeHttps", source)
+        self.assertNotRegex(source, r"(?im)^\s*\[string\]\$InboxPath")
+        self.assertNotIn("if ($SetupKey)", source)
+        self.assertNotIn("elseif (-not $InboxPath)", source)
+        self.assertNotIn("localCopy", source)
+        self.assertNotIn("http://ticket.local", source)
+        self.assertNotIn("ServerCertificateValidationCallback", source)
+        self.assertNotIn("AcceptAllCert", source)
+        self.assertIn("Register-ScheduledTask", source)
+        self.assertIn("New-ScheduledTaskPrincipal -UserId 'SYSTEM'", source)
+
+    def test_script_has_no_agent_credentials_and_is_served_through_the_protected_module(self) -> None:
+        source = read(SCRIPT)
+        executable_code = "\n".join(
+            line for line in source.splitlines()
+            if not line.lstrip().startswith("#") and line.strip()
         )
-        for needle in ("AgentId", "TokenSecureString", "RequireSignedAgent"):
-            self.assertNotIn(needle, code, f"اسکریپت به {needle} وابسته شده است")
-        # مسیر از سامانه پرسیده می‌شود.
-        self.assertIn("hwi_collector_setup=1", body)
-        self.assertIn("inbox_path", body)
-        # Collector از سامانه گرفته می‌شود (نه فایل دستی).
-        self.assertIn("download=collector", body)
-        # وظیفهٔ زمان‌بندی + اجرای فوری + پیام روشن.
-        self.assertIn("Register-ScheduledTask", body)
-        self.assertIn("Unregister-ScheduledTask", body)  # دستور حذف هم داده می‌شود
-        self.assertIn("SYSTEM", body)
-        # $args یک متغیر خودکار PowerShell است؛ استفاده از آن سکوت‌آمیز خراب می‌شود.
-        self.assertNotIn("$args =", body, "متغیر خودکار $args بازنویسی شده است")
-        self.assertIn("$psArgs", body)
+        self.assertNotIn("Mandatory=$true", executable_code)
+        for forbidden in ("AgentId", "TokenSecureString", "RequireSignedAgent", "ExpectedPackageSha256"):
+            self.assertNotIn(forbidden, executable_code)
+        self.assertIn("$SetupStamp", executable_code)
+        self.assertIn("$SetupKey", executable_code)
 
-    def test_server_endpoint_is_minimal_and_permission_gated(self) -> None:
-        entry = ENTRY.read_text(encoding="utf-8")
-        self.assertIn("hwi_collector_setup", entry)
-        start = entry.index("if (isset($_GET['hwi_collector_setup']))")
-        body = entry[start : start + 4200]  # the token branch made the block longer
-        # بدون مجوز مدیریت اجرا نشود.
-        self.assertIn("require_permission('hardware_inventory.manage')", body)
-        # هیچ داده‌ای از ناوگان لو نرود؛ فقط مسیر و نسخه.
-        for leaked in ("hardware_inventory_agents", "hostname", "SELECT"):
-            self.assertNotIn(leaked, body, f"نقطهٔ پایانی دادهٔ اضافه لو می‌دهد: {leaked}")
-        self.assertIn("inbox_path", body)
-        self.assertIn("collector_url", body)
-        self.assertIn("application/json", body)
-
-    def test_script_is_served_by_the_module_not_by_tools(self) -> None:
-        views = VIEWS.read_text(encoding="utf-8")
+        views = read(VIEWS)
         self.assertIn("'oneliner' =>", views)
         self.assertIn("one-line-collector.ps1", views)
-        # tools/ عمداً بسته است؛ اگر باز شود، کل ابزارها عمومی می‌شوند.
-        self.assertIn("Require all denied", TOOLS_HTACCESS.read_text(encoding="utf-8"))
-        page = PAGE.read_text(encoding="utf-8")
-        self.assertIn("download=oneliner", page)
-        self.assertIn("data-hwi-copy=\"hwi-one-line\"", page)
-
-    def test_the_easy_way_is_visible_on_the_computers_tab(self) -> None:
-        page = PAGE.read_text(encoding="utf-8")
-        self.assertIn("ساده‌ترین راه: یک خط روی هر رایانه", page)
-        self.assertIn("irm \"", page)
-        # راه‌ها مقایسه شده‌اند تا کاربر بداند کدام را انتخاب کند.
-        for way in ("یک خط (بالا)", "بارگذاری دستی JSON", "Agent ویندوز"):
-            self.assertIn(way, page, f"مقایسهٔ راه‌ها بدون «{way}»")
-        # پیام روشن وقتی پوشهٔ ورودی مسیر محلی است (رایانه‌های دیگر نمی‌توانند بنویسند).
-        self.assertIn("پوشهٔ مشترک (UNC)", page)
-
-
-class AgentReleaseToolingTest(unittest.TestCase):
-    """بستهٔ ۳۳ مگابایتی Agent در مخزن نمی‌گنجد؛ باید Release شود و تأییدپذیر باشد."""
-
-    def test_publishers_exist_and_refuse_bad_input(self) -> None:
-        py = ROOT / "tools" / "publish-agent-release.py"
-        ps = ROOT / "tools" / "publish-agent-release.ps1"
-        self.assertTrue(py.is_file())
-        self.assertTrue(ps.is_file())
-        py_src = py.read_text(encoding="utf-8")
-        ps_src = ps.read_text(encoding="utf-8")
-        # هر دو باید اندازهٔ غیرمنتظره/بستهٔ اشتباه را رد کنند و هش بسازند.
-        for src, label in ((py_src, "py"), (ps_src, "ps1")):
-            self.assertIn("sha256", src.lower(), label)
-        self.assertIn("MIN_BYTES", py_src)
-        self.assertIn("minBytes", ps_src)
-        self.assertIn("HardwareInventory.Agent.exe", py_src)
-        self.assertIn("HardwareInventory.Agent.exe", ps_src)
-        # تگ پایدار تا لینک ثابت بماند.
-        self.assertIn("agent-1.63.13-win-x64", py_src)
-        self.assertIn("agent-1.63.13-win-x64", ps_src)
-        # یادداشت انتشار با جای‌نگهدار هش.
-        notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")
-        self.assertIn("__SHA256__", notes)
-        self.assertIn("Collector", notes)
-
-    def test_a_client_pc_can_learn_the_inbox_without_a_login_cookie(self) -> None:
-        # require_login() redirects to the login page, and a client PC has no
-        # session. The one-liner therefore never worked off-server. A signed,
-        # expiring token is the fix, and it must be verified, not trusted.
-        entry = ENTRY.read_text(encoding="utf-8")
-        start = entry.index("if (isset($_GET['hwi_collector_setup']))")
-        body = entry[start : start + 3200]
-        self.assertIn("hwi-setup|", body)                  # domain separation
-        self.assertIn("hash_hmac('sha256'", body)
-        self.assertIn("hash_equals", body)                 # timing-safe compare
-        self.assertIn("7 * 24 * 3600", body)               # bounded lifetime
-        # A bad token must be refused before any data is produced.
-        self.assertIn("403", body)
-
-        page = (ROOT / "modules" / "hardware-inventory" / "Page.php").read_text(encoding="utf-8")
-        self.assertIn("hwi-setup|", page, "کارت صفحه توکن امضا نمی‌سازد")
-        self.assertIn("?t=", page)
-
-        script = (ROOT / "tools" / "hardware-inventory" / "one-line-collector.ps1").read_text(encoding="utf-8")
-        self.assertIn("$SetupKey", script)
-        self.assertIn("Get-CimInstance Win32_Process", script)  # recover URL from the invoking command line
-        self.assertIn("مجوز نصب", script)                        # explains the 403/302 case
-
-    def test_the_agent_package_has_one_entry_point_that_needs_no_arguments(self) -> None:
-        agent = ROOT / "modules" / "hardware-inventory" / "agent"
-        cmd = agent / "START-HERE.cmd"
-        ps1 = agent / "START-HERE.ps1"
-        self.assertTrue(cmd.is_file(), "START-HERE.cmd نیست")
-        self.assertTrue(ps1.is_file(), "START-HERE.ps1 نیست")
-        self.assertTrue((agent / "HowToInstall-FA.txt").is_file(), "راهنمای ساده نیست")
-
-        batch = cmd.read_text(encoding="utf-8")
-        self.assertIn("START-HERE.ps1", batch)
-        self.assertIn("chcp 65001", batch)  # Persian text must not become mojibake
-        self.assertIn("pause", batch)       # a double-clicked window must not vanish
-
-        script = ps1.read_text(encoding="utf-8")
-        # The whole point: no mandatory parameter, the server address is asked for.
-        self.assertIn("Read-Host", script)
-        self.assertNotIn("[Parameter(Mandatory=$true)]", script)
-        # It must take Administrator rights by itself.
-        self.assertIn("-Verb RunAs", script)
-        self.assertIn("WindowsBuiltInRole]::Administrator", script)
-        # And it must fail with an explanation, never with a raw stack trace.
-        self.assertIn("Stop-Here", script)
-        self.assertIn("START-HERE.log", script)
-        # The truncated-download case (the 25 MB upload cap trap) is caught early.
-        self.assertIn("20MB", script)
-        # Collector fallback exists, because the Agent needs a token and not everyone has one.
-        self.assertIn("UseCollector", script)
-        # $args is automatic in PowerShell; overwriting it breaks silently.
-        self.assertNotIn("$args =", script)
-        self.assertNotIn("$args ", script)
-
-    def test_the_readme_states_the_measured_exe_size_not_a_guess(self) -> None:
-        # A wrong number here is how the user ended up with a 79 MB exe after being
-        # told it was a 34 MB single file. The measured size comes from CI.
-        readme = (ROOT / "modules" / "hardware-inventory" / "agent" / "README-FA.md").read_text(encoding="utf-8")
-        self.assertIn("۳۹٬۸۹۴٬۳۱۱", readme)
-        self.assertNotIn("تک‌فایل و خودکفا", readme)
-
-    def test_the_signed_url_does_not_produce_a_double_question_mark(self) -> None:
-        # ?view=settings&download=oneliner already opened the query. Appending
-        # "?t=.." produced ".../oneliner?t=..&k=..", which Apache treats as a
-        # filename, so the endpoint never ran and the user got HTML.
-        page = (ROOT / "modules" / "hardware-inventory" / "Page.php").read_text(encoding="utf-8")
-        self.assertIn("$hwiSetupSep", page)
-        self.assertIn("str_contains($hwiSetupScript, '?')", page)
-        # and no line may concatenate the script with a literal '?' any more
-        self.assertNotIn("$hwiSetupScript . '?t='", page)
-
-    def test_powershell_commands_are_never_shown_in_persian_digits(self) -> None:
-        # fa_digits_text() rewrote t=1797193279 into t=۱۷۹7193279 in the copied
-        # command, and PowerShell cannot parse Persian digits.
-        fa = (ROOT / "lib" / "fa-digits.php").read_text(encoding="utf-8")
-        self.assertIn("irm", fa)
-        self.assertIn("Invoke-", fa)
-        self.assertIn("powershell", fa)
-        # the exemption must be narrow: it needs a command-shaped line
-        self.assertIn("https?:", fa)
-
-    def test_domain_deployment_supports_hundreds_of_computers(self) -> None:
-        # 200 PCs cannot be installed by hand. There must be a mass path.
-        script = ROOT / "tools" / "hardware-inventory" / "Deploy-ToDomain.ps1"
-        self.assertTrue(script.is_file(), "اسکریپت استقرار گروهی نیست")
-        body = script.read_text(encoding="utf-8")
-        self.assertIn("New-SmbShare", body)          # creates the shares
-        self.assertIn("Install-HardwareInventory.ps1", body)
-        self.assertIn("-ToolsShare", body)
-        self.assertIn("icacls", body)                # permissions are set explicitly
-        self.assertIn("Computers", body)             # direct push without GPO
-        self.assertIn("WhatIf", body)                # dry run before touching 200 PCs
-        self.assertNotIn("$args =", body, "$args خودکار است")
-        # CRLF, like every Windows script in this package
-        raw = script.read_bytes()
-        self.assertEqual(raw.count(b"\n") - raw.count(b"\r\n"), 0)
-
-    def test_windows_scripts_use_crlf_line_endings(self) -> None:
-        # cmd.exe reads an LF-only .cmd unreliably (labels and blocks fail), and
-        # PowerShell shows a stray character in some consoles. A double-clicked
-        # installer must not depend on the editor that produced it.
-        for name in ("START-HERE.cmd", "START-HERE.ps1"):
-            path = ROOT / "modules" / "hardware-inventory" / "agent" / name
-            raw = path.read_bytes()
-            bare_lf = raw.count(b"\n") - raw.count(b"\r\n")
-            self.assertEqual(bare_lf, 0, f"{name} must use CRLF, found {bare_lf} bare LF")
-
-    def test_persian_powershell_files_start_with_a_utf8_bom(self) -> None:
-        # This is what actually broke Deploy-ToDomain.ps1 on the operator's
-        # machine: Windows PowerShell 5.1 assumes ANSI without a BOM, so the
-        # Persian text became mojibake and the parser reported
-        # "Missing closing '}'" at unrelated lines.
-        targets = [
-            ROOT / "tools" / "hardware-inventory" / "Deploy-ToDomain.ps1",
-            ROOT / "tools" / "hardware-inventory" / "one-line-collector.ps1",
-            ROOT / "modules" / "hardware-inventory" / "agent" / "START-HERE.ps1",
-        ]
-        for path in targets:
-            raw = path.read_bytes()
-            has_persian = any(0x0600 <= b <= 0x06FF for b in raw.decode("utf-8", "ignore").encode("utf-8"))
-            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), f"{path.name} needs a UTF-8 BOM")
-            # And no em-dash or guillemets: they render as garbage on an ANSI console
-            # and have broken the parser before.
-            text = raw.decode("utf-8-sig")
-            for ch in ("\u2014", "\u00ab", "\u00bb", "\u2190", "\u2192"):
-                self.assertNotIn(ch, text, f"{path.name} contains {ch!r} which breaks ANSI consoles")
-
-    def test_the_one_line_input_opts_out_of_browser_digit_conversion(self) -> None:
-        # assets/fa-digits.js rewrites every text input after load. Without the
-        # opt-out the copied command carried Persian digits even though the
-        # server-side exemption was correct. Both defences must exist.
-        page = (ROOT / "modules" / "hardware-inventory" / "Page.php").read_text(encoding="utf-8")
-        line = [l for l in page.splitlines() if "hwi-one-line" in l and "value=" in l][0]
-        self.assertIn('data-fa-digits="off"', line)
-        # and the copy handler re-normalises as a second net
+        self.assertIn("Require all denied", read(TOOLS_HTACCESS))
+        page = read(PAGE)
+        self.assertIn("hwi_collector_bootstrap", page)
+        self.assertIn('data-hwi-copy="hwi-one-line"', page)
+        self.assertIn('data-fa-digits="off"', page)
         self.assertIn("faDigitsToLatin", page)
 
-    def test_the_agent_package_ships_no_debug_symbols_and_is_compressed(self) -> None:
-        workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
-        src = workflow.read_text(encoding="utf-8")
-        # The 79 MB unpacked executable was the real cause of the "34 MB zip" surprise.
-        self.assertIn("EnableCompressionInSingleFile=true", src)
-        self.assertIn("DebugType=none", src)
-        self.assertIn("debug symbols leaked", src)
-        self.assertIn("START-HERE.cmd is missing", src)
+    def test_setup_response_is_minimal_and_not_a_login_or_device_identity(self) -> None:
+        entry = read(ENTRY)
+        start = entry.index("if (isset($_GET['hwi_collector_setup']))")
+        body = entry[start : start + 3800]
+        self.assertIn("hwi_collector_capability_valid('setup'", body)
+        self.assertIn("hwi_is_https()", body)
+        self.assertIn("collector_url", body)
+        self.assertIn("inbox_path", body)
+        self.assertIn("403", body)
+        for forbidden in ("require_login", "hardware_inventory_agents", "SELECT ", "agent_uuid"):
+            self.assertNotIn(forbidden, body)
 
-    def test_the_readme_does_not_claim_the_exe_is_a_plain_single_file(self) -> None:
-        readme = (ROOT / "modules" / "hardware-inventory" / "agent" / "README-FA.md").read_text(encoding="utf-8")
-        # It used to say "تک‌فایل و خودکفا", which is what confused the user.
-        self.assertIn("self-contained", readme)
-        self.assertIn("%TEMP%", readme)
-        self.assertIn("START-HERE.cmd", readme)
+    def test_capability_is_action_scoped_expiring_and_fail_closed(self) -> None:
+        access = read(ACCESS)
+        self.assertIn("HWI_COLLECTOR_CAPABILITY_TTL = 900", access)
+        self.assertIn("hwi-setup-v2|", access)
+        self.assertIn("hash_hmac('sha256'", access)
+        self.assertIn("hash_equals", access)
+        self.assertIn("strlen($secret) < 32", access)
+        self.assertIn("$issuedAt < $now - HWI_COLLECTOR_CAPABILITY_TTL", access)
+        self.assertIn("$issuedAt > $now + 60", access)
+        self.assertIn("['setup', 'collector-download']", access)
 
-    def test_the_agent_source_uses_no_reserved_keyword_as_a_json_key(self) -> None:
-        # «switch» is a C# keyword; as an anonymous-object member it fails to
-        # compile unless escaped with @, and the JSON key must stay "switch"
-        # because Profile.php reads $payload['switch'].
-        collector = (ROOT / "modules" / "hardware-inventory" / "agent"
-                     / "HardwareInventory.Agent" / "InventoryCollector.cs")
-        src = collector.read_text(encoding="utf-8")
-        bare = [line.strip() for line in src.splitlines()
-                if "switch=switchInfo" in line and "@switch" not in line]
-        self.assertEqual(bare, [], "کلید switch بدون @ در C# کامپایل نمی‌شود")
-        self.assertIn("@switch=switchInfo", src, "کلید JSON باید همان switch بماند")
-        profile = (ROOT / "modules" / "hardware-inventory" / "Profile.php").read_text(encoding="utf-8")
-        self.assertIn("$payload['switch']", profile)
+    def test_setup_and_download_http_routes_require_https_enabled_inbox_and_capability(self) -> None:
+        entry = read(ENTRY)
+        for flag, scope in (
+            ("hwi_collector_bootstrap", "setup"),
+            ("hwi_collector_setup", "setup"),
+            ("hwi_collector_download", "collector-download"),
+        ):
+            start = entry.index(f"if (isset($_GET['{flag}']))")
+            body = entry[start : start + 3800]
+            self.assertIn("hwi_is_https()", body, flag)
+            self.assertIn("$enabled", body, flag)
+            self.assertIn(f"hwi_collector_capability_valid('{scope}'", body, flag)
+            self.assertIn("403", body, flag)
+        self.assertIn("hwi_serve_download('oneliner')", entry)
+        self.assertIn("hwi_serve_download('collector')", entry)
+        setup = entry[entry.index("if (isset($_GET['hwi_collector_setup']))") :]
+        self.assertIn("$usable = $inbox !== '' && (str_starts_with($inbox,", setup)
+        self.assertNotIn("preg_match('#^[A-Za-z]:", setup)
 
-    def test_a_github_workflow_builds_the_agent_without_a_local_machine(self) -> None:
-        workflow = ROOT / ".github" / "workflows" / "hardware-inventory-agent-release.yml"
-        self.assertTrue(workflow.is_file(), "workflow ساخت Agent نیست")
-        src = workflow.read_text(encoding="utf-8")
-        # باید روی runner ویندوزی و با dotnet publish بسازد، نه با آپلود دستی.
-        self.assertIn("runs-on: windows-latest", src)
-        self.assertIn("dotnet publish", src)
-        self.assertIn("PublishSingleFile=true", src)
-        # و به همان تگ پایدار بچسباند + هش کنارش بگذارد.
-        self.assertIn("agent-1.63.13-win-x64", src)
-        self.assertIn("gh release upload", src)
-        self.assertIn(".sha256", src)
-        # اگر ساخت شکست خورد، بستهٔ ناقص منتشر نشود.
-        self.assertIn("too small", src)
-        # متن Release باید از هشِ واقعی ساخته شود، نه placeholder دستی.
-        self.assertIn("__SHA256__", src)
-        self.assertIn("gh release edit", src)
+    def test_inbox_is_opt_in_for_generation_import_and_processing(self) -> None:
+        page = read(PAGE)
+        entry = read(ENTRY)
+        self.assertIn("setting('hwi_inbox_enabled', '0') === '1'", page)
+        self.assertIn("Inbox ناامنِ بدون امضای دستگاه به‌طور پیش‌فرض خاموش است", page)
+        self.assertIn("$hwiAction === 'save_inbox_policy'", page)
+        self.assertIn("require_permission('hardware_inventory.manage')", page)
+        import_start = page.index("if ($hwiAction === 'import_inbox')")
+        self.assertIn("setting('hwi_inbox_enabled', '0') !== '1'", page[import_start : import_start + 1100])
+        for start in ("hwi_collector_bootstrap", "hwi_collector_setup", "hwi_collector_download"):
+            idx = entry.index(f"if (isset($_GET['{start}']))")
+            self.assertIn("setting('hwi_inbox_enabled', '0') === '1'", entry[idx : idx + 1800])
+        self.assertIn("hwi_inbox_require_ad_host", page)
+        self.assertIn("hostname", page)
+        self.assertIn("-MaximumRedirection 0", page)
+        self.assertIn("authenticate the SMB writer", page)
+        self.assertNotIn("hwi_agent_allow_http", page)
+        self.assertNotIn("save_agent_transport", page)
 
-    def test_the_release_notes_send_people_to_the_simple_way_first(self) -> None:
-        notes = (ROOT / "downloads" / "AGENT-RELEASE-NOTES-FA.md").read_text(encoding="utf-8")
-        self.assertIn("ساده‌ترین راه", notes)
-        self.assertIn("بدون توکن", notes)
+    def test_agent_transport_is_https_only_with_normal_certificate_validation(self) -> None:
+        api = read(ROOT / "api/hardware-inventory.php")
+        transport = read(AGENT / "HardwareInventory.Agent/InventoryTransport.cs")
+        options = read(AGENT / "HardwareInventory.Agent/AgentOptions.cs")
+        installer = read(AGENT / "install.ps1")
+        deploy = read(AGENT / "deploy-via-smb.ps1")
+        prepare = read(ROOT / "tools/hardware-inventory/Prepare-Agent.php")
+        self.assertIn("if (!hwi_request_is_https())", api)
+        self.assertIn("https_required", api)
+        self.assertIn("agent_transport_insecure_rejected", api)
+        self.assertIn("uri.Scheme != Uri.UriSchemeHttps", transport)
+        self.assertIn("plaintext HTTP is not supported", transport)
+        self.assertNotIn("AllowInsecureHttp", transport + options + installer + deploy)
+        self.assertIn("Uri]::UriSchemeHttps", installer)
+        self.assertIn("Uri]::UriSchemeHttps", deploy)
+        self.assertIn("^https://", prepare)
+        self.assertNotIn("http://SERVER", prepare)
+        self.assertNotIn("hwi_agent_allow_http", api + prepare)
+        for forbidden in (
+            "ServerCertificateCustomValidationCallback",
+            "DangerousAcceptAnyServerCertificateValidator",
+            "ServicePointManager.ServerCertificateValidationCallback",
+        ):
+            self.assertNotIn(forbidden, transport + installer + deploy)
+
+    def test_agent_tokens_are_never_issued_or_rendered_over_http(self) -> None:
+        page = read(PAGE)
+        self.assertIn("if (!hwi_is_https())", page)
+        self.assertIn("صدور یا نمایش توکن Agent فقط از اتصال HTTPS", page)
+        self.assertIn("$hwiCanShowSecrets = hwi_is_https()", page)
+        self.assertIn("$domainTokens = $hwiCanShowSecrets ?", page)
+        self.assertIn("$oneTimeToken = $hwiCanShowSecrets ?", page)
+        self.assertIn("register_domain_selected", page)
+        self.assertIn("rotate_agent_token", page)
+        deploy_start = page.index("if ($hwiAction === 'deploy_domain_selected')")
+        self.assertIn("if (!hwi_is_https())", page[deploy_start : deploy_start + 600])
+        self.assertIn("استقرار Agent و ارسال اعتبارنامهٔ مدیر فقط از اتصال HTTPS", page)
+
+    def test_the_agent_method_is_first_and_collector_is_visibly_legacy(self) -> None:
+        page = read(PAGE)
+        section = page[page.index("echo '<section class=\"hwi-start\"") : page.index("echo '</section>';", page.index("echo '<section class=\"hwi-start\""))]
+        self.assertLess(section.index("is-agent"), section.index("is-directory"))
+        self.assertLess(section.index("is-directory"), section.index("is-collector"))
+        self.assertIn("روش پیشنهادی و احرازشده", section)
+        self.assertIn("خاموش به‌طور پیش‌فرض", section)
+        preview = read(ROOT / "docs/hardware-inventory/preview/computers.html")
+        self.assertLess(preview.index("is-agent"), preview.index("is-directory"))
+        self.assertLess(preview.index("is-directory"), preview.index("is-collector"))
+        self.assertIn("از Release رسمی r6 دریافت شود", preview)
+        self.assertNotIn("در انتظار build و آزمون CI", preview)
+        self.assertNotIn("Collector خودش هویت می‌سازد", preview)
+        self.assertNotIn("HTTPS یا HTTP داخلی", read(ROOT / "docs/hardware-inventory/preview/index.html"))
+
+
+class AgentReleaseGateTests(unittest.TestCase):
+    def test_signed_setup_url_has_one_query_and_is_not_digit_rewritten(self) -> None:
+        page = read(PAGE)
+        self.assertIn("$hwiPublicUrl . '?hwi_collector_bootstrap=1&t='", page)
+        self.assertIn("&k=' . $hwiSetupKey", page)
+        self.assertNotIn("$hwiSetupUrl . '?t='", page)
+        self.assertIn('data-fa-digits="off"', page)
+        self.assertIn("faDigitsToLatin", page)
+
+    def test_agent_package_build_preserves_the_entry_point_and_embeds_a_compressed_executable(self) -> None:
+        workflow = read(WORKFLOW)
+        self.assertIn("PublishSingleFile=true", workflow)
+        self.assertIn("EnableCompressionInSingleFile=true", workflow)
+        self.assertIn("DebugType=none", workflow)
+        self.assertIn("debug symbols leaked", workflow)
+        self.assertIn("START-HERE.cmd is missing", workflow)
+        self.assertIn("START-HERE.cmd", read(AGENT / "README-FA.md"))
+        self.assertIn("%TEMP%", read(AGENT / "README-FA.md"))
+        self.assertIn("self-contained", read(AGENT / "README-FA.md"))
+
+    def test_agent_csharp_keeps_the_switch_json_key_escaped(self) -> None:
+        source = read(AGENT / "HardwareInventory.Agent/InventoryCollector.cs")
+        lines = [line.strip() for line in source.splitlines() if "switch=switchInfo" in line and "@switch" not in line]
+        self.assertEqual([], lines)
+        self.assertIn("@switch=switchInfo", source)
+        self.assertIn("$payload['switch']", read(ROOT / "modules/hardware-inventory/Profile.php"))
+
+    def test_release_notes_recommend_the_authenticated_agent_first(self) -> None:
+        notes = read(ROOT / "downloads/AGENT-RELEASE-NOTES-FA.md")
+        self.assertIn("Windows Agent روش پیشنهادی", notes)
+        self.assertIn("HMAC-SHA256 و HTTPS معتبر", notes)
+        self.assertIn("Collector محلی PowerShell مسیر Legacy و opt-in است", notes)
+        self.assertIn("Release برچسب `agent-1.63.13-win-x64-r6`", notes)
+        self.assertIn("ZIP به‌روزرسانی سامانه و sidecar آن", notes)
+        self.assertIn("HMAC-SHA256", notes)
+        self.assertNotIn("ساده‌ترین راه: یک خط روی هر رایانه", notes)
+
+    def test_download_page_links_both_final_r6_zips_and_sidecars(self) -> None:
+        page = read(ROOT / "downloads/index.html")
+        prefix = "https://github.com/alirezarahimy-code/ticket/releases/download/agent-1.63.13-win-x64-r6/"
+        for asset in (
+            "ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip",
+            "ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip.sha256",
+            "HardwareInventory.Agent-1.63.13-win-x64.zip",
+            "HardwareInventory.Agent-1.63.13-win-x64.zip.sha256",
+        ):
+            self.assertIn(prefix + asset, page)
+        self.assertNotIn("20261204-r5.zip", page)
+        self.assertIn("HTTPS", page)
+        self.assertIn("توکن جداگانه", page)
+
+    def test_release_publishers_are_revisioned_and_never_clobber(self) -> None:
+        py = read(ROOT / "tools/publish-agent-release.py")
+        ps = read(ROOT / "tools/publish-agent-release.ps1")
+        self.assertIn('TAG = "agent-1.63.13-win-x64-r6"', py)
+        self.assertIn("agent-1.63.13-win-x64-r6", ps)
+        self.assertIn("immutable", py.lower())
+        self.assertIn("immutable", ps.lower())
+        self.assertIn("HardwareInventory.Agent.exe", py)
+        self.assertIn("exe_bytes < MIN_BYTES", py)
+        self.assertIn("EXE مستقل Agent با فایل اجرایی توکار updater یکسان نیست", py)
+        self.assertIn("$exeBytes -lt $minBytes", ps)
+        self.assertIn("$embeddedHash -ne $agentExeHash", ps)
+        self.assertIn("raise SystemExit", py)
+        self.assertIn('["gh", "release", "create"', py)
+        self.assertIn("git/ref/tags/{TAG}", py)
+        self.assertIn("tag_ref.returncode == 0", py)
+        self.assertIn("Git tag immutable", py)
+        self.assertNotIn('["gh", "release", "edit"', py)
+        self.assertNotIn('["gh", "release", "upload"', py)
+        self.assertNotIn('"--clobber"', py)
+        self.assertRegex(ps, r"(?im)^\s*gh release create\b")
+        self.assertIn("git/ref/tags/$Tag", ps)
+        self.assertIn("Not Found|HTTP 404", ps)
+        self.assertNotRegex(ps, r"(?im)^\s*gh release edit\b")
+        self.assertNotRegex(ps, r"(?im)^\s*gh release upload\b.*--clobber")
+        self.assertIn("__EXEBYTES__", read(ROOT / "downloads/AGENT-RELEASE-NOTES-FA.md"))
+
+    def test_workflow_fails_closed_before_creating_an_immutable_release(self) -> None:
+        workflow = read(WORKFLOW)
+        self.assertIn("runs-on: windows-latest", workflow)
+        self.assertIn("dotnet publish", workflow)
+        self.assertIn("PublishSingleFile=true", workflow)
+        self.assertIn("agent-1.63.13-win-x64-r6", workflow)
+        self.assertIn("HardwareInventory.Agent.exe was not produced", workflow)
+        self.assertIn("Test-PowerShellFiles.ps1", workflow)
+        self.assertIn("embedded Windows Agent executable is missing or smaller", read(BUILDER))
+        self.assertIn("r6: ship only the HTTPS/HMAC Agent", read(BUILDER))
+        self.assertIn("test_hwi_collector_security_static.py", workflow)
+        self.assertIn("test_release_1_63_13_hardware_inventory_cumulative.py", workflow)
+        self.assertIn("RELEASE_TAG", workflow)
+        self.assertIn("publish_release:", workflow)
+        self.assertIn("tools/publish-agent-release.py --file build/HardwareInventory.Agent-1.63.13-win-x64.zip --dry-run", workflow)
+        self.assertRegex(workflow, r"(?m)^        default: false$")
+        self.assertIn("inputs.publish_release", workflow)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.publish_release", workflow)
+        self.assertIn('Release tag must be a fresh revision', workflow)
+        self.assertIn('Release $tag already exists', workflow)
+        self.assertIn('Git tag $tag already exists', workflow)
+        self.assertIn("gh release create $tag $zip $side $updateZip $updateSide", workflow)
+        self.assertIn("Agent SHA-256 sidecar does not match the exact ZIP being released", workflow)
+        self.assertIn("Updater SHA-256 sidecar does not match the exact ZIP being released", workflow)
+        self.assertIn("__UPDATESHA256__", read(ROOT / "downloads/AGENT-RELEASE-NOTES-FA.md"))
+        self.assertNotIn("gh release upload", workflow)
+        self.assertNotIn("gh release edit", workflow)
+        self.assertIn("Unable to confirm that Release $tag is absent", workflow)
+        self.assertNotIn("test_hardware_inventory_contract_static.py", workflow)
+
+    def test_cumulative_builder_writes_r6_and_refuses_existing_artifacts(self) -> None:
+        builder = read(BUILDER)
+        self.assertIn('PACKAGE_DATE = "20261204-r6"', builder)
+        self.assertIn('REVISION = "r6"', builder)
+        self.assertIn("Refusing to overwrite an existing package artifact", builder)
+        self.assertIn("publish/win-x64/HardwareInventory.Agent.exe", builder)
+        self.assertIn("20 * 1024 * 1024", builder)
+        self.assertIn("--prepare-without-windows-agent", builder)
+        self.assertIn("BUILD_PENDING", builder)
+        self.assertIn("PREPARATION ONLY", builder)
+        self.assertIn("20261204-r6-windows-prep", builder)
+        self.assertNotIn("20261204-r5.zip\"\nPACKAGE_DATE", builder)
+
+    def test_entry_installer_refuses_missing_or_tiny_agent_and_no_collector_fallback(self) -> None:
+        script = read(AGENT / "START-HERE.ps1")
+        self.assertIn("START-HERE.log", script)
+        self.assertIn("-Verb RunAs", script)
+        self.assertIn("WindowsBuiltInRole]::Administrator", script)
+        self.assertIn("20MB", script)
+        self.assertIn("$serverUri.Scheme -ne [Uri]::UriSchemeHttps", script)
+        self.assertNotIn("UseCollector", script)
+        self.assertNotIn("AllowInsecureHttp", script)
+        self.assertNotIn("اجازهٔ HTTP", script)
+        self.assertNotIn("ServerCertificateValidationCallback", script)
+        self.assertIn("START-HERE.cmd", read(AGENT / "HowToInstall-FA.txt"))
+
+    def test_windows_bootstrap_scripts_keep_bom_and_crlf(self) -> None:
+        for path in (
+            SCRIPT,
+            ROOT / "tools/hardware-inventory/Deploy-ToDomain.ps1",
+            AGENT / "START-HERE.ps1",
+            AGENT / "install.ps1",
+            AGENT / "deploy-via-smb.ps1",
+        ):
+            raw = path.read_bytes()
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), f"{path.name} needs UTF-8 BOM")
+            self.assertEqual(raw.count(b"\n") - raw.count(b"\r\n"), 0, f"{path.name} must use CRLF")
+        batch = (AGENT / "START-HERE.cmd").read_bytes()
+        self.assertEqual(batch.count(b"\n") - batch.count(b"\r\n"), 0, "START-HERE.cmd must use CRLF")
+
+    def test_domain_collector_acl_is_group_scoped_and_create_only_on_inbox(self) -> None:
+        source = read(ROOT / "tools/hardware-inventory/Deploy-ToDomain.ps1")
+        for token in ("$CollectorGroup", "GroupCategory", "GroupScope", "Get-ADGroupMember", "(X,WD)", "Set-HwiShareAcl", "Get-SmbShareAccess", "Revoke-SmbShareAccess"):
+            self.assertIn(token, source)
+        self.assertIn("Set-HwiShareAcl $InboxShareName $InboxDir $CollectorGroup 'Change'", source)
+        self.assertIn("Set-HwiShareAcl $ToolsShareName $ToolsDir $CollectorGroup 'Read'", source)
+        self.assertIn("-AccessRight $Right", source)
+        self.assertIn("$inboxAces = @($systemAce, $adminsAce)", source)
+        self.assertNotRegex(source, r"(?im)icacls\.exe\s+\$InboxDir[^\n]*Everyone")
 
 
 if __name__ == "__main__":

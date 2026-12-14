@@ -1,4 +1,4 @@
-# Builds the Windows Agent without requiring a code-signing certificate.
+﻿# Builds the Windows Agent without requiring a code-signing certificate.
 #
 #   powershell -ExecutionPolicy Bypass -File build-agent.ps1
 #   powershell -ExecutionPolicy Bypass -File build-agent.ps1 -SignThumbprint <40 hex chars>
@@ -49,7 +49,7 @@ if (-not [string]::IsNullOrWhiteSpace($SignThumbprint)) {
     if (-not $cert) { throw "No code-signing certificate with private key found for thumbprint $thumb." }
     $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
     if (-not $signtool) { throw "signtool.exe (Windows SDK) is required to sign the Agent." }
-    & $signtool.Source sign /sha1 $thumb /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $exe | Out-Host
+    & $signtool.Source sign /sha1 $thumb /fd SHA256 /tr https://timestamp.digicert.com /td SHA256 $exe | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "signtool failed with exit code $LASTEXITCODE." }
 }
 

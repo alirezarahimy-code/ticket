@@ -10,32 +10,32 @@
   <section class="hwi-card">
     <div class="hwi-card-head"><div>
       <h2 style="margin:0">موجودی سخت‌افزار و نرم‌افزار</h2>
-      <p class="muted" style="margin:6px 0 0;font-size:13px">شناسنامهٔ هر رایانه از Collector محلی یا Agent دریافت می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ برای دیدن یا ویرایش شناسنامه روی نام رایانه بزنید.</p>
+      <p class="muted" style="margin:6px 0 0;font-size:13px">روش پیشنهادی، Agent ویندوز احرازشده است؛ Collector محلی فقط Legacy و opt-in است. رایانه‌ها اینجا فهرست می‌شوند؛ برای دیدن یا ویرایش شناسنامه روی نام رایانه بزنید.</p>
     </div><a class="button secondary" href="index.html#settings">تنظیمات و ابزارها</a></div>
   </section>
 
-  <section class="hwi-start" aria-label="سه روش شروع">
-    <article class="hwi-start-card is-collector">
-      <header><span class="hwi-step" aria-hidden="true">۱</span><h2>Collector محلی</h2><span class="badge">پیشنهادی</span></header>
-      <p><b>ساده‌ترین و مطمئن‌ترین راه.</b> یک‌بار روی هر رایانه نصب یا زمان‌بندی می‌شود؛ شناسنامه را همان‌جا می‌سازد و در پوشهٔ ورودی سرور می‌گذارد. بدون WinRM، بدون HTTPS و بدون رمز ذخیره‌شده.</p>
-      <ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">storage/hwi-inbox</b></li><li>فایل آمادهٔ پردازش: <b>۱۲</b></li></ul>
-      <div class="hwi-actions"><button class="button" type="button">دریافت و پردازش شناسنامه‌ها</button>
-        <button class="button secondary" type="button">بارگذاری فایل شناسنامه</button></div>
-      <details><summary>راه‌اندازی روی رایانه‌ها</summary><p>فایل Collector و راهنمای نصب در تب «تنظیمات و امنیت» قابل دانلود است و با GPO یک‌بار روی همهٔ رایانه‌ها توزیع می‌شود.</p></details>
+  <section class="hwi-start" aria-label="راه‌های برداشت موجودی">
+    <article class="hwi-start-card is-agent">
+      <header><span class="hwi-step" aria-hidden="true">۱</span><h2>Agent ویندوز</h2><span class="badge">روش پیشنهادی و احرازشده</span></header>
+      <p>برداشت دوره‌ای و ارسال HTTPS با توکن اختصاصی و HMAC. TLS و اعتبارسنجی عادی گواهی اجباری است؛ نصب دستی یا استقرار دامنه‌ای پشتیبانی می‌شود.</p>
+      <ul class="hwi-facts"><li>بستهٔ اجرایی r6: <b>از Release رسمی r6 دریافت شود</b></li></ul>
+      <div class="hwi-actions"><a class="button secondary" href="index.html#settings">تنظیمات Agent، سیاست انتقال و هش بسته</a></div>
     </article>
 
     <article class="hwi-start-card is-directory">
       <header><span class="hwi-step" aria-hidden="true">۲</span><h2>دریافت فهرست از Active Directory</h2></header>
       <p>فهرست رایانه‌های دامنه فقط از LDAP خوانده می‌شود. تا وقتی خودتان ردیفی را تیک نزنید و دکمه را نزنید، هیچ عملیاتی روی رایانه‌ها اجرا نمی‌شود.</p>
-      <ul class="hwi-facts"><li>رایانه‌های فهرست فعلی: <b>۴۱۶</b></li><li>وضعیت اتصال این صفحه: <b>HTTP داخلی</b></li></ul>
+      <ul class="hwi-facts"><li>رایانه‌های فهرست فعلی: <b>۴۱۶</b></li><li>اتصال صفحه: <b>HTTPS</b></li></ul>
       <div class="hwi-actions"><button class="button secondary" type="button">دریافت / تازه‌سازی فهرست دامنه</button></div>
     </article>
 
-    <article class="hwi-start-card is-agent">
-      <header><span class="hwi-step" aria-hidden="true">۳</span><h2>Agent ویندوز</h2><span class="badge">اختیاری</span></header>
-      <p>استخراج خودکار و دوره‌ای. Agent به‌صورت سرویس ویندوز نصب می‌شود و خودش شناسنامه را می‌فرستد؛ مناسب شبکه‌هایی که WinRM و گواهی TLS دارند.</p>
-      <ul class="hwi-facts"><li>بستهٔ نصب روی سرور: <b>آماده</b></li></ul>
-      <div class="hwi-actions"><a class="button secondary" href="index.html#settings">تنظیمات Agent، سیاست انتقال و هش بسته</a></div>
+    <article class="hwi-start-card is-collector">
+      <header><span class="hwi-step" aria-hidden="true">۳</span><h2>Collector محلی (Legacy)</h2><span class="badge">خاموش به‌طور پیش‌فرض</span></header>
+      <p><b>روش قدیمیِ بدون احراز هویت دستگاه.</b> JSON امضای دستگاه ندارد و hostname قابل جعل است؛ تنها پس از فعال‌سازی صریح مدیر و ACL محدود به گروه رایانه‌های مجاز از SMB استفاده کنید.</p>
+      <ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">storage/hwi-inbox</b></li><li>فایل آمادهٔ پردازش: <b>۰</b></li></ul>
+      <div class="hwi-actions"><button class="button" type="button" disabled>Inbox خاموش</button>
+        <button class="button secondary" type="button">بارگذاری فایل شناسنامه</button></div>
+      <details><summary>راه‌اندازی Collector</summary><p>فرمان کوتاه‌عمر فقط از HTTPS معتبر و پس از فعال‌سازی Inbox صادر می‌شود. ACL Share/NTFS را به گروه اختصاصی رایانه‌های مجاز محدود کنید؛ Everyone/Users مجاز نیستند. TLS را دور نزنید.</p></details>
     </article>
   </section>
 
@@ -135,7 +135,7 @@
 
   <section class="hwi-card">
     <details><summary><b>ثبت دستی Agent (برای نصب دستی روی یک رایانه)</b></summary>
-      <p class="muted">معمولاً لازم نیست؛ Collector خودش هویت می‌سازد و نصب از دامنه هم هویت را می‌سازد. این فرم فقط برای نصب دستی Agent روی یک رایانه است. توکن پس از ایجاد فقط یک‌بار نمایش داده می‌شود.</p>
+      <p class="muted">این فرم فقط برای ثبت دستی Agent روی یک رایانه است. توکن اختصاصی پس از ایجاد فقط یک‌بار نمایش داده می‌شود؛ Collector و نصب دامنه‌ای به‌تنهایی هویت رمزنگاری‌شده نمی‌سازند.</p>
       <div class="form-row"><label>عنوان Agent / نام دستگاه (اختیاری)<input placeholder="مثلاً دفتر اداری ۷"></label><label>&nbsp;<button class="button secondary" type="button">ایجاد Agent و صدور توکن</button></label></div>
     </details>
   </section>

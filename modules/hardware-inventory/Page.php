@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Profile.php';
+require_once __DIR__ . '/CollectorAccess.php';
 require_once __DIR__ . '/Export.php';
 require_once __DIR__ . '/Diagnostics.php';
 
@@ -55,18 +56,17 @@ function hwi_behavior_script(): string
  * Inline styles need no extra request and the site CSP already allows style-src
  * 'unsafe-inline'.
  */
-/** Single source of truth for "is this request HTTPS?" (proxy headers included). */
+/** Single source of truth for HTTPS; forwarded headers count only from a configured proxy. */
 function hwi_is_https(): bool
 {
-    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
-        return true;
-    }
-    foreach (['REQUEST_SCHEME', 'HTTP_X_FORWARDED_PROTO'] as $key) {
-        if (strtolower(trim((string) ($_SERVER[$key] ?? ''))) === 'https') {
-            return true;
-        }
-    }
-    return false;
+    if (!empty($_SERVER['HTTPS']) && !in_array(strtolower((string) $_SERVER['HTTPS']), ['off', '0'], true)) return true;
+    if (strtolower(trim((string) ($_SERVER['REQUEST_SCHEME'] ?? ''))) === 'https') return true;
+
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $trusted = array_values(array_filter(array_map('trim', explode(',', (string) (getenv('HWI_TRUSTED_PROXY_IPS') ?: '')))));
+    if ($remote === '' || !in_array($remote, $trusted, true)) return false;
+    $forwarded = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+    return $forwarded === 'https';
 }
 
 function hwi_styles(): string
@@ -325,6 +325,11 @@ function hardware_inventory_render_page(): never
         }
         if ($hwiAction === 'deploy_domain_selected') {
             require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'استقرار Agent و ارسال اعتبارنامهٔ مدیر فقط از اتصال HTTPS معتبر مجاز است.');
+                header('Location: hardware-inventory.php?view=computers', true, 303);
+                exit;
+            }
             $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 3, 300);
             $deployment = $domainAction(static fn (): array => hwi_domain_deploy_selected(
                 hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])),
@@ -342,6 +347,11 @@ function hardware_inventory_render_page(): never
         }
         if ($hwiAction === 'register_domain_selected') {
             require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'ثبت هویت و صدور توکن Agent فقط از اتصال HTTPS معتبر مجاز است.');
+                header('Location: hardware-inventory.php?view=computers', true, 303);
+                exit;
+            }
             $result = $domainAction(static fn (): array => hwi_domain_register_selected(hwi_domain_selected_from_discovery((array)($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])), $viewer));
             $_SESSION['hwi_agent_tokens_once'] = $result['tokens'];
             $_SESSION['hwi_domain_registration_result'] = $result['devices'];
@@ -438,7 +448,7 @@ function hardware_inventory_render_page(): never
                         foreach ($section['fields'] as $field) {
                             if (empty($field['auto'])) continue;
                             $key = (string) $field['key'];
-                            if ($key === 'registry_date') continue; // generated today; it is not evidence of a stored snapshot value
+                            if ($key === 'registry_date') continue; // derived from this snapshot's captured_at; not evidence of other inventory data
                             if (trim(hwi_profile_text($autoValues[$key] ?? '')) !== '') {
                                 $hasExtractableData = true;
                                 break 2;
@@ -468,16 +478,6 @@ function hardware_inventory_render_page(): never
             if ($messageParts === []) $messageParts[] = 'برای رایانه‌های انتخاب‌شده برداشت قابل پردازشی پیدا نشد.';
             flash($processed > 0 ? 'success' : 'warning', implode(' ', $messageParts));
             header('Location: hardware-inventory.php?view=computers', true, 303);
-            exit;
-        }
-        if ($hwiAction === 'save_agent_transport') {
-            require_permission('hardware_inventory.manage');
-            $allowHttp = (string) ($_POST['allow_http'] ?? '0') === '1' ? '1' : '0';
-            save_setting('hwi_agent_allow_http', $allowHttp);
-            flash($allowHttp === '1' ? 'warning' : 'success', $allowHttp === '1'
-                ? 'اجازهٔ HTTP روشن شد: توکن Agent روی شبکه به‌صورت غیررمزنگاری‌شده منتقل می‌شود. فقط در شبکهٔ داخلی و مطمئن استفاده کنید.'
-                : 'حمل‌ونقل Agent به HTTPS محدود شد.');
-            header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
         if ($hwiAction === 'save_retention') {
@@ -549,46 +549,34 @@ function hardware_inventory_render_page(): never
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
-        if ($hwiAction === 'save_assets_bridge') {
-            require_permission('hardware_inventory.manage');
-            save_setting('hwi_assets_sync', empty($_POST['assets_sync']) ? '0' : '1');
-            flash('success', empty($_POST['assets_sync'])
-                ? 'همگام‌سازی با فهرست سیستم‌های مرکز درخواست خاموش شد؛ فهرست فعلی دست‌نخورده می‌ماند.'
-                : 'همگام‌سازی روشن شد: رایانه‌های برداشت‌شده به فهرست «سیستم مرتبط» اضافه می‌شوند.');
-            header('Location: hardware-inventory.php?view=settings', true, 303);
-            exit;
-        }
-        if ($hwiAction === 'sync_assets_now') {
-            require_permission('hardware_inventory.manage');
-            $bridgeResult = function_exists('hwi_assets_sync_all') ? hwi_assets_sync_all(db()) : ['disabled' => true];
-            if (!empty($bridgeResult['disabled'])) {
-                flash('error', 'همگام‌سازی خاموش است؛ اول آن را روشن کنید.');
-            } else {
-                flash('success', 'همگام‌سازی انجام شد: ' . (int) ($bridgeResult['inserted'] ?? 0) . ' رایانهٔ تازه، '
-                    . (int) ($bridgeResult['updated'] ?? 0) . ' به‌روزرسانی، ' . (int) ($bridgeResult['error'] ?? 0) . ' خطا.');
-            }
-            header('Location: hardware-inventory.php?view=settings', true, 303);
-            exit;
-        }
         if ($hwiAction === 'save_inbox_policy') {
             require_permission('hardware_inventory.manage');
-            $requireAdHost = (string) ($_POST['require_ad_host'] ?? '0') === '1' ? '1' : '0';
+            $enabled = (string) ($_POST['inbox_enabled'] ?? '0') === '1' ? '1' : '0';
+            $requireAdHost = (string) ($_POST['require_ad_host'] ?? '1') === '1' ? '1' : '0';
+            save_setting('hwi_inbox_enabled', $enabled);
             save_setting('hwi_inbox_require_ad_host', $requireAdHost);
-            flash('success', $requireAdHost === '1'
-                ? 'از این پس فقط رایانه‌هایی که در Active Directory فعال‌اند پذیرفته می‌شوند.'
-                : 'از این پس شناسنامهٔ رایانه‌های خارج از دامنه هم پذیرفته می‌شود.');
+            if ($enabled !== '1') {
+                flash('success', 'Collector Inbox خاموش شد؛ مسیر Agent ویندوز همچنان فعال است.');
+            } elseif ($requireAdHost === '1') {
+                flash('warning', 'Collector Inbox روشن شد. تطبیق Active Directory فقط فیلتر نام میزبان است و هویت ارسال‌کننده را اثبات نمی‌کند؛ برای احراز هویت از Agent استفاده کنید.');
+            } else {
+                flash('error', 'Collector Inbox بدون فیلتر دامنه روشن شد؛ هر نویسندهٔ پوشه می‌تواند hostname را جعل کند. Agent احراز هویت‌شده را ترجیح دهید.');
+            }
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
         if ($hwiAction === 'import_inbox') {
             require_permission('hardware_inventory.manage');
+            if ((string) setting('hwi_inbox_enabled', '0') !== '1') {
+                flash('warning', 'Collector Inbox به‌طور پیش‌فرض خاموش است؛ ابتدا پوشه را با ACL محدود تنظیم و آن را در «تنظیمات و امنیت» صریحاً فعال کنید. Agent ویندوز به این گزینه نیاز ندارد.');
+                header('Location: hardware-inventory.php?view=computers', true, 303);
+                exit;
+            }
             $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 10, 60);
             try {
-                // The module must also work on machines that are not domain members:
-                // the directory list is a filter, not a prerequisite. It is only
-                // enforced when the administrator asks for it, and an unreachable
-                // directory never blocks the local collector again.
-                $requireAdHost = trim((string) setting('hwi_inbox_require_ad_host', '0')) === '1';
+                // Active Directory membership is only a hostname filter. It does not
+                // authenticate the SMB writer; the Collector Inbox remains untrusted.
+                $requireAdHost = trim((string) setting('hwi_inbox_require_ad_host', '1')) === '1';
                 $adHosts = [];
                 try {
                     foreach (hwi_ldap_domain_computers(10000) as $adPc) {
@@ -652,6 +640,11 @@ function hardware_inventory_render_page(): never
         }
         if ((string) ($_POST['hwi_action'] ?? '') === 'create_agent') {
             require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'صدور یا نمایش توکن Agent فقط از اتصال HTTPS با گواهی معتبر مجاز است.');
+                header('Location: hardware-inventory.php?view=computers', true, 303);
+                exit;
+            }
             $label = trim((string) ($_POST['token_label'] ?? 'agent'));
             $label = function_exists('mb_substr') ? mb_substr($label, 0, 120) : substr($label, 0, 120);
             $uuid = sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383) | 32768, random_int(0,65535), random_int(0,65535), random_int(0,65535));
@@ -756,6 +749,11 @@ function hardware_inventory_render_page(): never
                         : 'فیلدهای دستی شناسنامه ذخیره شد.');
                 }
             } elseif ($action === 'rotate_agent_token') {
+                if (!hwi_is_https()) {
+                    flash('error', 'صدور یا نمایش توکن Agent فقط از اتصال HTTPS با گواهی معتبر مجاز است.');
+                    header('Location: hardware-inventory.php?id=' . $selectedId, true, 303);
+                    exit;
+                }
                 $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
                 $pdo = db();
                 $pdo->beginTransaction();
@@ -967,8 +965,9 @@ function hardware_inventory_render_page(): never
 
     render_header('موجودی سخت‌افزار و نرم‌افزار', $viewer);
     echo hwi_styles();
-    $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
-    unset($_SESSION['hwi_agent_tokens_once']);
+    $hwiCanShowSecrets = hwi_is_https();
+    $domainTokens = $hwiCanShowSecrets ? ($_SESSION['hwi_agent_tokens_once'] ?? []) : [];
+    if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_tokens_once']);
     $deploymentResults = $_SESSION['hwi_deploy_results_once'] ?? [];
     unset($_SESSION['hwi_deploy_results_once']);
     $registrationErrorsOnce = $_SESSION['hwi_domain_registration_errors_once'] ?? [];
@@ -1005,10 +1004,10 @@ function hardware_inventory_render_page(): never
     echo hwi_tabs('computers');
     echo hwi_behavior_script();
 
-    // ── ساده‌ترین راه: یک خط، بدون پیکربندی ────────────────────────────────
-    // Collector محلی هیچ توکن و هیچ گواهی و هیچ سرویسی لازم ندارد؛ فقط باید بداند
-    // JSON را کجا بگذارد. خودِ سامانه این را می‌داند، پس اسکریپت یک‌خطی هم می‌تواند
-    // بپرسد. این کارت همان خط را آماده روی صفحه می‌گذارد تا کپی شود.
+    // ── Collector قدیمی: فرمان یک‌خطی با capability کوتاه‌عمر ───────────
+    // Inbox به‌طور پیش‌فرض خاموش است و JSON امضای دستگاه ندارد. وقتی مدیر آن را
+    // پس از تنظیم ACL محدود فعال کند، فرمان HTTPS کوتاه‌عمر فقط مسیر و اسکریپت را می‌دهد؛
+    // برای اثبات هویت دستگاه از Agent ویندوز با HMAC استفاده کنید.
     if (!$selected) {
         $hwiSetupScheme = hwi_is_https() ? 'https' : 'http';
         $hwiSetupHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
@@ -1038,50 +1037,63 @@ function hardware_inventory_render_page(): never
                     . 'برای رایانه‌های دیگر، نشانی واقعی سرور را در همین مرورگر باز کنید و صفحه را رفرش کنید تا خط درست ساخته شود.';
             }
         }
-        $hwiSetupBase = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'))), '/');
-        $hwiSetupAbs = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupBase . '/hardware-inventory.php';
-        // The script itself is served by the module (tools/ is denied by Apache).
-        $hwiSetupScript = $hwiSetupBase . '/hardware-inventory.php?view=settings&download=oneliner';
         $hwiInbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
+        // A server-local drive path is not a shared path from a client computer.
         $hwiInboxShared = $hwiInbox !== '' && (str_starts_with($hwiInbox, '\\\\')
-            || str_starts_with($hwiInbox, '//') || preg_match('#^[A-Za-z]:[\\\\/]#', $hwiInbox) === 1);
-        // The client PC has no login cookie, so the one-line command must carry a
-        // signed, expiring proof instead. It is computed here, on the authenticated
-        // page, and authorises nothing beyond reading the inbox path.
-        $hwiSetupSecret = function_exists('cfg') ? (string) cfg('app.key', 'itsm-rate-key') : 'itsm-rate-key';
-        $hwiSetupStamp = time();
-        $hwiSetupKey = hash_hmac('sha256', 'hwi-setup|' . $hwiSetupStamp, $hwiSetupSecret);
-        // $hwiSetupScript already starts a query (?view=settings), so the token
-        // must be appended with "&". Using "?" produced ".../oneliner?t=1&k=.."
-        // with a doubled question mark, which the server parses as a bogus
-        // filename and never runs the PHP endpoint.
-        $hwiSetupSep = str_contains($hwiSetupScript, '?') ? '&' : '?';
-        $hwiSetupUrl = $hwiSetupScheme . '://' . $hwiSetupHost . $hwiSetupScript
-            . $hwiSetupSep . 't=' . $hwiSetupStamp . '&k=' . $hwiSetupKey;
-        $hwiOneLine = 'irm "' . $hwiSetupUrl . '" | iex';
+            || str_starts_with($hwiInbox, '//'));
+        // This is a short-lived, action-scoped capability, not a session cookie.
+        // It is issued only over HTTPS with a strong, installation-specific app.key.
+        $hwiSetupReady = false;
+        $hwiOneLine = '';
+        $hwiSetupWarning = '';
+        $hwiInboxEnabled = function_exists('setting') && (string) setting('hwi_inbox_enabled', '0') === '1';
+        $hwiPublicUrl = hwi_collector_public_url($hwiSetupHost);
+        if (!$hwiInboxEnabled) {
+            $hwiSetupWarning = 'Inbox ناامنِ بدون امضای دستگاه به‌طور پیش‌فرض خاموش است؛ فقط پس از تنظیم ACL محدود و سیاست پذیرش دامنه آن را در تنظیمات فعال کنید.';
+        } elseif ($hwiHostWarning !== '') {
+            $hwiSetupWarning = $hwiHostWarning;
+        } elseif ($hwiSetupScheme !== 'https') {
+            $hwiSetupWarning = 'فرمان یک‌خطی فقط از راه HTTPS با گواهی معتبر صادر می‌شود؛ HTTP رد شده است.';
+        } elseif (hwi_collector_access_secret() === null) {
+            $hwiSetupWarning = 'کلید app.key خالی، کوتاه یا پیش‌فرض است؛ ابتدا کلید تصادفی و قوی سامانه را تنظیم کنید.';
+        } elseif ($hwiPublicUrl === null) {
+            $hwiSetupWarning = 'نام میزبان یا مسیر عمومی سامانه نامعتبر است؛ نشانی HTTPS را تنظیم و صفحه را تازه کنید.';
+        } else {
+            try {
+                $hwiSetupStamp = time();
+                $hwiSetupKey = hwi_collector_capability_token('setup', $hwiSetupStamp);
+                $hwiSetupUrl = $hwiPublicUrl . '?hwi_collector_bootstrap=1&t=' . $hwiSetupStamp . '&k=' . $hwiSetupKey;
+                $hwiSetupServer = substr($hwiPublicUrl, 0, -strlen('/hardware-inventory.php'));
+                $hwiPsQuote = static fn (string $value): string => "'" . str_replace("'", "''", $value) . "'";
+                $hwiOneLine = '$ErrorActionPreference=\'Stop\'; '
+                    . '[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; '
+                    . '& ([scriptblock]::Create((irm -UseBasicParsing -Uri ' . $hwiPsQuote($hwiSetupUrl) . ' -MaximumRedirection 0 -ErrorAction Stop)))'
+                    . ' -ServerUrl ' . $hwiPsQuote($hwiSetupServer) . ' -SetupStamp ' . $hwiSetupStamp . ' -SetupKey ' . $hwiPsQuote($hwiSetupKey);
+                $hwiSetupReady = true;
+            } catch (Throwable) {
+                $hwiSetupWarning = 'ساخت مجوز محدود Collector ممکن نشد؛ تنظیم app.key و لاگ سامانه را بررسی کنید.';
+            }
+        }
         echo '<section class="hwi-card" style="border-color:#bfe3c8;background:#f6fdf8">'
-            . '<div class="hwi-card-head"><h2>ساده‌ترین راه: یک خط روی هر رایانه</h2><span class="badge success">بدون توکن · بدون گواهی · بدون سرویس</span></div>'
-            . '<p style="margin:6px 0 10px">روی هر رایانه، PowerShell را با <b>Run as administrator</b> باز کنید و این خط را بچسبانید. '
-            . 'خودش مسیر پوشه را از سامانه می‌گیرد، Collector را نصب می‌کند، یک وظیفهٔ روزانه می‌سازد و همین حالا یک‌بار برداشت می‌کند.</p>'
-            . '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-            // data-fa-digits="off" is mandatory here: assets/fa-digits.js rewrites every
-            // text input on load, which turned t=1797194011 into t=۱۷۹۷۱۹۴۰۱۱ inside the
-            // command the user copies. The server-side exemption alone cannot help,
-            // because the conversion happens in the browser after the page renders.
-            . '<input id="hwi-one-line" readonly type="text" dir="ltr" data-fa-digits="off" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
-            . '<button class="button" type="button" data-hwi-copy="hwi-one-line">کپی فرمان</button></div>'
+            . '<div class="hwi-card-head"><h2>Collector محلی — بدون سرویس</h2><span class="badge">ورودی اشتراکی، بدون امضای دستگاه</span></div>'
+            . '<p style="margin:6px 0 10px">برای نصب خودکار Agent و ثبت معتبر هر دستگاه، کارت «Agent ویندوز» را انتخاب کنید. Collector فقط پس از فعال‌سازی صریح مدیر کار می‌کند؛ فایل Inbox امضای دستگاه ندارد و hostname قابل جعل است.</p>'
+            . ($hwiSetupReady
+                ? '<p>روی رایانهٔ هدف، PowerShell را با <b>Run as administrator</b> باز کنید. مجوز راه‌اندازی ۱۵ دقیقه اعتبار دارد و فقط مسیر Inbox و فایل Collector را می‌خواند.</p>'
+                    . '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+                    . '<input id="hwi-one-line" readonly type="text" dir="ltr" data-fa-digits="off" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
+                    . '<button class="button" type="button" data-hwi-copy="hwi-one-line">کپی فرمان</button></div>'
+                : '<p style="color:#b42318"><b>راه‌اندازی یک‌خطی فعلاً غیرفعال است:</b> ' . e($hwiSetupWarning) . '</p>')
             . ($hwiHostWarning !== '' ? '<p style="margin:8px 0 0;color:#b45309"><b>توجه:</b> ' . e($hwiHostWarning) . '</p>' : '')
-            . '<p class="muted" style="margin:10px 0 0">بعد از اجرا: دکمهٔ «دریافت و پردازش شناسنامه‌ها» در همین کارت پایین. '
-            . ($hwiInboxShared ? '' : '<b style="color:#b45309">توجه: پوشهٔ ورودی الان مسیر محلی سرور است؛ برای رایانه‌های دیگر باید پوشهٔ مشترک (UNC) تنظیم شود.</b>')
+            . '<p class="muted" style="margin:10px 0 0">پوشهٔ ورودی: <code dir="ltr">' . e($hwiInbox) . '</code> — '
+            . ($hwiInboxShared ? 'مسیر شبکه‌ای تشخیص داده شد.' : '<b style="color:#b45309">برای رایانه‌های دیگر، مسیر مشترک UNC لازم است.</b>')
             . '</p>'
-            . '<details style="margin-top:10px"><summary>اگر این روش را نمی‌خواهید — تفاوت راه‌ها</summary>'
-            . '<table class="data-table" style="margin-top:8px"><thead><tr><th>راه</th><th>چه چیزی لازم دارد</th><th>برای چه کسی</th></tr></thead><tbody>'
-            . '<tr><td><b>یک خط (بالا)</b></td><td>فقط دسترسی Administrator روی همان رایانه</td><td>همه — پیشنهادی</td></tr>'
-            . '<tr><td>کارت ۱: Collector با GPO</td><td>دسترسی به Group Policy</td><td>وقتی ده‌ها رایانه دارید</td></tr>'
-            . '<tr><td>بارگذاری دستی JSON</td><td>اجرای Collector با <code>-OutFile</code> و آپلود فایل</td><td>یک رایانه، بدون شبکه</td></tr>'
-            . '<tr><td>Agent ویندوز (کارت ۳)</td><td>HTTPS + توکن + نصب سرویس</td><td>شبکهٔ دامنه‌ای با گواهی TLS</td></tr>'
+            . '<details style="margin-top:10px"><summary>انتخاب روش دریافت</summary>'
+            . '<table class="data-table" style="margin-top:8px"><thead><tr><th>راه</th><th>هویت / امنیت</th><th>برای چه کسی</th></tr></thead><tbody>'
+            . '<tr><td><b>Agent ویندوز (پیشنهادی)</b></td><td>توکن اختصاصی دستگاه، HMAC و HTTPS</td><td>ارسال دوره‌ای با احراز هویت</td></tr>'
+            . '<tr><td>Collector + Inbox</td><td>JSON امضانشده؛ فقط شبکهٔ مورد اعتماد و با پذیرش صریح مدیر</td><td>محیط آفلاین یا قدیمی</td></tr>'
+            . '<tr><td>بارگذاری دستی JSON</td><td>آپلود توسط کاربر واردشده؛ محتوای دستگاه همچنان نیازمند بازبینی</td><td>یک رایانه، بدون دسترسی Inbox</td></tr>'
             . '</tbody></table>'
-            . '<p class="muted">Collector و Agent هر دو یک JSON تولید می‌کنند؛ Collector سبک‌تر است و رمز ذخیره نمی‌کند. برای شروع، Collector کافی است.</p></details>'
+            . '<p class="muted">توکن موقت Setup، هویت رایانه را تأیید نمی‌کند؛ برای اثبات هویت از Agent استفاده کنید.</p></details>'
             . '</section>';
     }
 
@@ -1095,49 +1107,49 @@ function hardware_inventory_render_page(): never
     } else {
         echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
             . '<h1>موجودی سخت‌افزار و نرم‌افزار</h1>'
-            . '<p>شناسنامهٔ هر رایانه از Collector محلی یا Agent دریافت می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ '
+            . '<p>راه پیش‌فرض، Agent ویندوز با احراز هویت است. Collector قدیمی فقط با فعال‌سازی صریح Inbox پذیرفته می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ '
             . 'برای دیدن یا ویرایش شناسنامه روی نام رایانه بزنید.</p></div>'
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و ابزارها</a></div></section>';
     }
     if ($canManage && !$selected) {
         $hwiPendingFiles = (int) hwi_inbox_pending();
+        $hwiInboxEnabled = (string) setting('hwi_inbox_enabled', '0') === '1';
         $hwiSecurePage = hwi_is_https();
         $hwiAgentReady = function_exists('hwi_agent_package_ready') && hwi_agent_package_ready();
 
-        echo '<section class="hwi-start" aria-label="سه روش شروع">';
+        echo '<section class="hwi-start" aria-label="راه‌های برداشت موجودی">';
 
-        echo '<article class="hwi-start-card is-collector"><header><span class="hwi-step" aria-hidden="true">۱</span>'
-            . '<h2>Collector محلی</h2><span class="badge success">پیشنهادی</span></header>'
-            . '<p><strong>ساده‌ترین و مطمئن‌ترین راه.</strong> یک‌بار روی هر رایانه نصب یا زمان‌بندی می‌شود؛ '
-            . 'شناسنامه را همان‌جا می‌سازد و در پوشهٔ ورودی سرور می‌گذارد. بدون WinRM، بدون HTTPS و بدون رمز ذخیره‌شده.</p>'
-            . '<ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">' . e(hwi_inbox_dir()) . '</b></li>'
-            . '<li>فایل آمادهٔ پردازش: <b>' . $hwiPendingFiles . '</b></li></ul>'
-            . '<div class="hwi-actions">'
-            . '<form method="post" action="hardware-inventory.php">' . csrf_field()
-            . '<button class="button" type="submit" name="hwi_action" value="import_inbox">دریافت و پردازش شناسنامه‌ها</button></form>'
-            . '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
-            . '<input type="hidden" name="hwi_action" value="upload_snapshot">'
-            . '<input type="file" name="hwi_file" accept=".json,application/json" required> '
-            . '<button class="button secondary" type="submit">بارگذاری فایل شناسنامه</button></form></div>'
-            . '<details><summary>راه‌اندازی روی رایانه‌ها</summary><p>فایل Collector و راهنمای نصب در تب «تنظیمات و امنیت» '
-            . 'قابل دانلود است و با GPO یک‌بار روی همهٔ رایانه‌ها توزیع می‌شود.</p></details></article>';
+        echo '<article class="hwi-start-card is-agent"><header><span class="hwi-step" aria-hidden="true">۱</span>'
+            . '<h2>Agent ویندوز</h2><span class="badge success">روش پیشنهادی و احرازشده</span></header>'
+            . '<p>برداشت دوره‌ای با توکن اختصاصی دستگاه، HMAC و HTTPS معتبر. TLS و اعتبارسنجی عادی گواهی اجباری است؛ نصب دستی یا استقرار دامنه‌ای پشتیبانی می‌شود.</p>'
+            . '<ul class="hwi-facts"><li>بستهٔ اجرایی روی سرور: <b>' . ($hwiAgentReady ? 'آماده' : 'نصب نشده') . '</b></li></ul>'
+            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، HTTPS و هش بسته</a></div></article>';
 
         echo '<article class="hwi-start-card is-directory"><header><span class="hwi-step" aria-hidden="true">۲</span>'
             . '<h2>دریافت فهرست از Active Directory</h2></header>'
             . '<p>فهرست رایانه‌های دامنه فقط از LDAP خوانده می‌شود. تا وقتی خودتان ردیفی را تیک نزنید و دکمه را نزنید، '
             . 'هیچ عملیاتی روی رایانه‌ها اجرا نمی‌شود.</p>'
             . '<ul class="hwi-facts"><li>رایانه‌های فهرست فعلی: <b>' . count($domainComputers) . '</b></li>'
-            . '<li>وضعیت اتصال این صفحه: <b>' . ($hwiSecurePage ? 'HTTPS' : 'HTTP داخلی') . '</b></li></ul>'
+            . '<li>اتصال صفحه: <b>' . ($hwiSecurePage ? 'HTTPS' : 'HTTP؛ توکن نمایش داده نمی‌شود') . '</b></li></ul>'
             . '<div class="hwi-actions"><form method="post" action="hardware-inventory.php">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="discover_domain">'
             . '<button class="button secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form></div></article>';
 
-        echo '<article class="hwi-start-card is-agent"><header><span class="hwi-step" aria-hidden="true">۳</span>'
-            . '<h2>Agent ویندوز</h2><span class="badge">اختیاری</span></header>'
-            . '<p>استخراج خودکار و دوره‌ای. Agent به‌صورت سرویس ویندوز نصب می‌شود و خودش شناسنامه را می‌فرستد؛ '
-            . 'مناسب شبکه‌هایی که WinRM و گواهی TLS دارند.</p>'
-            . '<ul class="hwi-facts"><li>بستهٔ نصب روی سرور: <b>' . ($hwiAgentReady ? 'آماده' : 'نصب نشده') . '</b></li></ul>'
-            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، سیاست انتقال و هش بسته</a></div></article>';
+        echo '<article class="hwi-start-card is-collector"><header><span class="hwi-step" aria-hidden="true">۳</span>'
+            . '<h2>Collector محلی (Legacy)</h2><span class="badge">' . ($hwiInboxEnabled ? 'فعال‌شده توسط مدیر' : 'خاموش به‌طور پیش‌فرض') . '</span></header>'
+            . '<p><strong>روش قدیمیِ بدون احراز هویت دستگاه.</strong> JSON فایل Inbox امضای دستگاه ندارد و hostname قابل جعل است؛ فقط در محیط مورد اعتماد، پس از تنظیم ACL محدود و فعال‌سازی صریح مدیر استفاده کنید.</p>'
+            . '<ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">' . e(hwi_inbox_dir()) . '</b></li>'
+            . '<li>فایل آمادهٔ پردازش: <b>' . $hwiPendingFiles . '</b></li></ul>'
+            . '<div class="hwi-actions">'
+            . ($hwiInboxEnabled
+                ? '<form method="post" action="hardware-inventory.php">' . csrf_field()
+                    . '<button class="button" type="submit" name="hwi_action" value="import_inbox">دریافت و پردازش شناسنامه‌ها</button></form>'
+                : '<button class="button" type="button" disabled title="Collector Inbox به‌طور پیش‌فرض خاموش است">Inbox خاموش — فعال‌سازی در تنظیمات امنیت</button>')
+            . '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="upload_snapshot">'
+            . '<input type="file" name="hwi_file" accept=".json,application/json" required> '
+            . '<button class="button secondary" type="submit">بارگذاری فایل شناسنامه</button></form></div>'
+            . '<details><summary>راه‌اندازی Collector (فقط محیط مورد اعتماد)</summary><p>فرمان HTTPS کوتاه‌عمر فقط پس از فعال‌سازی Inbox صادر می‌شود. Share/NTFS را به گروه اختصاصی رایانه‌های مجاز محدود کنید؛ Everyone/Users ممنوع. فیلتر AD فقط نام میزبان را تطبیق می‌دهد و هویت SMB را اثبات نمی‌کند.</p></details></article>';
 
         echo '</section>';
 
@@ -1148,7 +1160,7 @@ function hardware_inventory_render_page(): never
             . '<li><b>تیک زدن رایانه‌های دامنه:</b> در کارت ۲ دکمهٔ «دریافت / تازه‌سازی فهرست دامنه» را بزنید. بعد از دریافت موفق فهرست، جدول «رایانه‌های دامنه — انتخاب و عملیات» با ستون تیک زیر همین کارت‌ها ظاهر می‌شود. شرط: آدرس کنترلر دامنه و Base DN در تنظیمات، و دسترسی شبکهٔ همین سرور به آن کنترلر. وضعیت تنظیم فعلی: '
             . ($ldapHost !== '' && $ldapBase !== '' ? '<span class="badge success">تنظیم شده</span>' : '<span class="badge">تنظیم نشده — در تب تنظیمات وارد کنید</span>') . '</li>'
             . '<li><b>تیک و پینگ رایانه‌های ثبت‌شده:</b> در فهرست پایین همین صفحه کنار هر رایانه یک تیک هست. رایانه‌ها را تیک بزنید و «پینگ انتخاب‌شده‌ها» را بزنید. شرط: نام رایانه یا IP ثبت‌شده در شبکه قابل حل و پاسخ‌ده باشد.</li>'
-            . '<li><b>نصب خودکار Agent (استخراج دوره‌ای):</b> فقط در اتصال HTTPS، فقط با بستهٔ Agent نصب‌شده روی سرور، و فقط با حساب دامنه‌ای که روی مقصدها عضو Administrators است و SMB/WinRM باز باشد. در HTTP داخلی این دکمه غیرفعال است؛ راه جایگزین Collector محلی است.</li>'
+            . '<li><b>Agent احراز هویت‌شده:</b> فایل اجرایی x64 داخل بسته است؛ نصب دستی از START-HERE یا نصب دامنه‌ای با SMB/WinRM انجام می‌شود. API فقط با HMAC دستگاه و HTTPS کار می‌کند.</li>'
             . '<li><b>دریافت شناسنامه:</b> با Collector محلی (فایل JSON در پوشهٔ ورودی یا بارگذاری دستی) یا با Agent انجام می‌شود؛ این ماژول هیچ برداشتی را از راه دور و بدون این دو اجرا نمی‌کند.</li>'
             . '</ul></details>';
 
@@ -1170,7 +1182,7 @@ function hardware_inventory_render_page(): never
                     . '<input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label>'
                     . '<label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>';
             } else {
-                echo '<p class="muted">فیلدهای رمز فقط در اتصال HTTPS نمایش داده می‌شوند؛ در HTTP داخلی ثبت هویت Agent بدون رمز انجام می‌شود.</p>';
+                echo '<p class="muted">در این اتصال HTTP، استقرار Agent و ارسال اعتبارنامه غیرفعال است. برای نصب دامنه‌ای، صفحه را با HTTPS و گواهی معتبر باز کنید.</p>';
             }
             echo '<div class="table-scroll"><table class="data-table"><thead><tr>'
                 . '<th><input type="checkbox" data-hwi-select-all=".hwi-domain-pc" aria-label="انتخاب همه"></th>'
@@ -1214,10 +1226,12 @@ function hardware_inventory_render_page(): never
             echo '</tbody></table></div></section>';
         }
     }
-    $oneTimeToken = $_SESSION['hwi_agent_token_once'] ?? null;
-    unset($_SESSION['hwi_agent_token_once']);
+    $oneTimeToken = $hwiCanShowSecrets ? ($_SESSION['hwi_agent_token_once'] ?? null) : null;
+    if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_token_once']);
     if (is_array($oneTimeToken) && !empty($oneTimeToken['token'])) {
         echo '<section class="card" style="padding:18px;margin:14px 0;border:1px solid var(--border,#ddd)"><h2>توکن Agent — فقط همین یک‌بار</h2><p>شناسه Agent: <code>' . e((string) ($oneTimeToken['uuid'] ?? '')) . '</code></p><p>توکن را در نصب Agent وارد و در محل امن نگهداری کنید؛ بعد از بستن این صفحه قابل بازیابی نیست.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="hwi-agent-token-once" type="text" readonly value="' . e((string) $oneTimeToken['token']) . '" style="min-width:min(100%,520px);flex:1"><button class="button secondary" type="button" data-hwi-copy="hwi-agent-token-once">کپی توکن</button></div></section>';
+    } elseif (!$hwiCanShowSecrets && (!empty($_SESSION['hwi_agent_token_once']) || !empty($_SESSION['hwi_agent_tokens_once']))) {
+        echo '<section class="card" style="padding:14px;margin:14px 0;border-color:#b42318"><b>نمایش توکن متوقف شد:</b> توکن فقط پس از بازکردن همین صفحه با HTTPS و گواهی معتبر قابل مشاهده است.</section>';
     }
     if (!$schemaReady) {
         echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>بستهٔ رسمی ارتقای سامانه را نصب کنید؛ updater به‌صورت خودکار مهاجرت‌های 043 تا 050 را به‌ترتیب اجرا می‌کند. اجرای دستی SQL در نصب معمول توصیه نمی‌شود. این ماژول جداول مستقل دارد و جدول قدیمی assets را تغییر نمی‌دهد.</p></section>';
@@ -1421,7 +1435,8 @@ function hardware_inventory_render_page(): never
                 echo '</tbody></table></div>';
             }
             echo '</section>';
-            if ($canManage) echo '<section class="card" style="padding:18px;margin-top:18px"><h3>مدیریت Agent این دستگاه</h3><p>برای تعویض توکن، نسخه جدید را در نصب Agent جایگزین کنید. غیرفعال‌سازی، ارسال‌های بعدی را رد می‌کند.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><form method="post" action="hardware-inventory.php?id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="rotate_agent_token"><input type="hidden" name="agent_uuid" value="' . e((string) $selected['agent_uuid']) . '"><button class="button secondary" type="submit">صدور توکن جدید</button></form>';
+            if ($canManage) echo '<section class="card" style="padding:18px;margin-top:18px"><h3>مدیریت Agent این دستگاه</h3><p>برای تعویض توکن، نسخه جدید را در نصب Agent جایگزین کنید. غیرفعال‌سازی، ارسال‌های بعدی را رد می‌کند.</p><div style="display:flex;gap:10px;flex-wrap:wrap">'
+                . ($hwiCanShowSecrets ? '<form method="post" action="hardware-inventory.php?id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="rotate_agent_token"><input type="hidden" name="agent_uuid" value="' . e((string) $selected['agent_uuid']) . '"><button class="button secondary" type="submit">صدور توکن جدید</button></form>' : '<span class="muted">صدور توکن فقط در HTTPS</span>');
             if ($canManage && (int) $selected['is_enabled'] === 1) echo '<form method="post" action="hardware-inventory.php?id=' . $selectedId . '">' . csrf_field() . '<input type="hidden" name="hwi_action" value="revoke_agent"><button class="button danger" type="submit" data-hwi-confirm="Agent غیرفعال شود؟">غیرفعال‌سازی Agent</button></form>';
             if ($canManage) echo '</div></section>';
             echo '<section class="card" style="padding:20px;margin-top:18px"><h3>شناسه اموال</h3>';
@@ -1443,7 +1458,14 @@ function hardware_inventory_render_page(): never
             echo '</section>';
         }
     }
-    if ($canManage) echo '<details class="hwi-card" style="padding:18px;margin-top:18px"><summary><strong>ثبت دستی Agent (برای نصب دستی روی یک رایانه)</strong></summary><p class="muted">معمولاً لازم نیست؛ Collector خودش هویت می‌سازد و نصب از دامنه هم هویت را می‌سازد. این فرم فقط برای نصب دستی Agent روی یک رایانه است. توکن پس از ایجاد فقط یک‌بار نمایش داده می‌شود.</p><form method="post" action="hardware-inventory.php" class="form-row">' . csrf_field() . '<input type="hidden" name="hwi_action" value="create_agent"><input type="text" name="token_label" maxlength="120" placeholder="عنوان Agent / نام دستگاه (اختیاری)"><button class="button secondary" type="submit">ایجاد Agent و صدور توکن</button></form></details>';
+    if ($canManage) {
+        echo '<details class="hwi-card" style="padding:18px;margin-top:18px"><summary><strong>ثبت دستی Agent (برای نصب دستی روی یک رایانه)</strong></summary>'
+            . '<p class="muted">این فرم برای نصب دستی Agent روی یک رایانه است؛ توکن پس از ایجاد فقط یک‌بار نمایش داده می‌شود. Collector Legacy هویت احرازشده نمی‌سازد و فقط پس از فعال‌سازی Inbox و ACL محدود قابل استفاده است.</p>'
+            . ($hwiCanShowSecrets
+                ? '<form method="post" action="hardware-inventory.php" class="form-row">' . csrf_field() . '<input type="hidden" name="hwi_action" value="create_agent"><input type="text" name="token_label" maxlength="120" placeholder="عنوان Agent / نام دستگاه (اختیاری)"><button class="button secondary" type="submit">ایجاد Agent و صدور توکن</button></form>'
+                : '<p style="color:#b42318">برای صدور و نمایش امن توکن، این صفحه را از HTTPS با گواهی معتبر باز کنید.</p>')
+            . '</details>';
+    }
     render_footer();
     exit;
 }

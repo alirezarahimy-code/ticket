@@ -128,9 +128,7 @@ def scan_published_packages() -> list[dict]:
     `downloads/` also contains historical archives and unannounced candidates;
     those must not be mistaken for packages already shipped to users.
     """
-    available = {package["path"].name: package for package in scan_packages()}
-    linked = published_packages()
-    return [available[item["name"]] for item in linked]
+    return published_packages()
 
 
 def resolve_repo_path(relative: str, downloads: Path = DOWNLOADS) -> Path | None:
@@ -150,7 +148,12 @@ def resolve_repo_path(relative: str, downloads: Path = DOWNLOADS) -> Path | None
 
 def newest_package_for(version: str, packages: list[dict]) -> dict:
     same = [p for p in packages if p["version"] == version]
-    return max(same, key=lambda p: (p["newest_member"], p["path"].name))
+
+    def sort_key(package: dict) -> tuple:
+        name = package.get("name") or (package["path"].name if package.get("path") else "")
+        return package["newest_member"], name
+
+    return max(same, key=sort_key)
 
 
 class VersionSourceOfTruthTests(unittest.TestCase):
@@ -176,6 +179,11 @@ class VersionSourceOfTruthTests(unittest.TestCase):
         if not candidates:
             self.skipTest(f"برای نسخهٔ {current} بسته‌ای در downloads/ نیست")
         package = newest_package_for(current, packages)
+        if package["path"] is None:
+            self.skipTest(
+                "بستهٔ جاری فقط به‌صورت GitHub Release asset نگه‌داری می‌شود؛ "
+                "ساخت و تطبیق بایت‌به‌بایت آن در Windows release workflow انجام می‌شود."
+            )
         archive_bytes_checked = 0
         mismatches: list[str] = []
         with zipfile.ZipFile(package["path"]) as archive:

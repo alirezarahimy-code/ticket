@@ -1,4 +1,4 @@
-# One-click setup of the Hardware Inventory module (1.63.13).
+﻿# One-click setup of the Hardware Inventory module (1.63.13).
 #
 # What it does, in order:
 #   1. Restarts itself with Administrator rights.
@@ -176,9 +176,11 @@ function Invoke-Enroll([string]$HostName, [string]$ApiEndpoint) {
 
 $local = Invoke-Enroll -HostName $env:COMPUTERNAME -ApiEndpoint $Endpoint
 $apiEndpoint = [string]$local.endpoint
-$allowHttp = [bool]$local.allow_http
-Say "API address: $apiEndpoint"
-if ($allowHttp) { Say 'This network has no certificate, so plain HTTP is allowed for the Agent (module setting was saved).' }
+$apiUri = $null
+if (-not [Uri]::TryCreate($apiEndpoint,[UriKind]::Absolute,[ref]$apiUri) -or $apiUri.Scheme -ne [Uri]::UriSchemeHttps) {
+    Stop-WithMessage 'The Agent API endpoint must use HTTPS with normal certificate validation. Configure a trusted HTTPS endpoint; HTTP is not supported.'
+}
+Say "HTTPS API address: $apiEndpoint"
 
 Say 'Installing the Agent service on this computer...'
 $secure = ConvertTo-SecureString ([string]$local.token) -AsPlainText -Force
@@ -189,7 +191,6 @@ $installArguments = @{
     TokenSecureString     = $secure
     ExpectedPackageSha256 = $agentHash
 }
-if ($allowHttp) { $installArguments['AllowInsecureHttp'] = $true }
 & $installer @installArguments
 $secure.Dispose()
 $local = $null
@@ -228,7 +229,6 @@ if ($remoteHosts.Count -gt 0) {
                 '-Endpoint', $apiEndpoint,
                 '-ExpectedPackageSha256', $agentHash
             )
-            if ($allowHttp) { $deployArguments += '-AllowInsecureHttp' }
             $deployOutput = (& 'powershell.exe' @deployArguments 2>&1 | Out-String)
             if ($LASTEXITCODE -ne 0) { throw $deployOutput.Trim() }
             $deployed++

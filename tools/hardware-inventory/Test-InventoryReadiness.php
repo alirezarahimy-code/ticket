@@ -132,14 +132,13 @@ if (is_file($agentExe) && is_file($manifestPath)) {
 
 try {
     $endpoint = trim((string) setting('hwi_agent_endpoint', ''));
-    $httpsOnly = trim((string) setting('hwi_agent_allow_http', '0')) !== '1';
     if ($endpoint === '') {
-        hwi_preflight_add($group, 'نشانی API', 'warn', 'hwi_agent_endpoint خالی است؛ نشانی از دامنهٔ درخواست ساخته می‌شود و باید عمومی و HTTPS باشد');
+        hwi_preflight_add($group, 'نشانی API', 'warn', 'hwi_agent_endpoint تنظیم نشده است؛ یک endpoint با HTTPS معتبر و نام DNS منطبق با گواهی تنظیم کنید');
     } else {
         $isHttps = str_starts_with(strtolower($endpoint), 'https://');
-        hwi_preflight_add($group, 'نشانی API', $isHttps || !$httpsOnly ? 'ok' : 'fail', $endpoint);
+        hwi_preflight_add($group, 'نشانی API', $isHttps ? 'ok' : 'fail', $endpoint);
     }
-    hwi_preflight_add($group, 'سیاست حمل‌ونقل', $httpsOnly ? 'ok' : 'warn', $httpsOnly ? 'فقط HTTPS' : 'HTTP هم مجاز است');
+    hwi_preflight_add($group, 'سیاست حمل‌ونقل', 'ok', 'فقط HTTPS اجباری؛ HTTP پشتیبانی نمی‌شود و اعتبارسنجی گواهی خاموش نمی‌شود');
 } catch (Throwable $e) {
     hwi_preflight_add($group, 'تنظیمات Agent', 'warn', 'خواندن تنظیمات ممکن نشد');
 }

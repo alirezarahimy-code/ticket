@@ -378,6 +378,9 @@ function hwi_event_label(string $type): string
 {
     static $labels = [
         'local_inventory_imported' => 'دریافت شناسنامه (Collector محلی)',
+        'snapshot_received' => 'دریافت برداشت از Agent',
+        'profile_extracted' => 'استخراج شناسنامه',
+        'handover_printed' => 'ثبت چاپ فرم تحویل',
         'machine_guid_changed' => 'تغییر شناسهٔ ماشین (بررسی شود)',
         'manual_profile_updated' => 'ویرایش فیلدهای دستی',
         'agent_registered' => 'ثبت هویت رایانه',
@@ -466,7 +469,7 @@ function hwi_serve_download(string $which): never
         exit('فایل پیدا نشد.');
     }
     while (ob_get_level() > 0) @ob_end_clean();
-    header('Content-Type: application/octet-stream');
+    header('Content-Type: ' . ($which === 'oneliner' ? 'text/plain; charset=utf-8' : 'application/octet-stream'));
     header('Content-Disposition: attachment; filename="' . $files[$which][1] . '"');
     header('X-Content-Type-Options: nosniff');
     header('Content-Length: ' . (string) filesize($files[$which][0]));
@@ -557,6 +560,8 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
 {
     $dir = hwi_inbox_dir();
     $https = function_exists('hwi_is_https') ? hwi_is_https() : (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off');
+    $inboxEnabled = (string) setting('hwi_inbox_enabled', '0') === '1';
+    $adRequired = (string) setting('hwi_inbox_require_ad_host', '1') === '1';
     $count = static fn(string $pattern): int => count(glob($pattern) ?: []);
     $sep = DIRECTORY_SEPARATOR;
     $searchPending = null;
@@ -573,16 +578,17 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     }
     $rows = [
         ['پوشهٔ ورودی Collector', hwi_value_html($dir) . (is_dir($dir) ? '' : ' <span class="badge">وجود ندارد</span>'), is_dir($dir) ? (is_writable($dir) ? 'آماده' : 'قابل نوشتن نیست (دسترسی حساب Apache را بررسی کنید)') : 'پوشه را بسازید و در config.php کلید hardware_inventory ← inbox_dir را تنظیم کنید', true],
+        ['پذیرش فایل‌های بدون امضای Collector', $inboxEnabled ? 'فعال (ریسک‌پذیری صریح مدیر)' : 'خاموش (پیش‌فرض امن)', 'Agent احراز هویت‌شده به این گزینه نیاز ندارد'],
         ['فایل‌های در انتظار پردازش', (string) hwi_inbox_pending($dir), 'با دکمهٔ «دریافت و پردازش» در صفحهٔ رایانه‌ها دریافت می‌شوند'],
-        ['فایل‌های پردازش‌شده / ردشده (۳۰ روز اخیر)', $count($dir . $sep . 'processed' . $sep . '*' . $sep . '*.json') . ' / ' . $count($dir . $sep . 'rejected' . $sep . '*' . $sep . '*.json'), 'با هر بار «دریافت و پردازش»، فایل‌های قدیمی‌تر از ۳۰ روز پاک می‌شوند'],
-        ['سیاست پذیرش میزبان خارج از دامنه', setting('hwi_inbox_require_ad_host', '0') === '1' ? 'فقط اعضای فعال دامنه' : 'همهٔ رایانه‌ها (پیش‌فرض)', 'با تغییر سیاست در پایین همین صفحه قابل تنظیم است'],
+        ['فایل‌های پردازش‌شده / ردشده', $count($dir . $sep . 'processed' . $sep . '*' . $sep . '*.json') . ' / ' . $count($dir . $sep . 'rejected' . $sep . '*' . $sep . '*.json'), 'نگهداشت پیش‌فرض نامحدود است؛ حذف فقط با سیاست صریح روز در پایین همین صفحه'],
+        ['سیاست فیلتر Active Directory', $adRequired ? 'فقط نام میزبان‌های فعال دامنه' : 'بدون فیلتر دامنه (هر نویسنده می‌تواند hostname را جعل کند)', 'این فیلتر هویت SMB نویسنده را اثبات نمی‌کند'],
         ['هویت رایانه‌ها (فعال / لغوشده)', (int) $agents['enabled'] . ' / ' . (int) $agents['disabled'], 'هویت لغوشده فایل جدید نمی‌پذیرد'],
-        ['اتصال HTTPS برای این صفحه', $https ? 'بله' : 'خیر', 'مسیر Collector محلی به HTTPS نیاز ندارد؛ نصب راه‌دور و ورود رمز دامنه فقط روی HTTPS فعال است'],
+        ['اتصال HTTPS برای این صفحه', $https ? 'بله' : 'خیر', 'Setup و دانلود بدون کوکی Collector فقط روی HTTPS با گواهی معتبر؛ HTTP دور زده نمی‌شود'],
         ['حداکثر اندازهٔ فایل شناسنامه', '۸ مگابایت', 'اعتبارسنجی ساختار، طول و عمق قبل از ذخیره'],
         ['امضای Agent (اختیاری)', getenv('HWI_AGENT_SIGNER_THUMBPRINT') ? 'گواهی تنظیم شده' : 'بدون گواهی — کنترل با SHA-256 بسته',
             'بدون گواهی Code Signing هم نصب انجام می‌شود؛ هش فایل اجرایی پیش از نصب بررسی می‌شود'],
-        ['حمل‌ونقل Agent', setting('hwi_agent_allow_http', '0') === '1' ? 'HTTPS + HTTP (اجازهٔ صریح)' : 'فقط HTTPS',
-            'در شبکهٔ داخلی بدون گواهی می‌توانید HTTP را از پایین همین صفحه اجازه دهید'],
+        ['حمل‌ونقل Agent', 'فقط HTTPS (اجباری)',
+            'HTTP پشتیبانی نمی‌شود؛ گواهی سرور و زنجیرهٔ CA باید در Windows معتبر باشد'],
     ];
     if ($searchPending !== null) {
         $rows[] = ['ایندکس جست‌وجو', $searchPending === 0 ? 'کامل' : number_format($searchPending) . ' شناسنامه بدون ایندکس',
@@ -596,11 +602,11 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     }
     echo '</tbody></table></div></section>';
     echo '<section class="card" style="padding:18px;margin:14px 0"><h2>قواعد پذیرش شناسنامه</h2><ul>'
-        . '<li>پیش‌فرض: هر رایانه‌ای که شناسنامهٔ معتبر بفرستد پذیرفته می‌شود؛ اگر «پذیرش فقط اعضای دامنه» را روشن کنید،'
-        . ' تنها رایانه‌های فعال Active Directory پذیرفته می‌شوند و در صورت در دسترس نبودن دامنه، پردازش متوقف می‌شود.</li>'
-        . '<li>هویت لغوشده در ماژول، فایل جدید نمی‌پذیرد.</li>'
+        . '<li>Collector Inbox به‌طور پیش‌فرض خاموش است؛ Agent ویندوز با توکن اختصاصی و HMAC کار می‌کند و به Inbox/SMB وابسته نیست.</li>'
+        . '<li>اگر مدیر Collector را فعال کند، JSON امضانشده و غیرقابل‌اعتماد می‌ماند. ACL پوشه را فقط به گروه رایانه‌های مجاز بدهید؛ Everyone/Users را مجاز نکنید.</li>'
+        . '<li>فیلتر Active Directory فقط hostname را تطبیق می‌دهد و اثبات هویت نویسنده نیست؛ در نبود LDAP، سیاست اجباری باعث توقف پردازش می‌شود.</li>'
+        . '<li>هویت لغوشده در ماژول، Agent API فایل جدید نمی‌پذیرد.</li>'
         . '<li>فایل کمتر از ۶۰ ثانیه عمر، در همان نوبت پردازش نمی‌شود (ناقص‌نوشته‌شدن).</li>'
-        . '<li>تغییر machine_guid یک نام رایانه در «تاریخچه و Audit» ثبت می‌شود.</li>'
         . '<li>فایل ردشده با دلیلش بایگانی می‌شود؛ فیلدهای دستی هرگز با دریافت شناسنامه تغییر نمی‌کنند.</li>'
         . '<li>دسترسی‌ها مستقل‌اند: hardware_inventory.view / manage / export.</li></ul></section>';
     if ($canManage) {
@@ -685,20 +691,11 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . 'مهاجرت‌های قبلی یک‌بار در <code dir="ltr">schema_updates</code> ثبت شده‌اند و تکرار نمی‌شوند.</p></section>';
     }
     if ($canManage) {
-        $allowHttp = setting('hwi_agent_allow_http', '0') === '1';
         $agentExe = hwi_agent_package_ready() ? hwi_agent_package_path() : '';
         $agentHash = $agentExe !== '' ? (string) @hash_file('sha256', $agentExe) : '';
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>انتقال و یکپارچگی Agent</h2>'
-            . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
-            . '<input type="hidden" name="hwi_action" value="save_agent_transport">'
-            . '<div class="form-group"><label for="hwi-allow-http">اجازهٔ حمل‌ونقل HTTP برای Agent</label>'
-            . '<select id="hwi-allow-http" name="allow_http">'
-            . '<option value="0"' . ($allowHttp ? '' : ' selected') . '>خیر — فقط HTTPS (پیش‌فرض و امن)</option>'
-            . '<option value="1"' . ($allowHttp ? ' selected' : '') . '>بله — HTTP هم پذیرفته شود (شبکهٔ داخلی و مطمئن)</option>'
-            . '</select></div>'
-            . '<p class="muted">با روشن‌بودن این گزینه، توکن Agent و شناسنامه‌ها بدون رمزنگاری روی شبکه منتقل می‌شوند؛'
-            . ' هر درخواست HTTP در لاگ امنیتی ثبت می‌شود. فقط وقتی گواهی TLS ندارید و شبکه داخلی مطمئن است استفاده کنید.</p>'
-            . '<button class="button" type="submit">ذخیرهٔ سیاست انتقال</button></form>'
+            . '<p><strong>حمل‌ونقل:</strong> فقط HTTPS معتبر و اعتبارسنجی عادی زنجیرهٔ گواهی پشتیبانی می‌شود؛ HTTP مجاز نیست.</p>'
+            . '<p class="muted">اگر گواهی یا زنجیرهٔ CA مورد اعتماد نیست، نصب را متوقف و اعتماد TLS را درست کنید؛ هیچ callback یا گزینه‌ای برای نادیده‌گرفتن گواهی وجود ندارد.</p>'
             . '<hr style="border:0;border-top:1px solid var(--border,#e5e5e5);margin:16px 0">'
             . '<p><strong>یکپارچگی بستهٔ Agent:</strong> '
             . ($agentHash !== '' ? 'فایل اجرایی موجود است؛ SHA-256: <code dir="ltr">' . e($agentHash) . '</code>' : 'فایل اجرایی روی سرور نیست؛ نصب خودکار غیرفعال است')
@@ -706,21 +703,24 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . ' با تنظیم <code dir="ltr">HWI_AGENT_SIGNER_THUMBPRINT</code> کنترل امضا هم اضافه می‌شود.</p></section>';
     }
     if ($canManage) {
-        $adRequired = setting('hwi_inbox_require_ad_host', '0') === '1';
-        if ($adRequired && (!function_exists('ldap_connect') || trim((string) cfg('ldap.host', '')) === '')) {
-            echo '<section class="hwi-card" style="border-color:#f0c9c4;background:#fff7f6;margin:14px 0"><p style="margin:0"><strong>سیاست «پذیرش شناسنامه فقط از رایانه‌های فعال دامنه» روشن است، ولی LDAP تنظیم نشده.</strong> '
-                . 'در این حالت همهٔ فایل‌های Collector رد می‌شوند. یا اتصال LDAP را در تب «تنظیمات و امنیت» درست کنید یا تا آن زمان این گزینه را خاموش کنید.</p></section>';
+        if ($inboxEnabled && $adRequired && (!function_exists('ldap_connect') || trim((string) cfg('ldap.host', '')) === '')) {
+            echo '<section class="hwi-card" style="border-color:#f0c9c4;background:#fff7f6;margin:14px 0"><p style="margin:0"><strong>Collector Inbox روشن است اما LDAP تنظیم نشده.</strong> '
+                . 'پردازش fail-closed می‌ماند تا اتصال Active Directory آماده شود. فیلتر hostname به‌تنهایی هویت فایل را ثابت نمی‌کند.</p></section>';
         }
-        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>سیاست پذیرش شناسنامه</h2>'
+        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>سیاست پذیرش Collector Inbox (legacy)</h2>'
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="save_inbox_policy">'
-            . '<div class="form-group"><label for="hwi-require-ad">پذیرش شناسنامه فقط از رایانه‌های فعال دامنه</label>'
-            . '<select id="hwi-require-ad" name="require_ad_host">'
-            . '<option value="0"' . ($adRequired ? '' : ' selected') . '>خیر — رایانه‌های خارج از دامنه هم پذیرفته شوند (پیش‌فرض)</option>'
-            . '<option value="1"' . ($adRequired ? ' selected' : '') . '>بله — فقط رایانه‌های فعال Active Directory</option>'
+            . '<div class="form-group"><label for="hwi-inbox-enabled">پذیرش فایل‌های JSON بدون امضای دستگاه</label>'
+            . '<select id="hwi-inbox-enabled" name="inbox_enabled">'
+            . '<option value="0"' . ($inboxEnabled ? '' : ' selected') . '>خاموش — پیش‌فرض امن؛ Agent همچنان کار می‌کند</option>'
+            . '<option value="1"' . ($inboxEnabled ? ' selected' : '') . '>روشن — فقط با ACL محدود و مسئولیت مدیر</option>'
             . '</select></div>'
-            . '<p class="muted">اگر این گزینه خاموش باشد و دامنه در دسترس نباشد، شناسنامه‌ها بر اساس نام میزبان ذخیره می‌شوند'
-            . ' و همین موضوع در پیام نتیجه اعلام می‌شود. برای محیط دامنه‌ای توصیه می‌شود روشن بماند.</p>'
+            . '<div class="form-group"><label for="hwi-require-ad">فیلتر hostname به رایانه‌های فعال Active Directory</label>'
+            . '<select id="hwi-require-ad" name="require_ad_host">'
+            . '<option value="1"' . ($adRequired ? ' selected' : '') . '>اجباری — fail-closed در نبود LDAP (پیش‌فرض)</option>'
+            . '<option value="0"' . ($adRequired ? '' : ' selected') . '>خاموش — هر نویسندهٔ Inbox می‌تواند hostname را جعل کند</option>'
+            . '</select></div>'
+            . '<p class="muted">ACL اشتراک و NTFS را به گروه اختصاصی رایانه‌های مجاز محدود کنید؛ Everyone/Users را اضافه نکنید. تطبیق Active Directory، اعتبار SMB نویسنده را اثبات نمی‌کند. برای دادهٔ مورد اعتماد از Agent ویندوز با توکن اختصاصی استفاده کنید.</p>'
             . '<button class="button" type="submit">ذخیرهٔ سیاست</button></form></section>';
     }
     $rejected = hwi_inbox_recent_rejected();

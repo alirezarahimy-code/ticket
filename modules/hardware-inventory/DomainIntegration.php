@@ -521,22 +521,42 @@ function hwi_agent_package_ready(): bool
 function hwi_domain_agent_endpoint(): string
 {
     $configured = trim((string) setting('hwi_agent_endpoint', ''));
-    if ($configured !== '') return $configured;
-    $host = trim((string) ($_SERVER['SERVER_NAME'] ?? ''));
-    $port = (int) ($_SERVER['SERVER_PORT'] ?? 443);
-    if ($port > 0 && $port !== 443 && !str_contains($host, ':')) $host .= ':' . $port;
-    if ($host === '' || in_array(strtolower($host), ['localhost','127.0.0.1'], true) || !preg_match('/^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/', $host)) {
-        throw new RuntimeException('نشانی HTTPS سامانه مشخص نیست؛ مقدار hwi_agent_endpoint را در تنظیمات وارد کنید.');
+    if ($configured !== '') {
+        $parts = parse_url($configured);
+        if (!is_array($parts)
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || trim((string) ($parts['host'] ?? '')) === ''
+            || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment'])
+            || !str_ends_with(strtolower((string) ($parts['path'] ?? '')), '/api/hardware-inventory.php')) {
+            throw new RuntimeException('نشانی API ذخیره‌شده باید HTTPS معتبر و با مسیر /api/hardware-inventory.php باشد.');
+        }
+        return $configured;
     }
-    $https = function_exists('hwi_is_https') ? hwi_is_https() : (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off');
-    if (!$https && trim((string) setting('hwi_agent_allow_http', '0')) !== '1') {
-        throw new RuntimeException('برای نصب Agent از راه دور، نشانی HTTPS سامانه الزامی است؛ یا در تنظیمات ماژول سیاست «اجازهٔ HTTP» را روشن کنید.');
+
+    $https = function_exists('hwi_is_https') ? hwi_is_https()
+        : (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off');
+    if (!$https) {
+        throw new RuntimeException('برای ثبت هویت Agent و ساخت نشانی API، صفحه را با HTTPS معتبر باز کنید.');
     }
-    // The module has its own entry page (hardware-inventory.php); dirname() gives the
-    // application root in both the old index.php route and the new page.
+    $host = trim((string) ($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? ''));
+    if (preg_match('/^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?$/D', $host, $m) !== 1
+        || (!str_starts_with($host, '[') && str_contains($host, '..'))
+        || (isset($m[1]) && ((int) $m[1] < 1 || (int) $m[1] > 65535))) {
+        throw new RuntimeException('نام میزبان HTTPS سامانه معتبر نیست؛ مقدار hwi_agent_endpoint را در تنظیمات وارد کنید.');
+    }
+    $hostOnly = strtolower(trim((string) (parse_url('https://' . $host, PHP_URL_HOST) ?? '')));
+    if (in_array($hostOnly, ['localhost', '127.0.0.1', '::1', '[::1]'], true)) {
+        throw new RuntimeException('نشانی localhost برای Agentهای دیگر مناسب نیست؛ از نام DNS استفاده کنید که گواهی HTTPS آن معتبر باشد.');
+    }
     $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/hardware-inventory.php'));
-    $base = rtrim(str_replace('\\', '/', dirname($script)), '/.');
-    return ($https ? 'https://' : 'http://') . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
+    if ($script === '' || $script[0] !== '/' || preg_match('#^/[A-Za-z0-9._/-]+$#D', $script) !== 1
+        || basename($script) !== 'hardware-inventory.php' || in_array('..', explode('/', $script), true)) {
+        throw new RuntimeException('مسیر عمومی سامانه نامعتبر است؛ hwi_agent_endpoint را در تنظیمات وارد کنید.');
+    }
+    $base = dirname($script);
+    $base = $base === '.' || $base === '/' ? '' : rtrim($base, '/');
+    return 'https://' . $host . $base . '/api/hardware-inventory.php';
 }
 
 /** Deploy and start the persistent Agent only on checked, verified, reachable hosts. */
@@ -560,11 +580,8 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
         throw new RuntimeException('بستهٔ Agent ویندوز x64 روی سرور سامانه نصب نشده است؛ پوشهٔ publish/win-x64 را از بستهٔ کامل در modules/hardware-inventory/agent قرار دهید.');
     }
     $endpoint = hwi_domain_agent_endpoint();
-    $allowInsecureHttp = trim((string) setting('hwi_agent_allow_http', '0')) === '1';
     if (!preg_match('#^https://#i', $endpoint)) {
-        if (!preg_match('#^http://#i', $endpoint) || !$allowInsecureHttp) {
-            throw new RuntimeException('نشانی API برای Agent باید HTTPS باشد؛ برای شبکهٔ داخلی بدون گواهی، سیاست «اجازهٔ HTTP» را در تنظیمات ماژول روشن کنید.');
-        }
+        throw new RuntimeException('نشانی API برای Agent باید HTTPS معتبر باشد؛ گواهی TLS را نصب و اعتماد CA را پیکربندی کنید.');
     }
     // A code-signing certificate is optional: when it is absent the deployment pins the
     // SHA-256 of the published executable and the installer verifies it before touching
@@ -615,7 +632,6 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
                 '-ExpectedPackageSha256',$packageSha256,
                 $useSignature ? '-ExpectedSignerThumbprint' : null,
                 $useSignature ? $signerThumbprint : null,
-                $allowInsecureHttp && stripos($endpoint, 'https://') !== 0 ? '-AllowInsecureHttp' : null,
             ], static fn($part): bool => $part !== null && $part !== '')),
             'env'=>['ITSM_SCAN_USER'=>$login,'ITSM_SCAN_PASS'=>$password,'ITSM_HWI_TOKEN'=>(string)$tokenRow['token']],
         ];

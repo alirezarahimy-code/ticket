@@ -103,12 +103,10 @@ function hwi_assets_sync_host(PDO $pdo, array $host, bool $createMissing = true)
             }
         }
     } catch (Throwable $bridgeError) {
-        if (function_exists('hwi_record_event') && isset($assetId) && $assetId > 0) {
-            // Best effort: the reason is visible in the module event list.
-            try {
-                hwi_record_event($pdo, 0, 'assets_bridge_failed', ['hostname' => $hostname, 'error' => $bridgeError->getMessage()]);
-            } catch (Throwable) {
-            }
+        // hardware_inventory_events.agent_id has a foreign key; the legacy asset
+        // primary key is not an Agent id. Never write an invented agent_id=0 here.
+        if (function_exists('app_error_log')) {
+            app_error_log('[hardware-inventory] legacy assets bridge failed (' . get_class($bridgeError) . ').');
         }
         return ['status' => 'error', 'id' => 0];
     }

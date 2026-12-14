@@ -602,6 +602,11 @@ try {
   if (-not (Test-Path -LiteralPath $script:OutboxDir)) { New-Item -ItemType Directory -Path $script:OutboxDir -Force | Out-Null }
   $safeHost = ($payload.computer.hostname -replace '[^A-Za-z0-9._-]', '_')
   $name = $safeHost + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.json'
+  $queuedBefore = @(Get-ChildItem -LiteralPath $script:OutboxDir -Filter '*.json' -ErrorAction SilentlyContinue).Count
+  if ($queuedBefore -ge 5) {
+    Write-Log 'Local outbox reached its safety limit (5); this collection was not queued and no older snapshot was deleted.'
+    exit 1
+  }
   Write-Utf8NoBom ([System.IO.Path]::Combine($script:OutboxDir, $name)) $json
 
   if (-not $InboxPath) { Write-Log 'No InboxPath configured: document kept in the local outbox.'; exit 0 }
@@ -616,10 +621,10 @@ try {
       break
     }
   }
-  # keep at most 5 undelivered documents so an unreachable server cannot fill the disk
-  $left = @(Get-ChildItem -LiteralPath $script:OutboxDir -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
-  if ($left.Count -gt 5) { $left | Select-Object -Skip 5 | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue } }
-  Write-Log ('Delivered ' + $sent + ' document(s); ' + $left.Count + ' waiting in outbox.')
+  # Retain every unacknowledged file. At five queued snapshots, a future
+  # collection is deferred instead of deleting the oldest document.
+  $left = @(Get-ChildItem -LiteralPath $script:OutboxDir -Filter '*.json' -ErrorAction SilentlyContinue)
+  Write-Log ('Delivered ' + $sent + ' document(s); ' + $left.Count + ' waiting in outbox (limit 5; nothing auto-deleted).')
   exit 0
 } catch {
   Write-Log ('FATAL: ' + $_.Exception.Message)

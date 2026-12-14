@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip"
+PACKAGE = ROOT / "downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip"
 BASE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
 MIGRATIONS = [
     "043-hardware-inventory-core.sql",
@@ -71,7 +71,7 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual(manifest["version"], "1.63.13")
             self.assertEqual(manifest["requires_version"], "1.63.10")
-            self.assertEqual(manifest["revision"], "r5")
+            self.assertEqual(manifest["revision"], "r6")
             self.assertEqual(manifest["date"], "2026-12-04")
             self.assertEqual(manifest["migrations"], MIGRATIONS)
             self.assertEqual(manifest["release_status"], "RELEASE")
@@ -126,9 +126,19 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
             self.assertRegex(schema, rf"\('1\.63\.13', '{re.escape(name)}'\),?", f"برچسب نسخهٔ مهاجرت: {name}")
         self.assertNotRegex(schema, r"\('1\.63\.12', '04\d-hardware-inventory")
 
-    def test_r5_hardware_inventory_fixes_are_in_the_artifact(self):
+    def test_r6_hardware_inventory_and_transport_fixes_are_in_the_artifact(self):
         reviewed_files = (
             "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs",
+            "modules/hardware-inventory/CollectorAccess.php",
+            "hardware-inventory.php",
+            "api/hardware-inventory.php",
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs",
+            "modules/hardware-inventory/agent/START-HERE.ps1",
+            "modules/hardware-inventory/agent/install.ps1",
+            "modules/hardware-inventory/agent/deploy-via-smb.ps1",
+            "tools/hardware-inventory/one-line-collector.ps1",
+            "tests/test_hwi_one_line_collector_static.py",
+            "tests/test_hwi_collector_security_static.py",
             "modules/hardware-inventory/agent/Collect-HardwareInventory.ps1",
             "modules/hardware-inventory/Profile.php",
             "modules/hardware-inventory/Page.php",
@@ -160,6 +170,21 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
             self.assertIn("'snapshot_id' => $snapshotId", page)
             self.assertIn("'port_description'", ingest)
 
+            api = archive.read("files/api/hardware-inventory.php").decode("utf-8")
+            transport = archive.read("files/modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs").decode("utf-8")
+            access = archive.read("files/modules/hardware-inventory/CollectorAccess.php").decode("utf-8")
+            entry = archive.read("files/hardware-inventory.php").decode("utf-8")
+            collector = archive.read("files/tools/hardware-inventory/one-line-collector.ps1").decode("utf-8-sig")
+            self.assertIn("https_required", api)
+            self.assertIn("Uri.UriSchemeHttps", transport)
+            self.assertNotIn("AllowInsecureHttp", transport)
+            self.assertIn("HWI_COLLECTOR_CAPABILITY_TTL = 900", access)
+            self.assertIn("hash_equals", access)
+            self.assertIn("hwi_collector_capability_valid('collector-download'", entry)
+            self.assertIn("hwi_inbox_enabled", entry)
+            self.assertIn("MaximumRedirection 0", collector)
+            self.assertIn("Uri]::UriSchemeHttps", collector)
+            self.assertNotIn("ServerCertificateValidationCallback", collector)
 
     def test_1112_fixes_survive_the_merge(self):
         notes = (ROOT / "lib/release-notes.php").read_text(encoding="utf-8")

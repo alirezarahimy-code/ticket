@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 1.63.13 Hardware Inventory cumulative update (r5) on the 1.63.12 r7 payload.
+"""Build the 1.63.13 Hardware Inventory cumulative update (r6) on the 1.63.12 r7 payload.
 
 The package the vendor agent produced was a delta against 1.63.10, so installing it on a
 1.63.12 system silently reverted the 1.63.11/1.63.12 fixes (release notes, supervisor grant,
@@ -8,6 +8,7 @@ and 1.63.12 file, and adds the reviewed 1.63.13 differences plus the current har
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import zipfile
@@ -18,8 +19,10 @@ VERSION = "1.63.13"
 REQUIRES = "1.63.10"
 DATE = (2026, 12, 4, 12, 0, 0)
 SLUG = "hardware-inventory-cumulative"
-PACKAGE_DATE = "20261204-r5"
-REVISION = "r5"
+PACKAGE_DATE = "20261204-r6"
+PREPARATION_PACKAGE_DATE = "20261204-r6-windows-prep"
+REVISION = "r6"
+AGENT_EXE = "modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe"
 MIGRATIONS = (
     "043-hardware-inventory-core.sql",
     "044-hardware-inventory-notes-and-tags.sql",
@@ -53,15 +56,16 @@ ADDITIONS = (
     # upgraded install. Deliberate change, hence listed here.
     "install-empty-db.sql",
     "docs/architecture/rebuild-final.sql",
+    "00-INSTALL-1.63.13-FA.txt",
     "docs/HARDWARE-INVENTORY-1.63.13-AD-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-AGENT-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-EXTERNAL-SOURCES-FA.md",
+    "docs/HARDWARE-INVENTORY-1.63.13-END-TO-END-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-QUICKSTART-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md",
     "docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md",
-    "docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md",
     "docs/hardware-inventory/LEGACY-ASSET-TABLES-FA.md",
     "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
     "docs/hardware-inventory/preview/computers.html",
@@ -75,6 +79,7 @@ ADDITIONS = (
     "lib/render.php",
     "modules/hardware-inventory/.htaccess",
     "modules/hardware-inventory/AssetBridge.php",
+    "modules/hardware-inventory/CollectorAccess.php",
     "modules/hardware-inventory/Dashboard.php",
     "modules/hardware-inventory/Handover.php",
     "modules/hardware-inventory/Diagnostics.php",
@@ -99,6 +104,8 @@ ADDITIONS = (
     "modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs",
     "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
     "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
+    # CI publishes this exact Windows binary; deployment code enables itself only when it is present.
+    "modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe",
     "modules/hardware-inventory/agent/build-agent.ps1",
     "modules/hardware-inventory/agent/Install-HardwareInventory.ps1",
     "modules/hardware-inventory/agent/README-FA.md",
@@ -116,7 +123,6 @@ ADDITIONS = (
     "tools/create-hardware-inventory-agent.php",
     "tools/hardware-inventory/Explain-Profile.php",
     "tools/hardware-inventory/Sign-Agent.ps1",
-    "00-INSTALL-1.63.13-FA.txt",
     "INSTALL-INVENTORY.cmd",
     "Install-Inventory.ps1",
     "modules/hardware-inventory/DeploymentQueue.php",
@@ -129,6 +135,7 @@ ADDITIONS = (
     "tests/test_hwi_handover_print_runtime.php",
     "tests/test_hwi_tab_routing_static.py",
     "tests/test_hwi_one_line_collector_static.py",
+    "tests/test_hwi_collector_security_static.py",
     "tests/test_hwi_release_r3_static.py",
     "tools/hardware-inventory/one-line-collector.ps1",
     "tools/publish-agent-release.py",
@@ -193,6 +200,20 @@ def write_zip(path: Path, entries: dict[str, bytes]) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--prepare-without-windows-agent",
+        action="store_true",
+        help=(
+            "Build a clearly marked, non-release updater package without the Windows Agent EXE "
+            "so the server/module update can be tested before the Windows build is ready."
+        ),
+    )
+    args = parser.parse_args()
+    preparation_only = args.prepare_without_windows_agent
+    additions = tuple(name for name in ADDITIONS if name != AGENT_EXE) if preparation_only else ADDITIONS
+    preparation_exclusions = {AGENT_EXE} if preparation_only else set()
+
     if (ROOT / "VERSION").read_text(encoding="ascii").strip() != VERSION:
         raise SystemExit(f"Root VERSION must be {VERSION}")
     if not BASE_PACKAGE.is_file():
@@ -203,7 +224,7 @@ def main() -> None:
     if base_manifest["version"] != "1.63.12":
         raise SystemExit("Base package is not the 1.63.12 release")
 
-    names = (set(base_manifest["files"]) | set(ADDITIONS)) - REMOVED
+    names = (set(base_manifest["files"]) | set(additions)) - REMOVED - preparation_exclusions
     files: dict[str, bytes] = {}
     for name in sorted(names):
         path = ROOT / name
@@ -214,10 +235,10 @@ def main() -> None:
 
     # هر فایل ۱٫۶۳٫۱۱/۱٫۶۳٫۱۲ که در بستهٔ r7 بود باید با همان محتوای مخزن در بسته بماند؛
     # فقط فایل‌های ADDITIONS اجازهٔ تفاوت با payload r7 را دارند.
-    allowed_drift = set(ADDITIONS) | {"VERSION"}
+    allowed_drift = set(additions) | {"VERSION"}
     with zipfile.ZipFile(BASE_PACKAGE) as base:
         for name in base_manifest["files"]:
-            if name in ("VERSION",) or name in allowed_drift or name in REMOVED:
+            if name in ("VERSION",) or name in allowed_drift or name in REMOVED or name in preparation_exclusions:
                 continue
             if base.read(f"files/{name}") != files[name]:
                 raise SystemExit(f"1.63.12 payload drifted without review: {name}")
@@ -253,20 +274,64 @@ def main() -> None:
     if "['system_name', 'management_ip', 'gateway_ip', 'port_id', 'port_description']" not in ingest_src:
         raise SystemExit("r5 switch fields are missing from snapshot search")
 
+    # r6: ship only the HTTPS/HMAC Agent and the capability-gated legacy bootstrap.
+    api_src = files["api/hardware-inventory.php"].decode("utf-8")
+    transport_src = files["modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs"].decode("utf-8")
+    installer_src = files["modules/hardware-inventory/agent/install.ps1"].decode("utf-8-sig")
+    start_src = files["modules/hardware-inventory/agent/START-HERE.ps1"].decode("utf-8-sig")
+    deploy_src = files["modules/hardware-inventory/agent/deploy-via-smb.ps1"].decode("utf-8-sig")
+    entry_src = files["hardware-inventory.php"].decode("utf-8")
+    capability_src = files["modules/hardware-inventory/CollectorAccess.php"].decode("utf-8")
+    collector_src = files["tools/hardware-inventory/one-line-collector.ps1"].decode("utf-8-sig")
+    if "if (!hwi_request_is_https())" not in api_src or "https_required" not in api_src:
+        raise SystemExit("r6 Agent API no longer fails closed on non-HTTPS requests")
+    if "uri.Scheme != Uri.UriSchemeHttps" not in transport_src or "AllowInsecureHttp" in transport_src:
+        raise SystemExit("r6 Agent transport must enforce HTTPS with normal certificate validation")
+    for name, source in (("installer", installer_src), ("START-HERE", start_src), ("domain deployer", deploy_src)):
+        if "AllowInsecureHttp" in source or "Uri]::UriSchemeHttps" not in source:
+            raise SystemExit(f"r6 {name} must require HTTPS and expose no insecure-HTTP bypass")
+    if "HWI_COLLECTOR_CAPABILITY_TTL = 900" not in capability_src or "hash_equals" not in capability_src:
+        raise SystemExit("r6 short-lived, timing-safe Collector capability validation is missing")
+    if "hwi_collector_capability_valid('setup'" not in entry_src or "hwi_collector_capability_valid('collector-download'" not in entry_src:
+        raise SystemExit("r6 Collector setup and download routes must use separate scoped capabilities")
+    if "setting('hwi_inbox_enabled', '0') === '1'" not in entry_src:
+        raise SystemExit("r6 Collector setup must remain disabled until an administrator opts in")
+    if "MaximumRedirection 0" not in collector_src or "[Uri]::UriSchemeHttps" not in collector_src:
+        raise SystemExit("r6 one-line Collector bootstrap must require HTTPS and reject redirects")
+    if "ServerCertificateValidationCallback" in collector_src or "http://" in collector_src.lower():
+        raise SystemExit("r6 one-line Collector bootstrap contains an insecure transport bypass")
+    if "-MaximumRedirection 0" not in page_src:
+        raise SystemExit("r6 one-line bootstrap download must reject redirects before executing the script")
+    if "hwi_agent_allow_http" in files["modules/hardware-inventory/Page.php"].decode("utf-8"):
+        raise SystemExit("r6 settings still expose a legacy Agent HTTP policy")
+    if "tests/test_hwi_collector_security_static.py" not in files:
+        raise SystemExit("r6 Collector security regression test is missing from the package")
+
     migrations = {name: (ROOT / "migrations" / name).read_bytes() for name in MIGRATIONS}
     module_files = [name for name in files if name.startswith(("modules/hardware-inventory/", "api/hardware-inventory.php"))]
     if not module_files:
         raise SystemExit("Hardware Inventory module files are missing from the package")
+
+    if preparation_only:
+        if AGENT_EXE in files:
+            raise SystemExit("preparation package must not carry a stale or unverified Windows Agent executable")
+    else:
+        if AGENT_EXE not in files or len(files[AGENT_EXE]) < 20 * 1024 * 1024:
+            raise SystemExit("embedded Windows Agent executable is missing or smaller than the minimum safety threshold")
 
     manifest = {
         "name": f"ticket-update-{VERSION}-{SLUG}",
         "version": VERSION,
         "requires_version": REQUIRES,
         "date": "2026-12-04",
-        "revision": REVISION,
-        "title": "به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ (بازسازی r5): موجودی سخت‌افزار و نرم‌افزار روی پایهٔ ۱٫۶۳٫۱۲ r7",
+        "revision": REVISION + "-windows-prep" if preparation_only else REVISION,
+        "title": (
+            "آماده‌سازی غیراِنتشاری ۱٫۶۳٫۱۳ r6 برای تکمیل Agent در Windows"
+            if preparation_only else
+            "به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ (بازسازی r6): موجودی سخت‌افزار و Agent اجرایی ویندوز روی پایهٔ ۱٫۶۳٫۱۲ r7"
+        ),
         "migrations": list(MIGRATIONS),
-        "release_status": "RELEASE",
+        "release_status": "BUILD_PENDING" if preparation_only else "RELEASE",
         "files": sorted(files),
         "sha256": {name: digest(files[name]) for name in sorted(files)},
         "description": (
@@ -275,21 +340,26 @@ def main() -> None:
             "supervisor grant (panel/decide/reopen/queue/ticket.edit/ticket.view_all), the chart-manager absent-lunch "
             "subtree scope, the receipt-print font/worker-task fixes and the request-center IT client asset fix. "
             "Adds the standalone Hardware Inventory module (page under hardware_inventory.view/manage/export, "
-            "HMAC-signed HTTPS ingest API, local PowerShell collector inbox, domain LDAP discovery, Windows agent "
-            "sources), migrations 043-050 (additive tables and indexes only; assets/tickets untouched), the raw-column XLSX writer, "
+            "HMAC-signed HTTPS ingest API, opt-in legacy Collector inbox, domain LDAP discovery and Windows Agent sources), "
+            "migrations 043-050 (additive tables and indexes only; assets/tickets untouched), the raw-column XLSX writer, "
             "the package's own one-click installer (INSTALL-INVENTORY.cmd), the optional deployment queue (inactive until its tables exist), and a rollback-safe system updater that writes VERSION last. "
-            "Revision r5 includes the reviewed LLDP route-interface and ChassisId MAC selection/status, Windows 7 route fallback, "
-            "correct gateway source/fallback, switch profile mapping, snapshot-backed extraction, and switch search/backfill fixes."
+            + (
+                "PREPARATION ONLY: the Windows Agent executable is intentionally omitted. Build it from the included source on Windows, then run the strict final builder and tests before production release. "
+                if preparation_only else
+                "Revision r6 includes the embedded runnable Windows Agent built from this commit, fail-closed Collector capability/TLS and Inbox policy, corrected dashboard counts/latest-snapshot ordering, trusted switch overrides and management-IP validation, and queue-retention fixes."
+            )
         ),
     }
     entries = {"manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
     entries.update({f"files/{name}": value for name, value in files.items()})
     entries.update({f"migrations/{name}": value for name, value in migrations.items()})
-    output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-{PACKAGE_DATE}.zip"
+    package_date = PREPARATION_PACKAGE_DATE if preparation_only else PACKAGE_DATE
+    output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-{package_date}.zip"
     if output.exists() or output.with_suffix(output.suffix + ".sha256").exists():
         raise SystemExit(f"Refusing to overwrite an existing package artifact: {output.name}")
     sha = write_zip(output, entries)
-    print(f"UPDATE {output.name} files={len(files)} migrations={len(migrations)} bytes={output.stat().st_size} sha256={sha}")
+    status = "BUILD_PENDING (no Windows Agent EXE; not for public release)" if preparation_only else "RELEASE"
+    print(f"UPDATE {output.name} status={status} files={len(files)} migrations={len(migrations)} bytes={output.stat().st_size} sha256={sha}")
 
 
 if __name__ == "__main__":

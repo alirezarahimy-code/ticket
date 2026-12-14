@@ -99,8 +99,9 @@ check("MemoryBytes" in profile_src, "profile no longer prefers registry GPU memo
 check("$value === 4294967295.0" in profile_src, "GPU AdapterRAM sentinel must be exact (0xFFFFFFFF), not a >= comparison")
 check("hwi_profile_auto_values(array $payload, ?array $viewer = null)" in profile_src,
       "the registrar of an automatic sheet is no longer resolved from the viewing operator")
-check("hwi_profile_jalali_today" in profile_src and "registry_date" in profile_src,
-      "the automatic registration date lost its Jalali producer")
+check("hwi_profile_jalali_date" in profile_src and "registry_date" in profile_src
+      and "captured_at" in profile_src,
+      "the automatic registration date must derive from the snapshot capture date")
 check("function hwi_profile_auto_overrides" in profile_src and "function hwi_profile_apply_overrides" in profile_src,
       "the operator corrections on the switch triple have no storage path")
 check("function hwi_profile_counts" in profile_src, "the field counters are not derived from the catalog")
@@ -207,7 +208,7 @@ check("hwi_installation_status(db())" in page_src,
 check("assets.view" not in read(ROOT / "lib/render.php").split("$supportLinks = [];")[1][:400],
       "the retired شناسنامه‌های فنی menu entry is still rendered")
 
-# ------------------------------------------- certificate-free deployment path
+# -------------------------------- HTTPS-only deployment + certificate-free code signing
 install_src = read(ROOT / "modules/hardware-inventory/agent/install.ps1")
 deploy_src = read(ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1")
 domain_src = read(ROOT / "modules/hardware-inventory/DomainIntegration.php")
@@ -217,15 +218,16 @@ build_src = read(ROOT / "modules/hardware-inventory/agent/build-agent.ps1")
 
 check("ExpectedPackageSha256" in install_src, "installer cannot verify a pinned package hash")
 check("Get-FileHash -LiteralPath $sourceExe" in install_src, "installer does not hash the executable before installing")
-check("$AllowInsecureHttp" in install_src, "installer still refuses a plain-HTTP endpoint unconditionally")
+check("Uri]::UriSchemeHttps" in install_src and "Plain HTTP is not supported" in install_src,
+      "installer does not fail closed on non-HTTPS endpoints")
 check("ValidatePattern(\"^[A-Fa-f0-9]{40}$\")" not in deploy_src, "deployment still mandates a signer certificate")
 check("ExpectedPackageSha256" in deploy_src, "deployment does not pass the package hash")
-check("-AllowInsecureHttp" in domain_src, "module never passes the plain-HTTP switch")
+check("Uri]::UriSchemeHttps" in deploy_src, "remote deployment does not require HTTPS")
 check("Code Signing" not in domain_src, "deployment still demands a Code Signing certificate")
-check("hwi_agent_allow_http" in domain_src and "hwi_agent_allow_http" in api_src,
-      "plain-HTTP policy is not honoured by module and API")
-check("AllowInsecureHttp" in options_src and "AllowInsecureHttp" in transport_src,
-      "Agent ignores the plain-HTTP policy")
+check("hwi_agent_allow_http" not in domain_src + api_src, "legacy HTTP policy can still enable Agent traffic")
+check("AllowInsecureHttp" not in options_src + transport_src + install_src + deploy_src,
+      "Agent still exposes a plaintext-HTTP escape hatch")
+check("Uri.UriSchemeHttps" in transport_src, "Agent transport does not require HTTPS")
 check("--print-payload" in program_src, "Agent has no standalone payload verification mode")
 check("agent-manifest.json" in build_src, "build kit does not emit a manifest")
 
@@ -358,7 +360,7 @@ check('function Normalize-HwiMac' not in ps1_src and "'matched_chassis_mac'" in 
 check("?: $usableIp($switch['gateway_ip'] ?? '')" in profile_src,
       "profile switch_ip must fall back to the payload gateway after LLDP and adapter gateway")
 extract_start = page_src.find("if ($hwiAction === 'extract_profiles')")
-extract_end = page_src.find("if ($hwiAction === 'save_agent_transport')", extract_start if extract_start >= 0 else 0)
+extract_end = page_src.find("if ($hwiAction === 'save_retention')", extract_start if extract_start >= 0 else 0)
 extract_src = page_src[extract_start:extract_end] if extract_start >= 0 and extract_end >= 0 else ""
 check('hardware_inventory_snapshots' in extract_src and "'snapshot_id' => $snapshotId" in extract_src
       and '$withoutSnapshot' in extract_src and '$withoutData' in extract_src

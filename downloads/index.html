@@ -1,48 +1,62 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>بستهٔ تجمیعی ۱.۶۳.۱۳ (r5) — سامانهٔ درخواست پشتیبانی</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دانلود Hardware Inventory 1.63.13 r6</title>
 <style>
-:root{color-scheme:light;--ink:#132b3a;--muted:#5c7180;--line:#d9e4e8;--teal:#087f78;--amber:#d69623}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(145deg,#e7f4f2,#f4f7fa 60%,#e8eff4);color:var(--ink);font:16px/1.9 Tahoma,"Segoe UI",sans-serif}main{width:min(100%,900px);padding:32px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 50px #173d4a18}.eyebrow{color:var(--teal);font-size:13px;font-weight:700}h1{margin:4px 0 8px;font-size:26px}h2{margin:0 0 4px;font-size:19px}p{margin:8px 0 16px;color:var(--muted)}.package{margin:20px 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:#fbfdfe}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:9px 18px;border-radius:10px;text-decoration:none;font-weight:700}.primary{background:var(--teal);color:#fff}.secondary{border:1px solid var(--line);color:var(--ink);background:#fff}.ok{margin-top:16px;padding:13px 15px;border-right:4px solid var(--teal);border-radius:8px;background:#effaf8;color:#12554f;font-size:14px}.filename{direction:ltr;text-align:left;overflow-wrap:anywhere;font:13px/1.7 monospace}@media(max-width:520px){main{padding:22px}h1{font-size:22px}.actions a{width:100%}}
-</style></head>
-<body><main><span class="eyebrow">صفحهٔ دانلود — آخرین نسخه</span>
-<h1>بستهٔ تجمیعی نسخهٔ ۱.۶۳.۱۳ (Hardware Inventory) — بازسازی r5</h1>
-<p>این بسته <b>تجمیعی از ۱.۶۳.۱۰</b> است و روی payload تأییدشدهٔ ۱.۶۳.۱۲ r7 ساخته شده؛ یعنی اصلاحات ۱.۶۳.۱۱ و ۱.۶۳.۱۲ (دامنهٔ معاونت‌محور «غایبین ناهار»، دسترسی کامل سوپروایزری برای مدیر چارت، فونت چاپ فیش، هشدار نادرست قفل Worker، چاپ کاغذ با فونت همراه و تشخیص سیستم در ثبت درخواست IT) حفظ می‌شوند و در کنار آن‌ها ماژول مستقل «موجودی سخت‌افزار و نرم‌افزار» با Agent ویندوز، Collector محلی، اتصال دامنه و مهاجرت‌های ۰۴۳ تا ۰۵۰ اضافه می‌شود.</p>
-<div class="ok"><b>بازسازی r2:</b> باگ «تب رایانه‌ها و شناسنامه باز نمی‌شد» رفع شد — در r1 این تب به نشانی بدون پارامتر لینک شده بود و چون صفحه پیش‌فرض روی داشبورد است، هر کلیک دوباره داشبورد را نشان می‌داد. <b>شمارهٔ نسخه همان ۱.۶۳.۱۳ ماند.</b></div>
-<div class="ok"><b>بازسازی r5:</b> کد Agent/Collector، fallback gateway، نگاشت و استخراج سوییچ و ایندکس جست‌وجو به‌روزرسانی شده‌اند. تست‌های ایستای مربوط ۵۱ مورد گذرانده‌اند؛ build و تست‌های اجرایی PHP/PowerShell/C# در محیط ساخت قابل اجرا نبودند. شمارهٔ نسخه همچنان ۱.۶۳.۱۳ است.</div>
-<div class="ok"><b>پیش‌نیاز:</b> نسخهٔ <code>1.63.10</code> یا بالاتر (روی ۱.۶۳.۱۲ r7 و روی همین ۱.۶۳.۱۳ r1 هم مستقیم نصب می‌شود). مهاجرت ۰۴۲ در صورت ثبت‌بودن قبلی دوباره اجرا نمی‌شود. پیش از نصب پشتیبان بگیرید.</div>
-<section class="package"><h2>به‌روزرسانی نصب موجود — ۱.۶۳.۱۳ (r5)</h2>
-<p>ZIP را در بخش «به‌روزرسانی و پشتیبان‌گیری» پنل مدیر اصلی بارگذاری کنید، یا محتوای <code>files/</code> را روی پوشهٔ نصب کپی کنید.</p>
+:root{color-scheme:light;--ink:#132b3a;--muted:#5c7180;--line:#d9e4e8;--teal:#087f78;--blue:#2463a5;--bg:#f1f6f8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px;background:linear-gradient(145deg,#e7f4f2,#f4f7fa 60%,#e8eff4);color:var(--ink);font:16px/1.9 Tahoma,"Segoe UI",sans-serif}
+main{width:min(100%,920px);margin:0 auto;padding:32px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 50px #173d4a18}
+.eyebrow{color:var(--teal);font-size:13px;font-weight:700}h1{margin:4px 0 8px;font-size:26px}h2{margin:0 0 4px;font-size:20px}p{margin:8px 0 16px;color:var(--muted)}.package{margin:20px 0;padding:20px;border:1px solid var(--line);border-radius:14px;background:#fbfdfe}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:9px 18px;border-radius:10px;text-decoration:none;font-weight:700}.primary{background:var(--teal);color:#fff}.secondary{border:1px solid var(--line);color:var(--ink);background:#fff}.filename{direction:ltr;text-align:left;overflow-wrap:anywhere;font:13px/1.7 monospace}.ok{margin:16px 0;padding:13px 15px;border-right:4px solid var(--teal);border-radius:8px;background:#effaf8;color:#12554f;font-size:14px}.warning{margin:16px 0;padding:13px 15px;border-right:4px solid #c78113;border-radius:8px;background:#fff8e9;color:#6b4b13;font-size:14px}
+@media(max-width:520px){body{padding:12px}main{padding:22px}h1{font-size:22px}.actions a{width:100%}}
+</style>
+</head>
+<body><main>
+<span class="eyebrow">دانلود رسمی · Hardware Inventory · نسخهٔ ۱.۶۳.۱۳ r6</span>
+<h1>بستهٔ به‌روزرسانی و Windows Agent</h1>
+<p>هر چهار فایل از یک GitHub Release نسخه‌دار منتشر می‌شوند. پیش از نصب، ZIP و sidecar با نام یکسان را از همان Release بگیرید و SHA-256 را بررسی کنید.</p>
+<div class="ok"><b>r6 نهایی:</b> بستهٔ updater روی پایهٔ تجمیعی ۱.۶۳.۱۲ r7 ساخته می‌شود و Windows Agent اجرایی را نیز در manifest و فایل‌های بسته دارد. فایل‌های `r6-windows-prep`، r5 و بستهٔ تاریخ‌دار قدیمی، Release نهایی نیستند.</div>
+
+<section class="package">
+<h2>۱) به‌روزرسانی سامانه</h2>
+<p>برای نسخه‌های ۱.۶۳.۱۰ تا ۱.۶۳.۱۲، ZIP را از «پشتیبانی ← به‌روزرسانی و پشتیبان‌گیری» نصب کنید. پیش از آن از داده‌ها و فایل‌های سامانه پشتیبان بگیرید.</p>
 <div class="actions">
-<a class="button primary" href="https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip" download>دانلود بستهٔ به‌روزرسانی (ZIP)</a>
-<a class="button secondary" href="https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip.sha256" download>دریافت SHA-256</a>
-<a class="button secondary" href="CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md">گزارش تغییرات و آزمون</a></div>
-<p class="filename">ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip<br>1,603,807 بایت · بازسازی r5: LLDP/انتخاب همسایه، fallback مسیر Windows 7، نگاشت IP سوییچ، استخراج مبتنی بر Snapshot و جست‌وجو/backfill؛ اصلاحات تب r2 و ابزار r3/r4 نیز حفظ شده‌اند.</p></section>
-<section class="package"><h2>پس از نصب — چطور بررسی کنم؟</h2>
-<ol>
-<li>صفحه را با <code>Ctrl+F5</code> تازه کنید.</li>
-<li>منوی «موجودی سخت‌افزار و نرم‌افزار» را باز کنید؛ داشبورد می‌آید.</li>
-<li>روی تب <b>«رایانه‌ها و شناسنامه»</b> بزنید — باید فهرست رایانه‌ها باز شود، نه دوباره داشبورد.</li>
-<li>از داشبورد هم دکمهٔ «رایانه‌ها و شناسنامه» فهرست را باز می‌کند.</li>
-<li>جستجوی سراسری بالای صفحه: «موجودی سخت‌افزار» را بزنید؛ باید به فهرست برسید.</li>
-</ol>
-<p>اگر باز هم داشبورد آمد، یعنی فایل‌های قدیمی (r1) روی سرور مانده‌اند؛ نشانی <code>hardware-inventory.php?hwi_selftest=1</code> تاریخ فایل‌های واقعاً نصب‌شده را نشان می‌دهد.</p></section>
-<h2>نسخهٔ قبلی (۱.۶۳.۱۲ r7)</h2><p>اگر فقط اصلاحات ۱.۶۳.۱۲ را می‌خواهید و ماژول موجودی سخت‌افزار را نصب نمی‌کنید، همان بستهٔ r7 معتبر است: <code>ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip</code></p>
-<h2>پس از نصب</h2><p>صفحه را با <code>Ctrl+F5</code> تازه‌سازی کنید، فرم «ثبت درخواست جدید» را در هر دو حوزهٔ IT و پشتیبانی بررسی کنید، در «طراحی فیش» یک‌بار «به‌روزرسانی پیش‌نمایش» را بزنید، با حساب یک مدیر معاونت گزارش «غایبین ناهار» را ببینید (باید فقط زیرمجموعهٔ خودش باشد) و با مدیری که در فهرست سوپروایزر است وارد «مرکز درخواست‌ها» شوید (باید درخواست‌ها و صف تصمیم‌ها پر باشد).</p>
-<section class="package"><h2>بستهٔ Agent ویندوز (اختیاری) — ۱.۶۳.۱۳ win-x64</h2>
-<p><b>برای شروع به Agent نیاز ندارید.</b> ساده‌ترین راه، جمع‌کنندهٔ محلی است: یک خط PowerShell روی هر رایانه، بدون توکن و بدون گواهی — در سامانه: موجودی سخت‌افزار ← رایانه‌ها و شناسنامه ← کارت سبز.</p>
-<p>بستهٔ Agent حدود ۳۳ مگابایت است و در مخزن گیت نگه‌داری نمی‌شود (سقف حجم فایل و تاریخچهٔ باینری). جایش، GitHub Release است تا لینک ثابت و SHA-256 داشته باشد:</p>
+<a class="button primary" href="https://github.com/alirezarahimy-code/ticket/releases/download/agent-1.63.13-win-x64-r6/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip">دانلود updater r6 (ZIP)</a>
+<a class="button secondary" href="https://github.com/alirezarahimy-code/ticket/releases/download/agent-1.63.13-win-x64-r6/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip.sha256">دریافت SHA-256 updater</a>
+</div>
+<p class="filename">ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip</p>
+</section>
+
+<section class="package">
+<h2>۲) Windows Agent مستقل x64</h2>
+<p>پس از ارتقای سامانه، Agent را ابتدا روی یک رایانهٔ آزمایشی نصب کنید. ZIP را کامل استخراج و `START-HERE.cmd` را با دسترسی Administrator اجرا کنید؛ برای هر رایانه Agent و توکن جداگانه بسازید. بسته self-contained است و .NET Runtime جداگانه نمی‌خواهد.</p>
 <div class="actions">
-<a class="button primary" href="https://github.com/alirezarahimy-code/ticket/releases/tag/agent-1.63.13-win-x64">Release بستهٔ Agent</a>
-<a class="button secondary" href="AGENT-RELEASE-NOTES-FA.md">راهنمای Agent و مقایسه با Collector</a></div>
-<p class="filename">HardwareInventory.Agent-1.63.13-win-x64.zip<br>self-contained win-x64 · بدون نیاز به .NET Runtime. ساخت و پیوست خودکار: Actions ← «Build and publish Hardware Inventory agent» ← Run workflow. یا اگر فایل را روی رایانهٔ خودتان دارید: <code>tools/publish-agent-release.ps1 -Zip …</code></p></section>
-<section class="package"><h2>نصب از صفر — سورس کامل ۱.۶۳.۱۲</h2>
-<p>اگر سامانه‌ای روی سرور ندارید یا می‌خواهید نصب اولیهٔ تمیز داشته باشید، این بستهٔ کامل را بردارید. درخت کامل برنامه است (نه دلتا) و بعد از آن می‌توانید همین بستهٔ ۱.۶۳.۱۳ را رویش نصب کنید.</p>
+<a class="button primary" href="https://github.com/alirezarahimy-code/ticket/releases/download/agent-1.63.13-win-x64-r6/HardwareInventory.Agent-1.63.13-win-x64.zip">دانلود Windows Agent r6 (ZIP)</a>
+<a class="button secondary" href="https://github.com/alirezarahimy-code/ticket/releases/download/agent-1.63.13-win-x64-r6/HardwareInventory.Agent-1.63.13-win-x64.zip.sha256">دریافت SHA-256 Agent</a>
+<a class="button secondary" href="https://github.com/alirezarahimy-code/ticket/releases/tag/agent-1.63.13-win-x64-r6">صفحهٔ Release و یادداشت‌ها</a>
+</div>
+<p class="filename">HardwareInventory.Agent-1.63.13-win-x64.zip</p>
+</section>
+
+<div class="warning"><b>الزام امنیتی:</b> Agent فقط با HTTPS و گواهی معتبر و مورد اعتماد Windows کار می‌کند. برای هر رایانه شناسه و توکن مجزا به‌کار ببرید. Collector قدیمی و Inbox آن مسیر Legacy و به‌طور پیش‌فرض خاموش است؛ از HTTP یا خاموش‌کردن اعتبارسنجی TLS استفاده نکنید.</div>
+
+<section class="package">
+<h2>نصب تازه از صفر</h2>
+<p>اگر هنوز سامانه‌ای نصب نکرده‌اید، بستهٔ کامل ۱.۶۳.۱۲ را همراه sidecar آن دریافت و مطابق راهنمای خودش نصب کنید؛ سپس به‌روزرسانی r6 بالا را اعمال کنید. بستهٔ کامل شامل Agent موجودی r6 نیست.</p>
 <div class="actions">
-<a class="button primary" href="https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-full-1.63.12-20261205.zip" download>دانلود بستهٔ کامل (ZIP)</a>
-<a class="button secondary" href="https://raw.githubusercontent.com/alirezarahimy-code/ticket/arena/370656ad-ticket/downloads/ticket-full-1.63.12-20261205.zip.sha256" download>دریافت SHA-256</a>
-<a class="button secondary" href="GUIDE-FA-install-full-1.63.12.md">راهنمای نصب از صفر</a></div>
-<p class="filename">ticket-full-1.63.12-20261205.zip<br>۱٫۰۵۳ فایل · 13,172,852 بایت · ۸۷ جدول در schema.sql · بدون config.php و بدون دادهٔ storage — همهٔ اصلاحات تا ۱.۶۳.۱۲ داخل آن است؛ ماژول ۱.۶۳.۱۳ در این بسته نیست.</p></section>
-<h2>نسخهٔ قبلی (۱.۶۳.۱۲ r7)</h2><p>اگر فقط اصلاحات ۱.۶۳.۱۲ را می‌خواهید و ماژول موجودی سخت‌افزار را نصب نمی‌کنید، همان بستهٔ r7 معتبر است: <code>ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip</code></p><h2>پس از نصب</h2><p>صفحه را با <code>Ctrl+F5</code> تازه‌سازی کنید، فرم «ثبت درخواست جدید» را در هر دو حوزهٔ IT و پشتیبانی بررسی کنید، در «طراحی فیش» یک‌بار «به‌روزرسانی پیش‌نمایش» را بزنید، با حساب یک مدیر معاونت گزارش «غایبین ناهار» را ببینید (باید فقط زیرمجموعهٔ خودش باشد) و با مدیری که در فهرست سوپروایزر است وارد «مرکز درخواست‌ها» شوید (باید درخواست‌ها و صف تصمیم‌ها پر باشد).</p>
+<a class="button secondary" href="ticket-full-1.63.12-20261205.zip">دانلود بستهٔ کامل ۱.۶۳.۱۲ (ZIP)</a>
+<a class="button secondary" href="ticket-full-1.63.12-20261205.zip.sha256">دریافت SHA-256 بستهٔ کامل</a>
+<a class="button secondary" href="GUIDE-FA-install-full-1.63.12.md">راهنمای نصب از صفر</a>
+</div>
+</section>
+
+<section class="package">
+<h2>راهنما و پذیرش</h2>
+<div class="actions">
+<a class="button secondary" href="../docs/HARDWARE-INVENTORY-1.63.13-END-TO-END-FA.md">راهنمای نصب از به‌روزرسانی تا اولین Snapshot</a>
+<a class="button secondary" href="CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md">گزارش تغییرات و آزمون</a>
+<a class="button secondary" href="https://github.com/alirezarahimy-code/ticket/releases/tag/agent-1.63.13-win-x64-r6">فهرست چهار دارایی در GitHub</a>
+</div>
+</section>
 </main></body></html>
