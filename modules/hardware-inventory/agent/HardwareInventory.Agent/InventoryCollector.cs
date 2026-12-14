@@ -1,8 +1,12 @@
+using System.Globalization;
 using System.Management;
+using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 namespace HardwareInventory.Agent;
 public sealed class InventoryCollector(DirectoryCollector directory) {
  public Task<(string Json,string CapturedAt)> CollectAsync(CancellationToken ct) {
@@ -14,8 +18,10 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
   var enclosure=First("SELECT Manufacturer,Model,ChassisTypes,SerialNumber,SMBIOSAssetTag FROM Win32_SystemEnclosure",collectionStatus,"root/cimv2|Win32_SystemEnclosure");
   ct.ThrowIfCancellationRequested();
   var bios=First("SELECT Manufacturer,SMBIOSBIOSVersion,SerialNumber,ReleaseDate FROM Win32_BIOS",collectionStatus,"root/cimv2|Win32_BIOS");
+  NormalizeWmiDates(bios,"ReleaseDate");
   ct.ThrowIfCancellationRequested();
   var os=First("SELECT Caption,Version,BuildNumber,OSArchitecture,InstallDate,SerialNumber,LastBootUpTime,WindowsDirectory FROM Win32_OperatingSystem",collectionStatus,"root/cimv2|Win32_OperatingSystem");
+  NormalizeWmiDates(os,"InstallDate","LastBootUpTime");
   ct.ThrowIfCancellationRequested();
   var userProfiles=Query("SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile",collectionStatus,"root/cimv2|Win32_UserProfile");
   var userProfileCount=CountRealUserProfiles(userProfiles);
@@ -146,57 +152,164 @@ public sealed class InventoryCollector(DirectoryCollector directory) {
     } rows.Add(row);
    }
   } catch(Exception ex) {
-   status[key]=new {attempted=true,ok=false,count=0,last_attempt_at=attemptedAt,last_success_at=(string?)null,error=ex.GetType().Name};
+   status[key]=new Dictionary<string,object?> {
+    ["attempted"]=true,["ok"]=false,["count"]=0,["last_attempt_at"]=attemptedAt,["last_success_at"]=null,["error"]=ex.GetType().Name
+   };
    return rows;
   }
-  status[key]=new {attempted=true,ok=true,count=rows.Count,last_attempt_at=attemptedAt,last_success_at=DateTimeOffset.UtcNow.ToString("O"),error=(string?)null};
+  status[key]=new Dictionary<string,object?> {
+   ["attempted"]=true,["ok"]=true,["count"]=rows.Count,["last_attempt_at"]=attemptedAt,
+   ["last_success_at"]=DateTimeOffset.UtcNow.ToString("O"),["error"]=null
+  };
   return rows;
  }
  private static object? Get(Dictionary<string,object?> d,string k)=>d.TryGetValue(k,out var v)?v:null;
- // The switch triple of the identification sheet comes from LLDP: the switch
- // advertises its system name, management address and the port the frame arrived
- // on (MSFT_NetLldpData). Without LLDP the default gateway is recorded as the
- // switch address and the port stays empty, so the sheet explains why instead of
- // showing a made-up value. Same contract as the PowerShell collector.
+ // WMI exposes DMTF values for DateTime properties. Keep the wire contract
+ // independent of the workstation's display locale and emit ISO calendar dates.
+ private static void NormalizeWmiDates(Dictionary<string,object?> row,params string[] fields) {
+  foreach(var field in fields) if(row.TryGetValue(field,out var raw)&&raw is not null) row[field]=NormalizeWmiDate(raw);
+ }
+ private static string NormalizeWmiDate(object? value) {
+  var raw=value?.ToString()?.Trim()??"";
+  if(raw.Length==0) return "";
+  try { return ManagementDateTimeConverter.ToDateTime(raw).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture); }
+  catch(Exception) { }
+  if(DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AllowWhiteSpaces,out var parsed)
+     ||DateTime.TryParse(raw,CultureInfo.CurrentCulture,DateTimeStyles.AllowWhiteSpaces,out parsed))
+   return parsed.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+  return "";
+ }
+ private static int? IntegerValue(Dictionary<string,object?> row,string key) =>
+  int.TryParse(Get(row,key)?.ToString(),NumberStyles.Integer,CultureInfo.InvariantCulture,out var parsed)?parsed:null;
+ private static string NormalizeMac(string? raw) {
+  var value=(raw??"").Trim();
+  var isMac=Regex.IsMatch(value,@"\A[0-9A-Fa-f]{12}\z",RegexOptions.CultureInvariant)
+   ||Regex.IsMatch(value,@"\A(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\z",RegexOptions.CultureInvariant)
+   ||Regex.IsMatch(value,@"\A(?:[0-9A-Fa-f]{2}\.){5}[0-9A-Fa-f]{2}\z",RegexOptions.CultureInvariant)
+   ||Regex.IsMatch(value,@"\A(?:[0-9A-Fa-f]{4}\.){2}[0-9A-Fa-f]{4}\z",RegexOptions.CultureInvariant);
+  if(!isMac) return "";
+  return value.Replace(":","").Replace("-","").Replace(".","").ToUpperInvariant();
+ }
+ private static string FirstIpv4(object? value) {
+  if(value is null) return "";
+  IEnumerable<string?> values=value is IEnumerable<string> many?many:new string?[]{value.ToString()};
+  foreach(var candidate in values) {
+   var text=candidate??"";
+   foreach(Match match in Regex.Matches(text,@"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])",RegexOptions.CultureInvariant))
+    if(IPAddress.TryParse(match.Value,out var parsed)&&parsed.AddressFamily==AddressFamily.InterNetwork) return parsed.ToString();
+   if(IPAddress.TryParse(text.Trim(),out var direct)&&direct.AddressFamily==AddressFamily.InterNetwork) return direct.ToString();
+  }
+  return "";
+ }
+ private static void RecordLldpSelection(IDictionary<string,object?> status,bool selected,string reason,int candidateCount,int? interfaceIndex,bool chassisIdIsMac,bool targetMacIsMac,bool? chassisIdMatchesTargetMac) {
+  const string key="lldp|MSFT_NetLldpData";
+  if(status.TryGetValue(key,out var value)&&value is Dictionary<string,object?> details) {
+   details["selected_neighbor"]=selected;
+   details["selection_reason"]=reason;
+   details["selected_interface_index"]=interfaceIndex;
+   details["selected_chassis_id_is_mac"]=chassisIdIsMac;
+   details["target_mac_is_mac"]=targetMacIsMac;
+   details["selected_chassis_id_matches_target_mac"]=chassisIdMatchesTargetMac;
+  } else {
+   status[key]=new Dictionary<string,object?> {
+    ["attempted"]=true,["ok"]=false,["count"]=candidateCount,["error"]=reason,
+    ["selected_neighbor"]=selected,["selection_reason"]=reason,["selected_interface_index"]=interfaceIndex,
+    ["selected_chassis_id_is_mac"]=chassisIdIsMac,["target_mac_is_mac"]=targetMacIsMac,
+    ["selected_chassis_id_matches_target_mac"]=chassisIdMatchesTargetMac
+   };
+  }
+ }
+ // The LLDP values must all come from the same received-neighbour row. Prefer
+ // the row associated with the default-route interface; never silently mix fields
+ // from different neighbours or pick the first of several unrelated rows.
  private static Dictionary<string,object?> ReadSwitchInfo(IDictionary<string,object?> status) {
   var info=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
   foreach(var key in new[]{"system_name","management_ip","port_id","port_description","system_description","gateway_ip","gateway_mac","source"}) info[key]="";
   var gatewayIp="";
+  int? defaultInterfaceIndex=null;
+  var bestMetric=int.MaxValue;
   try {
-   using var routes=new ManagementObjectSearcher(@"\\.\root\cimv2","SELECT NextHop FROM Win32_IP4RouteTable WHERE Destination='0.0.0.0'",QueryOptions()).Get();
+   using var routes=new ManagementObjectSearcher(@"\\.\root\cimv2","SELECT NextHop,InterfaceIndex,Metric1 FROM Win32_IP4RouteTable WHERE Destination='0.0.0.0'",QueryOptions()).Get();
    foreach(ManagementBaseObject row in routes) using(row) {
     var hop=(row["NextHop"]?.ToString()??"").Trim();
-    if(hop.Length>0&&hop!="0.0.0.0"){gatewayIp=hop;break;}
+    if(hop.Length==0||hop=="0.0.0.0") continue;
+    var routeMetric=int.TryParse(row["Metric1"]?.ToString(),NumberStyles.Integer,CultureInfo.InvariantCulture,out var parsedMetric)?parsedMetric:int.MaxValue;
+    var routeIndex=int.TryParse(row["InterfaceIndex"]?.ToString(),NumberStyles.Integer,CultureInfo.InvariantCulture,out var parsedIndex)?parsedIndex:(int?)null;
+    if(gatewayIp.Length==0||routeMetric<bestMetric||(routeMetric==bestMetric&&!defaultInterfaceIndex.HasValue&&routeIndex.HasValue)) {
+     gatewayIp=hop;
+     defaultInterfaceIndex=routeIndex;
+     bestMetric=routeMetric;
+    }
    }
   } catch { }
   info["gateway_ip"]=gatewayIp;
-  if(gatewayIp.Length>0) {
+  if(gatewayIp.Length>0&&defaultInterfaceIndex.HasValue) {
    try {
-    using var adapters=new ManagementObjectSearcher(@"\\.\root\cimv2","SELECT MACAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",QueryOptions()).Get();
+    using var adapters=new ManagementObjectSearcher(@"\\.\root\cimv2","SELECT InterfaceIndex,MACAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",QueryOptions()).Get();
     foreach(ManagementBaseObject row in adapters) using(row) {
+     if(!int.TryParse(row["InterfaceIndex"]?.ToString(),NumberStyles.Integer,CultureInfo.InvariantCulture,out var adapterIndex)||adapterIndex!=defaultInterfaceIndex.Value) continue;
      var mac=(row["MACAddress"]?.ToString()??"").Trim();
-     if(mac.Length>0){info["gateway_mac"]=mac.ToUpperInvariant();break;}
+     if(NormalizeMac(mac)!=""){info["gateway_mac"]=mac.ToUpperInvariant();break;}
     }
    } catch { }
   }
-  var lldp=QueryWmi("SELECT * FROM MSFT_NetLldpData",status,"lldp|MSFT_NetLldpData");
-  string Pick(params string[] names){
-   foreach(var row in lldp) foreach(var name in names){
-    if(row.TryGetValue(name,out var v)&&v is not null){
-     var text=v is IEnumerable<string> many?string.Join(" ",many.Where(x=>!string.IsNullOrWhiteSpace(x))):v.ToString()??"";
-     text=text.Trim();
-     if(text.Length>0) return text.Length>200?text[..200]:text;
-    }
-   }
-   return "";
+  const string lldpKey="lldp|MSFT_NetLldpData";
+  var lldp=QueryIn(@"\\.\root\StandardCimv2","SELECT * FROM MSFT_NetLldpData",status,lldpKey);
+  Dictionary<string,object?>? best=null;
+  var selectionReason="";
+  var targetMac=NormalizeMac(info["gateway_mac"]?.ToString());
+  var interfaceMatches=defaultInterfaceIndex.HasValue
+   ?lldp.Where(row=>IntegerValue(row,"InterfaceIndex")==defaultInterfaceIndex.Value).ToList()
+   :new List<Dictionary<string,object?>>();
+  var chassisMacMatches=targetMac.Length==12
+   ?lldp.Where(row=>NormalizeMac(Get(row,"ChassisId")?.ToString())==targetMac).ToList()
+   :new List<Dictionary<string,object?>>();
+  if(interfaceMatches.Count==1) {
+   best=interfaceMatches[0];
+   selectionReason="matched_default_interface";
+  } else if(interfaceMatches.Count>1) {
+   var interfaceAndMacMatches=targetMac.Length==12
+    ?interfaceMatches.Where(row=>NormalizeMac(Get(row,"ChassisId")?.ToString())==targetMac).ToList()
+    :new List<Dictionary<string,object?>>();
+   if(interfaceAndMacMatches.Count==1) {
+    best=interfaceAndMacMatches[0];
+    selectionReason="matched_default_interface_and_chassis_mac";
+   } else selectionReason="multiple_neighbors_for_default_interface";
+  } else if(chassisMacMatches.Count==1) {
+   best=chassisMacMatches[0];
+   selectionReason="matched_chassis_mac";
+  } else if(chassisMacMatches.Count>1) {
+   selectionReason="multiple_neighbors_match_chassis_mac";
   }
-  info["system_name"]=Pick("SystemName","SystemNameNeighbor","LldpSystemName");
-  info["management_ip"]=Pick("ManagementAddress","ManagementAddressNeighbor","LldpManagementAddress");
-  info["port_id"]=Pick("PortId","PortIdNeighbor","LldpPortId");
-  info["port_description"]=Pick("PortDescription","PortDescriptionNeighbor","LldpPortDescription");
-  info["system_description"]=Pick("SystemDescription","SystemDescriptionNeighbor","LldpSystemDescription");
-  if((string?)info["system_name"]!=""||(string?)info["port_id"]!="") info["source"]="lldp";
-  if((string?)info["management_ip"]==""&&gatewayIp.Length>0){info["management_ip"]=gatewayIp; if((string?)info["source"]=="") info["source"]="gateway";}
+  if(best is null&&selectionReason==""&&lldp.Count==1) {
+   best=lldp[0];
+   var soleChassisMac=NormalizeMac(Get(best,"ChassisId")?.ToString());
+   selectionReason=soleChassisMac.Length!=12?"single_neighbor_chassis_id_not_mac":
+    targetMac.Length!=12?"single_neighbor_no_target_mac":"single_neighbor_chassis_mac_mismatch";
+  }
+  if(selectionReason=="") {
+   var queryFailed=false;
+   if(status.TryGetValue(lldpKey,out var rawStatus)&&rawStatus is Dictionary<string,object?> queryStatus
+      &&queryStatus.TryGetValue("ok",out var queryOk)&&queryOk is bool queryOkValue) queryFailed=!queryOkValue;
+   selectionReason=lldp.Count==0?(queryFailed?"lldp_query_failed":"no_neighbors"):
+    targetMac.Length==12?"multiple_neighbors_no_interface_or_chassis_mac_match":"multiple_neighbors_no_interface_match";
+  }
+  var chassisMac=best is null?"":NormalizeMac(Get(best,"ChassisId")?.ToString());
+  bool? chassisIdMatchesTargetMac=best is not null&&targetMac.Length==12?chassisMac==targetMac:null;
+  RecordLldpSelection(status,best is not null,selectionReason,lldp.Count,defaultInterfaceIndex,
+   chassisMac.Length==12,targetMac.Length==12,chassisIdMatchesTargetMac);
+  if(best is not null) {
+   info["system_name"]=Get(best,"SystemName")?.ToString()?.Trim()??"";
+   info["management_ip"]=FirstIpv4(Get(best,"ManagementAddresses"));
+   info["port_id"]=Get(best,"PortId")?.ToString()?.Trim()??"";
+   info["port_description"]=Get(best,"PortDescription")?.ToString()?.Trim()??"";
+   info["system_description"]=Get(best,"SystemDescription")?.ToString()?.Trim()??"";
+   if((string?)info["system_name"]!=""||(string?)info["port_id"]!=""||(string?)info["management_ip"]!="") info["source"]="lldp";
+  }
+  if((string?)info["management_ip"]==""&&gatewayIp.Length>0) {
+   info["management_ip"]=gatewayIp;
+   info["source"]="gateway";
+  }
   return info;
  }
  private static string ReadMachineGuid(){try{return Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","")?.ToString()??"";}catch{return "";}}

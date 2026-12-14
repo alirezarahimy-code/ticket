@@ -320,6 +320,54 @@ check("hwi_assets_sync_all" in read(ROOT / "modules/hardware-inventory/Page.php"
       and "save_assets_bridge" in read(ROOT / "modules/hardware-inventory/Views.php"),
       "the bridge has no UI (toggle / sync now)")
 
+# -------------------------------------------------------- LLDP route selection and date normalization
+check(r"root\StandardCimv2" in cs_src and 'QueryIn(@"\\\\.\\root\\StandardCimv2"' in cs_src,
+      "Windows Agent must query MSFT_NetLldpData from root/StandardCimv2")
+check('ManagementAddresses' in cs_src and 'ManagementAddressNeighbor' not in cs_src and 'LldpManagementAddress' not in cs_src
+      and 'FirstIpv4' in cs_src and 'AddressFamily.InterNetwork' in cs_src,
+      "Windows Agent must parse IPv4 from the actual ManagementAddresses array")
+check('SELECT NextHop,InterfaceIndex,Metric1 FROM Win32_IP4RouteTable' in cs_src
+      and 'SELECT InterfaceIndex,MACAddress FROM Win32_NetworkAdapterConfiguration' in cs_src
+      and 'adapterIndex!=defaultInterfaceIndex.Value' in cs_src,
+      "Windows Agent must get the route interface and MAC from that same interface")
+check('matched_default_interface' in cs_src and 'RecordLldpSelection' in cs_src
+      and 'NormalizeMac(Get(row,"ChassisId")?.ToString())==targetMac' in cs_src
+      and 'selected_chassis_id_matches_target_mac' in cs_src
+      and 'single_neighbor_chassis_mac_mismatch' in cs_src
+      and 'multiple_neighbors_no_interface_or_chassis_mac_match' in cs_src and 'string Pick(' not in cs_src,
+      "Windows Agent must compare a valid ChassisId with the route-interface MAC, use one LLDP row, and report selection/mismatch")
+check('info["source"]="gateway"' in cs_src and 'NormalizeWmiDates(os,"InstallDate","LastBootUpTime")' in cs_src
+      and 'ManagementDateTimeConverter.ToDateTime' in cs_src and 'yyyy-MM-dd' in cs_src,
+      "Windows Agent must label gateway fallback correctly and emit ISO WMI dates")
+check('Get-WmiObject -Class Win32_IP4RouteTable' in ps1_src and 'Legacy gateway lookup failed' in ps1_src,
+      "PowerShell collector needs a Windows 7-compatible default-route fallback")
+check("Get-CimInstance -Namespace 'root/StandardCimv2'" in ps1_src
+      and "Get-LldpValue $best @('ManagementAddress', 'ManagementAddresses')" in ps1_src,
+      "PowerShell LLDP namespace and ManagementAddresses lookup must remain intact")
+# Preserve the PowerShell chassis-MAC matcher that the user already approved;
+# selection safety is handled by interface filtering and explicit status, not by
+# rewriting the PowerShell MAC normalization/comparison.
+check('function Normalize-HwiMac' not in ps1_src and "'matched_chassis_mac'" in ps1_src
+      and "$chassis -eq $adapterMac" in ps1_src
+      and "$chassis -eq (($info.gateway_mac) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()" in ps1_src
+      and 'multiple_neighbors_no_interface_or_mac_match' in ps1_src
+      and 'elseif (@($rows).Count -eq 1)' in ps1_src
+      and "if ($null -eq $best -and @($rows).Count -gt 0)" not in ps1_src
+      and "if ($info.management_ip -eq '' -and $info.system_name -ne ''" not in ps1_src,
+      "PowerShell must preserve its approved MAC logic, avoid silent first-row fallback, and decouple gateway fallback from system_name")
+check("?: $usableIp($switch['gateway_ip'] ?? '')" in profile_src,
+      "profile switch_ip must fall back to the payload gateway after LLDP and adapter gateway")
+extract_start = page_src.find("if ($hwiAction === 'extract_profiles')")
+extract_end = page_src.find("if ($hwiAction === 'save_agent_transport')", extract_start if extract_start >= 0 else 0)
+extract_src = page_src[extract_start:extract_end] if extract_start >= 0 and extract_end >= 0 else ""
+check('hardware_inventory_snapshots' in extract_src and "'snapshot_id' => $snapshotId" in extract_src
+      and '$withoutSnapshot' in extract_src and '$withoutData' in extract_src
+      and 'INSERT INTO hardware_inventory_profiles' not in extract_src,
+      "manual extraction must require usable snapshots, log their IDs, and not create empty profiles")
+check("['system_name', 'management_ip', 'gateway_ip', 'port_id', 'port_description']" in ingest_src
+      and 'WHERE id>? ORDER BY id LIMIT ' in ingest_src and 'search_text=? WHERE id=?' in ingest_src,
+      "switch values must be searchable and the bounded backfill must rebuild existing non-empty rows")
+
 # ---------------------------------------------------------------- reporting
 if failures:
     print(f"FAIL — {len(failures)} of {checks} checks failed")

@@ -372,13 +372,29 @@ function Get-LldpValue($Row, [string[]]$Names) {
   return ''
 }
 
+function Get-LldpInterfaceIndex($Row) {
+  foreach ($name in @('InterfaceIndex', 'ifIndex')) {
+    $value = $null
+    try { $value = $Row.$name } catch { }
+    $parsed = 0
+    if ($null -ne $value -and [int]::TryParse([string]$value, [ref]$parsed)) { return $parsed }
+  }
+  return 0
+}
+
 function Get-SwitchInfo {
   $info = [ordered]@{ system_name = ''; management_ip = ''; port_id = ''; port_description = ''; system_description = ''; gateway_ip = ''; gateway_mac = ''; source = '' }
   $adapterMac = ''
+  $route = $null
+  $routeInterfaceIndex = 0
   try {
-    $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object -Property RouteMetric, InterfaceMetric | Select-Object -First 1
+    $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop |
+      Where-Object { [string]$_.NextHop -ne '' -and [string]$_.NextHop -ne '0.0.0.0' } |
+      Sort-Object -Property RouteMetric, InterfaceMetric | Select-Object -First 1
     if ($null -ne $route) {
       $info.gateway_ip = [string]$route.NextHop
+      $parsedRouteIndex = 0
+      if ([int]::TryParse([string]$route.ifIndex, [ref]$parsedRouteIndex)) { $routeInterfaceIndex = $parsedRouteIndex }
       try {
         $neighbor = Get-NetNeighbor -AddressFamily IPv4 -IPAddress $route.NextHop -ErrorAction Stop | Select-Object -First 1
         if ($null -ne $neighbor) { $info.gateway_mac = ([string]$neighbor.LinkLayerAddress).ToUpperInvariant() }
@@ -388,13 +404,29 @@ function Get-SwitchInfo {
         if ($null -ne $adapter) { $adapterMac = ([string]$adapter.MacAddress) -replace '[^0-9A-Fa-f]', '' }
       } catch { }
     }
-  } catch { Write-Log ('Gateway lookup failed: ' + $_.Exception.Message) }
-
+  } catch { Write-Log ('Modern gateway lookup failed: ' + $_.Exception.Message) }
+  if ($null -eq $route) {
+    # Get-NetRoute is unavailable on Windows 7 / Server 2008 R2. The legacy
+    # route table supplies the next hop without requiring the NetTCPIP module.
+    try {
+      $legacyRoute = Get-WmiObject -Class Win32_IP4RouteTable -Filter "Destination='0.0.0.0'" -ErrorAction Stop |
+        Where-Object { [string]$_.NextHop -ne '' -and [string]$_.NextHop -ne '0.0.0.0' } |
+        Sort-Object -Property Metric1, InterfaceIndex | Select-Object -First 1
+      if ($null -ne $legacyRoute) {
+        $info.gateway_ip = [string]$legacyRoute.NextHop
+        $parsedRouteIndex = 0
+        if ([int]::TryParse([string]$legacyRoute.InterfaceIndex, [ref]$parsedRouteIndex)) { $routeInterfaceIndex = $parsedRouteIndex }
+      }
+    } catch { Write-Log ('Legacy gateway lookup failed: ' + $_.Exception.Message) }
+  }
   $rows = @()
   $lldpAvailable = (Get-Command -Name Get-NetLldpNeighborInformation -ErrorAction SilentlyContinue) -or (Get-Command -Name Get-CimInstance -ErrorAction SilentlyContinue)
   if (-not $lldpAvailable) {
-    $script:Status['lldp|MSFT_NetLldpData'] = [ordered]@{ attempted = $false; ok = $null; count = 0; last_attempt_at = $null; last_success_at = $null; error = 'LLDP cmdlets are not available on this computer.' }
-    if ($info.gateway_ip -ne '') { $info.source = 'gateway' }
+    $script:Status['lldp|MSFT_NetLldpData'] = [ordered]@{ attempted = $false; ok = $null; count = 0; last_attempt_at = $null; last_success_at = $null; error = 'LLDP cmdlets are not available on this computer.'; selected_neighbor = $false; selection_reason = 'lldp_unavailable'; selected_interface_index = $routeInterfaceIndex }
+    if ($info.gateway_ip -ne '') {
+      $info.management_ip = $info.gateway_ip
+      $info.source = 'gateway'
+    }
     return $info
   }
   try {
@@ -409,16 +441,45 @@ function Get-SwitchInfo {
     $script:Status['lldp|MSFT_NetLldpData'] = [ordered]@{ attempted = $true; ok = $false; count = 0; last_attempt_at = (Get-IsoNow); last_success_at = $null; error = $_.Exception.Message }
   }
 
-  # Prefer the neighbour whose chassis MAC equals the gateway MAC: that is the
-  # access switch this computer talks to, not an upstream device.
   $best = $null
-  foreach ($row in @($rows)) {
-    if ($null -eq $row) { continue }
-    $chassis = ((Get-LldpValue $row @('ChassisId', 'ChassisID')) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
-    if ($adapterMac -ne '' -and $chassis -ne '' -and $chassis -eq $adapterMac) { $best = $row; break }
-    if ($info.gateway_mac -ne '' -and $chassis -ne '' -and $chassis -eq (($info.gateway_mac) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()) { $best = $row; break }
+  $selectionReason = ''
+  if ($routeInterfaceIndex -gt 0) {
+    $interfaceMatches = @($rows | Where-Object { (Get-LldpInterfaceIndex $_) -eq $routeInterfaceIndex })
+    if ($interfaceMatches.Count -eq 1) {
+      $best = $interfaceMatches[0]
+      $selectionReason = 'matched_default_interface'
+    } elseif ($interfaceMatches.Count -gt 1) {
+      $selectionReason = 'multiple_neighbors_for_default_interface'
+    }
   }
-  if ($null -eq $best -and @($rows).Count -gt 0) { $best = @($rows)[0] }
+  if ($null -eq $best -and $selectionReason -eq '') {
+    # Keep the previously approved PowerShell chassis-MAC comparison unchanged.
+    foreach ($row in @($rows)) {
+      if ($null -eq $row) { continue }
+      $chassis = ((Get-LldpValue $row @('ChassisId', 'ChassisID')) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+      if ($adapterMac -ne '' -and $chassis -ne '' -and $chassis -eq $adapterMac) { $best = $row; break }
+      if ($info.gateway_mac -ne '' -and $chassis -ne '' -and $chassis -eq (($info.gateway_mac) -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()) { $best = $row; break }
+    }
+    if ($null -ne $best) { $selectionReason = 'matched_chassis_mac' }
+  }
+  if ($null -eq $best -and $selectionReason -eq '') {
+    if (@($rows).Count -eq 0) {
+      $selectionReason = if ($script:Status['lldp|MSFT_NetLldpData'].ok -eq $false) { 'lldp_query_failed' } else { 'no_neighbors' }
+    } elseif (@($rows).Count -eq 1) {
+      # A sole row can be used without guessing, but record why no interface or
+      # valid chassis-MAC match was available.
+      $best = @($rows)[0]
+      $selectionReason = 'single_neighbor_no_interface_or_mac_match'
+    } else {
+      $selectionReason = 'multiple_neighbors_no_interface_or_mac_match'
+    }
+  }
+  $lldpStatus = $script:Status['lldp|MSFT_NetLldpData']
+  if ($null -ne $lldpStatus) {
+    $lldpStatus['selected_neighbor'] = ($null -ne $best)
+    $lldpStatus['selection_reason'] = $selectionReason
+    $lldpStatus['selected_interface_index'] = $routeInterfaceIndex
+  }
   if ($null -ne $best) {
     $info.system_name = Get-LldpValue $best @('SystemName')
     $info.system_description = Get-LldpValue $best @('SystemDescription')
@@ -427,10 +488,12 @@ function Get-SwitchInfo {
     $management = Get-LldpValue $best @('ManagementAddress', 'ManagementAddresses')
     $ipMatch = [regex]::Match($management, '\b\d{1,3}(?:\.\d{1,3}){3}\b')
     if ($ipMatch.Success) { $info.management_ip = $ipMatch.Value }
-    if ($info.system_name -ne '' -or $info.port_id -ne '') { $info.source = 'lldp' }
+    if ($info.system_name -ne '' -or $info.port_id -ne '' -or $info.management_ip -ne '') { $info.source = 'lldp' }
   }
-  if ($info.management_ip -eq '' -and $info.system_name -ne '' -and $info.gateway_ip -ne '') { $info.management_ip = $info.gateway_ip }
-  if ($info.source -eq '' -and $info.gateway_ip -ne '') { $info.source = 'gateway' }
+  if ($info.management_ip -eq '' -and $info.gateway_ip -ne '') {
+    $info.management_ip = $info.gateway_ip
+    $info.source = 'gateway'
+  }
   return $info
 }
 

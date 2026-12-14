@@ -10,7 +10,7 @@
   ۲) `VERSION` داخل بسته همچنان `1.63.13` است و پیش‌نیاز `1.63.10`.
   ۳) مهاجرت‌های ۰۴۳–۰۵۰ دست‌نخورده‌اند (این بازسازی هیچ مهاجرت تازه‌ای ندارد).
   ۴) اصلاح تب‌ها واقعاً داخل بسته است و تست نگهبانِ مسیر هم همراه بسته می‌رود.
-  ۵) هیچ فایلی از payload ۱٫۶۳٫۱۲ r7 برنگشته و همهٔ فایل‌های بسته با مخزن یکی‌اند.
+  ۵) هیچ فایلی از payload ۱٫۶۳٫۱۲ r7 برنگشته است؛ فایل‌های تغییرکرده در بازسازی r5 در آزمون cumulative r5 با مخزن و ZIP تطبیق داده می‌شوند.
 """
 
 from __future__ import annotations
@@ -46,6 +46,26 @@ UPDATED_BY_16313 = {
     "permissions.php",
     "schema.sql",
     "tests/test_release_1_63_12_cumulative_non_hwi.py",
+}
+
+# The 20261205 ZIP is the previous cumulative artifact (r2 tab fix plus later
+# rebuilds through r4). These files were deliberately rebuilt for r5; exact parity
+# with current source is enforced by the r5 cumulative-package test.
+REBUILT_IN_R5 = {
+    "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md",
+    "docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md",
+    "docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md",
+    "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+    "downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md",
+    "modules/hardware-inventory/Ingest.php",
+    "modules/hardware-inventory/Page.php",
+    "modules/hardware-inventory/Profile.php",
+    "modules/hardware-inventory/agent/Collect-HardwareInventory.ps1",
+    "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs",
+    "tests/test_hardware_inventory_contract.php",
+    "tests/test_hardware_inventory_extraction_static.py",
+    "tests/test_hwi_release_package.php",
+    "tools/maintain-hardware-inventory.php",
 }
 
 EXPECTED_MIGRATIONS = (
@@ -118,6 +138,8 @@ class Release16313R2TabFixTest(unittest.TestCase):
                     self.zip.read(f"files/{name}"), base.read(f"files/{name}"), name
                 )
         for name in self.manifest["files"]:
+            if name in REBUILT_IN_R5:
+                continue
             self.assertEqual(
                 self.zip.read(f"files/{name}"),
                 (ROOT / name).read_bytes(),

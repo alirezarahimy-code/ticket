@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the 1.63.13 Hardware Inventory cumulative update on top of the 1.63.12 r7 payload.
+"""Build the 1.63.13 Hardware Inventory cumulative update (r5) on the 1.63.12 r7 payload.
 
 The package the vendor agent produced was a delta against 1.63.10, so installing it on a
 1.63.12 system silently reverted the 1.63.11/1.63.12 fixes (release notes, supervisor grant,
 README/version). This builder takes the verified r7 payload as the base, keeps every 1.63.11
-and 1.63.12 file, and adds only the 1.63.13 differences plus the new module.
+and 1.63.12 file, and adds the reviewed 1.63.13 differences plus the current hardware-inventory fixes.
 """
 from __future__ import annotations
 
@@ -16,9 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.63.13"
 REQUIRES = "1.63.10"
-DATE = (2026, 12, 5, 12, 0, 0)
+DATE = (2026, 12, 4, 12, 0, 0)
 SLUG = "hardware-inventory-cumulative"
-PACKAGE_DATE = "20261205"
+PACKAGE_DATE = "20261204-r5"
+REVISION = "r5"
 MIGRATIONS = (
     "043-hardware-inventory-core.sql",
     "044-hardware-inventory-notes-and-tags.sql",
@@ -234,6 +235,24 @@ def main() -> None:
     if "tools/hardware-inventory/one-line-collector.ps1" not in files:
         raise SystemExit("the zero-config collector script is missing from the package")
 
+    # ── r5: the current Hardware Inventory fixes must be in the actual ZIP.
+    collector_src = files["modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs"].decode("utf-8")
+    if "selected_chassis_id_matches_target_mac" not in collector_src or 'NormalizeMac(Get(row,"ChassisId")?.ToString())==targetMac' not in collector_src:
+        raise SystemExit("r5 LLDP ChassisId-to-route-interface-MAC comparison is missing")
+    ps_src = files["modules/hardware-inventory/agent/Collect-HardwareInventory.ps1"].decode("utf-8")
+    if "Get-WmiObject -Class Win32_IP4RouteTable" not in ps_src or "multiple_neighbors_no_interface_or_mac_match" not in ps_src:
+        raise SystemExit("r5 PowerShell Windows 7 route fallback / explicit LLDP selection status is missing")
+    if "function Normalize-HwiMac" in ps_src or "if ($info.management_ip -eq '' -and $info.gateway_ip -ne '')" not in ps_src:
+        raise SystemExit("r5 must preserve the approved PowerShell MAC logic and independent gateway fallback")
+    profile_src = files["modules/hardware-inventory/Profile.php"].decode("utf-8")
+    if "?: $usableIp($switch['gateway_ip'] ?? '')" not in profile_src:
+        raise SystemExit("r5 switch_ip payload-gateway fallback is missing")
+    if "'snapshot_id' => $snapshotId" not in page_src or "$withoutSnapshot" not in page_src or "$withoutData" not in page_src:
+        raise SystemExit("r5 snapshot-backed profile extraction and separate no-data counts are missing")
+    ingest_src = files["modules/hardware-inventory/Ingest.php"].decode("utf-8")
+    if "['system_name', 'management_ip', 'gateway_ip', 'port_id', 'port_description']" not in ingest_src:
+        raise SystemExit("r5 switch fields are missing from snapshot search")
+
     migrations = {name: (ROOT / "migrations" / name).read_bytes() for name in MIGRATIONS}
     module_files = [name for name in files if name.startswith(("modules/hardware-inventory/", "api/hardware-inventory.php"))]
     if not module_files:
@@ -243,8 +262,9 @@ def main() -> None:
         "name": f"ticket-update-{VERSION}-{SLUG}",
         "version": VERSION,
         "requires_version": REQUIRES,
-        "date": "2026-12-05",
-        "title": "به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳: موجودی سخت‌افزار و نرم‌افزار (Hardware Inventory) روی پایهٔ ۱٫۶۳٫۱۲ r7",
+        "date": "2026-12-04",
+        "revision": REVISION,
+        "title": "به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ (بازسازی r5): موجودی سخت‌افزار و نرم‌افزار روی پایهٔ ۱٫۶۳٫۱۲ r7",
         "migrations": list(MIGRATIONS),
         "release_status": "RELEASE",
         "files": sorted(files),
@@ -256,14 +276,18 @@ def main() -> None:
             "subtree scope, the receipt-print font/worker-task fixes and the request-center IT client asset fix. "
             "Adds the standalone Hardware Inventory module (page under hardware_inventory.view/manage/export, "
             "HMAC-signed HTTPS ingest API, local PowerShell collector inbox, domain LDAP discovery, Windows agent "
-            "sources), migrations 043-049 (new tables and indexes only; assets/tickets untouched), the raw-column XLSX writer, "
-            "the package's own one-click installer (INSTALL-INVENTORY.cmd), the optional deployment queue (inactive until its tables exist), and a rollback-safe system updater that writes VERSION last."
+            "sources), migrations 043-050 (additive tables and indexes only; assets/tickets untouched), the raw-column XLSX writer, "
+            "the package's own one-click installer (INSTALL-INVENTORY.cmd), the optional deployment queue (inactive until its tables exist), and a rollback-safe system updater that writes VERSION last. "
+            "Revision r5 includes the reviewed LLDP route-interface and ChassisId MAC selection/status, Windows 7 route fallback, "
+            "correct gateway source/fallback, switch profile mapping, snapshot-backed extraction, and switch search/backfill fixes."
         ),
     }
     entries = {"manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
     entries.update({f"files/{name}": value for name, value in files.items()})
     entries.update({f"migrations/{name}": value for name, value in migrations.items()})
     output = ROOT / "downloads" / f"ticket-update-{VERSION}-{SLUG}-{PACKAGE_DATE}.zip"
+    if output.exists() or output.with_suffix(output.suffix + ".sha256").exists():
+        raise SystemExit(f"Refusing to overwrite an existing package artifact: {output.name}")
     sha = write_zip(output, entries)
     print(f"UPDATE {output.name} files={len(files)} migrations={len(migrations)} bytes={output.stat().st_size} sha256={sha}")
 

@@ -244,7 +244,9 @@ function hwi_profile_auto_values(array $payload, ?array $viewer = null): array
         $gatewayIp = $usableIp($gatewayCandidate);
         if ($gatewayIp !== '') break;
     }
-    $switchIp = trim((string) ($switch['management_ip'] ?? '')) ?: $gatewayIp;
+    $switchIp = trim((string) ($switch['management_ip'] ?? ''))
+        ?: $gatewayIp
+        ?: $usableIp($switch['gateway_ip'] ?? '');
 
     // Summed in floating point for the same 32-bit reason as $bytes(): sixteen
     // gigabytes of RAM otherwise overflows and «ظرفیت کل RAM» stays blank.
@@ -445,6 +447,29 @@ function hwi_profile_auto_values(array $payload, ?array $viewer = null): array
     if (trim((string) ($values['switch_port'] ?? '')) === '') {
         $notes['switch_port'] = 'سوییچ پورت را معرفی نکرد؛ LLDP روی سوییچ یا NetLldpAgent روی رایانه فعال نیست';
     }
+    $collectionStatus = is_array($payload['collection_status'] ?? null) ? $payload['collection_status'] : [];
+    $lldpStatus = is_array($collectionStatus['lldp|MSFT_NetLldpData'] ?? null) ? $collectionStatus['lldp|MSFT_NetLldpData'] : [];
+    $selectionReason = (string) ($lldpStatus['selection_reason'] ?? '');
+    $selectionNotes = [
+        'matched_default_interface' => 'وضعیت LLDP: همسایهٔ متصل به اینترفیس مسیر پیش‌فرض انتخاب شد؛ فیلد خالی از پاسخ سوییچ دریافت نشده است.',
+        'matched_chassis_mac' => 'وضعیت LLDP: همسایه با MAC معتبر انتخاب شد؛ فیلد خالی از پاسخ سوییچ دریافت نشده است.',
+        'single_neighbor_no_interface_match' => 'وضعیت LLDP: فقط یک همسایه موجود بود و با وجود نبود تطبیق اینترفیس انتخاب شد.',
+        'single_neighbor_no_default_interface' => 'وضعیت LLDP: فقط یک همسایه موجود بود؛ اینترفیس مسیر پیش‌فرض شناسایی نشد.',
+        'single_neighbor_no_interface_or_mac_match' => 'وضعیت LLDP: فقط یک همسایه موجود بود؛ تطبیق اینترفیس یا MAC در دسترس نبود.',
+        'multiple_neighbors_for_default_interface' => 'وضعیت LLDP: چند ردیف برای اینترفیس مسیر پیش‌فرض وجود دارد؛ برای جلوگیری از انتخاب اشتباه، ردیفی انتخاب نشد.',
+        'multiple_neighbors_match_chassis_mac' => 'وضعیت LLDP: چند ردیف MAC منطبق دارند؛ برای جلوگیری از انتخاب اشتباه، ردیفی انتخاب نشد.',
+        'multiple_neighbors_no_interface_match' => 'وضعیت LLDP: چند همسایه وجود دارد ولی تطبیق اینترفیس مشخص نیست؛ ردیفی انتخاب نشد.',
+        'multiple_neighbors_no_interface_or_mac_match' => 'وضعیت LLDP: چند همسایه وجود دارد ولی تطبیق اینترفیس یا MAC مشخص نیست؛ ردیفی انتخاب نشد.',
+        'no_neighbors' => 'وضعیت LLDP: هیچ همسایه‌ای برنگشت.',
+        'lldp_unavailable' => 'وضعیت LLDP: قابلیت NetLldpAgent در این رایانه در دسترس نیست.',
+        'lldp_query_failed' => 'وضعیت LLDP: پرس‌وجوی همسایه ناموفق بود؛ جزئیات در collection_status ثبت شده است.',
+    ];
+    $selectionNote = $selectionNotes[$selectionReason] ?? '';
+    if ($selectionNote !== '') {
+        foreach (['switch_name', 'switch_ip', 'switch_port'] as $switchField) {
+            if (trim((string) ($values[$switchField] ?? '')) === '') $notes[$switchField] = $selectionNote;
+        }
+    }
 
     // Keep per-field source health beside the value. A blank caused by a failed
     // WMI query must not look identical to a successful query that found no device.
@@ -470,7 +495,6 @@ function hwi_profile_auto_values(array $payload, ?array $viewer = null): array
         'root/SecurityCenter2|AntiVirusProduct' => ['antivirus'],
     ];
     $provenance = [];
-    $collectionStatus = is_array($payload['collection_status'] ?? null) ? $payload['collection_status'] : [];
     foreach ($fieldQueries as $queryKey => $fieldKeys) {
         $queryStatus = is_array($collectionStatus[$queryKey] ?? null) ? $collectionStatus[$queryKey] : null;
         $state = $queryStatus === null || ($queryStatus['attempted'] ?? true) === false || !array_key_exists('ok', $queryStatus) || $queryStatus['ok'] === null

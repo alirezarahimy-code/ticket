@@ -161,6 +161,8 @@ function hwi_ingest_search_text(array $payload): string
     };
     $computer = is_array($payload['computer'] ?? null) ? $payload['computer'] : [];
     foreach (['hostname', 'domain', 'manufacturer', 'model', 'computer_type', 'case_model', 'case_manufacturer', 'enclosure_serial', 'current_user'] as $key) $add($computer[$key] ?? '');
+    $switch = is_array($payload['switch'] ?? null) ? $payload['switch'] : [];
+    foreach (['system_name', 'management_ip', 'gateway_ip', 'port_id', 'port_description'] as $key) $add($switch[$key] ?? '');
     $os = is_array($payload['operating_system'] ?? null) ? $payload['operating_system'] : [];
     foreach (['Caption', 'Version', 'BuildNumber', 'SerialNumber', 'OSArchitecture'] as $key) $add($os[$key] ?? '');
     foreach (['manufacturer', 'SMBIOSBIOSVersion', 'SerialNumber'] as $key) $add($payload['bios'][$key] ?? '');
@@ -352,23 +354,32 @@ function hwi_module_throttle(PDO $pdo, string $scope, string $key, int $limit, i
 }
 
 /**
- * Fill search_text for snapshots stored before the dedicated index existed.
- * Bounded per call so it can run from the maintenance tool without a long lock.
+ * Rebuild search_text for old snapshots, including rows that already had the
+ * previous index format. Bounded ID-cursor batches keep the maintenance run from
+ * holding a large table lock; unchanged rows are scanned but not rewritten.
  */
-function hwi_ingest_backfill_search(PDO $pdo, int $limit = 200): int
+function hwi_ingest_backfill_search(PDO $pdo, int $limit = 200, ?int &$afterId = null): int
 {
     $limit = max(1, min(2000, $limit));
-    $rows = $pdo->query("SELECT id,payload_json FROM hardware_inventory_snapshots WHERE COALESCE(search_text, '') = '' ORDER BY id LIMIT " . $limit)->fetchAll(PDO::FETCH_ASSOC);
+    $afterId = max(0, (int) ($afterId ?? 0));
+    $query = $pdo->prepare('SELECT id,payload_json,search_text FROM hardware_inventory_snapshots WHERE id>? ORDER BY id LIMIT ' . $limit);
+    $query->execute([$afterId]);
+    $rows = $query->fetchAll(PDO::FETCH_ASSOC);
     if ($rows === []) return 0;
     $update = $pdo->prepare('UPDATE hardware_inventory_snapshots SET search_text=? WHERE id=?');
-    $done = 0;
+    $scanned = 0;
     foreach ($rows as $row) {
+        $id = (int) $row['id'];
+        $afterId = $id;
         $payload = json_decode((string) $row['payload_json'], true);
-        if (!is_array($payload)) continue;
-        $update->execute([hwi_ingest_search_text($payload), (int) $row['id']]);
-        $done++;
+        if (is_array($payload)) {
+            $rebuilt = hwi_ingest_search_text($payload);
+            $current = (string) ($row['search_text'] ?? '');
+            if ($current !== $rebuilt) $update->execute([$rebuilt, $id]);
+        }
+        $scanned++;
     }
-    return $done;
+    return $scanned;
 }
 
 /**

@@ -408,22 +408,65 @@ function hardware_inventory_render_page(): never
             }
             $agentIds = array_slice($agentIds, 0, 200);
             $in = implode(',', array_fill(0, count($agentIds), '?'));
-            $q = db()->prepare('SELECT id,hostname FROM hardware_inventory_agents WHERE id IN (' . $in . ')');
+            $q = db()->prepare('SELECT a.id,a.hostname,s.id AS snapshot_id,s.payload_json
+                FROM hardware_inventory_agents a
+                LEFT JOIN hardware_inventory_snapshots s ON s.id=(
+                    SELECT sx.id FROM hardware_inventory_snapshots sx WHERE sx.agent_id=a.id ORDER BY sx.captured_at DESC,sx.id DESC LIMIT 1
+                )
+                WHERE a.id IN (' . $in . ')');
             $q->execute($agentIds);
             $rows = $q->fetchAll(PDO::FETCH_ASSOC);
             $processed = 0;
+            $withoutSnapshot = 0;
+            $withoutData = 0;
             foreach ($rows as $agentRow) {
                 $agentId = (int) $agentRow['id'];
-                $p = db()->prepare('SELECT profile_json FROM hardware_inventory_profiles WHERE agent_id=? LIMIT 1');
-                $p->execute([$agentId]);
-                if ($p->fetchColumn() === false) {
-                    $ins = db()->prepare('INSERT INTO hardware_inventory_profiles (agent_id,profile_json,updated_by) VALUES (?,?,?)');
-                    $ins->execute([$agentId, '{}', (int) ($viewer['id'] ?? 0) ?: null]);
+                $snapshotId = (int) ($agentRow['snapshot_id'] ?? 0);
+                if ($snapshotId <= 0) {
+                    $withoutSnapshot++;
+                    continue;
                 }
-                hwi_record_event(db(), $agentId, 'profile_extracted', ['source' => 'manual_selection'], (int) ($viewer['id'] ?? 0) ?: null);
+                $payload = json_decode((string) ($agentRow['payload_json'] ?? ''), true);
+                if (!is_array($payload)) {
+                    $withoutData++;
+                    continue;
+                }
+                try {
+                    $autoValues = hwi_profile_auto_values($payload, $viewer);
+                    $hasExtractableData = false;
+                    foreach (hwi_profile_sections() as $section) {
+                        foreach ($section['fields'] as $field) {
+                            if (empty($field['auto'])) continue;
+                            $key = (string) $field['key'];
+                            if ($key === 'registry_date') continue; // generated today; it is not evidence of a stored snapshot value
+                            if (trim(hwi_profile_text($autoValues[$key] ?? '')) !== '') {
+                                $hasExtractableData = true;
+                                break 2;
+                            }
+                        }
+                    }
+                } catch (Throwable) {
+                    $hasExtractableData = false;
+                }
+                if (!$hasExtractableData) {
+                    $withoutData++;
+                    continue;
+                }
+                // Automatic values are read from this snapshot when the profile is
+                // viewed; this event records exactly which snapshot was extracted.
+                // Do not create an empty profile_json row just to mark the action.
+                hwi_record_event(db(), $agentId, 'profile_extracted', [
+                    'source' => 'manual_selection',
+                    'snapshot_id' => $snapshotId,
+                ], (int) ($viewer['id'] ?? 0) ?: null);
                 $processed++;
             }
-            flash('success', $processed . ' شناسنامهٔ انتخاب‌شده پردازش شد. دادهٔ سخت‌افزاری هر رایانه توسط Agent/Collector روی خود آن رایانه جمع‌آوری می‌شود؛ این دکمه شناسنامهٔ آن‌ها را از آخرین برداشت دریافت‌شده می‌سازد.');
+            $messageParts = [];
+            if ($processed > 0) $messageParts[] = $processed . ' رایانهٔ دارای داده از آخرین برداشت پردازش شد.';
+            if ($withoutSnapshot > 0) $messageParts[] = $withoutSnapshot . ' رایانه برداشت ندارند و پردازش نشدند.';
+            if ($withoutData > 0) $messageParts[] = $withoutData . ' رایانه برداشت قابل استفاده ندارند و پردازش نشدند.';
+            if ($messageParts === []) $messageParts[] = 'برای رایانه‌های انتخاب‌شده برداشت قابل پردازشی پیدا نشد.';
+            flash($processed > 0 ? 'success' : 'warning', implode(' ', $messageParts));
             header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }

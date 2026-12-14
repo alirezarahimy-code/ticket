@@ -38,6 +38,7 @@ $retention = $read('tools/maintain-hardware-inventory.php');
 $transportSource = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
 require_once $root . '/modules/hardware-inventory/Profile.php';
 require_once $root . '/modules/hardware-inventory/DomainIntegration.php';
+require_once $root . '/modules/hardware-inventory/Ingest.php';
 $profileSections = hwi_profile_sections();
 $profileFields = [];
 foreach ($profileSections as $section) foreach ($section['fields'] as $field) $profileFields[] = $field;
@@ -72,12 +73,14 @@ foreach ($profileFields as $newField) $newFieldMap[(string)$newField['key']] = [
 ksort($legacyFieldMap);
 ksort($newFieldMap);
 // The module keeps all 76 legacy fields; two of them (record_number, registrar_name)
-// are now auto-filled and three switch fields are added.
+// are now auto-filled and three switch fields are added. registry_date intentionally
+// changes from legacy HTML date to text because its generated value is Jalali, not ISO/Gregorian.
 $allowedAutoFlip = ['record_number' => true, 'registrar_name' => true, 'registry_date' => true];
 $legacyParity = count($legacyFieldMap) === 76;
 foreach ($legacyFieldMap as $legacyKey => $legacySpec) {
     if (!isset($newFieldMap[$legacyKey])) { $legacyParity = false; break; }
     $newSpec = $newFieldMap[$legacyKey];
+    if ($legacyKey === 'registry_date' && $legacySpec === ['date', false] && $newSpec === ['text', true]) continue;
     if (isset($allowedAutoFlip[$legacyKey]) && $newSpec[1] === true && $legacySpec[1] === false && $newSpec[0] === $legacySpec[0]) continue;
     if ($newSpec !== $legacySpec) { $legacyParity = false; break; }
 }
@@ -131,6 +134,25 @@ $check('profile mapping preserves legacy computer identity semantics', ($mapping
 $check('profile mapping orders disks by device index and RAM by slot', ($mappingFixture['disk1_model'] ?? '') === 'First' && str_contains((string) ($mappingFixture['ram1'] ?? ''), 'A'));
 $check('profile mapping chooses a usable gateway-backed IP instead of APIPA', ($mappingFixture['ip_address'] ?? '') === '10.20.0.10' && ($mappingFixture['mac_address'] ?? '') === '00-11-22-33-44-55' && ($mappingFixture['netcard'] ?? '') === 'Primary Ethernet');
 $check('profile mapping normalizes WMI install date', ($mappingFixture['os_install_date'] ?? '') === '2023-01-02');
+$switchIpFromPayloadGateway = hwi_profile_auto_values([
+    'network_adapters' => [['IPAddress' => ['10.20.0.10']]],
+    'switch' => ['gateway_ip' => '10.20.0.1'],
+]);
+$switchIpPriority = hwi_profile_auto_values([
+    'network_adapters' => [['IPAddress' => ['10.20.0.10'], 'DefaultIPGateway' => ['10.20.0.254']]],
+    'switch' => ['management_ip' => '10.20.0.3', 'gateway_ip' => '10.20.0.4'],
+]);
+$switchIpFromAdapterGateway = hwi_profile_auto_values([
+    'network_adapters' => [['IPAddress' => ['10.20.0.10'], 'DefaultIPGateway' => ['10.20.0.254']]],
+    'switch' => ['gateway_ip' => '10.20.0.4'],
+]);
+$check('switch IP falls back to payload gateway when adapter gateway is absent', ($switchIpFromPayloadGateway['switch_ip'] ?? '') === '10.20.0.1');
+$check('switch IP priority is LLDP management address, adapter gateway, then payload gateway', ($switchIpPriority['switch_ip'] ?? '') === '10.20.0.3' && ($switchIpFromAdapterGateway['switch_ip'] ?? '') === '10.20.0.254');
+$searchSwitchFixture = hwi_ingest_search_text([
+    'computer' => ['hostname' => 'WS-SEARCH-01'],
+    'switch' => ['system_name' => 'SW-CORE-9', 'management_ip' => '10.30.0.9', 'gateway_ip' => '10.30.0.1', 'port_id' => 'Gi1/0/9', 'port_description' => 'GigabitEthernet1/0/9'],
+]);
+$check('snapshot search index includes switch name, IP and port fields', str_contains($searchSwitchFixture, 'SW-CORE-9') && str_contains($searchSwitchFixture, '10.30.0.9') && str_contains($searchSwitchFixture, 'Gi1/0/9'));
 
 $profileCountFixture = hwi_profile_auto_values(['user_profile_count' => 2]);
 $check('profile maps the locally filtered real-user count', ($profileCountFixture['user_count'] ?? '') === '2');
@@ -247,6 +269,11 @@ $check('workspace uses independent view/manage/export permissions and retains IT
 $check('Inventory navigation uses the independent view grant', str_contains($read('lib/render.php'), "user_can(\$user, 'hardware_inventory.view')"));
 $check('module audit events are written for sensitive UI actions', str_contains($page, 'hwi_record_event') && str_contains($page, 'agent_token_rotated') && str_contains($page, 'manual_profile_updated') && str_contains($page, 'device_profile_viewed') && str_contains($page, 'eventHistory'));
 $check('device listing is paginated and snapshot search uses FULLTEXT', str_contains($page, 'LIMIT \' . $pageSize') && str_contains($page, 'MATCH(sx.search_text) AGAINST') && str_contains($page, 'UNION SELECT') && str_contains($page, 'addcslashes($search'));
+$extractStart = strpos($page, "if (\$hwiAction === 'extract_profiles')");
+$extractEnd = strpos($page, "if (\$hwiAction === 'save_agent_transport')", $extractStart === false ? 0 : $extractStart);
+$extractAction = $extractStart !== false && $extractEnd !== false ? substr($page, $extractStart, $extractEnd - $extractStart) : '';
+$check('manual profile extraction requires a usable snapshot and audits its snapshot_id without creating empty profiles', str_contains($extractAction, 'hardware_inventory_snapshots') && str_contains($extractAction, "'snapshot_id' => \$snapshotId") && str_contains($extractAction, '$withoutSnapshot') && str_contains($extractAction, '$withoutData') && !str_contains($extractAction, 'INSERT INTO hardware_inventory_profiles'));
+$check('search text indexes switch name IP and port, and backfill refreshes existing rows in ID batches', str_contains($read('modules/hardware-inventory/Ingest.php'), "['system_name', 'management_ip', 'gateway_ip', 'port_id', 'port_description']") && str_contains($read('modules/hardware-inventory/Ingest.php'), 'WHERE id>? ORDER BY id LIMIT ') && str_contains($retention, 'hwi_ingest_backfill_search($pdo, 500, $afterId)'));
 $check('installer fails closed when an existing install has no valid identity config', str_contains($installer, 'existing Agent installation has no appsettings.json') && str_contains($installer, 'Previous Agent configuration has no AgentId'));
 $check('installer rollback is exercised against a real Windows service and secure token input', str_contains($installer, 'TokenSecureString') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'previous installation was restored') && str_contains($read('tests/hardware-inventory-agent-smoke/installer-rollback.ps1'), 'Get-Service -Name $oldServiceName'));
 $check('installer fail-closed integration test runs before prompting for token', strpos($installer, 'existing Agent installation has no appsettings.json') < strpos($installer, 'Read-Host "Agent token'));
@@ -258,7 +285,9 @@ $tokenAclPos = strpos($installer, 'Protect-HwiCredentialFile $tokenPath');
 $check('token rollback is armed before credential write and ACL hardening can fail', $writeTokenPos !== false && $rollbackArmedPos !== false && $tokenAclPos !== false && $rollbackArmedPos < $writeTokenPos && $writeTokenPos < $tokenAclPos);
 $check('Agent credential, rollback files and data directory receive explicit SYSTEM/Administrators-only ACLs', str_contains($installer, 'function Set-HwiRestrictedAcl') && str_contains($installer, 'function Protect-HwiCredentialFile') && substr_count($installer, 'Protect-HwiCredentialFile $tokenPath') >= 2 && str_contains($installer, 'Protect-HwiCredentialFile $tokenBackup') && str_contains($installer, 'function Protect-HwiDataDirectory') && str_contains($installer, 'Protect-HwiDataDirectory -Path $data') && str_contains($installer, 'SetAccessRuleProtection($true,$false)') && str_contains($installer, 'SetOwner($administratorsSid)') && str_contains($installer, 'S-1-5-18') && str_contains($installer, 'S-1-5-32-544'));
 $check('token rotation supports bounded rollback overlap', str_contains($page, 'hardware_inventory_previous_tokens') && str_contains($page, 'INTERVAL 7 DAY'));
-$check('workflow rebuilds when the Persian installation guide changes', str_contains($read('.github/workflows/hardware-inventory-agent.yml'), 'docs/HARDWARE-INVENTORY-1.63.14-INSTALL-GUIDE-FA.md'));
+$agentWorkflow = $read('.github/workflows/hardware-inventory-agent-release.yml');
+$check('current Agent release workflow supports manual and agent-build-tag runs', str_contains($agentWorkflow, 'workflow_dispatch:') && str_contains($agentWorkflow, "- 'agent-build-*'") && str_contains($agentWorkflow, 'dotnet publish $proj'));
+$check('1.63.13 release acceptance runbook exists at its checked-in path', str_contains($read('docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md'), '# Hardware Inventory 1.63.13'));
 $check('official application router redirects legacy Hardware Inventory links to the standalone page', str_contains($read('index.php'), "=== 'hardware-inventory'") && str_contains($read('index.php'), 'Location: hardware-inventory.php'));
 $check('official updater apply integration uses the live base updater and tests migration failure safety', str_contains($read('tests/test_hwi_updater_base_apply.php'), 'system_update_apply') && str_contains($read('tests/test_hwi_updater_base_apply.php'), '049-base-updater-failure.sql') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'base-index-sentinel'));
 $check('base updater integration verifies pre-update snapshot and manual file recovery after copy failure', str_contains($read('tests/test_hwi_updater_base_apply.php'), 'system-files-before-update.zip') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'extractTo(APP_ROOT)') && str_contains($read('tests/test_hwi_updater_base_apply.php'), 'page-before-copy-failure'));
@@ -266,7 +295,7 @@ $check('base updater integration verifies pre-update snapshot and manual file re
 $check('official updater deploys files in deterministic order and restores backups on failure', str_contains($systemUpdater, '$rollbackFiles') && str_contains($systemUpdater, 'array_reverse($rollbackFiles)') && str_contains($systemUpdater, "'VERSION'") && str_contains($systemUpdater, 'rollback-files'));
 $check('updater integration tests a late copy failure and restoration of previous files', str_contains($read('tests/test_hwi_updater_rollback.php'), 'index-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'page-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'manage-hardware-inventory-agent.php'));
 $check('authorized IT users have a visible Hardware Inventory navigation entry', str_contains($read('lib/render.php'), "submenuLink('hardware-inventory.php'"));
-$check('fresh-install schema records 043-047 as base migrations and 048 as the 1.63.13 addition', str_contains($schema, "('1.63.12', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.12', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')"));
+$check('fresh-install schema records migrations 043-050 as first shipped in 1.63.13', str_contains($schema, "('1.63.13', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.13', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')") && str_contains($schema, "('1.63.13', '049-hardware-inventory-search-index.sql')") && str_contains($schema, "('1.63.13', '050-hardware-inventory-handovers.sql')"));
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 
 

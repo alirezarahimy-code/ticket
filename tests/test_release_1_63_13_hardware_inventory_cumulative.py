@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip"
+PACKAGE = ROOT / "downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip"
 BASE = ROOT / "downloads/ticket-update-1.63.12-r7-cumulative-non-hwi-20261204.zip"
 MIGRATIONS = [
     "043-hardware-inventory-core.sql",
@@ -71,6 +71,8 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual(manifest["version"], "1.63.13")
             self.assertEqual(manifest["requires_version"], "1.63.10")
+            self.assertEqual(manifest["revision"], "r5")
+            self.assertEqual(manifest["date"], "2026-12-04")
             self.assertEqual(manifest["migrations"], MIGRATIONS)
             self.assertEqual(manifest["release_status"], "RELEASE")
             self.assertEqual(archive.read("files/VERSION").decode().strip(), "1.63.13")
@@ -123,6 +125,41 @@ class Release16313HardwareInventoryTests(unittest.TestCase):
         for name in MIGRATIONS:
             self.assertRegex(schema, rf"\('1\.63\.13', '{re.escape(name)}'\),?", f"برچسب نسخهٔ مهاجرت: {name}")
         self.assertNotRegex(schema, r"\('1\.63\.12', '04\d-hardware-inventory")
+
+    def test_r5_hardware_inventory_fixes_are_in_the_artifact(self):
+        reviewed_files = (
+            "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs",
+            "modules/hardware-inventory/agent/Collect-HardwareInventory.ps1",
+            "modules/hardware-inventory/Profile.php",
+            "modules/hardware-inventory/Page.php",
+            "modules/hardware-inventory/Ingest.php",
+            "tools/maintain-hardware-inventory.php",
+            "tests/test_hardware_inventory_contract.php",
+            "tests/test_hardware_inventory_extraction_static.py",
+            "tests/test_hwi_release_package.php",
+            "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md",
+            "docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md",
+            "docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md",
+            "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+            "downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md",
+        )
+        with zipfile.ZipFile(PACKAGE) as archive:
+            for relative in reviewed_files:
+                self.assertEqual(archive.read(f"files/{relative}"), (ROOT / relative).read_bytes(), relative)
+            agent = archive.read("files/modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs").decode("utf-8")
+            powershell = archive.read("files/modules/hardware-inventory/agent/Collect-HardwareInventory.ps1").decode("utf-8")
+            profile = archive.read("files/modules/hardware-inventory/Profile.php").decode("utf-8")
+            page = archive.read("files/modules/hardware-inventory/Page.php").decode("utf-8")
+            ingest = archive.read("files/modules/hardware-inventory/Ingest.php").decode("utf-8")
+            self.assertIn("selected_chassis_id_matches_target_mac", agent)
+            self.assertIn('info["source"]="gateway"', agent)
+            self.assertIn("Get-WmiObject -Class Win32_IP4RouteTable", powershell)
+            self.assertNotIn("function Normalize-HwiMac", powershell)
+            self.assertIn("multiple_neighbors_no_interface_or_mac_match", powershell)
+            self.assertIn("?: $usableIp($switch['gateway_ip'] ?? '')", profile)
+            self.assertIn("'snapshot_id' => $snapshotId", page)
+            self.assertIn("'port_description'", ingest)
+
 
     def test_1112_fixes_survive_the_merge(self):
         notes = (ROOT / "lib/release-notes.php").read_text(encoding="utf-8")

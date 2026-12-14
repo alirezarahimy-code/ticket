@@ -24,21 +24,22 @@ foreach (['snapshots-days' => [1, 36500], 'events-days' => [1, 36500], 'nonces-d
 
 $pdo = db();
 
-// Fill the dedicated search index for snapshots stored before migration 049.
-// Runs in bounded batches and is safe to repeat until it reports 0.
+// Rebuild the dedicated search index in bounded ID-cursor batches. This also
+// refreshes non-empty rows so newly indexed switch fields reach old snapshots.
 if ($options['backfill-search']) {
-    $pending = (int) $pdo->query("SELECT COUNT(*) FROM hardware_inventory_snapshots WHERE COALESCE(search_text,'') = ''")->fetchColumn();
-    echo "Snapshots without a search index: {$pending}\n";
+    $total = (int) $pdo->query('SELECT COUNT(*) FROM hardware_inventory_snapshots')->fetchColumn();
+    echo "Snapshots to scan for search-index refresh: {$total}\n";
     if (!$options['execute']) {
-        echo "Dry run. Re-run with --backfill-search --execute to fill them.\n";
+        echo "Dry run. Re-run with --backfill-search --execute to refresh stale index values.\n";
         exit(0);
     }
     $done = 0;
-    while (($batch = hwi_ingest_backfill_search($pdo, 500)) > 0) {
+    $afterId = 0;
+    while (($batch = hwi_ingest_backfill_search($pdo, 500, $afterId)) > 0) {
         $done += $batch;
         if ($batch < 500) break;
     }
-    echo "Search index written for {$done} snapshot(s).\n";
+    echo "Search index checked for {$done} snapshot(s); only stale values were rewritten.\n";
     exit(0);
 }
 

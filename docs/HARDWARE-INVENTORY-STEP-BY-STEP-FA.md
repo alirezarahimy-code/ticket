@@ -25,12 +25,12 @@
 ## مرحلهٔ ۱ — نصب بستهٔ به‌روزرسانی
 
 1. دو فایل جدید را دانلود کنید (ZIP و فایل `.sha256` کنارش):
-   - `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip`
-   - `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip.sha256`
+   - `ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip`
+   - `ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip.sha256`
 2. قبل از نصب، هش فایل را با همان مقداری که در فایل `.sha256` است مقایسه کنید:
 
 ```powershell
-$zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip"
+$zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r5.zip"
 (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 (Get-Content "$zip.sha256") -split '\s+' | Select-Object -First 1
 (Get-Item $zip).Length
@@ -250,6 +250,36 @@ Restart-Service TicketHardwareInventory
 
 ---
 
+## مرحلهٔ ۸ — فعال کردن Agent (اختیاری)
+
+فهرست رایانه‌ها از Active Directory می‌آید و نیازی به Agent ندارد. Agent فقط وقتی لازم است که بخواهید هر رایانه **خودش دوره‌ای** شناسنامه بفرستد.
+
+**جای فایل `HardwareInventory.Agent.exe` — دقیقاً یکی از این دو:**
+
+1. **روی سرور** (تا دکمهٔ «نصب خودکار Agent» کار کند و GPO هم بتواند بفرستد):
+```
+C:\xampp\htdocs\ticket\modules\hardware-inventory\agent\publish\win-x64\HardwareInventory.Agent.exe
+```
+یعنی محتوای ZIP ایجنت را کامل استخراج کنید و همهٔ فایل‌ها (از جمله exe) را در همان پوشهٔ `publish\win-x64` بگذارید. در سامانه ← تنظیمات و امنیت ← «یکپارچگی بستهٔ Agent» باید بنویسد «فایل اجرایی موجود است» و SHA-256 را نشان دهد.
+
+2. **روی هر رایانه، برای نصب دستی**: کل ZIP ایجنت را استخراج کنید و `START-HERE.cmd` را راست‌کلیک ← Run as administrator بزنید. exe باید کنار `START-HERE.cmd` یا در `publish\win-x64` همان پوشه باشد.
+
+**نحوهٔ فعال شدن:** Agent یک سرویس ویندوز به نام `TicketHardwareInventory` است. به محض نصب (با START-HERE یا «نصب خودکار Agent» در سامانه) سرویس روشن می‌شود، همان لحظه یک‌بار شناسنامه می‌سازد و می‌فرستد و بعد هر ۲۴ ساعت تکرار می‌کند. برای برداشت فوری:
+```powershell
+Restart-Service TicketHardwareInventory
+```
+
+**پیش‌شرط‌های Agent** (چرا ممکن است نصب نشود):
+- سامانه باید با **HTTPS معتبر** در دسترس باشد، یا در تنظیمات و امنیت گزینهٔ «اجازهٔ HTTP» روشن شود (برای شبکهٔ داخلی).
+- روی سرور باید در مسیر بالا `HardwareInventory.Agent.exe` وجود داشته باشد.
+- برای «نصب خودکار Agent» از سامانه: رایانهٔ مقصد باید روشن، در شبکه، عضو Administrators برای حساب دامنه‌ای که می‌دهید و SMB (پورت ۴۴۵) و WinRM (۵۹۸۵) باز باشد.
+- توکن Agent فقط یک‌بار نمایش داده می‌شود؛ START-HERE آن را خودکار می‌گیرد.
+
+**اگر فقط همین صفحه را می‌خواهید (فهرست سیستم‌ها آمد ولی شناسنامه ندارید):** Agent لازم نیست؛ از Collector استفاده کنید:
+در سامانه ← رایانه‌ها و شناسنامه ← تنظیمات و امنیت ← کارت **«ساده‌ترین راه: یک خط روی هر رایانه»** خط آماده را کپی کنید و روی هر رایانه (یا با GPO) اجرا کنید؛ بعد دکمهٔ «دریافت و پردازش شناسنامه‌ها» را بزنید.
+
+---
+
 ## اگر جایی گیر کردید
 
 ### حالت الف — START-HERE پنجره را بست و چیزی نگفت
@@ -303,4 +333,5 @@ Restart-Service TicketHardwareInventory
 مرحله ۵  آدرس /api/hardware-inventory.php را در مرورگر چک کن
 مرحله ۶  START-HERE.cmd را Run as administrator کن → نشانی را بزن
 مرحله ۷  در «رایانه‌ها» ببین
+مرحله ۸  (اختیاری) Agent را فعال کن — exe در publish\win-x64 یا START-HERE.cmd
 ```
