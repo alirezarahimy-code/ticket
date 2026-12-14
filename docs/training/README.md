@@ -8,8 +8,9 @@
 
 ## ساخت مجدد
 ```
-python3 build_slides.py     # ۱۳ تصویر در slides/
-python3 build_video.py      # mp4 با صدا از audio2/
+python3 build_slides.py        # ۱۳ تصویر در slides/
+python3 build_commands_doc.py  # COMMANDS-FA.md از همان منبع
+python3 build_video.py         # mp4 با صدا از audio2/
 ```
 
 ## فایل‌ها
@@ -20,6 +21,8 @@ python3 build_video.py      # mp4 با صدا از audio2/
 | `build_video.py` | چسباندن اسلایدها به صدا و ساخت mp4 |
 | `audio2/01..10.mp3` | روایت بخش‌ها |
 | `slides/*.png` | ۱۳ اسلاید ۱۶۰۰×۹۰۰ |
+| `COMMANDS-FA.md` | فهرست دستورها، عیناً به ترتیب (خودکار از `scenes.py`) |
+| `build_commands_doc.py` | ساخت `COMMANDS-FA.md` از همان منبع کلیپ |
 | `Vazirmatn-Regular.ttf`, `Vazirmatn-Bold.ttf` | فونت فارسی |
 | `DejaVuSansMono.ttf` | فونت دستورها و فلش‌ها |
 
