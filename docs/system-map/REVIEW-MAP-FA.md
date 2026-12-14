@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 790 |
-| خطوط | 198,753 |
-| آدرس‌ها (بلوک) | 9,202 |
+| خطوط | 198,823 |
+| آدرس‌ها (بلوک) | 9,213 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 106 مجوز + 99 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,202 آدرس |
+| باقی‌مانده | 9,213 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -32,7 +32,7 @@
 | **help** | `help` | — | `PAGE-039.60` <sub>index.php:1013</sub><br>`CORE-022.05` <sub>lib/settings-effects.php:57</sub> | 6 |
 | **local accounts** | `local-accounts` | — | `PAGE-039.50` <sub>index.php:956</sub><br>`PAGE-042.03` <sub>local-accounts.php:25</sub><br>`PAGE-042.05` <sub>local-accounts.php:81</sub><br>`PAGE-042.06` <sub>local-accounts.php:138</sub> | 11 |
 | **logging dashboard** | `logging-dashboard` | — | `PAGE-039.65` <sub>index.php:1077</sub><br>`ASSET-018.01` <sub>assets/logging-dashboard.css:1</sub><br>`PAGE-043.04` <sub>logging-dashboard.php:114</sub><br>`PAGE-043.02` <sub>logging-dashboard.php:4</sub> | 11 |
-| **release notes** | `release-notes` | — | `PAGE-039.61` <sub>index.php:1032</sub><br>`CORE-020.07` <sub>lib/release-notes.php:380</sub><br>`CORE-020.02` <sub>lib/release-notes.php:31</sub><br>`CORE-020.03` <sub>lib/release-notes.php:315</sub> | 12 |
+| **release notes** | `release-notes` | — | `PAGE-039.61` <sub>index.php:1032</sub><br>`CORE-020.07` <sub>lib/release-notes.php:381</sub><br>`CORE-020.02` <sub>lib/release-notes.php:31</sub><br>`CORE-020.03` <sub>lib/release-notes.php:316</sub> | 12 |
 | **system health** | `system-health` | — | `PAGE-039.66` <sub>index.php:1081</sub><br>`PAGE-097.28` <sub>system-health.php:947</sub><br>`PAGE-097.03` <sub>system-health.php:25</sub><br>`PAGE-097.04` <sub>system-health.php:43</sub> | 36 |
 | **اعلان‌ها** | `notifications` | — | `PAGE-039.63` <sub>index.php:1050</sub><br>`ACT-010.03` <sub>actions/notification-actions.php:23</sub><br>`PAGE-039.62` <sub>index.php:1042</sub><br>`DB-004.30` <sub>install-empty-db.sql:445</sub> | 53 |
 | **به‌روزرسانی و پشتیبان‌گیری** | `backup` | `backup.view` | `PAGE-005.04` <sub>backup.php:32</sub><br>`PAGE-005.02` <sub>backup.php:6</sub><br>`PAGE-005.03` <sub>backup.php:12</sub><br>`PAGE-005.05` <sub>backup.php:78</sub> | 46 |
@@ -306,13 +306,13 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 292 | 2,342 | 34,769 |
+| `TEST` | TEST | 292 | 2,353 | 34,838 |
 | `TOOL` | TOOL | 174 | 1,575 | 44,310 |
 | `PAGE` | صفحات (ریشه) | 102 | 1,880 | 69,001 |
 | `DB` | DB | 99 | 1,453 | 9,116 |
 | `ASSET` | دارایی‌های ایستا (assets/) | 34 | 873 | 15,506 |
 | `WEB` | پنل وب غذا (food-ticket-web/) | 30 | 528 | 10,534 |
-| `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,123 |
+| `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,124 |
 | `ACT` | کنش‌ها (actions/) | 17 | 99 | 3,130 |
 | `CRON` | زمان‌بندها (cron/) | 15 | 39 | 1,686 |
 | `API` | رابط برنامه (api/) | 3 | 19 | 578 |
@@ -2116,7 +2116,7 @@
 </details>
 
 <details>
-<summary><b>TEST-118</b> — <code>tests/test_hwi_release_r3_static.py</code> (146 خط، 20 آدرس، بازبینی‌شده 0/20)</summary>
+<summary><b>TEST-118</b> — <code>tests/test_hwi_release_r3_static.py</code> (215 خط، 31 آدرس، بازبینی‌شده 0/31)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -2128,18 +2128,29 @@
 | `TEST-118.06` | 55–63 | بلوک | `test_default_scope_is_the_module_and_all_is_availa` | 0 | ⬜ |
 | `TEST-118.07` | 64–68 | بلوک | `test_success_line_says_zero_problems` | 0 | ⬜ |
 | `TEST-118.08` | 69–72 | بلوک | `test_file_is_utf8_bom_and_crlf_only` | 0 | ⬜ |
-| `TEST-118.09` | 73–77 | بلوک | `test_no_fancy_punctuation_that_breaks_ansi_console` | 0 | ⬜ |
-| `TEST-118.10` | 78–78 | بلوک | `InScopeEncodingTests` | 0 | ⬜ |
-| `TEST-118.11` | 79–82 | بلوک | `test_install_cmd_is_crlf_only` | 0 | ⬜ |
-| `TEST-118.12` | 83–92 | بلوک | `test_persian_tools_have_a_bom_and_crlf` | 1 | ⬜ |
-| `TEST-118.13` | 93–93 | بلوک | `DocTruthTests` | 0 | ⬜ |
-| `TEST-118.14` | 94–99 | بلوک | `test_no_stale_size_or_hash_in_the_guides` | 0 | ⬜ |
-| `TEST-118.15` | 100–106 | بلوک | `test_hash_is_verified_against_the_sidecar_not_a_ba` | 0 | ⬜ |
-| `TEST-118.16` | 107–119 | بلوک | `test_every_code_block_that_uses_root_defines_it` | 0 | ⬜ |
-| `TEST-118.17` | 120–124 | بلوک | `test_exact_steps_runs_the_health_checker_and_expec` | 0 | ⬜ |
-| `TEST-118.18` | 125–130 | بلوک | `test_step_by_step_doc_quotes_the_real_exe_size_and` | 0 | ⬜ |
-| `TEST-118.19` | 131–135 | بلوک | `test_install_note_quotes_the_real_agent_package_si` | 0 | ⬜ |
-| `TEST-118.20` | 136–146 | بلوک | `test_exact_steps_summary_table_has_no_ellipsis` | 0 | ⬜ |
+| `TEST-118.09` | 73–80 | بلوک | `test_no_fancy_punctuation_that_breaks_ansi_console` | 0 | ⬜ |
+| `TEST-118.10` | 81–88 | بلوک | `DeployWithoutGroupPolicyModuleTests` | 0 | ⬜ |
+| `TEST-118.11` | 89–92 | بلوک | `setUpClass` | 0 | ⬜ |
+| `TEST-118.12` | 93–97 | بلوک | `test_group_policy_module_is_checked_before_use` | 0 | ⬜ |
+| `TEST-118.13` | 98–105 | بلوک | `test_get_gpo_only_runs_inside_the_try_block_after_` | 0 | ⬜ |
+| `TEST-118.14` | 106–109 | بلوک | `test_missing_module_prints_the_install_commands` | 0 | ⬜ |
+| `TEST-118.15` | 110–113 | بلوک | `test_manual_gpmc_steps_stay_available` | 0 | ⬜ |
+| `TEST-118.16` | 114–121 | بلوک | `test_config_hint_is_valid_php` | 0 | ⬜ |
+| `TEST-118.17` | 122–125 | بلوک | `test_version_line_is_trimmed` | 0 | ⬜ |
+| `TEST-118.18` | 126–129 | بلوک | `test_file_is_utf8_bom_and_crlf_only` | 0 | ⬜ |
+| `TEST-118.19` | 130–136 | بلوک | `test_exact_steps_cover_the_group_policy_module` | 0 | ⬜ |
+| `TEST-118.20` | 137–145 | بلوک | `test_docs_do_not_show_a_two_backslash_php_path` | 0 | ⬜ |
+| `TEST-118.21` | 146–146 | بلوک | `InScopeEncodingTests` | 0 | ⬜ |
+| `TEST-118.22` | 147–150 | بلوک | `test_install_cmd_is_crlf_only` | 0 | ⬜ |
+| `TEST-118.23` | 151–160 | بلوک | `test_persian_tools_have_a_bom_and_crlf` | 1 | ⬜ |
+| `TEST-118.24` | 161–161 | بلوک | `DocTruthTests` | 0 | ⬜ |
+| `TEST-118.25` | 162–167 | بلوک | `test_no_stale_size_or_hash_in_the_guides` | 0 | ⬜ |
+| `TEST-118.26` | 168–174 | بلوک | `test_hash_is_verified_against_the_sidecar_not_a_ba` | 0 | ⬜ |
+| `TEST-118.27` | 175–187 | بلوک | `test_every_code_block_that_uses_root_defines_it` | 0 | ⬜ |
+| `TEST-118.28` | 188–192 | بلوک | `test_exact_steps_runs_the_health_checker_and_expec` | 0 | ⬜ |
+| `TEST-118.29` | 193–199 | بلوک | `test_step_by_step_doc_quotes_the_real_exe_size_and` | 0 | ⬜ |
+| `TEST-118.30` | 200–204 | بلوک | `test_install_note_quotes_the_real_agent_package_si` | 0 | ⬜ |
+| `TEST-118.31` | 205–215 | بلوک | `test_exact_steps_summary_table_has_no_ellipsis` | 0 | ⬜ |
 
 </details>
 
@@ -15353,20 +15364,20 @@
 </details>
 
 <details>
-<summary><b>CORE-020</b> — <code>lib/release-notes.php</code> (581 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
+<summary><b>CORE-020</b> — <code>lib/release-notes.php</code> (582 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `CORE-020.01` | 1–30 | ناحیه | `بلوک رویه‌ای 1-30` | 0 | ⬜ |
-| `CORE-020.02` | 31–313 | تابع | `release_notes_all` | 1 | ⬜ |
-| `CORE-020.03` | 315–319 | تابع | `release_notes_version_key` | 1 | ⬜ |
-| `CORE-020.04` | 321–338 | تابع | `release_notes_current` | 0 | ⬜ |
-| `CORE-020.05` | 340–364 | تابع | `release_notes_history` | 0 | ⬜ |
-| `CORE-020.06` | 366–378 | تابع | `release_notes_render_items` | 0 | ⬜ |
-| `CORE-020.07` | 380–476 | تابع | `release_notes_dashboard_card` | 4 | ⬜ |
-| `CORE-020.08` | 478–531 | تابع | `release_notes_history_html` | 0 | ⬜ |
-| `CORE-020.09` | 533–549 | تابع | `release_notes_page_html` | 0 | ⬜ |
-| `CORE-020.10` | 551–580 | تابع | `release_notes_page_single` | 0 | ⬜ |
+| `CORE-020.02` | 31–314 | تابع | `release_notes_all` | 1 | ⬜ |
+| `CORE-020.03` | 316–320 | تابع | `release_notes_version_key` | 1 | ⬜ |
+| `CORE-020.04` | 322–339 | تابع | `release_notes_current` | 0 | ⬜ |
+| `CORE-020.05` | 341–365 | تابع | `release_notes_history` | 0 | ⬜ |
+| `CORE-020.06` | 367–379 | تابع | `release_notes_render_items` | 0 | ⬜ |
+| `CORE-020.07` | 381–477 | تابع | `release_notes_dashboard_card` | 4 | ⬜ |
+| `CORE-020.08` | 479–532 | تابع | `release_notes_history_html` | 0 | ⬜ |
+| `CORE-020.09` | 534–550 | تابع | `release_notes_page_html` | 0 | ⬜ |
+| `CORE-020.10` | 552–581 | تابع | `release_notes_page_single` | 0 | ⬜ |
 
 </details>
 

@@ -106,19 +106,22 @@
 
 ---
 
-## گام ۳: بررسی ماژول ActiveDirectory
+## گام ۳: بررسی ماژول‌های ActiveDirectory و GroupPolicy
 
-این ماژول برای خواندن فهرست رایانه‌ها لازم است.
+`ActiveDirectory` برای خواندن فهرست رایانه‌ها لازم است و `GroupPolicy` برای ساخت
+خودکار GPO در گام ۵. هر دو باید باشند.
 
 **روی SERVER**
 
 ```
 ▶️ Get-Module -ListAvailable -Name ActiveDirectory | Select-Object Name, Version
+▶️ Get-Module -ListAvailable -Name GroupPolicy | Select-Object Name, Version
 ```
 
-✅ باید یک خط با `ActiveDirectory` ببینید.
+✅ باید یک خط با `ActiveDirectory` ببینید. اگر `GroupPolicy` هم یک خط داشت، عالی —
+گام ۵ خودش GPO را می‌سازد.
 
-اگر **هیچ خطی** ندید:
+اگر خط `ActiveDirectory` **هیچ خطی** نداشت:
 
 - اگر SERVER یک Windows Server است:
 ```
@@ -129,8 +132,21 @@
 ▶️ Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0
 ```
 
-بعد دوباره دستور اول را بزنید تا خط `ActiveDirectory` را ببینید. **تا این خط را
-نبینید، گام بعدی کار نمی‌کند.**
+اگر خط `GroupPolicy` **هیچ خطی** نداشت (همین باعث خطای `Get-GPO is not recognized`
+در گام ۵ شد):
+
+- اگر SERVER یک Windows Server است:
+```
+▶️ Install-WindowsFeature GPMC
+```
+- اگر SERVER ویندوز ۱۰ یا ۱۱ است:
+```
+▶️ Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0
+```
+
+بعد دستورهای اول گام را دوباره بزنید تا هر دو خط را ببینید. **تا خط `ActiveDirectory`
+را نبینید، گام ۵ کار نمی‌کند؛ تا خط `GroupPolicy` را نبینید، گام ۵ GPO را نمی‌سازد
+(اما بقیهٔ کارها را می‌کند).**
 
 ---
 
@@ -190,11 +206,17 @@
 [HWI] ساخته شد: C:\hwi-inbox
 [HWI] Collector و نصب کننده در پوشه ابزار کپی شدند.
 [HWI] مجوزها تنظیم شدند (ابزار: خواندن -- ورودی: نوشتن).
-[HWI] اشتراک ساخته شد: \\SERVER\hwi-tools$
-[HWI] اشتراک ساخته شد: \\SERVER\hwi-inbox$
+[HWI] اشتراک ساخته شد: \\NER-PC-IT\hwi-tools$
+[HWI] اشتراک ساخته شد: \\NER-PC-IT\hwi-inbox$
 === ساخت GPO ===
 [HWI] GPO ساخته شد: Ticket Hardware Inventory Collector
 ```
+
+> اگر در گام ۳ ماژول `GroupPolicy` را نداشتید، در این گام به‌جای خط `GPO ساخته شد`
+> این پیام زرد را می‌بینید: «ماژول GroupPolicy روی این رایانه نصب نیست؛ GPO را یک‌بار
+> دستی می‌سازیم.» — دو پوشه و دو اشتراک و کپی ابزار همه انجام شده‌اند. در این حالت
+> به گام ۳ برگردید، فرمان نصب GPMC را بزنید و بعد همین گام ۵ را دوباره اجرا کنید؛
+> این بار GPO خودش ساخته می‌شود. (یا در گام ۸ خودتان GPO را در `gpmc.msc` بسازید.)
 
 ---
 
@@ -228,10 +250,10 @@
 داخل آرایهٔ اصلی `return [` این خط را اضافه کنید:
 
 ```php
-'hardware_inventory' => ['inbox_dir' => '\\\\SERVER\\hwi-inbox$'],
+'hardware_inventory' => ['inbox_dir' => '\\\\NER-PC-IT\\hwi-inbox$'],
 ```
 
-> `SERVER` را با **نام واقعی** رایانه عوض کنید (همان که `$env:COMPUTERNAME` می‌دهد).
+> به‌جای `NER-PC-IT` نام واقعی سرور را بگذارید (همان که `$env:COMPUTERNAME` می‌دهد).
 > در PHP هر `\` باید دوبار نوشته شود، پس چهار بک‌اسلش ابتدای مسیر می‌شود.
 
 برای اطمینان از نام:
@@ -249,7 +271,7 @@
 ▶️ cd "$ROOT"
 ▶️ C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"
 ```
-✅ باید `\\SERVER\hwi-inbox$` چاپ شود — نه یک مسیر `C:\...`
+✅ باید `\\NER-PC-IT\hwi-inbox$` چاپ شود — نه یک مسیر `C:\...`
 
 ---
 
@@ -260,6 +282,10 @@
 ```
 ▶️ gpmc.msc
 ```
+
+> اگر در گام ۵ پیام «ماژول GroupPolicy نصب نیست» دیدید و GPO ساخته نشده، اول در همان
+> `gpmc.msc` روی **Group Policy Objects** راست‌کلیک کنید ← **New** ← نام:
+> `Ticket Hardware Inventory Collector` ← `OK`. بعد ادامهٔ کلیک‌ها:
 
 سپس دقیقاً این ۷ کلیک:
 
@@ -276,9 +302,9 @@
 | فیلد | مقدار دقیق |
 |---|---|
 | **Script Name** | `powershell.exe` |
-| **Script Parameters** | `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "\\SERVER\hwi-tools$\Install-HardwareInventory.ps1" -ToolsShare "\\SERVER\hwi-tools$" -InboxPath "\\SERVER\hwi-inbox$"` |
+| **Script Parameters** | `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "\\NER-PC-IT\hwi-tools$\Install-HardwareInventory.ps1" -ToolsShare "\\NER-PC-IT\hwi-tools$" -InboxPath "\\NER-PC-IT\hwi-inbox$" -DailyAt 12:30` |
 
-> `SERVER` را با نام واقعی رایانه عوض کنید. **هر دو** جای مسیر.
+> اگر نام سرور شما `NER-PC-IT` نیست، آن را با نام واقعی عوض کنید. **هر سه** جای مسیر.
 
 `OK` ← `OK` ← پنجرهٔ Edit را ببندید
 
@@ -425,12 +451,12 @@
 |---:|---|---|---|
 | ۱ | SERVER | مقایسهٔ هش فایل بسته با فایل `ticket-update-1.63.13-hardware-inventory-cumulative-20261205.zip.sha256` و نصب بسته | `Get-Content "$ROOT\VERSION"` = `1.63.13` |
 | ۲ | SERVER | `Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"` و `Test-Path "$ROOT\tools\hardware-inventory\Test-PowerShellFiles.ps1"` و بعد `.\tools\hardware-inventory\Test-PowerShellFiles.ps1` | دو `True` و خط `0 problems` |
-| ۳ | SERVER | `Get-Module -ListAvailable -Name ActiveDirectory \| Select-Object Name, Version` | یک خط با `ActiveDirectory` |
+| ۳ | SERVER | `Get-Module -ListAvailable -Name ActiveDirectory \| Select-Object Name, Version` و `Get-Module -ListAvailable -Name GroupPolicy \| Select-Object Name, Version` | خط `ActiveDirectory`؛ برای ساخت GPO: خط `GroupPolicy`؛ اگر نبود `Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0` |
 | ۴ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -WhatIf` | بدون خط `متوقف شد` |
 | ۵ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP"` | دو خط `اشتراک ساخته شد` |
 | ۶ | SERVER | `Get-SmbShare -Name 'hwi-tools$','hwi-inbox$' \| Format-Table Name, Path` | دو خط: `hwi-tools$` و `hwi-inbox$` |
-| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache + `C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"` | `\\srv-ticket\hwi-inbox$` |
-| ۸ | SERVER | `gpmc.msc` ← ۷ کلیک (جدول گام ۸) | خط `powershell.exe` در Startup |
+| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache + `C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"` | `\\NER-PC-IT\hwi-inbox$` |
+| ۸ | SERVER | `gpmc.msc` ← ۷ کلیک (جدول گام ۸)؛ اگر GPO نبود: راست‌کلیک Group Policy Objects ← New | خط `powershell.exe` در Startup |
 | ۹ | SERVER | Link GPO به OU رایانه‌ها | آیکون لینک زیر OU |
 | ۱۰ | SERVER | `$pcs = (Get-ADComputer -Filter 'Enabled -eq $true' -SearchBase 'OU=Workstations,OU=Corp,DC=corp,DC=local').Name` سپس `Invoke-Command -ComputerName $pcs -ScriptBlock { gpupdate /force } -ThrottleLimit 30 -ErrorAction SilentlyContinue` | خط `Updating policy...` برای هر رایانهٔ روشن |
 | ۱۱ | SERVER | `(Get-ChildItem 'C:\hwi-inbox' -Filter *.json).Count` | عددی که به ۲۰۰ نزدیک می‌شود |

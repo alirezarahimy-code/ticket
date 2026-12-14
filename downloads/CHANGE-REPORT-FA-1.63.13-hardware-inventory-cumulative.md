@@ -744,3 +744,48 @@ PowerShell به‌جای اجرا، «`Root:`» را نشان می‌داد و �
 `tools/hardware-inventory/Test-PowerShellFiles.ps1` دیگر `[Parameter(Mandatory = $true)]`
 ندارد و `-Root`/`-Fix`/`-All` دارد. عدد `205 فایل` و هش بسته در `downloads/README-FA-downloads.md`
 پس از این بازسازی به‌روزرسانی می‌شود.
+
+---
+
+## ۲۷. بازسازی r4 (۲۰۲۶-۱۲-۱۴) — `Get-GPO is not recognized` در گام ۵
+
+**بازخورد کارفرما (خروجی گام ۵):** پوشه‌ها و اشتراک‌ها ساخته شدند و اسکریپت به بخش
+«ساخت GPO» رسید، ولی با خطای زیر تمام شد:
+
+```
+Deploy-ToDomain.ps1 : The term 'Get-GPO' is not recognized as the name of a cmdlet, ...
+```
+
+و `gpmc.msc` هم روی آن سرور اجرا نمی‌شد (ابزارهای مدیریت GPO نصب نیستند).
+هم‌چنین در خروجی، خط نسخه با یک خط خالی اضافه چاپ شد
+(`(نسخه 1.63.13` + خط بعد `)`) و در پیام `config.php` مسیر با **دو** بک‌اسلش
+چاپ شد (`'inbox_dir' => '\\NER-PC-IT\hwi-inbox$'`) که در PHP یعنی یک بک‌اسلش؛
+مقدار درست **چهار** بک‌اسلش است (`'\\\\NER-PC-IT\hwi-inbox$'`).
+
+### ۲۷.۱ `Deploy-ToDomain.ps1` بدون ماژول GroupPolicy هم تمام می‌شود
+
+- قبل از هر فراخوانی، `Get-Module -ListAvailable -Name GroupPolicy` بررسی می‌شود و
+  `Import-Module GroupPolicy` فقط وقتی ماژول هست اجرا می‌شود.
+- اگر ماژول نبود: پیام زرد + فرمان‌های نصب
+  (`Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0`
+  و `Install-WindowsFeature GPMC`) و بعد همان مراحل پنج‌گانهٔ ساخت دستی GPO در
+  `gpmc.msc` چاپ می‌شود؛ اسکریپت **با کد ۰ تمام می‌شود** و پوشه‌ها/اشتراک‌ها دست‌نخورده می‌مانند.
+- فراخوانی‌های `Get-GPO`/`New-GPO` داخل `try/catch` هستند تا خطای دامنه هم اجرا را قطع نکند.
+- در حالت `-WhatIf` هم اگر ماژول نبود، یادآوری می‌شود.
+
+### ۲۷.۲ دو اصلاح کوچک خروجی
+
+- `'$uncInboxPhp = $uncInbox.Replace('\', '\\')'` → خط `config.php` با چهار بک‌اسلش
+  ابتدای مسیر چاپ می‌شود (قبلاً دو بک‌اسلش بود و در PHP یک بک‌اسلش می‌شد).
+- نسخهٔ چاپ‌شده با `.Trim()` خوانده می‌شود تا خط خالی `VERSION` در خروجی نباشد.
+
+### ۲۷.۳ مستندها
+
+- `docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md`: گام ۳ حالا ماژول `GroupPolicy` را هم
+  بررسی می‌کند و فرمان‌های نصبش را دارد؛ گام ۵ پیام زرد نبودن ماژول را توضیح می‌دهد؛
+  گام ۸ («اضافه کردن اسکریپت به GPO») دستور ساخت دستی GPO را دارد؛ همهٔ
+  مسیرهای `\\SERVER\...` به نام واقعی سرور `NER-PC-IT` تغییر کرد.
+- `docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md`: `srv-ticket` → `NER-PC-IT`.
+- `docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md`: یادداشت نصب GPMC زیر «نشانهٔ موفقیت».
+- نگهبان: `tests/test_hwi_release_r3_static.py` (۹ بررسی تازه برای همین رخداد).
+- `rev` از `20261214-r3` به `20261214-r4` رفت.

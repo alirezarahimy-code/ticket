@@ -65,7 +65,7 @@ C:\wamp64\www\ticket
 ```
 
 برای اطمینان: در مرورگر آدرسی که باز می‌کنید را ببینید.
-اگر `http://srv-ticket/ticket/` است، پوشه معمولاً `...\htdocs\ticket` است.
+اگر `http://NER-PC-IT/ticket/` است، پوشه معمولاً `...\htdocs\ticket` است.
 
 آن را در یک **PowerShell با دسترسی Administrator** امتحان کنید:
 
@@ -163,13 +163,13 @@ Get-ChildItem "$ROOT\modules\hardware-inventory\agent\publish\win-x64\" | Select
 Agent به این آدرس POST می‌کند:
 
 ```
-http://srv-ticket/ticket/api/hardware-inventory.php
+http://NER-PC-IT/ticket/api/hardware-inventory.php
 ```
 
 در مرورگر همان رایانهٔ سرور، این را باز کنید:
 
 ```
-http://srv-ticket/ticket/api/hardware-inventory.php
+http://NER-PC-IT/ticket/api/hardware-inventory.php
 ```
 
 **باید JSON برگرداند** (چیزی شبیه `{"ok":false,"error":"…"}`).
@@ -199,7 +199,7 @@ C:\xampp\htdocs\ticket\modules\hardware-inventory\agent\
 4. اولین سؤال: **نشانی سامانه**. بزنید و Enter:
 
 ```
-http://srv-ticket/ticket
+http://NER-PC-IT/ticket
 ```
 
 (بدون `/hardware-inventory.php` در آخر. بدون `/api`.)
@@ -233,7 +233,7 @@ http://srv-ticket/ticket
 یا مستقیم:
 
 ```
-http://srv-ticket/ticket/hardware-inventory.php?view=computers
+http://NER-PC-IT/ticket/hardware-inventory.php?view=computers
 ```
 
 2. اگر رایانه در فهرست نیست، برای برداشت فوری:

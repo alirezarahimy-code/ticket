@@ -132,7 +132,7 @@ if ([string]::IsNullOrWhiteSpace($TicketRoot) -or -not (Test-Path -LiteralPath (
     Stop-Here 'پوشهٔ سامانه پیدا نشد.' `
         "با پارامتر مسیر را بدهید:`n  .\Deploy-ToDomain.ps1 -DomainNetbios `"$DomainNetbios`" -TicketRoot `"C:\xampp\htdocs\ticket`""
 }
-Say "سامانه: $TicketRoot  (نسخه $(Get-Content (Join-Path $TicketRoot 'VERSION') -Raw))"
+Say "سامانه: $TicketRoot  (نسخه $((Get-Content (Join-Path $TicketRoot 'VERSION') -Raw).Trim()))"
 
 # The collector must exist in this package
 $collectorSrc = Join-Path $TicketRoot 'modules\hardware-inventory\agent\Collect-HardwareInventory.ps1'
@@ -192,6 +192,9 @@ if (-not $WhatIf) {
 
 $uncTools = "\\$env:COMPUTERNAME\$ToolsShareName"
 $uncInbox = "\\$env:COMPUTERNAME\$InboxShareName"
+# In a PHP single-quoted string every backslash must be doubled, so the UNC path
+# \\SERVER\hwi-inbox$ is written '\\\\SERVER\\hwi-inbox$' in config.php.
+$uncInboxPhp = $uncInbox.Replace('\', '\\')
 Say "مسیر ابزار: $uncTools"
 Say "مسیر ورودی: $uncInbox"
 
@@ -205,10 +208,10 @@ if (Test-Path -LiteralPath $configFile) {
     $configText = Get-Content -LiteralPath $configFile -Raw
     if ($configText -match "'hardware_inventory'\s*=>") {
         Say "در config.php بخش hardware_inventory از قبل هست؛ اگر inbox_dir غلط است دستی عوض کنید." 'Yellow'
-        Say "  مقدار درست: 'inbox_dir' => '$uncInbox'" 'Yellow'
+        Say "  مقدار درست: 'inbox_dir' => '$uncInboxPhp'" 'Yellow'
     } else {
         Say 'config.php باید این بخش را داشته باشد:' 'Yellow'
-        Say "  'hardware_inventory' => ['inbox_dir' => '$uncInbox']," 'Yellow'
+        Say "  'hardware_inventory' => ['inbox_dir' => '$uncInboxPhp']," 'Yellow'
         Say 'این خط را در آرایهٔ اصلی config.php اضافه کنید و Apache را ریاستارت کنید.' 'Yellow'
     }
 } else {
@@ -220,48 +223,66 @@ if (Test-Path -LiteralPath $configFile) {
 # ---------------------------------------------------------------------------
 if ($SkipGpo) {
     Head 'GPO ساخته نشد (SkipGpo)'
-    Say "برای توزیع دستی روی این رایانهها:" 'Yellow'
+    Say "برای توزیع دستی روی این رایانه‌ها:" 'Yellow'
     Say "  .\Deploy-ToDomain.ps1 -DomainNetbios $DomainNetbios -Computers 'PC-01','PC-02'" 'Yellow'
 } else {
     Head 'ساخت GPO'
 
     $gpoCommand = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$uncTools\Install-HardwareInventory.ps1`" -ToolsShare `"$uncTools`" -InboxPath `"$uncInbox`" -DailyAt $DailyAt"
 
-    Say 'دستور نصب که روی هر رایانه اجرا میشود:'
+    Say 'دستور نصب که روی هر رایانه اجرا می‌شود:'
     Write-Host "  $gpoCommand" -ForegroundColor DarkGray
 
+    # The GroupPolicy module (Get-GPO / New-GPO) and the gpmc.msc console come
+    # with the RSAT Group Policy Management Tools and are often missing on the
+    # web server. That must never stop the run: folders, shares and the config
+    # hint above are already done. Without the module you create the GPO once by
+    # hand in gpmc.msc (the same steps as always).
+    $hasGpoModule = $null -ne (Get-Module -ListAvailable -Name GroupPolicy)
+    if ($hasGpoModule) {
+        Import-Module GroupPolicy -ErrorAction SilentlyContinue
+    }
+
     if ($WhatIf) {
-        Say '[WhatIf] GPO ساخته نمیشود.' 'Yellow'
+        Say '[WhatIf] GPO ساخته نمی‌شود.' 'Yellow'
+        if (-not $hasGpoModule) {
+            Say '[WhatIf] ماژول GroupPolicy هم نصب نیست؛ برای ساخت خودکار GPO و پنجرهٔ gpmc.msc لازم است.' 'Yellow'
+        }
     } else {
-        $gpo = Get-GPO -Name $GpoName -ErrorAction SilentlyContinue
-        if (-not $gpo) {
-            $gpo = New-GPO -Name $GpoName -Comment 'Collects hardware inventory into the Ticket system'
-            Say "GPO ساخته شد: $GpoName" 'Green'
+        if ($hasGpoModule) {
+            try {
+                $gpo = Get-GPO -Name $GpoName -ErrorAction SilentlyContinue
+                if (-not $gpo) {
+                    $gpo = New-GPO -Name $GpoName -Comment 'Collects hardware inventory into the Ticket system'
+                    Say "GPO ساخته شد: $GpoName" 'Green'
+                } else {
+                    Say "GPO از قبل هست: $GpoName"
+                }
+            } catch {
+                Say "ساخت GPO کامل نشد: $($_.Exception.Message)" 'Yellow'
+                Say 'راه جایگزین: GPO را دستی در gpmc.msc بسازید (مراحل زیر) یا از -Computers استفاده کنید.' 'Yellow'
+            }
         } else {
-            Say "GPO از قبل هست: $GpoName"
+            Say 'ماژول GroupPolicy روی این رایانه نصب نیست؛ GPO را یک‌بار دستی می‌سازیم.' 'Yellow'
+            Say 'نصب روی Windows 10/11: Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0' 'Yellow'
+            Say 'نصب روی Windows Server: Install-WindowsFeature GPMC' 'Yellow'
+            Say 'بعد همین اسکریپت را دوباره اجرا کنید تا GPO را خودش بسازد، یا در gpmc.msc دستی بسازید.' 'Yellow'
         }
 
-        # Startup script preference: runs as SYSTEM at every boot
-        try {
-            # Get-GPOReport/GPO CSE-specific cmdlets need the GPMC module.
-            # No registry value is written here: the GPO's only job is the startup
-            # script, and adding a preference entry needs a mapped GPO drive that is
-            # not present in a plain PowerShell session.
-            Say 'GPO ساخته شد. اسکریپت Startup را در Group Policy Management Console اضافه کنید:' 'Yellow'
-            Write-Host ''
-            Write-Host '  1) gpmc.msc را باز کنید' -ForegroundColor White
-            Write-Host "  2) GPO با نام "$GpoName" را پیدا کنید" -ForegroundColor White
-            Write-Host '  3) Edit <- Computer Configuration <- Policies <- Windows Settings' -ForegroundColor White
-            Write-Host '     <- Scripts (Startup/Shutdown) <- Startup' -ForegroundColor White
-            Write-Host '  4) Add <- Script Name: powershell.exe' -ForegroundColor White
-            Write-Host "     Script Parameters: -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$uncTools\Install-HardwareInventory.ps1`" -ToolsShare `"$uncTools`" -InboxPath `"$uncInbox`"" -ForegroundColor White
-            Write-Host ''
-            Write-Host '  5) GPO را به OU رایانهها لینک کنید' -ForegroundColor White
-            Write-Host ''
-        } catch {
-            Say "ساخت GPO کامل نشد: $($_.Exception.Message)" 'Yellow'
-            Say 'راه جایگزین (بدون GPO): با پارامتر -Computers روی چند رایانه همزمان اجرا کنید.' 'Yellow'
-        }
+        # The startup script is always added by hand in gpmc.msc: the GPO's only
+        # job is the startup script and adding it needs the GUI window.
+        Write-Host ''
+        Say 'اسکریپت Startup را در Group Policy Management Console اضافه کنید:' 'Yellow'
+        Write-Host ''
+        Write-Host '  1) gpmc.msc را باز کنید' -ForegroundColor White
+        Write-Host "  2) GPO با نام `"$GpoName`" را پیدا کنید (اگر نبود: Group Policy Objects <- New)" -ForegroundColor White
+        Write-Host '  3) Edit <- Computer Configuration <- Policies <- Windows Settings' -ForegroundColor White
+        Write-Host '     <- Scripts (Startup/Shutdown) <- Startup' -ForegroundColor White
+        Write-Host '  4) Add <- Script Name: powershell.exe' -ForegroundColor White
+        Write-Host "     Script Parameters: -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$uncTools\Install-HardwareInventory.ps1`" -ToolsShare `"$uncTools`" -InboxPath `"$uncInbox`" -DailyAt $DailyAt" -ForegroundColor White
+        Write-Host ''
+        Write-Host '  5) GPO را به OU رایانه‌ها لینک کنید' -ForegroundColor White
+        Write-Host ''
     }
 }
 

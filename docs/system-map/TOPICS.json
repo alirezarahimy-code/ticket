@@ -31058,12 +31058,12 @@
       "line": 31,
       "anchor": "release_notes_all",
       "risk": 1,
-      "lines": 283
+      "lines": 284
     },
     "CORE-020.03": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 315,
+      "line": 316,
       "anchor": "release_notes_version_key",
       "risk": 1,
       "lines": 5
@@ -31071,7 +31071,7 @@
     "CORE-020.04": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 321,
+      "line": 322,
       "anchor": "release_notes_current",
       "risk": 0,
       "lines": 18
@@ -31079,7 +31079,7 @@
     "CORE-020.05": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 340,
+      "line": 341,
       "anchor": "release_notes_history",
       "risk": 0,
       "lines": 25
@@ -31087,7 +31087,7 @@
     "CORE-020.06": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 366,
+      "line": 367,
       "anchor": "release_notes_render_items",
       "risk": 0,
       "lines": 13
@@ -31095,7 +31095,7 @@
     "CORE-020.07": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 380,
+      "line": 381,
       "anchor": "release_notes_dashboard_card",
       "risk": 4,
       "lines": 97
@@ -31103,7 +31103,7 @@
     "CORE-020.08": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 478,
+      "line": 479,
       "anchor": "release_notes_history_html",
       "risk": 0,
       "lines": 54
@@ -31111,7 +31111,7 @@
     "CORE-020.09": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 533,
+      "line": 534,
       "anchor": "release_notes_page_html",
       "risk": 0,
       "lines": 17
@@ -31119,7 +31119,7 @@
     "CORE-020.10": {
       "path": "lib/release-notes.php",
       "area": "CORE",
-      "line": 551,
+      "line": 552,
       "anchor": "release_notes_page_single",
       "risk": 0,
       "lines": 30
@@ -51378,92 +51378,180 @@
       "line": 73,
       "anchor": "test_no_fancy_punctuation_that_breaks_ansi_consoles",
       "risk": 0,
-      "lines": 5
+      "lines": 8
     },
     "TEST-118.10": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 78,
-      "anchor": "InScopeEncodingTests",
+      "line": 81,
+      "anchor": "DeployWithoutGroupPolicyModuleTests",
       "risk": 0,
-      "lines": 1
+      "lines": 8
     },
     "TEST-118.11": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 79,
-      "anchor": "test_install_cmd_is_crlf_only",
+      "line": 89,
+      "anchor": "setUpClass",
       "risk": 0,
       "lines": 4
     },
     "TEST-118.12": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 83,
-      "anchor": "test_persian_tools_have_a_bom_and_crlf",
-      "risk": 1,
-      "lines": 10
+      "line": 93,
+      "anchor": "test_group_policy_module_is_checked_before_use",
+      "risk": 0,
+      "lines": 5
     },
     "TEST-118.13": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 93,
-      "anchor": "DocTruthTests",
+      "line": 98,
+      "anchor": "test_get_gpo_only_runs_inside_the_try_block_after_the_guard",
       "risk": 0,
-      "lines": 1
+      "lines": 8
     },
     "TEST-118.14": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 94,
-      "anchor": "test_no_stale_size_or_hash_in_the_guides",
+      "line": 106,
+      "anchor": "test_missing_module_prints_the_install_commands",
       "risk": 0,
-      "lines": 6
+      "lines": 4
     },
     "TEST-118.15": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 100,
-      "anchor": "test_hash_is_verified_against_the_sidecar_not_a_baked_constant",
+      "line": 110,
+      "anchor": "test_manual_gpmc_steps_stay_available",
       "risk": 0,
-      "lines": 7
+      "lines": 4
     },
     "TEST-118.16": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 107,
-      "anchor": "test_every_code_block_that_uses_root_defines_it",
+      "line": 114,
+      "anchor": "test_config_hint_is_valid_php",
       "risk": 0,
-      "lines": 13
+      "lines": 8
     },
     "TEST-118.17": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 120,
-      "anchor": "test_exact_steps_runs_the_health_checker_and_expects_zero_problems",
+      "line": 122,
+      "anchor": "test_version_line_is_trimmed",
       "risk": 0,
-      "lines": 5
+      "lines": 4
     },
     "TEST-118.18": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 125,
-      "anchor": "test_step_by_step_doc_quotes_the_real_exe_size_and_server",
+      "line": 126,
+      "anchor": "test_file_is_utf8_bom_and_crlf_only",
       "risk": 0,
-      "lines": 6
+      "lines": 4
     },
     "TEST-118.19": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 131,
-      "anchor": "test_install_note_quotes_the_real_agent_package_size",
+      "line": 130,
+      "anchor": "test_exact_steps_cover_the_group_policy_module",
       "risk": 0,
-      "lines": 5
+      "lines": 7
     },
     "TEST-118.20": {
       "path": "tests/test_hwi_release_r3_static.py",
       "area": "TEST",
-      "line": 136,
+      "line": 137,
+      "anchor": "test_docs_do_not_show_a_two_backslash_php_path",
+      "risk": 0,
+      "lines": 9
+    },
+    "TEST-118.21": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 146,
+      "anchor": "InScopeEncodingTests",
+      "risk": 0,
+      "lines": 1
+    },
+    "TEST-118.22": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 147,
+      "anchor": "test_install_cmd_is_crlf_only",
+      "risk": 0,
+      "lines": 4
+    },
+    "TEST-118.23": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 151,
+      "anchor": "test_persian_tools_have_a_bom_and_crlf",
+      "risk": 1,
+      "lines": 10
+    },
+    "TEST-118.24": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 161,
+      "anchor": "DocTruthTests",
+      "risk": 0,
+      "lines": 1
+    },
+    "TEST-118.25": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 162,
+      "anchor": "test_no_stale_size_or_hash_in_the_guides",
+      "risk": 0,
+      "lines": 6
+    },
+    "TEST-118.26": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 168,
+      "anchor": "test_hash_is_verified_against_the_sidecar_not_a_baked_constant",
+      "risk": 0,
+      "lines": 7
+    },
+    "TEST-118.27": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 175,
+      "anchor": "test_every_code_block_that_uses_root_defines_it",
+      "risk": 0,
+      "lines": 13
+    },
+    "TEST-118.28": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 188,
+      "anchor": "test_exact_steps_runs_the_health_checker_and_expects_zero_problems",
+      "risk": 0,
+      "lines": 5
+    },
+    "TEST-118.29": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 193,
+      "anchor": "test_step_by_step_doc_quotes_the_real_exe_size_and_server",
+      "risk": 0,
+      "lines": 7
+    },
+    "TEST-118.30": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 200,
+      "anchor": "test_install_note_quotes_the_real_agent_package_size",
+      "risk": 0,
+      "lines": 5
+    },
+    "TEST-118.31": {
+      "path": "tests/test_hwi_release_r3_static.py",
+      "area": "TEST",
+      "line": 205,
       "anchor": "test_exact_steps_summary_table_has_no_ellipsis",
       "risk": 0,
       "lines": 11

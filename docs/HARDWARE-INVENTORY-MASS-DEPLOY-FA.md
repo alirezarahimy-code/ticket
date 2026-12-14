@@ -49,6 +49,16 @@ cd C:\xampp\htdocs\ticket\tools\hardware-inventory
 
 **نشانهٔ موفقیت:** در پایان می‌نویسد «اشتراک ساخته شد» و «GPO ساخته شد».
 
+> اگر به‌جای «GPO ساخته شد» پیام «ماژول GroupPolicy روی این رایانه نصب نیست» آمد،
+> یعنی ابزارهای مدیریت GPO روی سرور نصب نیستند. یک‌بار نصبشان کنید و همین دستور را
+> دوباره بزنید:
+> - Windows 10/11: `Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0`
+> - Windows Server: `Install-WindowsFeature GPMC`
+>
+> دو پوشه و دو اشتراک در همان اجرای قبل ساخته شده‌اند؛ اجرای دوباره فقط GPO را می‌سازد.
+> اگر نمی‌خواهید نصب کنید، در `gpmc.msc` روی Group Policy Objects راست‌کلیک ← New ←
+> نام `Ticket Hardware Inventory Collector`، بعد مراحل بخش بعد را ادامه دهید.
+
 ### مرحلهٔ ۲: اضافه کردن اسکریپت Startup به GPO
 
 اسکریپت نمی‌تواند این مرحله را خودکار انجام دهد (نیاز به Group Policy

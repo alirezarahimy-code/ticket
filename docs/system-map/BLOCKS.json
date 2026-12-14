@@ -44543,8 +44543,8 @@
             "id": "CORE-020",
             "path": "lib\/release-notes.php",
             "area": "CORE",
-            "lines": 581,
-            "file_fingerprint": "6b3f93839296",
+            "lines": 582,
+            "file_fingerprint": "e38ed3ac46c0",
             "blocks": [
                 {
                     "kind": "region",
@@ -44563,9 +44563,9 @@
                     "kind": "function",
                     "anchor": "release_notes_all",
                     "line_start": 31,
-                    "line_end": 313,
-                    "lines": 283,
-                    "fingerprint": "b2f753effacb",
+                    "line_end": 314,
+                    "lines": 284,
+                    "fingerprint": "e9a755492504",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -44577,8 +44577,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_version_key",
-                    "line_start": 315,
-                    "line_end": 319,
+                    "line_start": 316,
+                    "line_end": 320,
                     "lines": 5,
                     "fingerprint": "b4aabd992a4d",
                     "risk": {
@@ -44592,8 +44592,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_current",
-                    "line_start": 321,
-                    "line_end": 338,
+                    "line_start": 322,
+                    "line_end": 339,
                     "lines": 18,
                     "fingerprint": "be9f2f469f8d",
                     "risk": {
@@ -44605,8 +44605,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_history",
-                    "line_start": 340,
-                    "line_end": 364,
+                    "line_start": 341,
+                    "line_end": 365,
                     "lines": 25,
                     "fingerprint": "35645c8bcd79",
                     "risk": {
@@ -44618,8 +44618,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_render_items",
-                    "line_start": 366,
-                    "line_end": 378,
+                    "line_start": 367,
+                    "line_end": 379,
                     "lines": 13,
                     "fingerprint": "201a31a35ac9",
                     "risk": {
@@ -44631,8 +44631,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_dashboard_card",
-                    "line_start": 380,
-                    "line_end": 476,
+                    "line_start": 381,
+                    "line_end": 477,
                     "lines": 97,
                     "fingerprint": "d4dfc710db15",
                     "risk": {
@@ -44646,8 +44646,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_history_html",
-                    "line_start": 478,
-                    "line_end": 531,
+                    "line_start": 479,
+                    "line_end": 532,
                     "lines": 54,
                     "fingerprint": "764c8761473a",
                     "risk": {
@@ -44659,8 +44659,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_page_html",
-                    "line_start": 533,
-                    "line_end": 549,
+                    "line_start": 534,
+                    "line_end": 550,
                     "lines": 17,
                     "fingerprint": "0d0ff2094fb2",
                     "risk": {
@@ -44672,8 +44672,8 @@
                 {
                     "kind": "function",
                     "anchor": "release_notes_page_single",
-                    "line_start": 551,
-                    "line_end": 580,
+                    "line_start": 552,
+                    "line_end": 581,
                     "lines": 30,
                     "fingerprint": "7a285d831e05",
                     "risk": {
@@ -80828,8 +80828,8 @@
             "id": "TEST-118",
             "path": "tests\/test_hwi_release_r3_static.py",
             "area": "TEST",
-            "lines": 146,
-            "file_fingerprint": "f777e3c69312",
+            "lines": 215,
+            "file_fingerprint": "85e7383d4989",
             "blocks": [
                 {
                     "kind": "block",
@@ -80939,9 +80939,9 @@
                     "kind": "block",
                     "anchor": "test_no_fancy_punctuation_that_breaks_ansi_consoles",
                     "line_start": 73,
-                    "line_end": 77,
-                    "lines": 5,
-                    "fingerprint": "0b5db9196f17",
+                    "line_end": 80,
+                    "lines": 8,
+                    "fingerprint": "162a788f994a",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80950,11 +80950,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "InScopeEncodingTests",
-                    "line_start": 78,
-                    "line_end": 78,
-                    "lines": 1,
-                    "fingerprint": "f63cc81d94fc",
+                    "anchor": "DeployWithoutGroupPolicyModuleTests",
+                    "line_start": 81,
+                    "line_end": 88,
+                    "lines": 8,
+                    "fingerprint": "b3b2a57996e6",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80963,11 +80963,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_install_cmd_is_crlf_only",
-                    "line_start": 79,
-                    "line_end": 82,
+                    "anchor": "setUpClass",
+                    "line_start": 89,
+                    "line_end": 92,
                     "lines": 4,
-                    "fingerprint": "93246f3c4683",
+                    "fingerprint": "9bee5b777026",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80976,26 +80976,24 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_persian_tools_have_a_bom_and_crlf",
-                    "line_start": 83,
-                    "line_end": 92,
-                    "lines": 10,
-                    "fingerprint": "a492bc2861da",
+                    "anchor": "test_group_policy_module_is_checked_before_use",
+                    "line_start": 93,
+                    "line_end": 97,
+                    "lines": 5,
+                    "fingerprint": "a083872babcd",
                     "risk": {
-                        "score": 1,
-                        "flags": {
-                            "write_no_tx": 1
-                        }
+                        "score": 0,
+                        "flags": []
                     },
                     "id": "TEST-118.12"
                 },
                 {
                     "kind": "block",
-                    "anchor": "DocTruthTests",
-                    "line_start": 93,
-                    "line_end": 93,
-                    "lines": 1,
-                    "fingerprint": "834be959ddf0",
+                    "anchor": "test_get_gpo_only_runs_inside_the_try_block_after_the_guard",
+                    "line_start": 98,
+                    "line_end": 105,
+                    "lines": 8,
+                    "fingerprint": "c4cead0f7525",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81004,11 +81002,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_no_stale_size_or_hash_in_the_guides",
-                    "line_start": 94,
-                    "line_end": 99,
-                    "lines": 6,
-                    "fingerprint": "69a512c866f8",
+                    "anchor": "test_missing_module_prints_the_install_commands",
+                    "line_start": 106,
+                    "line_end": 109,
+                    "lines": 4,
+                    "fingerprint": "573477e466a0",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81017,11 +81015,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_hash_is_verified_against_the_sidecar_not_a_baked_constant",
-                    "line_start": 100,
-                    "line_end": 106,
-                    "lines": 7,
-                    "fingerprint": "ffbcff9587ff",
+                    "anchor": "test_manual_gpmc_steps_stay_available",
+                    "line_start": 110,
+                    "line_end": 113,
+                    "lines": 4,
+                    "fingerprint": "2f01a128d66f",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81030,11 +81028,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_every_code_block_that_uses_root_defines_it",
-                    "line_start": 107,
-                    "line_end": 119,
-                    "lines": 13,
-                    "fingerprint": "5640cf390155",
+                    "anchor": "test_config_hint_is_valid_php",
+                    "line_start": 114,
+                    "line_end": 121,
+                    "lines": 8,
+                    "fingerprint": "150c2c5b70be",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81043,11 +81041,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_exact_steps_runs_the_health_checker_and_expects_zero_problems",
-                    "line_start": 120,
-                    "line_end": 124,
-                    "lines": 5,
-                    "fingerprint": "04567bdafca7",
+                    "anchor": "test_version_line_is_trimmed",
+                    "line_start": 122,
+                    "line_end": 125,
+                    "lines": 4,
+                    "fingerprint": "41ee63420941",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81056,11 +81054,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_step_by_step_doc_quotes_the_real_exe_size_and_server",
-                    "line_start": 125,
-                    "line_end": 130,
-                    "lines": 6,
-                    "fingerprint": "505ad94247a8",
+                    "anchor": "test_file_is_utf8_bom_and_crlf_only",
+                    "line_start": 126,
+                    "line_end": 129,
+                    "lines": 4,
+                    "fingerprint": "6568c91b2e1a",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81069,11 +81067,11 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_install_note_quotes_the_real_agent_package_size",
-                    "line_start": 131,
-                    "line_end": 135,
-                    "lines": 5,
-                    "fingerprint": "b9dc1ff8e2d3",
+                    "anchor": "test_exact_steps_cover_the_group_policy_module",
+                    "line_start": 130,
+                    "line_end": 136,
+                    "lines": 7,
+                    "fingerprint": "9ba25b5e50d5",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -81082,16 +81080,161 @@
                 },
                 {
                     "kind": "block",
-                    "anchor": "test_exact_steps_summary_table_has_no_ellipsis",
-                    "line_start": 136,
+                    "anchor": "test_docs_do_not_show_a_two_backslash_php_path",
+                    "line_start": 137,
+                    "line_end": 145,
+                    "lines": 9,
+                    "fingerprint": "5e2160213461",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.20"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "InScopeEncodingTests",
+                    "line_start": 146,
                     "line_end": 146,
+                    "lines": 1,
+                    "fingerprint": "f63cc81d94fc",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.21"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_install_cmd_is_crlf_only",
+                    "line_start": 147,
+                    "line_end": 150,
+                    "lines": 4,
+                    "fingerprint": "93246f3c4683",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.22"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_persian_tools_have_a_bom_and_crlf",
+                    "line_start": 151,
+                    "line_end": 160,
+                    "lines": 10,
+                    "fingerprint": "a492bc2861da",
+                    "risk": {
+                        "score": 1,
+                        "flags": {
+                            "write_no_tx": 1
+                        }
+                    },
+                    "id": "TEST-118.23"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "DocTruthTests",
+                    "line_start": 161,
+                    "line_end": 161,
+                    "lines": 1,
+                    "fingerprint": "834be959ddf0",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.24"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_no_stale_size_or_hash_in_the_guides",
+                    "line_start": 162,
+                    "line_end": 167,
+                    "lines": 6,
+                    "fingerprint": "69a512c866f8",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.25"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_hash_is_verified_against_the_sidecar_not_a_baked_constant",
+                    "line_start": 168,
+                    "line_end": 174,
+                    "lines": 7,
+                    "fingerprint": "ffbcff9587ff",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.26"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_every_code_block_that_uses_root_defines_it",
+                    "line_start": 175,
+                    "line_end": 187,
+                    "lines": 13,
+                    "fingerprint": "5640cf390155",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.27"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_exact_steps_runs_the_health_checker_and_expects_zero_problems",
+                    "line_start": 188,
+                    "line_end": 192,
+                    "lines": 5,
+                    "fingerprint": "04567bdafca7",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.28"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_step_by_step_doc_quotes_the_real_exe_size_and_server",
+                    "line_start": 193,
+                    "line_end": 199,
+                    "lines": 7,
+                    "fingerprint": "4df27c07369c",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.29"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_install_note_quotes_the_real_agent_package_size",
+                    "line_start": 200,
+                    "line_end": 204,
+                    "lines": 5,
+                    "fingerprint": "b9dc1ff8e2d3",
+                    "risk": {
+                        "score": 0,
+                        "flags": []
+                    },
+                    "id": "TEST-118.30"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "test_exact_steps_summary_table_has_no_ellipsis",
+                    "line_start": 205,
+                    "line_end": 215,
                     "lines": 11,
                     "fingerprint": "2265a4ee2c81",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
-                    "id": "TEST-118.20"
+                    "id": "TEST-118.31"
                 }
             ]
         },

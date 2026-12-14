@@ -75,6 +75,74 @@ class CheckerScriptContractTests(unittest.TestCase):
             self.assertNotIn(ch, self.text)
 
 
+DEPLOY = ROOT / "tools/hardware-inventory/Deploy-ToDomain.ps1"
+
+
+class DeployWithoutGroupPolicyModuleTests(unittest.TestCase):
+    """r4 — `Get-GPO is not recognized` روی سرور بدون RSAT نباید اجرا را قطع کند.
+
+    بازخورد کارفرما (گام ۵): پوشه‌ها و اشتراک‌ها ساخته شدند، بعد اسکریپت با
+    «The term 'Get-GPO' is not recognized» تمام شد و `gpmc.msc` هم روی آن سرور نبود.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.raw = DEPLOY.read_bytes()
+        cls.text = cls.raw.decode("utf-8-sig")
+
+    def test_group_policy_module_is_checked_before_use(self) -> None:
+        self.assertIn("Get-Module -ListAvailable -Name GroupPolicy", self.text)
+        # the module is imported only when it exists
+        self.assertRegex(self.text, r"if \(\$hasGpoModule\) \{\s+Import-Module GroupPolicy")
+
+    def test_get_gpo_only_runs_inside_the_try_block_after_the_guard(self) -> None:
+        guard = self.text.index("$hasGpoModule")
+        get_gpo = self.text.index("Get-GPO -Name $GpoName")
+        self.assertGreater(get_gpo, guard)
+        # every Get-GPO/New-GPO call sits in a try/catch so it can never be fatal
+        before = self.text[:get_gpo]
+        self.assertIn("try {", before[before.rindex("else {"):])
+
+    def test_missing_module_prints_the_install_commands(self) -> None:
+        self.assertIn("Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0", self.text)
+        self.assertIn("Install-WindowsFeature GPMC", self.text)
+
+    def test_manual_gpmc_steps_stay_available(self) -> None:
+        self.assertIn("gpmc.msc", self.text)
+        self.assertIn("Group Policy Objects <- New", self.text)
+
+    def test_config_hint_is_valid_php(self) -> None:
+        # '\\SERVER\hwi-inbox$' in PHP single quotes is ONE backslash + server:
+        # the script must double the backslashes for the printed config.php line.
+        self.assertIn("$uncInboxPhp = $uncInbox.Replace('\\', '\\\\')", self.text)
+        self.assertIn("inbox_dir' => '$uncInboxPhp'", self.text)
+        # the old broken output printed a single-backslash path
+        self.assertNotIn("'inbox_dir' => '$uncInbox'", self.text)
+
+    def test_version_line_is_trimmed(self) -> None:
+        self.assertIn(".Trim()", self.text)
+        self.assertNotIn("(Join-Path $TicketRoot 'VERSION') -Raw))", self.text)
+
+    def test_file_is_utf8_bom_and_crlf_only(self) -> None:
+        self.assertTrue(self.raw.startswith(b"\xef\xbb\xbf"))
+        self.assertEqual(self.raw.count(b"\r\n"), self.raw.count(b"\n"))
+
+    def test_exact_steps_cover_the_group_policy_module(self) -> None:
+        text = EXACT.read_text(encoding="utf-8")
+        self.assertIn("Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0", text)
+        self.assertIn("Install-WindowsFeature GPMC", text)
+        self.assertIn("NER-PC-IT", text)
+        self.assertNotIn("\\\\SERVER\\\\hwi-inbox$", text)
+
+    def test_docs_do_not_show_a_two_backslash_php_path(self) -> None:
+        for path in (EXACT, STEP, ROOT / "docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md"):
+            text = path.read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if "inbox_dir" in line and "=>" in line and "\\" in line:
+                    # must contain four backslashes before the server name
+                    self.assertIn("\\\\\\\\", line, f"{path.name}: {line}")
+
+
 class InScopeEncodingTests(unittest.TestCase):
     def test_install_cmd_is_crlf_only(self) -> None:
         raw = (ROOT / "INSTALL-INVENTORY.cmd").read_bytes()
@@ -126,7 +194,8 @@ class DocTruthTests(unittest.TestCase):
         text = STEP.read_text(encoding="utf-8")
         self.assertIn("39894309", text)
         self.assertNotIn("http://SERVER/", text)
-        self.assertIn("srv-ticket", text)
+        self.assertNotIn("srv-ticket", text)
+        self.assertIn("NER-PC-IT", text)
 
     def test_install_note_quotes_the_real_agent_package_size(self) -> None:
         text = INSTALL_NOTE.read_text(encoding="utf-8")

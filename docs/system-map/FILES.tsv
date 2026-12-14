@@ -254,10 +254,10 @@ docs/HARDWARE-INVENTORY-1.63.13-LOCAL-COLLECTOR-FA.md	docs	86	10430
 docs/HARDWARE-INVENTORY-1.63.13-QUICKSTART-FA.md	docs	77	5483
 docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md	docs	108	16139
 docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md	docs	54	5819
-docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md	docs	442	16499
-docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md	docs	224	8882
+docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md	docs	468	18720
+docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md	docs	234	9732
 docs/HARDWARE-INVENTORY-SIMPLE-FA.md	docs	116	6730
-docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md	docs	306	12617
+docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md	docs	306	12612
 docs/HEALTH-PROCESS-FA.md	docs	215	12834
 docs/INSTALL-R20-ASSET-TENTER-FA.md	docs	55	4211
 docs/LOGGING-1.62.76-PACKAGE-SCOPE-FA.md	docs	41	3042
@@ -409,7 +409,7 @@ downloads/CHANGE-REPORT-FA-1.63.12-r4-cumulative-non-hwi.md	history-downloads	12
 downloads/CHANGE-REPORT-FA-1.63.12-r5-cumulative-non-hwi.md	history-downloads	75	7236
 downloads/CHANGE-REPORT-FA-1.63.12-r6-cumulative-non-hwi.md	history-downloads	93	8494
 downloads/CHANGE-REPORT-FA-1.63.12-r7-cumulative-non-hwi.md	history-downloads	135	10609
-downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	746	74767
+downloads/CHANGE-REPORT-FA-1.63.13-hardware-inventory-cumulative.md	history-downloads	791	77936
 downloads/CHANGE-REPORT-FA-1.63.2-r21-assets-tenter.md	history-downloads	36	4308
 downloads/CHANGE-REPORT-FA-1.63.3.md	history-downloads	249	64834
 downloads/CHANGE-REPORT-FA-1.63.4-r2.md	history-downloads	15	2033
@@ -448,7 +448,7 @@ downloads/MANUAL-GUEST-README-FA.md	history-downloads	211	8354
 downloads/ORG-TREE-UPDATE-README-FA-1.62.56-CUMULATIVE.md	history-downloads	9	1486
 downloads/PREWINDOW-CHECKLIST-FA.md	history-downloads	122	7175
 downloads/README-AGGREGATE-UPDATE.md	history-downloads	15	609
-downloads/README-FA-downloads.md	history-downloads	479	28124
+downloads/README-FA-downloads.md	history-downloads	492	29474
 downloads/README-RECOVERY-FA.md	history-downloads	45	2543
 downloads/README-SEED-1.63.3-R1-FA.txt	history-downloads	24	2184
 downloads/RELEASE-ASSETS-1.63.1.txt	history-downloads	133	7878
@@ -471,7 +471,7 @@ downloads/TICKET-HARDENING-1.62.87-UPDATE-NOTE-fa.txt	history-downloads	113	7178
 downloads/TICKET-NUMBER-REPAIR-1.62.83-CHANGE-REPORT-fa.md	history-downloads	172	10838
 downloads/TICKET-NUMBER-REPAIR-1.62.83-UPDATE-NOTE-fa.txt	history-downloads	91	7839
 downloads/URGENT-FIX-1.62.38-FA.md	history-downloads	51	3340
-downloads/index.html	history-downloads	47	10499
+downloads/index.html	history-downloads	47	10550
 downloads/repair-1.62.36.html	history-downloads	54	6825
 downloads/ticket-repair-1.62.36-full-source-restore-20261027.html	history-downloads	21	5176
 food-order-import.php	core	480	26762
@@ -558,7 +558,7 @@ lib/logging-integrity.php	lib	237	15084
 lib/logging-replay.php	lib	260	18905
 lib/notify-users.php	lib	524	26237
 lib/org-grouping.php	lib	329	16243
-lib/release-notes.php	lib	580	78825
+lib/release-notes.php	lib	581	79428
 lib/render.php	lib	280	22658
 lib/settings-effects.php	lib	388	14577
 lib/system-alarms.php	lib	630	31397
@@ -853,7 +853,7 @@ tests/test_hwi_domain_integration_static.py	tests	68	3588
 tests/test_hwi_handover_print_runtime.php	tests	156	8851
 tests/test_hwi_one_line_collector_static.py	tests	308	19037
 tests/test_hwi_release_package.php	tests	63	4011
-tests/test_hwi_release_r3_static.py	tests	145	7215
+tests/test_hwi_release_r3_static.py	tests	214	10693
 tests/test_hwi_tab_routing_static.py	tests	105	5576
 tests/test_hwi_updater_1_63_13_apply.php	tests	98	6652
 tests/test_hwi_updater_apply.php	tests	194	11445
@@ -1123,7 +1123,7 @@ tools/food_system_seed.php	tools	133	6046
 tools/food_system_stress.py	tools	478	26395
 tools/food_system_verify.php	tools	95	5660
 tools/full_system_route_smoke.py	tools	696	47775
-tools/hardware-inventory/Deploy-ToDomain.ps1	tools	313	16878
+tools/hardware-inventory/Deploy-ToDomain.ps1	tools	334	18357
 tools/hardware-inventory/Explain-Profile.php	tools	128	5038
 tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1	tools	32	2134
 tools/hardware-inventory/Initialize-InternalCodeSigning.ps1	tools	44	3385
