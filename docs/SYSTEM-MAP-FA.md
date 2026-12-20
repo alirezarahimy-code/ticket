@@ -1,7 +1,7 @@
 # نقشهٔ کامل سامانه (SYSTEM MAP) — مرجع ناوبری ۰ تا ۱۰۰
 
-**تاریخ تهیه:** ۲۰۲۶-۱۰-۲۷ · **شاخه:** `arena/38fea5b6-ticket`
-**نسخهٔ سامانه:** `1.62.59` (هم‌تراز با بستهٔ منتشرشدهٔ `ticket-update-1.62.59-cumulative-org-card-drag-20261031`؛ آخرین تگ رسمی `v1.62.36` روی `e2afc13`)
+**آخرین بازبینی:** ۲۰۲۶-۱۲-۲۰ · **شاخه:** وضعیت را در خروجی `git status --short --branch` بخوانید؛ این سند شاخه‌ای را ثابت نمی‌کند.
+**نسخهٔ سامانه:** `1.63.12` (آخرین نسخهٔ کامل و تأییدشدهٔ منتشرشده طبق تأیید مالک؛ مطابق فایل `VERSION`)
 **منبع حقیقت:** `tools/build_system_map.py` → `docs/system-map/*.tsv`
 **تست تازگی:** `python3 tools/build_system_map.py --check`
 
@@ -64,7 +64,7 @@ python3 tools/find-in-system.py --symbol food_ticket_mark_delivered_on_print
 python3 tools/find-in-system.py --page food-ticket
 python3 tools/find-in-system.py --action save_org_node
 python3 tools/find-in-system.py --table food_orders
-python3 tools/find-in-system.py --package 1.62.36
+python3 tools/find-in-system.py --package 162-36  # نمونهٔ بستهٔ ثبت‌شده در updates/
 python3 tools/find-in-system.py --stats
 ```
 
@@ -528,7 +528,7 @@ migration `013` فیشهای دستی قدیمی (`source_uid=manual-attendance`
 | تم، شب/روز، RTL، فونت، طراحی صفحه | `assets/style.css`, `assets/app.js`, `assets/theme-mode.css`, `admin-layout-design.php` |
 | نقش، دسترسی، ادمین اصلی | `permissions.php`, `actions/role-actions.php` |
 | تست، CI، بنچمارک | `tests/`, `.github/workflows/`, `benchmark-results/` |
-| نسخه، انتشار، changelog | `VERSION`, `updates/`, `downloads/`, `docs/RELEASE-1.62.36-FA.md` |
+| نسخه، انتشار، changelog | `VERSION`, `updates/`, `downloads/`, `downloads/index.html` |
 | قواعد ثابت کاربر | `docs/HANDOFF-FA.md` بند ۱, `AGENTS.md` |
 
 ---
@@ -547,5 +547,5 @@ python3 tests/test_system_map_static.py
 python3 tools/find-in-system.py "عبارت مورد نظر"
 ```
 
-> **آخرین راستیآزمایی:** ۲۰۲۶-۱۰-۲۷ — branched from `e2afc13` (v1.62.36).
-> در صورت تغییر نسخه، تاریخ بالا و فایل `summary.json` را بازتولید کن.
+> **آخرین راستی‌آزمایی:** ۲۰۲۶-۱۲-۲۰ — شاخص‌ها با `python3 tools/build_system_map.py --check` تأیید شدند؛ نسخهٔ مرجع `1.63.12` است.
+> شاخه از روی Git همان نشست خوانده می‌شود؛ پس از تغییر ساختاری، نقشه و `summary.json` را بازتولید کنید.

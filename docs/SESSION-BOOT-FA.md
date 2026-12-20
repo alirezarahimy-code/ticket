@@ -1,6 +1,7 @@
 # راهنمای شروع جلسهٔ جدید — «بهروز شو»
 
-> **تاریخ:** ۲۰۲۶-۱۰-۲۷ · **شاخه:** `arena/38fea5b6-ticket`
+> **آخرین بازبینی:** ۲۰۲۶-۱۲-۲۰ · **نسخهٔ تأییدشدهٔ منتشرشده:** `1.63.12`
+> **شاخه و وضعیت زنده:** از `git status --short --branch` و خروجی `python3 tools/session-boot.py` خوانده شوند؛ این راهنما شاخه‌ای را ثابت نمی‌کند.
 > **هدف:** اینکه هیچوقت مجبور نباشی کارها رو از صفر تکرار کنی.
 
 ---
@@ -10,7 +11,7 @@
 | چی | تا کی |
 |---|---|
 | **فعالسازی رفتاری مهارتها** (توی ذهن من) | ⏳ **فقط تا پایان همین گفتگو**. با بستن/رفرش صفحه یا باز کردن چت جدید پاک میشه. ربطی به ساعت و روز نداره؛ به عمر context همون چت وصله. |
-| **فایلها، نقشهها، ایندکسها، ابزارها، قواعد** | ✅ **دائمی** — تو Git ذخیره و روی `origin/arena/38fea5b6-ticket` پوش شدن. |
+| **فایلها، نقشهها، ایندکسها، ابزارها، قواعد** | ✅ **پایدار در Git**؛ وضعیت push/remote به شاخهٔ نشست وابسته است و فقط از خروجی بوت یا Git تأیید شود. |
 | **اسکیلها تو جلسهٔ بعد** | ✅ قابل **بازیابی کامل** با یک دستور (پایین). نصب دائمی «خودکار» فقط وقتیه که ابزارت فایل `AGENTS.md`/`CLAUDE.md` رو خودش لود کنه. |
 
 پس جواب خلاصه: **اسکیلها تو این چت تا آخرش هستن؛ تو چت جدید نیستن ولی با یه کلمه برمیگردن.**
@@ -61,7 +62,7 @@ python3 tools/session-boot.py
 
 1. **وضعیت گیت** رو میگه (شاخه، HEAD، آخرین کامیت، نسخه، فایلهای تغییرکرده).
 2. **نقشه رو چک میکنه**؛ اگه ایندکسها کهنه شده باشن **خودکار بازتولیدشون میکنه** (قابلیت `--no-refresh` برای غیرفعالکردن).
-3. **۴ تست نگهبان** رو اجرا میکنه (مانیفست، نقشه، پینهای کش، بوت).
+3. **۵ تست نگهبان** رو اجرا میکنه (مانیفست، نقشه، پینهای کش، مرجع نسخه، بوت).
 4. یه **خلاصهٔ فشرده ولی کامل** چاپ میکنه شامل:
    - وضعیت صادقانهٔ حافظه
    - **۳۱ مهارت** (۲۳ اصلی + ۸ مکمل) با شماره و نام
@@ -71,7 +72,7 @@ python3 tools/session-boot.py
    - چکیدهای از معماری + آمار ایندکسها
    - مسیر ابزارها و فایلهای مرجع
 
-خروجی حدود ۱۲۰ خطه و جایگزین «یه ساعت گشتن تو ۸۳۲ فایل» میشه.
+خروجی، وضعیت و تعداد فایل‌های همان checkout را نشان می‌دهد و نیاز به گشتن دستی در کل مخزن را کم می‌کند؛ شمارش‌ها با خود مخزن تغییر می‌کنند.
 
 ### گزینهها
 
@@ -94,25 +95,26 @@ python3 tools/find-in-system.py "ثبت دستی حضور"
 python3 tools/find-in-system.py --symbol food_ticket_mark_delivered_on_print
 python3 tools/find-in-system.py --page food-ticket
 python3 tools/find-in-system.py --table food_orders
-python3 tools/find-in-system.py --package 1.62.36
+python3 tools/find-in-system.py --package 162-36  # نمونهٔ بستهٔ ثبت‌شده در updates/
 python3 tools/find-in-system.py --stats
 ```
 
 ---
 
-## 📦 فهرست چیزایی که پایدار شدن (پوش شده)
+## 📦 فایل‌های پایدار در مخزن (وضعیت push شاخه‌ای است)
 
 | دسته | فایلها |
 |---|---|
 | 🧠 مهارتها | `docs/SKILL-MANIFEST-FA.md` (۳۱ مهارت + چکلیست + معیار موفقیت) |
 | 🗺 نقشه | `docs/SYSTEM-MAP-FA.md` + ۷ فایل `docs/system-map/*.tsv` |
 | ⚙️ ابزارها | `tools/build_system_map.py`, `tools/find-in-system.py`, `tools/session-boot.py` |
-| 🧪 تستها | `test_skill_manifest_static.py`, `test_system_map_static.py`, `test_cache_pin_consistency_static.py`, `test_session_boot_static.py` |
+| 🧪 تستها | `test_skill_manifest_static.py`, `test_system_map_static.py`, `test_cache_pin_consistency_static.py`, `test_version_source_of_truth_static.py`, `test_session_boot_static.py` |
 | 🔗 پوینترها | `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/arena-boot.mdc`, `.cursorrules` |
 | 📖 راهنما | همین فایل |
 
-**کامیت مرجع:** `0039c31` و کامیت بوت (بعد از این فایل).
-**لینک:** https://github.com/alirezarahimy-code/ticket/tree/arena/38fea5b6-ticket
+**نسخهٔ مرجع:** `VERSION` و نقشهٔ کامل سامانه.
+**وضعیت شاخه و remote:** از خروجی بوت همان جلسه بررسی شود؛ این راهنما commit یا شاخه‌ای را pin نمی‌کند.
+**مخزن:** https://github.com/alirezarahimy-code/ticket
 
 ---
 
@@ -121,7 +123,7 @@ python3 tools/find-in-system.py --stats
 وقتی تو چت جدید «بهروز شو» گفتی، باید اینا رو ببینی:
 
 - [ ] ایجنت گفت `SESSION BOT` / «بوت» و خروجی `python3 tools/session-boot.py` رو آورد.
-- [ ] توش نوشته `31 مهارت` و `PASS` برای ۴ تست نگهبان.
+- [ ] توش نوشته `31 مهارت` و نتیجهٔ هر ۵ تست نگهبان را جداگانه نشان می‌دهد.
 - [ ] قواعد ثابتت (فارسی، XLSX، عدم حذف داده) رو بدون اینکه تو دوباره بگی رعایت کرد.
 - [ ] وقتی گفتی «فلان جا»، اول `find-in-system.py` زد نه اینکه یه ساعت `grep` کنه.
 

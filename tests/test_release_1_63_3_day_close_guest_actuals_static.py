@@ -26,6 +26,7 @@ CSS_MIRROR = ROOT / "food-ticket-web/assets/food-menu.css"
 GROUPS_PRIMARY = ROOT / "assets/food-org-groups.js"
 GROUPS_MIRROR = ROOT / "food-ticket-web/assets/food-org-groups.js"
 INDEX_HTML = ROOT / "food-ticket-web/index.html"
+RELEASE_FILES = ROOT / "updates/2026-11-19-release-1.63.3-absent-lunch-report/files"
 GUIDE = ROOT / "help-guide.php"
 BUILD_PY = ROOT / "updates/2026-11-19-release-1.63.3-absent-lunch-report/build.py"
 PACKAGE = ROOT / "downloads/ticket-update-1.63.2-to-1.63.3-absent-lunch-report-20261119.zip"
@@ -246,13 +247,17 @@ class OrgSectionsTests(unittest.TestCase):
 
 class CacheBustTests(unittest.TestCase):
     def test_panel_assets_busted_for_1633(self) -> None:
-        html = read(INDEX_HTML)
-        for asset in ("assets/food-menu.css?v=1.63.3", "assets/food-menu.js?v=1.63.3", "assets/food-org-groups.js?v=1.63.3"):
+        html = read(RELEASE_FILES / "food-ticket-web/index.html")
+        for asset in (
+            "assets/food-menu.css?v=1.63.3",  # cache-pin-guard: legacy-zip
+            "assets/food-menu.js?v=1.63.3",  # cache-pin-guard: legacy-zip
+            "assets/food-org-groups.js?v=1.63.3",  # cache-pin-guard: legacy-zip
+        ):
             self.assertIn(asset, html)
 
     def test_order_guest_busted(self) -> None:
-        php = read(ORDER_PHP)
-        self.assertIn('src="assets/food-order-guest.js?v=1.63.3"', php)
+        php = read(RELEASE_FILES / "food-order.php")
+        self.assertIn('src="assets/food-order-guest.js?v=1.63.3"', php)  # cache-pin-guard: legacy-zip
 
 
 class PackageTests(unittest.TestCase):
@@ -281,23 +286,26 @@ class PackageTests(unittest.TestCase):
         digest = hashlib.sha256(PACKAGE.read_bytes()).hexdigest()
         self.assertIn(digest, SHA_SIDECAR.read_text(encoding="utf-8").split()[0])
 
-    def test_packaged_verbatim_files_match_repo(self) -> None:
-        # فایل‌های verbatim بسته باید دقیقاً همان نسخهٔ مخزن باشند؛ فایل‌های تبدیل‌شده جداگانه بررسی می‌شوند.
-        verbatim = ("assets/food-menu.css", "assets/food-menu.js", "assets/food-order-guest.js",
-                    "assets/food-org-groups.js", "cd-dvd.php", "food-order-import.php",
-                    "food-order.php", "food-reconciliation.php", "food-ticket-auto-receipts.php",
-                    "food-ticket-groups.php", "food-ticket-runtime.php",
-                    "food-ticket-web/assets/food-menu.css", "food-ticket-web/assets/food-menu.js",
-                    "food-ticket-web/assets/food-org-groups.js",
-                    "lib/org-grouping.php", "organization.php",
-                    "food-ticket-release-notes.php",
-                    "modules/request-center/Actions/ticket-actions.php",
-                    "modules/request-center/Pages/create.php",
-                    "modules/request-center/Pages/detail.php",
-                    "modules/request-center/lib/functions.php")
+    def test_packaged_files_match_frozen_release_snapshot(self) -> None:
+        # نسخهٔ ۱.۶۳.۳ آرشیوی است؛ فایل‌های زنده ممکن است در ۱.۶۳.۴ و بعدتر تغییر کنند.
         with zipfile.ZipFile(PACKAGE) as zf:
-            for rel in verbatim:
-                self.assertEqual(zf.read("files/" + rel), (ROOT / rel).read_bytes(), rel)
+            packaged = {
+                name[len("files/"):]
+                for name in zf.namelist()
+                if name.startswith("files/") and not name.endswith("/")
+            }
+            snapshot = {
+                path.relative_to(RELEASE_FILES).as_posix()
+                for path in RELEASE_FILES.rglob("*")
+                if path.is_file()
+            }
+            self.assertEqual(packaged, snapshot)
+            for rel in sorted(packaged):
+                self.assertEqual(
+                    zf.read("files/" + rel),
+                    (RELEASE_FILES / rel).read_bytes(),
+                    rel,
+                )
             self.assertIn(b"FOOD_TICKET_PANEL_VERSION = '1.37.62'", zf.read("files/food-ticket.php"))
             self.assertIn(b"PANEL_VERSION='1.37.62'", zf.read("files/food-ticket-web/index.html"))
             self.assertIn("absent-lunch".encode(), zf.read("files/food-ticket-web/index.html"))

@@ -81,7 +81,7 @@ path	category	lines	bytes
 00_PLAN_PERMISSIONS_FA.txt	root-misc	187	13518
 00_PLAN_ROLE_DELEGATION_FA.txt	root-misc	33	2622
 00_WORKER_RUNBOOK_FA.txt	root-misc	33	2858
-AGENTS.md	root-misc	105	9695
+AGENTS.md	root-misc	105	10065
 ARCHITECTURE.md	root-misc	237	18728
 CHANGE-REPORT-FA-1.62.68.md	root-misc	17	4096
 CHANGE-REPORT-FA-1.62.69.md	root-misc	19	4569
@@ -234,12 +234,12 @@ docs/DB-PERFORMANCE-AUDIT-FA.md	docs	57	7379
 docs/DELIVERY-LINK-CONTRACT-FA.md	docs	59	5219
 docs/DIAG-EXTRACT-COMMANDS-FA.md	docs	168	8443
 docs/DIAG-EXTRACT-READING-REPORT-FA.md	docs	162	7169
-docs/DOWNLOAD-PUBLISHING-POLICY-FA.md	docs	16	2814
+docs/DOWNLOAD-PUBLISHING-POLICY-FA.md	docs	21	3473
 docs/EXECUTION-STATUS-1.62.76-FA.md	docs	17	1494
 docs/FOOD-MANUAL-GUEST-FA.md	docs	261	10593
 docs/GUIDE-FA-install-1.63.1.md	docs	304	12135
 docs/GUIDE-FA-install-1.63.2.md	docs	56	3923
-docs/HANDOFF-FA.md	docs	409	64377
+docs/HANDOFF-FA.md	docs	409	65043
 docs/HEALTH-PROCESS-FA.md	docs	215	12834
 docs/INSTALL-R20-ASSET-TENTER-FA.md	docs	55	4211
 docs/LOGGING-1.62.76-PACKAGE-SCOPE-FA.md	docs	41	3042
@@ -260,13 +260,13 @@ docs/RELEASE-MANIFEST-1.62.76-FA.md	docs	14	795
 docs/REPORT-FA.md	docs	43	4702
 docs/REQUEST-CENTER-ACCEPTANCE-CHECKLIST-FA.md	docs	52	10866
 docs/ROLLBACK-RUNBOOK-1.62.76-FA.md	docs	19	1572
-docs/SESSION-BOOT-FA.md	docs	137	6866
+docs/SESSION-BOOT-FA.md	docs	139	7629
 docs/SKILL-LOGGING-ESCALATION-FA.md	docs	162	8977
 docs/SKILL-MANIFEST-FA.md	docs	485	45831
 docs/STAGING-ACCEPTANCE-REPORT-1.62.76-FA.md	docs	21	1419
 docs/SYSTEM-ALARM-FA.md	docs	96	11606
 docs/SYSTEM-DETAILS-FA.txt	docs	96	14158
-docs/SYSTEM-MAP-FA.md	docs	551	37900
+docs/SYSTEM-MAP-FA.md	docs	551	38187
 docs/TEST-ALIGNMENT-1.62.59-FA.md	docs	87	6996
 docs/TEST-DEBT-FA.md	docs	143	11035
 docs/TEST-REPORT-1.62.76-FA.md	docs	30	2546
@@ -391,7 +391,7 @@ downloads/README-SEED-1.63.3-R1-FA.txt	history-downloads	24	2184
 downloads/RELEASE-ASSETS-1.63.1.txt	history-downloads	133	7878
 downloads/RELEASE-ASSETS-1.63.2.txt	history-downloads	1	60
 downloads/RELEASE-ASSETS-1.63.txt	history-downloads	1	75
-downloads/RELEASE-DOWNLOAD-POLICY-fa.md	history-downloads	11	1557
+downloads/RELEASE-DOWNLOAD-POLICY-fa.md	history-downloads	13	1964
 downloads/RELEASE-NOTES-1.63.1.md	history-downloads	167	9084
 downloads/RELEASE-NOTES-1.63.2.md	history-downloads	34	3447
 downloads/RELEASE-NOTES-1.63.md	history-downloads	44	2461
@@ -469,7 +469,7 @@ food-ticket.php	core	6372	321208
 global-search.php	core	122	12781
 help-guide.php	core	785	162137
 holiday-board.php	core	75	8205
-index.php	core	2559	258959
+index.php	core	2559	258960
 install-empty-db.sql	sql-root	1725	88872
 install-food-worker-SERVICE.bat	root-misc	40	857
 install-food-worker-SERVICE.ps1	root-misc	352	18384
@@ -812,7 +812,7 @@ tests/test_release_1_63_10_leftover_route_compat.py	tests	36	1959
 tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
 tests/test_release_1_63_12_cumulative_non_hwi.py	tests	97	4813
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
-tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
+tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	325	16017
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
 tests/test_release_notes_popup.js	tests	193	9350
 tests/test_repair_16236_full_source_restore.py	tests	162	7687
@@ -885,7 +885,7 @@ tests/test_triangle_effect_static.py	tests	101	4766
 tests/test_tts_normalize_static.py	tests	55	3543
 tests/test_update_manifest_guard_static.py	tests	58	2426
 tests/test_user_access_groups_static.py	tests	89	5944
-tests/test_version_source_of_truth_static.py	tests	256	12713
+tests/test_version_source_of_truth_static.py	tests	275	13579
 tests/test_windows_logging_static.py	tests	77	3319
 tests/tts_listen_checklist_fa.md	tests	34	1616
 tests/tts_normalize_test.php	tests	188	7738

@@ -2515,7 +2515,7 @@ if (is_array($rcCounts)) {
 }
 if ($cdDvdReady) {
     echo cd_dvd_render_surface($user, 'index.php');
-     echo '<script src="assets/cd-dvd.js?v=3.4.9"></script>';
+     echo '<script src="assets/cd-dvd.js?v=3.4.16"></script>';
 }
 if (function_exists('food_order_render_pending_cancels_card')) {
     echo food_order_render_pending_cancels_card($user);
