@@ -251,6 +251,25 @@ class VersionSourceOfTruthTests(unittest.TestCase):
             msg="README.md نسخهٔ قدیمی را تبلیغ می‌کند؛ با VERSION هماهنگ کنید",
         )
 
+        # اسناد عملیاتی باید نسخهٔ فعلی را به‌صراحت ثبت کنند؛ گزارش‌های انتشار و
+        # snapshotهای تاریخی عمداً از این فهرست بیرون‌اند.
+        current_status_docs = (
+            "AGENTS.md",
+            "docs/SYSTEM-MAP-FA.md",
+            "docs/HANDOFF-FA.md",
+            "docs/SESSION-BOOT-FA.md",
+            "docs/DOWNLOAD-PUBLISHING-POLICY-FA.md",
+            "downloads/RELEASE-DOWNLOAD-POLICY-fa.md",
+        )
+        for rel in current_status_docs:
+            with self.subTest(document=rel):
+                text = (ROOT / rel).read_text(encoding="utf-8")
+                self.assertIn(
+                    current,
+                    text,
+                    msg=f"{rel} نسخهٔ جاری {current} را ثبت نمی‌کند",
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
