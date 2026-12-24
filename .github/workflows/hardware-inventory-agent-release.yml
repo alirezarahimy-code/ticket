@@ -1,0 +1,16 @@
+name: Verify Hardware Inventory updater
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'downloads/*hardware-inventory*r25-cutover-r6*'
+      - '.github/workflows/hardware-inventory-agent-release.yml'
+      - 'tools/hwi_cutover/verify_hwi_r6.py'
+permissions: read-all
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable ZIP and migration layout
+        run: python3 tools/hwi_cutover/verify_hwi_r6.py downloads/ticket-update-1.63.13-hardware-inventory-r25-cutover-r6-20261206.zip
