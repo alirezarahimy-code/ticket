@@ -43,3 +43,32 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($stage,Fil
     if ($file->isDir()) rmdir($file->getPathname()); else unlink($file->getPathname());
 }
 rmdir($stage);
+
+require $root . '/modules/hardware-inventory/LegacyRoutes.php';
+require $root . '/global-search.php';
+function user_service_group(array $user): string { return $user['group'] ?? ''; }
+$lookup = static fn(int $id): string => $id === 7 ? 'PC-A.example.test' : '';
+foreach (['assets','asset','asset-history','inventory','inventory-diagnostics','domain-scan'] as $oldPage) {
+    check_hwi(str_starts_with(hwi_retired_destination(['page'=>$oldPage], 'GET', $lookup), 'hardware-inventory.php?'), "retired route $oldPage");
+    check_hwi(hwi_retired_destination(['page'=>$oldPage], 'POST', $lookup) === '', "no legacy write on $oldPage");
+}
+check_hwi(hwi_retired_destination(['page'=>'asset','id'=>'7','snapshot'=>'99'], 'GET', $lookup) === 'hardware-inventory.php?view=computers&q=PC-A.example.test', 'legacy IDs and snapshot IDs are not HWI IDs');
+check_hwi(hwi_retired_destination(['page'=>'asset','id'=>[7]], 'GET', $lookup) === 'hardware-inventory.php?view=computers', 'malformed legacy ID falls back safely');
+check_hwi(hwi_retired_destination(['action'=>'export_assets'], 'GET', $lookup) === 'hardware-inventory.php?view=reports', 'old bulk export routes to HWI reports');
+check_hwi(hwi_retired_destination(['page'=>'hardware-inventory','id'=>'7','export'=>'excel'], 'GET', $lookup) === 'hardware-inventory.php?id=7&export=excel', 'HWI bookmark keeps its native ID and export');
+foreach (['food-order','food-ticket','settings','ticket','organization'] as $page) {
+    check_hwi(hwi_retired_destination(['page'=>$page], 'GET', $lookup) === null, "unrelated route $page unchanged");
+}
+$GLOBALS["__role_permission_sets"] = ["inspector" => ["assets.view" => true], "user" => ["hardware_inventory.view" => true]];
+check_hwi(!hwi_route_allowed(['role'=>'inspector']), 'old permission alone does not grant HWI');
+check_hwi(!hwi_route_allowed(['group'=>'hr','codes'=>['hardware_inventory.view']]), 'non-IT viewer denied');
+check_hwi(hwi_route_allowed(['group'=>'it','codes'=>['hardware_inventory.view']]), 'permitted IT viewer allowed');
+check_hwi(hwi_route_allowed(['role'=>'primary_admin']), 'permitted global viewer allowed');
+$sections = global_search_catalog();
+$keys = array_column($sections, 'key');
+check_hwi(count(array_keys($keys,'hardware-inventory',true)) === 1 && !array_intersect($keys,['assets','asset','inventory','inventory-diagnostics','domain-scan']), 'search catalog has one HWI destination');
+$index = file_get_contents($root.'/index.php');
+$render = file_get_contents($root.'/lib/render.php');
+check_hwi(strpos($index,'hwi_redirect_retired_route();') < strpos($index,"/modules/request-center/WorkflowService.php"), 'bridge runs before legacy modules load');
+check_hwi(!str_contains($index,'/actions/asset-actions.php') && !str_contains($index,'/asset-inventory-page.php'), 'retired form actions and renderer disconnected');
+check_hwi(!str_contains($index,'page=assets') && !str_contains($render,'page=assets') && str_contains($render,"\$menuLink('hardware-inventory.php'"), 'only HWI navigation remains');

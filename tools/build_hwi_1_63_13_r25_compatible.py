@@ -10,9 +10,9 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'ticket-update-1.63.13-hardware-inventory-r25-compatible-20261206.zip'
+NAME = 'ticket-update-1.63.13-hardware-inventory-r25-cutover-r2-20261206.zip'
 R25 = 'ticket-update-1.63.12-r25-cumulative-non-hwi-food-warning-styling-20261206.zip'
-REPORT = 'downloads/CHANGE-REPORT-FA-1.63.13-hwi-r25-compatible.md'
+REPORT = 'downloads/CHANGE-REPORT-FA-1.63.13-hwi-r25-cutover-r2.md'
 SWITCH = '052-hardware-inventory-switches.sql'
 AGENT = 'modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe'
 
@@ -80,31 +80,50 @@ def main():
         f[p] = (f[p].rstrip() + b'\n\n' + r['migrations/051-food-absence-excuses.sql'].rstrip()
                 + b'\n\n' + sql.rstrip() + b"\n\nINSERT IGNORE INTO schema_updates (version, migration) VALUES\n"
                 b" ('1.63.12', '051-food-absence-excuses.sql'),\n ('1.63.13', '052-hardware-inventory-switches.sql');\n")
-    # Add only the new route and shortcut; leave every legacy inventory and food route intact.
+    # Retire the old web surfaces; keep their SQL tables and shared ticket helpers.
     old = r['files/index.php'].decode()
     marker = "require_once __DIR__ . '/modules/request-center/WorkflowService.php';"
-    new = '''// Independent HWI route; existing asset pages retain their previous behavior.
-if (($_GET['page'] ?? null) === 'hardware-inventory') {
-    $query = $_GET;
-    unset($query['page']);
-    header('Location: hardware-inventory.php' . ($query !== [] ? '?' . http_build_query($query) : ''), true, 303);
-    exit;
-}
-
-'''
-    guard = "if (user_can($user, 'hardware_inventory.view') && (is_global_ticket_role((string) ($user['role'] ?? '')) || user_service_group($user) === 'it'))"
-    quick = "$quickLinks = [];"
-    f['index.php'] = replace_once(replace_once(old, marker, new + marker), quick, quick + '\n' + guard + " {\n    $quickLinks[] = ['hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'شناسنامهٔ رایانه‌ها و تاریخچهٔ برداشت'];\n}").encode()
-    nav_base = r.get('files/lib/render.php', b['files/lib/render.php']).decode()
-    mark = '        $supportLinks = [];'
-    f['lib/render.php'] = replace_once(nav_base, mark, mark + '\n        ' + guard + " {\n            $supportLinks[] = $submenuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار');\n        }").encode()
+    bridge = "require_once __DIR__ . '/modules/hardware-inventory/LegacyRoutes.php';\nhwi_redirect_retired_route();\n\n"
+    old = replace_once(old, marker, bridge + marker)
+    old = replace_once(old, "require __DIR__ . '/asset-inventory-page.php';\n", '')
+    old = replace_once(old, "        require __DIR__ . '/actions/asset-actions.php';\n", '')
+    a = old.index("if (($_GET['action'] ?? '') === 'export_assets')")
+    end = old.index("if (($_GET['action'] ?? '') === 'export_cd_dvd')", a)
+    old = old[:a] + old[end:]
+    a = old.index("if ($page === 'inventory') {")
+    end = old.index("if ($page === 'organization') {", a)
+    old = old[:a] + old[end:]
+    a = old.index('        [$assetSearchScope, $assetSearchParams]')
+    end = old.index('        $articleGroups=', a)
+    old = old[:a] + old[end:]
+    old = ''.join(line for line in old.splitlines(keepends=True) if 'if($assetRows)' not in line and not re.search(r"^    '(assets|asset|asset-history|inventory|inventory-diagnostics|domain-scan)' =>", line))
+    old = old.replace(' || $assetRows', '')
+    guard = "hwi_route_allowed($user)"
+    old = re.sub(r"if \(user_can\(\$user, 'assets.view'\)\) \{\n    \$quickLinks\[\] = .*?\n\}", "if (" + guard + ") {\n    $quickLinks[] = ['hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'شناسنامهٔ رایانه‌ها و تاریخچهٔ برداشت'];\n}", old, count=1)
+    assert 'page=assets' not in old and '$assetRows' not in old
+    old = replace_once(old, "            if ($special === 'food') {", "            if ($special === 'hardware_inventory') return hwi_route_allowed($searchUser);\n            if ($special === 'food') {")
+    f['index.php'] = old.encode()
+    nav = r.get('files/lib/render.php', b['files/lib/render.php']).decode()
+    nav = replace_once(nav, "        if (user_can($user, 'assets.view')) {\n            $supportLinks[] = $submenuLink('index.php?page=assets', 'شناسنامه‌های فنی');\n        }\n", '')
+    nav = replace_once(nav, "        // «شناسنامه‌های فنی» چون صفحهٔ ماژولی ندارد فعلاً اینجا می‌ماند.\n        $supportLinks = [];\n", '')
+    nav = replace_once(nav, "        $menuItems[] = $submenu('menu-support', 'پشتیبانی', 'support', $supportLinks);\n", '')
+    mark = "        if ($isRequestCenterEntry) {"
+    nav = replace_once(nav, mark, "        require_once dirname(__DIR__) . '/modules/hardware-inventory/LegacyRoutes.php';\n        if (hwi_route_allowed($user)) {\n            echo '<li>' . $menuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'support') . '</li>';\n        }\n" + mark)
+    f['lib/render.php'] = nav.encode()
+    f['modules/hardware-inventory/LegacyRoutes.php'] = (ROOT / 'tools/hwi_cutover/LegacyRoutes.php').read_bytes()
+    search = subprocess.check_output(['git', 'show', '8e5c0eb8c8f21f1e84bb6753344e6bdf457cf49b:global-search.php']).decode()
+    lines = search.splitlines(keepends=True)
+    removed = [i for i,line in enumerate(lines) if re.search(r"'key' => '(assets|asset|inventory|inventory-diagnostics|domain-scan)'", line)]
+    assert len(removed) == 5 and removed == list(range(removed[0], removed[-1]+1))
+    lines[removed[0]:removed[-1]+1] = ["        ['key' => 'hardware-inventory', 'title' => 'موجودی سخت‌افزار و شناسنامهٔ رایانه‌ها', 'url' => 'hardware-inventory.php', 'keywords' => ['شناسنامه', 'دستگاه', 'دارایی', 'استخراج', 'اسکن دامنه', 'Inventory'], 'special' => 'hardware_inventory'],\n"]
+    f['global-search.php'] = ''.join(lines).encode()
     mark = '    return [\n'
     note = '''        '1.63.13' => [
-            'rev' => 'r25-compatible-1', 'label' => 'نسخهٔ ۱.۶۳.۱۳', 'date_fa' => 'آذر ۱۴۰۵',
+            'rev' => 'r25-cutover-r2', 'label' => 'نسخهٔ ۱.۶۳.۱۳', 'date_fa' => 'آذر ۱۴۰۵',
             'title' => 'ماژول مستقل استخراج شناسنامه‌های سخت‌افزار',
             'lead' => 'موجودی سخت‌افزار بر پایهٔ نسخهٔ ۱٫۶۳٫۱۲ r25، بدون ماژول ناوگان.',
             'items' => [
-                ['icon' => '◆', 'text' => 'ماژول با مسیر و مجوزهای مستقل نصب می‌شود؛ صفحه‌های قبلی سامانه حفظ می‌شوند.'],
+                ['icon' => '◆', 'text' => 'ماژول با مسیر و مجوزهای مستقل جایگزین صفحه‌های قبلی شناسنامه می‌شود؛ داده‌های قبلی حذف نمی‌شوند.'],
                 ['icon' => '◆', 'text' => 'مهاجرت ۰۵۲ فقط ساختار جداول سوئیچ و نگاشت MAC به پورت را آماده می‌کند.'],
             ],
             'footnote' => 'پیش از ارتقا از فایل‌ها و پایگاه‌داده پشتیبان بگیرید.',
@@ -148,10 +167,10 @@ $agentHash = (Get-FileHash -LiteralPath $agentExe -Algorithm SHA256).Hash.ToLowe
     for p in migrations:
         k = 'migrations/' + p
         entries[k] = sql if p == SWITCH else (h[k] if k in h else r[k])
-    m = dict(hm, name=NAME.removesuffix('.zip'), requires_version='1.63.12', revision='r25-compatible-1',
+    m = dict(hm, name=NAME.removesuffix('.zip'), requires_version='1.63.12', revision='r25-cutover-r2',
              release_status='STAGING_CANDIDATE', date='2026-12-06',
              title='به‌روزرسانی ۱٫۶۳٫۱۳ موجودی سخت‌افزار، سازگار با ۱٫۶۳٫۱۲ r25',
-             description='Verified r6 inventory module and embedded Agent, preserving cumulative 1.63.12 r25 fixes. Includes schema-only migration 052. No fleet module.',
+             description='Independent HWI cutover; retires legacy identity screens without dropping their data. Verified r6 Agent, cumulative r25 food fixes, schema-only migration 052. No fleet module.',
              files=sorted(f), sha256={p:sha(v) for p,v in sorted(f.items())}, migrations=migrations)
     entries['manifest.json'] = (json.dumps(m, ensure_ascii=False, indent=2) + '\n').encode()
     output = ROOT / 'downloads' / NAME
