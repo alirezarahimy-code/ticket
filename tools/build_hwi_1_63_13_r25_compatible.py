@@ -10,9 +10,9 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'ticket-update-1.63.13-hardware-inventory-r25-cutover-r2-20261206.zip'
+NAME = 'ticket-update-1.63.13-hardware-inventory-r25-cutover-r3-20261206.zip'
 R25 = 'ticket-update-1.63.12-r25-cumulative-non-hwi-food-warning-styling-20261206.zip'
-REPORT = 'downloads/CHANGE-REPORT-FA-1.63.13-hwi-r25-cutover-r2.md'
+REPORT = 'downloads/CHANGE-REPORT-FA-1.63.13-hwi-r25-cutover-r3.md'
 SWITCH = '052-hardware-inventory-switches.sql'
 AGENT = 'modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe'
 
@@ -104,11 +104,9 @@ def main():
     old = replace_once(old, "            if ($special === 'food') {", "            if ($special === 'hardware_inventory') return hwi_route_allowed($searchUser);\n            if ($special === 'food') {")
     f['index.php'] = old.encode()
     nav = r.get('files/lib/render.php', b['files/lib/render.php']).decode()
-    nav = replace_once(nav, "        if (user_can($user, 'assets.view')) {\n            $supportLinks[] = $submenuLink('index.php?page=assets', 'شناسنامه‌های فنی');\n        }\n", '')
-    nav = replace_once(nav, "        // «شناسنامه‌های فنی» چون صفحهٔ ماژولی ندارد فعلاً اینجا می‌ماند.\n        $supportLinks = [];\n", '')
-    nav = replace_once(nav, "        $menuItems[] = $submenu('menu-support', 'پشتیبانی', 'support', $supportLinks);\n", '')
-    mark = "        if ($isRequestCenterEntry) {"
-    nav = replace_once(nav, mark, "        require_once dirname(__DIR__) . '/modules/hardware-inventory/LegacyRoutes.php';\n        if (hwi_route_allowed($user)) {\n            echo '<li>' . $menuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'support') . '</li>';\n        }\n" + mark)
+    a = nav.index('        // «شناسنامه‌های فنی» چون صفحهٔ ماژولی ندارد')
+    end = nav.index('        $reportLinks = [];', a)
+    nav = nav[:a] + "        $supportLinks = [];\n        require_once dirname(__DIR__) . '/modules/hardware-inventory/LegacyRoutes.php';\n        if (hwi_route_allowed($user)) {\n            $supportLinks[] = $submenuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار');\n        }\n" + nav[end:]
     f['lib/render.php'] = nav.encode()
     f['modules/hardware-inventory/LegacyRoutes.php'] = (ROOT / 'tools/hwi_cutover/LegacyRoutes.php').read_bytes()
     search = subprocess.check_output(['git', 'show', '8e5c0eb8c8f21f1e84bb6753344e6bdf457cf49b:global-search.php']).decode()
@@ -119,7 +117,7 @@ def main():
     f['global-search.php'] = ''.join(lines).encode()
     mark = '    return [\n'
     note = '''        '1.63.13' => [
-            'rev' => 'r25-cutover-r2', 'label' => 'نسخهٔ ۱.۶۳.۱۳', 'date_fa' => 'آذر ۱۴۰۵',
+            'rev' => 'r25-cutover-r3', 'label' => 'نسخهٔ ۱.۶۳.۱۳', 'date_fa' => 'آذر ۱۴۰۵',
             'title' => 'ماژول مستقل استخراج شناسنامه‌های سخت‌افزار',
             'lead' => 'موجودی سخت‌افزار بر پایهٔ نسخهٔ ۱٫۶۳٫۱۲ r25، بدون ماژول ناوگان.',
             'items' => [
@@ -167,7 +165,7 @@ $agentHash = (Get-FileHash -LiteralPath $agentExe -Algorithm SHA256).Hash.ToLowe
     for p in migrations:
         k = 'migrations/' + p
         entries[k] = sql if p == SWITCH else (h[k] if k in h else r[k])
-    m = dict(hm, name=NAME.removesuffix('.zip'), requires_version='1.63.12', revision='r25-cutover-r2',
+    m = dict(hm, name=NAME.removesuffix('.zip'), requires_version='1.63.12', revision='r25-cutover-r3',
              release_status='STAGING_CANDIDATE', date='2026-12-06',
              title='به‌روزرسانی ۱٫۶۳٫۱۳ موجودی سخت‌افزار، سازگار با ۱٫۶۳٫۱۲ r25',
              description='Independent HWI cutover; retires legacy identity screens without dropping their data. Verified r6 Agent, cumulative r25 food fixes, schema-only migration 052. No fleet module.',

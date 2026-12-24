@@ -71,4 +71,5 @@ $index = file_get_contents($root.'/index.php');
 $render = file_get_contents($root.'/lib/render.php');
 check_hwi(strpos($index,'hwi_redirect_retired_route();') < strpos($index,"/modules/request-center/WorkflowService.php"), 'bridge runs before legacy modules load');
 check_hwi(!str_contains($index,'/actions/asset-actions.php') && !str_contains($index,'/asset-inventory-page.php'), 'retired form actions and renderer disconnected');
-check_hwi(!str_contains($index,'page=assets') && !str_contains($render,'page=assets') && str_contains($render,"\$menuLink('hardware-inventory.php'"), 'only HWI navigation remains');
+check_hwi(!str_contains($index,'page=assets') && !str_contains($render,'page=assets') && str_contains($render,"\$submenuLink('hardware-inventory.php'"), 'only HWI navigation remains');
+check_hwi(!str_contains($render, "\$menuLink('hardware-inventory.php'") && str_contains($render, "\$submenu('menu-support'"), 'HWI stays inside the support dropdown');
