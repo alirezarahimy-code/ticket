@@ -1,0 +1,43 @@
+$check(($fields['record_number'] ?? '') === 'HWI-RT-01', 'automatic record identifier is missing');
+$check(str_contains($printed, 'شناسهٔ شناسنامه'), 'printed record identifier row is missing');
+
+final class HwiRetryStmt extends PDOStatement
+{
+    public function __construct(private HwiRetryPdo $db, private bool $isInsert) {}
+    public function execute(?array $params = null): bool
+    {
+        if (!$this->isInsert) return true;
+        $this->db->attempts[] = $params[1];
+        if (count($this->db->attempts) === 1) {
+            $e = new PDOException('Synthetic duplicate key');
+            $e->errorInfo = ['23000', 1062, 'duplicate'];
+            throw $e;
+        }
+        return true;
+    }
+    public function fetchColumn(int $column = 0): mixed
+    {
+        return $this->db->attempts[0] ?? false;
+    }
+}
+final class HwiRetryPdo extends PDO
+{
+    public array $attempts = [];
+    public function __construct() {}
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        return new HwiRetryStmt($this, str_starts_with($query, 'INSERT'));
+    }
+    public function lastInsertId(?string $name = null): string|false { return '41'; }
+}
+$retry = new HwiRetryPdo();
+$check(hwi_handover_record($retry, ['agent_id'=>7,'recipient_name'=>'Fixture']) === 41
+    && count($retry->attempts) === 2 && $retry->attempts[0] !== $retry->attempts[1], 'handover duplicate key did not retry with a fresh number');
+
+$apiSource = file_get_contents(__DIR__.'/../api/hardware-inventory.php');
+$ipWrite = strpos($apiSource, '$requestAllowed = hwi_rate_limit(');
+$ipCommit = strpos($apiSource, '$pdo->commit();', $ipWrite);
+$bodyRead = strpos($apiSource, "file_get_contents('php://input')");
+$ingestStart = strpos($apiSource, '$pdo->beginTransaction();', $ipCommit);
+$check($ipWrite < $ipCommit && $ipCommit < $bodyRead && $bodyRead < $ingestStart,
+    'IP attempt must commit before body validation and outside the ingest transaction');
