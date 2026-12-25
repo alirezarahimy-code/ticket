@@ -25,13 +25,33 @@
     for (const link of links) link.closest('li').hidden = !norm(link.textContent).includes(q);
     scroll.querySelector('.qs-empty').hidden = links.some(link => !link.closest('li').hidden);
   };
+  const tooltip = document.getElementById('qs-tooltip');
+  let tooltipOwner = null;
+  const hideTooltip = () => { tooltip.hidden = true; tooltipOwner = null; };
+  const showTooltip = item => {
+    if (!document.body.classList.contains('qs-collapsed')) return;
+    tooltip.textContent = item.textContent.trim();
+    tooltip.hidden = false;
+    const anchor = item.getBoundingClientRect();
+    const edge = panel.getBoundingClientRect().left;
+    const box = tooltip.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(4, edge - box.width - 6)}px`;
+    tooltip.style.top = `${Math.max(4, Math.min(anchor.top + (anchor.height - box.height) / 2, innerHeight - box.height - 4))}px`;
+    tooltipOwner = item;
+  };
   for (const item of [...links, panel.querySelector('.qs-logout-link')].filter(Boolean)) {
-    item.title = item.textContent.trim();
+    item.addEventListener('pointerenter', event => { if (event.pointerType !== 'touch') showTooltip(item); });
+    item.addEventListener('pointerleave', () => { if (tooltipOwner === item && !item.matches(':focus-visible')) hideTooltip(); });
+    item.addEventListener('focus', () => showTooltip(item));
+    item.addEventListener('blur', () => { if (tooltipOwner === item) hideTooltip(); });
   }
+  scroll.addEventListener('scroll', hideTooltip);
+  window.addEventListener('resize', hideTooltip);
   const narrow = matchMedia('(max-width: 580px)');
   let saved;
   try { saved = sessionStorage.getItem('ticket-quick-sidebar-collapsed'); } catch (_) {}
   const setCollapsed = collapsed => {
+    hideTooltip();
     document.body.classList.toggle('qs-collapsed', collapsed);
     toggle.setAttribute('aria-expanded', String(!collapsed));
     toggle.setAttribute('aria-label', collapsed ? 'باز کردن دسترسی سریع' : 'جمع کردن دسترسی سریع');

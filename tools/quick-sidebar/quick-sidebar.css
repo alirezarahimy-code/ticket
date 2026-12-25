@@ -18,8 +18,8 @@
 .qs-panel a[aria-current="page"]::before{content:'';position:absolute;inset-inline-start:0;top:9px;bottom:9px;width:3px;border-radius:4px;background:#cf76ff;box-shadow:0 0 11px #c44fff}
 .qs-panel .qs-empty{text-align:center;color:var(--qs-muted);margin:14px}.qs-panel .qs-foot{padding:8px 12px;border-top:1px solid var(--qs-line);flex:none}.qs-panel .qs-logout-form{margin:0}.qs-panel .qs-logout-link{color:#ffc2d0}
 .qs-panel :focus-visible{outline:2px solid #dc9aff;outline-offset:2px}
-body.qs-docked{--qs-width:min(344px,44vw);--qs-gap:24px;padding-right:calc(var(--qs-width) + var(--qs-gap))}
-body.qs-docked.qs-collapsed{--qs-width:86px}
+body.qs-docked{--qs-width:min(344px,44vw);--qs-gap:24px;--qs-rail:86px;padding-right:calc(var(--qs-rail) + var(--qs-gap))}
+body.qs-docked.qs-collapsed{--qs-width:var(--qs-rail)}
 .qs-panel *{box-sizing:border-box}
 .qs-panel .qs-head{position:relative}
 .qs-panel .qs-toggle{direction:ltr;flex:none;border-radius:50%;line-height:1}
@@ -30,8 +30,7 @@ body.qs-docked.qs-collapsed{--qs-width:86px}
 .qs-collapsed .qs-panel :is(.qs-menu a,.qs-logout-link)>span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .qs-panel .qs-menu a>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:580px){
-  body.qs-docked{--qs-gap:12px}
-  body.qs-docked.qs-collapsed{--qs-width:58px}
+  body.qs-docked{--qs-gap:12px;--qs-rail:58px}
   .qs-panel{inset:6px 6px 6px auto;border-radius:19px}
   .qs-panel .qs-head{padding:8px 5px;gap:4px}
   .qs-panel .qs-emblem{display:none}
@@ -46,5 +45,8 @@ body.qs-docked.qs-collapsed{--qs-width:86px}
 @media(max-width:850px), (max-height:520px){
   body.qs-docked .app-shell > .topbar{position:relative}
   body.qs-docked .topbar-inner > *{min-width:0;max-width:100%}
-  body.qs-docked .topbar .submenu{min-width:min(230px,calc(100vw - var(--qs-width) - var(--qs-gap) - 32px))}
+  body.qs-docked .topbar .submenu{min-width:min(230px,calc(100vw - var(--qs-rail) - var(--qs-gap) - 32px))}
 }
+
+.qs-tooltip[hidden]{display:none!important}
+.qs-tooltip{position:fixed;z-index:36;direction:rtl;max-width:min(240px,60vw);overflow-wrap:anywhere;padding:7px 11px;border:1px solid #9875ad;border-radius:10px;background:#262032;color:#fff;box-shadow:0 6px 18px #100a20aa;font-size:.85rem;line-height:1.5;pointer-events:none}

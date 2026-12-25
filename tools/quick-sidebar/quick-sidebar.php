@@ -29,5 +29,5 @@ function quick_sidebar_render(string $mainItems, string $requestNav, string $acc
         . '<div class="qs-scroll" id="qs-items"><nav aria-label="بخش‌های سامانه"><p class="qs-caption">سامانه</p><ul class="qs-menu">' . $style($mainItems) . '</ul></nav>'
         . '<section class="qs-center" aria-label="مرکز درخواست‌ها"><p class="qs-caption">مرکز درخواست‌ها</p>' . $style($requestNav) . '</section>'
         . '<nav aria-label="حساب کاربری"><p class="qs-caption">حساب کاربری</p><ul class="qs-menu">' . $style($accountItems) . '</ul></nav>'
-        . '<p class="qs-empty" role="status" hidden>موردی پیدا نشد</p></div><div class="qs-foot"><ul class="qs-menu">' . $style($logoutItem) . '</ul></div></aside>';
+        . '<p class="qs-empty" role="status" hidden>موردی پیدا نشد</p></div><div class="qs-foot"><ul class="qs-menu">' . $style($logoutItem) . '</ul></div></aside><div id="qs-tooltip" class="qs-tooltip" aria-hidden="true" hidden></div>';
 }
