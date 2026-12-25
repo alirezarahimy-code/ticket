@@ -13,7 +13,7 @@ function app_theme_mode(){return 'light';}
 function app_theme_toggle_markup(){return '';}
 function sla_business_hours(){return ['weekend'=>[]];}
 function e($value){return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');}
-function user_can($user,$permission){return $user['role']==='primary_admin' || in_array($permission,['ticket.create','ticket.view_own'],true);}
+function user_can($user,$permission){return $user['role']==='primary_admin' || ($user['role']==='backup_operator' && $permission==='backup.view') || in_array($permission,['ticket.create','ticket.view_own'],true);}
 function user_can_any($u,$codes){foreach($codes as $code) if(user_can($u,$code)) return true; return false;}
 function user_is_primary_admin($user){return $user['role']==='primary_admin';}
 function is_admin_role($role){return $role==='primary_admin';}
@@ -26,7 +26,7 @@ function verify_sidebar(bool $ok,string $text){if(!$ok) throw new RuntimeExcepti
 define("APP_ROOT",$root);
 require $root.'/lib/render.php';
 ob_start();
-render_header('Fixture', $mode==='guest' ? null : ['role'=>$mode==='limited'?'user':'primary_admin','username'=>'fixture','id'=>1]);
+render_header('Fixture', $mode==='guest' ? null : ['role'=>match($mode){'limited'=>'user','backup'=>'backup_operator',default=>'primary_admin'},'username'=>'fixture','id'=>1]);
 $html=ob_get_clean();
 if (($argv[3] ?? '') === '--html') { echo $html . '<main><button id="page-action" onclick="this.dataset.clicked=1">آزمایش صفحه</button><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
 if (in_array($mode,['guest','disabled'],true)) {
@@ -40,6 +40,12 @@ verify_sidebar(str_contains($html,'</header><aside id="qs-panel"'),'docked sideb
 verify_sidebar(str_contains($sidebar,'action="index.php"') && str_contains($sidebar,'name="csrf"') && str_contains($sidebar,'name="action" value="logout"'),'real POST logout with CSRF');
 verify_sidebar(str_contains($sidebar,'href="request-center.php"') && !str_contains($sidebar,'request-center.php?') && !str_contains($sidebar,'>کار من</span>'),'request center entry only');
 verify_sidebar(!str_contains($sidebar,'page=profile') && !str_contains($sidebar,'page=release-notes'),'no profile, theme selector or release notes in sidebar');
+if ($mode==='backup') {
+    verify_sidebar(substr_count($sidebar,'<details')===1 && str_contains($sidebar,'>مدیریت</span>'),'backup permission alone shows management tree');
+    verify_sidebar(str_contains($sidebar,'index.php?page=backup') && !str_contains($sidebar,'>تنظیمات</a>') && !str_contains($sidebar,'>گزارش‌ها</span>'),'backup permission exposes no unrelated entries');
+    exit;
+}
+verify_sidebar(str_contains($sidebar,'index.php?page=backup') === ($mode!=='limited'),'backup visibility follows backup.view');
 verify_sidebar(substr_count($sidebar,'<details') === ($mode==='limited'?0:2),'only reports and management are trees');
 verify_sidebar(str_contains($sidebar,'>چارت‌ها</a>') === ($mode!=='limited') && str_contains($sidebar,'>تنظیمات</a>') === ($mode!=='limited'),'tree children retain permissions');
 verify_sidebar(str_contains($sidebar,'>پشتیبانی</span>') === ($mode!=='limited'),'support retains permissions');
