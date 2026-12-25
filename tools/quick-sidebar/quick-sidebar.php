@@ -14,15 +14,20 @@ function quick_sidebar_render(string $mainItems, string $requestNav, string $acc
         }, $html) ?? '';
         return preg_replace('/\b(id|aria-controls)="([a-z][a-z0-9_-]*)"/i', '$1="qs-nav-$2"', $html) ?? '';
     };
-    return '<button type="button" class="qs-launch" id="qs-launch" aria-controls="qs-panel" aria-haspopup="dialog" hidden>'
-        . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>دسترسی سریع</span></button>'
-        . '<dialog id="qs-panel" class="qs-panel" aria-labelledby="qs-title" hidden>'
+    // Group headings use the first permitted destination; children remain in the topbar only.
+    $topLevel = static function (string $html): string {
+        return preg_replace_callback('~<details class="nav-dropdown"><summary[^>]*>(.*?)<span class="arrow"[^>]*></span></summary><ul class="submenu"[^>]*>\s*<li><a href="([^"]+)".*?</details>~s',
+            static fn(array $m): string => '<a href="' . $m[2] . '">' . $m[1] . '</a>', $html) ?? '';
+    };
+    $mainItems = $topLevel($mainItems);
+    $requestNav = $topLevel($requestNav);
+    return '<aside id="qs-panel" class="qs-panel" aria-labelledby="qs-title">'
         . '<div class="qs-glow" aria-hidden="true"></div><header class="qs-head"><span class="qs-emblem" aria-hidden="true">✦</span>'
-        . '<div><strong id="qs-title">دسترسی سریع</strong><small>منوی سامانه</small></div>'
-        . '<button type="button" class="qs-close" aria-label="بستن دسترسی سریع">×</button></header>'
+        . '<div class="qs-heading"><strong id="qs-title">دسترسی سریع</strong><small>منوی سامانه</small></div>'
+        . '<button type="button" class="qs-toggle" aria-controls="qs-items" aria-expanded="true" aria-label="جمع کردن دسترسی سریع"><span aria-hidden="true">&gt;</span></button></header>'
         . '<label class="qs-search"><span class="qs-search-icon" aria-hidden="true">⌕</span><input type="search" placeholder="جست‌وجو در منو" aria-label="جست‌وجو در منو" autocomplete="off"></label>'
-        . '<div class="qs-scroll"><nav aria-label="بخش‌های سامانه"><p class="qs-caption">سامانه</p><ul class="qs-menu">' . $style($mainItems) . '</ul></nav>'
+        . '<div class="qs-scroll" id="qs-items"><nav aria-label="بخش‌های سامانه"><p class="qs-caption">سامانه</p><ul class="qs-menu">' . $style($mainItems) . '</ul></nav>'
         . '<section class="qs-center" aria-label="مرکز درخواست‌ها"><p class="qs-caption">مرکز درخواست‌ها</p>' . $style($requestNav) . '</section>'
         . '<nav aria-label="حساب کاربری"><p class="qs-caption">حساب کاربری</p><ul class="qs-menu">' . $style($accountItems) . '</ul></nav>'
-        . '<p class="qs-empty" role="status" hidden>موردی پیدا نشد</p></div><div class="qs-foot"><ul class="qs-menu">' . $style($logoutItem) . '</ul></div></dialog>';
+        . '<p class="qs-empty" role="status" hidden>موردی پیدا نشد</p></div><div class="qs-foot"><ul class="qs-menu">' . $style($logoutItem) . '</ul></div></aside>';
 }

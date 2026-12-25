@@ -28,17 +28,20 @@ require $root.'/lib/render.php';
 ob_start();
 render_header('Fixture', $mode==='guest' ? null : ['role'=>$mode==='limited'?'user':'primary_admin','username'=>'fixture','id'=>1]);
 $html=ob_get_clean();
-if (($argv[3] ?? '') === '--html') { echo $html . '<main><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
+if (($argv[3] ?? '') === '--html') { echo $html . '<main><button id="page-action" onclick="this.dataset.clicked=1">آزمایش صفحه</button><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
 if (in_array($mode,['guest','disabled'],true)) {
     verify_sidebar(!str_contains($html,'id="qs-panel"'),'no sidebar for guest or when disabled');
     exit;
 }
-$sidebar=substr($html,strpos($html,'<dialog id="qs-panel"'));
-verify_sidebar(str_contains($html,'</header><button type="button" class="qs-launch"'),'launcher outside existing header');
+preg_match('~<aside id="qs-panel".*?</aside>~s', $html, $parts);
+$sidebar=$parts[0] ?? '';
+verify_sidebar(str_contains($html,'</header><aside id="qs-panel"'),'docked sidebar outside existing header');
 verify_sidebar(str_contains($sidebar,'action="index.php"') && str_contains($sidebar,'name="csrf"') && str_contains($sidebar,'name="action" value="logout"'),'real POST logout with CSRF');
-verify_sidebar(str_contains($sidebar,'request-center.php?page=new-ticket') && str_contains($sidebar,'index.php?page=profile'),'both navigation contexts and account links');
-verify_sidebar(str_contains($sidebar,'hardware-inventory.php') === ($mode!=='limited'),'hardware inventory retains permissions');
-verify_sidebar(str_contains($sidebar,'index.php?page=settings') === ($mode!=='limited'),'management retains permissions');
+verify_sidebar(str_contains($sidebar,'>کار من</span>') && str_contains($sidebar,'index.php?page=profile'),'both navigation contexts and account links');
+verify_sidebar(!str_contains($sidebar,'<details') && !str_contains($sidebar,'ثبت درخواست جدید') && !str_contains($sidebar,'چارت‌ها'),'heading only, no submenu markup or labels');
+verify_sidebar(str_contains($sidebar,'>پشتیبانی</span>') === ($mode!=='limited'),'support retains permissions');
+verify_sidebar(str_contains($sidebar,'>مدیریت</span>') === ($mode!=='limited'),'management retains permissions');
+verify_sidebar(str_contains($sidebar,'hardware-inventory.php') === ($mode!=='limited'),'group heading uses first permitted destination');
 preg_match_all('/\bid="([^"]+)"/',$html,$matches);
 verify_sidebar(count($matches[1])===count(array_unique($matches[1])),'no duplicate IDs');
 verify_sidebar(str_contains(substr($html,0,strpos($html,'</header>')),'<nav class="navbar"'),'existing topbar menu remains');
