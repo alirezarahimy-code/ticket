@@ -135,6 +135,11 @@ final class RequestCenterRepository
         [$scopeSql, $scopeParams] = ticket_scope($user, 't');
         $clauses = [];
         $params = $scopeParams;
+        $metric = $filters['workspace_metric'] ?? null;
+        if (is_string($metric) && isset(self::WORKSPACE_METRIC_CONDITIONS[$metric])) {
+            $clauses[] = '(' . self::WORKSPACE_METRIC_CONDITIONS[$metric] . ')';
+        }
+
 
         $status = (string) ($filters['status'] ?? '');
         if (in_array($status, ['new', 'manager_review', 'assigned', 'in_progress', 'waiting_user', 'pending', 'resolved', 'closed', 'cancelled', 'rejected'], true)) {
@@ -330,6 +335,26 @@ final class RequestCenterRepository
         return $query->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
+    private const WORKSPACE_ACTIVE = 't.status NOT IN ("resolved", "closed", "cancelled", "rejected")';
+    private const WORKSPACE_METRIC_CONDITIONS = [
+        'active' => self::WORKSPACE_ACTIVE,
+        'unassigned' => 't.assigned_to IS NULL AND ' . self::WORKSPACE_ACTIVE,
+        'awaiting_assignment' => 't.status IN ("new", "manager_review")',
+        'waiting_user' => 't.status IN ("waiting_user", "pending")',
+        'awaiting_supervisor' => 't.status = "resolved"',
+        'closed' => 't.status = "closed"',
+        'rejected' => 't.status = "rejected"',
+        'overdue' => self::WORKSPACE_ACTIVE . ' AND t.sla_paused_at IS NULL AND (
+            t.due_at < NOW()
+            OR (t.first_response_at IS NULL AND t.ola_response_due_at < NOW())
+            OR t.ola_due_at < NOW()
+            OR t.ola_escalation_1_at < NOW()
+            OR t.ola_escalation_2_at < NOW()
+        )',
+        'due_soon' => self::WORKSPACE_ACTIVE . ' AND t.sla_paused_at IS NULL
+            AND t.due_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 24 HOUR)',
+    ];
+
     /**
      * Return scoped operational counters shared by supervisor/admin workspaces.
      * Every aggregate is constrained by the core ticket_scope() predicate.
@@ -355,34 +380,11 @@ final class RequestCenterRepository
             $where .= ($where === '' ? ' WHERE ' : ' AND ') . implode(' AND ', $conditions);
         }
 
-        $sql = 'SELECT
-                    COUNT(*) AS total,
-                    COALESCE(SUM(t.status NOT IN ("resolved", "closed", "cancelled", "rejected")), 0) AS active,
-                    COALESCE(SUM(t.assigned_to IS NULL AND t.status NOT IN ("resolved", "closed", "cancelled", "rejected")), 0) AS unassigned,
-                    COALESCE(SUM(t.status IN ("new", "manager_review")), 0) AS awaiting_assignment,
-                    COALESCE(SUM(t.status IN ("waiting_user", "pending")), 0) AS waiting_user,
-                    COALESCE(SUM(t.status = "resolved"), 0) AS awaiting_supervisor,
-                    COALESCE(SUM(t.status = "closed"), 0) AS closed,
-                    COALESCE(SUM(t.status = "rejected"), 0) AS rejected,
-                    COALESCE(SUM(
-                        t.status NOT IN ("resolved", "closed", "cancelled", "rejected")
-                        AND t.sla_paused_at IS NULL
-                        AND (
-                            (t.due_at IS NOT NULL AND t.due_at < NOW())
-                            OR (t.first_response_at IS NULL AND t.ola_response_due_at IS NOT NULL AND t.ola_response_due_at < NOW())
-                            OR (t.ola_due_at IS NOT NULL AND t.ola_due_at < NOW())
-                            OR (t.ola_escalation_1_at IS NOT NULL AND t.ola_escalation_1_at < NOW())
-                            OR (t.ola_escalation_2_at IS NOT NULL AND t.ola_escalation_2_at < NOW())
-                        )
-                    ), 0) AS overdue,
-                    COALESCE(SUM(
-                        t.status NOT IN ("resolved", "closed", "cancelled", "rejected")
-                        AND t.sla_paused_at IS NULL
-                        AND t.due_at IS NOT NULL
-                        AND t.due_at >= NOW()
-                        AND t.due_at <= DATE_ADD(NOW(), INTERVAL 24 HOUR)
-                    ), 0) AS due_soon
-                FROM tickets t ' . $where;
+        $select = ['COUNT(*) AS total'];
+        foreach (self::WORKSPACE_METRIC_CONDITIONS as $name => $condition) {
+            $select[] = "COALESCE(SUM($condition), 0) AS $name";
+        }
+        $sql = 'SELECT ' . implode(', ', $select) . ' FROM tickets t ' . $where;
         $query = $this->pdo->prepare($sql);
         $query->execute($params);
         $row = $query->fetch(PDO::FETCH_ASSOC) ?: [];

@@ -54,6 +54,7 @@ render_header('فضای کاری سوپروایزر', $user);
 .rc-supervisor-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
 .rc-supervisor-stat{position:relative;min-height:104px;padding:16px 18px;overflow:hidden;background:var(--white,#fffdf8);border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 18px rgba(65,70,44,.06)}
 .rc-supervisor-stat:before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:var(--navy-2)}
+.rc-supervisor-stat:hover,.rc-supervisor-stat:focus-visible{border-color:var(--navy-2);text-decoration:underline}
 .rc-supervisor-stat strong{display:block;font-size:28px;line-height:1.45;font-weight:800;color:var(--navy-2);font-variant-numeric:tabular-nums}
 .rc-supervisor-stat span{display:block;color:var(--muted);font-size:12px}
 .rc-supervisor-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
@@ -86,15 +87,15 @@ render_header('فضای کاری سوپروایزر', $user);
 <script src="modules/request-center/Assets/request-center.js" defer></script>
 <section class="heading"><div><h1>فضای کاری سوپروایزر</h1><p>پایش درخواست‌های حوزهٔ نظارت، موارد خارج از تعهد و درخواست‌های منتظر تصمیم.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="button secondary" href="request-center.php?workspace=supervisor&amp;calendar=1">تقویم موعدها</a><a class="button" href="request-center.php?page=supervisor">ورود به صف تصمیم‌ها</a><a class="button secondary" href="request-center.php?action=export_decisions">خروجی Excel تصمیمات</a><?php if (user_can($user, 'queue.view')): ?><a class="button secondary" href="request-center.php?page=queue&amp;queue=overdue">پیگیری موارد معوق</a><a class="button secondary" href="request-center.php?page=queue&amp;queue=unassigned">درخواست‌های بدون مسئول</a><?php endif; ?></div></section>
 <section class="rc-supervisor-grid">
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['total']) ?></strong><span>کل درخواست‌های تحت نظارت</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['active']) ?></strong><span>در گردش</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['overdue']) ?></strong><span>خارج از SLA/OLA</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['awaiting_supervisor']) ?></strong><span>منتظر تصمیم نهایی</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['unassigned']) ?></strong><span>بدون مسئول</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['awaiting_assignment']) ?></strong><span>منتظر ارجاع</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['waiting_user']) ?></strong><span>منتظر پاسخ کاربر</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['due_soon']) ?></strong><span>موعد در ۲۴ ساعت آینده</span></div>
-<div class="rc-supervisor-stat"><strong><?= number_format($summary['rejected']) ?></strong><span>ردشده</span></div>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=total"><strong><?= number_format($summary['total']) ?></strong><span>کل درخواست‌های تحت نظارت</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=active"><strong><?= number_format($summary['active']) ?></strong><span>در گردش</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=overdue"><strong><?= number_format($summary['overdue']) ?></strong><span>خارج از SLA/OLA</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=awaiting_supervisor"><strong><?= number_format($summary['awaiting_supervisor']) ?></strong><span>منتظر تصمیم نهایی</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=unassigned"><strong><?= number_format($summary['unassigned']) ?></strong><span>بدون مسئول</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=awaiting_assignment"><strong><?= number_format($summary['awaiting_assignment']) ?></strong><span>منتظر ارجاع</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=waiting_user"><strong><?= number_format($summary['waiting_user']) ?></strong><span>منتظر پاسخ کاربر</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=due_soon"><strong><?= number_format($summary['due_soon']) ?></strong><span>موعد در ۲۴ ساعت آینده</span></a>
+<a class="rc-supervisor-stat" href="request-center.php?workspace=supervisor&amp;metric=rejected"><strong><?= number_format($summary['rejected']) ?></strong><span>ردشده</span></a>
 </section>
 <section class="card rc-supervisor-workload">
 <h2>توزیع بار جاری کارشناسان</h2>

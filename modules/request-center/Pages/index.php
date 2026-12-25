@@ -98,6 +98,10 @@ if ((string) ($_GET['calendar'] ?? '') === '1') {
     exit;
 }
 
+if (isset($_GET['metric']) && !isset($_GET['id'])) {
+    require __DIR__ . '/workspace-metric.php';
+}
+
 // Dedicated role workspaces are routed before the generic requester/agent list.
 if ($workspace === 'admin') {
     require __DIR__ . '/admin.php';
@@ -158,6 +162,7 @@ render_header('مرکز درخواست‌ها — ' . $workspaceTitle, $user);
 .rc-workspace-tabs a.active{background:var(--navy);border-color:var(--navy);color:#fff}
 .workspace-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
 .workspace-metric{background:var(--white,#fffdf8);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.workspace-metric:hover,.workspace-metric:focus-visible{border-color:var(--navy-2);text-decoration:underline}
 .workspace-metric strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}
 .workspace-metric span{font-size:12px;color:var(--muted)}
 @media(max-width:700px){.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -326,7 +331,7 @@ $metricItems = $workspace === 'requester'
 ?>
 <section class="workspace-metrics" aria-label="خلاصه وضعیت فضای کاری">
 <?php foreach ($metricItems as [$metricKey, $metricLabel]): ?>
-<div class="workspace-metric"><strong><?= number_format($workspaceSummary[$metricKey] ?? 0) ?></strong><span><?= $escape($metricLabel) ?></span></div>
+<a class="workspace-metric" href="<?= $escape($workspaceUrl . '&metric=' . $metricKey) ?>"><strong><?= number_format($workspaceSummary[$metricKey] ?? 0) ?></strong><span><?= $escape($metricLabel) ?></span></a>
 <?php endforeach; ?>
 </section>
 <?php endif; ?>

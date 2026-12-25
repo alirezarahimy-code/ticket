@@ -111,6 +111,22 @@ $adminStatusLabels = [
     'pending' => 'در انتظار پاسخ کاربر', 'resolved' => 'حل‌شده', 'closed' => 'بسته‌شده',
     'cancelled' => 'لغوشده', 'rejected' => 'ردشده',
 ];
+$adminDateTime = static function (mixed $value): string {
+    return $value ? fa_digits_text(jalali_date((string) $value)) ?: '—' : '—';
+};
+$adminStatusTones = [
+    'new'=>'blue', 'manager_review'=>'amber', 'assigned'=>'violet', 'in_progress'=>'cyan',
+    'waiting_user'=>'rose', 'pending'=>'rose', 'resolved'=>'green', 'closed'=>'slate',
+    'cancelled'=>'orange', 'rejected'=>'red',
+];
+$adminEventTones = [
+    'created'=>'blue', 'assigned'=>'violet', 'assignment_changed'=>'violet', 'claimed'=>'cyan',
+    'status_changed'=>'amber', 'bulk_status_changed'=>'amber', 'priority_changed'=>'orange',
+    'reply'=>'cyan', 'internal_note'=>'slate', 'rated'=>'green', 'supervisor_approved'=>'green',
+    'supervisor_rework'=>'rose', 'supervisor_reopened'=>'blue', 'ticket_rejected'=>'red',
+    'cancellation_requested'=>'orange', 'cancellation_approved'=>'green', 'cancellation_rejected'=>'red',
+    'auto_closed'=>'slate', 'due_date_changed'=>'amber', 'sla_alert'=>'red', 'ola_alert'=>'rose',
+];
 // فقط مقصدهایی را نشان بده که همین حساب مجوز ورود به آن‌ها را دارد؛
  // وجود نقش primary_admin به‌تنهایی جایگزین مجوزهای مستقل صف/نظارت/گزارش نیست.
 $adminLinks = [
@@ -157,9 +173,10 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 <style>
 .rc-admin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
 .rc-admin-stat{background:var(--white,#fffdf8);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0;min-height:94px;box-shadow:0 3px 12px rgba(65,70,44,.06)}
+.rc-admin-stat:hover,.rc-admin-stat:focus-visible{border-color:var(--navy-2);text-decoration:underline}
 .rc-admin-stat strong{display:block;font-size:27px;line-height:1.4;font-variant-numeric:tabular-nums}
 .rc-admin-stat span{color:var(--muted);font-size:12px}
-.rc-admin-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:16px}
+.rc-admin-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,230px);gap:16px}
 .rc-admin-layout>*{min-width:0}
 .rc-admin-links{display:grid;gap:10px;align-content:start}
 .rc-admin-link{display:block;background:var(--white,#fffdf8);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;transition:border-color .15s,transform .15s,box-shadow .15s}
@@ -167,8 +184,22 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 .rc-admin-link:hover{border-color:var(--navy-2);box-shadow:0 5px 16px rgba(65,70,44,.09);transform:translateY(-1px);text-decoration:none}
 .rc-admin-table{width:100%;border-collapse:collapse;min-width:620px}
 .rc-admin-table th,.rc-admin-table td{padding:11px 12px;text-align:right;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.rc-admin-table th{font-size:12px;color:var(--muted);background:#faf7ec;white-space:nowrap}
-.rc-admin-table tbody tr:hover{background:#f8fbfc}
+.rc-admin-table th{font-size:12px;color:var(--muted);background:var(--paper);white-space:nowrap}
+.rc-admin-table tbody tr:hover{background:var(--teal-light)}
+.rc-admin-table td{vertical-align:middle}
+.rc-admin-recent{padding:16px;min-width:0}
+.rc-admin-recent .rc-admin-table{min-width:640px}
+.rc-admin-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.rc-admin-scroll:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.rc-admin-recent .rc-admin-table th,.rc-admin-recent .rc-admin-table td{padding:9px 10px}
+.rc-admin-table td.rc-nowrap,.rc-nowrap time{white-space:nowrap}
+.rc-admin-links .rc-admin-link{padding:10px 12px;font-size:13px;line-height:1.55}
+.rc-admin-badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#e8edf3;color:#354458;font-size:12px;font-weight:700;white-space:nowrap}
+.rc-tone-blue{background:#dbeafe;color:#1e40af}.rc-tone-amber{background:#fef3c7;color:#854d0e}
+.rc-tone-violet{background:#ede9fe;color:#5b21b6}.rc-tone-cyan{background:#cffafe;color:#155e75}
+.rc-tone-rose{background:#fce7f3;color:#9d174d}.rc-tone-green{background:#dcfce7;color:#166534}
+.rc-tone-orange{background:#ffedd5;color:#9a3412}.rc-tone-red{background:#fee2e2;color:#991b1b}
+
 .rc-admin-page form label{display:grid;gap:5px;min-width:150px;font-size:12px;color:var(--muted)}
 .rc-admin-page form input:not([type=hidden]):not([type=checkbox]),.rc-admin-page form select,.rc-admin-page form textarea{max-width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--white,#fffdf8);font:inherit;font-size:12px}
 .rc-admin-page form input:focus,.rc-admin-page form select:focus,.rc-admin-page form textarea:focus{outline:0;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(37,107,86,.14)}
@@ -178,6 +209,7 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 .heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px;flex-wrap:wrap}
 .heading h1{font-size:23px;margin:0;line-height:1.45;letter-spacing:-.25px}
 .heading p{margin:4px 0 0;color:var(--muted)}
+@media(max-width:1050px){.rc-admin-layout{grid-template-columns:1fr}}
 @media(max-width:850px){.rc-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rc-admin-layout{grid-template-columns:1fr}}
 @media(max-width:480px){.rc-admin-grid{grid-template-columns:1fr 1fr}.rc-admin-stat strong{font-size:22px}}
 </style>
@@ -186,18 +218,18 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 <script src="modules/request-center/Assets/request-center.js" defer></script>
 <section class="heading"><div><h1>مدیریت مرکز درخواست‌ها</h1><p>نمای عملیاتی و میان‌برهای پیکربندی ماژول؛ دسترسی داده‌ها همچنان تابع سیاست دامنهٔ هسته است.</p></div><a class="button" href="request-center.php?page=new-ticket">ثبت درخواست</a></section>
 <section class="rc-admin-grid" aria-label="شاخص‌های کلیدی">
-<div class="rc-admin-stat"><strong><?= number_format($summary['total']) ?></strong><span>کل درخواست‌های قابل مشاهده</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['active']) ?></strong><span>درخواست‌های در گردش</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['overdue']) ?></strong><span>خارج از SLA/OLA</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['unassigned']) ?></strong><span>بدون مسئول</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['awaiting_assignment']) ?></strong><span>در انتظار ارجاع</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['awaiting_supervisor']) ?></strong><span>در انتظار بررسی سوپروایزر</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['closed']) ?></strong><span>بسته‌شده</span></div>
-<div class="rc-admin-stat"><strong><?= number_format($summary['rejected']) ?></strong><span>ردشده</span></div>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=total"><strong><?= number_format($summary['total']) ?></strong><span>کل درخواست‌های قابل مشاهده</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=active"><strong><?= number_format($summary['active']) ?></strong><span>درخواست‌های در گردش</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=overdue"><strong><?= number_format($summary['overdue']) ?></strong><span>خارج از SLA/OLA</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=unassigned"><strong><?= number_format($summary['unassigned']) ?></strong><span>بدون مسئول</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=awaiting_assignment"><strong><?= number_format($summary['awaiting_assignment']) ?></strong><span>در انتظار ارجاع</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=awaiting_supervisor"><strong><?= number_format($summary['awaiting_supervisor']) ?></strong><span>در انتظار بررسی سوپروایزر</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=closed"><strong><?= number_format($summary['closed']) ?></strong><span>بسته‌شده</span></a>
+<a class="rc-admin-stat" href="request-center.php?workspace=admin&amp;metric=rejected"><strong><?= number_format($summary['rejected']) ?></strong><span>ردشده</span></a>
 </section>
 <div class="rc-admin-layout">
-<section class="card" style="padding:16px">
-<h2>آخرین درخواست‌های به‌روزشده</h2>
+<section class="card rc-admin-recent" aria-labelledby="rc-admin-recent-title">
+<h2 id="rc-admin-recent-title">آخرین درخواست‌های به‌روزشده</h2>
 <form method="get" action="request-center.php" style="display:flex;gap:9px;flex-wrap:wrap;align-items:end;margin:12px 0 16px">
 <input type="hidden" name="workspace" value="admin">
 <label>جست‌وجو<input type="search" name="recent_q" maxlength="100" value="<?= $escapeAdmin($adminRecentFilters['q']) ?>" placeholder="شماره یا عنوان"></label>
@@ -207,9 +239,9 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 <button class="button" type="submit">جست‌وجو</button><a class="button secondary" href="request-center.php?workspace=admin">پاک‌کردن</a>
 </form>
 <?php if (!$recent['rows']): ?><p class="muted">درخواستی در محدودهٔ دسترسی وجود ندارد.</p><?php else: ?>
-<div style="overflow-x:auto"><table class="rc-admin-table"><thead><tr><th>درخواست</th><th>مسئول</th><th>وضعیت</th><th>موعد SLA</th></tr></thead><tbody>
+<div class="rc-admin-scroll" tabindex="0" role="region" aria-labelledby="rc-admin-recent-title"><table class="rc-admin-table"><thead><tr><th>درخواست</th><th>مسئول</th><th>وضعیت</th><th>آخرین به‌روزرسانی</th><th>موعد SLA</th></tr></thead><tbody>
 <?php foreach ($recent['rows'] as $row): ?>
-<tr><td><a href="request-center.php?<?= $escapeAdmin(http_build_query(array_merge(['page' => 'ticket', 'id' => (int) $row['id'], 'workspace' => 'admin'], $adminRecentFilters))) ?>"><?= $escapeAdmin($row['ticket_no'] ?: ('#' . $row['id'])) ?> · <?= $escapeAdmin($row['subject']) ?></a></td><td><?= $escapeAdmin($row['assignee_name'] ?: 'بدون مسئول') ?></td><td><?= $escapeAdmin($adminStatusLabels[(string) $row['status']] ?? $row['status']) ?></td><td><?= $escapeAdmin($row['due_at'] ?: '—') ?></td></tr>
+<tr><td><a href="request-center.php?<?= $escapeAdmin(http_build_query(array_merge(['page' => 'ticket', 'id' => (int) $row['id'], 'workspace' => 'admin'], $adminRecentFilters))) ?>"><?= $escapeAdmin($row['ticket_no'] ?: ('#' . $row['id'])) ?> · <?= $escapeAdmin($row['subject']) ?></a></td><td><?= $escapeAdmin($row['assignee_name'] ?: 'بدون مسئول') ?></td><td><span class="rc-admin-badge rc-tone-<?= $adminStatusTones[$row['status']] ?? 'slate' ?>"><?= $escapeAdmin($adminStatusLabels[(string) $row['status']] ?? $row['status']) ?></span></td><td class="rc-nowrap"><bdi dir="ltr"><?= $escapeAdmin($adminDateTime($row['updated_at'])) ?></bdi></td><td class="rc-nowrap"><bdi dir="ltr"><?= $escapeAdmin($adminDateTime($row['due_at'])) ?></bdi></td></tr>
 <?php endforeach; ?>
 </tbody></table></div>
 <?php endif; ?>
@@ -317,11 +349,11 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 <div style="overflow-x:auto"><table class="rc-admin-table"><thead><tr><th>زمان</th><th>درخواست</th><th>رخداد</th><th>عامل</th><th>تغییر وضعیت</th></tr></thead><tbody>
 <?php foreach ($adminAuditRows as $event): ?>
 <tr>
-<td><?= $escapeAdmin($event['created_at']) ?></td>
+<td class="rc-nowrap"><bdi dir="ltr"><?= $escapeAdmin($adminDateTime($event['created_at'])) ?></bdi></td>
 <td><a href="request-center.php?page=ticket&amp;id=<?= (int) $event['ticket_id'] ?>&amp;workspace=admin"><?= $escapeAdmin($event['ticket_no'] ?: ('#' . $event['ticket_id'])) ?> · <?= $escapeAdmin($event['subject']) ?></a></td>
-<td><?= $escapeAdmin($adminAuditLabels[(string) $event['event_type']] ?? $event['event_type']) ?></td>
+<td><span class="rc-admin-badge rc-tone-<?= $adminEventTones[$event['event_type']] ?? 'slate' ?>"><?= $escapeAdmin($adminAuditLabels[(string) $event['event_type']] ?? $event['event_type']) ?></span></td>
 <td><?= $escapeAdmin($event['actor_name'] ?: 'سامانه') ?></td>
-<td><?= $escapeAdmin($event['from_status'] ?: '—') ?> ← <?= $escapeAdmin($event['to_status'] ?: '—') ?></td>
+<td><?= $escapeAdmin(($adminStatusLabels[$event['from_status']] ?? $event['from_status']) ?: '—') ?> ← <?= $escapeAdmin(($adminStatusLabels[$event['to_status']] ?? $event['to_status']) ?: '—') ?></td>
 </tr>
 <?php endforeach; ?>
 </tbody></table></div>
@@ -334,7 +366,7 @@ render_header('مدیریت مرکز درخواست‌ها', $user);
 <div style="overflow-x:auto"><table class="rc-admin-table"><thead><tr><th>زمان</th><th>عملیات</th><th>عامل</th><th>نتیجه</th></tr></thead><tbody>
 <?php foreach ($adminConfigAuditRows as $event): ?>
 <tr>
-<td><?= $escapeAdmin($event['created_at']) ?></td>
+<td class="rc-nowrap"><bdi dir="ltr"><?= $escapeAdmin($adminDateTime($event['created_at'])) ?></bdi></td>
 <td><?= $escapeAdmin($adminAuditLabels[(string) $event['action_code']] ?? $event['action_code']) ?></td>
 <td><?= $escapeAdmin($event['actor_name'] ?: 'سامانه') ?></td>
 <td><?= $escapeAdmin(['success' => 'موفق', 'failure' => 'ناموفق', 'denied' => 'ردشده', 'unknown' => 'نامشخص'][(string) $event['result']] ?? $event['result']) ?></td>

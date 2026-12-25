@@ -574,12 +574,10 @@ def test_independent_post_runner_establishes_authenticated_user_context():
     assert bootstrap < authenticated_user < provider_load < dispatch
     assert "Request Center POST failed [action=" in handler
 
-def test_ticket_notification_targets_use_the_core_notifications_page():
-    # مرکز درخواست‌ها سامانهٔ مستقلی است و هیچ اثری در سامانهٔ اصلی ندارد؛
-    # اعلان تیکت از طریق صفحهٔ اعلان‌های هسته باز می‌شود.
+def test_ticket_notifications_link_to_the_independent_detail_page():
     notifications = source("lib/notify-users.php")
+    assert "return 'request-center.php?page=ticket&id=' . $ticketId;" in notifications
     assert "return 'index.php?page=notifications';" in notifications
-    assert "return 'request-center.php?page=ticket&id=' . (int) $notification['ticket_id'];" not in notifications
 
 
 def test_core_has_no_request_center_references():
@@ -587,7 +585,7 @@ def test_core_has_no_request_center_references():
     # کارت‌ها/فهرست داشبورد و نتایج جست‌وجوی سراسری برگشت؛ پنج لینک پشتیبانی و پل‌های ۳۰۲ سازگاری ماندند.
     # ممنوعیتِ ارجاع هسته به فایل‌های ماژول در بقیهٔ هسته همچنان برقرار است.
     # (governance.php/ola.php/knowledge در ۲۰۲۶-۱۱-۱۴ به ماژول منتقل شدند؛ دیگر هسته‌ای نیستند.)
-    for path in ("chatbot.php", "assets/app.js", "lib/notify-users.php"):
+    for path in ("chatbot.php", "assets/app.js"):
         assert "request-center.php" not in source(path)
     # جست‌وجوی سراسری دوباره ورودی‌های مرکز درخواست‌ها را در کاتالوگ دارد (تصمیم مالک ۲۰۲۶-۱۱-۱۰).
     catalog = source("global-search.php")

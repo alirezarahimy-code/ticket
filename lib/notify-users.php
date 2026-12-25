@@ -41,9 +41,12 @@ function notification_target_url(array $notification): string
             ? food_order_cancel_inbox_url()
             : 'index.php?page=dashboard#food-cancel-requests';
     }
-    if (!empty($notification['ticket_id'])) {
-        // مرکز درخواست‌ها سامانهٔ مستقلی است؛ سامانهٔ اصلی فقط فهرست اعلان‌ها را نگه می‌دارد.
-        return 'index.php?page=notifications';
+    $ticketId = (int) ($notification['ticket_id'] ?? 0);
+    if ($ticketId > 0) {
+        return 'request-center.php?page=ticket&id=' . $ticketId;
+    }
+    if ($type === 'system_health_alert') {
+        return 'index.php?page=system-health';
     }
     return 'index.php?page=notifications';
 }
