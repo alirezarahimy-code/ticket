@@ -8,7 +8,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'ticket-update-1.63.13-quick-sidebar-preview-r8-20261206.zip'
+NAME = 'ticket-update-1.63.13-quick-sidebar-preview-r9-20261206.zip'
 
 
 def digest(data):
@@ -39,6 +39,10 @@ def build(base):
             request_center_render_navigation($user, $menuLink, $menuIcon);
         }
         if (!$isRequestCenterEntry || $sidebarEnabled) {''')
+    change("if (user_can($user, 'reports.view')) {", "if (!$sidebarEnabled && user_can($user, 'reports.view')) {")
+    change("$submenuLink('index.php?page=activity-log', 'لاگ سامانه')",
+           "$submenuLink('index.php?page=activity-log', "
+           "(!$sidebarEnabled || user_can($user, 'logs.view')) ? 'لاگ سامانه' : 'فعالیت کاربران و ممیزی')")
     begin = "        $menuItems[] = '<li class=\"logout\"><form method=\"post\" class=\"logout-form\">"
     if shell.count(begin) != 1:
         raise ValueError('Expected the stock logout form.')
@@ -61,7 +65,7 @@ def build(base):
              'assets/quick-sidebar.css': (source/'quick-sidebar.css').read_bytes(),
              'assets/quick-sidebar.js': (source/'quick-sidebar.js').read_bytes(),
              'docs/QUICK-SIDEBAR-PREVIEW-FA.md': (source/'INSTALL-FA.md').read_bytes()}
-    manifest = dict(name=NAME[:-4],version='1.63.13',requires_version='1.63.13',revision='quick-sidebar-preview-8',
+    manifest = dict(name=NAME[:-4],version='1.63.13',requires_version='1.63.13',revision='quick-sidebar-preview-9',
                     title='پیش‌نمایش سایدبار دسترسی سریع روی ۱٫۶۳٫۱۳ R8',
                     description='Optional navigation UI for the R8 shell. No database migrations.',
                     release_status='STAGING_CANDIDATE',files=sorted(files),
