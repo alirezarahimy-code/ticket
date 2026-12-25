@@ -3,8 +3,8 @@ declare(strict_types=1);
 // Run against an isolated assembled R8 + sidebar tree, never a production bootstrap.
 $root = $argv[1];
 $mode = $argv[2] ?? 'main';
-if ($mode === 'center') define('REQUEST_CENTER_INDEPENDENT_ENTRY',true);
-function cfg($key,$default=null){return $key==='app.quick_sidebar_enabled' && ($GLOBALS['mode']??'')==='disabled' ? false : $default;}
+if (in_array($mode, ['center','center-limited','center-disabled'], true)) define('REQUEST_CENTER_INDEPENDENT_ENTRY',true);
+function cfg($key,$default=null){return $key==='app.quick_sidebar_enabled' && in_array(($GLOBALS['mode']??''), ['disabled','center-disabled'], true) ? false : $default;}
 function setting($key,$default=null){return $default;}
 function take_flash(){return [];}
 function valid_choice($value,$options,$default){return $value;}
@@ -26,18 +26,26 @@ function verify_sidebar(bool $ok,string $text){if(!$ok) throw new RuntimeExcepti
 define("APP_ROOT",$root);
 require $root.'/lib/render.php';
 ob_start();
-render_header('Fixture', $mode==='guest' ? null : ['role'=>match($mode){'limited'=>'user','backup'=>'backup_operator','audit'=>'audit_operator',default=>'primary_admin'},'username'=>'fixture','id'=>1]);
+render_header('Fixture', $mode==='guest' ? null : ['role'=>match($mode){'limited','center-limited'=>'user','backup'=>'backup_operator','audit'=>'audit_operator',default=>'primary_admin'},'username'=>'fixture','id'=>1]);
 $html=ob_get_clean();
 if (($argv[3] ?? '') === '--html') { echo $html . '<main><button id="page-action" onclick="this.dataset.clicked=1">آزمایش صفحه</button><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
-if (in_array($mode,['guest','disabled'],true)) {
+if (in_array($mode,['guest','disabled','center-disabled'],true)) {
     verify_sidebar(!str_contains($html,'id="qs-panel"'),'no sidebar for guest or when disabled');
-    if ($mode==='disabled') verify_sidebar(str_contains($html,'<nav class="navbar"'),'fallback topbar menu');
+    if ($mode!=='guest') verify_sidebar(str_contains($html,'<nav class="navbar"'),'fallback topbar menu');
     exit;
 }
 preg_match('~<aside id="qs-panel".*?</aside>~s', $html, $parts);
 $sidebar=$parts[0] ?? '';
 verify_sidebar(str_contains($html,'</header><aside id="qs-panel"'),'docked sidebar outside existing header');
 verify_sidebar(str_contains($sidebar,'action="index.php"') && str_contains($sidebar,'name="csrf"') && str_contains($sidebar,'name="action" value="logout"'),'real POST logout with CSRF');
+if (in_array($mode, ['center','center-limited'], true)) {
+    verify_sidebar(str_contains($sidebar, 'qs-nav-rc-menu-work') && str_contains($sidebar, 'request-center.php?page=new-ticket'), 'request-center work tree replaces main menu');
+    verify_sidebar(str_contains($sidebar, '>بازگشت به سامانه</span>') && !str_contains($sidebar, 'index.php?page=backup') && !str_contains($sidebar, 'hardware-inventory.php'), 'back link present; no main menu entries');
+    verify_sidebar(str_contains($sidebar, 'qs-nav-rc-menu-admin') === ($mode==='center'), 'request-center management respects permissions');
+    verify_sidebar(str_contains($sidebar, 'request-center.php?page=reports') === ($mode==='center'), 'request-center report follows permissions');
+    verify_sidebar(!str_contains(substr($html,0,strpos($html,'</header>')),'<nav'), 'no topbar menu in request center');
+    exit;
+}
 verify_sidebar(str_contains($sidebar,'href="request-center.php"') && !str_contains($sidebar,'request-center.php?') && !str_contains($sidebar,'>کار من</span>'),'request center entry only');
 verify_sidebar(!str_contains($sidebar,'page=profile') && !str_contains($sidebar,'page=release-notes'),'no profile, theme selector or release notes in sidebar');
 verify_sidebar(!str_contains($sidebar,'index.php?page=reports'), 'request-center report not duplicated');
