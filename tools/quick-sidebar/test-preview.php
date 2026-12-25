@@ -3,9 +3,9 @@ declare(strict_types=1);
 // Run against an isolated assembled R8 + sidebar tree, never a production bootstrap.
 $root = $argv[1];
 $mode = $argv[2] ?? 'main';
-if (in_array($mode, ['center','center-limited','center-disabled'], true)) define('REQUEST_CENTER_INDEPENDENT_ENTRY',true);
+if (in_array($mode, ['center','center-limited','center-disabled','center-topbar'], true)) define('REQUEST_CENTER_INDEPENDENT_ENTRY',true);
 function cfg($key,$default=null){return $key==='app.quick_sidebar_enabled' && in_array(($GLOBALS['mode']??''), ['disabled','center-disabled'], true) ? false : $default;}
-function setting($key,$default=null){return $default;}
+function setting($key,$default=null){return $key==='app_navigation_style' && in_array($GLOBALS['mode'], ['topbar','center-topbar'], true) ? 'topbar' : $default;}
 function take_flash(){return [];}
 function valid_choice($value,$options,$default){return $value;}
 function notification_header_summary(...$unused){return ['unread'=>3,'latest'=>1];}
@@ -29,7 +29,7 @@ ob_start();
 render_header('Fixture', $mode==='guest' ? null : ['role'=>match($mode){'limited','center-limited'=>'user','backup'=>'backup_operator','audit'=>'audit_operator',default=>'primary_admin'},'username'=>'fixture','id'=>1]);
 $html=ob_get_clean();
 if (($argv[3] ?? '') === '--html') { echo $html . '<main><button id="page-action" onclick="this.dataset.clicked=1">آزمایش صفحه</button><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
-if (in_array($mode,['guest','disabled','center-disabled'],true)) {
+if (in_array($mode,['guest','disabled','center-disabled','topbar','center-topbar'],true)) {
     verify_sidebar(!str_contains($html,'id="qs-panel"'),'no sidebar for guest or when disabled');
     if ($mode!=='guest') verify_sidebar(str_contains($html,'<nav class="navbar"'),'fallback topbar menu');
     exit;

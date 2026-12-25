@@ -30,3 +30,20 @@ function quick_sidebar_render(string $mainItems, string $logoutItem, ?string $re
         . '<div class="qs-scroll" id="qs-items"><p class="qs-caption">' . $label . '</p>' . $style($navigation)
         . '<p class="qs-empty" role="status" hidden>موردی پیدا نشد</p></div><div class="qs-foot"><ul class="qs-menu">' . $style($logoutItem) . '</ul></div></aside><div id="qs-tooltip" class="qs-tooltip" aria-hidden="true" hidden></div>';
 }
+
+/** General Settings card; visibility and POST permission are enforced by their callers. */
+function quick_sidebar_settings_card(): string
+{
+    $card = '<section class="card form-card" id="app-navigation-settings"><h2>نوع منوی سامانه</h2>'
+        . '<p class="muted">این انتخاب برای همهٔ کاربران سامانه اعمال می‌شود.</p>';
+    if (!(bool) cfg('app.quick_sidebar_enabled', true)) {
+        return $card . '<p>سایدبار در پیکربندی سرور غیرفعال است. منوی قبلی فعال است.</p></section>';
+    }
+    $topbar = setting('app_navigation_style', 'sidebar') === 'topbar';
+    return $card . '<form method="post">' . csrf_field()
+        . '<input type="hidden" name="action" value="save_settings"><input type="hidden" name="settings_section" value="navigation_style">'
+        . '<fieldset><legend>چیدمان ناوبری</legend>'
+        . '<label class="switch-row"><input type="radio" name="app_navigation_style" value="topbar" required' . ($topbar ? ' checked' : '') . '> منوی قبلی سامانه (بالای صفحه)</label>'
+        . '<label class="switch-row"><input type="radio" name="app_navigation_style" value="sidebar"' . ($topbar ? '' : ' checked') . '> سایدبار جدید سامانه</label></fieldset>'
+        . '<button class="button" type="submit">ذخیره نوع منو</button></form></section>';
+}
