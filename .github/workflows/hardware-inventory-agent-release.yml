@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'downloads/*hardware-inventory*r25-cutover-r7*'
+      - 'downloads/*hardware-inventory*r25-cutover-r8*'
       - '.github/workflows/hardware-inventory-agent-release.yml'
-      - 'tools/hwi_cutover/verify_hwi_r7.py'
+      - 'tools/hwi_cutover/verify_hwi_r8.py'
 permissions: read-all
 jobs:
   verify:
@@ -13,4 +13,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify immutable ZIP and migration layout
-        run: python3 tools/hwi_cutover/verify_hwi_r7.py downloads/ticket-update-1.63.13-hardware-inventory-r25-cutover-r7-20261206.zip
+        run: python3 tools/hwi_cutover/verify_hwi_r8.py downloads/ticket-update-1.63.13-hardware-inventory-r25-cutover-r8-20261206.zip
