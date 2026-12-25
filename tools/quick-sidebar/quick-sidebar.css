@@ -5,6 +5,23 @@
 background:
   linear-gradient(140deg,#ffe2a124,transparent 34% 68%,#d7a74f26),
   linear-gradient(155deg,color-mix(in srgb,var(--navy-2) 88%,#253742) 0%,color-mix(in srgb,var(--navy) 67%,#b68b43) 37%,color-mix(in srgb,var(--navy) 85%,#1d3540) 72%,#243d47 100%);box-shadow:var(--shadow)}
+/* Frosted tint; opacity is on the background, not on the menu text or controls. */
+@supports (backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)) {
+  .qs-panel{
+    -webkit-backdrop-filter:blur(14px) saturate(120%);
+    backdrop-filter:blur(14px) saturate(120%);
+    background:linear-gradient(148deg,#285448ed,#635237ed 50%,#192e36ed);
+    background:linear-gradient(140deg,#ffe2a120,transparent 34% 68%,#d7a74f20),
+      linear-gradient(155deg,color-mix(in srgb,var(--navy-2) 91%,transparent),color-mix(in srgb,var(--navy) 65%,#b68b43 26%) 37%,color-mix(in srgb,var(--navy) 76%,#1d3540 15%) 72%,#243d47eb);
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  .qs-panel.qs-motion{transition:width .42s cubic-bezier(.22,.8,.22,1)}
+  body:not(.qs-collapsed) .qs-panel.qs-motion :is(.qs-heading,.qs-search,.qs-caption,.qs-menu a>span,.qs-menu summary>span:not(.qs-arrow),.qs-logout-link>span){
+    animation:qs-reveal .28s ease-out .09s both;
+  }
+}
+@keyframes qs-reveal{from{opacity:0}to{opacity:1}}
 .qs-panel .qs-head{display:flex;align-items:center;gap:13px;padding:19px 18px 12px;flex:none}
 .qs-panel .qs-head strong{display:block;font-size:1.15rem}.qs-panel .qs-head small{display:block;color:var(--qs-muted)}
 .qs-panel .qs-toggle{margin-inline-start:auto;cursor:pointer;width:40px;height:40px;border:1px solid var(--qs-line);border-radius:13px;background:#ffffff20;color:#fff;font:inherit;font-size:24px}

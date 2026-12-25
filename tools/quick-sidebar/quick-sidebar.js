@@ -78,6 +78,7 @@
   };
   setCollapsed(saved == null ? narrow.matches : saved === 'true');
   const changeState = collapsed => {
+    panel.classList.add('qs-motion');
     if (collapsed && panel.contains(document.activeElement)
         && document.activeElement.matches('input, .qs-submenu a')) toggle.focus({preventScroll:true});
     setCollapsed(collapsed);
