@@ -8,11 +8,11 @@ background:
 /* Frosted tint; opacity is on the background, not on the menu text or controls. */
 @supports (backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px)) {
   .qs-panel{
-    -webkit-backdrop-filter:blur(14px) saturate(120%);
-    backdrop-filter:blur(14px) saturate(120%);
-    background:linear-gradient(148deg,#285448ed,#635237ed 50%,#192e36ed);
-    background:linear-gradient(140deg,#ffe2a120,transparent 34% 68%,#d7a74f20),
-      linear-gradient(155deg,color-mix(in srgb,var(--navy-2) 91%,transparent),color-mix(in srgb,var(--navy) 65%,#b68b43 26%) 37%,color-mix(in srgb,var(--navy) 76%,#1d3540 15%) 72%,#243d47eb);
+    -webkit-backdrop-filter:blur(10px) saturate(120%);
+    backdrop-filter:blur(10px) saturate(120%);
+    background:linear-gradient(148deg,#285448bc,#635237bc 50%,#192e36c2);
+    background:linear-gradient(140deg,#ffe2a112,transparent 34% 68%,#d7a74f12),
+      linear-gradient(155deg,color-mix(in srgb,var(--navy-2) 72%,transparent),color-mix(in srgb,var(--navy) 55%,#b68b43 18%) 37%,color-mix(in srgb,var(--navy) 61%,#1d3540 13%) 72%,#243d47c2);
   }
 }
 @media(prefers-reduced-motion:no-preference){
