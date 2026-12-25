@@ -31,6 +31,7 @@ $html=ob_get_clean();
 if (($argv[3] ?? '') === '--html') { echo $html . '<main><button id="page-action" onclick="this.dataset.clicked=1">آزمایش صفحه</button><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
 if (in_array($mode,['guest','disabled'],true)) {
     verify_sidebar(!str_contains($html,'id="qs-panel"'),'no sidebar for guest or when disabled');
+    if ($mode==='disabled') verify_sidebar(str_contains($html,'<nav class="navbar"'),'fallback topbar menu');
     exit;
 }
 preg_match('~<aside id="qs-panel".*?</aside>~s', $html, $parts);
@@ -46,4 +47,7 @@ verify_sidebar(str_contains($sidebar,'>مدیریت</span>') === ($mode!=='limit
 verify_sidebar(str_contains($sidebar,'hardware-inventory.php') === ($mode!=='limited'),'group heading uses first permitted destination');
 preg_match_all('/\bid="([^"]+)"/',$html,$matches);
 verify_sidebar(count($matches[1])===count(array_unique($matches[1])),'no duplicate IDs');
-verify_sidebar(str_contains(substr($html,0,strpos($html,'</header>')),'<nav class="navbar"'),'existing topbar menu remains');
+$header=substr($html,0,strpos($html,'</header>'));
+verify_sidebar(!str_contains($header,'<nav') && !str_contains($header,'class="menu"'),'no topbar navigation markup');
+verify_sidebar(str_contains($header,'class="brand"') && str_contains($header,'class="profile-shortcut"'),'header and profile remain');
+if ($mode!=='center') verify_sidebar(str_contains($header,'page=profile#appearance') && str_contains($header,'global-search'),'theme selector and search remain');
