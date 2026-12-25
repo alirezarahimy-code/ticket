@@ -3,7 +3,6 @@
 .qs-panel svg{inline-size:20px;block-size:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .qs-panel{--qs-muted:#e5efed;--qs-accent:#ffe1a1;--qs-line:#ffffff45;position:fixed;inset:12px 12px 12px auto;margin:0;padding:0;width:var(--qs-width);display:flex;flex-direction:column;z-index:35;max-width:none;max-height:none;isolation:isolate;overflow:hidden;border:1px solid #e4bf7680;border-radius:14px;background:linear-gradient(148deg,var(--navy-2),#635237 50%,var(--navy) 78%,#192e36);
 background:
-  conic-gradient(from 45deg at 50% 50%,#ffe1a11a 0 25%,#ffffff04 0 50%,#172b341c 0 75%,#e4bf7610 0) 0 0/48px 48px,
   linear-gradient(140deg,#ffe2a124,transparent 34% 68%,#d7a74f26),
   linear-gradient(155deg,color-mix(in srgb,var(--navy-2) 88%,#253742) 0%,color-mix(in srgb,var(--navy) 67%,#b68b43) 37%,color-mix(in srgb,var(--navy) 85%,#1d3540) 72%,#243d47 100%);box-shadow:var(--shadow)}
 .qs-panel .qs-head{display:flex;align-items:center;gap:13px;padding:19px 18px 12px;flex:none}
