@@ -1,0 +1,27 @@
+.qs-launch[hidden],.qs-panel[hidden],.qs-panel [hidden]{display:none!important}
+.qs-launch,.qs-panel{font-family:inherit;direction:rtl;color:#f7f2fc;box-sizing:border-box}
+.qs-launch{position:fixed;inset-inline-start:12px;inset-block-end:18px;z-index:80;display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid #766185;border-radius:16px;background:#242230;color:#fff;box-shadow:0 8px 26px #14102055;cursor:pointer;font:inherit}
+.qs-launch svg,.qs-panel svg{inline-size:20px;block-size:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.qs-panel{--qs-muted:#b5abba;--qs-accent:#dfa8ff;--qs-line:#ffffff1a;position:fixed;inset:0;margin:12px 12px 12px auto;padding:0;width:min(344px,calc(100vw - 24px));height:calc(100dvh - 24px);max-width:none;max-height:none;isolation:isolate;overflow:hidden;border:1px solid #645b70;border-radius:30px;background:linear-gradient(145deg,#302c38 0%,#201e2b 38%,#11131d 92%);box-shadow:0 30px 70px #09051388;color-scheme:dark}
+.qs-panel[open]{display:flex;flex-direction:column;animation:qs-enter .27s cubic-bezier(.22,.8,.22,1) both}
+.qs-panel::backdrop{background:#0e0b1780}.qs-panel *{box-sizing:border-box}
+.qs-panel .qs-glow{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 95% 0%,#8845a92e,transparent 55%)}
+.qs-panel .qs-head{display:flex;align-items:center;gap:13px;padding:19px 18px 12px;flex:none}
+.qs-panel .qs-head strong{display:block;font-size:1.15rem}.qs-panel .qs-head small{display:block;color:var(--qs-muted)}
+.qs-panel .qs-emblem{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#8044a84a;color:var(--qs-accent);font-size:25px}
+.qs-panel .qs-close{margin-inline-start:auto;cursor:pointer;width:40px;height:40px;border:1px solid var(--qs-line);border-radius:13px;background:#ffffff0d;color:#fff;font:inherit;font-size:24px}
+.qs-panel .qs-search{display:flex;align-items:center;gap:8px;margin:0 18px 10px;padding:0 12px;background:#101019ad;border:1px solid var(--qs-line);border-radius:15px;color:var(--qs-muted);flex:none}
+.qs-panel .qs-search input{width:100%;min-width:0;height:42px;margin:0;border:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important;font:inherit;padding:0}
+.qs-panel .qs-search-icon{font-size:23px}.qs-panel .qs-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 12px 8px;flex:1}
+.qs-panel .qs-caption{color:var(--qs-muted);font-size:.77rem;margin:12px 9px 5px}.qs-panel .qs-menu,.qs-panel .qs-submenu{margin:0;padding:0;list-style:none;display:block}
+.qs-panel .qs-menu li,.qs-panel .qs-submenu li{margin:2px 0;padding:0;list-style:none}.qs-panel .qs-submenu{position:static;margin-inline-start:13px;padding-inline-start:7px;border-inline-start:1px solid var(--qs-line)}
+.qs-panel .qs-menu a,.qs-panel .qs-menu summary,.qs-panel .qs-logout-link{display:flex;position:relative;align-items:center;gap:12px;min-height:40px;width:100%;padding:7px 11px;border:0;border-radius:12px;text-decoration:none;background:transparent;color:#dfd5e6;font:inherit;text-align:start;cursor:pointer;list-style:none}
+.qs-panel summary::-webkit-details-marker{display:none}.qs-panel summary::after{content:'⌄';margin-inline-start:auto;color:var(--qs-muted)}.qs-panel details[open]>summary::after{transform:rotate(180deg)}
+.qs-panel .qs-menu a:hover,.qs-panel .qs-menu summary:hover,.qs-panel .qs-logout-link:hover{background:#ffffff14;color:#fff}
+.qs-panel a[aria-current="page"]{background:linear-gradient(270deg,#9c4bc955,#71359918);color:#fff;font-weight:700}
+.qs-panel a[aria-current="page"]::before{content:'';position:absolute;inset-inline-start:0;top:9px;bottom:9px;width:3px;border-radius:4px;background:#cf76ff;box-shadow:0 0 11px #c44fff}
+.qs-panel .qs-empty{text-align:center;color:var(--qs-muted);margin:14px}.qs-panel .qs-foot{padding:8px 12px;border-top:1px solid var(--qs-line);flex:none}.qs-panel .qs-logout-form{margin:0}.qs-panel .qs-logout-link{color:#ffc2d0}
+.qs-launch:focus-visible,.qs-panel :focus-visible{outline:2px solid #dc9aff;outline-offset:2px}
+@keyframes qs-enter{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:translateX(0)}}
+@media(max-width:580px){.qs-panel{margin:8px 8px 8px auto;height:calc(100dvh - 16px);width:min(344px,calc(100vw - 16px));border-radius:22px}.qs-launch{inset-inline-start:8px;inset-block-end:10px}}
+@media(prefers-reduced-motion:reduce){.qs-panel[open]{animation:none}}

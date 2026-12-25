@@ -1,0 +1,44 @@
+<?php
+declare(strict_types=1);
+// Run against an isolated assembled R8 + sidebar tree, never a production bootstrap.
+$root = $argv[1];
+$mode = $argv[2] ?? 'main';
+if ($mode === 'center') define('REQUEST_CENTER_INDEPENDENT_ENTRY',true);
+function cfg($key,$default=null){return $key==='app.quick_sidebar_enabled' && ($GLOBALS['mode']??'')==='disabled' ? false : $default;}
+function setting($key,$default=null){return $default;}
+function take_flash(){return [];}
+function valid_choice($value,$options,$default){return $value;}
+function notification_header_summary(...$unused){return ['unread'=>3,'latest'=>1];}
+function app_theme_mode(){return 'light';}
+function app_theme_toggle_markup(){return '';}
+function sla_business_hours(){return ['weekend'=>[]];}
+function e($value){return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');}
+function user_can($user,$permission){return $user['role']==='primary_admin' || in_array($permission,['ticket.create','ticket.view_own'],true);}
+function user_can_any($u,$codes){foreach($codes as $code) if(user_can($u,$code)) return true; return false;}
+function user_is_primary_admin($user){return $user['role']==='primary_admin';}
+function is_admin_role($role){return $role==='primary_admin';}
+function is_global_ticket_role($role){return $role==='primary_admin';}
+function user_service_group($user){return 'hr';}
+function food_ticket_is_allowed($user){return user_can($user,'food.manage');}
+function csrf_field(){return '<input name="csrf" type="hidden" value="fixture">';}
+function csrf_token(){return 'fixture';}
+function verify_sidebar(bool $ok,string $text){if(!$ok) throw new RuntimeException($text);echo "OK $text\n";}
+define("APP_ROOT",$root);
+require $root.'/lib/render.php';
+ob_start();
+render_header('Fixture', $mode==='guest' ? null : ['role'=>$mode==='limited'?'user':'primary_admin','username'=>'fixture','id'=>1]);
+$html=ob_get_clean();
+if (($argv[3] ?? '') === '--html') { echo $html . '<main><h1>نمای آزمایشی سامانه</h1></main></div></div></body></html>'; exit; }
+if (in_array($mode,['guest','disabled'],true)) {
+    verify_sidebar(!str_contains($html,'id="qs-panel"'),'no sidebar for guest or when disabled');
+    exit;
+}
+$sidebar=substr($html,strpos($html,'<dialog id="qs-panel"'));
+verify_sidebar(str_contains($html,'</header><button type="button" class="qs-launch"'),'launcher outside existing header');
+verify_sidebar(str_contains($sidebar,'action="index.php"') && str_contains($sidebar,'name="csrf"') && str_contains($sidebar,'name="action" value="logout"'),'real POST logout with CSRF');
+verify_sidebar(str_contains($sidebar,'request-center.php?page=new-ticket') && str_contains($sidebar,'index.php?page=profile'),'both navigation contexts and account links');
+verify_sidebar(str_contains($sidebar,'hardware-inventory.php') === ($mode!=='limited'),'hardware inventory retains permissions');
+verify_sidebar(str_contains($sidebar,'index.php?page=settings') === ($mode!=='limited'),'management retains permissions');
+preg_match_all('/\bid="([^"]+)"/',$html,$matches);
+verify_sidebar(count($matches[1])===count(array_unique($matches[1])),'no duplicate IDs');
+verify_sidebar(str_contains(substr($html,0,strpos($html,'</header>')),'<nav class="navbar"'),'existing topbar menu remains');
