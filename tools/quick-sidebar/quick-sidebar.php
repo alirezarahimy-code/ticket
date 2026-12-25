@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /** Wrap server-rendered, permission-filtered navigation without changing the topbar. */
-function quick_sidebar_render(string $mainItems, string $accountItems, string $logoutItem): string
+function quick_sidebar_render(string $mainItems, string $logoutItem): string
 {
     // Namespace their generated classes and IDs to isolate topbar styles and controls.
     $names = ['navbar','menu','has-submenu','nav-dropdown','arrow','submenu','notification-item','notification-link','logout','logout-form','logout-link','back-to-system-link','icon-svg'];
@@ -26,6 +26,5 @@ function quick_sidebar_render(string $mainItems, string $accountItems, string $l
         . '<button type="button" class="qs-toggle" aria-controls="qs-items" aria-expanded="true" aria-label="جمع کردن دسترسی سریع"><span aria-hidden="true">&gt;</span></button></header>'
         . '<label class="qs-search"><span class="qs-search-icon" aria-hidden="true">⌕</span><input type="search" placeholder="جست‌وجو در منو" aria-label="جست‌وجو در منو" autocomplete="off"></label>'
         . '<div class="qs-scroll" id="qs-items"><nav aria-label="بخش‌های سامانه"><p class="qs-caption">سامانه</p><ul class="qs-menu">' . $style($mainItems) . '</ul></nav>'
-        . '<nav aria-label="حساب کاربری"><p class="qs-caption">حساب کاربری</p><ul class="qs-menu">' . $style($accountItems) . '</ul></nav>'
         . '<p class="qs-empty" role="status" hidden>موردی پیدا نشد</p></div><div class="qs-foot"><ul class="qs-menu">' . $style($logoutItem) . '</ul></div></aside><div id="qs-tooltip" class="qs-tooltip" aria-hidden="true" hidden></div>';
 }

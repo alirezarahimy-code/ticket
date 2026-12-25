@@ -38,6 +38,7 @@ $sidebar=$parts[0] ?? '';
 verify_sidebar(str_contains($html,'</header><aside id="qs-panel"'),'docked sidebar outside existing header');
 verify_sidebar(str_contains($sidebar,'action="index.php"') && str_contains($sidebar,'name="csrf"') && str_contains($sidebar,'name="action" value="logout"'),'real POST logout with CSRF');
 verify_sidebar(str_contains($sidebar,'href="request-center.php"') && !str_contains($sidebar,'request-center.php?') && !str_contains($sidebar,'>کار من</span>'),'request center entry only');
+verify_sidebar(!str_contains($sidebar,'page=profile') && !str_contains($sidebar,'page=release-notes'),'no profile, theme selector or release notes in sidebar');
 verify_sidebar(substr_count($sidebar,'<details') === ($mode==='limited'?0:2),'only reports and management are trees');
 verify_sidebar(str_contains($sidebar,'>چارت‌ها</a>') === ($mode!=='limited') && str_contains($sidebar,'>تنظیمات</a>') === ($mode!=='limited'),'tree children retain permissions');
 verify_sidebar(str_contains($sidebar,'>پشتیبانی</span>') === ($mode!=='limited'),'support retains permissions');

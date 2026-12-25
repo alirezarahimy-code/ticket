@@ -8,7 +8,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'ticket-update-1.63.13-quick-sidebar-preview-r4-20261206.zip'
+NAME = 'ticket-update-1.63.13-quick-sidebar-preview-r5-20261206.zip'
 
 
 def digest(data):
@@ -30,7 +30,7 @@ def build(base):
 
     change("    $brandTools = '';", "    $sidebarEnabled = $user !== null && (bool) cfg('app.quick_sidebar_enabled', true);\n    $sidebar = '';\n    $brandTools = '';")
     change("e($bodyPageClass)", "e($bodyPageClass . ($sidebarEnabled ? ' qs-docked' : ''))")
-    change(". '</head><body class=", ". ($sidebarEnabled ? '<link rel=\"stylesheet\" href=\"assets/quick-sidebar.css?v=4\">' : '') . '</head><body class=")
+    change(". '</head><body class=", ". ($sidebarEnabled ? '<link rel=\"stylesheet\" href=\"assets/quick-sidebar.css?v=5\">' : '') . '</head><body class=")
     change('''        if ($isRequestCenterEntry) {
             require_once dirname(__DIR__) . '/modules/request-center/lib/navigation.php';
             request_center_render_navigation($user, $menuLink, $menuIcon);
@@ -48,11 +48,8 @@ def build(base):
     change(original,original.replace('$menuItems[] =','$logoutItem =',1)+'''
         if ($sidebarEnabled) {
             require_once __DIR__ . '/quick-sidebar.php';
-            $accountItems = '<li>' . $menuLink('index.php?page=profile', 'پروفایل', 'settings') . '</li>'
-                . '<li>' . $menuLink('index.php?page=profile#appearance', 'انتخاب تم', 'settings') . '</li>'
-                . '<li>' . $menuLink('index.php?page=release-notes', 'تغییرات سامانه', 'reports') . '</li>';
             $sidebarLogout = str_replace('<form method="post"', '<form method="post" action="index.php"', $logoutItem);
-            $sidebar = quick_sidebar_render(implode('', $menuItems), $accountItems, $sidebarLogout);
+            $sidebar = quick_sidebar_render(implode('', $menuItems), $sidebarLogout);
         }
         $menuItems[] = $logoutItem;
         if (!$isRequestCenterEntry) {''')
@@ -64,7 +61,7 @@ def build(base):
              'assets/quick-sidebar.css': (source/'quick-sidebar.css').read_bytes(),
              'assets/quick-sidebar.js': (source/'quick-sidebar.js').read_bytes(),
              'docs/QUICK-SIDEBAR-PREVIEW-FA.md': (source/'INSTALL-FA.md').read_bytes()}
-    manifest = dict(name=NAME[:-4],version='1.63.13',requires_version='1.63.13',revision='quick-sidebar-preview-4',
+    manifest = dict(name=NAME[:-4],version='1.63.13',requires_version='1.63.13',revision='quick-sidebar-preview-5',
                     title='پیش‌نمایش سایدبار دسترسی سریع روی ۱٫۶۳٫۱۳ R8',
                     description='Optional navigation UI for the R8 shell. No database migrations.',
                     release_status='STAGING_CANDIDATE',files=sorted(files),
