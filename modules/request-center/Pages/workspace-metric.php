@@ -37,18 +37,18 @@ header("X-Content-Type-Options: nosniff");
 header("Referrer-Policy: same-origin");
 header("Cache-Control: private, no-store");
 require_once dirname(__DIR__, 3) . '/lib/render.php';
+require_once dirname(__DIR__) . "/lib/ticket-table.php";
 render_header($metricTitles[$metric], $user);
 ?>
+<link rel="stylesheet" href="modules/request-center/Assets/ticket-list.css?v=1">
 <section class="page-heading">
     <div><h1><?= $escape($metricTitles[$metric]) ?></h1><p><?= fa_digits_text(number_format($result['total'])) ?> درخواست در محدودهٔ دسترسی شما</p></div>
     <a class="button secondary" href="<?= $escape($workspaceUrl) ?>">بازگشت به فضای کاری</a>
 </section>
-<section class="card" style="padding:16px">
+<section class="card rc-metric-results">
 <?php if (!$result['rows']): ?><p class="muted">درخواستی برای نمایش وجود ندارد.</p><?php endif; ?>
-<?php foreach ($result['rows'] as $row): ?>
-    <p><a href="<?= $escape('request-center.php?' . http_build_query(['page'=>'ticket', 'id'=>(int) $row['id'], 'workspace'=>$workspace, 'agent_view'=>$agentView])) ?>"><strong><?= $escape($row['ticket_no'] ?: ('#' . $row['id'])) ?></strong> · <?= $escape($row['subject']) ?></a> — <?= $escape($statusLabels[$row['status']] ?? $row['status']) ?></p>
-<?php endforeach; ?>
-<?php if ($lastPage > 1): ?><nav aria-label="صفحه‌بندی درخواست‌ها">
+<?php if ($result['rows']) rc_render_ticket_table($result['rows'], ['workspace'=>$workspace, 'agent_view'=>$agentView, 'metric'=>$metric, 'p'=>$metricPage], $metricTitles[$metric]); ?>
+<?php if ($lastPage > 1): ?><nav class="rc-metric-pagination" aria-label="صفحه‌بندی درخواست‌ها">
     <?php if ($metricPage > 1): ?><a class="button secondary" href="<?= $escape($metricUrl . '&p=' . ($metricPage - 1)) ?>">قبلی</a><?php endif; ?>
     <span><?= fa_digits_text((string) $metricPage) ?> از <?= fa_digits_text((string) $lastPage) ?></span>
     <?php if ($metricPage < $lastPage): ?><a class="button secondary" href="<?= $escape($metricUrl . '&p=' . ($metricPage + 1)) ?>">بعدی</a><?php endif; ?>

@@ -15,6 +15,7 @@ if (!defined('APP_ROOT')) {
  */
 
 if ($page === 'ticket') {
+    require_once dirname(__DIR__) . '/lib/ticket-table.php';
     // Preserve the originating Request Center workspace when returning from a
     // detail view. Only known workspace names and server-authorized views are
     // accepted; arbitrary return URLs are never trusted.
@@ -76,6 +77,10 @@ if ($page === 'ticket') {
             if (in_array($requestedCalendarKind, ['sla', 'work', 'visit', 'await', 'followup'], true)) {
                 $detailReturnParams['kind'] = $requestedCalendarKind;
             }
+        }
+        $returnMetric = $_GET['metric'] ?? null;
+        if (is_string($returnMetric) && in_array($returnMetric, ['total','active','overdue','due_soon','waiting_user','awaiting_supervisor','unassigned','awaiting_assignment','closed','rejected'], true)) {
+            $detailReturnParams['metric'] = $returnMetric;
         }
         $detailReturnParams['p'] = max(1, min(100000, (int) ($_GET['p'] ?? 1)));
     }
@@ -541,6 +546,12 @@ if ($page === 'ticket') {
                 foreach ($detailValue as $slaKey => $slaValue) {
                     $visibleDetails['sla_ola_' . (string) $slaKey] = $slaValue;
                 }
+            }
+        }
+        foreach ($visibleDetails as $key => $value) {
+            if (is_string($value) && ($key === 'from' || $key === 'to' || str_ends_with((string) $key, '_at'))
+                && preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/D', $value)) {
+                $visibleDetails[$key] = rc_display_datetime($value, strlen($value) > 10);
             }
         }
         $detailLines = [];

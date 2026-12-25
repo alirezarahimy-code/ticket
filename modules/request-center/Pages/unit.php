@@ -164,7 +164,7 @@ render_header('فضای مدیر واحد', $user);
         $isOpen = in_array($status, $openStatuses, true);
         $isOverdue = $isOpen && $dueTs !== false && $dueTs < $nowTs;
         $isPaused = !empty($row['sla_paused_at']);
-        $dueJalali = $dueRaw !== '' && function_exists('jalali_date') ? jalali_date($dueRaw, false) : $dueRaw;
+        $dueJalali = $dueTs !== false ? fa_digits_text(jalali_date($dueRaw, false)) : '';
         $returnParams = array_merge(['page' => 'ticket', 'id' => $tid, 'workspace' => 'unit', 'p' => $page], array_filter(['q' => $filters['q'], 'status' => $filters['status'], 'priority' => $filters['priority'], 'service_group' => $filters['service_group']], static fn ($v) => $v !== ''));
     ?>
     <tr class="<?= $isOverdue ? 'is-overdue' : '' ?>">

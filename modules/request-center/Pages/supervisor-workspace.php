@@ -16,7 +16,7 @@ if (!user_can($user, 'supervisor.panel')) {
 
 $summary = $repo->workspaceSummary($user);
 $recent = $repo->listVisible($user, 1, 8);
-$overdue = $repo->listQueue($user, 'overdue', 1, 8);
+$overdue = $repo->listVisible($user, 1, 8, ['workspace_metric' => 'overdue']);
 // هشدارهای فعال SLA/OLA که cron ثبت کرده (محدود به محدودهٔ دسترسی همین کاربر)
 $activeAlerts = [];
 try {
@@ -33,12 +33,7 @@ try {
 }
 $workload = $repo->supervisorWorkload($user);
 $escapeSupervisor = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$supervisorStatusLabels = [
-    'new' => 'جدید', 'manager_review' => 'در انتظار ارجاع', 'assigned' => 'ارجاع‌شده',
-    'in_progress' => 'در حال انجام', 'waiting_user' => 'در انتظار پاسخ کاربر',
-    'pending' => 'در انتظار پاسخ کاربر', 'resolved' => 'حل‌شده', 'closed' => 'بسته‌شده',
-    'cancelled' => 'لغوشده', 'rejected' => 'ردشده',
-];
+require_once dirname(__DIR__) . '/lib/ticket-table.php';
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header('Cache-Control: private, no-store');
@@ -50,6 +45,7 @@ render_header('فضای کاری سوپروایزر', $user);
 ?>
 <div class="rc-page rc-supervisor-page">
 <link rel="stylesheet" href="modules/request-center/Assets/request-center.css?v=20261114rc1">
+<link rel="stylesheet" href="modules/request-center/Assets/ticket-list.css?v=1">
 <style>
 .rc-supervisor-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
 .rc-supervisor-stat{position:relative;min-height:104px;padding:16px 18px;overflow:hidden;background:var(--white,#fffdf8);border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 18px rgba(65,70,44,.06)}
@@ -57,7 +53,7 @@ render_header('فضای کاری سوپروایزر', $user);
 .rc-supervisor-stat:hover,.rc-supervisor-stat:focus-visible{border-color:var(--navy-2);text-decoration:underline}
 .rc-supervisor-stat strong{display:block;font-size:28px;line-height:1.45;font-weight:800;color:var(--navy-2);font-variant-numeric:tabular-nums}
 .rc-supervisor-stat span{display:block;color:var(--muted);font-size:12px}
-.rc-supervisor-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.rc-supervisor-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
 .rc-supervisor-list{padding:18px;min-width:0}
 .rc-supervisor-list h2,.rc-supervisor-workload h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
 .rc-supervisor-workload{margin:16px 0;padding:18px;overflow:auto}
@@ -109,18 +105,18 @@ render_header('فضای کاری سوپروایزر', $user);
 <div class="rc-supervisor-columns">
 <section class="card rc-supervisor-list"><h2>موارد خارج از SLA/OLA</h2>
 <?php if (!$overdue['rows']): ?><p class="muted">در حال حاضر موردی در محدودهٔ دسترسی شما خارج از تعهد نیست.</p><?php else: ?>
-<?php foreach ($overdue['rows'] as $row): ?><article class="rc-supervisor-item"><b><a href="request-center.php?page=ticket&amp;id=<?= (int) $row['id'] ?>&amp;workspace=supervisor"><?= $escapeSupervisor($row['ticket_no'] ?: ('#' . $row['id'])) ?> · <?= $escapeSupervisor($row['subject']) ?></a></b><small><?= $escapeSupervisor($row['assignee_name'] ?: 'بدون مسئول') ?> · <?= $escapeSupervisor($supervisorStatusLabels[(string) $row['status']] ?? $row['status']) ?> · موعد <?= $escapeSupervisor($row['due_at'] ?: 'ثبت نشده') ?></small></article><?php endforeach; ?>
+<?php rc_render_ticket_table($overdue['rows'], ['workspace'=>'supervisor'], 'موارد خارج از SLA/OLA'); ?>
 <?php endif; ?>
-<?php if (user_can($user, 'queue.view')): ?><a class="button secondary" href="request-center.php?page=queue&amp;queue=overdue">مشاهده صف کامل موارد معوق</a><?php endif; ?>
+<a class="button secondary" href="request-center.php?workspace=supervisor&amp;metric=overdue">مشاهده فهرست کامل موارد معوق</a>
 </section>
 <section class="card rc-supervisor-list" style="grid-column:1/-1"><h2>هشدارهای فعال SLA/OLA (cron)</h2>
 <?php if (!$activeAlerts): ?><p class="muted">هشدار فعالی در محدودهٔ دسترسی شما ثبت نشده است.</p><?php else: ?>
-<?php foreach ($activeAlerts as $alert): ?><article class="rc-supervisor-item"><b><a href="request-center.php?page=ticket&amp;id=<?= (int) $alert['ticket_id'] ?>&amp;workspace=supervisor"><?= $escapeSupervisor($alert['ticket_no'] ?: ('#' . (int) $alert['ticket_id'])) ?> · <?= $escapeSupervisor($alert['subject']) ?></a></b><small><?= $escapeSupervisor($alert['event_type'] === 'sla_alert' ? 'هشدار SLA' : 'هشدار OLA') ?> · <?= $escapeSupervisor((string) $alert['created_at']) ?> · موعد <?= $escapeSupervisor($alert['due_at'] ?: 'ثبت نشده') ?></small></article><?php endforeach; ?>
+<?php foreach ($activeAlerts as $alert): ?><article class="rc-supervisor-item"><b><a href="request-center.php?page=ticket&amp;id=<?= (int) $alert['ticket_id'] ?>&amp;workspace=supervisor"><?= $escapeSupervisor($alert['ticket_no'] ?: ('#' . (int) $alert['ticket_id'])) ?> · <?= $escapeSupervisor($alert['subject']) ?></a></b><small><?= $escapeSupervisor($alert['event_type'] === 'sla_alert' ? 'هشدار SLA' : 'هشدار OLA') ?> · <?= $escapeSupervisor(rc_display_datetime($alert['created_at'])) ?> · موعد <?= $escapeSupervisor(rc_display_datetime($alert['due_at'])) ?></small></article><?php endforeach; ?>
 <?php endif; ?>
 </section>
 <section class="card rc-supervisor-list"><h2>آخرین تغییرات درخواست‌ها</h2>
 <?php if (!$recent['rows']): ?><p class="muted">درخواستی برای نمایش وجود ندارد.</p><?php else: ?>
-<?php foreach ($recent['rows'] as $row): ?><article class="rc-supervisor-item"><b><a href="request-center.php?page=ticket&amp;id=<?= (int) $row['id'] ?>&amp;workspace=supervisor"><?= $escapeSupervisor($row['ticket_no'] ?: ('#' . $row['id'])) ?> · <?= $escapeSupervisor($row['subject']) ?></a></b><small><?= $escapeSupervisor($row['assignee_name'] ?: 'بدون مسئول') ?> · <?= $escapeSupervisor($supervisorStatusLabels[(string) $row['status']] ?? $row['status']) ?> · <?= $escapeSupervisor($row['updated_at']) ?></small></article><?php endforeach; ?>
+<?php rc_render_ticket_table($recent['rows'], ['workspace'=>'supervisor'], 'آخرین تغییرات درخواست‌ها'); ?>
 <?php endif; ?>
 </section>
 </div>

@@ -15,6 +15,7 @@ $user = require_login();
 require_once dirname(__DIR__) . '/RequestCenterRepository.php';
 require_once dirname(__DIR__) . '/lib/http-errors.php';
 require_once dirname(__DIR__) . '/lib/html-feedback.php';
+require_once dirname(__DIR__) . '/lib/ticket-table.php';
 
 $escape = static fn (mixed $value): string => htmlspecialchars(
     (string) $value,
@@ -270,11 +271,11 @@ $deadlineBadge = static function (mixed $value, bool $paused = false) use ($esca
     }
     $timestamp = strtotime($raw);
     if ($timestamp === false) {
-        return $escape($raw);
+        return '<span class="deadline-empty">—</span>';
     }
     $state = $paused ? 'paused' : ($timestamp < time() ? 'late' : ($timestamp <= time() + 86400 ? 'soon' : 'normal'));
     $label = $paused ? 'متوقف' : ($state === 'late' ? 'گذشته' : ($state === 'soon' ? 'نزدیک' : 'فعال'));
-    return '<span class="deadline deadline-' . $state . '"><b>' . $escape(date('Y/m/d H:i', $timestamp)) . '</b><small>' . $label . '</small></span>';
+    return '<span class="deadline deadline-' . $state . '"><b>' . $escape(rc_display_datetime($raw)) . '</b><small>' . $label . '</small></span>';
 };
 $queryParams = ['workspace' => $workspace];
 if ($workspace === 'agent') {
@@ -362,7 +363,7 @@ $metricItems = $workspace === 'requester'
 <?php foreach ($agentBreachAlerts as $breachAlert): ?>
 <a class="rc-breach-alert-item" href="request-center.php?page=ticket&amp;id=<?= (int) $breachAlert['ticket_id'] ?>&amp;workspace=agent&amp;agent_view=<?= $escape($agentView) ?>" style="display:block;border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 12px;text-decoration:none;color:inherit;max-width:340px">
 <b><?= $escape($breachAlert['ticket_no'] ?: ('#' . (int) $breachAlert['ticket_id'])) ?> · <?= $escape($breachAlert['subject']) ?></b>
-<small style="display:block;color:#92400e"><?= $escape($breachAlert['event_type'] === 'sla_alert' ? 'هشدار SLA' : 'هشدار OLA') ?> · <?= $escape((string) $breachAlert['created_at']) ?><br>موعد: SLA <?= $escape($breachAlert['due_at'] ?: '—') ?> · OLA <?= $escape($breachAlert['ola_due_at'] ?: '—') ?></small>
+<small style="display:block;color:#92400e"><?= $escape($breachAlert['event_type'] === 'sla_alert' ? 'هشدار SLA' : 'هشدار OLA') ?> · <?= $escape(rc_display_datetime($breachAlert['created_at'])) ?><br>موعد: SLA <?= $escape(rc_display_datetime($breachAlert['due_at'])) ?> · OLA <?= $escape(rc_display_datetime($breachAlert['ola_due_at'])) ?></small>
 </a>
 <?php endforeach; ?>
 </div><?php endif; ?>
@@ -382,7 +383,7 @@ $metricItems = $workspace === 'requester'
 <td><?= $deadlineBadge($row['ola_response_due_at'] ?? null, !empty($row['sla_paused_at'])) ?></td>
 <td><?= $deadlineBadge($row['ola_due_at'] ?? null, !empty($row['sla_paused_at'])) ?></td>
 <?php endif; ?>
-<td><?= $escape($row['updated_at']) ?></td>
+<td><bdi dir="ltr"><?= $escape(rc_display_datetime($row['updated_at'])) ?></bdi></td>
 </tr>
 <?php endforeach; ?>
 </tbody></table></div>

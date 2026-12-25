@@ -845,7 +845,7 @@ render_header('تقویم شمسی کارشناسان — مرکز درخواس�
         <!-- ظرفیت امروز: سقف روزانهٔ کارشناس و دایره -->
         <?php if ($rcElevated && !$rcMissing && $todayLoad['per_assignee'] !== []): ?>
         <section class="rc-panel" aria-label="ظرفیت امروز">
-          <div class="rc-panel-title"><h2>ظرفیت امروز (سقف روزانه)</h2><span class="rc-kpi-label"><?= $escape($todayGStr) ?></span></div>
+          <div class="rc-panel-title"><h2>ظرفیت امروز (سقف روزانه)</h2><span class="rc-kpi-label"><?= $escape($faDigits(jalali_date($todayGStr, false))) ?></span></div>
           <div class="rc-panel-body">
             <?php if ($viewerDeptId > 0 && $viewerTeamCap > 0): ?>
               <p class="rc-hint" style="margin-bottom:8px">دایرهٔ شما امروز <?= $viewerTeamUsed ?> از <?= $viewerTeamCap ?> نوبت ثبت کرده است (سقف تجمعی تیم).</p>

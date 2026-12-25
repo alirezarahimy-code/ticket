@@ -51,6 +51,12 @@ function gov_problem_status_label(string $status): string
 
 function gov_parse_datetime(string $value): ?string
 {
+    $value = trim(fa_digits_normalize_digits($value));
+    if (preg_match('~^(1[34]\d{2}/\d{2}/\d{2}) ([01]\d|2[0-3]):([0-5]\d)$~D', $value, $parts)) {
+        $isoDate = jalali_input_to_gregorian($parts[1]);
+        return $isoDate === null ? null : substr($isoDate, 0, 10) . ' ' . $parts[2] . ':' . $parts[3] . ':00';
+    }
+    // Retain compatibility for clients that still send the original ISO form value.
     if ($value === '') {
         return null;
     }
@@ -125,7 +131,7 @@ function gov_can_view_record(array $record, array $user): bool
 
 function gov_datetime_input(?string $value): string
 {
-    return $value ? str_replace(' ', 'T', substr($value, 0, 16)) : '';
+    return $value ? fa_digits_text(jalali_date($value)) : '';
 }
 
 function gov_ticket_options(array $user, int $selected = 0): string
