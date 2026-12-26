@@ -36,14 +36,31 @@ def verify_followup(path, baseline):
                      'test_hardware_inventory_entry_points_static.py', 'test_hwi_release_r3_static.py',
                      'test_release_1_63_13_hardware_inventory_cumulative.py']}
         changed = {p for p in set(prior['files']) | set(manifest['files']) if prior['sha256'].get(p) != manifest['sha256'].get(p)}
-        assert changed == allowed, changed ^ allowed
+        if 'agent_provenance' in manifest:
+            allowed.add('tools/build_release_1_63_13.py')
+        required = allowed.copy()
+        prefix = 'modules/hardware-inventory/agent/publish/win-x64/'
+        agent = json.loads(z.read('files/'+prefix+'agent-manifest.json'))
+        exe = z.read('files/'+prefix+'HardwareInventory.Agent.exe')
+        assert agent['exe_sha256'] == digest(exe)
+        assert agent['version'] == manifest['version'] and agent['runtime'] == 'win-x64'
+        assert agent['dotnet_sdk'].startswith('10.0.')
+        assert agent['exe_sha256'].encode() in z.read('files/Install-Inventory.ps1')
+        if manifest.get('agent_provenance') == 'rebuilt-sdk10':
+            allowed |= {'Install-Inventory.ps1'} | {prefix+p for p in ('agent-manifest.json','HardwareInventory.Agent.exe','appsettings.json')}
+            for item in agent['files']:
+                data = z.read('files/'+prefix+item['name'])
+                assert (len(data), digest(data)) == (item['bytes'], item['sha256'])
+        else:
+            assert manifest.get('agent_provenance', 'reused-r12') == 'reused-r12'
+        assert required <= changed <= allowed, (required - changed, changed - allowed)
         for p, expected in manifest['sha256'].items():
             assert digest(z.read('files/'+p)) == expected, p
-        print(f'PASS: {len(manifest["files"])} payload hashes, unchanged non-HWI payload, Agent, and {len(manifest["migrations"])} migrations')
+        print(f'PASS: {len(manifest["files"])} payload hashes, unchanged non-HWI payload, Agent hash and provenance checked, and {len(manifest["migrations"])} migrations')
 
 
 if __name__ == '__main__':
-    default = ROOT / 'downloads/ticket-update-1.63.13-hardware-inventory-r25-cutover-r8-20261206.zip'
+    default = ROOT / 'downloads/ticket-update-1.63.13-complete-hwi-r13.zip'
     package = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get('HWI_RELEASE_ZIP', default))
     with zipfile.ZipFile(package) as z:
         revision = json.loads(z.read('manifest.json'))['revision']

@@ -1,19 +1,20 @@
-name: HWI R13 verification
+name: HWI R13 Windows build and verification
 on:
   push:
     paths:
       - .github/workflows/hwi-r12-followup.yml
-      - tools/hwi_cutover/build_hwi_r12_followup.py
+      - tools/build_release_1_63_13.py
+      - tools/hwi_cutover/run_r13_checks.py
       - tests/hardware-inventory-agent-smoke/RedirectSmoke.cs
 permissions:
-  contents: read
+  contents: write
 jobs:
-  verify:
+  windows:
     runs-on: windows-2025
     env:
       PYTHONUTF8: '1'
     steps:
-      - name: Preserve byte-exact checkout on Windows
+      - name: Preserve source bytes
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,44 +28,58 @@ jobs:
           php-version: '8.3'
           extensions: zip, mbstring, pdo_sqlite
           coverage: none
-      - name: Reproduce and verify updater
-        shell: pwsh
+      - name: Build Windows Agent and run smoke and payload probes
         run: |
+          $ErrorActionPreference = 'Stop'
           $base = 'downloads/ticket-update-1.63.13-complete-hwi-r12.zip'
-          $zip = 'downloads/ticket-update-1.63.13-complete-hwi-r13.zip'
-          python tools/hwi_cutover/build_hwi_r12_followup.py $base downloads stage
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/test_release_1_63_13_hardware_inventory_cumulative.py $zip
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Frozen non-HWI regression
-        shell: pwsh
-        run: python tests/test_release_1_63_12_cumulative_non_hwi.py
-      - name: Staged HWI static regressions
-        shell: pwsh
-        run: |
-          foreach ($test in 'test_hwi_collector_security_static.py','test_hwi_tab_routing_static.py','test_hardware_inventory_entry_points_static.py','test_hwi_release_r3_static.py') {
-            python "stage/tests/$test"
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_release_1_63_13.py $base scratch stage
+          if ($LASTEXITCODE) { throw 'Source staging failed' }
+          $report = Join-Path $PWD 'docs/releases/HWI-R13-checks.txt'
+          function Gate($label, [scriptblock]$body) {
+            "`n$ $label" | Tee-Object -FilePath $report -Append
+            $global:LASTEXITCODE = 0
+            & $body 2>&1 | Tee-Object -FilePath $report -Append
+            $code = $LASTEXITCODE
+            "exit=$code" | Tee-Object -FilePath $report -Append
+            if ($code) { throw "$label exited $code" }
           }
-      - name: Official PHP updater integration
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: php stage/tests/test_hwi_release_package.php downloads/ticket-update-1.63.13-complete-hwi-r13.zip
-      - name: Run Windows HTTPS 302 smoke
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          $sdks = dotnet --list-sdks
-          $sdks
-          $sdk = ($sdks -match '^10\.0\.' | Select-Object -Last 1).Split(' ')[0]
+          Gate 'dotnet --list-sdks' { dotnet --list-sdks }
+          $sdk = (dotnet --list-sdks | Where-Object { $_ -match '^10\.0\.' } | Select-Object -Last 1)
           if (!$sdk) { throw 'SDK 10 absent' }
-          @{sdk=@{version=$sdk;rollForward='disable'}} | ConvertTo-Json | Set-Content stage/global.json
+          @{sdk=@{version=$sdk.Split(' ')[0];rollForward='disable'}} | ConvertTo-Json | Set-Content stage/global.json
           Push-Location stage
-          $out = dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release 2>&1
-          $code = $LASTEXITCODE
-          Pop-Location
-          $out
-          if ($code) {
-            Write-Output "::error::$($out | Select-String 'Exception|error |PASS 302' | Select-Object -First 10 | Join-String -Separator ' | ')"
-            exit $code
+          Remove-Item -Recurse -Force modules/hardware-inventory/agent/publish/win-x64
+          Gate 'build-agent.ps1 -Configuration Release -Runtime win-x64' { & ./modules/hardware-inventory/agent/build-agent.ps1 -Configuration Release -Runtime win-x64 }
+          Gate 'dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release' { dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release }
+          $exe = './modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe'
+          Gate 'HardwareInventory.Agent.exe --print-payload (payload not logged)' {
+            $payload = & $exe --print-payload 2>$null
+            if ($LASTEXITCODE) { throw "--print-payload exited $LASTEXITCODE" }
+            if (!($payload | ConvertFrom-Json -ErrorAction Stop)) { throw 'Missing JSON payload' }
+            Write-Output 'PASS: nonempty Agent inventory JSON parsed; payload not logged.'
           }
+          Pop-Location
+          Gate 'python tools/build_release_1_63_13.py <R12> downloads final-stage --agent-publish <SDK10 publish>' {
+            python tools/build_release_1_63_13.py $base downloads final-stage --agent-publish stage/modules/hardware-inventory/agent/publish/win-x64
+          }
+      - name: Run package and static checks against R25 overlay
+        run: |
+          python -m zipfile -e downloads/ticket-full-1.63.12-r25-fresh-install-20261206.zip r13-overlay
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -c "import shutil; shutil.copytree('final-stage','r13-overlay/ticket',dirs_exist_ok=True)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/hwi_cutover/run_r13_checks.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: hwi-r13-checks
+          path: docs/releases/HWI-R13-checks.txt
+      - name: Store verified STAGING_CANDIDATE and raw checks
+        if: github.ref == 'refs/heads/arena/8b25ac53-ticket'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- downloads/ticket-update-1.63.13-complete-hwi-r13.zip downloads/ticket-update-1.63.13-complete-hwi-r13.zip.sha256 docs/releases/HWI-R13-checks.txt
+          git commit -m 'Publish SDK 10 HWI R13 staging candidate with raw verification output'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git push origin HEAD:refs/heads/arena/8b25ac53-ticket
