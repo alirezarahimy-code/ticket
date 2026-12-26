@@ -5314,6 +5314,9 @@ hwi_retired_destination	function	tools/hwi_cutover/LegacyRoutes.php	11	tools
 hwi_redirect_retired_route	function	tools/hwi_cutover/LegacyRoutes.php	29	tools
 sha	def	tools/hwi_cutover/build_complete_hwi_r12.py	16	tools
 build	def	tools/hwi_cutover/build_complete_hwi_r12.py	20	tools
+main	def	tools/hwi_cutover/extract_r14_agent.py	13	tools
+digest	def	tools/hwi_cutover/number_hwi_r14.py	11	tools
+build	def	tools/hwi_cutover/number_hwi_r14.py	15	tools
 replace_once	def	tools/hwi_cutover/prepare_complete_hwi_r12.py	11	tools
 prepare	def	tools/hwi_cutover/prepare_complete_hwi_r12.py	17	tools
 update	def	tools/hwi_cutover/prepare_complete_hwi_r12.py	25	tools
