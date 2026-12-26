@@ -5,6 +5,7 @@ on:
       - .github/workflows/hwi-r12-followup.yml
       - tools/build_release_1_63_13.py
       - tools/hwi_cutover/run_r13_checks.py
+      - tools/hwi_cutover/readiness_fixture.sh
       - tests/hardware-inventory-agent-smoke/RedirectSmoke.cs
       - tests/test_hwi_one_line_collector_static.py
       - tests/test_hwi_agent_transport_*
