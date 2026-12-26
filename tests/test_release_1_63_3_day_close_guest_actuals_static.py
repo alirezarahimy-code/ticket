@@ -247,7 +247,7 @@ class OrgSectionsTests(unittest.TestCase):
 class CacheBustTests(unittest.TestCase):
     def test_panel_assets_busted_for_1633(self) -> None:
         html = read(INDEX_HTML)
-        for asset in ("assets/food-menu.css?v=1.63.3", "assets/food-menu.js?v=1.63.3", "assets/food-org-groups.js?v=1.63.3"):
+        for asset in ("assets/food-menu.css?v=1.63.4-r2", "assets/food-menu.js?v=1.63.4-r2", "assets/food-org-groups.js?v=1.63.3"):
             self.assertIn(asset, html)
 
     def test_order_guest_busted(self) -> None:

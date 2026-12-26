@@ -55,7 +55,7 @@ class ExitSheetRequiredTest(unittest.TestCase):
         self.assertIn('event.preventDefault();', self.script)
 
     def test_live_renderer_uses_fresh_cache_buster(self):
-        self.assertIn('assets/cd-dvd.js?v=3.4.16', self.source)
+        self.assertIn('assets/cd-dvd.js?v=3.4.9', self.source)
 
     def test_visible_outgoing_serial_is_the_submitted_value(self):
         self.assertIn('id="cd-dvd-serial" name="serial"', self.source)
