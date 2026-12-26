@@ -18,6 +18,9 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -26,7 +29,7 @@ jobs:
           $sdks = dotnet --list-sdks
           $sdks
           if (-not ($sdks -match '^10\.0\.')) { throw 'SDK 10 missing' }
-          python tools/hwi_cutover/stage_agent_ci.py downloads/ticket-update-1.63.13-complete-20261206.zip agent-build
+          python -X utf8 tools/hwi_cutover/stage_agent_ci.py downloads/ticket-update-1.63.13-complete-20261206.zip agent-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sdk = ($sdks -match '^10\.0\.' | Select-Object -Last 1).Split(' ')[0]
           @{sdk=@{version=$sdk;rollForward='disable'}} | ConvertTo-Json | Set-Content agent-build/global.json

@@ -46,7 +46,7 @@ def prepare(archive, output):
         path = PREFIX + 'THIRD-PARTY-NOTICES.md'
         changed[path] = replace_once(changed[path], '## Upstream projects reviewed (not included in this distribution)',
                                      '## Upstream projects reviewed (GLPI-derived portions listed separately below)')
-    changed['00-READ-ME-FIRST-1.63.13-FA.txt'] = (ROOT / 'docs/releases/HWI-R12-SOURCE-STATUS-FA.txt').read_text()
+    changed['00-READ-ME-FIRST-1.63.13-FA.txt'] = (ROOT / 'docs/releases/HWI-R12-SOURCE-STATUS-FA.txt').read_text(encoding='utf-8')
     output.mkdir(parents=True, exist_ok=False)
     for relative, text in changed.items():
         destination = output / relative

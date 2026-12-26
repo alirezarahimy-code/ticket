@@ -27,4 +27,4 @@ project = root / smoke / 'Hwi.Agent.Smoke.csproj'
 anchor = '    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />'
 new = '\n'.join(f'    <Compile Include="../../{agent}HardwareInventory.Agent/{name}.cs" Link="{name}.cs" />'
                 for name in ['DiskInventory', 'InventoryEnrichment'])
-project.write_text(replace_once(project.read_text(), anchor, anchor + '\n' + new), encoding='utf-8')
+project.write_text(replace_once(project.read_text(encoding='utf-8'), anchor, anchor + '\n' + new), encoding='utf-8')
