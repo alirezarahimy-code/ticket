@@ -6,6 +6,10 @@ on:
       - tools/build_release_1_63_13.py
       - tools/hwi_cutover/run_r13_checks.py
       - tests/hardware-inventory-agent-smoke/RedirectSmoke.cs
+      - tests/test_hwi_one_line_collector_static.py
+      - tests/test_hwi_agent_transport_*
+      - modules/hardware-inventory/*.php
+      - tools/hardware-inventory/*.php
 permissions:
   contents: write
 jobs:

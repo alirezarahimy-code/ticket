@@ -1259,7 +1259,7 @@ function hardware_inventory_render_page(): never
                 echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent</button>';
             }
             echo '</div><p class="muted">نصب خودکار با SMB و PowerShell Remoting انجام می‌شود؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p>'
-                . '<p class="muted">پیش از نصب، خود رایانهٔ مقصد باید نام سرور را حل کند و گواهی HTTPS را معتبر بداند؛ وگرنه سرویس اجرا می‌شود ولی هیچ شناسنامه‌ای نمی‌رسد. گواهی صادرشده از CA داخلی دامنه خودکار معتبر است. برای گواهی خودامضا، ریشه را در «تنظیمات و امنیت ← Agent و HTTPS و گواهی» بارگذاری کنید.</p></form></section>';
+                . '<p class="muted">پیش از نصب، خود رایانهٔ مقصد باید نام سرور را حل کند و گواهی HTTPS را معتبر بداند؛ وگرنه سرویس اجرا می‌شود ولی هیچ شناسنامه‌ای نمی‌رسد. اگر ریشهٔ CA داخلی از قبل مورد اعتماد رایانه باشد، به بارگذاری دوباره نیاز نیست. برای گواهی خودامضا، ریشه را در «تنظیمات و امنیت ← Agent و HTTPS و گواهی» بارگذاری کنید.</p></form></section>';
         }
 
         if (is_array($inboxResults) && $inboxResults !== []) {
