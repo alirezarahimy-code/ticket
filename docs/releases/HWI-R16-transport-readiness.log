@@ -1,4 +1,124 @@
 $ Expand official fresh R25 and overlay the built R16 payload in a disposable directory
-$ sudo systemctl start mysql (disposable runner only)
-$ Provision disposable database and load resulting schema.sql (not migration replay)
-ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: NO)
+$ Start a fresh MySQL 8.0 container with loopback-only port and random fixture credentials
+Unable to find image 'mysql:8.0' locally
+8.0: Pulling from library/mysql
+96d30d9fbee8: Pulling fs layer
+297d04cfe470: Pulling fs layer
+49ec2dab01d9: Pulling fs layer
+ab24264a27e9: Pulling fs layer
+4c8a3e0d4e4b: Pulling fs layer
+edf85873f64e: Pulling fs layer
+a63160a5eda1: Pulling fs layer
+7534d1db9f8d: Pulling fs layer
+e3e5d1ac74c1: Pulling fs layer
+0d74d296605b: Pulling fs layer
+6ef6c7b50a93: Pulling fs layer
+96d30d9fbee8: Download complete
+e3e5d1ac74c1: Download complete
+6ef6c7b50a93: Download complete
+4c8a3e0d4e4b: Download complete
+ab24264a27e9: Download complete
+796812c73292: Download complete
+7534d1db9f8d: Download complete
+297d04cfe470: Download complete
+0d74d296605b: Download complete
+af166387641d: Download complete
+a63160a5eda1: Download complete
+edf85873f64e: Download complete
+49ec2dab01d9: Download complete
+edf85873f64e: Pull complete
+e3e5d1ac74c1: Pull complete
+6ef6c7b50a93: Pull complete
+4c8a3e0d4e4b: Pull complete
+297d04cfe470: Pull complete
+0d74d296605b: Pull complete
+7534d1db9f8d: Pull complete
+a63160a5eda1: Pull complete
+96d30d9fbee8: Pull complete
+ab24264a27e9: Pull complete
+49ec2dab01d9: Pull complete
+Digest: sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+Status: Downloaded newer image for mysql:8.0
+$ Load resulting schema.sql in the disposable database (not migration replay)
+$ php tools/hardware-inventory/Test-InventoryReadiness.php (unconfigured Agent transport)
+
+== سرور و PHP ==
+[OK]   نسخهٔ PHP: 8.3.38
+[OK]   افزونهٔ pdo_mysql: اتصال دیتابیس
+[OK]   افزونهٔ openssl: HTTPS و امضای توکن
+[OK]   افزونهٔ json: سند شناسنامه
+[OK]   افزونهٔ curl: بررسی آنلاین‌بودن
+[OK]   تابع exec (ping): ستون «وضعیت شبکه» کار می‌کند
+[OK]   افزونهٔ ldap (کشف دامنه): فهرست رایانه‌های دامنه خوانده می‌شود
+[OK]   نسخهٔ سامانه: 1.63.13
+
+== دیتابیس و ساختار ==
+[OK]   اتصال دیتابیس: برقرار است
+[OK]   جدول‌ها و ستون‌های ماژول: همهٔ جدول‌ها و ستون‌های لازم موجود است
+[OK]   مهاجرت‌های ثبت‌نشده: مهاجرت‌های ۰۴۳ تا ۰۵۰ و ۰۵۲ ثبت شده‌اند
+[OK]   دادهٔ موجود: Agent: 0 | شناسنامه: 0 | پروفایل: 0
+[OK]   ایندکس جست‌وجو: همهٔ شناسنامه‌ها ایندکس دارند
+[OK]   میزبان تکراری: هر میزبان یک Agent دارد
+
+== بستهٔ Agent ==
+[OK]   فایل اجرایی: HardwareInventory.Agent.exe موجود است
+[OK]   نسخهٔ بسته: بسته: 1.63.13 | سامانه: 1.63.13
+[OK]   هش اجرایی: 6ecf23b737503b70…
+[WARN] امضای دیجیتال: بدون گواهی؛ نصب‌کننده هش را مقایسه می‌کند
+[WARN] نشانی API: در تنظیمات ماژول ← Agent، HTTPS و گواهی وارد کنید.
+[WARN] نام میزبان: نام میزبان قابل استخراج نیست.
+[OK]   سیاست حمل‌ونقل: فقط HTTPS اجباری؛ HTTP پشتیبانی نمی‌شود و اعتبارسنجی گواهی خاموش نمی‌شود
+
+== دریافت شناسنامه ==
+[OK]   پوشهٔ ورودی: /tmp/tmp.lRCyiwffbo/r25/ticket/storage/hardware-inventory-inbox
+[OK]   محافظت از پوشه: فایل‌های JSON از وب سرو نمی‌شوند
+[OK]   فایل در انتظار: 0 فایل آمادهٔ پردازش
+[OFF]  صف آزمایشی استقرار: غیرفعال؛ هیچ وظیفهٔ زمان‌بندی‌شده‌ای برای آن نسازید. مسیر نصب معمول Agent مستقل است.
+
+خلاصه: 21 سالم، 3 هشدار، 0 ایراد
+نتیجه: کار می‌کند؛ هشدارها را ببینید.
+exit=2
+$ Seed dummy Agent settings in the disposable DB; no request to the example host
+$ php tools/hardware-inventory/Test-InventoryReadiness.php (fixture Agent settings)
+
+== سرور و PHP ==
+[OK]   نسخهٔ PHP: 8.3.38
+[OK]   افزونهٔ pdo_mysql: اتصال دیتابیس
+[OK]   افزونهٔ openssl: HTTPS و امضای توکن
+[OK]   افزونهٔ json: سند شناسنامه
+[OK]   افزونهٔ curl: بررسی آنلاین‌بودن
+[OK]   تابع exec (ping): ستون «وضعیت شبکه» کار می‌کند
+[OK]   افزونهٔ ldap (کشف دامنه): فهرست رایانه‌های دامنه خوانده می‌شود
+[OK]   نسخهٔ سامانه: 1.63.13
+
+== دیتابیس و ساختار ==
+[OK]   اتصال دیتابیس: برقرار است
+[OK]   جدول‌ها و ستون‌های ماژول: همهٔ جدول‌ها و ستون‌های لازم موجود است
+[OK]   مهاجرت‌های ثبت‌نشده: مهاجرت‌های ۰۴۳ تا ۰۵۰ و ۰۵۲ ثبت شده‌اند
+[OK]   دادهٔ موجود: Agent: 0 | شناسنامه: 0 | پروفایل: 0
+[OK]   ایندکس جست‌وجو: همهٔ شناسنامه‌ها ایندکس دارند
+[OK]   میزبان تکراری: هر میزبان یک Agent دارد
+
+== بستهٔ Agent ==
+[OK]   فایل اجرایی: HardwareInventory.Agent.exe موجود است
+[OK]   نسخهٔ بسته: بسته: 1.63.13 | سامانه: 1.63.13
+[OK]   هش اجرایی: 6ecf23b737503b70…
+[WARN] امضای دیجیتال: بدون گواهی؛ نصب‌کننده هش را مقایسه می‌کند
+[OK]   نشانی API: https://inventory.example.invalid/ticket/api/hardware-inventory.php
+[OK]   نام میزبان: 192.0.2.30
+[OK]   گواهی ریشه HTTPS: /tmp/tmp.lRCyiwffbo/r25/ticket/tests/fixtures/hwi-agent-transport-test-ca.pem
+[OK]   سیاست حمل‌ونقل: فقط HTTPS اجباری؛ HTTP پشتیبانی نمی‌شود و اعتبارسنجی گواهی خاموش نمی‌شود
+
+== دریافت شناسنامه ==
+[OK]   پوشهٔ ورودی: /tmp/tmp.lRCyiwffbo/r25/ticket/storage/hardware-inventory-inbox
+[OK]   محافظت از پوشه: فایل‌های JSON از وب سرو نمی‌شوند
+[OK]   فایل در انتظار: 0 فایل آمادهٔ پردازش
+[OFF]  صف آزمایشی استقرار: غیرفعال؛ هیچ وظیفهٔ زمان‌بندی‌شده‌ای برای آن نسازید. مسیر نصب معمول Agent مستقل است.
+
+خلاصه: 24 سالم، 1 هشدار، 0 ایراد
+نتیجه: کار می‌کند؛ هشدارها را ببینید.
+exit=2
+[WARN] نشانی API: در تنظیمات ماژول ← Agent، HTTPS و گواهی وارد کنید.
+[OK]   نشانی API: https://inventory.example.invalid/ticket/api/hardware-inventory.php
+[OK]   نام میزبان: 192.0.2.30
+[OK]   گواهی ریشه HTTPS: /tmp/tmp.lRCyiwffbo/r25/ticket/tests/fixtures/hwi-agent-transport-test-ca.pem
