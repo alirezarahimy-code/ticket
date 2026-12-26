@@ -1,4 +1,4 @@
-name: HWI R12 follow-up verification
+name: HWI R13 verification
 on:
   push:
     paths:
@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           $base = 'downloads/ticket-update-1.63.13-complete-hwi-r12.zip'
-          $zip = 'downloads/ticket-update-1.63.13-complete-hwi-r12-followup.zip'
+          $zip = 'downloads/ticket-update-1.63.13-complete-hwi-r13.zip'
           python tools/hwi_cutover/build_hwi_r12_followup.py $base downloads stage
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/test_release_1_63_13_hardware_inventory_cumulative.py $zip
@@ -49,7 +49,7 @@ jobs:
       - name: Official PHP updater integration
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: php stage/tests/test_hwi_release_package.php downloads/ticket-update-1.63.13-complete-hwi-r12-followup.zip
+        run: php stage/tests/test_hwi_release_package.php downloads/ticket-update-1.63.13-complete-hwi-r13.zip
       - name: Run Windows HTTPS 302 smoke
         if: ${{ !cancelled() }}
         shell: pwsh

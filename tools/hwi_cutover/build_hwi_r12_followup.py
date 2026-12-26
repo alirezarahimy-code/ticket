@@ -11,7 +11,7 @@ from prepare_complete_hwi_r12 import replace_once
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = 'f52c94e0ef40a9d3d466e2feb795cbec9bdc14b0f5338f0530e2183a685a1be6'
-NAME = 'ticket-update-1.63.13-complete-hwi-r12-followup.zip'
+NAME = 'ticket-update-1.63.13-complete-hwi-r13.zip'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
          'test_hardware_inventory_entry_points_static.py', 'test_hwi_release_r3_static.py',
          'test_release_1_63_13_hardware_inventory_cumulative.py']
@@ -35,8 +35,8 @@ def build(base, out, stage):
     patch(PREFIX+'Handover.php', '''            . '<td><a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=' . (int) $form['id'] . '">چاپ مجدد</a></td></tr>';''', '''            . '<td>' . ($canManage ? '<a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=' . (int) $form['id'] . '">چاپ مجدد</a>' : '—') . '</td></tr>';''')
     patch(PREFIX+'README-FA.md', 'پیاده‌سازی این ماژول مستقل و تازه‌نویسی شده است؛ از این پروژه‌ها فقط برای مقایسهٔ قابلیت‌ها و الگوهای معماری استفاده شده و کد آن‌ها در این شاخه کپی یا vendored نشده است:', 'پیاده‌سازی ماژول مستقل است، به‌جز بخش‌های مشتق‌شده‌ای که در `THIRD-PARTY-NOTICES.md` مشخص شده‌اند. سایر پروژه‌های زیر مراجع مقایسهٔ قابلیت‌ها و معماری‌اند:')
     patch(PREFIX+'README-FA.md', 'فایل مجوز Agent وابستگی‌های ثالث همراه را جداگانه مشمول مجوزهای خودشان می‌داند.', 'وابستگی‌های ثالث همراه این Agent تابع مجوزهای جداگانهٔ خود هستند.')
-    patch('00-INSTALL-1.63.13-FA.txt', 'Hardware Inventory 1.63.13 R8', 'Hardware Inventory 1.63.13 — بازبینی تکمیلی R12')
-    files['00-READ-ME-FIRST-1.63.13-FA.txt'] = ('۱٫۶۳٫۱۳ — بازبینی تکمیلی R12\nوضعیت: STAGING_CANDIDATE؛ نصب روی شبکهٔ اصلی تأیید نشده است.\n'
+    patch('00-INSTALL-1.63.13-FA.txt', 'Hardware Inventory 1.63.13 R8', 'Hardware Inventory 1.63.13 — بازبینی R13')
+    files['00-READ-ME-FIRST-1.63.13-FA.txt'] = ('۱٫۶۳٫۱۳ — بازبینی R13\nوضعیت: STAGING_CANDIDATE؛ نصب روی شبکهٔ اصلی تأیید نشده است.\n'
         'این بسته همان Agent ویندوز x64 ساخته‌شده با SDK 10 را بدون تغییر باینری همراه دارد. امضای Authenticode ندارد.\n'
         'نمایش چاپ مجدد محدود به مدیر ماژول است. SQL جدید ندارد. راهنمای 00-INSTALL-1.63.13-FA.txt را بخوانید.\n').encode()
     for test in TESTS:
@@ -51,8 +51,8 @@ def build(base, out, stage):
     proj = SMOKE + 'Hwi.Agent.Smoke.csproj'
     anchor = '    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />'
     patch(proj, anchor, anchor + '\n' + '\n'.join(f'    <Compile Include="../../{PREFIX}agent/HardwareInventory.Agent/{n}.cs" Link="{n}.cs" />' for n in ('DiskInventory','InventoryEnrichment')))
-    manifest.update(name=NAME[:-4], revision='complete-hwi-r12-followup', release_status='STAGING_CANDIDATE',
-                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی تکمیلی HWI R12',
+    manifest.update(name=NAME[:-4], revision='complete-hwi-r13', release_status='STAGING_CANDIDATE',
+                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R13',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})
     stage = Path(stage)
     for p, data in files.items():

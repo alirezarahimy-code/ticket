@@ -47,7 +47,7 @@ if __name__ == '__main__':
     package = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get('HWI_RELEASE_ZIP', default))
     with zipfile.ZipFile(package) as z:
         revision = json.loads(z.read('manifest.json'))['revision']
-    if revision == 'complete-hwi-r12-followup':
+    if revision in {'complete-hwi-r12-followup', 'complete-hwi-r13'}:
         verify_followup(package, Path(os.environ.get('HWI_BASELINE_R12_ZIP', package.with_name('ticket-update-1.63.13-complete-hwi-r12.zip'))))
     else:
         from verify_hwi_r8 import verify
