@@ -1,0 +1,4 @@
+$ Expand official fresh R25 and overlay the built R16 payload in a disposable directory
+$ sudo systemctl start mysql (disposable runner only)
+$ Provision disposable database and load resulting schema.sql (not migration replay)
+ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: NO)
