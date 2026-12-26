@@ -6,9 +6,10 @@ on:
     paths:
       - '.github/workflows/hwi-agent-dotnet10-build.yml'
       - 'tools/hwi_cutover/stage_agent_ci.py'
+      - 'tools/hwi_cutover/build_complete_hwi_r12.py'
       - 'tools/hwi_cutover/prepare_complete_hwi_r12.py'
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows-agent:
     runs-on: windows-2025
@@ -57,3 +58,30 @@ jobs:
             agent-build/modules/hardware-inventory/README-FA.md
             !agent-build/**/obj/**
             !agent-build/**/bin/**
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: zip, mbstring, pdo_sqlite
+          coverage: none
+      - name: Assemble and test the cumulative updater
+        run: |
+          python tools/hwi_cutover/build_complete_hwi_r12.py downloads/ticket-update-1.63.13-complete-20261206.zip agent-build downloads
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "from zipfile import ZipFile; from pathlib import Path; r=Path('updater-test'); z=ZipFile('downloads/ticket-update-1.63.13-complete-20261206.zip'); paths=['system-update.php','tests/test_hwi_release_package.php']; [(r/p).parent.mkdir(parents=True,exist_ok=True) or (r/p).write_bytes(z.read('files/'+p)) for p in paths]"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          php updater-test/tests/test_hwi_release_package.php downloads/ticket-update-1.63.13-complete-hwi-r12.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticket-update-1.63.13-complete-hwi-r12
+          if-no-files-found: error
+          path: downloads/ticket-update-1.63.13-complete-hwi-r12.zip*
+      - name: Store verified updater on the request branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/arena/8b25ac53-ticket'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.autocrlf false
+          git add -- downloads/ticket-update-1.63.13-complete-hwi-r12.zip downloads/ticket-update-1.63.13-complete-hwi-r12.zip.sha256
+          git commit -m 'Deliver verified 1.63.13 HWI R12 staging updater'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin HEAD:refs/heads/arena/8b25ac53-ticket
