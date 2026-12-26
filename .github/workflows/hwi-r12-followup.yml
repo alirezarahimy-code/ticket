@@ -1,0 +1,49 @@
+name: HWI R12 follow-up verification
+on:
+  push:
+    paths:
+      - .github/workflows/hwi-r12-followup.yml
+      - tools/hwi_cutover/build_hwi_r12_followup.py
+      - tests/hardware-inventory-agent-smoke/RedirectSmoke.cs
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: zip, pdo_sqlite
+      - name: Reproduce and verify updater
+        shell: pwsh
+        run: |
+          $base = 'downloads/ticket-update-1.63.13-complete-hwi-r12.zip'
+          $zip = 'downloads/ticket-update-1.63.13-complete-hwi-r12-followup.zip'
+          python tools/hwi_cutover/build_hwi_r12_followup.py $base downloads stage
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/test_release_1_63_13_hardware_inventory_cumulative.py $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/test_release_1_63_12_cumulative_non_hwi.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($test in 'test_hwi_collector_security_static.py','test_hwi_tab_routing_static.py','test_hardware_inventory_entry_points_static.py','test_hwi_release_r3_static.py') {
+            python "stage/tests/$test"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          php stage/tests/test_hwi_release_package.php $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Run Windows HTTPS 302 smoke
+        shell: pwsh
+        run: |
+          dotnet --list-sdks
+          if (!(dotnet --list-sdks | Select-String '^10\.0\.')) { throw 'SDK 10 absent' }
+          dotnet run --project stage/tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release
