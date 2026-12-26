@@ -12,6 +12,11 @@ admin_layout_design_selector	function	admin-layout-design.php	221	core
 admin_layout_design_css_for_page	function	admin-layout-design.php	241	core
 admin_layout_design_page_label	function	admin-layout-design.php	282	core
 admin_layout_design_api_handle	function	admin-layout-design.php	301	core
+hwi_reply	function	api/hardware-inventory.php	11	api
+hwi_request_is_https	function	api/hardware-inventory.php	22	api
+hwi_client_ip	function	api/hardware-inventory.php	27	api
+hwi_security_log	function	api/hardware-inventory.php	32	api
+hwi_validate_payload_tree	function	api/hardware-inventory.php	48	api
 inventory_api_response	function	api/inventory.php	10	api
 inventory_api_text	function	api/inventory.php	17	api
 inventory_api_json	function	api/inventory.php	23	api
@@ -2769,11 +2774,11 @@ hwi_inbox_import	function	modules/hardware-inventory/Ingest.php	515	other
 hwi_inbox_cleanup	function	modules/hardware-inventory/Ingest.php	584	other
 hwi_value_html	function	modules/hardware-inventory/Page.php	16	other
 hwi_behavior_script	function	modules/hardware-inventory/Page.php	26	other
-hwi_is_https	function	modules/hardware-inventory/Page.php	60	other
-hwi_styles	function	modules/hardware-inventory/Page.php	71	other
-hwi_record_event	function	modules/hardware-inventory/Page.php	157	other
-hwi_agent_list_html	function	modules/hardware-inventory/Page.php	177	other
-hardware_inventory_render_page	function	modules/hardware-inventory/Page.php	220	other
+hwi_is_https	function	modules/hardware-inventory/Page.php	61	other
+hwi_styles	function	modules/hardware-inventory/Page.php	66	other
+hwi_record_event	function	modules/hardware-inventory/Page.php	152	other
+hwi_agent_list_html	function	modules/hardware-inventory/Page.php	172	other
+hardware_inventory_render_page	function	modules/hardware-inventory/Page.php	215	other
 hwi_profile_sections	function	modules/hardware-inventory/Profile.php	11	other
 hwi_profile_path	function	modules/hardware-inventory/Profile.php	21	other
 hwi_profile_text	function	modules/hardware-inventory/Profile.php	31	other
@@ -2793,6 +2798,8 @@ hwi_profile_apply_overrides	function	modules/hardware-inventory/Profile.php	594	
 hwi_profile_counts	function	modules/hardware-inventory/Profile.php	609	other
 hwi_profile_completeness	function	modules/hardware-inventory/Profile.php	625	other
 hwi_profile_field_status	function	modules/hardware-inventory/Profile.php	670	other
+hwi_rate_limit	function	modules/hardware-inventory/RateLimit.php	3	other
+hwi_count_ip_attempt	function	modules/hardware-inventory/RateLimit.php	19	other
 HWI_SNMP_OID_SYSDESCR	const	modules/hardware-inventory/SwitchSnmp.php	9	other
 HWI_SNMP_OID_SYSNAME	const	modules/hardware-inventory/SwitchSnmp.php	11	other
 HWI_SNMP_OID_SYSOBJECTID	const	modules/hardware-inventory/SwitchSnmp.php	12	other
@@ -2831,6 +2838,11 @@ hwi_switch_scan	function	modules/hardware-inventory/SwitchSnmp.php	553	other
 hwi_switch_link_for_mac	function	modules/hardware-inventory/SwitchSnmp.php	708	other
 hwi_switch_php_cli	function	modules/hardware-inventory/SwitchSnmp.php	727	other
 hwi_switch_auto_refresh	function	modules/hardware-inventory/SwitchSnmp.php	745	other
+hwi_proxy_policy_parse	function	modules/hardware-inventory/TrustedProxy.php	5	other
+hwi_proxy_policy_value	function	modules/hardware-inventory/TrustedProxy.php	23	other
+hwi_proxy_peer_trusted	function	modules/hardware-inventory/TrustedProxy.php	29	other
+hwi_proxy_request_is_https	function	modules/hardware-inventory/TrustedProxy.php	48	other
+hwi_proxy_client_ip	function	modules/hardware-inventory/TrustedProxy.php	57	other
 hwi_view_titles	function	modules/hardware-inventory/Views.php	11	other
 hwi_tabs	function	modules/hardware-inventory/Views.php	25	other
 hwi_csv_cell	function	modules/hardware-inventory/Views.php	41	other
@@ -2852,7 +2864,7 @@ hwi_tool_hashes	function	modules/hardware-inventory/Views.php	418	other
 hwi_serve_download	function	modules/hardware-inventory/Views.php	427	other
 hwi_view_guide	function	modules/hardware-inventory/Views.php	462	other
 hwi_view_settings	function	modules/hardware-inventory/Views.php	536	other
-hwi_render_view	function	modules/hardware-inventory/Views.php	761	other
+hwi_render_view	function	modules/hardware-inventory/Views.php	769	other
 AppointmentRepository	class	modules/request-center/AppointmentRepository.php	14	other
 KINDS	const	modules/request-center/AppointmentRepository.php	16	other
 STATUS_PLANNED	const	modules/request-center/AppointmentRepository.php	22	other
@@ -3908,6 +3920,8 @@ test_computer_list_route_renders_the_list_not_the_dashboard	def	tests/test_hwi_t
 test_dashboard_offers_a_direct_link_to_the_list	def	tests/test_hwi_tab_routing_static.py	65	tests
 test_returns_and_redirects_land_on_the_list	def	tests/test_hwi_tab_routing_static.py	73	tests
 test_module_pages_are_not_cached	def	tests/test_hwi_tab_routing_static.py	97	tests
+setting	function	tests/test_hwi_trusted_proxy_runtime.php	4	tests
+expect	function	tests/test_hwi_trusted_proxy_runtime.php	6	tests
 read	def	tests/test_inventory_truth_static.py	7	tests
 InventoryTruthStaticTests	class	tests/test_inventory_truth_static.py	11	tests
 test_login_identity_does_not_claim_hardware_collection	def	tests/test_inventory_truth_static.py	14	tests
