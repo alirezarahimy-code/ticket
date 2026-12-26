@@ -13,6 +13,8 @@ jobs:
     env:
       PYTHONUTF8: '1'
     steps:
+      - name: Preserve byte-exact checkout on Windows
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -45,12 +47,24 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
       - name: Official PHP updater integration
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: php stage/tests/test_hwi_release_package.php downloads/ticket-update-1.63.13-complete-hwi-r12-followup.zip
       - name: Run Windows HTTPS 302 smoke
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet --list-sdks
-          if (!(dotnet --list-sdks | Select-String '^10\.0\.')) { throw 'SDK 10 absent' }
-          dotnet run --project stage/tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release
+          $sdks = dotnet --list-sdks
+          $sdks
+          $sdk = ($sdks -match '^10\.0\.' | Select-Object -Last 1).Split(' ')[0]
+          if (!$sdk) { throw 'SDK 10 absent' }
+          @{sdk=@{version=$sdk;rollForward='disable'}} | ConvertTo-Json | Set-Content stage/global.json
+          Push-Location stage
+          $out = dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release 2>&1
+          $code = $LASTEXITCODE
+          Pop-Location
+          $out
+          if ($code) {
+            Write-Output "::error::$($out | Select-Object -Last 10 | Join-String -Separator ' | ')"
+            exit $code
+          }
