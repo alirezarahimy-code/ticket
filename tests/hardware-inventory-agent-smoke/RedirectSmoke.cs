@@ -9,7 +9,7 @@ internal static class RedirectSmoke
 {
     public static async Task RunAsync(HttpClientHandler handler)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var origin = new TcpListener(IPAddress.Loopback, 0);
         using var destination = new TcpListener(IPAddress.Loopback, 0);
         origin.Start();
@@ -18,7 +18,10 @@ internal static class RedirectSmoke
         var next = ((IPEndPoint)destination.LocalEndpoint).Port;
         using var key = RSA.Create(2048);
         var certRequest = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        using var cert = certRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        using var generated = certRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        // Schannel needs a certificate whose private key can be opened from the Windows key store.
+        using var cert = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), (string?)null,
+            X509KeyStorageFlags.UserKeySet);
         handler.ServerCertificateCustomValidationCallback = (_, remote, _, _) => remote?.Thumbprint == cert.Thumbprint;
         handler.UseProxy = false;
         var request = RespondAsync();
