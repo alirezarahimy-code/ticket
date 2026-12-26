@@ -126,7 +126,14 @@ class CollectorBootstrapSecurityTests(unittest.TestCase):
         self.assertIn("-MaximumRedirection 0", page)
         self.assertIn("authenticate the SMB writer", page)
         self.assertNotIn("hwi_agent_allow_http", page)
-        self.assertNotIn("save_agent_transport", page)
+        action = page.split("if ($hwiAction === 'save_agent_transport')", 1)[1].split("if ($hwiAction === 'save_inbox_policy')", 1)[0]
+        self.assertIn("require_permission('hardware_inventory.manage');", action)
+        self.assertIn("hwi_agent_endpoint_normalize", action)
+        self.assertIn("hwi_agent_root_ca_upload", action)
+        self.assertIn("hwi_agent_root_ca_der", action)
+        self.assertIn("require_csrf();\n        $hwiAction", page)
+        self.assertEqual(set(re.findall(r"save_setting\('([^']+)'", action)),
+                         {'hwi_agent_endpoint', 'hwi_agent_host', 'hwi_agent_root_ca'})
 
     def test_agent_transport_is_https_only_with_normal_certificate_validation(self) -> None:
         api = read(ROOT / "api/hardware-inventory.php")
