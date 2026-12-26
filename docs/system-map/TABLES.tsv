@@ -245,6 +245,8 @@ fleet_approvals	migrations/043-fleet-core.sql	606
 fleet_audit_logs	migrations/043-fleet-core.sql	623
 fleet_settings	migrations/043-fleet-core.sql	644
 fleet_assignment_candidates	migrations/043-fleet-core.sql	654
+hardware_inventory_switch_links	migrations/052-hardware-inventory-switches.sql	3
+hardware_inventory_switches	migrations/052-hardware-inventory-switches.sql	15
 settings	schema.sql	1
 departments	schema.sql	6
 org_companies	schema.sql	18
