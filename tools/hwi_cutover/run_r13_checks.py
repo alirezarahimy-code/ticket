@@ -34,10 +34,13 @@ required = [run(['php', 'tests/test_hwi_release_package.php', str(zip_path)], ap
             run([sys.executable, 'tests/test_release_1_63_13_hardware_inventory_cumulative.py', str(zip_path)]),
             run([sys.executable, 'tests/test_release_1_63_12_cumulative_non_hwi.py'])]
 paths = set((app/'tests').glob('test_hwi_*.py')) | set((app/'tests').glob('test_hardware_inventory_*.py'))
-paths = [p for p in sorted(paths) if p.name != 'test_hwi_r8_runtime.php']
-for p in paths:
-    run([sys.executable, str(p.relative_to(app))], app)
+for p in sorted(paths):
+    runner = ['-m', 'pytest', '-q'] if p.name == 'test_hwi_domain_integration_static.py' else []
+    required.append(run([sys.executable, *runner, str(p.relative_to(app))], app))
 run(['php', 'tools/hardware-inventory/Test-InventoryReadiness.php'], app)
+if not (app / 'config.php').is_file():
+    with report.open('a', encoding='utf-8') as f:
+        f.write('NOT VERIFIED: no configured installation; bootstrap exits before emitting readiness checks.\n')
 run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/hardware-inventory/Test-PowerShellFiles.ps1'], app)
 required.append(run(['php', '-l', 'modules/hardware-inventory/Handover.php'], app))
 print(f'Command failures: {len(failed)}; mandatory package command failures: {sum(bool(x) for x in required)}')

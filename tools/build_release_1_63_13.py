@@ -29,6 +29,7 @@ NAME = f'ticket-update-1.63.13-complete-hwi-{REVISION}.zip'
 STATUS = 'STAGING_CANDIDATE'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
          'test_hardware_inventory_entry_points_static.py', 'test_hwi_release_r3_static.py',
+         'test_hwi_one_line_collector_static.py',
          'test_release_1_63_13_hardware_inventory_cumulative.py']
 SMOKE = 'tests/hardware-inventory-agent-smoke/'
 
@@ -54,7 +55,7 @@ def build(base, out, stage, agent_publish=None):
         new = json.loads(payloads['agent-manifest.json'])
         if (not re.fullmatch(r'10\.0\.\d+', new['dotnet_sdk']) or new['version'] != '1.63.13'
                 or new['runtime'] != 'win-x64' or not new['built_at']
-                or not payloads[EXE].startswith(b'MZ') or sha(payloads[EXE]) != new['exe_sha256']):
+                or len(payloads[EXE]) < 20 * 1024 * 1024 or not payloads[EXE].startswith(b'MZ') or sha(payloads[EXE]) != new['exe_sha256']):
             raise ValueError('Invalid Windows SDK 10 publish')
         entries = {item['name']: (item['sha256'], item['bytes']) for item in new['files']}
         if entries != {name: (sha(payloads[name]), len(payloads[name])) for name in (EXE, 'appsettings.json')}:
@@ -77,6 +78,8 @@ def build(base, out, stage, agent_publish=None):
     for test in TESTS:
         files['tests/' + test] = (ROOT / 'tests' / test).read_bytes()
     files[SMOKE + 'RedirectSmoke.cs'] = (ROOT / SMOKE / 'RedirectSmoke.cs').read_bytes()
+    history = 'docs/hardware-inventory/history/build-release-1.63.13-r6.py.txt'
+    files[history] = (ROOT / history).read_bytes()
     files['tools/build_release_1_63_13.py'] = Path(__file__).read_bytes()
     # Exercise the exact production handler policy in the smoke project.
     production = files[PREFIX+'agent/HardwareInventory.Agent/Program.cs'].decode()

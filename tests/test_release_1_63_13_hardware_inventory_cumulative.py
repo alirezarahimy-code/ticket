@@ -37,7 +37,8 @@ def verify_followup(path, baseline):
                      'test_release_1_63_13_hardware_inventory_cumulative.py']}
         changed = {p for p in set(prior['files']) | set(manifest['files']) if prior['sha256'].get(p) != manifest['sha256'].get(p)}
         if 'agent_provenance' in manifest:
-            allowed.add('tools/build_release_1_63_13.py')
+            allowed |= {'tools/build_release_1_63_13.py', 'tests/test_hwi_one_line_collector_static.py',
+                        'docs/hardware-inventory/history/build-release-1.63.13-r6.py.txt'}
         required = allowed.copy()
         prefix = 'modules/hardware-inventory/agent/publish/win-x64/'
         agent = json.loads(z.read('files/'+prefix+'agent-manifest.json'))

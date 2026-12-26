@@ -68,6 +68,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -c "import shutil; shutil.copytree('final-stage','r13-overlay/ticket',dirs_exist_ok=True)"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install pytest
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/hwi_cutover/run_r13_checks.py
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -82,4 +84,45 @@ jobs:
           git add -f -- downloads/ticket-update-1.63.13-complete-hwi-r13.zip downloads/ticket-update-1.63.13-complete-hwi-r13.zip.sha256 docs/releases/HWI-R13-checks.txt
           git commit -m 'Publish SDK 10 HWI R13 staging candidate with raw verification output'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git push origin HEAD:refs/heads/arena/8b25ac53-ticket
+  maps:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Regenerate tracked maps and run repository guards
+        shell: bash
+        run: |
+          python3 -m pip install pytest
+          report=/tmp/HWI-R13-map-checks.txt
+          check() {
+            printf '\n$ %s\n' "$*" >> "$report"
+            local rc=0
+            "$@" >> "$report" 2>&1 || rc=$?
+            echo "exit=$rc" >> "$report"
+          }
+          block_index() { php tools/code_index.php > docs/system-map/BLOCKS.json; }
+          check block_index
+          check python3 tools/topic_index.py
+          check python3 tools/render_code_map.py
+          check python3 tools/build_system_map.py
+          check python3 -m pytest -q tests/test_system_map_blocks.py
+          check python3 tests/test_system_map_static.py
+          check python3 tests/test_skill_manifest_static.py
+          check python3 -m pytest -q tests/test_logging_system_contract.py
+          cat "$report"
+          cp "$report" docs/releases/HWI-R13-map-checks.txt
+      - name: Store regenerated maps and raw results
+        if: github.ref == 'refs/heads/arena/8b25ac53-ticket'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- docs/system-map docs/releases/HWI-R13-map-checks.txt
+          git commit -m 'Regenerate code maps and record HWI R13 guard results'
           git push origin HEAD:refs/heads/arena/8b25ac53-ticket
