@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - .github/workflows/hwi-proxy-source.yml
+      - .github/workflows/hwi-r12-followup.yml
       - modules/hardware-inventory/TrustedProxy.php
       - tests/test_hwi_trusted_proxy_runtime.php
 permissions:

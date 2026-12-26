@@ -1,20 +1,12 @@
 name: HWI R16 packaging and verification
+# R16 is frozen; subsequent source changes must not replace its published ZIP.
 on:
-  push:
-    paths:
-      - .github/workflows/hwi-r12-followup.yml
-      - tools/build_release_1_63_13.py
-      - tools/hwi_cutover/run_r13_checks.py
-      - tools/hwi_cutover/readiness_fixture.sh
-      - tests/hardware-inventory-agent-smoke/RedirectSmoke.cs
-      - tests/test_hwi_one_line_collector_static.py
-      - tests/test_hwi_agent_transport_*
-      - modules/hardware-inventory/*.php
-      - tools/hardware-inventory/*.php
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   windows:
+    if: github.sha == 'b34ed02956fa837cb009e963a5e1135936600e75'
     runs-on: windows-2025
     env:
       PYTHONUTF8: '1'
