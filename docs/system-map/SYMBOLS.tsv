@@ -5364,10 +5364,10 @@ write_zip	def	tools/build_release_1_63_12.py	31	tools
 main	def	tools/build_release_1_63_12.py	44	tools
 sha	def	tools/build_release_1_63_13.py	15	tools
 replace_once	def	tools/build_release_1_63_13.py	19	tools
-build	def	tools/build_release_1_63_13.py	35	tools
-patch	def	tools/build_release_1_63_13.py	69	tools
-write_zip	def	tools/build_release_1_63_13.py	132	tools
-main	def	tools/build_release_1_63_13.py	139	tools
+build	def	tools/build_release_1_63_13.py	38	tools
+patch	def	tools/build_release_1_63_13.py	72	tools
+write_zip	def	tools/build_release_1_63_13.py	128	tools
+main	def	tools/build_release_1_63_13.py	135	tools
 tracked_paths	def	tools/build_release_1_63_4.py	26	tools
 allowed	def	tools/build_release_1_63_4.py	30	tools
 digest	def	tools/build_release_1_63_4.py	31	tools

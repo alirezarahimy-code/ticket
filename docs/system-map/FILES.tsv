@@ -10,7 +10,7 @@ path	category	lines	bytes
 .github/workflows/food-system-stress.yml	workflows	223	10114
 .github/workflows/hardware-inventory-agent-release.yml	workflows	16	551
 .github/workflows/hwi-agent-dotnet10-build.yml	workflows	87	4571
-.github/workflows/hwi-proxy-source.yml	workflows	71	3179
+.github/workflows/hwi-proxy-source.yml	workflows	72	3218
 .github/workflows/hwi-r12-followup.yml	workflows	138	7004
 .github/workflows/logging-acceptance.yml	workflows	169	6563
 .github/workflows/logging-contract.yml	workflows	43	2180
@@ -782,9 +782,9 @@ tests/test_backup_restore_mariadb_e2e.php	tests	158	6980
 tests/test_backup_restore_static.py	tests	35	1732
 tests/test_cache_pin_consistency_static.py	tests	117	5407
 tests/test_cd_dashboard_report_browser.js	tests	23	2702
-tests/test_cd_dvd_exit_sheet_required_static.py	tests	77	4440
+tests/test_cd_dvd_exit_sheet_required_static.py	tests	77	4439
 tests/test_cd_dvd_incoming_and_permissions_static.py	tests	45	2236
-tests/test_cd_dvd_reusable_serial_and_history_separator.py	tests	40	2375
+tests/test_cd_dvd_reusable_serial_and_history_separator.py	tests	40	2374
 tests/test_cd_traffic_browser.js	tests	36	3500
 tests/test_change_history_through_16259.py	tests	83	4005
 tests/test_chatbot_relevance.py	tests	123	4665
@@ -947,7 +947,7 @@ tests/test_release_1_63_11_leftover_people_completeness.py	tests	44	2067
 tests/test_release_1_63_12_cumulative_non_hwi.py	tests	61	3390
 tests/test_release_1_63_13_hardware_inventory_cumulative.py	tests	96	6568
 tests/test_release_1_63_2_r21_package.py	tests	146	7075
-tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16117
+tests/test_release_1_63_3_day_close_guest_actuals_static.py	tests	317	16123
 tests/test_release_1_63_8_leftover_employee_list.py	tests	40	2300
 tests/test_release_notes_popup.js	tests	193	9350
 tests/test_repair_16236_full_source_restore.py	tests	162	7687
@@ -1084,7 +1084,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	88	3888
-tools/build_release_1_63_13.py	tools	152	10924
+tools/build_release_1_63_13.py	tools	148	9153
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894

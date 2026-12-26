@@ -79462,7 +79462,7 @@
             "path": "tests\/test_cd_dvd_exit_sheet_required_static.py",
             "area": "TEST",
             "lines": 78,
-            "file_fingerprint": "d502448b9b59",
+            "file_fingerprint": "4fbc225d7e3b",
             "blocks": [
                 {
                     "kind": "block",
@@ -79587,7 +79587,7 @@
                     "line_start": 57,
                     "line_end": 59,
                     "lines": 3,
-                    "fingerprint": "7c3c794e10e6",
+                    "fingerprint": "69a3b5b78e49",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -79714,7 +79714,7 @@
             "path": "tests\/test_cd_dvd_reusable_serial_and_history_separator.py",
             "area": "TEST",
             "lines": 41,
-            "file_fingerprint": "a11c32ca3491",
+            "file_fingerprint": "d396c1feebb8",
             "blocks": [
                 {
                     "kind": "block",
@@ -79774,7 +79774,7 @@
                     "line_start": 34,
                     "line_end": 41,
                     "lines": 8,
-                    "fingerprint": "a21628efb51a",
+                    "fingerprint": "e4d0b3fb5217",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -98454,7 +98454,7 @@
             "path": "tests\/test_release_1_63_3_day_close_guest_actuals_static.py",
             "area": "TEST",
             "lines": 318,
-            "file_fingerprint": "37793c6ec498",
+            "file_fingerprint": "06e396601f9e",
             "blocks": [
                 {
                     "kind": "block",
@@ -98999,7 +98999,7 @@
                     "line_start": 248,
                     "line_end": 252,
                     "lines": 5,
-                    "fingerprint": "f30f67dc97df",
+                    "fingerprint": "9ab60b346a2f",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -114194,8 +114194,8 @@
             "id": "TOOL-049",
             "path": "tools\/build_release_1_63_13.py",
             "area": "TOOL",
-            "lines": 153,
-            "file_fingerprint": "1f9a955a8748",
+            "lines": 149,
+            "file_fingerprint": "bf94083c014f",
             "blocks": [
                 {
                     "kind": "block",
@@ -114203,7 +114203,7 @@
                     "line_start": 1,
                     "line_end": 16,
                     "lines": 16,
-                    "fingerprint": "2851c45f37b5",
+                    "fingerprint": "a6b6b104b4ee",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -114227,9 +114227,9 @@
                     "kind": "block",
                     "anchor": "replace_once",
                     "line_start": 21,
-                    "line_end": 36,
-                    "lines": 16,
-                    "fingerprint": "04246f07df3f",
+                    "line_end": 39,
+                    "lines": 19,
+                    "fingerprint": "26da84ad5b6e",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -114241,10 +114241,10 @@
                 {
                     "kind": "block",
                     "anchor": "build",
-                    "line_start": 37,
-                    "line_end": 68,
+                    "line_start": 40,
+                    "line_end": 71,
                     "lines": 32,
-                    "fingerprint": "192a5cdefa21",
+                    "fingerprint": "ea013c4d5f5c",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -114256,10 +114256,10 @@
                 {
                     "kind": "block",
                     "anchor": "patch",
-                    "line_start": 69,
-                    "line_end": 133,
-                    "lines": 65,
-                    "fingerprint": "cfe2619c621e",
+                    "line_start": 72,
+                    "line_end": 129,
+                    "lines": 58,
+                    "fingerprint": "de6304cc679d",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -114271,8 +114271,8 @@
                 {
                     "kind": "block",
                     "anchor": "write_zip",
-                    "line_start": 134,
-                    "line_end": 140,
+                    "line_start": 130,
+                    "line_end": 136,
                     "lines": 7,
                     "fingerprint": "3da848ad398a",
                     "risk": {
@@ -114284,10 +114284,10 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 141,
-                    "line_end": 153,
+                    "line_start": 137,
+                    "line_end": 149,
                     "lines": 13,
-                    "fingerprint": "823dcd75dc9b",
+                    "fingerprint": "6ff8619c6bc1",
                     "risk": {
                         "score": 1,
                         "flags": {

@@ -70879,12 +70879,12 @@
       "line": 21,
       "anchor": "replace_once",
       "risk": 1,
-      "lines": 16
+      "lines": 19
     },
     "TOOL-049.04": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 37,
+      "line": 40,
       "anchor": "build",
       "risk": 1,
       "lines": 32
@@ -70892,15 +70892,15 @@
     "TOOL-049.05": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 69,
+      "line": 72,
       "anchor": "patch",
       "risk": 1,
-      "lines": 65
+      "lines": 58
     },
     "TOOL-049.06": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 134,
+      "line": 130,
       "anchor": "write_zip",
       "risk": 0,
       "lines": 7
@@ -70908,7 +70908,7 @@
     "TOOL-049.07": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 141,
+      "line": 137,
       "anchor": "main",
       "risk": 1,
       "lines": 13
