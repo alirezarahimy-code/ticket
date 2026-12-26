@@ -1,0 +1,228 @@
+
+$ dotnet --list-sdks
+8.0.134 [C:\Program Files\dotnet\sdk]
+8.0.206 [C:\Program Files\dotnet\sdk]
+8.0.319 [C:\Program Files\dotnet\sdk]
+8.0.428 [C:\Program Files\dotnet\sdk]
+9.0.124 [C:\Program Files\dotnet\sdk]
+9.0.205 [C:\Program Files\dotnet\sdk]
+9.0.321 [C:\Program Files\dotnet\sdk]
+10.0.116 [C:\Program Files\dotnet\sdk]
+10.0.204 [C:\Program Files\dotnet\sdk]
+10.0.303 [C:\Program Files\dotnet\sdk]
+10.0.405 [C:\Program Files\dotnet\sdk]
+11.0.101 [C:\Program Files\dotnet\sdk]
+exit=0
+
+$ build-agent.ps1 -Configuration Release -Runtime win-x64
+  Determining projects to restore...
+  Restored D:\a\ticket\ticket\stage\modules\hardware-inventory\agent\HardwareInventory.Agent\HardwareInventory.Agent.csproj (in 14.04 sec).
+  HardwareInventory.Agent -> D:\a\ticket\ticket\stage\modules\hardware-inventory\agent\HardwareInventory.Agent\bin\Release\net10.0-windows\win-x64\HardwareInventory.Agent.dll
+  HardwareInventory.Agent -> D:\a\ticket\ticket\stage\modules\hardware-inventory\agent\publish\win-x64\
+exit=0
+
+$ dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release
+PASS 302 left at origin; no request reached the redirect destination.
+Agent smoke: DPAPI, SQLite retry/ack/queue cap, explicit API ACK validation, and Windows inventory collector schema passed.
+exit=0
+
+$ HardwareInventory.Agent.exe --print-payload (payload not logged)
+PASS: nonempty Agent inventory JSON parsed; payload not logged.
+exit=0
+
+$ python tools/build_release_1_63_13.py <R12> downloads final-stage --agent-publish <SDK10 publish>
+328 files; Agent rebuilt-sdk10: 24ecbabafedac3a89ca3f23d0f5617d2ba90797e4f281a893a026a0e4d6e09c9; SDK 10.0.405
+exit=0
+
+$ php tests/test_hwi_release_package.php D:\a\ticket\ticket\downloads\ticket-update-1.63.13-complete-hwi-r13.zip
+working directory: r13-overlay\ticket
+Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, nine-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests/test_release_1_63_13_hardware_inventory_cumulative.py D:\a\ticket\ticket\downloads\ticket-update-1.63.13-complete-hwi-r13.zip
+working directory: .
+PASS: 328 payload hashes, unchanged non-HWI payload, Agent hash and provenance checked, and 9 migrations
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests/test_release_1_63_12_cumulative_non_hwi.py
+working directory: .
+test_042_is_listed_for_execution_and_uses_portable_idempotency_guards (__main__.Release16312CumulativeNonHwiTests.test_042_is_listed_for_execution_and_uses_portable_idempotency_guards) ... ok
+test_package_manifest_version_base_and_scope (__main__.Release16312CumulativeNonHwiTests.test_package_manifest_version_base_and_scope) ... ok
+test_sha256_sidecar_matches_zip (__main__.Release16312CumulativeNonHwiTests.test_sha256_sidecar_matches_zip) ... ok
+test_update_payload_matches_release_source_and_keeps_leftover_fix (__main__.Release16312CumulativeNonHwiTests.test_update_payload_matches_release_source_and_keeps_leftover_fix) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.020s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_dashboard_handover_static.py
+working directory: r13-overlay\ticket
+PASS — 100 checks: dashboard, three new xlsx reports and the printable hand-over form are wired.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_doc_counts_static.py
+working directory: r13-overlay\ticket
+PASS — 79 profile fields (57 automatic / 22 manual) are quoted consistently in 5 sentences.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_entry_points_static.py
+working directory: r13-overlay\ticket
+PASS — 25 checks: one entry point for the identification sheet, legacy pages redirected, search and menu clean, Request Center list still fed.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_extraction_static.py
+working directory: r13-overlay\ticket
+PASS — 176 checks: 79 profile fields (57 automatic / 22 manual) all have a producer, both collectors agree, and the extraction fixes are in place.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_collector_security_static.py
+working directory: r13-overlay\ticket
+test_capability_is_short_lived_action_scoped_and_constant_time (__main__.CollectorCapabilityTests.test_capability_is_short_lived_action_scoped_and_constant_time) ... ok
+test_public_url_is_https_only (__main__.CollectorCapabilityTests.test_public_url_is_https_only) ... ok
+test_acl_is_group_scoped_and_inbox_is_create_only (__main__.InboxPolicyTests.test_acl_is_group_scoped_and_inbox_is_create_only) ... ok
+test_inbox_dir_precedence_is_env_then_setting_then_config (__main__.InboxPolicyTests.test_inbox_dir_precedence_is_env_then_setting_then_config) ... ok
+test_inbox_is_opt_in_with_ad_host_filter_and_validated_path (__main__.InboxPolicyTests.test_inbox_is_opt_in_with_ad_host_filter_and_validated_path) ... ok
+test_win7_launcher_is_bom_crlf_and_idempotent (__main__.InboxPolicyTests.test_win7_launcher_is_bom_crlf_and_idempotent) ... ok
+test_bom_is_stripped_before_the_downloaded_bootstrap_is_compiled (__main__.OneLineInstallerTests.test_bom_is_stripped_before_the_downloaded_bootstrap_is_compiled) ... ok
+test_entry_point_requires_https_enabled_inbox_and_capability (__main__.OneLineInstallerTests.test_entry_point_requires_https_enabled_inbox_and_capability) ... ok
+test_installer_never_disables_tls_or_carries_agent_credentials (__main__.OneLineInstallerTests.test_installer_never_disables_tls_or_carries_agent_credentials) ... ok
+test_installer_registers_the_task_on_windows_7_through_the_task_scheduler_com_api (__main__.OneLineInstallerTests.test_installer_registers_the_task_on_windows_7_through_the_task_scheduler_com_api) ... ok
+test_installer_requires_valid_capability_and_https (__main__.OneLineInstallerTests.test_installer_requires_valid_capability_and_https) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.009s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_domain_integration_static.py
+working directory: r13-overlay\ticket
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_one_line_collector_static.py
+working directory: r13-overlay\ticket
+test_agent_csharp_keeps_the_switch_json_key_escaped (__main__.AgentReleaseGateTests.test_agent_csharp_keeps_the_switch_json_key_escaped) ... ok
+test_agent_package_build_preserves_the_entry_point_and_embeds_a_compressed_executable (__main__.AgentReleaseGateTests.test_agent_package_build_preserves_the_entry_point_and_embeds_a_compressed_executable) ... ok
+test_cumulative_builder_writes_r6_and_refuses_existing_artifacts (__main__.AgentReleaseGateTests.test_cumulative_builder_writes_r6_and_refuses_existing_artifacts) ... FAIL
+test_domain_collector_acl_is_group_scoped_and_create_only_on_inbox (__main__.AgentReleaseGateTests.test_domain_collector_acl_is_group_scoped_and_create_only_on_inbox) ... ok
+test_entry_installer_refuses_missing_or_tiny_agent_and_no_collector_fallback (__main__.AgentReleaseGateTests.test_entry_installer_refuses_missing_or_tiny_agent_and_no_collector_fallback) ... ok
+test_release_notes_recommend_the_authenticated_agent_first (__main__.AgentReleaseGateTests.test_release_notes_recommend_the_authenticated_agent_first) ... ok
+test_release_publishers_are_revisioned_and_never_clobber (__main__.AgentReleaseGateTests.test_release_publishers_are_revisioned_and_never_clobber) ... ok
+test_signed_setup_url_has_one_query_and_is_not_digit_rewritten (__main__.AgentReleaseGateTests.test_signed_setup_url_has_one_query_and_is_not_digit_rewritten) ... ok
+test_windows_bootstrap_scripts_keep_bom_and_crlf (__main__.AgentReleaseGateTests.test_windows_bootstrap_scripts_keep_bom_and_crlf) ... ok
+test_workflow_fails_closed_before_creating_an_immutable_release (__main__.AgentReleaseGateTests.test_workflow_fails_closed_before_creating_an_immutable_release) ... FAIL
+test_agent_tokens_are_never_issued_or_rendered_over_http (__main__.CollectorBootstrapSecurityTests.test_agent_tokens_are_never_issued_or_rendered_over_http) ... ok
+test_agent_transport_is_https_only_with_normal_certificate_validation (__main__.CollectorBootstrapSecurityTests.test_agent_transport_is_https_only_with_normal_certificate_validation) ... ok
+test_capability_is_action_scoped_expiring_and_fail_closed (__main__.CollectorBootstrapSecurityTests.test_capability_is_action_scoped_expiring_and_fail_closed) ... ok
+test_inbox_is_opt_in_for_generation_import_and_processing (__main__.CollectorBootstrapSecurityTests.test_inbox_is_opt_in_for_generation_import_and_processing) ... ok
+test_legacy_collector_requires_short_lived_https_capability_and_server_path (__main__.CollectorBootstrapSecurityTests.test_legacy_collector_requires_short_lived_https_capability_and_server_path) ... ok
+test_script_has_no_agent_credentials_and_is_served_through_the_protected_module (__main__.CollectorBootstrapSecurityTests.test_script_has_no_agent_credentials_and_is_served_through_the_protected_module) ... ok
+test_setup_and_download_http_routes_require_https_enabled_inbox_and_capability (__main__.CollectorBootstrapSecurityTests.test_setup_and_download_http_routes_require_https_enabled_inbox_and_capability) ... ok
+test_setup_response_is_minimal_and_not_a_login_or_device_identity (__main__.CollectorBootstrapSecurityTests.test_setup_response_is_minimal_and_not_a_login_or_device_identity) ... ok
+test_the_agent_method_is_first_and_collector_is_visibly_legacy (__main__.CollectorBootstrapSecurityTests.test_the_agent_method_is_first_and_collector_is_visibly_legacy) ... ok
+
+======================================================================
+FAIL: test_cumulative_builder_writes_r6_and_refuses_existing_artifacts (__main__.AgentReleaseGateTests.test_cumulative_builder_writes_r6_and_refuses_existing_artifacts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\a\ticket\ticket\r13-overlay\ticket\tests\test_hwi_one_line_collector_static.py", line 274, in test_cumulative_builder_writes_r6_and_refuses_existing_artifacts
+    self.assertIn('PACKAGE_DATE = "20261204-r6"', builder)
+AssertionError: 'PACKAGE_DATE = "20261204-r6"' not found in '#!/usr/bin/env python3\n"""Build HWI R13 from pinned Complete R12, optionally with a Windows SDK 10 publish."""\nimport argparse\nimport hashlib\nimport json\nfrom pathlib import Path\nimport re\nimport tempfile\nimport zipfile\n\nROOT = Path(__file__).resolve().parents[1]\nPREFIX = \'modules/hardware-inventory/\'\nPUBLISH = PREFIX + \'agent/publish/win-x64/\'\nEXE = \'HardwareInventory.Agent.exe\'\n\n\ndef sha(data):\n    return hashlib.sha256(data).hexdigest()\n\n\ndef replace_once(text, old, new):\n    if text.count(old) != 1:\n        raise ValueError(f\'Unexpected patch anchor: {old[:80]}\')\n    return text.replace(old, new, 1)\n\nBASE = \'f52c94e0ef40a9d3d466e2feb795cbec9bdc14b0f5338f0530e2183a685a1be6\'\nREVISION = \'r13\'\nNAME = f\'ticket-update-1.63.13-complete-hwi-{REVISION}.zip\'\nSTATUS = \'STAGING_CANDIDATE\'\nTESTS = [\'test_hwi_collector_security_static.py\', \'test_hwi_tab_routing_static.py\',\n         \'test_hardware_inventory_entry_points_static.py\', \'test_hwi_release_r3_static.py\',\n         \'test_release_1_63_13_hardware_inventory_cumulative.py\']\nSMOKE = \'tests/hardware-inventory-agent-smoke/\'\n\n\ndef build(base, out, stage, agent_publish=None):\n    if sha(Path(base).read_bytes()) != BASE:\n        raise ValueError(\'Expected original verified R12 ZIP\')\n    with zipfile.ZipFile(base) as z:\n        manifest = json.loads(z.read(\'manifest.json\'))\n        files = {p: z.read(\'files/\' + p) for p in manifest[\'files\']}\n        sql = {p: z.read(\'migrations/\' + p) for p in manifest[\'migrations\']}\n    if manifest[\'sha256\'] != {p: sha(v) for p, v in files.items()}:\n        raise ValueError(\'Baseline payload mismatch\')\n    agent = json.loads(files[PUBLISH + \'agent-manifest.json\'])\n    if sha(files[PUBLISH + EXE]) != agent[\'exe_sha256\'] or not agent[\'dotnet_sdk\'].startswith(\'10.0.\'):\n        raise ValueError(\'Baseline Agent provenance or hash mismatch\')\n    source = \'reused-r12\'\n    if agent_publish is not None:\n        directory = Path(agent_publish)\n        payloads = {p.name: p.read_bytes() for p in directory.iterdir() if p.is_file()}\n        if set(payloads) != {EXE, \'appsettings.json\', \'agent-manifest.json\'}:\n            raise ValueError(\'Unexpected Windows publish payload\')\n        new = json.loads(payloads[\'agent-manifest.json\'])\n        if (not re.fullmatch(r\'10\\.0\\.\\d+\', new[\'dotnet_sdk\']) or new[\'version\'] != \'1.63.13\'\n                or new[\'runtime\'] != \'win-x64\' or not new[\'built_at\']\n                or not payloads[EXE].startswith(b\'MZ\') or sha(payloads[EXE]) != new[\'exe_sha256\']):\n            raise ValueError(\'Invalid Windows SDK 10 publish\')\n        entries = {item[\'name\']: (item[\'sha256\'], item[\'bytes\']) for item in new[\'files\']}\n        if entries != {name: (sha(payloads[name]), len(payloads[name])) for name in (EXE, \'appsettings.json\')}:\n            raise ValueError(\'Windows publish manifest mismatch\')\n        files[\'Install-Inventory.ps1\'] = replace_once(files[\'Install-Inventory.ps1\'], agent[\'exe_sha256\'].encode(), new[\'exe_sha256\'].encode())\n        files.update({PUBLISH + p: data for p, data in payloads.items()})\n        agent = new\n        source = \'rebuilt-sdk10\'\n    agent_note = (\'Agent ویندوز x64 برای این بسته با SDK 10 دوباره ساخته شد.\' if source == \'rebuilt-sdk10\' else\n                  \'باینری تأییدشدهٔ Agent ویندوز x64 از R12 بدون ساخت مجدد استفاده شده است.\')\n    def patch(path, old, new):\n        files[path] = replace_once(files[path].decode(), old, new).encode()\n    patch(PREFIX+\'Handover.php\', \'\'\'            . \'<td><a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=\' . (int) $form[\'id\'] . \'">چاپ مجدد</a></td></tr>\';\'\'\', \'\'\'            . \'<td>\' . ($canManage ? \'<a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=\' . (int) $form[\'id\'] . \'">چاپ مجدد</a>\' : \'—\') . \'</td></tr>\';\'\'\')\n    patch(PREFIX+\'README-FA.md\', \'پیاده\u200cسازی این ماژول مستقل و تازه\u200cنویسی شده است؛ از این پروژه\u200cها فقط برای مقایسهٔ قابلیت\u200cها و الگوهای معماری استفاده شده و کد آن\u200cها در این شاخه کپی یا vendored نشده است:\', \'پیاده\u200cسازی ماژول مستقل است، به\u200cجز بخش\u200cهای مشتق\u200cشده\u200cای که در `THIRD-PARTY-NOTICES.md` مشخص شده\u200cاند. سایر پروژه\u200cهای زیر مراجع مقایسهٔ قابلیت\u200cها و معماری\u200cاند:\')\n    patch(PREFIX+\'README-FA.md\', \'فایل مجوز Agent وابستگی\u200cهای ثالث همراه را جداگانه مشمول مجوزهای خودشان می\u200cداند.\', \'وابستگی\u200cهای ثالث همراه این Agent تابع مجوزهای جداگانهٔ خود هستند.\')\n    patch(\'00-INSTALL-1.63.13-FA.txt\', \'Hardware Inventory 1.63.13 R8\', \'Hardware Inventory 1.63.13 — بازبینی R13\')\n    files[\'00-READ-ME-FIRST-1.63.13-FA.txt\'] = (f\'۱٫۶۳٫۱۳ — بازبینی {REVISION.upper()}\\nوضعیت: {STATUS}؛ تأیید کامل انتشار انجام نشده است.\\n\'\n        f\'{agent_note} امضای Authenticode ندارد.\\n\'\n        \'نمایش چاپ مجدد محدود به مدیر ماژول است. SQL جدید ندارد. راهنمای 00-INSTALL-1.63.13-FA.txt را بخوانید.\\n\').encode()\n    for test in TESTS:\n        files[\'tests/\' + test] = (ROOT / \'tests\' / test).read_bytes()\n    files[SMOKE + \'RedirectSmoke.cs\'] = (ROOT / SMOKE / \'RedirectSmoke.cs\').read_bytes()\n    files[\'tools/build_release_1_63_13.py\'] = Path(__file__).read_bytes()\n    # Exercise the exact production handler policy in the smoke project.\n    production = files[PREFIX+\'agent/HardwareInventory.Agent/Program.cs\'].decode()\n    expr = re.search(r\'ConfigurePrimaryHttpMessageHandler\\(\\(\\) => (new HttpClientHandler \\{ AllowAutoRedirect = false \\})\\);\', production)\n    if not expr:\n        raise ValueError(\'Production redirect policy not found\')\n    patch(SMOKE+\'Program.cs\', \'SQLitePCL.Batteries_V2.Init();\', f\'SQLitePCL.Batteries_V2.Init();\\nawait RedirectSmoke.RunAsync({expr[1]});\')\n    proj = SMOKE + \'Hwi.Agent.Smoke.csproj\'\n    anchor = \'    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />\'\n    patch(proj, anchor, anchor + \'\\n\' + \'\\n\'.join(f\'    <Compile Include="../../{PREFIX}agent/HardwareInventory.Agent/{n}.cs" Link="{n}.cs" />\' for n in (\'DiskInventory\',\'InventoryEnrichment\')))\n    manifest.update(name=NAME[:-4], revision=f\'complete-hwi-{REVISION}\', release_status=STATUS,\n                    description=f\'Complete HWI {REVISION.upper()}; Windows x64 Agent provenance: {source}. No new migrations.\',\n                    agent_provenance=source,\n                    title=\'به\u200cروزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R13\',\n                    files=sorted(files), sha256={p: sha(v) for p,v in files.items()})\n    stage = Path(stage)\n    for p, data in files.items():\n        file = stage / p\n        file.parent.mkdir(parents=True, exist_ok=True)\n        file.write_bytes(data)\n    path = Path(out) / NAME\n    path.parent.mkdir(parents=True, exist_ok=True)\n    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:\n        provisional = Path(tmp) / NAME\n        write_zip(provisional, manifest, files, sql)\n        with zipfile.ZipFile(provisional) as z:\n            if z.testzip() is not None or any(sha(z.read(\'files/\'+p)) != h for p,h in manifest[\'sha256\'].items()):\n                raise ValueError(\'ZIP failed integrity checks\')\n            if any(z.read(\'migrations/\'+p) != z.read(\'files/migrations/\'+p) for p in sql):\n                raise ValueError(\'Migration parity failed\')\n        provisional.replace(path)\n    path.with_suffix(\'.zip.sha256\').write_text(f\'{sha(path.read_bytes())}  {NAME}\\n\', encoding=\'ascii\')\n    print(f\'{len(files)} files; Agent {source}: {agent["exe_sha256"]}; SDK {agent["dotnet_sdk"]}\')\n\n\ndef write_zip(path, manifest, files, sql):\n    with zipfile.ZipFile(path, \'w\') as z:\n        entries = {\'manifest.json\':json.dumps(manifest, ensure_ascii=False, indent=2).encode(), **{\'files/\'+p:v for p,v in files.items()}, **{\'migrations/\'+p:v for p,v in sql.items()}}\n        for p,v in sorted(entries.items()):\n            z.writestr(zipfile.ZipInfo(p,(2026,12,6,0,0,0)), v, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\'base\', nargs=\'?\', default=ROOT / \'downloads/ticket-update-1.63.13-complete-hwi-r12.zip\')\n    parser.add_argument(\'output\', nargs=\'?\', default=ROOT / \'downloads\')\n    parser.add_argument(\'stage\', type=Path)\n    parser.add_argument(\'--agent-publish\', type=Path)\n    args = parser.parse_args()\n    build(args.base, args.output, args.stage, args.agent_publish)\n\n\nif __name__ == \'__main__\':\n    main()\n'
+
+======================================================================
+FAIL: test_workflow_fails_closed_before_creating_an_immutable_release (__main__.AgentReleaseGateTests.test_workflow_fails_closed_before_creating_an_immutable_release)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\a\ticket\ticket\r13-overlay\ticket\tests\test_hwi_one_line_collector_static.py", line 253, in test_workflow_fails_closed_before_creating_an_immutable_release
+    self.assertIn("embedded Windows Agent executable is missing or smaller", read(BUILDER))
+AssertionError: 'embedded Windows Agent executable is missing or smaller' not found in '#!/usr/bin/env python3\n"""Build HWI R13 from pinned Complete R12, optionally with a Windows SDK 10 publish."""\nimport argparse\nimport hashlib\nimport json\nfrom pathlib import Path\nimport re\nimport tempfile\nimport zipfile\n\nROOT = Path(__file__).resolve().parents[1]\nPREFIX = \'modules/hardware-inventory/\'\nPUBLISH = PREFIX + \'agent/publish/win-x64/\'\nEXE = \'HardwareInventory.Agent.exe\'\n\n\ndef sha(data):\n    return hashlib.sha256(data).hexdigest()\n\n\ndef replace_once(text, old, new):\n    if text.count(old) != 1:\n        raise ValueError(f\'Unexpected patch anchor: {old[:80]}\')\n    return text.replace(old, new, 1)\n\nBASE = \'f52c94e0ef40a9d3d466e2feb795cbec9bdc14b0f5338f0530e2183a685a1be6\'\nREVISION = \'r13\'\nNAME = f\'ticket-update-1.63.13-complete-hwi-{REVISION}.zip\'\nSTATUS = \'STAGING_CANDIDATE\'\nTESTS = [\'test_hwi_collector_security_static.py\', \'test_hwi_tab_routing_static.py\',\n         \'test_hardware_inventory_entry_points_static.py\', \'test_hwi_release_r3_static.py\',\n         \'test_release_1_63_13_hardware_inventory_cumulative.py\']\nSMOKE = \'tests/hardware-inventory-agent-smoke/\'\n\n\ndef build(base, out, stage, agent_publish=None):\n    if sha(Path(base).read_bytes()) != BASE:\n        raise ValueError(\'Expected original verified R12 ZIP\')\n    with zipfile.ZipFile(base) as z:\n        manifest = json.loads(z.read(\'manifest.json\'))\n        files = {p: z.read(\'files/\' + p) for p in manifest[\'files\']}\n        sql = {p: z.read(\'migrations/\' + p) for p in manifest[\'migrations\']}\n    if manifest[\'sha256\'] != {p: sha(v) for p, v in files.items()}:\n        raise ValueError(\'Baseline payload mismatch\')\n    agent = json.loads(files[PUBLISH + \'agent-manifest.json\'])\n    if sha(files[PUBLISH + EXE]) != agent[\'exe_sha256\'] or not agent[\'dotnet_sdk\'].startswith(\'10.0.\'):\n        raise ValueError(\'Baseline Agent provenance or hash mismatch\')\n    source = \'reused-r12\'\n    if agent_publish is not None:\n        directory = Path(agent_publish)\n        payloads = {p.name: p.read_bytes() for p in directory.iterdir() if p.is_file()}\n        if set(payloads) != {EXE, \'appsettings.json\', \'agent-manifest.json\'}:\n            raise ValueError(\'Unexpected Windows publish payload\')\n        new = json.loads(payloads[\'agent-manifest.json\'])\n        if (not re.fullmatch(r\'10\\.0\\.\\d+\', new[\'dotnet_sdk\']) or new[\'version\'] != \'1.63.13\'\n                or new[\'runtime\'] != \'win-x64\' or not new[\'built_at\']\n                or not payloads[EXE].startswith(b\'MZ\') or sha(payloads[EXE]) != new[\'exe_sha256\']):\n            raise ValueError(\'Invalid Windows SDK 10 publish\')\n        entries = {item[\'name\']: (item[\'sha256\'], item[\'bytes\']) for item in new[\'files\']}\n        if entries != {name: (sha(payloads[name]), len(payloads[name])) for name in (EXE, \'appsettings.json\')}:\n            raise ValueError(\'Windows publish manifest mismatch\')\n        files[\'Install-Inventory.ps1\'] = replace_once(files[\'Install-Inventory.ps1\'], agent[\'exe_sha256\'].encode(), new[\'exe_sha256\'].encode())\n        files.update({PUBLISH + p: data for p, data in payloads.items()})\n        agent = new\n        source = \'rebuilt-sdk10\'\n    agent_note = (\'Agent ویندوز x64 برای این بسته با SDK 10 دوباره ساخته شد.\' if source == \'rebuilt-sdk10\' else\n                  \'باینری تأییدشدهٔ Agent ویندوز x64 از R12 بدون ساخت مجدد استفاده شده است.\')\n    def patch(path, old, new):\n        files[path] = replace_once(files[path].decode(), old, new).encode()\n    patch(PREFIX+\'Handover.php\', \'\'\'            . \'<td><a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=\' . (int) $form[\'id\'] . \'">چاپ مجدد</a></td></tr>\';\'\'\', \'\'\'            . \'<td>\' . ($canManage ? \'<a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=\' . (int) $form[\'id\'] . \'">چاپ مجدد</a>\' : \'—\') . \'</td></tr>\';\'\'\')\n    patch(PREFIX+\'README-FA.md\', \'پیاده\u200cسازی این ماژول مستقل و تازه\u200cنویسی شده است؛ از این پروژه\u200cها فقط برای مقایسهٔ قابلیت\u200cها و الگوهای معماری استفاده شده و کد آن\u200cها در این شاخه کپی یا vendored نشده است:\', \'پیاده\u200cسازی ماژول مستقل است، به\u200cجز بخش\u200cهای مشتق\u200cشده\u200cای که در `THIRD-PARTY-NOTICES.md` مشخص شده\u200cاند. سایر پروژه\u200cهای زیر مراجع مقایسهٔ قابلیت\u200cها و معماری\u200cاند:\')\n    patch(PREFIX+\'README-FA.md\', \'فایل مجوز Agent وابستگی\u200cهای ثالث همراه را جداگانه مشمول مجوزهای خودشان می\u200cداند.\', \'وابستگی\u200cهای ثالث همراه این Agent تابع مجوزهای جداگانهٔ خود هستند.\')\n    patch(\'00-INSTALL-1.63.13-FA.txt\', \'Hardware Inventory 1.63.13 R8\', \'Hardware Inventory 1.63.13 — بازبینی R13\')\n    files[\'00-READ-ME-FIRST-1.63.13-FA.txt\'] = (f\'۱٫۶۳٫۱۳ — بازبینی {REVISION.upper()}\\nوضعیت: {STATUS}؛ تأیید کامل انتشار انجام نشده است.\\n\'\n        f\'{agent_note} امضای Authenticode ندارد.\\n\'\n        \'نمایش چاپ مجدد محدود به مدیر ماژول است. SQL جدید ندارد. راهنمای 00-INSTALL-1.63.13-FA.txt را بخوانید.\\n\').encode()\n    for test in TESTS:\n        files[\'tests/\' + test] = (ROOT / \'tests\' / test).read_bytes()\n    files[SMOKE + \'RedirectSmoke.cs\'] = (ROOT / SMOKE / \'RedirectSmoke.cs\').read_bytes()\n    files[\'tools/build_release_1_63_13.py\'] = Path(__file__).read_bytes()\n    # Exercise the exact production handler policy in the smoke project.\n    production = files[PREFIX+\'agent/HardwareInventory.Agent/Program.cs\'].decode()\n    expr = re.search(r\'ConfigurePrimaryHttpMessageHandler\\(\\(\\) => (new HttpClientHandler \\{ AllowAutoRedirect = false \\})\\);\', production)\n    if not expr:\n        raise ValueError(\'Production redirect policy not found\')\n    patch(SMOKE+\'Program.cs\', \'SQLitePCL.Batteries_V2.Init();\', f\'SQLitePCL.Batteries_V2.Init();\\nawait RedirectSmoke.RunAsync({expr[1]});\')\n    proj = SMOKE + \'Hwi.Agent.Smoke.csproj\'\n    anchor = \'    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />\'\n    patch(proj, anchor, anchor + \'\\n\' + \'\\n\'.join(f\'    <Compile Include="../../{PREFIX}agent/HardwareInventory.Agent/{n}.cs" Link="{n}.cs" />\' for n in (\'DiskInventory\',\'InventoryEnrichment\')))\n    manifest.update(name=NAME[:-4], revision=f\'complete-hwi-{REVISION}\', release_status=STATUS,\n                    description=f\'Complete HWI {REVISION.upper()}; Windows x64 Agent provenance: {source}. No new migrations.\',\n                    agent_provenance=source,\n                    title=\'به\u200cروزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R13\',\n                    files=sorted(files), sha256={p: sha(v) for p,v in files.items()})\n    stage = Path(stage)\n    for p, data in files.items():\n        file = stage / p\n        file.parent.mkdir(parents=True, exist_ok=True)\n        file.write_bytes(data)\n    path = Path(out) / NAME\n    path.parent.mkdir(parents=True, exist_ok=True)\n    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:\n        provisional = Path(tmp) / NAME\n        write_zip(provisional, manifest, files, sql)\n        with zipfile.ZipFile(provisional) as z:\n            if z.testzip() is not None or any(sha(z.read(\'files/\'+p)) != h for p,h in manifest[\'sha256\'].items()):\n                raise ValueError(\'ZIP failed integrity checks\')\n            if any(z.read(\'migrations/\'+p) != z.read(\'files/migrations/\'+p) for p in sql):\n                raise ValueError(\'Migration parity failed\')\n        provisional.replace(path)\n    path.with_suffix(\'.zip.sha256\').write_text(f\'{sha(path.read_bytes())}  {NAME}\\n\', encoding=\'ascii\')\n    print(f\'{len(files)} files; Agent {source}: {agent["exe_sha256"]}; SDK {agent["dotnet_sdk"]}\')\n\n\ndef write_zip(path, manifest, files, sql):\n    with zipfile.ZipFile(path, \'w\') as z:\n        entries = {\'manifest.json\':json.dumps(manifest, ensure_ascii=False, indent=2).encode(), **{\'files/\'+p:v for p,v in files.items()}, **{\'migrations/\'+p:v for p,v in sql.items()}}\n        for p,v in sorted(entries.items()):\n            z.writestr(zipfile.ZipInfo(p,(2026,12,6,0,0,0)), v, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\'base\', nargs=\'?\', default=ROOT / \'downloads/ticket-update-1.63.13-complete-hwi-r12.zip\')\n    parser.add_argument(\'output\', nargs=\'?\', default=ROOT / \'downloads\')\n    parser.add_argument(\'stage\', type=Path)\n    parser.add_argument(\'--agent-publish\', type=Path)\n    args = parser.parse_args()\n    build(args.base, args.output, args.stage, args.agent_publish)\n\n\nif __name__ == \'__main__\':\n    main()\n'
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.011s
+
+FAILED (failures=2)
+
+exit=1
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_release_r3_static.py
+working directory: r13-overlay\ticket
+test_default_scope_is_the_module_and_all_is_available (__main__.CheckerScriptContractTests.test_default_scope_is_the_module_and_all_is_available) ... ok
+test_file_is_utf8_bom_and_crlf_only (__main__.CheckerScriptContractTests.test_file_is_utf8_bom_and_crlf_only) ... ok
+test_no_fancy_punctuation_that_breaks_ansi_consoles (__main__.CheckerScriptContractTests.test_no_fancy_punctuation_that_breaks_ansi_consoles) ... ok
+test_root_defaults_to_the_app_root_two_levels_up (__main__.CheckerScriptContractTests.test_root_defaults_to_the_app_root_two_levels_up) ... ok
+test_success_line_says_zero_problems (__main__.CheckerScriptContractTests.test_success_line_says_zero_problems) ... ok
+test_the_root_parameter_is_not_mandatory (__main__.CheckerScriptContractTests.test_the_root_parameter_is_not_mandatory) ... ok
+test_config_hint_is_valid_php (__main__.DeployWithoutGroupPolicyModuleTests.test_config_hint_is_valid_php) ... ok
+test_docs_do_not_show_a_two_backslash_php_path (__main__.DeployWithoutGroupPolicyModuleTests.test_docs_do_not_show_a_two_backslash_php_path) ... ok
+test_exact_steps_cover_the_group_policy_module (__main__.DeployWithoutGroupPolicyModuleTests.test_exact_steps_cover_the_group_policy_module) ... ok
+test_file_is_utf8_bom_and_crlf_only (__main__.DeployWithoutGroupPolicyModuleTests.test_file_is_utf8_bom_and_crlf_only) ... ok
+test_get_gpo_only_runs_inside_the_try_block_after_the_guard (__main__.DeployWithoutGroupPolicyModuleTests.test_get_gpo_only_runs_inside_the_try_block_after_the_guard) ... ok
+test_group_policy_module_is_checked_before_use (__main__.DeployWithoutGroupPolicyModuleTests.test_group_policy_module_is_checked_before_use) ... ok
+test_manual_gpmc_steps_stay_available (__main__.DeployWithoutGroupPolicyModuleTests.test_manual_gpmc_steps_stay_available) ... ok
+test_missing_module_prints_the_install_commands (__main__.DeployWithoutGroupPolicyModuleTests.test_missing_module_prints_the_install_commands) ... ok
+test_version_line_is_trimmed (__main__.DeployWithoutGroupPolicyModuleTests.test_version_line_is_trimmed) ... ok
+test_every_code_block_that_uses_root_defines_it (__main__.DocTruthTests.test_every_code_block_that_uses_root_defines_it) ... ok
+test_exact_steps_runs_the_health_checker_and_expects_zero_problems (__main__.DocTruthTests.test_exact_steps_runs_the_health_checker_and_expects_zero_problems) ... ok
+test_exact_steps_summary_table_has_no_ellipsis (__main__.DocTruthTests.test_exact_steps_summary_table_has_no_ellipsis) ... ok
+test_hash_is_verified_against_the_sidecar_not_a_baked_constant (__main__.DocTruthTests.test_hash_is_verified_against_the_sidecar_not_a_baked_constant) ... ok
+test_install_note_requires_integrity_and_safe_update (__main__.DocTruthTests.test_install_note_requires_integrity_and_safe_update) ... ok
+test_no_stale_size_or_hash_in_the_guides (__main__.DocTruthTests.test_no_stale_size_or_hash_in_the_guides) ... ok
+test_step_by_step_doc_tracks_r6_install_path_and_transport_policy (__main__.DocTruthTests.test_step_by_step_doc_tracks_r6_install_path_and_transport_policy) ... ok
+test_install_cmd_is_crlf_only (__main__.InScopeEncodingTests.test_install_cmd_is_crlf_only) ... ok
+test_persian_tools_have_a_bom_and_crlf (__main__.InScopeEncodingTests.test_persian_tools_have_a_bom_and_crlf) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.005s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_tab_routing_static.py
+working directory: r13-overlay\ticket
+test_computer_list_route_renders_the_list_not_the_dashboard (__main__.TabRoutingTest.test_computer_list_route_renders_the_list_not_the_dashboard) ... ok
+test_dashboard_offers_a_direct_link_to_the_list (__main__.TabRoutingTest.test_dashboard_offers_a_direct_link_to_the_list) ... ok
+test_every_tab_links_to_an_explicit_view (__main__.TabRoutingTest.test_every_tab_links_to_an_explicit_view) ... ok
+test_module_pages_are_not_cached (__main__.TabRoutingTest.test_module_pages_are_not_cached) ... ok
+test_returns_and_redirects_land_on_the_list (__main__.TabRoutingTest.test_returns_and_redirects_land_on_the_list) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.003s
+
+OK
+
+exit=0
+
+$ php tools/hardware-inventory/Test-InventoryReadiness.php
+working directory: r13-overlay\ticket
+
+exit=0
+
+$ powershell -NoProfile -ExecutionPolicy Bypass -File tools/hardware-inventory/Test-PowerShellFiles.ps1
+working directory: r13-overlay\ticket
+
+مسیر سامانه: D:\a\ticket\ticket\r13-overlay\ticket
+بررسی 14 فایل PowerShell و 1 فایل batch (فایل های ماژول موجودی سخت افزار)
+
+
+همه درست است: 15 فایل بررسی شد
+0 problems
+
+exit=0
+
+$ php -l modules/hardware-inventory/Handover.php
+working directory: r13-overlay\ticket
+No syntax errors detected in modules/hardware-inventory/Handover.php
+
+exit=0
