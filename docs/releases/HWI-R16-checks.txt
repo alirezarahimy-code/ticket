@@ -271,3 +271,276 @@ working directory: r13-overlay\ticket
 No syntax errors detected in modules/hardware-inventory/Handover.php
 
 exit=0
+
+$ extract exactly three verified publish files from prior R14
+Extracted three publish files; verified EXE SHA-256: 6ecf23b737503b707412a2c9433d59456bcc72f414226648112436dc2021c7f4
+exit=0
+
+$ python tools/build_release_1_63_13.py <R12> downloads final-stage --agent-publish <verified SDK10 publish>
+336 files; Agent rebuilt-sdk10: 6ecf23b737503b707412a2c9433d59456bcc72f414226648112436dc2021c7f4; SDK 10.0.405
+exit=0
+
+$ dotnet --version
+10.0.405
+exit=0
+
+$ dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release
+PASS 302 left at origin; no request reached the redirect destination.
+Agent smoke: DPAPI, SQLite retry/ack/queue cap, explicit API ACK validation, and Windows inventory collector schema passed.
+exit=0
+
+$ php tests/test_hwi_release_package.php D:\a\ticket\ticket\downloads\ticket-update-1.63.13-complete-hwi-r16.zip
+working directory: r13-overlay\ticket
+Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, nine-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests/test_release_1_63_13_hardware_inventory_cumulative.py D:\a\ticket\ticket\downloads\ticket-update-1.63.13-complete-hwi-r16.zip
+working directory: .
+PASS: 336 payload hashes, approved R16 changes only, Agent hash and provenance checked, and 9 migrations
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests/test_release_1_63_12_cumulative_non_hwi.py
+working directory: .
+test_042_is_listed_for_execution_and_uses_portable_idempotency_guards (__main__.Release16312CumulativeNonHwiTests.test_042_is_listed_for_execution_and_uses_portable_idempotency_guards) ... ok
+test_package_manifest_version_base_and_scope (__main__.Release16312CumulativeNonHwiTests.test_package_manifest_version_base_and_scope) ... ok
+test_sha256_sidecar_matches_zip (__main__.Release16312CumulativeNonHwiTests.test_sha256_sidecar_matches_zip) ... ok
+test_update_payload_matches_release_source_and_keeps_leftover_fix (__main__.Release16312CumulativeNonHwiTests.test_update_payload_matches_release_source_and_keeps_leftover_fix) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.017s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_dashboard_handover_static.py
+working directory: r13-overlay\ticket
+PASS — 100 checks: dashboard, three new xlsx reports and the printable hand-over form are wired.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_doc_counts_static.py
+working directory: r13-overlay\ticket
+PASS — 79 profile fields (57 automatic / 22 manual) are quoted consistently in 5 sentences.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_entry_points_static.py
+working directory: r13-overlay\ticket
+PASS — 25 checks: one entry point for the identification sheet, legacy pages redirected, search and menu clean, Request Center list still fed.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hardware_inventory_extraction_static.py
+working directory: r13-overlay\ticket
+PASS — 176 checks: 79 profile fields (57 automatic / 22 manual) all have a producer, both collectors agree, and the extraction fixes are in place.
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_collector_security_static.py
+working directory: r13-overlay\ticket
+test_capability_is_short_lived_action_scoped_and_constant_time (__main__.CollectorCapabilityTests.test_capability_is_short_lived_action_scoped_and_constant_time) ... ok
+test_public_url_is_https_only (__main__.CollectorCapabilityTests.test_public_url_is_https_only) ... ok
+test_acl_is_group_scoped_and_inbox_is_create_only (__main__.InboxPolicyTests.test_acl_is_group_scoped_and_inbox_is_create_only) ... ok
+test_inbox_dir_precedence_is_env_then_setting_then_config (__main__.InboxPolicyTests.test_inbox_dir_precedence_is_env_then_setting_then_config) ... ok
+test_inbox_is_opt_in_with_ad_host_filter_and_validated_path (__main__.InboxPolicyTests.test_inbox_is_opt_in_with_ad_host_filter_and_validated_path) ... ok
+test_win7_launcher_is_bom_crlf_and_idempotent (__main__.InboxPolicyTests.test_win7_launcher_is_bom_crlf_and_idempotent) ... ok
+test_bom_is_stripped_before_the_downloaded_bootstrap_is_compiled (__main__.OneLineInstallerTests.test_bom_is_stripped_before_the_downloaded_bootstrap_is_compiled) ... ok
+test_entry_point_requires_https_enabled_inbox_and_capability (__main__.OneLineInstallerTests.test_entry_point_requires_https_enabled_inbox_and_capability) ... ok
+test_installer_never_disables_tls_or_carries_agent_credentials (__main__.OneLineInstallerTests.test_installer_never_disables_tls_or_carries_agent_credentials) ... ok
+test_installer_registers_the_task_on_windows_7_through_the_task_scheduler_com_api (__main__.OneLineInstallerTests.test_installer_registers_the_task_on_windows_7_through_the_task_scheduler_com_api) ... ok
+test_installer_requires_valid_capability_and_https (__main__.OneLineInstallerTests.test_installer_requires_valid_capability_and_https) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.006s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe -m pytest -q tests\test_hwi_domain_integration_static.py
+working directory: r13-overlay\ticket
+.......                                                                  [100%]
+7 passed in 0.09s
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_one_line_collector_static.py
+working directory: r13-overlay\ticket
+test_agent_csharp_keeps_the_switch_json_key_escaped (__main__.AgentReleaseGateTests.test_agent_csharp_keeps_the_switch_json_key_escaped) ... ok
+test_agent_package_build_preserves_the_entry_point_and_embeds_a_compressed_executable (__main__.AgentReleaseGateTests.test_agent_package_build_preserves_the_entry_point_and_embeds_a_compressed_executable) ... ok
+test_cumulative_builder_writes_r6_and_refuses_existing_artifacts (__main__.AgentReleaseGateTests.test_cumulative_builder_writes_r6_and_refuses_existing_artifacts) ... ok
+test_domain_collector_acl_is_group_scoped_and_create_only_on_inbox (__main__.AgentReleaseGateTests.test_domain_collector_acl_is_group_scoped_and_create_only_on_inbox) ... ok
+test_entry_installer_refuses_missing_or_tiny_agent_and_no_collector_fallback (__main__.AgentReleaseGateTests.test_entry_installer_refuses_missing_or_tiny_agent_and_no_collector_fallback) ... ok
+test_r13_builder_pins_baseline_and_fails_closed_on_corrupt_agent (__main__.AgentReleaseGateTests.test_r13_builder_pins_baseline_and_fails_closed_on_corrupt_agent) ... ok
+test_release_notes_recommend_the_authenticated_agent_first (__main__.AgentReleaseGateTests.test_release_notes_recommend_the_authenticated_agent_first) ... ok
+test_release_publishers_are_revisioned_and_never_clobber (__main__.AgentReleaseGateTests.test_release_publishers_are_revisioned_and_never_clobber) ... ok
+test_signed_setup_url_has_one_query_and_is_not_digit_rewritten (__main__.AgentReleaseGateTests.test_signed_setup_url_has_one_query_and_is_not_digit_rewritten) ... ok
+test_windows_bootstrap_scripts_keep_bom_and_crlf (__main__.AgentReleaseGateTests.test_windows_bootstrap_scripts_keep_bom_and_crlf) ... ok
+test_workflow_fails_closed_before_creating_an_immutable_release (__main__.AgentReleaseGateTests.test_workflow_fails_closed_before_creating_an_immutable_release) ... ok
+test_agent_tokens_are_never_issued_or_rendered_over_http (__main__.CollectorBootstrapSecurityTests.test_agent_tokens_are_never_issued_or_rendered_over_http) ... ok
+test_agent_transport_is_https_only_with_normal_certificate_validation (__main__.CollectorBootstrapSecurityTests.test_agent_transport_is_https_only_with_normal_certificate_validation) ... ok
+test_capability_is_action_scoped_expiring_and_fail_closed (__main__.CollectorBootstrapSecurityTests.test_capability_is_action_scoped_expiring_and_fail_closed) ... ok
+test_inbox_is_opt_in_for_generation_import_and_processing (__main__.CollectorBootstrapSecurityTests.test_inbox_is_opt_in_for_generation_import_and_processing) ... ok
+test_legacy_collector_requires_short_lived_https_capability_and_server_path (__main__.CollectorBootstrapSecurityTests.test_legacy_collector_requires_short_lived_https_capability_and_server_path) ... ok
+test_script_has_no_agent_credentials_and_is_served_through_the_protected_module (__main__.CollectorBootstrapSecurityTests.test_script_has_no_agent_credentials_and_is_served_through_the_protected_module) ... ok
+test_setup_and_download_http_routes_require_https_enabled_inbox_and_capability (__main__.CollectorBootstrapSecurityTests.test_setup_and_download_http_routes_require_https_enabled_inbox_and_capability) ... ok
+test_setup_response_is_minimal_and_not_a_login_or_device_identity (__main__.CollectorBootstrapSecurityTests.test_setup_response_is_minimal_and_not_a_login_or_device_identity) ... ok
+test_the_agent_method_is_first_and_collector_is_visibly_legacy (__main__.CollectorBootstrapSecurityTests.test_the_agent_method_is_first_and_collector_is_visibly_legacy) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.036s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_release_r3_static.py
+working directory: r13-overlay\ticket
+test_default_scope_is_the_module_and_all_is_available (__main__.CheckerScriptContractTests.test_default_scope_is_the_module_and_all_is_available) ... ok
+test_file_is_utf8_bom_and_crlf_only (__main__.CheckerScriptContractTests.test_file_is_utf8_bom_and_crlf_only) ... ok
+test_no_fancy_punctuation_that_breaks_ansi_consoles (__main__.CheckerScriptContractTests.test_no_fancy_punctuation_that_breaks_ansi_consoles) ... ok
+test_root_defaults_to_the_app_root_two_levels_up (__main__.CheckerScriptContractTests.test_root_defaults_to_the_app_root_two_levels_up) ... ok
+test_success_line_says_zero_problems (__main__.CheckerScriptContractTests.test_success_line_says_zero_problems) ... ok
+test_the_root_parameter_is_not_mandatory (__main__.CheckerScriptContractTests.test_the_root_parameter_is_not_mandatory) ... ok
+test_config_hint_is_valid_php (__main__.DeployWithoutGroupPolicyModuleTests.test_config_hint_is_valid_php) ... ok
+test_docs_do_not_show_a_two_backslash_php_path (__main__.DeployWithoutGroupPolicyModuleTests.test_docs_do_not_show_a_two_backslash_php_path) ... ok
+test_exact_steps_cover_the_group_policy_module (__main__.DeployWithoutGroupPolicyModuleTests.test_exact_steps_cover_the_group_policy_module) ... ok
+test_file_is_utf8_bom_and_crlf_only (__main__.DeployWithoutGroupPolicyModuleTests.test_file_is_utf8_bom_and_crlf_only) ... ok
+test_get_gpo_only_runs_inside_the_try_block_after_the_guard (__main__.DeployWithoutGroupPolicyModuleTests.test_get_gpo_only_runs_inside_the_try_block_after_the_guard) ... ok
+test_group_policy_module_is_checked_before_use (__main__.DeployWithoutGroupPolicyModuleTests.test_group_policy_module_is_checked_before_use) ... ok
+test_manual_gpmc_steps_stay_available (__main__.DeployWithoutGroupPolicyModuleTests.test_manual_gpmc_steps_stay_available) ... ok
+test_missing_module_prints_the_install_commands (__main__.DeployWithoutGroupPolicyModuleTests.test_missing_module_prints_the_install_commands) ... ok
+test_version_line_is_trimmed (__main__.DeployWithoutGroupPolicyModuleTests.test_version_line_is_trimmed) ... ok
+test_every_code_block_that_uses_root_defines_it (__main__.DocTruthTests.test_every_code_block_that_uses_root_defines_it) ... ok
+test_exact_steps_runs_the_health_checker_and_expects_zero_problems (__main__.DocTruthTests.test_exact_steps_runs_the_health_checker_and_expects_zero_problems) ... ok
+test_exact_steps_summary_table_has_no_ellipsis (__main__.DocTruthTests.test_exact_steps_summary_table_has_no_ellipsis) ... ok
+test_hash_is_verified_against_the_sidecar_not_a_baked_constant (__main__.DocTruthTests.test_hash_is_verified_against_the_sidecar_not_a_baked_constant) ... ok
+test_install_note_requires_integrity_and_safe_update (__main__.DocTruthTests.test_install_note_requires_integrity_and_safe_update) ... ok
+test_no_stale_size_or_hash_in_the_guides (__main__.DocTruthTests.test_no_stale_size_or_hash_in_the_guides) ... ok
+test_step_by_step_doc_tracks_r6_install_path_and_transport_policy (__main__.DocTruthTests.test_step_by_step_doc_tracks_r6_install_path_and_transport_policy) ... ok
+test_install_cmd_is_crlf_only (__main__.InScopeEncodingTests.test_install_cmd_is_crlf_only) ... ok
+test_persian_tools_have_a_bom_and_crlf (__main__.InScopeEncodingTests.test_persian_tools_have_a_bom_and_crlf) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.006s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests\test_hwi_tab_routing_static.py
+working directory: r13-overlay\ticket
+test_computer_list_route_renders_the_list_not_the_dashboard (__main__.TabRoutingTest.test_computer_list_route_renders_the_list_not_the_dashboard) ... ok
+test_dashboard_offers_a_direct_link_to_the_list (__main__.TabRoutingTest.test_dashboard_offers_a_direct_link_to_the_list) ... ok
+test_every_tab_links_to_an_explicit_view (__main__.TabRoutingTest.test_every_tab_links_to_an_explicit_view) ... ok
+test_module_pages_are_not_cached (__main__.TabRoutingTest.test_module_pages_are_not_cached) ... ok
+test_returns_and_redirects_land_on_the_list (__main__.TabRoutingTest.test_returns_and_redirects_land_on_the_list) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.003s
+
+OK
+
+exit=0
+
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe tests/test_food_orders_static.py
+working directory: r13-overlay\ticket
+test_adjacent_calendar_days_are_disabled_and_manager_shows_every_selected_food (__main__.FoodOrdersStaticTests.test_adjacent_calendar_days_are_disabled_and_manager_shows_every_selected_food) ... ok
+test_admin_order_edit_route_and_controls_are_removed_owner_flow_remains (__main__.FoodOrdersStaticTests.test_admin_order_edit_route_and_controls_are_removed_owner_flow_remains) ... ok
+test_closed_day_cancel_request_and_masked_national_code (__main__.FoodOrdersStaticTests.test_closed_day_cancel_request_and_masked_national_code) ... ok
+test_daily_orders_and_statistics_modes_are_separate_and_bounded (__main__.FoodOrdersStaticTests.test_daily_orders_and_statistics_modes_are_separate_and_bounded) ... ok
+test_daily_report_fields_and_repeated_compact_record_blocks (__main__.FoodOrdersStaticTests.test_daily_report_fields_and_repeated_compact_record_blocks) ... ok
+test_day_impact_confirmation_locks_and_reuses_the_confirmed_plan (__main__.FoodOrdersStaticTests.test_day_impact_confirmation_locks_and_reuses_the_confirmed_plan) ... ok
+test_day_status_form_drops_reason_but_backend_still_checks_close_permission (__main__.FoodOrdersStaticTests.test_day_status_form_drops_reason_but_backend_still_checks_close_permission) ... ok
+test_emergency_order_window_is_under_system_settings_and_primary_admin_only (__main__.FoodOrdersStaticTests.test_emergency_order_window_is_under_system_settings_and_primary_admin_only) ... ok
+test_employee_onboarding_is_initial_gate_and_day_dialog_only_selects_food (__main__.FoodOrdersStaticTests.test_employee_onboarding_is_initial_gate_and_day_dialog_only_selects_food) ... ok
+test_employee_search_and_order_visibility_are_scoped (__main__.FoodOrdersStaticTests.test_employee_search_and_order_visibility_are_scoped) ... ok
+test_excel_date_range_metadata_and_print_scope_are_present (__main__.FoodOrdersStaticTests.test_excel_date_range_metadata_and_print_scope_are_present) ... ok
+test_food_dashboard_prints_each_printed_event_once_and_has_asset_fallback (__main__.FoodOrdersStaticTests.test_food_dashboard_prints_each_printed_event_once_and_has_asset_fallback) ... ok
+test_food_group_daily_order_report_uses_dated_membership (__main__.FoodOrdersStaticTests.test_food_group_daily_order_report_uses_dated_membership) ... ok
+test_food_panel_theme_toggle_updates_global_mode (__main__.FoodOrdersStaticTests.test_food_panel_theme_toggle_updates_global_mode) ... ok
+test_food_statistics_are_grouped_by_day_with_jalali_weekday (__main__.FoodOrdersStaticTests.test_food_statistics_are_grouped_by_day_with_jalali_weekday) ... ok
+test_fresh_install_schemas_include_same_five_tables (__main__.FoodOrdersStaticTests.test_fresh_install_schemas_include_same_five_tables) ... ok
+test_global_dark_theme_covers_food_forms_and_schedule_surfaces (__main__.FoodOrdersStaticTests.test_global_dark_theme_covers_food_forms_and_schedule_surfaces) ... ok
+test_guest_requests_allow_today_only_through_a_configured_cutoff (__main__.FoodOrdersStaticTests.test_guest_requests_allow_today_only_through_a_configured_cutoff) ... ok
+test_legacy_access_order_fields_are_not_live_configuration (__main__.FoodOrdersStaticTests.test_legacy_access_order_fields_are_not_live_configuration) ... ok
+test_legacy_order_mode_cannot_be_changed_through_the_api (__main__.FoodOrdersStaticTests.test_legacy_order_mode_cannot_be_changed_through_the_api) ... ok
+test_order_highlight_colors_and_both_datepicker_arrow_handlers (__main__.FoodOrdersStaticTests.test_order_highlight_colors_and_both_datepicker_arrow_handlers) ... ok
+test_order_list_default_range_includes_next_jalali_month (__main__.FoodOrdersStaticTests.test_order_list_default_range_includes_next_jalali_month) ... ok
+test_order_source_explanations_are_not_rendered_in_the_panel (__main__.FoodOrdersStaticTests.test_order_source_explanations_are_not_rendered_in_the_panel) ... ok
+test_panel_and_employee_assets_are_present_and_locally_loaded (__main__.FoodOrdersStaticTests.test_panel_and_employee_assets_are_present_and_locally_loaded) ... ok
+test_panel_assets_are_synchronized (__main__.FoodOrdersStaticTests.test_panel_assets_are_synchronized) ... ok
+test_personal_order_table_uses_row_number_instead_of_national_code (__main__.FoodOrdersStaticTests.test_personal_order_table_uses_row_number_instead_of_national_code) ... ok
+test_proxy_calendar_reads_only_the_verified_recipient_and_marks_their_order (__main__.FoodOrdersStaticTests.test_proxy_calendar_reads_only_the_verified_recipient_and_marks_their_order) ... ok
+test_proxy_cancel_is_server_scoped_and_reverifies_the_recipient (__main__.FoodOrdersStaticTests.test_proxy_cancel_is_server_scoped_and_reverifies_the_recipient) ... ok
+test_proxy_cancellation_has_visible_confirmation_and_never_silently_relies_on_browser_modal (__main__.FoodOrdersStaticTests.test_proxy_cancellation_has_visible_confirmation_and_never_silently_relies_on_browser_modal) ... ok
+test_proxy_order_is_gated_by_national_code_and_rate_limit (__main__.FoodOrdersStaticTests.test_proxy_order_is_gated_by_national_code_and_rate_limit) ... ok
+test_proxy_order_list_uses_only_the_verified_recipient_month (__main__.FoodOrdersStaticTests.test_proxy_order_list_uses_only_the_verified_recipient_month) ... ok
+test_proxy_order_rate_allows_many_people (__main__.FoodOrdersStaticTests.test_proxy_order_rate_allows_many_people) ... ok
+test_proxy_order_submission_targets_selected_employee_and_reports_result (__main__.FoodOrdersStaticTests.test_proxy_order_submission_targets_selected_employee_and_reports_result) ... ok
+test_proxy_recipient_is_verified_server_side_and_employee_list_has_no_codes (__main__.FoodOrdersStaticTests.test_proxy_recipient_is_verified_server_side_and_employee_list_has_no_codes) ... ok
+test_rollback_drops_only_the_five_module_tables (__main__.FoodOrdersStaticTests.test_rollback_drops_only_the_five_module_tables) ... ok
+test_runtime_schema_helper_is_read_only (__main__.FoodOrdersStaticTests.test_runtime_schema_helper_is_read_only) ... ok
+test_selected_employee_orders_report_has_search_dates_and_excel_export (__main__.FoodOrdersStaticTests.test_selected_employee_orders_report_has_search_dates_and_excel_export) ... ok
+test_selected_staff_report_loads_a_checklist_and_places_dates_before_it (__main__.FoodOrdersStaticTests.test_selected_staff_report_loads_a_checklist_and_places_dates_before_it) ... ok
+test_table_definitions_match_across_upgrade_and_fresh_install (__main__.FoodOrdersStaticTests.test_table_definitions_match_across_upgrade_and_fresh_install) ... ERROR
+test_upgrade_creates_exactly_five_new_tables_only (__main__.FoodOrdersStaticTests.test_upgrade_creates_exactly_five_new_tables_only) ... ok
+test_worker_has_one_internal_order_map_and_no_access_fallback (__main__.FoodOrdersStaticTests.test_worker_has_one_internal_order_map_and_no_access_fallback) ... ok
+
+======================================================================
+ERROR: test_table_definitions_match_across_upgrade_and_fresh_install (__main__.FoodOrdersStaticTests.test_table_definitions_match_across_upgrade_and_fresh_install)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\a\ticket\ticket\r13-overlay\ticket\tests\test_food_orders_static.py", line 77, in test_table_definitions_match_across_upgrade_and_fresh_install
+    category_migration = read("updates/2026-10-13-food-catalog/migrations/001-food-catalog-category.sql")
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\ticket\ticket\r13-overlay\ticket\tests\test_food_orders_static.py", line 18, in read
+    return (ROOT / relative).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\a\\ticket\\ticket\\r13-overlay\\ticket\\updates\\2026-10-13-food-catalog\\migrations\\001-food-catalog-category.sql'
+
+----------------------------------------------------------------------
+Ran 41 tests in 0.085s
+
+FAILED (errors=1)
+
+exit=1
+
+$ php -l tools/code_index.php
+working directory: r13-overlay\ticket
+No syntax errors detected in tools/code_index.php
+
+exit=0
+
+$ php tools/hardware-inventory/Test-InventoryReadiness.php
+working directory: r13-overlay\ticket
+
+exit=0
+NOT VERIFIED: no configured installation; bootstrap exits before emitting readiness checks.
+
+$ powershell -NoProfile -ExecutionPolicy Bypass -File tools/hardware-inventory/Test-PowerShellFiles.ps1
+working directory: r13-overlay\ticket
+
+مسیر سامانه: D:\a\ticket\ticket\r13-overlay\ticket
+بررسی 14 فایل PowerShell و 1 فایل batch (فایل های ماژول موجودی سخت افزار)
+
+
+همه درست است: 15 فایل بررسی شد
+0 problems
+
+exit=0
+
+$ php -l modules/hardware-inventory/Handover.php
+working directory: r13-overlay\ticket
+No syntax errors detected in modules/hardware-inventory/Handover.php
+
+exit=0
