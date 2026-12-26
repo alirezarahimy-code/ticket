@@ -539,6 +539,14 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
     if ($canManage) {
         $snmpConfigured = function_exists('hwi_switch_communities') && hwi_switch_communities() !== [];
         echo '<section class="card" style="padding:16px"><h3>وضعیت سوییچ</h3><p>اسکن خودکار غیرفعال است. تنظیمات SNMP فقط سمت سرور نگهداری می‌شوند.</p><p>' . ($snmpConfigured ? 'تنظیمات تعریف شده‌اند.' : 'تنظیمات تعریف نشده‌اند.') . '</p></section>';
+        echo '<section class="card" style="padding:16px"><h3>پراکسی مورداعتماد و TLS</h3>'
+            . '<p>فقط IP یا CIDR پراکسی‌های تحت کنترل خود را وارد کنید. پراکسی باید هدرهای X-Forwarded-Proto و X-Real-IP ورودی را بازنویسی کند، نه اینکه مقدار کاربر را عبور دهد. اگر فیلد خالی باشد، فهرست محیط استفاده می‌شود.</p>'
+            . (hwi_is_https() ? '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
+                . '<input type="hidden" name="hwi_action" value="save_trusted_proxies">'
+                . '<label>نشانی‌ها و CIDRها، جداشده با ویرگول <input type="text" name="hwi_trusted_proxies" dir="ltr" maxlength="4096" value="' . e((string) setting('hwi_trusted_proxies', '')) . '"></label>'
+                . '<button type="submit" class="button">ذخیرهٔ پراکسی‌ها</button></form>'
+                : '<p>برای تغییر فهرست از اتصال HTTPS معتبر استفاده کنید.</p>')
+            . '</section>';
         $endpoint = hwi_agent_endpoint_configured();
         $displayEndpoint = $endpoint;
         $endpointInput = $endpoint;

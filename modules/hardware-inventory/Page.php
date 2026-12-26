@@ -57,16 +57,11 @@ function hwi_behavior_script(): string
  * 'unsafe-inline'.
  */
 /** Single source of truth for HTTPS; forwarded headers count only from a configured proxy. */
+require_once __DIR__ . '/TrustedProxy.php';
+
 function hwi_is_https(): bool
 {
-    if (!empty($_SERVER['HTTPS']) && !in_array(strtolower((string) $_SERVER['HTTPS']), ['off', '0'], true)) return true;
-    if (strtolower(trim((string) ($_SERVER['REQUEST_SCHEME'] ?? ''))) === 'https') return true;
-
-    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-    $trusted = array_values(array_filter(array_map('trim', explode(',', (string) (getenv('HWI_TRUSTED_PROXY_IPS') ?: '')))));
-    if ($remote === '' || !in_array($remote, $trusted, true)) return false;
-    $forwarded = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
-    return $forwarded === 'https';
+    return hwi_proxy_request_is_https($_SERVER);
 }
 
 function hwi_styles(): string
@@ -545,6 +540,27 @@ function hardware_inventory_render_page(): never
             } else {
                 flash('success', 'همگام‌سازی انجام شد: ' . (int) ($bridgeResult['inserted'] ?? 0) . ' رایانهٔ تازه، '
                     . (int) ($bridgeResult['updated'] ?? 0) . ' به‌روزرسانی، ' . (int) ($bridgeResult['error'] ?? 0) . ' خطا.');
+            }
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'save_trusted_proxies') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                http_response_code(403);
+                exit('تغییر پراکسی مورداعتماد فقط از طریق HTTPS مجاز است.');
+            }
+            try {
+                $input = $_POST['hwi_trusted_proxies'] ?? null;
+                if (!is_string($input)) throw new InvalidArgumentException('فهرست پراکسی‌ها نامعتبر است.');
+                $entries = hwi_proxy_policy_parse($input);
+                save_setting('hwi_trusted_proxies', implode(',', array_keys($entries)));
+                hwi_audit_log($viewer, 'hardware_inventory_trusted_proxies_saved', ['entries' => count($entries)]);
+                flash('success', 'فهرست پراکسی‌های مورداعتماد ذخیره شد.');
+            } catch (InvalidArgumentException $error) {
+                flash('error', $error->getMessage());
+            } catch (Throwable $error) {
+                flash('error', 'ذخیرهٔ تنظیمات پراکسی انجام نشد.');
             }
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;

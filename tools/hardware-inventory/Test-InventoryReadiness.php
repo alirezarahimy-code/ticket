@@ -160,6 +160,22 @@ if (function_exists('hwi_agent_root_ca_path')) {
 }
 hwi_preflight_add($group, 'سیاست حمل‌ونقل', 'ok', 'فقط HTTPS اجباری؛ HTTP پشتیبانی نمی‌شود و اعتبارسنجی گواهی خاموش نمی‌شود');
 
+$proxyHelpers = dirname(__DIR__, 2) . '/modules/hardware-inventory/TrustedProxy.php';
+if (is_file($proxyHelpers)) {
+    require_once $proxyHelpers;
+    $group = 'پراکسی و TLS';
+    try {
+        $proxyPolicy = hwi_proxy_policy_parse(hwi_proxy_policy_value());
+        $forwarded = isset($_SERVER['HTTP_X_FORWARDED_FOR']) || isset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+        $peerTrusted = hwi_proxy_peer_trusted((string) ($_SERVER['REMOTE_ADDR'] ?? ''), hwi_proxy_policy_value());
+        hwi_preflight_add($group, 'پراکسی مورداعتماد', $forwarded && !$peerTrusted ? 'warn' : 'ok',
+            $forwarded && !$peerTrusted ? 'هدر پراکسی از همتای مورداعتماد نیامده و نادیده گرفته می‌شود.'
+                : count($proxyPolicy) . ' ورودی معتبر؛ بررسی فقط محلی است.');
+    } catch (Throwable $error) {
+        hwi_preflight_add($group, 'پراکسی مورداعتماد', 'warn', 'فهرست پراکسی نامعتبر است و پذیرفته نمی‌شود.');
+    }
+}
+
 // ---------------------------------------------------------------- ingest
 $group = 'دریافت شناسنامه';
 try {

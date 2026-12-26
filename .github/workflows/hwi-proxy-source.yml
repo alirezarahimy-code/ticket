@@ -1,0 +1,53 @@
+name: HWI trusted proxy source checks
+on:
+  push:
+    paths:
+      - .github/workflows/hwi-proxy-source.yml
+      - modules/hardware-inventory/TrustedProxy.php
+      - tests/test_hwi_trusted_proxy_runtime.php
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Run proxy runtime checks and regenerate the source map
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install pytest
+          report=docs/releases/HWI-trusted-proxy-source.log
+          check() {
+            printf '\n$ %s\n' "$*" | tee -a "$report"
+            local rc=0
+            "$@" 2>&1 | tee -a "$report" || rc=$?
+            echo "exit=$rc" | tee -a "$report"
+            return "$rc"
+          }
+          for file in api/hardware-inventory.php modules/hardware-inventory/{TrustedProxy,Page,Views}.php tools/hardware-inventory/Test-InventoryReadiness.php; do
+            check php -l "$file"
+          done
+          check php tests/test_hwi_trusted_proxy_runtime.php
+          printf '\n$ php tools/code_index.php > docs/system-map/BLOCKS.json\n' | tee -a "$report"
+          php tools/code_index.php > docs/system-map/BLOCKS.json
+          echo 'exit=0' | tee -a "$report"
+          check python3 tools/topic_index.py
+          check python3 tools/render_code_map.py
+          check python3 tools/build_system_map.py
+          check python3 tests/test_system_map_static.py
+          check python3 -m pytest -q tests/test_system_map_blocks.py tests/test_logging_system_contract.py
+          check python3 tests/test_skill_manifest_static.py
+      - name: Save source maps and raw results
+        if: github.ref == 'refs/heads/arena/8b25ac53-ticket'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- docs/system-map
+          git add -f -- docs/releases/HWI-trusted-proxy-source.log
+          git commit -m 'Regenerate HWI proxy source map and record verification'
+          git push origin HEAD:refs/heads/arena/8b25ac53-ticket
