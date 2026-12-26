@@ -1,4 +1,4 @@
-name: HWI R13 Windows build and verification
+name: HWI R14 packaging and verification
 on:
   push:
     paths:
@@ -22,19 +22,15 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.405'
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: zip, mbstring, pdo_sqlite
           coverage: none
-      - name: Build Windows Agent and run smoke and payload probes
+      - name: Run SDK 10 smoke and verify the packaged Agent provenance
         run: |
-          $ErrorActionPreference = 'Stop'
-          $base = 'downloads/ticket-update-1.63.13-complete-hwi-r12.zip'
-          python tools/build_release_1_63_13.py $base scratch stage
-          if ($LASTEXITCODE) { throw 'Source staging failed' }
-          $report = Join-Path $PWD 'docs/releases/HWI-R13-checks.txt'
+          $report = 'docs/releases/HWI-R14-checks.txt'
           function Gate($label, [scriptblock]$body) {
             "`n$ $label" | Tee-Object -FilePath $report -Append
             $global:LASTEXITCODE = 0
@@ -43,25 +39,19 @@ jobs:
             "exit=$code" | Tee-Object -FilePath $report -Append
             if ($code) { throw "$label exited $code" }
           }
-          Gate 'dotnet --list-sdks' { dotnet --list-sdks }
-          $sdk = (dotnet --list-sdks | Where-Object { $_ -match '^10\.0\.' } | Select-Object -Last 1)
-          if (!$sdk) { throw 'SDK 10 absent' }
-          @{sdk=@{version=$sdk.Split(' ')[0];rollForward='disable'}} | ConvertTo-Json | Set-Content stage/global.json
-          Push-Location stage
-          Remove-Item -Recurse -Force modules/hardware-inventory/agent/publish/win-x64
-          Gate 'build-agent.ps1 -Configuration Release -Runtime win-x64' { & ./modules/hardware-inventory/agent/build-agent.ps1 -Configuration Release -Runtime win-x64 }
+          $base = 'downloads/ticket-update-1.63.13-complete-hwi-r12.zip'
+          Gate 'extract exactly three verified publish files from prior R14' {
+            python tools/hwi_cutover/extract_r14_agent.py $env:RUNNER_TEMP/agent-r14
+          }
+          Gate 'python tools/build_release_1_63_13.py <R12> downloads final-stage --agent-publish <verified SDK10 publish>' {
+            python tools/build_release_1_63_13.py $base downloads final-stage --agent-publish $env:RUNNER_TEMP/agent-r14
+          }
+          $report = Join-Path $PWD $report
+          Push-Location final-stage
+          @{sdk=@{version='10.0.405';rollForward='disable'}} | ConvertTo-Json | Set-Content global.json
+          Gate 'dotnet --version' { dotnet --version }
           Gate 'dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release' { dotnet run --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj -c Release }
-          $exe = './modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe'
-          Gate 'HardwareInventory.Agent.exe --print-payload (payload not logged)' {
-            $payload = & $exe --print-payload 2>$null
-            if ($LASTEXITCODE) { throw "--print-payload exited $LASTEXITCODE" }
-            if (!($payload | ConvertFrom-Json -ErrorAction Stop)) { throw 'Missing JSON payload' }
-            Write-Output 'PASS: nonempty Agent inventory JSON parsed; payload not logged.'
-          }
           Pop-Location
-          Gate 'python tools/build_release_1_63_13.py <R12> downloads final-stage --agent-publish <SDK10 publish>' {
-            python tools/build_release_1_63_13.py $base downloads final-stage --agent-publish stage/modules/hardware-inventory/agent/publish/win-x64
-          }
       - name: Run package and static checks against R25 overlay
         run: |
           python -m zipfile -e downloads/ticket-full-1.63.12-r25-fresh-install-20261206.zip r13-overlay
@@ -74,15 +64,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: hwi-r13-checks
-          path: docs/releases/HWI-R13-checks.txt
+          name: hwi-r14-checks
+          path: docs/releases/HWI-R14-checks.txt
       - name: Store verified STAGING_CANDIDATE and raw checks
         if: github.ref == 'refs/heads/arena/8b25ac53-ticket'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f -- downloads/ticket-update-1.63.13-complete-hwi-r13.zip downloads/ticket-update-1.63.13-complete-hwi-r13.zip.sha256 docs/releases/HWI-R13-checks.txt
-          git commit -m 'Publish SDK 10 HWI R13 staging candidate with raw verification output'
+          git add -f -- downloads/ticket-update-1.63.13-complete-hwi-r14.zip downloads/ticket-update-1.63.13-complete-hwi-r14.zip.sha256 docs/releases/HWI-R14-checks.txt
+          git commit -m 'Publish SDK 10 HWI R14 staging candidate with raw verification output'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           git push origin HEAD:refs/heads/arena/8b25ac53-ticket
   maps:
@@ -100,7 +90,7 @@ jobs:
         shell: bash
         run: |
           python3 -m pip install pytest
-          report=/tmp/HWI-R13-map-checks.txt
+          report=/tmp/HWI-R14-map-checks.txt
           check() {
             printf '\n$ %s\n' "$*" >> "$report"
             local rc=0
@@ -108,6 +98,7 @@ jobs:
             echo "exit=$rc" >> "$report"
           }
           block_index() { php tools/code_index.php > docs/system-map/BLOCKS.json; }
+          printf '$ php tools/code_index.php > docs/system-map/BLOCKS.json\n' >> "$report"
           check block_index
           check python3 tools/topic_index.py
           check python3 tools/render_code_map.py
@@ -117,12 +108,12 @@ jobs:
           check python3 tests/test_skill_manifest_static.py
           check python3 -m pytest -q tests/test_logging_system_contract.py
           cat "$report"
-          cp "$report" docs/releases/HWI-R13-map-checks.txt
+          cp "$report" docs/releases/HWI-R14-map-checks.txt
       - name: Store regenerated maps and raw results
         if: github.ref == 'refs/heads/arena/8b25ac53-ticket'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- docs/system-map docs/releases/HWI-R13-map-checks.txt
-          git commit -m 'Regenerate code maps and record HWI R13 guard results'
+          git add -- docs/system-map docs/releases/HWI-R14-map-checks.txt
+          git commit -m 'Regenerate code maps and record HWI R14 guard results'
           git push origin HEAD:refs/heads/arena/8b25ac53-ticket

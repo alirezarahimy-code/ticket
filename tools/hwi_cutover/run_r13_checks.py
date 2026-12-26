@@ -7,8 +7,8 @@ import sys
 
 root = Path.cwd()
 app = root / 'r13-overlay/ticket'
-zip_path = root / 'downloads/ticket-update-1.63.13-complete-hwi-r13.zip'
-report = root / 'docs/releases/HWI-R13-checks.txt'
+zip_path = root / 'downloads/ticket-update-1.63.13-complete-hwi-r14.zip'
+report = root / 'docs/releases/HWI-R14-checks.txt'
 report.parent.mkdir(parents=True, exist_ok=True)
 failed = []
 
