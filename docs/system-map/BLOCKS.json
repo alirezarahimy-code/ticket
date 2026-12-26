@@ -21682,7 +21682,7 @@
             "path": "food-order.php",
             "area": "PAGE",
             "lines": 4171,
-            "file_fingerprint": "652503b9020f",
+            "file_fingerprint": "c06eb9ef925c",
             "blocks": [
                 {
                     "kind": "region",
@@ -23295,7 +23295,7 @@
                     "line_start": 4139,
                     "line_end": 4170,
                     "lines": 32,
-                    "fingerprint": "0a5cd901ab0c",
+                    "fingerprint": "ecf4d46ac5ad",
                     "risk": {
                         "score": 0,
                         "flags": []
