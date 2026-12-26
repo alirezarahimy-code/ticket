@@ -1,0 +1,56 @@
+name: Build Hardware Inventory Agent (.NET 10)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/8b25ac53-ticket']
+    paths:
+      - '.github/workflows/hwi-agent-dotnet10-build.yml'
+      - 'tools/hwi_cutover/stage_agent_ci.py'
+      - 'tools/hwi_cutover/prepare_complete_hwi_r12.py'
+permissions:
+  contents: read
+jobs:
+  windows-agent:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify SDK and stage patched source
+        run: |
+          $sdks = dotnet --list-sdks
+          $sdks
+          if (-not ($sdks -match '^10\.0\.')) { throw 'SDK 10 missing' }
+          python tools/hwi_cutover/stage_agent_ci.py downloads/ticket-update-1.63.13-complete-20261206.zip agent-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sdk = ($sdks -match '^10\.0\.' | Select-Object -Last 1).Split(' ')[0]
+          @{sdk=@{version=$sdk;rollForward='disable'}} | ConvertTo-Json | Set-Content agent-build/global.json
+      - name: Windows Agent smoke tests
+        working-directory: agent-build
+        run: dotnet run -c Release --project tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj
+      - name: Publish and verify actual executable
+        working-directory: agent-build
+        run: |
+          & ./modules/hardware-inventory/agent/build-agent.ps1 -Configuration Release -Runtime win-x64
+          $dir = './modules/hardware-inventory/agent/publish/win-x64'
+          $exe = Join-Path $dir 'HardwareInventory.Agent.exe'
+          $manifest = Get-Content (Join-Path $dir 'agent-manifest.json') -Raw | ConvertFrom-Json
+          $sha = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          if ($manifest.exe_sha256 -ne $sha -or $manifest.dotnet_sdk -notmatch '^10\.0\.') { throw 'Build manifest mismatch' }
+          "$sha  HardwareInventory.Agent.exe" | Set-Content (Join-Path $dir 'HardwareInventory.Agent.exe.sha256')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hwi-agent-dotnet10-win-x64-candidate
+          if-no-files-found: error
+          path: |
+            agent-build/modules/hardware-inventory/agent/publish/win-x64/
+            agent-build/modules/hardware-inventory/agent/HardwareInventory.Agent/
+            agent-build/modules/hardware-inventory/THIRD-PARTY-NOTICES.md
+            agent-build/modules/hardware-inventory/README-FA.md
+            !agent-build/**/obj/**
+            !agent-build/**/bin/**
