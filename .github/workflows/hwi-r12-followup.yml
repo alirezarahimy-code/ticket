@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           python3 -m pip install pytest
-          report=/tmp/HWI-R16-map-checks.txt
+          report=/tmp/HWI-R16-map-checks.log
           check() {
             printf '\n$ %s\n' "$*" >> "$report"
             local rc=0
@@ -103,6 +103,19 @@ jobs:
           check python3 tools/topic_index.py
           check python3 tools/render_code_map.py
           check python3 tools/build_system_map.py
+          verify_installed_scope() {
+            local fixture
+            fixture=$(mktemp -d)
+            mkdir -p "$fixture"/{tools,docs/system-map,updates,downloads,vendor}
+            cp tools/code_index.php "$fixture/tools/"
+            for path in kept.php updates/ignored.php downloads/ignored.php vendor/ignored.php ignored.txt; do
+              printf '%s\n' '<?php echo 1;' > "$fixture/$path"
+            done
+            printf '%s\n' '{"code_files":["kept.php","kept.php","missing.php","../outside.php","updates/ignored.php","downloads/ignored.php","vendor/ignored.php","ignored.txt"]}' > "$fixture/docs/system-map/INSTALLATION-SCOPE.json"
+            php "$fixture/tools/code_index.php" > "$fixture/result.json" || return
+            python3 -c 'import json,sys; files=[x["path"] for x in json.load(open(sys.argv[1]))["files"]]; assert files == ["kept.php"], files; print("PASS: no Git checkout; exactly one valid scoped path indexed.")' "$fixture/result.json"
+          }
+          check verify_installed_scope
           check python3 -m pytest -q tests/test_system_map_blocks.py
           check python3 tests/test_system_map_static.py
           check python3 tests/test_session_boot_static.py
@@ -110,12 +123,13 @@ jobs:
           check python3 tests/test_skill_manifest_static.py
           check python3 -m pytest -q tests/test_logging_system_contract.py
           cat "$report"
-          cp "$report" docs/releases/HWI-R16-map-checks.txt
+          cp "$report" docs/releases/HWI-R16-map-checks.log
       - name: Store regenerated maps and raw results
         if: github.ref == 'refs/heads/arena/8b25ac53-ticket'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- docs/system-map docs/releases/HWI-R16-map-checks.txt
+          git add -- docs/system-map
+          git add -f -- docs/releases/HWI-R16-map-checks.log
           git commit -m 'Regenerate code maps and record HWI R16 guard results'
           git push origin HEAD:refs/heads/arena/8b25ac53-ticket
