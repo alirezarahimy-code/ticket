@@ -555,12 +555,31 @@ function ci_build(array $paths, string $root): array
 // اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا نمی‌شود)
 if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) {
     $root = dirname(__DIR__);
-    $list = [];
-    exec('cd ' . escapeshellarg($root) . ' && git ls-files "*.php" "*.js" "*.css" "*.sql" "*.py"', $list);
-    $paths = array_values(array_filter($list, static function (string $p): bool {
-        // updates/ و downloads/ کپی منجمد نسخه‌های منتشرشده‌اند، نه کد زنده.
-        return !preg_match('~^(updates|downloads|vendor)/~', $p);
-    }));
+    $scopePath = $root . '/docs/system-map/INSTALLATION-SCOPE.json';
+    $scope = is_file($scopePath) ? json_decode((string) file_get_contents($scopePath), true) : null;
+    $paths = [];
+    if (is_array($scope['code_files'] ?? null)) {
+        $rootPrefix = str_replace('\\', '/', $root) . '/';
+        foreach ($scope['code_files'] as $path) {
+            if (!is_string($path) || str_contains($path, '..') || str_contains($path, "\0")
+                || preg_match('~^(?:/|updates/|downloads/|vendor/)|[\\\\:]~i', $path)
+                || !preg_match('~\.(?:php|js|css|sql|py)$~iD', $path)) {
+                continue;
+            }
+            $full = realpath($root . '/' . $path);
+            if ($full !== false && str_starts_with(str_replace('\\', '/', $full), $rootPrefix) && is_file($full)) {
+                $paths[] = $path;
+            }
+        }
+        $paths = array_values(array_unique($paths));
+    }
+    if (!$paths) {
+        $list = [];
+        exec('cd ' . escapeshellarg($root) . ' && git ls-files "*.php" "*.js" "*.css" "*.sql" "*.py"', $list);
+        $paths = array_values(array_filter($list, static function (string $p): bool {
+            return !preg_match('~^(updates|downloads|vendor)/~', $p);
+        }));
+    }
     $files = ci_build($paths, $root);
     echo json_encode([
         'generated_by' => 'tools/code_index.php',

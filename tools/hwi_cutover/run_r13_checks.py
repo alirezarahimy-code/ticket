@@ -7,8 +7,8 @@ import sys
 
 root = Path.cwd()
 app = root / 'r13-overlay/ticket'
-zip_path = root / 'downloads/ticket-update-1.63.13-complete-hwi-r14.zip'
-report = root / 'docs/releases/HWI-R14-checks.txt'
+zip_path = root / 'downloads/ticket-update-1.63.13-complete-hwi-r16.zip'
+report = root / 'docs/releases/HWI-R16-checks.txt'
 report.parent.mkdir(parents=True, exist_ok=True)
 failed = []
 
@@ -37,6 +37,8 @@ paths = set((app/'tests').glob('test_hwi_*.py')) | set((app/'tests').glob('test_
 for p in sorted(paths):
     runner = ['-m', 'pytest', '-q'] if p.name == 'test_hwi_domain_integration_static.py' else []
     required.append(run([sys.executable, *runner, str(p.relative_to(app))], app))
+run([sys.executable, 'tests/test_food_orders_static.py'], app)
+required.append(run(['php', '-l', 'tools/code_index.php'], app))
 run(['php', 'tools/hardware-inventory/Test-InventoryReadiness.php'], app)
 if not (app / 'config.php').is_file():
     with report.open('a', encoding='utf-8') as f:

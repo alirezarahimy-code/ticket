@@ -14,7 +14,7 @@
 .fo-calendar-actions { display:flex; gap:8px; flex-wrap:wrap; }
 .fo-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; direction:rtl; }
 .fo-weekday { padding:8px 4px; text-align:center; color:var(--muted); font-weight:700; font-size:12px; }
-.fo-day { position:relative; min-height:116px; border:1px solid #cfe4f2; border-radius:13px; background:rgba(224,242,254,.62); color:var(--ink); padding:9px; text-align:right; display:flex; flex-direction:column; gap:5px; transition:transform .15s,box-shadow .15s,border-color .15s; }
+.fo-day { position:relative; min-height:116px; border:1px solid #cfe4f2; border-radius:13px; background:rgba(224,242,254,.62); color:var(--ink); --fo-day-pad-block:9px; --fo-day-pad-inline:9px; padding:var(--fo-day-pad-block) var(--fo-day-pad-inline); text-align:right; display:flex; flex-direction:column; gap:5px; transition:transform .15s,box-shadow .15s,border-color .15s; }
 .fo-day:hover,.fo-day:focus-visible { border-color:var(--teal); transform:translateY(-1px); box-shadow:0 8px 20px rgba(23,79,67,.12); z-index:2; outline:none; }
 .fo-day.is-adjacent { opacity:.48; background:#f3f1e9; }
 .fo-day.is-weekend,.fo-day.is-holiday { background:rgba(254,226,226,.82); border-color:#f2bdbd; }
@@ -93,7 +93,7 @@
 .fo-status-msg { min-height:20px; color:var(--danger); font-size:12px; }
 @media(max-width:760px) {
   .fo-calendar-grid { gap:4px; }
-  .fo-day { min-height:88px; padding:6px 5px; border-radius:9px; }
+  .fo-day { min-height:88px; --fo-day-pad-block:6px; --fo-day-pad-inline:5px; border-radius:9px; }
   .fo-weekday { font-size:10px; padding:4px 0; }
   .fo-day-number { font-size:14px; }
   .fo-day-status { font-size:9px; padding:1px 5px; }
@@ -215,3 +215,41 @@
 /* 1.62.93 follow-up: single-line sortable header buttons */
 .fo-sort-btn { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 2px 4px; text-align: right; }
 .fo-sort-btn:hover { color: #0f766e; text-decoration: underline; }
+
+@font-face{font-family:FoTitr;src:local("B Titr"),local("B Titr Bold");font-weight:700}
+@font-face{font-family:FoNazanin;src:local("B Nazanin"),local("B Nazanin Regular");font-weight:400}
+@font-face{font-family:FoNazanin;src:local("B Nazanin Bold");font-weight:700}
+.fo-absence-notice{box-sizing:border-box;width:min(1050px,calc(100% - 28px));max-width:none;padding:clamp(16px,3vw,32px);background:#fff7e4;color:#382918;border:1px solid #e0cda1;border-radius:18px;box-shadow:0 18px 68px #32261040;font-family:FoNazanin,"B Nazanin",Vazirmatn,Tahoma,sans-serif}
+.fo-absence-notice::backdrop{background:#231b136e}.fo-absence-brand{display:inline-block;background:#f1e1ba;color:#5c411c;border-radius:24px;padding:4px 13px;font-size:1.125rem;font-weight:700}
+.fo-absence-notice h2{font:700 clamp(21px,3vw,29px)/1.5 FoTitr,"B Titr",Vazirmatn,Tahoma,sans-serif;margin:10px 0 6px}
+.fo-absence-text{font-size:clamp(20px,2.25vw,24px);font-weight:700;line-height:1.65}.fo-absence-text p{margin:.2em 0}.fo-absence-text .fo-absence-value{color:#ad2020;font-family:"B Titr","B Titr Bold","BTitr","Vazirmatn",Tahoma,sans-serif;font-weight:800;text-decoration:underline;text-underline-offset:.2em}
+.fo-absence-notice form{display:flex;justify-content:flex-end;margin-top:15px}.fo-absence-notice .button{background:#6c5029;color:white;border:0;border-radius:10px;padding:8px 18px}
+
+/* The existing day-number row becomes a ribbon; no extra calendar row. */
+.fo-day .fo-absence-ribbon {
+  align-self:stretch; min-width:0; justify-content:flex-start;
+  margin-block-start:calc(-1 * var(--fo-day-pad-block));
+  margin-inline:calc(-1 * var(--fo-day-pad-inline));
+  padding:5px var(--fo-day-pad-inline);
+  border-radius:11px 11px 0 0; background:#b42318; color:#fff;
+}
+.fo-day .fo-absence-ribbon.is-excused { background:#bae6fd; color:#0c4a6e; }
+.fo-day .fo-absence-ribbon .fo-day-number { color:inherit; flex:none; }
+.fo-absence-ribbon-label {
+  min-width:0; padding-inline-start:6px; border-inline-start:1px solid #ffffff80;
+  color:inherit; font-size:14px; line-height:1.35; font-weight:800;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.fo-absence-ribbon.is-pending .fo-absence-ribbon-label { font-size:12px; }
+.fo-absence-ribbon .is-holiday { margin-inline-start:auto; flex:none; }
+@media(max-width:760px) {
+  .fo-day .fo-absence-ribbon { border-radius:7px 7px 0 0; gap:3px; padding-block:4px; }
+  .fo-absence-ribbon-label { font-size:12px; padding-inline-start:3px; }
+  .fo-absence-ribbon.is-pending .fo-absence-ribbon-label { font-size:10px; }
+  .fo-absence-ribbon .is-holiday { display:none; }
+}
+@media(max-width:430px) {
+  .fo-day.has-absence-ribbon[data-has-food="1"]::before { order:1; }
+  .fo-absence-ribbon-label { font-size:11px; }
+}
+.fo-absence-custom { white-space:pre-wrap; overflow-wrap:anywhere; }

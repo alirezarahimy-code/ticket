@@ -87,7 +87,7 @@ def main() -> int:
     # ۳. تازگی (مهمترین چک) --------------------------------------------------
     result = subprocess.run(
         [sys.executable, str(BUILDER), "--check"],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        cwd=ROOT, capture_output=True, text=True, timeout=120,
     )
     check(result.returncode == 0, "ایندکسها کهنهاند — python3 tools/build_system_map.py را اجرا کن")
 
@@ -149,7 +149,7 @@ def main() -> int:
     ):
         proc = subprocess.run(
             [sys.executable, str(FINDER), *args],
-            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=60,
+            cwd=ROOT, capture_output=True, text=True, timeout=60,
         )
         check(proc.returncode == 0 and needle in proc.stdout,
               f"find-in-system.py روی {args} نتیجهٔ موردانتظار ({needle}) را نداد")

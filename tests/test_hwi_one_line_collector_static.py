@@ -295,7 +295,7 @@ class AgentReleaseGateTests(unittest.TestCase):
                 build(invalid, root / 'output', root / 'stage')
             self.assertFalse((root / 'output').exists())
         builder = read(R13_BUILDER)
-        self.assertIn("REVISION = 'r14'", builder)
+        self.assertIn("REVISION = 'r16'", builder)
         self.assertIn("STATUS = 'STAGING_CANDIDATE'", builder)
         self.assertIn("sha(payloads[EXE]) != new['exe_sha256']", builder)
         self.assertIn("Windows publish manifest mismatch", builder)

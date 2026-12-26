@@ -70,7 +70,7 @@ def main() -> int:
     mismatches: list[str] = []
 
     for test_file in sorted((ROOT / "tests").glob("test_*.py")):
-        rel = str(test_file.relative_to(ROOT))
+        rel = test_file.relative_to(ROOT).as_posix()
         legacy_assets = ALLOWED_LEGACY.get(rel, set())
         text = test_file.read_text(encoding="utf-8")
         for lineno, line in enumerate(text.splitlines(), 1):

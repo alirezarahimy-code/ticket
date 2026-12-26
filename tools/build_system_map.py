@@ -200,7 +200,7 @@ def iter_files() -> list[Path]:
         if rel.name.endswith((".zip", ".sha256", ".woff2", ".png", ".jpg", ".jpeg", ".gif", ".xlsx", ".log")):
             continue
         result.append(rel)
-    return sorted(result, key=lambda p: str(p))
+    return sorted(result, key=lambda p: p.as_posix())
 
 
 def categorize(rel: Path) -> str:
@@ -296,7 +296,7 @@ API_ROUTE_RE = re.compile(r"\$route\s*===\s*'([a-z0-9_/-]+)'|\$apiRoute\s*===\s*
 def extract_routes(rel: Path, text: str) -> list[tuple[str, str, int, str]]:
     """→ [(نوع, نام, خط, فایل)]"""
     out: list[tuple[str, str, int, str]] = []
-    str_rel = str(rel)
+    str_rel = rel.as_posix()
     seen: set[tuple[str, str]] = set()
 
     def add(kind: str, name: str, pos: int) -> None:
@@ -325,7 +325,7 @@ CREATE_TABLE_RE = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`\"]?(
 def extract_tables(rel: Path, text: str) -> list[tuple[str, int, str]]:
     out = []
     for m in CREATE_TABLE_RE.finditer(text):
-        out.append((m.group(1), text.count("\n", 0, m.start()) + 1, str(rel)))
+        out.append((m.group(1), text.count("\n", 0, m.start()) + 1, rel.as_posix()))
     return out
 
 
@@ -373,12 +373,13 @@ def build() -> dict[str, str]:
         lines = count_lines(text)
         cat = categorize(rel)
         size = path.stat().st_size
-        file_rows.append([str(rel), cat, lines, size])
+        posix = rel.as_posix()
+        file_rows.append([posix, cat, lines, size])
         category_counts[cat] = category_counts.get(cat, 0) + 1
         total_lines += lines
         if rel.suffix.lower() in {".php", ".js", ".py", ".ps1"}:
             for kind, name, line, scat in extract_symbols(rel, text):
-                symbol_rows.append([name, kind, str(rel), line, scat])
+                symbol_rows.append([name, kind, posix, line, scat])
         if rel.suffix.lower() == ".php":
             for kind, name, line, rfile in extract_routes(rel, text):
                 route_rows.append([kind, name, rfile, line])
@@ -386,11 +387,11 @@ def build() -> dict[str, str]:
             for name, line, tfile in extract_tables(rel, text):
                 table_rows.append([name, tfile, line])
         # food_api routeها در فایلهای غذا
-        if str(rel).startswith("food-"):
+        if posix.startswith("food-"):
             for m in API_ROUTE_RE.finditer(text):
                 name = next((g for g in m.groups() if g), "")
                 if name:
-                    route_rows.append(["api", name, str(rel), text.count("\n", 0, m.start()) + 1])
+                    route_rows.append(["api", name, posix, text.count("\n", 0, m.start()) + 1])
 
     updates = extract_updates()
     feature_rows = [[kw, title, primary, tables, note] for kw, title, primary, tables, note in FEATURES]

@@ -95,7 +95,7 @@ def main() -> int:
     if BOOT.is_file():
         proc = subprocess.run(
             [sys.executable, str(BOOT), "--no-refresh", "--skip-tests"],
-            cwd=ROOT, capture_output=True, text=True, timeout=90,
+            cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=90,
         )
         out = proc.stdout
         for marker in (
@@ -118,7 +118,7 @@ def main() -> int:
     if BOOT.is_file():
         proc = subprocess.run(
             [sys.executable, str(BOOT), "--no-refresh", "--json", "--skip-tests"],
-            cwd=ROOT, capture_output=True, text=True, timeout=90,
+            cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=90,
         )
         try:
             data = json.loads(proc.stdout)

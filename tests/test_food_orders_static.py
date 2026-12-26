@@ -194,9 +194,9 @@ class FoodOrdersStaticTests(unittest.TestCase):
         self.assertIn("index.php?page=food-order", main_index)
         self.assertNotIn("'food-order' => 'foodorder.self'", main_index)
         php = read("food-order.php")
-        self.assertIn('href="assets/food-order.css?v=21"', php)
+        self.assertIn('href="assets/food-order.css?v=1.63.12-r25"', php)
         self.assertIn('src="assets/food-order-calendar.js?v=1"', php)
-        self.assertIn('src="assets/food-order.js?v=25"', php)
+        self.assertIn('src="assets/food-order.js?v=1.63.12-r25"', php)
         employee_css = read("assets/food-order.css")
         self.assertIn(".fo-my-orders .table-head,.fo-my-orders .table-row", employee_css)
         self.assertIn("grid-template-columns:42px minmax(140px,1.35fr)", employee_css)
@@ -474,7 +474,9 @@ class FoodOrdersStaticTests(unittest.TestCase):
         proxy_route = php[route_start:route_end]
         self.assertNotIn("food_order_require_permission($user, 'foodorder.proxy')", proxy_route)
         self.assertIn("food_order_verify_employee_national_code", proxy_route)
-        self.assertIn("food_order_month_status((string) ($body['month'] ?? ''), $target, false, false, food_order_meal_type($body['meal_type'] ?? 'lunch'))", proxy_route)
+        self.assertIn("food_order_personal_month((string) ($body['month'] ?? ''), $target, food_order_meal_type($body['meal_type'] ?? 'lunch'))", proxy_route)
+        personal_month = php.split("function food_order_personal_month(", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("food_order_month_status($month, $recipient, false, false, $meal)", personal_month)
         js = read("assets/food-order.js")
         self.assertIn("request('proxy-month'", js)
         self.assertIn("request('cancel-proxy'", js)

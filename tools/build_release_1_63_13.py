@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build HWI R14 from pinned Complete R12, optionally with a Windows SDK 10 publish."""
+"""Build HWI R16 from pinned Complete R12, optionally with a Windows SDK 10 publish."""
 import argparse
 import hashlib
 import json
@@ -24,7 +24,7 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 BASE = 'f52c94e0ef40a9d3d466e2feb795cbec9bdc14b0f5338f0530e2183a685a1be6'
-REVISION = 'r14'
+REVISION = 'r16'
 NAME = f'ticket-update-1.63.13-complete-hwi-{REVISION}.zip'
 STATUS = 'STAGING_CANDIDATE'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
@@ -71,7 +71,7 @@ def build(base, out, stage, agent_publish=None):
     patch(PREFIX+'Handover.php', '''            . '<td><a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=' . (int) $form['id'] . '">چاپ مجدد</a></td></tr>';''', '''            . '<td>' . ($canManage ? '<a class="button secondary" target="_blank" rel="noopener" href="hardware-inventory.php?view=handover&amp;print=' . (int) $form['id'] . '">چاپ مجدد</a>' : '—') . '</td></tr>';''')
     patch(PREFIX+'README-FA.md', 'پیاده‌سازی این ماژول مستقل و تازه‌نویسی شده است؛ از این پروژه‌ها فقط برای مقایسهٔ قابلیت‌ها و الگوهای معماری استفاده شده و کد آن‌ها در این شاخه کپی یا vendored نشده است:', 'پیاده‌سازی ماژول مستقل است، به‌جز بخش‌های مشتق‌شده‌ای که در `THIRD-PARTY-NOTICES.md` مشخص شده‌اند. سایر پروژه‌های زیر مراجع مقایسهٔ قابلیت‌ها و معماری‌اند:')
     patch(PREFIX+'README-FA.md', 'فایل مجوز Agent وابستگی‌های ثالث همراه را جداگانه مشمول مجوزهای خودشان می‌داند.', 'وابستگی‌های ثالث همراه این Agent تابع مجوزهای جداگانهٔ خود هستند.')
-    patch('00-INSTALL-1.63.13-FA.txt', 'Hardware Inventory 1.63.13 R8', 'Hardware Inventory 1.63.13 — بازبینی R14')
+    patch('00-INSTALL-1.63.13-FA.txt', 'Hardware Inventory 1.63.13 R8', 'Hardware Inventory 1.63.13 — بازبینی R16')
     files['00-READ-ME-FIRST-1.63.13-FA.txt'] = (f'۱٫۶۳٫۱۳ — بازبینی {REVISION.upper()}\nوضعیت: {STATUS}؛ تأیید کامل انتشار انجام نشده است.\n'
         f'{agent_note} امضای Authenticode ندارد.\n'
         'نمایش چاپ مجدد محدود به مدیر ماژول است. SQL جدید ندارد. راهنمای 00-INSTALL-1.63.13-FA.txt را بخوانید.\n').encode()
@@ -80,6 +80,16 @@ def build(base, out, stage, agent_publish=None):
     files[SMOKE + 'RedirectSmoke.cs'] = (ROOT / SMOKE / 'RedirectSmoke.cs').read_bytes()
     history = 'docs/hardware-inventory/history/build-release-1.63.13-r6.py.txt'
     files[history] = (ROOT / history).read_bytes()
+    for path in (
+        '.github/copilot-instructions.md', '.cursor/rules/arena-boot.mdc',
+        'tools/build_system_map.py', 'tools/code_index.php',
+        'tests/test_system_map_static.py', 'tests/test_session_boot_static.py',
+        'tests/test_cache_pin_consistency_static.py', 'tests/test_food_orders_static.py',
+        'food-ticket-web/assets/food-order.css',
+    ):
+        files[path] = (ROOT / path).read_bytes()
+    if files['food-ticket-web/assets/food-order.css'] != files['assets/food-order.css']:
+        raise ValueError('Food order CSS mirror differs from package stylesheet')
     files['tools/build_release_1_63_13.py'] = Path(__file__).read_bytes()
     # Exercise the exact production handler policy in the smoke project.
     production = files[PREFIX+'agent/HardwareInventory.Agent/Program.cs'].decode()
@@ -91,9 +101,9 @@ def build(base, out, stage, agent_publish=None):
     anchor = '    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />'
     patch(proj, anchor, anchor + '\n' + '\n'.join(f'    <Compile Include="../../{PREFIX}agent/HardwareInventory.Agent/{n}.cs" Link="{n}.cs" />' for n in ('DiskInventory','InventoryEnrichment')))
     manifest.update(name=NAME[:-4], revision=f'complete-hwi-{REVISION}', release_status=STATUS,
-                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 (no Authenticode signature).' if source == 'rebuilt-sdk10' else 'includes the verified R12 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' No new migrations.'),
+                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 (no Authenticode signature).' if source == 'rebuilt-sdk10' else 'includes the verified R12 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Windows path/encoding and system-map fixes. No new migrations.'),
                     agent_provenance=source,
-                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R14',
+                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R16',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})
     stage = Path(stage)
     for p, data in files.items():

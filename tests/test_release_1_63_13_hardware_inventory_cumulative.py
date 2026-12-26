@@ -39,7 +39,21 @@ def verify_followup(path, baseline):
         if 'agent_provenance' in manifest:
             allowed |= {'tools/build_release_1_63_13.py', 'tests/test_hwi_one_line_collector_static.py',
                         'docs/hardware-inventory/history/build-release-1.63.13-r6.py.txt'}
+        if manifest['revision'] == 'complete-hwi-r16':
+            addressed = {'.github/copilot-instructions.md', '.cursor/rules/arena-boot.mdc',
+                         'tools/build_system_map.py', 'tools/code_index.php',
+                         'tests/test_system_map_static.py', 'tests/test_session_boot_static.py',
+                         'tests/test_cache_pin_consistency_static.py', 'tests/test_food_orders_static.py',
+                         'food-ticket-web/assets/food-order.css'}
+            assert addressed <= set(manifest['files'])
+            assert z.read('files/food-ticket-web/assets/food-order.css') == z.read('files/assets/food-order.css')
+            for path in ('.github/copilot-instructions.md', '.cursor/rules/arena-boot.mdc'):
+                text = z.read('files/'+path).decode()
+                assert all(x in text for x in ('AGENTS.md', 'python3 tools/session-boot.py', 'به‌روز شو', 'بوت کن'))
+            allowed |= addressed
         required = allowed.copy()
+        if manifest['revision'] == 'complete-hwi-r16':
+            required -= addressed & {p for p in addressed if prior['sha256'].get(p) == manifest['sha256'][p]}
         prefix = 'modules/hardware-inventory/agent/publish/win-x64/'
         agent = json.loads(z.read('files/'+prefix+'agent-manifest.json'))
         exe = z.read('files/'+prefix+'HardwareInventory.Agent.exe')
@@ -57,15 +71,16 @@ def verify_followup(path, baseline):
         assert required <= changed <= allowed, (required - changed, changed - allowed)
         for p, expected in manifest['sha256'].items():
             assert digest(z.read('files/'+p)) == expected, p
-        print(f'PASS: {len(manifest["files"])} payload hashes, unchanged non-HWI payload, Agent hash and provenance checked, and {len(manifest["migrations"])} migrations')
+        scope = 'approved R16 changes only' if manifest['revision'] == 'complete-hwi-r16' else 'unchanged non-HWI payload'
+        print(f'PASS: {len(manifest["files"])} payload hashes, {scope}, Agent hash and provenance checked, and {len(manifest["migrations"])} migrations')
 
 
 if __name__ == '__main__':
-    default = ROOT / 'downloads/ticket-update-1.63.13-complete-hwi-r14.zip'
+    default = ROOT / 'downloads/ticket-update-1.63.13-complete-hwi-r16.zip'
     package = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get('HWI_RELEASE_ZIP', default))
     with zipfile.ZipFile(package) as z:
         revision = json.loads(z.read('manifest.json'))['revision']
-    if revision in {'complete-hwi-r12-followup', 'complete-hwi-r13', 'complete-hwi-r14'}:
+    if revision in {'complete-hwi-r12-followup', 'complete-hwi-r13', 'complete-hwi-r14', 'complete-hwi-r15', 'complete-hwi-r16'}:
         verify_followup(package, Path(os.environ.get('HWI_BASELINE_R12_ZIP', package.with_name('ticket-update-1.63.13-complete-hwi-r12.zip'))))
     else:
         from verify_hwi_r8 import verify
