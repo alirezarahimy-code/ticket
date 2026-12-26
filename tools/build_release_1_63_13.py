@@ -74,6 +74,7 @@ def build(base, out, stage, agent_publish=None):
     patch('00-INSTALL-1.63.13-FA.txt', 'Hardware Inventory 1.63.13 R8', 'Hardware Inventory 1.63.13 — بازبینی R16')
     files['00-READ-ME-FIRST-1.63.13-FA.txt'] = (f'۱٫۶۳٫۱۳ — بازبینی {REVISION.upper()}\nوضعیت: {STATUS}؛ تأیید کامل انتشار انجام نشده است.\n'
         f'{agent_note} امضای Authenticode ندارد.\n'
+        'نشانی API، میزبان و گواهی ریشه را در تنظیمات و امنیت ← Agent، HTTPS و گواهی مدیریت کنید.\n'
         'نمایش چاپ مجدد محدود به مدیر ماژول است. SQL جدید ندارد. راهنمای 00-INSTALL-1.63.13-FA.txt را بخوانید.\n').encode()
     for test in TESTS:
         files['tests/' + test] = (ROOT / 'tests' / test).read_bytes()
@@ -86,6 +87,11 @@ def build(base, out, stage, agent_publish=None):
         'tests/test_system_map_static.py', 'tests/test_session_boot_static.py',
         'tests/test_cache_pin_consistency_static.py', 'tests/test_food_orders_static.py',
         'food-ticket-web/assets/food-order.css',
+        'modules/hardware-inventory/DomainIntegration.php', 'modules/hardware-inventory/Page.php',
+        'modules/hardware-inventory/Views.php', 'modules/hardware-inventory/CollectorAccess.php',
+        'tools/hardware-inventory/Prepare-Agent.php', 'tools/hardware-inventory/Test-InventoryReadiness.php',
+        'tests/test_hwi_agent_transport_settings_static.py', 'tests/test_hwi_agent_transport_runtime.php',
+        'tests/fixtures/hwi-agent-transport-test-ca.pem',
     ):
         files[path] = (ROOT / path).read_bytes()
     if files['food-ticket-web/assets/food-order.css'] != files['assets/food-order.css']:
@@ -101,8 +107,8 @@ def build(base, out, stage, agent_publish=None):
     anchor = '    <Compile Include="../../modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs" Link="InventoryCollector.cs" />'
     patch(proj, anchor, anchor + '\n' + '\n'.join(f'    <Compile Include="../../{PREFIX}agent/HardwareInventory.Agent/{n}.cs" Link="{n}.cs" />' for n in ('DiskInventory','InventoryEnrichment')))
     manifest.update(name=NAME[:-4], revision=f'complete-hwi-{REVISION}', release_status=STATUS,
-                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 (no Authenticode signature).' if source == 'rebuilt-sdk10' else 'includes the verified R12 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Windows path/encoding and system-map fixes. No new migrations.'),
-                    agent_provenance=source,
+                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 (no Authenticode signature).' if source == 'rebuilt-sdk10' else 'includes the verified R12 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Admin settings for Agent HTTPS endpoint, host and root CA; Windows path/encoding and system-map fixes. No new migrations.'),
+                    agent_provenance=source, agent_transport_settings=True,
                     title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R16',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})
     stage = Path(stage)

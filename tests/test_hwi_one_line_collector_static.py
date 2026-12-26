@@ -143,7 +143,11 @@ class CollectorBootstrapSecurityTests(unittest.TestCase):
         self.assertNotIn("AllowInsecureHttp", transport + options + installer + deploy)
         self.assertIn("Uri]::UriSchemeHttps", installer)
         self.assertIn("Uri]::UriSchemeHttps", deploy)
-        self.assertIn("^https://", prepare)
+        policy = read(ROOT / "modules/hardware-inventory/DomainIntegration.php")
+        normalized = prepare.index("hwi_agent_endpoint_normalize($explicit !== '' ? $explicit : $stored)")
+        self.assertLess(normalized, prepare.index("$pdo->beginTransaction()"))
+        self.assertIn("strtolower($parts['scheme'] ?? '') !== 'https'", policy)
+        self.assertIn("isset($parts['user']) || isset($parts['pass'])", policy)
         self.assertNotIn("http://SERVER", prepare)
         self.assertNotIn("hwi_agent_allow_http", api + prepare)
         for forbidden in (

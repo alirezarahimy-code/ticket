@@ -51,6 +51,15 @@ def verify_followup(path, baseline):
                 text = z.read('files/'+path).decode()
                 assert all(x in text for x in ('AGENTS.md', 'python3 tools/session-boot.py', 'به‌روز شو', 'بوت کن'))
             allowed |= addressed
+        if manifest.get('agent_transport_settings') is True:
+            assert manifest['revision'] == 'complete-hwi-r16'
+            allowed |= {
+                'modules/hardware-inventory/DomainIntegration.php', 'modules/hardware-inventory/Page.php',
+                'modules/hardware-inventory/Views.php', 'modules/hardware-inventory/CollectorAccess.php',
+                'tools/hardware-inventory/Prepare-Agent.php', 'tools/hardware-inventory/Test-InventoryReadiness.php',
+                'tests/test_hwi_agent_transport_settings_static.py', 'tests/test_hwi_agent_transport_runtime.php',
+                'tests/fixtures/hwi-agent-transport-test-ca.pem',
+            }
         required = allowed.copy()
         if manifest['revision'] == 'complete-hwi-r16':
             required -= addressed & {p for p in addressed if prior['sha256'].get(p) == manifest['sha256'][p]}
