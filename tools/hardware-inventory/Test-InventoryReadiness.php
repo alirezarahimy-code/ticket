@@ -176,6 +176,16 @@ if (is_file($proxyHelpers)) {
     }
 }
 
+$networkChecks = dirname(__DIR__, 2) . '/modules/hardware-inventory/ExtractionReadiness.php';
+$signingChecks = dirname(__DIR__, 2) . '/modules/hardware-inventory/AgentSigning.php';
+if (is_file($networkChecks) && is_file($signingChecks) && function_exists('hwi_agent_endpoint_configured')) {
+    require_once $signingChecks;
+    require_once $networkChecks;
+    foreach (hwi_extraction_readiness() as [$label, $status, $message]) {
+        hwi_preflight_add('شبکه و استخراج', $label, $status, $message);
+    }
+}
+
 // ---------------------------------------------------------------- ingest
 $group = 'دریافت شناسنامه';
 try {

@@ -1,4 +1,4 @@
-name: HWI trusted proxy source checks
+name: HWI defensive source checks
 on:
   push:
     paths:
@@ -6,6 +6,8 @@ on:
       - .github/workflows/hwi-r12-followup.yml
       - modules/hardware-inventory/TrustedProxy.php
       - tests/test_hwi_trusted_proxy_runtime.php
+      - tests/test_hwi_agent_offline_status.php
+      - modules/hardware-inventory/agent/*.ps1
 permissions:
   contents: write
 jobs:
@@ -30,10 +32,11 @@ jobs:
             echo "exit=$rc" | tee -a "$report"
             return "$rc"
           }
-          for file in api/hardware-inventory.php modules/hardware-inventory/{TrustedProxy,Page,Views}.php tools/hardware-inventory/Test-InventoryReadiness.php; do
+          for file in api/hardware-inventory.php modules/hardware-inventory/{TrustedProxy,Page,Views,AgentSigning,ExtractionReadiness}.php tools/hardware-inventory/Test-InventoryReadiness.php; do
             check php -l "$file"
           done
           check php tests/test_hwi_trusted_proxy_runtime.php
+          check php tests/test_hwi_agent_offline_status.php
           printf '\n$ php tools/code_index.php > docs/system-map/BLOCKS.json\n' | tee -a "$report"
           php tools/code_index.php > docs/system-map/BLOCKS.json
           echo 'exit=0' | tee -a "$report"
@@ -52,3 +55,17 @@ jobs:
           git add -f -- docs/releases/HWI-trusted-proxy-source.log
           git commit -m 'Regenerate HWI proxy source map and record verification'
           git push origin HEAD:refs/heads/arena/8b25ac53-ticket
+  powershell-parser:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse local tools without signing, creating trust, or touching the firewall
+        shell: powershell
+        run: |
+          foreach ($name in 'Set-HwiFirewall','Sign-InternalAgent','Generate-ServerTlsCertificate') {
+            $path = (Resolve-Path "modules/hardware-inventory/agent/$name.ps1").Path
+            $tokens = $null; $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count) { $errors | Format-List; exit 1 }
+            Write-Host "PASS: $name parses"
+          }
