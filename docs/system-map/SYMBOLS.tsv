@@ -2689,6 +2689,10 @@ fleet_driver_vehicle_history_rows	function	modules/fleet/FleetService.php	4590	o
 fleet_driver_status_event_rows	function	modules/fleet/FleetService.php	4607	other
 fleet_vehicle_status_history_rows	function	modules/fleet/FleetService.php	4623	other
 fleet_approval_rows	function	modules/fleet/FleetService.php	4638	other
+hwi_agent_signer_thumbprint	function	modules/hardware-inventory/AgentSigning.php	5	other
+hwi_agent_signer_cert_path	function	modules/hardware-inventory/AgentSigning.php	11	other
+hwi_agent_signing_configured	function	modules/hardware-inventory/AgentSigning.php	17	other
+hwi_agent_signature_status	function	modules/hardware-inventory/AgentSigning.php	31	other
 hwi_assets_sync_enabled	function	modules/hardware-inventory/AssetBridge.php	22	other
 hwi_assets_sync_key	function	modules/hardware-inventory/AssetBridge.php	31	other
 hwi_assets_sync_host	function	modules/hardware-inventory/AssetBridge.php	46	other
@@ -2742,6 +2746,8 @@ hwi_domain_deploy_selected	function	modules/hardware-inventory/DomainIntegration
 hwi_domain_session_rows	function	modules/hardware-inventory/DomainIntegration.php	842	other
 hwi_domain_register_selected	function	modules/hardware-inventory/DomainIntegration.php	854	other
 hwi_excel_download	function	modules/hardware-inventory/Export.php	12	other
+hwi_agent_https_port	function	modules/hardware-inventory/ExtractionReadiness.php	5	other
+hwi_extraction_readiness	function	modules/hardware-inventory/ExtractionReadiness.php	11	other
 hwi_handover_context	function	modules/hardware-inventory/Handover.php	15	other
 hwi_handover_next_number	function	modules/hardware-inventory/Handover.php	82	other
 hwi_handover_record	function	modules/hardware-inventory/Handover.php	107	other
@@ -3839,6 +3845,8 @@ test_deferral_is_logged	def	tests/test_hot_schema_transaction_guard_static.py	12
 test_existing_guard_is_not_regressed	def	tests/test_hot_schema_transaction_guard_static.py	134	tests
 test_guarded_helper_stays_free_of_static_state	def	tests/test_hot_schema_transaction_guard_static.py	147	tests
 test_bootstrap_still_runs_migration_outside_any_transaction	def	tests/test_hot_schema_transaction_guard_static.py	158	tests
+setting	function	tests/test_hwi_agent_offline_status.php	3	tests
+check	function	tests/test_hwi_agent_offline_status.php	7	tests
 setting	function	tests/test_hwi_agent_transport_runtime.php	5	tests
 verify	function	tests/test_hwi_agent_transport_runtime.php	9	tests
 rejects	function	tests/test_hwi_agent_transport_runtime.php	14	tests

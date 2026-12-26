@@ -10,7 +10,7 @@ path	category	lines	bytes
 .github/workflows/food-system-stress.yml	workflows	223	10114
 .github/workflows/hardware-inventory-agent-release.yml	workflows	16	551
 .github/workflows/hwi-agent-dotnet10-build.yml	workflows	87	4571
-.github/workflows/hwi-proxy-source.yml	workflows	54	2306
+.github/workflows/hwi-proxy-source.yml	workflows	71	3179
 .github/workflows/hwi-r12-followup.yml	workflows	138	7004
 .github/workflows/logging-acceptance.yml	workflows	169	6563
 .github/workflows/logging-contract.yml	workflows	43	2180
@@ -630,12 +630,14 @@ modules/fleet/FleetHelpers.php	other	354	12824
 modules/fleet/FleetOfflineInstaller.php	other	2047	116499
 modules/fleet/FleetService.php	other	4651	320806
 modules/fleet/README.md	other	26	5214
+modules/hardware-inventory/AgentSigning.php	other	45	2318
 modules/hardware-inventory/AssetBridge.php	other	189	9178
 modules/hardware-inventory/CollectorAccess.php	other	124	4565
 modules/hardware-inventory/Dashboard.php	other	367	22185
 modules/hardware-inventory/Diagnostics.php	other	152	5968
 modules/hardware-inventory/DomainIntegration.php	other	927	48873
 modules/hardware-inventory/Export.php	other	79	3143
+modules/hardware-inventory/ExtractionReadiness.php	other	31	1802
 modules/hardware-inventory/Handover.php	other	394	25837
 modules/hardware-inventory/Ingest.php	other	612	32665
 modules/hardware-inventory/Page.php	other	1535	134403
@@ -644,6 +646,9 @@ modules/hardware-inventory/RateLimit.php	other	31	1311
 modules/hardware-inventory/SwitchSnmp.php	other	745	31849
 modules/hardware-inventory/TrustedProxy.php	other	66	3167
 modules/hardware-inventory/Views.php	other	820	64834
+modules/hardware-inventory/agent/Generate-ServerTlsCertificate.ps1	other	29	2758
+modules/hardware-inventory/agent/Set-HwiFirewall.ps1	other	17	974
+modules/hardware-inventory/agent/Sign-InternalAgent.ps1	other	58	4194
 modules/request-center/.htaccess	config	11	484
 modules/request-center/Actions/.htaccess	config	2	201
 modules/request-center/Actions/admin-actions.php	other	383	18773
@@ -842,6 +847,7 @@ tests/test_group_ticket_design_repair_static.py	tests	38	2227
 tests/test_hardware_inventory_entry_points_static.py	tests	94	4891
 tests/test_hot_schema_guard_unit.php	tests	65	3891
 tests/test_hot_schema_transaction_guard_static.py	tests	173	8524
+tests/test_hwi_agent_offline_status.php	tests	30	1865
 tests/test_hwi_agent_transport_runtime.php	tests	47	3070
 tests/test_hwi_agent_transport_settings_static.py	tests	58	3477
 tests/test_hwi_collector_security_static.py	tests	175	8844
@@ -1122,7 +1128,7 @@ tools/food_system_stress.py	tools	478	26395
 tools/food_system_verify.php	tools	95	5660
 tools/full_system_route_smoke.py	tools	696	47775
 tools/hardware-inventory/Prepare-Agent.php	tools	121	4776
-tools/hardware-inventory/Test-InventoryReadiness.php	tools	212	13263
+tools/hardware-inventory/Test-InventoryReadiness.php	tools	222	13787
 tools/hwi_cutover/INSTALL-R7-FA.txt	tools	9	2224
 tools/hwi_cutover/LegacyRoutes.php	tools	54	2760
 tools/hwi_cutover/RELEASE-DOWNLOAD-POLICY-fa.md	tools	11	1557

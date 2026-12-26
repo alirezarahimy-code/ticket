@@ -72,3 +72,94 @@ Skill Manifest: 23 مهارت اصلی + 8 مکمل = 31 مهارت
 چکهای اجراشده: 303
 PASS — مانیفست کامل، ساختاریافته و صادقانه است.
 exit=0
+
+$ php -l api/hardware-inventory.php
+No syntax errors detected in api/hardware-inventory.php
+exit=0
+
+$ php -l modules/hardware-inventory/TrustedProxy.php
+No syntax errors detected in modules/hardware-inventory/TrustedProxy.php
+exit=0
+
+$ php -l modules/hardware-inventory/Page.php
+No syntax errors detected in modules/hardware-inventory/Page.php
+exit=0
+
+$ php -l modules/hardware-inventory/Views.php
+No syntax errors detected in modules/hardware-inventory/Views.php
+exit=0
+
+$ php -l modules/hardware-inventory/AgentSigning.php
+No syntax errors detected in modules/hardware-inventory/AgentSigning.php
+exit=0
+
+$ php -l modules/hardware-inventory/ExtractionReadiness.php
+No syntax errors detected in modules/hardware-inventory/ExtractionReadiness.php
+exit=0
+
+$ php -l tools/hardware-inventory/Test-InventoryReadiness.php
+No syntax errors detected in tools/hardware-inventory/Test-InventoryReadiness.php
+exit=0
+
+$ php tests/test_hwi_trusted_proxy_runtime.php
+PASS: legacy environment exact match
+PASS: valid IP from trusted peer
+PASS: stored policy takes precedence
+PASS: ignore client header from untrusted peer
+PASS: IPv4 CIDR upper boundary
+PASS: IPv4 outside CIDR
+PASS: IPv6 bit-level prefix
+PASS: IPv6 outside prefix
+PASS: trusted proxy with a single HTTPS assertion
+PASS: reject ambiguous chain
+PASS: reject HTTP assertion
+PASS: reject ambiguous client identity
+PASS: direct HTTPS is independent of proxy policy
+PASS: invalid policy fails closed
+PASS: reject trust-all prefix
+exit=0
+
+$ php tests/test_hwi_agent_offline_status.php
+PASS: default HTTPS port
+PASS: configured port without a network request
+PASS: matching metadata is reported without Authenticode verification
+PASS: modified bytes rejected
+PASS: missing metadata fails closed
+PASS: no configured organization signer
+exit=0
+
+$ php tools/code_index.php > docs/system-map/BLOCKS.json
+exit=0
+
+$ python3 tools/topic_index.py
+موضوع: 41 صفحه، 127 مجوز، 129 جدول
+بدون آدرس: 0 []
+exit=0
+
+$ python3 tools/render_code_map.py
+نوشته شد: docs/system-map/REVIEW-MAP-FA.md (13515 خط)
+exit=0
+
+$ python3 tools/build_system_map.py
+نقشه ساخته شد → docs/system-map/ (7 فایل)
+  فایلها: 1729 · خطوط: 542103
+  نمادها: 8943 · روتها: 421 · جداول: 129
+  بستههای آپدیت: 121 · ویژگیها: 36
+exit=0
+
+$ python3 tests/test_system_map_static.py
+نقشه: 1729 فایل · 8943 نماد · 421 روت · 129 جدول · 121 بسته · 36 ویژگی
+چکهای اجراشده: 76
+PASS — نقشهٔ سامانه کامل، معتبر و بهروز است.
+exit=0
+
+$ python3 -m pytest -q tests/test_system_map_blocks.py tests/test_logging_system_contract.py
+...........................                                              [100%]
+27 passed in 1.74s
+exit=0
+
+$ python3 tests/test_skill_manifest_static.py
+Skill Manifest: 23 مهارت اصلی + 8 مکمل = 31 مهارت
+چکهای اجراشده: 303
+PASS — مانیفست کامل، ساختاریافته و صادقانه است.
+exit=0
