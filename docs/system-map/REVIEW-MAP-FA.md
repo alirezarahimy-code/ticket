@@ -9,11 +9,11 @@
 | سنجه | مقدار |
 |---|---|
 | فایل‌های کد تولیدی | 800 |
-| خطوط | 212,572 |
-| آدرس‌ها (بلوک) | 9,571 |
+| خطوط | 212,697 |
+| آدرس‌ها (بلوک) | 9,573 |
 | موضوع‌های قابل جست‌وجو | 41 صفحه + 127 مجوز + 129 جدول |
 | بازبینی‌شده | 0 آدرس (0.0%) — 0 خط (0.0%) |
-| باقی‌مانده | 9,571 آدرس |
+| باقی‌مانده | 9,573 آدرس |
 
 ## 🔎 فهرست موضوعی — از اینجا شروع کنید
 
@@ -49,7 +49,7 @@
 | **دارایی‌ها** | `assets` | `assets.view` | `ACT-014.09` <sub>actions/settings-actions.php:319</sub><br>`ACT-003.08` <sub>actions/asset-actions.php:200</sub><br>`PAGE-041.70` <sub>index.php:1696</sub><br>`DB-009.36` <sub>install-empty-db.sql:529</sub> | 214 |
 | **داشبورد** | `dashboard` | `dash.view` | `PAGE-041.75` <sub>index.php:2482</sub><br>`TEST-114.04` <sub>tests/test_hwi_tab_routing_static.py:52</sub><br>`CORE-021.02` <sub>lib/render.php:14</sub><br>`CORE-022.16` <sub>lib/settings-effects.php:277</sub> | 33 |
 | **دانش‌نامه** | `knowledge` | `knowledge.view` | `PAGE-070.03` <sub>modules/request-center/Pages/knowledge.php:16</sub><br>`PAGE-092.19` <sub>request-center.php:204</sub><br>`PAGE-070.01` <sub>modules/request-center/Pages/knowledge.php:1</sub><br>`PAGE-070.02` <sub>modules/request-center/Pages/knowledge.php:4</sub> | 14 |
-| **سفارش غذا** | `food-order` | — | `PAGE-041.29` <sub>index.php:495</sub><br>`PAGE-041.46` <sub>index.php:925</sub><br>`PAGE-041.47` <sub>index.php:933</sub><br>`TOOL-085.03` <sub>tools/food_system_router.php:18</sub> | 229 |
+| **سفارش غذا** | `food-order` | — | `PAGE-041.29` <sub>index.php:495</sub><br>`PAGE-041.46` <sub>index.php:925</sub><br>`PAGE-041.47` <sub>index.php:933</sub><br>`TOOL-085.03` <sub>tools/food_system_router.php:18</sub> | 231 |
 | **شناسنامه دارایی** | `asset` | `asset.view` | `PAGE-041.71` <sub>index.php:1740</sub><br>`PAGE-002.02` <sub>asset-inventory-page.php:4</sub><br>`CORE-022.05` <sub>lib/settings-effects.php:57</sub> | 14 |
 | **شناسنامه سیستم‌ها** | `inventory` | `inventory.view` | `PAGE-043.32` <sub>inventory.php:770</sub><br>`PAGE-043.30` <sub>inventory.php:680</sub><br>`PAGE-043.02` <sub>inventory.php:7</sub><br>`PAGE-043.17` <sub>inventory.php:265</sub> | 66 |
 | **صف کاری** | `queue` | `queue.view` | `PAGE-072.03` <sub>modules/request-center/Pages/queue.php:12</sub><br>`PAGE-092.14` <sub>request-center.php:184</sub><br>`PAGE-072.01` <sub>modules/request-center/Pages/queue.php:1</sub><br>`PAGE-072.02` <sub>modules/request-center/Pages/queue.php:4</sub> | 41 |
@@ -357,12 +357,12 @@
 
 | ناحیه | معنی | فایل | بلوک | خط |
 |---|---|---|---|---|
-| `TEST` | TEST | 281 | 2,294 | 34,225 |
-| `TOOL` | TOOL | 196 | 1,708 | 45,689 |
+| `TEST` | TEST | 281 | 2,294 | 34,242 |
+| `TOOL` | TOOL | 196 | 1,708 | 45,721 |
 | `PAGE` | صفحات (ریشه) | 99 | 1,974 | 75,630 |
 | `DB` | DB | 98 | 1,560 | 11,475 |
-| `ASSET` | دارایی‌های ایستا (assets/) | 38 | 969 | 19,851 |
-| `WEB` | پنل وب غذا (food-ticket-web/) | 30 | 525 | 10,508 |
+| `ASSET` | دارایی‌های ایستا (assets/) | 38 | 970 | 19,889 |
+| `WEB` | پنل وب غذا (food-ticket-web/) | 30 | 526 | 10,546 |
 | `CORE` | موتور مشترک (lib/) | 24 | 394 | 10,092 |
 | `ACT` | کنش‌ها (actions/) | 17 | 99 | 3,130 |
 | `CRON` | زمان‌بندها (cron/) | 15 | 39 | 1,675 |
@@ -375,7 +375,7 @@
 | نشانه | معنی | بلوک |
 |---|---|---|
 | `write_no_tx` | نوشتن بدون تراکنش | 1,164 |
-| `error_suppression` | سرکوب @ | 427 |
+| `error_suppression` | سرکوب @ | 429 |
 | `dangerous_call` | فراخوانی خطرناک | 309 |
 | `raw_input` | ورودی خام | 285 |
 | `sql_concat` | الحاق در SQL | 268 |
@@ -1643,7 +1643,7 @@
 </details>
 
 <details>
-<summary><b>TEST-090</b> — <code>tests/test_food_orders_static.py</code> (860 خط، 46 آدرس، بازبینی‌شده 0/46)</summary>
+<summary><b>TEST-090</b> — <code>tests/test_food_orders_static.py</code> (862 خط، 46 آدرس، بازبینی‌شده 0/46)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -1677,22 +1677,22 @@
 | `TEST-090.28` | 334–374 | بلوک | `test_emergency_order_window_is_under_system_settin` | 0 | ⬜ |
 | `TEST-090.29` | 375–448 | بلوک | `test_daily_orders_and_statistics_modes_are_separat` | 0 | ⬜ |
 | `TEST-090.30` | 449–469 | بلوک | `test_day_status_form_drops_reason_but_backend_stil` | 0 | ⬜ |
-| `TEST-090.31` | 470–496 | بلوک | `test_proxy_calendar_reads_only_the_verified_recipi` | 0 | ⬜ |
-| `TEST-090.32` | 497–537 | بلوک | `test_proxy_order_list_uses_only_the_verified_recip` | 5 | ⬜ |
-| `TEST-090.33` | 538–559 | بلوک | `test_proxy_cancel_is_server_scoped_and_reverifies_` | 1 | ⬜ |
-| `TEST-090.34` | 560–578 | بلوک | `test_proxy_cancellation_has_visible_confirmation_a` | 0 | ⬜ |
-| `TEST-090.35` | 579–615 | بلوک | `test_excel_date_range_metadata_and_print_scope_are` | 2 | ⬜ |
-| `TEST-090.36` | 616–624 | بلوک | `test_personal_order_table_uses_row_number_instead_` | 0 | ⬜ |
-| `TEST-090.37` | 625–636 | بلوک | `test_order_source_explanations_are_not_rendered_in` | 0 | ⬜ |
-| `TEST-090.38` | 637–665 | بلوک | `test_admin_order_edit_route_and_controls_are_remov` | 0 | ⬜ |
-| `TEST-090.39` | 666–682 | بلوک | `test_order_highlight_colors_and_both_datepicker_ar` | 0 | ⬜ |
-| `TEST-090.40` | 683–706 | بلوک | `test_employee_onboarding_is_initial_gate_and_day_d` | 0 | ⬜ |
-| `TEST-090.41` | 707–730 | بلوک | `test_proxy_order_submission_targets_selected_emplo` | 1 | ⬜ |
-| `TEST-090.42` | 731–749 | بلوک | `test_proxy_recipient_is_verified_server_side_and_e` | 0 | ⬜ |
-| `TEST-090.43` | 750–764 | بلوک | `test_adjacent_calendar_days_are_disabled_and_manag` | 0 | ⬜ |
-| `TEST-090.44` | 765–830 | بلوک | `test_closed_day_cancel_request_and_masked_national` | 0 | ⬜ |
-| `TEST-090.45` | 831–840 | بلوک | `test_proxy_order_rate_allows_many_people` | 0 | ⬜ |
-| `TEST-090.46` | 841–860 | بلوک | `test_order_list_default_range_includes_next_jalali` | 0 | ⬜ |
+| `TEST-090.31` | 470–498 | بلوک | `test_proxy_calendar_reads_only_the_verified_recipi` | 0 | ⬜ |
+| `TEST-090.32` | 499–539 | بلوک | `test_proxy_order_list_uses_only_the_verified_recip` | 5 | ⬜ |
+| `TEST-090.33` | 540–561 | بلوک | `test_proxy_cancel_is_server_scoped_and_reverifies_` | 1 | ⬜ |
+| `TEST-090.34` | 562–580 | بلوک | `test_proxy_cancellation_has_visible_confirmation_a` | 0 | ⬜ |
+| `TEST-090.35` | 581–617 | بلوک | `test_excel_date_range_metadata_and_print_scope_are` | 2 | ⬜ |
+| `TEST-090.36` | 618–626 | بلوک | `test_personal_order_table_uses_row_number_instead_` | 0 | ⬜ |
+| `TEST-090.37` | 627–638 | بلوک | `test_order_source_explanations_are_not_rendered_in` | 0 | ⬜ |
+| `TEST-090.38` | 639–667 | بلوک | `test_admin_order_edit_route_and_controls_are_remov` | 0 | ⬜ |
+| `TEST-090.39` | 668–684 | بلوک | `test_order_highlight_colors_and_both_datepicker_ar` | 0 | ⬜ |
+| `TEST-090.40` | 685–708 | بلوک | `test_employee_onboarding_is_initial_gate_and_day_d` | 0 | ⬜ |
+| `TEST-090.41` | 709–732 | بلوک | `test_proxy_order_submission_targets_selected_emplo` | 1 | ⬜ |
+| `TEST-090.42` | 733–751 | بلوک | `test_proxy_recipient_is_verified_server_side_and_e` | 0 | ⬜ |
+| `TEST-090.43` | 752–766 | بلوک | `test_adjacent_calendar_days_are_disabled_and_manag` | 0 | ⬜ |
+| `TEST-090.44` | 767–832 | بلوک | `test_closed_day_cancel_request_and_masked_national` | 0 | ⬜ |
+| `TEST-090.45` | 833–842 | بلوک | `test_proxy_order_rate_allows_many_people` | 0 | ⬜ |
+| `TEST-090.46` | 843–862 | بلوک | `test_order_list_default_range_includes_next_jalali` | 0 | ⬜ |
 
 </details>
 
@@ -3577,12 +3577,12 @@
 </details>
 
 <details>
-<summary><b>TEST-204</b> — <code>tests/test_release_1_63_13_hardware_inventory_cumulative.py</code> (73 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
+<summary><b>TEST-204</b> — <code>tests/test_release_1_63_13_hardware_inventory_cumulative.py</code> (88 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `TEST-204.01` | 1–13 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TEST-204.02` | 14–73 | بلوک | `verify_followup` | 1 | ⬜ |
+| `TEST-204.02` | 14–88 | بلوک | `verify_followup` | 1 | ⬜ |
 
 </details>
 
@@ -5673,7 +5673,7 @@
 </details>
 
 <details>
-<summary><b>TOOL-049</b> — <code>tools/build_release_1_63_13.py</code> (137 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
+<summary><b>TOOL-049</b> — <code>tools/build_release_1_63_13.py</code> (147 خط، 7 آدرس، بازبینی‌شده 0/7)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -5681,9 +5681,9 @@
 | `TOOL-049.02` | 17–20 | بلوک | `sha` | 0 | ⬜ |
 | `TOOL-049.03` | 21–36 | بلوک | `replace_once` | 1 | ⬜ |
 | `TOOL-049.04` | 37–68 | بلوک | `build` | 1 | ⬜ |
-| `TOOL-049.05` | 69–117 | بلوک | `patch` | 1 | ⬜ |
-| `TOOL-049.06` | 118–124 | بلوک | `write_zip` | 0 | ⬜ |
-| `TOOL-049.07` | 125–137 | بلوک | `main` | 1 | ⬜ |
+| `TOOL-049.05` | 69–127 | بلوک | `patch` | 1 | ⬜ |
+| `TOOL-049.06` | 128–134 | بلوک | `write_zip` | 0 | ⬜ |
+| `TOOL-049.07` | 135–147 | بلوک | `main` | 1 | ⬜ |
 
 </details>
 
@@ -5805,7 +5805,7 @@
 </details>
 
 <details>
-<summary><b>TOOL-059</b> — <code>tools/build_system_map.py</code> (471 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TOOL-059</b> — <code>tools/build_system_map.py</code> (472 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -5824,8 +5824,8 @@
 | `TOOL-059.13` | 332–332 | بلوک | `بستههای آپدیت` | 0 | ⬜ |
 | `TOOL-059.14` | 333–353 | بلوک | `extract_updates` | 0 | ⬜ |
 | `TOOL-059.15` | 354–360 | بلوک | `tsv` | 0 | ⬜ |
-| `TOOL-059.16` | 361–427 | بلوک | `build` | 0 | ⬜ |
-| `TOOL-059.17` | 428–471 | بلوک | `main` | 0 | ⬜ |
+| `TOOL-059.16` | 361–428 | بلوک | `build` | 0 | ⬜ |
+| `TOOL-059.17` | 429–472 | بلوک | `main` | 0 | ⬜ |
 
 </details>
 
@@ -5858,7 +5858,7 @@
 </details>
 
 <details>
-<summary><b>TOOL-062</b> — <code>tools/code_index.php</code> (571 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
+<summary><b>TOOL-062</b> — <code>tools/code_index.php</code> (590 خط، 17 آدرس، بازبینی‌شده 0/17)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -5878,7 +5878,7 @@
 | `TOOL-062.14` | 486–494 | تابع | `ci_token_line` | 0 | ⬜ |
 | `TOOL-062.15` | 496–513 | تابع | `ci_next_name` | 0 | ⬜ |
 | `TOOL-062.16` | 515–553 | تابع | `ci_build` | 0 | ⬜ |
-| `TOOL-062.17` | 555–571 | ناحیه | `اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا` | 4 | ⬜ |
+| `TOOL-062.17` | 555–590 | ناحیه | `اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا` | 4 | ⬜ |
 
 </details>
 
@@ -6386,12 +6386,12 @@
 </details>
 
 <details>
-<summary><b>TOOL-096</b> — <code>tools/hwi_cutover/run_r13_checks.py</code> (48 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
+<summary><b>TOOL-096</b> — <code>tools/hwi_cutover/run_r13_checks.py</code> (50 خط، 2 آدرس، بازبینی‌شده 0/2)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
 | `TOOL-096.01` | 1–15 | بلوک | `مقدمهٔ فایل` | 1 | ⬜ |
-| `TOOL-096.02` | 16–48 | بلوک | `run` | 0 | ⬜ |
+| `TOOL-096.02` | 16–50 | بلوک | `run` | 0 | ⬜ |
 
 </details>
 
@@ -14020,7 +14020,7 @@
 </details>
 
 <details>
-<summary><b>ASSET-016</b> — <code>assets/food-order.css</code> (218 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>ASSET-016</b> — <code>assets/food-order.css</code> (256 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -14032,7 +14032,8 @@
 | `ASSET-016.06` | 179–179 | بلوک | `فهرست شخصی درخواست مهمان: فضای محدود، خوانا و مستق` | 0 | ⬜ |
 | `ASSET-016.07` | 180–191 | بلوک | `A single compact row per request. The table scroll` | 0 | ⬜ |
 | `ASSET-016.08` | 192–214 | بلوک | `Daily food reconciliation and monthly invoice reco` | 2 | ⬜ |
-| `ASSET-016.09` | 215–218 | بلوک | `1.62.93 follow-up: single-line sortable header but` | 0 | ⬜ |
+| `ASSET-016.09` | 215–227 | بلوک | `1.62.93 follow-up: single-line sortable header but` | 0 | ⬜ |
+| `ASSET-016.10` | 228–256 | بلوک | `The existing day-number row becomes a ribbon; no e` | 2 | ⬜ |
 
 </details>
 
@@ -15264,7 +15265,7 @@
 </details>
 
 <details>
-<summary><b>WEB-023</b> — <code>food-ticket-web/assets/food-order.css</code> (218 خط، 9 آدرس، بازبینی‌شده 0/9)</summary>
+<summary><b>WEB-023</b> — <code>food-ticket-web/assets/food-order.css</code> (256 خط، 10 آدرس، بازبینی‌شده 0/10)</summary>
 
 | آدرس | خط | نوع | لنگر | ریسک | وضعیت |
 |---|---|---|---|---|---|
@@ -15276,7 +15277,8 @@
 | `WEB-023.06` | 179–179 | بلوک | `فهرست شخصی درخواست مهمان: فضای محدود، خوانا و مستق` | 0 | ⬜ |
 | `WEB-023.07` | 180–191 | بلوک | `A single compact row per request. The table scroll` | 0 | ⬜ |
 | `WEB-023.08` | 192–214 | بلوک | `Daily food reconciliation and monthly invoice reco` | 2 | ⬜ |
-| `WEB-023.09` | 215–218 | بلوک | `1.62.93 follow-up: single-line sortable header but` | 0 | ⬜ |
+| `WEB-023.09` | 215–227 | بلوک | `1.62.93 follow-up: single-line sortable header but` | 0 | ⬜ |
+| `WEB-023.10` | 228–256 | بلوک | `The existing day-number row becomes a ribbon; no e` | 2 | ⬜ |
 
 </details>
 

@@ -1,0 +1,60 @@
+$ php tools/code_index.php > docs/system-map/BLOCKS.json
+
+$ block_index
+exit=0
+
+$ python3 tools/topic_index.py
+موضوع: 41 صفحه، 127 مجوز، 129 جدول
+بدون آدرس: 0 []
+exit=0
+
+$ python3 tools/render_code_map.py
+نوشته شد: docs/system-map/REVIEW-MAP-FA.md (13189 خط)
+exit=0
+
+$ python3 tools/build_system_map.py
+نقشه ساخته شد → docs/system-map/ (7 فایل)
+  فایلها: 1698 · خطوط: 533178
+  نمادها: 8740 · روتها: 421 · جداول: 129
+  بستههای آپدیت: 121 · ویژگیها: 36
+exit=0
+
+$ python3 -m pytest -q tests/test_system_map_blocks.py
+..................                                                       [100%]
+18 passed in 2.19s
+exit=0
+
+$ python3 tests/test_system_map_static.py
+نقشه: 1698 فایل · 8740 نماد · 421 روت · 129 جدول · 121 بسته · 36 ویژگی
+چکهای اجراشده: 76
+PASS — نقشهٔ سامانه کامل، معتبر و بهروز است.
+exit=0
+
+$ python3 tests/test_session_boot_static.py
+چکهای بوت: 51
+PASS — دکمهٔ استارت جلسه کامل و قابلاطمینان است.
+exit=0
+
+$ python3 tests/test_cache_pin_consistency_static.py
+تست همخوانی پینهای کش: 22 نسخهٔ تکیهاست + 3 asset چندهاست بررسی شد
+FAIL — 6 پین کهنه:
+  - tests/test_cd_dvd_exit_sheet_required_static.py:58: assets/cd-dvd.js → پین=3.4.16 | واقعی=3.4.9
+  - tests/test_cd_dvd_reusable_serial_and_history_separator.py:36: assets/cd-dvd.js → پین=3.4.16 | واقعی=3.4.9
+  - tests/test_food_orders_static.py:197: assets/food-order.css → پین=1.63.12-r25 | نسخههای مجاز=['16', '21']
+  - tests/test_food_orders_static.py:199: assets/food-order.js → پین=1.63.12-r25 | واقعی=25
+  - tests/test_release_1_63_3_day_close_guest_actuals_static.py:250: assets/food-menu.css → پین=1.63.3 | نسخههای مجاز=['1.63.4-r2']
+  - tests/test_release_1_63_3_day_close_guest_actuals_static.py:250: assets/food-menu.js → پین=1.63.3 | نسخههای مجاز=['1.63.4-r2']
+
+راهحل: پین تست یا ?v= هاست را در همان کامیت هماهنگ کنید.
+exit=1
+
+$ python3 tests/test_skill_manifest_static.py
+Skill Manifest: 23 مهارت اصلی + 8 مکمل = 31 مهارت
+چکهای اجراشده: 303
+PASS — مانیفست کامل، ساختاریافته و صادقانه است.
+exit=0
+
+$ python3 -m pytest -q tests/test_logging_system_contract.py
+.........                                                                [100%]
+9 passed in 0.26s
+exit=0

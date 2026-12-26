@@ -9692,8 +9692,8 @@
             "id": "ASSET-016",
             "path": "assets\/food-order.css",
             "area": "ASSET",
-            "lines": 218,
-            "file_fingerprint": "ad18476d5e77",
+            "lines": 256,
+            "file_fingerprint": "9041eb1b49d0",
             "blocks": [
                 {
                     "kind": "block",
@@ -9701,7 +9701,7 @@
                     "line_start": 1,
                     "line_end": 111,
                     "lines": 111,
-                    "fingerprint": "a86f1bfafe3e",
+                    "fingerprint": "4d41d8036b2d",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -9809,14 +9809,29 @@
                     "kind": "block",
                     "anchor": "1.62.93 follow-up: single-line sortable header buttons",
                     "line_start": 215,
-                    "line_end": 218,
-                    "lines": 4,
-                    "fingerprint": "d4f424700686",
+                    "line_end": 227,
+                    "lines": 13,
+                    "fingerprint": "2977df6b7b89",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
                     "id": "ASSET-016.09"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "The existing day-number row becomes a ribbon; no extra calen",
+                    "line_start": 228,
+                    "line_end": 256,
+                    "lines": 29,
+                    "fingerprint": "6f461b52b227",
+                    "risk": {
+                        "score": 2,
+                        "flags": {
+                            "error_suppression": 2
+                        }
+                    },
+                    "id": "ASSET-016.10"
                 }
             ]
         },
@@ -34456,8 +34471,8 @@
             "id": "WEB-023",
             "path": "food-ticket-web\/assets\/food-order.css",
             "area": "WEB",
-            "lines": 218,
-            "file_fingerprint": "ad18476d5e77",
+            "lines": 256,
+            "file_fingerprint": "9041eb1b49d0",
             "blocks": [
                 {
                     "kind": "block",
@@ -34465,7 +34480,7 @@
                     "line_start": 1,
                     "line_end": 111,
                     "lines": 111,
-                    "fingerprint": "a86f1bfafe3e",
+                    "fingerprint": "4d41d8036b2d",
                     "risk": {
                         "score": 2,
                         "flags": {
@@ -34573,14 +34588,29 @@
                     "kind": "block",
                     "anchor": "1.62.93 follow-up: single-line sortable header buttons",
                     "line_start": 215,
-                    "line_end": 218,
-                    "lines": 4,
-                    "fingerprint": "d4f424700686",
+                    "line_end": 227,
+                    "lines": 13,
+                    "fingerprint": "2977df6b7b89",
                     "risk": {
                         "score": 0,
                         "flags": []
                     },
                     "id": "WEB-023.09"
+                },
+                {
+                    "kind": "block",
+                    "anchor": "The existing day-number row becomes a ribbon; no extra calen",
+                    "line_start": 228,
+                    "line_end": 256,
+                    "lines": 29,
+                    "fingerprint": "6f461b52b227",
+                    "risk": {
+                        "score": 2,
+                        "flags": {
+                            "error_suppression": 2
+                        }
+                    },
+                    "id": "WEB-023.10"
                 }
             ]
         },
@@ -76495,7 +76525,7 @@
             "path": "tests\/test_cache_pin_consistency_static.py",
             "area": "TEST",
             "lines": 118,
-            "file_fingerprint": "3d2b85ab9e3a",
+            "file_fingerprint": "61978e3727bd",
             "blocks": [
                 {
                     "kind": "block",
@@ -76529,7 +76559,7 @@
                     "line_start": 68,
                     "line_end": 118,
                     "lines": 51,
-                    "fingerprint": "d540b4090ee4",
+                    "fingerprint": "7506b94d6af9",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80564,8 +80594,8 @@
             "id": "TEST-090",
             "path": "tests\/test_food_orders_static.py",
             "area": "TEST",
-            "lines": 860,
-            "file_fingerprint": "6379f82a8fea",
+            "lines": 862,
+            "file_fingerprint": "6ad523bbb36d",
             "blocks": [
                 {
                     "kind": "block",
@@ -80781,7 +80811,7 @@
                     "line_start": 192,
                     "line_end": 231,
                     "lines": 40,
-                    "fingerprint": "e5d3944e187c",
+                    "fingerprint": "a6a2cfe88518",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80961,9 +80991,9 @@
                     "kind": "block",
                     "anchor": "test_proxy_calendar_reads_only_the_verified_recipient_and_marks_their_order",
                     "line_start": 470,
-                    "line_end": 496,
-                    "lines": 27,
-                    "fingerprint": "9b5c3b480875",
+                    "line_end": 498,
+                    "lines": 29,
+                    "fingerprint": "403b75617759",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -80973,8 +81003,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_proxy_order_list_uses_only_the_verified_recipient_month",
-                    "line_start": 497,
-                    "line_end": 537,
+                    "line_start": 499,
+                    "line_end": 539,
                     "lines": 41,
                     "fingerprint": "d6e352a945f8",
                     "risk": {
@@ -80988,8 +81018,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_proxy_cancel_is_server_scoped_and_reverifies_the_recipient",
-                    "line_start": 538,
-                    "line_end": 559,
+                    "line_start": 540,
+                    "line_end": 561,
                     "lines": 22,
                     "fingerprint": "dab5970290fd",
                     "risk": {
@@ -81003,8 +81033,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_proxy_cancellation_has_visible_confirmation_and_never_silently_relies_on_browser_modal",
-                    "line_start": 560,
-                    "line_end": 578,
+                    "line_start": 562,
+                    "line_end": 580,
                     "lines": 19,
                     "fingerprint": "9c672b714d6f",
                     "risk": {
@@ -81016,8 +81046,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_excel_date_range_metadata_and_print_scope_are_present",
-                    "line_start": 579,
-                    "line_end": 615,
+                    "line_start": 581,
+                    "line_end": 617,
                     "lines": 37,
                     "fingerprint": "369b2db2146c",
                     "risk": {
@@ -81031,8 +81061,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_personal_order_table_uses_row_number_instead_of_national_code",
-                    "line_start": 616,
-                    "line_end": 624,
+                    "line_start": 618,
+                    "line_end": 626,
                     "lines": 9,
                     "fingerprint": "e07a7d6ac550",
                     "risk": {
@@ -81044,8 +81074,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_order_source_explanations_are_not_rendered_in_the_panel",
-                    "line_start": 625,
-                    "line_end": 636,
+                    "line_start": 627,
+                    "line_end": 638,
                     "lines": 12,
                     "fingerprint": "3e6d6b925010",
                     "risk": {
@@ -81057,8 +81087,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_admin_order_edit_route_and_controls_are_removed_owner_flow_remains",
-                    "line_start": 637,
-                    "line_end": 665,
+                    "line_start": 639,
+                    "line_end": 667,
                     "lines": 29,
                     "fingerprint": "e1e89f2ec161",
                     "risk": {
@@ -81070,8 +81100,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_order_highlight_colors_and_both_datepicker_arrow_handlers",
-                    "line_start": 666,
-                    "line_end": 682,
+                    "line_start": 668,
+                    "line_end": 684,
                     "lines": 17,
                     "fingerprint": "6247478b3540",
                     "risk": {
@@ -81083,8 +81113,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_employee_onboarding_is_initial_gate_and_day_dialog_only_selects_food",
-                    "line_start": 683,
-                    "line_end": 706,
+                    "line_start": 685,
+                    "line_end": 708,
                     "lines": 24,
                     "fingerprint": "a53b528f6f29",
                     "risk": {
@@ -81096,8 +81126,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_proxy_order_submission_targets_selected_employee_and_reports_result",
-                    "line_start": 707,
-                    "line_end": 730,
+                    "line_start": 709,
+                    "line_end": 732,
                     "lines": 24,
                     "fingerprint": "d2bde90bee3d",
                     "risk": {
@@ -81111,8 +81141,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_proxy_recipient_is_verified_server_side_and_employee_list_has_no_codes",
-                    "line_start": 731,
-                    "line_end": 749,
+                    "line_start": 733,
+                    "line_end": 751,
                     "lines": 19,
                     "fingerprint": "6dc7e3fb2821",
                     "risk": {
@@ -81124,8 +81154,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_adjacent_calendar_days_are_disabled_and_manager_shows_every_selected_food",
-                    "line_start": 750,
-                    "line_end": 764,
+                    "line_start": 752,
+                    "line_end": 766,
                     "lines": 15,
                     "fingerprint": "b18b3fb6d7bd",
                     "risk": {
@@ -81137,8 +81167,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_closed_day_cancel_request_and_masked_national_code",
-                    "line_start": 765,
-                    "line_end": 830,
+                    "line_start": 767,
+                    "line_end": 832,
                     "lines": 66,
                     "fingerprint": "329663ac7098",
                     "risk": {
@@ -81150,8 +81180,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_proxy_order_rate_allows_many_people",
-                    "line_start": 831,
-                    "line_end": 840,
+                    "line_start": 833,
+                    "line_end": 842,
                     "lines": 10,
                     "fingerprint": "4a575626bf6a",
                     "risk": {
@@ -81163,8 +81193,8 @@
                 {
                     "kind": "block",
                     "anchor": "test_order_list_default_range_includes_next_jalali_month",
-                    "line_start": 841,
-                    "line_end": 860,
+                    "line_start": 843,
+                    "line_end": 862,
                     "lines": 20,
                     "fingerprint": "973ff10de137",
                     "risk": {
@@ -84542,7 +84572,7 @@
             "path": "tests\/test_hwi_one_line_collector_static.py",
             "area": "TEST",
             "lines": 344,
-            "file_fingerprint": "0c81e8b094db",
+            "file_fingerprint": "239c3ce20693",
             "blocks": [
                 {
                     "kind": "block",
@@ -84816,7 +84846,7 @@
                     "line_start": 286,
                     "line_end": 303,
                     "lines": 18,
-                    "fingerprint": "f61a32719183",
+                    "fingerprint": "8d16771d1ea7",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -95169,8 +95199,8 @@
             "id": "TEST-204",
             "path": "tests\/test_release_1_63_13_hardware_inventory_cumulative.py",
             "area": "TEST",
-            "lines": 73,
-            "file_fingerprint": "74d7b964b5fd",
+            "lines": 88,
+            "file_fingerprint": "85c95fe488c9",
             "blocks": [
                 {
                     "kind": "block",
@@ -95191,9 +95221,9 @@
                     "kind": "block",
                     "anchor": "verify_followup",
                     "line_start": 14,
-                    "line_end": 73,
-                    "lines": 60,
-                    "fingerprint": "f44e9dfdccfb",
+                    "line_end": 88,
+                    "lines": 75,
+                    "fingerprint": "0e45b7e1d00c",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -100031,7 +100061,7 @@
             "path": "tests\/test_session_boot_static.py",
             "area": "TEST",
             "lines": 143,
-            "file_fingerprint": "6fbc9d299580",
+            "file_fingerprint": "f73ca91d1f1c",
             "blocks": [
                 {
                     "kind": "block",
@@ -100065,7 +100095,7 @@
                     "line_start": 54,
                     "line_end": 143,
                     "lines": 90,
-                    "fingerprint": "93cfebea94de",
+                    "fingerprint": "d560a5586907",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -101418,7 +101448,7 @@
             "path": "tests\/test_system_map_static.py",
             "area": "TEST",
             "lines": 172,
-            "file_fingerprint": "28975ffaa506",
+            "file_fingerprint": "7fa7906abd2e",
             "blocks": [
                 {
                     "kind": "block",
@@ -101465,7 +101495,7 @@
                     "line_start": 43,
                     "line_end": 156,
                     "lines": 114,
-                    "fingerprint": "5972ae4aead6",
+                    "fingerprint": "88da40e8cd23",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -110986,8 +111016,8 @@
             "id": "TOOL-049",
             "path": "tools\/build_release_1_63_13.py",
             "area": "TOOL",
-            "lines": 137,
-            "file_fingerprint": "65791a31f871",
+            "lines": 147,
+            "file_fingerprint": "a9b12679c325",
             "blocks": [
                 {
                     "kind": "block",
@@ -110995,7 +111025,7 @@
                     "line_start": 1,
                     "line_end": 16,
                     "lines": 16,
-                    "fingerprint": "a3cf4dc02c33",
+                    "fingerprint": "2851c45f37b5",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -111021,7 +111051,7 @@
                     "line_start": 21,
                     "line_end": 36,
                     "lines": 16,
-                    "fingerprint": "9a68cf9f007a",
+                    "fingerprint": "04246f07df3f",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -111049,9 +111079,9 @@
                     "kind": "block",
                     "anchor": "patch",
                     "line_start": 69,
-                    "line_end": 117,
-                    "lines": 49,
-                    "fingerprint": "8b9122106cbf",
+                    "line_end": 127,
+                    "lines": 59,
+                    "fingerprint": "7ab068f17d18",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -111063,8 +111093,8 @@
                 {
                     "kind": "block",
                     "anchor": "write_zip",
-                    "line_start": 118,
-                    "line_end": 124,
+                    "line_start": 128,
+                    "line_end": 134,
                     "lines": 7,
                     "fingerprint": "3da848ad398a",
                     "risk": {
@@ -111076,8 +111106,8 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 125,
-                    "line_end": 137,
+                    "line_start": 135,
+                    "line_end": 147,
                     "lines": 13,
                     "fingerprint": "823dcd75dc9b",
                     "risk": {
@@ -111796,8 +111826,8 @@
             "id": "TOOL-059",
             "path": "tools\/build_system_map.py",
             "area": "TOOL",
-            "lines": 471,
-            "file_fingerprint": "e1c0bbd05bad",
+            "lines": 472,
+            "file_fingerprint": "d7648d49527f",
             "blocks": [
                 {
                     "kind": "block",
@@ -111821,7 +111851,7 @@
                     "line_start": 188,
                     "line_end": 205,
                     "lines": 18,
-                    "fingerprint": "7737fda0198f",
+                    "fingerprint": "2afe71686a67",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -111912,7 +111942,7 @@
                     "line_start": 296,
                     "line_end": 301,
                     "lines": 6,
-                    "fingerprint": "f0f7777e33fb",
+                    "fingerprint": "553c7da6ace9",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -111951,7 +111981,7 @@
                     "line_start": 325,
                     "line_end": 331,
                     "lines": 7,
-                    "fingerprint": "eb96bcbd9399",
+                    "fingerprint": "4348c4c12717",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -112001,9 +112031,9 @@
                     "kind": "block",
                     "anchor": "build",
                     "line_start": 361,
-                    "line_end": 427,
-                    "lines": 67,
-                    "fingerprint": "d00a5f2be92c",
+                    "line_end": 428,
+                    "lines": 68,
+                    "fingerprint": "33addcfc7599",
                     "risk": {
                         "score": 0,
                         "flags": []
@@ -112013,8 +112043,8 @@
                 {
                     "kind": "block",
                     "anchor": "main",
-                    "line_start": 428,
-                    "line_end": 471,
+                    "line_start": 429,
+                    "line_end": 472,
                     "lines": 44,
                     "fingerprint": "23e9d3cd3dc9",
                     "risk": {
@@ -112213,8 +112243,8 @@
             "id": "TOOL-062",
             "path": "tools\/code_index.php",
             "area": "TOOL",
-            "lines": 571,
-            "file_fingerprint": "b3eafb23e461",
+            "lines": 590,
+            "file_fingerprint": "9da8924c9d12",
             "blocks": [
                 {
                     "kind": "region",
@@ -112434,9 +112464,9 @@
                     "kind": "region",
                     "anchor": "اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا نمی‌شود)",
                     "line_start": 555,
-                    "line_end": 571,
-                    "lines": 17,
-                    "fingerprint": "9f323740f46e",
+                    "line_end": 590,
+                    "lines": 36,
+                    "fingerprint": "09a11c388bee",
                     "risk": {
                         "score": 4,
                         "flags": {
@@ -116061,8 +116091,8 @@
             "id": "TOOL-096",
             "path": "tools\/hwi_cutover\/run_r13_checks.py",
             "area": "TOOL",
-            "lines": 48,
-            "file_fingerprint": "cacd4205aab7",
+            "lines": 50,
+            "file_fingerprint": "061ed955dc18",
             "blocks": [
                 {
                     "kind": "block",
@@ -116070,7 +116100,7 @@
                     "line_start": 1,
                     "line_end": 15,
                     "lines": 15,
-                    "fingerprint": "29528bb85ec6",
+                    "fingerprint": "fe5b42de100f",
                     "risk": {
                         "score": 1,
                         "flags": {
@@ -116083,9 +116113,9 @@
                     "kind": "block",
                     "anchor": "run",
                     "line_start": 16,
-                    "line_end": 48,
-                    "lines": 33,
-                    "fingerprint": "e91a682c3eed",
+                    "line_end": 50,
+                    "lines": 35,
+                    "fingerprint": "6e9253325671",
                     "risk": {
                         "score": 0,
                         "flags": []

@@ -773,7 +773,7 @@
         "TEST-245.04",
         "TOOL-087.11"
       ],
-      "total": 229
+      "total": 231
     },
     {
       "id": "page:asset",
@@ -12321,7 +12321,15 @@
       "line": 215,
       "anchor": "1.62.93 follow-up: single-line sortable header buttons",
       "risk": 0,
-      "lines": 4
+      "lines": 13
+    },
+    "ASSET-016.10": {
+      "path": "assets/food-order.css",
+      "area": "ASSET",
+      "line": 228,
+      "anchor": "The existing day-number row becomes a ribbon; no extra calen",
+      "risk": 2,
+      "lines": 29
     },
     "ASSET-017.01": {
       "path": "assets/food-order.js",
@@ -26481,7 +26489,15 @@
       "line": 215,
       "anchor": "1.62.93 follow-up: single-line sortable header buttons",
       "risk": 0,
-      "lines": 4
+      "lines": 13
+    },
+    "WEB-023.10": {
+      "path": "food-ticket-web/assets/food-order.css",
+      "area": "WEB",
+      "line": 228,
+      "anchor": "The existing day-number row becomes a ribbon; no extra calen",
+      "risk": 2,
+      "lines": 29
     },
     "WEB-024.01": {
       "path": "food-ticket-web/assets/food-org-groups.js",
@@ -52465,12 +52481,12 @@
       "line": 470,
       "anchor": "test_proxy_calendar_reads_only_the_verified_recipient_and_marks_their_order",
       "risk": 0,
-      "lines": 27
+      "lines": 29
     },
     "TEST-090.32": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 497,
+      "line": 499,
       "anchor": "test_proxy_order_list_uses_only_the_verified_recipient_month",
       "risk": 5,
       "lines": 41
@@ -52478,7 +52494,7 @@
     "TEST-090.33": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 538,
+      "line": 540,
       "anchor": "test_proxy_cancel_is_server_scoped_and_reverifies_the_recipient",
       "risk": 1,
       "lines": 22
@@ -52486,7 +52502,7 @@
     "TEST-090.34": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 560,
+      "line": 562,
       "anchor": "test_proxy_cancellation_has_visible_confirmation_and_never_silently_relies_on_browser_modal",
       "risk": 0,
       "lines": 19
@@ -52494,7 +52510,7 @@
     "TEST-090.35": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 579,
+      "line": 581,
       "anchor": "test_excel_date_range_metadata_and_print_scope_are_present",
       "risk": 2,
       "lines": 37
@@ -52502,7 +52518,7 @@
     "TEST-090.36": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 616,
+      "line": 618,
       "anchor": "test_personal_order_table_uses_row_number_instead_of_national_code",
       "risk": 0,
       "lines": 9
@@ -52510,7 +52526,7 @@
     "TEST-090.37": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 625,
+      "line": 627,
       "anchor": "test_order_source_explanations_are_not_rendered_in_the_panel",
       "risk": 0,
       "lines": 12
@@ -52518,7 +52534,7 @@
     "TEST-090.38": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 637,
+      "line": 639,
       "anchor": "test_admin_order_edit_route_and_controls_are_removed_owner_flow_remains",
       "risk": 0,
       "lines": 29
@@ -52526,7 +52542,7 @@
     "TEST-090.39": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 666,
+      "line": 668,
       "anchor": "test_order_highlight_colors_and_both_datepicker_arrow_handlers",
       "risk": 0,
       "lines": 17
@@ -52534,7 +52550,7 @@
     "TEST-090.40": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 683,
+      "line": 685,
       "anchor": "test_employee_onboarding_is_initial_gate_and_day_dialog_only_selects_food",
       "risk": 0,
       "lines": 24
@@ -52542,7 +52558,7 @@
     "TEST-090.41": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 707,
+      "line": 709,
       "anchor": "test_proxy_order_submission_targets_selected_employee_and_reports_result",
       "risk": 1,
       "lines": 24
@@ -52550,7 +52566,7 @@
     "TEST-090.42": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 731,
+      "line": 733,
       "anchor": "test_proxy_recipient_is_verified_server_side_and_employee_list_has_no_codes",
       "risk": 0,
       "lines": 19
@@ -52558,7 +52574,7 @@
     "TEST-090.43": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 750,
+      "line": 752,
       "anchor": "test_adjacent_calendar_days_are_disabled_and_manager_shows_every_selected_food",
       "risk": 0,
       "lines": 15
@@ -52566,7 +52582,7 @@
     "TEST-090.44": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 765,
+      "line": 767,
       "anchor": "test_closed_day_cancel_request_and_masked_national_code",
       "risk": 0,
       "lines": 66
@@ -52574,7 +52590,7 @@
     "TEST-090.45": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 831,
+      "line": 833,
       "anchor": "test_proxy_order_rate_allows_many_people",
       "risk": 0,
       "lines": 10
@@ -52582,7 +52598,7 @@
     "TEST-090.46": {
       "path": "tests/test_food_orders_static.py",
       "area": "TEST",
-      "line": 841,
+      "line": 843,
       "anchor": "test_order_list_default_range_includes_next_jalali_month",
       "risk": 0,
       "lines": 20
@@ -60409,7 +60425,7 @@
       "line": 14,
       "anchor": "verify_followup",
       "risk": 1,
-      "lines": 60
+      "lines": 75
     },
     "TEST-205.01": {
       "path": "tests/test_release_1_63_2_r21_package.py",
@@ -69113,12 +69129,12 @@
       "line": 69,
       "anchor": "patch",
       "risk": 1,
-      "lines": 49
+      "lines": 59
     },
     "TOOL-049.06": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 118,
+      "line": 128,
       "anchor": "write_zip",
       "risk": 0,
       "lines": 7
@@ -69126,7 +69142,7 @@
     "TOOL-049.07": {
       "path": "tools/build_release_1_63_13.py",
       "area": "TOOL",
-      "line": 125,
+      "line": 135,
       "anchor": "main",
       "risk": 1,
       "lines": 13
@@ -69617,12 +69633,12 @@
       "line": 361,
       "anchor": "build",
       "risk": 0,
-      "lines": 67
+      "lines": 68
     },
     "TOOL-059.17": {
       "path": "tools/build_system_map.py",
       "area": "TOOL",
-      "line": 428,
+      "line": 429,
       "anchor": "main",
       "risk": 0,
       "lines": 44
@@ -69857,7 +69873,7 @@
       "line": 555,
       "anchor": "اجرای مستقیم از خط فرمان (در php-wasm این بخش اجرا نمی‌شود)",
       "risk": 4,
-      "lines": 17
+      "lines": 36
     },
     "TOOL-063.01": {
       "path": "tools/db_health_report.php",
@@ -71785,7 +71801,7 @@
       "line": 16,
       "anchor": "run",
       "risk": 0,
-      "lines": 33
+      "lines": 35
     },
     "TOOL-097.01": {
       "path": "tools/hwi_cutover/stage_agent_ci.py",
