@@ -298,7 +298,7 @@ check("barcode|bar code|بارکد" in profile_src.split("scannerNames[] = $name
       "a barcode reader is listed as a scanner as well")
 
 # ---------------------------------------------------- migration/schema parity
-core_sql = read(ROOT / "migrations/043-hardware-inventory-core.sql")
+core_sql = read(ROOT / "migrations/053-hardware-inventory-core.sql")
 check("ft_hwi_snapshot_payload" not in core_sql,
       "migration 043 still creates the payload FULLTEXT index that 049/050 have to drop")
 schema_sql = read(ROOT / "schema.sql")

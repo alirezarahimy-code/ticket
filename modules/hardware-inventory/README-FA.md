@@ -3,7 +3,7 @@
 این پوشه مالک پیاده‌سازی جدید Hardware Inventory است. کد قدیمی inventory.php و api/inventory.php فقط برای سازگاری تاریخی باقی می‌مانند و وابستگی اجرایی این ماژول نیستند.
 
 ## اجزا
-- migrations/043-hardware-inventory-core.sql: جداول مستقل Agent، Snapshot، Event و Nonce.
+- migrations/053-hardware-inventory-core.sql: جداول مستقل Agent، Snapshot، Event و Nonce.
 - migrations/044-hardware-inventory-notes-and-tags.sql: برچسب‌ها و یادداشت‌های دستی دستگاه.
 - migrations/045-hardware-inventory-profiles.sql: پروفایل دستی مستقل.
 - migrations/046-hardware-inventory-security-hardening.sql: هم‌پوشانی امن توکن و rate limit.

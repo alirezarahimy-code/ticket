@@ -12,7 +12,7 @@ $read = static function (string $path) use ($root): string {
     $value = file_get_contents($root . '/' . $path);
     return is_string($value) ? $value : '';
 };
-$migration = $read('migrations/043-hardware-inventory-core.sql');
+$migration = $read('migrations/053-hardware-inventory-core.sql');
 $migration49 = $read('migrations/049-hardware-inventory-search-index.sql');
 $handovers = $read('migrations/050-hardware-inventory-handovers.sql');
 
@@ -183,7 +183,7 @@ foreach (['hardware_inventory_agents','hardware_inventory_snapshots','hardware_i
     $check("migration creates {$table}", str_contains($migration, "CREATE TABLE IF NOT EXISTS {$table}"));
     $check("fresh schema contains {$table}", str_contains($schema, "CREATE TABLE IF NOT EXISTS {$table}"));
 }
-$check('fresh schema records migration 043', str_contains($schema, "043-hardware-inventory-core.sql"));
+$check('fresh schema records migration 043', str_contains($schema, "053-hardware-inventory-core.sql"));
 $check('migration 047 migrates legacy role and access-group grants to independent Inventory permissions', str_contains($migration47, 'hardware_inventory.view') && str_contains($migration47, 'hardware_inventory.manage') && str_contains($migration47, 'hardware_inventory.export') && str_contains($migration47, 'INSERT IGNORE'));
 $check('migration 048 grants view to roles and groups that already manage or export inventory', str_contains($migration48, 'hardware_inventory.manage') && str_contains($migration48, 'hardware_inventory.export') && str_contains($migration48, 'hardware_inventory.view') && str_contains($migration48, 'GROUP BY group_id'));
 $check('permission catalog exposes independent Inventory view manage and export grants', str_contains($permissions, "'hardware_inventory.view'") && str_contains($permissions, "'hardware_inventory.manage'") && str_contains($permissions, "'hardware_inventory.export'"));
@@ -295,7 +295,7 @@ $check('base updater integration verifies pre-update snapshot and manual file re
 $check('official updater deploys files in deterministic order and restores backups on failure', str_contains($systemUpdater, '$rollbackFiles') && str_contains($systemUpdater, 'array_reverse($rollbackFiles)') && str_contains($systemUpdater, "'VERSION'") && str_contains($systemUpdater, 'rollback-files'));
 $check('updater integration tests a late copy failure and restoration of previous files', str_contains($read('tests/test_hwi_updater_rollback.php'), 'index-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'page-sentinel') && str_contains($read('tests/test_hwi_updater_rollback.php'), 'manage-hardware-inventory-agent.php'));
 $check('authorized IT users have a visible Hardware Inventory navigation entry', str_contains($read('lib/render.php'), "submenuLink('hardware-inventory.php'"));
-$check('fresh-install schema records migrations 043-050 as first shipped in 1.63.13', str_contains($schema, "('1.63.13', '043-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.13', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')") && str_contains($schema, "('1.63.13', '049-hardware-inventory-search-index.sql')") && str_contains($schema, "('1.63.13', '050-hardware-inventory-handovers.sql')"));
+$check('fresh-install schema records migrations 043-050 as first shipped in 1.63.13', str_contains($schema, "('1.63.13', '053-hardware-inventory-core.sql')") && str_contains($schema, "('1.63.13', '047-hardware-inventory-independent-permissions.sql')") && str_contains($schema, "('1.63.13', '048-hardware-inventory-view-permission-dependency.sql')") && str_contains($schema, "('1.63.13', '049-hardware-inventory-search-index.sql')") && str_contains($schema, "('1.63.13', '050-hardware-inventory-handovers.sql')"));
 $check('optional assets writes are delegated to the bridge after ingest commit', str_contains($api, 'AssetBridge.php') && strpos($api, '$pdo->commit();', strpos($api, 'INSERT INTO hardware_inventory_nonces')) < strpos($api, 'hwi_assets_sync_payload($pdo, $payload)') && str_contains($read('modules/hardware-inventory/AssetBridge.php'), 'hwi_assets_sync_enabled'));
 
 

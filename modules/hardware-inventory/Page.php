@@ -253,7 +253,7 @@ function hardware_inventory_render_page(): never
             echo '<p>ستون‌های غایب: <code dir="ltr">' . e(implode(', ', $missingColumns)) . '</code></p>';
         }
         echo '<p>هر فایل ثبت‌نشده را با mysql اجرا کنید؛ مثال: '
-            . '<code dir="ltr">mysql -u USER -p DBNAME &lt; migrations/043-hardware-inventory-core.sql</code></p></section>';
+            . '<code dir="ltr">mysql -u USER -p DBNAME &lt; migrations/053-hardware-inventory-core.sql</code></p></section>';
         render_footer();
         exit;
     }

@@ -263,10 +263,6 @@ fleet_approvals	migrations/043-fleet-core.sql	606
 fleet_audit_logs	migrations/043-fleet-core.sql	623
 fleet_settings	migrations/043-fleet-core.sql	644
 fleet_assignment_candidates	migrations/043-fleet-core.sql	654
-hardware_inventory_agents	migrations/043-hardware-inventory-core.sql	3
-hardware_inventory_snapshots	migrations/043-hardware-inventory-core.sql	13
-hardware_inventory_events	migrations/043-hardware-inventory-core.sql	21
-hardware_inventory_nonces	migrations/043-hardware-inventory-core.sql	29
 hardware_inventory_notes	migrations/044-hardware-inventory-notes-and-tags.sql	2
 hardware_inventory_tags	migrations/044-hardware-inventory-notes-and-tags.sql	16
 hardware_inventory_profiles	migrations/045-hardware-inventory-profiles.sql	2
@@ -276,6 +272,10 @@ hardware_inventory_handovers	migrations/050-hardware-inventory-handovers.sql	7
 food_absence_excuse_events	migrations/051-food-absence-excuses.sql	1
 hardware_inventory_switch_links	migrations/052-hardware-inventory-switches.sql	3
 hardware_inventory_switches	migrations/052-hardware-inventory-switches.sql	15
+hardware_inventory_agents	migrations/053-hardware-inventory-core.sql	3
+hardware_inventory_snapshots	migrations/053-hardware-inventory-core.sql	13
+hardware_inventory_events	migrations/053-hardware-inventory-core.sql	21
+hardware_inventory_nonces	migrations/053-hardware-inventory-core.sql	29
 settings	schema.sql	1
 departments	schema.sql	6
 org_companies	schema.sql	18

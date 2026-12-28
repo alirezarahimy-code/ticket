@@ -1,7 +1,10 @@
 # Exact install payload. The disabled queue scripts are deliberately INCLUDED as compatibility replacements.
+.cursor/rules/arena-boot.mdc
 .env.example
+.github/copilot-instructions.md
 .github/workflows/hardware-inventory-agent-release.yml
 00-INSTALL-1.63.13-FA.txt
+00-READ-ME-FIRST-1.63.13-FA.txt
 AGENTS.md
 INSTALL-INVENTORY.cmd
 Install-Inventory.ps1
@@ -19,6 +22,8 @@ assets/food-menu.js
 assets/food-order.css
 assets/food-order.js
 assets/food-warning-template.js
+assets/quick-sidebar.css
+assets/quick-sidebar.js
 assets/settings-general-layout.css
 cd-dvd.php
 chatbot.php
@@ -39,6 +44,7 @@ docs/HARDWARE-INVENTORY-LOCAL-HTTPS-AGENT-FA.md
 docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md
 docs/HARDWARE-INVENTORY-SIMPLE-FA.md
 docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md
+docs/QUICK-SIDEBAR-PREVIEW-FA.md
 docs/SESSION-BOOT-FA.md
 docs/SYSTEM-MAP-FA.md
 docs/architecture/rebuild-final.sql
@@ -47,6 +53,7 @@ docs/hardware-inventory/LEGACY-ASSET-TABLES-FA.md
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md
 docs/hardware-inventory/history/HARDWARE-INVENTORY-1.63.13-RELEASE-FA-original.md
 docs/hardware-inventory/history/RELEASE-ACCEPTANCE-1.63.13-FA-original.md
+docs/hardware-inventory/history/build-release-1.63.13-r6.py.txt
 docs/hardware-inventory/history/hardware-inventory-agent-release-r6.yml.txt
 docs/hardware-inventory/history/test_release_1_63_13_hardware_inventory_cumulative.py.txt
 docs/hardware-inventory/preview/computers.html
@@ -54,6 +61,7 @@ docs/hardware-inventory/preview/handover.html
 docs/hardware-inventory/preview/index.html
 docs/hardware-inventory/preview/reports.html
 docs/hardware-inventory/preview/shared.css
+docs/releases/INSTALL-1.63.13-COMPLETE-FA.md
 docs/system-map/BLOCKS.json
 docs/system-map/FEATURES.tsv
 docs/system-map/FILES.tsv
@@ -114,6 +122,7 @@ food-ticket-templates.php
 food-ticket-web/assets/food-designer.js
 food-ticket-web/assets/food-menu.css
 food-ticket-web/assets/food-menu.js
+food-ticket-web/assets/food-order.css
 food-ticket-web/index.html
 food-ticket.php
 global-search.php
@@ -122,10 +131,11 @@ help-guide.php
 index.php
 install-empty-db.sql
 lib/auth-scope.php
+lib/notify-users.php
 lib/org-grouping.php
+lib/quick-sidebar.php
 lib/release-notes.php
 lib/render.php
-migrations/043-hardware-inventory-core.sql
 migrations/044-hardware-inventory-notes-and-tags.sql
 migrations/045-hardware-inventory-profiles.sql
 migrations/046-hardware-inventory-security-hardening.sql
@@ -134,7 +144,9 @@ migrations/048-hardware-inventory-view-permission-dependency.sql
 migrations/049-hardware-inventory-search-index.sql
 migrations/050-hardware-inventory-handovers.sql
 migrations/052-hardware-inventory-switches.sql
+migrations/053-hardware-inventory-core.sql
 modules/hardware-inventory/.htaccess
+modules/hardware-inventory/AgentSigning.php
 modules/hardware-inventory/AssetBridge.php
 modules/hardware-inventory/CollectorAccess.php
 modules/hardware-inventory/Dashboard.php
@@ -142,6 +154,7 @@ modules/hardware-inventory/DeploymentQueue.php
 modules/hardware-inventory/Diagnostics.php
 modules/hardware-inventory/DomainIntegration.php
 modules/hardware-inventory/Export.php
+modules/hardware-inventory/ExtractionReadiness.php
 modules/hardware-inventory/Handover.php
 modules/hardware-inventory/Ingest.php
 modules/hardware-inventory/LegacyRoutes.php
@@ -151,9 +164,11 @@ modules/hardware-inventory/README-FA.md
 modules/hardware-inventory/RateLimit.php
 modules/hardware-inventory/SwitchSnmp.php
 modules/hardware-inventory/THIRD-PARTY-NOTICES.md
+modules/hardware-inventory/TrustedProxy.php
 modules/hardware-inventory/Views.php
 modules/hardware-inventory/agent/Collect-HardwareInventory.ps1
 modules/hardware-inventory/agent/Ensure-Lldp.ps1
+modules/hardware-inventory/agent/Generate-ServerTlsCertificate.ps1
 modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs
 modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs
 modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs
@@ -171,6 +186,8 @@ modules/hardware-inventory/agent/Install-HardwareInventory.ps1
 modules/hardware-inventory/agent/README-FA.md
 modules/hardware-inventory/agent/START-HERE.cmd
 modules/hardware-inventory/agent/START-HERE.ps1
+modules/hardware-inventory/agent/Set-HwiFirewall.ps1
+modules/hardware-inventory/agent/Sign-InternalAgent.ps1
 modules/hardware-inventory/agent/build-agent.ps1
 modules/hardware-inventory/agent/deploy-via-smb.ps1
 modules/hardware-inventory/agent/install.ps1
@@ -192,13 +209,23 @@ modules/hardware-inventory/agent/uninstall.ps1
 modules/request-center/Actions/service-actions.php
 modules/request-center/Actions/ticket-actions.php
 modules/request-center/Assets/request-center.js
+modules/request-center/Assets/ticket-list.css
+modules/request-center/Pages/admin.php
+modules/request-center/Pages/calendar.php
 modules/request-center/Pages/create.php
 modules/request-center/Pages/detail.php
+modules/request-center/Pages/governance.php
+modules/request-center/Pages/index.php
 modules/request-center/Pages/services.php
+modules/request-center/Pages/supervisor-workspace.php
+modules/request-center/Pages/unit.php
+modules/request-center/Pages/workspace-metric.php
 modules/request-center/RequestCenterRepository.php
 modules/request-center/lib/client-assets.php
 modules/request-center/lib/functions.php
+modules/request-center/lib/governance.php
 modules/request-center/lib/http-errors.php
+modules/request-center/lib/ticket-table.php
 modules/request-center/post-handler.php
 organization.php
 permissions.php
@@ -206,10 +233,12 @@ request-center.php
 run-food-worker-service.cmd
 schema.sql
 system-update.php
+tests/fixtures/hwi-agent-transport-test-ca.pem
 tests/hardware-inventory-agent-smoke/Hwi.Agent.Smoke.csproj
 tests/hardware-inventory-agent-smoke/MockHttpsServer/MockHttpsServer.csproj
 tests/hardware-inventory-agent-smoke/MockHttpsServer/Program.cs
 tests/hardware-inventory-agent-smoke/Program.cs
+tests/hardware-inventory-agent-smoke/RedirectSmoke.cs
 tests/hardware-inventory-agent-smoke/installer-fail-closed.ps1
 tests/hardware-inventory-agent-smoke/installer-rollback.ps1
 tests/hardware-inventory-agent-smoke/uninstaller-custom-data.ps1
@@ -221,6 +250,7 @@ tests/js/food-monthly-invoice-r7.test.js
 tests/php/food-absence-access-r18.php
 tests/php/food-absence-cutoff-r19.php
 tests/smoke.php
+tests/test_cache_pin_consistency_static.py
 tests/test_cd_dvd_exit_sheet_required_static.py
 tests/test_cd_dvd_incoming_and_permissions_static.py
 tests/test_cd_dvd_reusable_serial_and_history_separator.py
@@ -228,6 +258,7 @@ tests/test_food_absent_lunch_backend_static.py
 tests/test_food_absent_lunch_deputy_scope_static.py
 tests/test_food_absent_lunch_tab_static.py
 tests/test_food_invoice_r7_scope.py
+tests/test_food_orders_static.py
 tests/test_food_print_font_and_worker_task_static.py
 tests/test_food_reconciliation_1_63_4_static.py
 tests/test_hardware_inventory_api.php
@@ -239,6 +270,9 @@ tests/test_hardware_inventory_extraction_static.py
 tests/test_hardware_inventory_full_app_smoke.php
 tests/test_hardware_inventory_migrations.php
 tests/test_hardware_inventory_page_smoke.php
+tests/test_hwi_agent_offline_status.php
+tests/test_hwi_agent_transport_runtime.php
+tests/test_hwi_agent_transport_settings_static.py
 tests/test_hwi_collector_security_static.py
 tests/test_hwi_domain_integration_static.py
 tests/test_hwi_handover_print_runtime.php
@@ -250,6 +284,7 @@ tests/test_hwi_r8_runtime.php
 tests/test_hwi_release_package.php
 tests/test_hwi_release_r3_static.py
 tests/test_hwi_tab_routing_static.py
+tests/test_hwi_trusted_proxy_runtime.php
 tests/test_hwi_updater_1_63_13_apply.php
 tests/test_hwi_updater_apply.php
 tests/test_hwi_updater_base_apply.php
@@ -258,9 +293,11 @@ tests/test_release_1_63_10_leftover_route_compat.py
 tests/test_release_1_63_11_leftover_people_completeness.py
 tests/test_release_1_63_12_cumulative_non_hwi.py
 tests/test_release_1_63_13_hardware_inventory_cumulative.py
+tests/test_release_1_63_3_day_close_guest_actuals_static.py
 tests/test_release_1_63_8_leftover_employee_list.py
 tests/test_request_center_it_client_asset_static.py
 tests/test_route_security_static.py
+tests/test_session_boot_static.py
 tests/test_supervisor_manager_scope_static.py
 tests/test_system_map_blocks.py
 tests/test_system_map_static.py
@@ -274,6 +311,7 @@ tools/build_release_1_63_7.py
 tools/build_release_1_63_8.py
 tools/build_release_1_63_9.py
 tools/build_system_map.py
+tools/code_index.php
 tools/create-hardware-inventory-agent.php
 tools/diagnose_food_full.php
 tools/diagnose_food_worker.php

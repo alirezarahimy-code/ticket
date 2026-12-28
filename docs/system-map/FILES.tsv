@@ -335,7 +335,7 @@ docs/architecture/REQUEST-CENTER-T04-WEB-DDL-AUDIT-FA.md	docs	114	10112
 docs/architecture/REQUEST-CENTER-T12-CHARACTERIZATION-WORKSHEET-FA.md	docs	117	13977
 docs/architecture/REQUEST-CENTER-T12-SOURCE-MAPPING-FA.md	docs	84	9169
 docs/architecture/rebuild-final.sql	docs	133	3241
-docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md	docs	205	25132
+docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md	docs	205	25323
 docs/hardware-inventory/LEGACY-ASSET-TABLES-FA.md	docs	51	4751
 docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md	docs	7	723
 docs/hardware-inventory/history/HARDWARE-INVENTORY-1.63.13-RELEASE-FA-original.md	docs	116	17514
@@ -656,7 +656,6 @@ migrations/040-org-routing-departments.sql	migrations	7	1066
 migrations/041-food-monthly-prices-and-leftover-allocations.sql	migrations	43	2411
 migrations/042-food-invoice-finalization-state.sql	migrations	27	1406
 migrations/043-fleet-core.sql	migrations	714	39711
-migrations/043-hardware-inventory-core.sql	migrations	34	2698
 migrations/044-hardware-inventory-notes-and-tags.sql	migrations	27	1374
 migrations/045-hardware-inventory-profiles.sql	migrations	11	717
 migrations/046-hardware-inventory-security-hardening.sql	migrations	20	1046
@@ -666,6 +665,7 @@ migrations/049-hardware-inventory-search-index.sql	migrations	42	1938
 migrations/050-hardware-inventory-handovers.sql	migrations	30	1527
 migrations/051-food-absence-excuses.sql	migrations	12	643
 migrations/052-hardware-inventory-switches.sql	migrations	24	1167
+migrations/053-hardware-inventory-core.sql	migrations	34	2698
 modules/fleet/.htaccess	config	1	19
 modules/fleet/FleetGeoClient.php	other	662	31418
 modules/fleet/FleetHelpers.php	other	354	12824
@@ -720,10 +720,12 @@ modules/hardware-inventory/agent/Set-HwiFirewall.ps1	other	17	974
 modules/hardware-inventory/agent/Sign-HwiAgentServer.ps1	other	136	8241
 modules/hardware-inventory/agent/Sign-InternalAgent.ps1	other	58	4194
 modules/hardware-inventory/agent/build-agent.ps1	other	89	4828
+modules/hardware-inventory/agent/deploy-via-smb.ps1	other	657	37878
 modules/hardware-inventory/agent/install.ps1	other	370	21237
 modules/hardware-inventory/agent/publish-win-x64.ps1	other	13	1123
 modules/hardware-inventory/agent/publish/win-x64/Collect-HardwareInventory.ps1	other	668	36728
 modules/hardware-inventory/agent/publish/win-x64/Ensure-Lldp.ps1	other	58	3116
+modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe	other	300405	39896176
 modules/hardware-inventory/agent/publish/win-x64/HowToInstall-FA.txt	other	73	3655
 modules/hardware-inventory/agent/publish/win-x64/Install-HardwareInventory.ps1	other	95	5535
 modules/hardware-inventory/agent/publish/win-x64/README-FA.md	other	82	8186
@@ -731,6 +733,7 @@ modules/hardware-inventory/agent/publish/win-x64/START-HERE.cmd	other	21	720
 modules/hardware-inventory/agent/publish/win-x64/START-HERE.ps1	other	424	24235
 modules/hardware-inventory/agent/publish/win-x64/agent-manifest.json	other	25	1041
 modules/hardware-inventory/agent/publish/win-x64/appsettings.json	other	4	373
+modules/hardware-inventory/agent/publish/win-x64/deploy-via-smb.ps1	other	621	35603
 modules/hardware-inventory/agent/publish/win-x64/install.ps1	other	370	21237
 modules/hardware-inventory/agent/publish/win-x64/uninstall.ps1	other	81	3808
 modules/hardware-inventory/agent/uninstall.ps1	other	81	3808
@@ -807,7 +810,7 @@ status-food-worker-SERVICE.ps1	root-misc	107	4918
 storage/.htaccess	config	3	141
 storage/sessions/.htaccess	config	3	117
 system-health.php	core	1339	98357
-system-update.php	core	414	22384
+system-update.php	core	498	27407
 tests/.htaccess	tests	1	19
 tests/ArchitectureTest.php	tests	177	4538
 tests/README.md	tests	68	11795
@@ -1196,7 +1199,7 @@ tools/build_rc_update.py	tools	296	39000
 tools/build_release_1_63_10.py	tools	111	5353
 tools/build_release_1_63_11.py	tools	83	3843
 tools/build_release_1_63_12.py	tools	88	3888
-tools/build_release_1_63_13.py	tools	148	9153
+tools/build_release_1_63_13.py	tools	165	10304
 tools/build_release_1_63_4.py	tools	73	5840
 tools/build_release_1_63_5.py	tools	109	5778
 tools/build_release_1_63_6.py	tools	111	5894
@@ -1240,6 +1243,7 @@ tools/food_system_seed.php	tools	133	6046
 tools/food_system_stress.py	tools	478	26395
 tools/food_system_verify.php	tools	95	5660
 tools/full_system_route_smoke.py	tools	696	47775
+tools/hardware-inventory/Deploy-ToDomain.ps1	tools	464	28833
 tools/hardware-inventory/Explain-Profile.php	tools	128	5038
 tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1	tools	3	188
 tools/hardware-inventory/Initialize-InternalCodeSigning.ps1	tools	44	3385
@@ -1272,7 +1276,7 @@ tools/hwi_cutover/test_hwi_r5_rate_limit.php	tools	49	2470
 tools/hwi_cutover/test_hwi_r8_runtime.php	tools	48	3598
 tools/hwi_cutover/verify_hwi_r6.py	tools	40	2399
 tools/hwi_cutover/verify_hwi_r7.py	tools	40	2399
-tools/hwi_cutover/verify_hwi_r8.py	tools	40	2399
+tools/hwi_cutover/verify_hwi_r8.py	tools	40	2401
 tools/install-1.50.php	tools	91	4462
 tools/install-food-worker-SERVICE.bat	tools	21	529
 tools/install_food_ticket_worker.ps1	tools	89	3936

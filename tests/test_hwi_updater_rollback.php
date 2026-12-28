@@ -65,7 +65,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS schema_updates (
     UNIQUE KEY uq_schema_update (version,migration)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 foreach ([
-    '043-hardware-inventory-core.sql',
+    '053-hardware-inventory-core.sql',
     '044-hardware-inventory-notes-and-tags.sql',
     '045-hardware-inventory-profiles.sql',
     '046-hardware-inventory-security-hardening.sql',

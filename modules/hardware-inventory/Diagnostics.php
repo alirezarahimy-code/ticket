@@ -15,7 +15,7 @@ declare(strict_types=1);
 function hwi_module_migrations(): array
 {
     return [
-        '043-hardware-inventory-core.sql',
+        '053-hardware-inventory-core.sql',
         '044-hardware-inventory-notes-and-tags.sql',
         '045-hardware-inventory-profiles.sql',
         '046-hardware-inventory-security-hardening.sql',

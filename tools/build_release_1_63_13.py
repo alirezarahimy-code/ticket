@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build HWI R17 from pinned R16, optionally with a Windows SDK 10 publish."""
+"""Build HWI R18 from pinned R16, optionally with a Windows SDK 10 publish."""
 import argparse
 import hashlib
 import json
@@ -24,7 +24,7 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 BASE = '2197aebbc07686152f39273631c2c0349f41bc903e0c538c9ec06a0be767c628'
-REVISION = 'r17-sdk10'
+REVISION = 'r18'
 NAME = f'ticket-update-1.63.13-complete-hwi-{REVISION}.zip'
 STATUS = 'STAGING_CANDIDATE'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
@@ -46,6 +46,18 @@ def build(base, out, stage, agent_publish=None):
         sql = {p: z.read('migrations/' + p) for p in manifest['migrations']}
     if manifest['sha256'] != {p: sha(v) for p, v in files.items()}:
         raise ValueError('Baseline payload mismatch')
+    old_migration = '043-hardware-inventory-core.sql'
+    new_migration = '053-hardware-inventory-core.sql'
+    if old_migration in manifest['migrations']:
+        def migrate_text(path, data):
+            if path.startswith('docs/hardware-inventory/history/'):
+                return data
+            return data.replace(old_migration.encode(), new_migration.encode())
+        files = {('migrations/' + new_migration if p == 'migrations/' + old_migration else p): migrate_text(p, v)
+                 for p, v in files.items()}
+        sql = {(new_migration if p == old_migration else p): v.replace(old_migration.encode(), new_migration.encode())
+               for p, v in sql.items()}
+        manifest['migrations'] = [new_migration if m == old_migration else m for m in manifest['migrations']]
     agent = json.loads(files[PUBLISH + 'agent-manifest.json'])
     if sha(files[PUBLISH + EXE]) != agent['exe_sha256'] or not agent['dotnet_sdk'].startswith('10.0.'):
         raise ValueError('Baseline Agent provenance or hash mismatch')
@@ -71,7 +83,7 @@ def build(base, out, stage, agent_publish=None):
                   'باینری تأییدشدهٔ Agent ویندوز x64 از R16 بدون ساخت مجدد استفاده شده است.')
     def patch(path, old, new):
         files[path] = replace_once(files[path].decode(), old, new).encode()
-    patch('00-INSTALL-1.63.13-FA.txt', 'بازبینی R16', 'بازبینی R17')
+    patch('00-INSTALL-1.63.13-FA.txt', 'بازبینی R16', 'بازبینی R18')
     files['00-READ-ME-FIRST-1.63.13-FA.txt'] = (f'۱٫۶۳٫۱۳ — بازبینی {REVISION.upper()}\nوضعیت: {STATUS}؛ تأیید کامل انتشار انجام نشده است.\n'
         f'{agent_note}\n'
         'نشانی API، میزبان و گواهی ریشه را در تنظیمات و امنیت ← Agent، HTTPS و گواهی مدیریت کنید.\n'
@@ -97,15 +109,20 @@ def build(base, out, stage, agent_publish=None):
         'tools/hardware-inventory/Prepare-Agent.php', 'tools/hardware-inventory/Test-InventoryReadiness.php',
         'tests/test_hwi_agent_transport_settings_static.py', 'tests/test_hwi_agent_transport_runtime.php',
         'tests/fixtures/hwi-agent-transport-test-ca.pem',
+        'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md', 'docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md',
+        'docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md',
     ):
         files[path] = (ROOT / path).read_bytes()
     if files['food-ticket-web/assets/food-order.css'] != files['assets/food-order.css']:
         raise ValueError('Food order CSS mirror differs from package stylesheet')
     files['tools/build_release_1_63_13.py'] = Path(__file__).read_bytes()
+    release_header = files['tools/release-1.63.13-files.txt'].decode('utf-8').splitlines()[0]
+    nl = chr(10)
+    files['tools/release-1.63.13-files.txt'] = (release_header + nl + nl.join(sorted(files)) + nl).encode('utf-8')
     manifest.update(name=NAME[:-4], revision=f'complete-hwi-{REVISION}', release_status=STATUS,
                     description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 and a valid Authenticode signature (no timestamp).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Admin settings for Agent HTTPS endpoint, host and root CA; Windows path/encoding and system-map fixes. No new migrations.'),
                     agent_provenance=source, agent_transport_settings=True,
-                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R17',
+                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R18',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})
     stage = Path(stage)
     for p, data in files.items():

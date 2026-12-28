@@ -86,7 +86,7 @@ $db->exec("INSERT IGNORE INTO user_access_group_permissions(group_id,permission_
    the updater is exercised against the state this package actually ships. */
 $db->exec("CREATE TABLE IF NOT EXISTS schema_updates (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, version VARCHAR(20) NOT NULL, migration VARCHAR(190) NOT NULL, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_schema_updates_migration (migration)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 foreach ([
-    '043-hardware-inventory-core.sql',
+    '053-hardware-inventory-core.sql',
     '044-hardware-inventory-notes-and-tags.sql',
     '045-hardware-inventory-profiles.sql',
     '046-hardware-inventory-security-hardening.sql',
@@ -117,7 +117,7 @@ if (!str_contains($updaterText,'usort($entries')||!str_contains($updaterText,'is
 // eight). The updater decides by migration **filename**, not by row version, so a
 // later package that re-lists them must not run them again and must not duplicate
 // the registry rows.
-$baselineMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE migration IN ('043-hardware-inventory-core.sql','044-hardware-inventory-notes-and-tags.sql','045-hardware-inventory-profiles.sql','046-hardware-inventory-security-hardening.sql','047-hardware-inventory-independent-permissions.sql','048-hardware-inventory-view-permission-dependency.sql','049-hardware-inventory-search-index.sql','050-hardware-inventory-handovers.sql')")->fetchColumn();
+$baselineMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE migration IN ('053-hardware-inventory-core.sql','044-hardware-inventory-notes-and-tags.sql','045-hardware-inventory-profiles.sql','046-hardware-inventory-security-hardening.sql','047-hardware-inventory-independent-permissions.sql','048-hardware-inventory-view-permission-dependency.sql','049-hardware-inventory-search-index.sql','050-hardware-inventory-handovers.sql')")->fetchColumn();
 $duplicateMigrations=(int)$db->query("SELECT COUNT(*) FROM (SELECT migration FROM schema_updates GROUP BY migration HAVING COUNT(*) > 1) d")->fetchColumn();
 $newMigrations=(int)$db->query("SELECT COUNT(*) FROM schema_updates WHERE migration LIKE '%hardware-inventory%' AND version NOT IN ('1.63.13','1.63.14')")->fetchColumn();
 if ($baselineMigrations!==8 || $duplicateMigrations!==0 || $newMigrations!==0) throw new RuntimeException('The 1.63.14 package must preserve the 1.63.13 migration baseline (043-050) without reapplying or duplicating it.');

@@ -89,7 +89,7 @@ require $updaterSource;
 $upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.12-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $result = system_update_apply($upload, ['id'=>1]);
 $expected = [
-    '043-hardware-inventory-core.sql',
+    '053-hardware-inventory-core.sql',
     '044-hardware-inventory-notes-and-tags.sql',
     '045-hardware-inventory-profiles.sql',
     '046-hardware-inventory-security-hardening.sql',

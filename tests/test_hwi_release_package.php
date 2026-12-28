@@ -20,7 +20,7 @@ if ($package['current'] !== '1.63.12' || $package['version'] !== '1.63.13' || $p
     throw new RuntimeException('Official updater did not recognize the expected 1.63.12 -> 1.63.13 upgrade.');
 }
 $expectedMigrations = [
-    '043-hardware-inventory-core.sql',
+    '053-hardware-inventory-core.sql',
     '044-hardware-inventory-notes-and-tags.sql',
     '045-hardware-inventory-profiles.sql',
     '046-hardware-inventory-security-hardening.sql',

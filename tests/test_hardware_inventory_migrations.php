@@ -38,7 +38,7 @@ $pdo->exec("INSERT IGNORE INTO user_access_group_permissions(group_id,permission
 
 $root = dirname(__DIR__);
 $migrations = [
-    'migrations/043-hardware-inventory-core.sql',
+    'migrations/053-hardware-inventory-core.sql',
     'migrations/044-hardware-inventory-notes-and-tags.sql',
     'migrations/045-hardware-inventory-profiles.sql',
     'migrations/046-hardware-inventory-security-hardening.sql',
