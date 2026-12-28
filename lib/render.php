@@ -87,10 +87,10 @@ function render_header(string $title, ?array $user = null): void
         } else {
         // «پشتیبانی» دیگر صفحات مرکز درخواست‌ها را تکرار نمی‌کند؛ آن‌ها به ماژول منتقل شدند (تصمیم مالک ۲۰۲۶-۱۱-۱۴).
         // خدمات/دانش‌نامه/صف کاری/تغییر و مشکل/پنل سوپروایزر/OLA فقط داخل «مرکز درخواست‌ها» در دسترس‌اند.
-        // «شناسنامه‌های فنی» چون صفحهٔ ماژولی ندارد فعلاً اینجا می‌ماند.
         $supportLinks = [];
-        if (user_can($user, 'assets.view')) {
-            $supportLinks[] = $submenuLink('index.php?page=assets', 'شناسنامه‌های فنی');
+        require_once dirname(__DIR__) . '/modules/hardware-inventory/LegacyRoutes.php';
+        if (hwi_route_allowed($user)) {
+            $supportLinks[] = $submenuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار');
         }
         $reportLinks = [];
         if (user_can($user, 'reports.view')) {

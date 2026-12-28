@@ -15,18 +15,24 @@ function hwi_agent_signer_cert_path(): string
     return is_file($path) && is_readable($path) ? (string) realpath($path) : '';
 }
 
-function hwi_agent_signing_configured(): bool
+function hwi_agent_signer_cert_thumbprint(): string
 {
-    $thumbprint = hwi_agent_signer_thumbprint();
     $path = hwi_agent_signer_cert_path();
-    if ($thumbprint === '' || $path === '') return false;
+    if ($path === '') return '';
     try {
         $bytes = hwi_agent_root_ca_der((string) @file_get_contents($path, false, null, 0, 65537));
         // Windows Authenticode thumbprints identify certificates by SHA-1; the EXE is pinned with SHA-256.
-        return hash_equals($thumbprint, strtoupper(sha1($bytes)));
+        return strtoupper(sha1($bytes));
     } catch (RuntimeException) {
-        return false;
+        return '';
     }
+}
+
+function hwi_agent_signing_configured(): bool
+{
+    $thumbprint = hwi_agent_signer_thumbprint();
+    if ($thumbprint === '') return false;
+    return hash_equals($thumbprint, hwi_agent_signer_cert_thumbprint());
 }
 
 function hwi_agent_signature_status(?string $publish = null): array

@@ -564,8 +564,10 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             $transportWarning = $e->getMessage();
         }
         $root = hwi_agent_root_ca_path();
+        $signerThumb = function_exists('hwi_agent_signer_thumbprint') ? hwi_agent_signer_thumbprint() : '';
+        $signingCert = function_exists('hwi_agent_signer_cert_path') ? hwi_agent_signer_cert_path() : '';
         echo '<section class="card" style="padding:16px"><h3>Agent، HTTPS و گواهی</h3>'
-            . '<p>در هر شبکه نام و نشانی خودتان را وارد کنید. DNS و بازکردن پورت‌ها کار مدیر شبکه است.</p>'
+            . '<p>در هر شبکه نام یا IP و نشانی خودتان را وارد کنید؛ اگر از IP استفاده کنید رکورد DNS لازم نیست. دکمه‌های پایین همین صفحه پورت ۴۴۳، گواهی TLS و امضای Agent را روی همین سرور خودکار انجام می‌دهند.</p>'
             . '<form method="post" action="hardware-inventory.php?view=settings" enctype="multipart/form-data">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="save_agent_transport">'
             . '<label>نشانی عمومی HTTPS <input type="text" name="endpoint" dir="ltr" required maxlength="2048" placeholder="https://inventory.example.local/ticket" value="' . e($endpointInput) . '"></label>'
@@ -579,6 +581,31 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . '<tr><th>گواهی ریشه</th><td><bdi>' . e($root ?: 'پیدا نشد') . '</bdi></td></tr></tbody></table>'
             . ($transportWarning !== '' ? '<p role="status">' . e($transportWarning) . '</p>' : '')
             . ($endpoint !== '' && $root === '' ? '<p role="status">رایانه‌ها ممکن است گواهی را نپذیرند؛ گواهی ریشه را بارگذاری کنید.</p>' : '')
+            . '</section>';
+        $lanIps = function_exists('hwi_server_lan_addresses') ? hwi_server_lan_addresses() : [];
+        $tlsHostValue = '';
+        try {
+            if ($effectiveHost !== '') $tlsHostValue = hwi_server_tls_host_from_input($effectiveHost);
+        } catch (Throwable) {
+            $tlsHostValue = '';
+        }
+        echo '<section class="card" style="padding:16px"><h3>راه‌اندازی خودکار سرور (فقط مدیر)</h3>'
+            . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent.</p>'
+            . (!empty($lanIps) ? '<p>نشانی IP این سرور: ' . hwi_value_html(implode(', ', $lanIps)) . ' — اگر در «نشانی عمومی HTTPS» از IP استفاده کنید رکورد DNS لازم نیست و گواهی هم با IP SAN ساخته می‌شود.</p>' : '')
+            . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="server_open_https_port">'
+            . '<button type="submit" class="button secondary" data-hwi-confirm="قانون فایروال ورودی TCP 443 روی همین سرور اضافه شود؟">باز کردن پورت ۴۴۳ روی سرور</button></form>'
+            . '<form method="post" action="hardware-inventory.php?view=settings" style="margin-top:12px">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="server_install_tls">'
+            . '<label>نام میزبان یا IP برای گواهی TLS <input type="text" name="tls_host" dir="ltr" required maxlength="255" value="' . e($tlsHostValue) . '" placeholder="inventory.example.local"></label>'
+            . '<button type="submit" class="button secondary" data-hwi-confirm="گواهی TLS ساخته و جایگزین گواهی فعلی Apache شود؟ Apache چند ثانیه راه‌اندازی مجدد می‌شود.">ساخت و نصب گواهی TLS</button></form>'
+            . '<form method="post" action="hardware-inventory.php?view=settings" style="margin-top:12px">' . csrf_field()
+            . '<input type="hidden" name="hwi_action" value="server_sign_agent">'
+            . '<button type="submit" class="button secondary" data-hwi-confirm="Agent منتشرشده با گواهی داخلی امضا شود؟ فایل اجرایی تغییر می‌کند و نصب‌های بعدی از گواهی امضا استفاده می‌کنند.">امضای Agent</button></form>'
+            . '<table><tbody>'
+            . '<tr><th>امضای Agent</th><td>' . ($signerThumb !== '' ? 'گواهی تنظیم‌شده: <bdi dir="ltr">' . e($signerThumb) . '</bdi>' : 'بدون گواهی — کنترل با SHA-256 بسته') . '</td></tr>'
+            . '<tr><th>گواهی عمومی امضاکننده</th><td><bdi>' . e($signingCert ?: 'پیدا نشد') . '</bdi></td></tr>'
+            . '</tbody></table>'
             . '</section>';
     }
     $dir = hwi_inbox_dir();
@@ -612,8 +639,8 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         ['هویت رایانه‌ها (فعال / لغوشده)', (int) $agents['enabled'] . ' / ' . (int) $agents['disabled'], 'هویت لغوشده فایل جدید نمی‌پذیرد'],
         ['اتصال HTTPS برای این صفحه', $https ? 'بله' : 'خیر', 'Setup و دانلود بدون کوکی Collector فقط روی HTTPS با گواهی معتبر؛ HTTP دور زده نمی‌شود'],
         ['حداکثر اندازهٔ فایل شناسنامه', '۸ مگابایت', 'اعتبارسنجی ساختار، طول و عمق قبل از ذخیره'],
-        ['امضای Agent (اختیاری)', getenv('HWI_AGENT_SIGNER_THUMBPRINT') ? 'گواهی تنظیم شده' : 'بدون گواهی — کنترل با SHA-256 بسته',
-            'بدون گواهی Code Signing هم نصب انجام می‌شود؛ هش فایل اجرایی پیش از نصب بررسی می‌شود'],
+        ['امضای Agent (اختیاری)', $signerThumb !== '' ? 'گواهی تنظیم شده' : 'بدون گواهی — کنترل با SHA-256 بسته',
+            'بدون گواهی امضا هم نصب انجام می‌شود؛ هش فایل اجرایی پیش از نصب بررسی می‌شود'],
         ['حمل‌ونقل Agent', 'فقط HTTPS (اجباری)',
             'HTTP پشتیبانی نمی‌شود؛ گواهی سرور و زنجیرهٔ CA باید در Windows معتبر باشد'],
     ];

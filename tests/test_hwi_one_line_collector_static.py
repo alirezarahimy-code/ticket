@@ -302,11 +302,11 @@ class AgentReleaseGateTests(unittest.TestCase):
             invalid = root / 'invalid.zip'
             invalid.write_bytes(b'not an approved baseline')
             build = runpy.run_path(str(R13_BUILDER))['build']
-            with self.assertRaisesRegex(ValueError, 'Expected original verified R12 ZIP'):
+            with self.assertRaisesRegex(ValueError, 'Expected verified R16 ZIP'):
                 build(invalid, root / 'output', root / 'stage')
             self.assertFalse((root / 'output').exists())
         builder = read(R13_BUILDER)
-        self.assertIn("REVISION = 'r16'", builder)
+        self.assertIn("REVISION = 'r17'", builder)
         self.assertIn("STATUS = 'STAGING_CANDIDATE'", builder)
         self.assertIn("sha(payloads[EXE]) != new['exe_sha256']", builder)
         self.assertIn("Windows publish manifest mismatch", builder)

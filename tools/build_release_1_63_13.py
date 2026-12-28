@@ -24,7 +24,7 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 BASE = '2197aebbc07686152f39273631c2c0349f41bc903e0c538c9ec06a0be767c628'
-REVISION = 'r17'
+REVISION = 'r17-sdk10'
 NAME = f'ticket-update-1.63.13-complete-hwi-{REVISION}.zip'
 STATUS = 'STAGING_CANDIDATE'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
@@ -67,13 +67,13 @@ def build(base, out, stage, agent_publish=None):
         files.update({PUBLISH + p: data for p, data in payloads.items()})
         agent = new
         source = 'rebuilt-sdk10'
-    agent_note = ('این بسته شامل Agent ویندوز x64 است که از کد منبع با SDK 10 بازساخته شده؛ همان خروجی تأییدشده بدون تغییر باینری بسته‌بندی شده است.' if source == 'rebuilt-sdk10' else
+    agent_note = ('این بسته شامل Agent ویندوز x64 است که از کد منبع با SDK 10 بازساخته شده و امضای Authenticode معتبر دارد (بدون timestamp).' if source == 'rebuilt-sdk10' else
                   'باینری تأییدشدهٔ Agent ویندوز x64 از R16 بدون ساخت مجدد استفاده شده است.')
     def patch(path, old, new):
         files[path] = replace_once(files[path].decode(), old, new).encode()
     patch('00-INSTALL-1.63.13-FA.txt', 'بازبینی R16', 'بازبینی R17')
     files['00-READ-ME-FIRST-1.63.13-FA.txt'] = (f'۱٫۶۳٫۱۳ — بازبینی {REVISION.upper()}\nوضعیت: {STATUS}؛ تأیید کامل انتشار انجام نشده است.\n'
-        f'{agent_note} امضای Authenticode ندارد.\n'
+        f'{agent_note}\n'
         'نشانی API، میزبان و گواهی ریشه را در تنظیمات و امنیت ← Agent، HTTPS و گواهی مدیریت کنید.\n'
         'نمایش چاپ مجدد محدود به مدیر ماژول است. SQL جدید ندارد. راهنمای 00-INSTALL-1.63.13-FA.txt را بخوانید.\n').encode()
     for test in TESTS:
@@ -103,7 +103,7 @@ def build(base, out, stage, agent_publish=None):
         raise ValueError('Food order CSS mirror differs from package stylesheet')
     files['tools/build_release_1_63_13.py'] = Path(__file__).read_bytes()
     manifest.update(name=NAME[:-4], revision=f'complete-hwi-{REVISION}', release_status=STATUS,
-                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 (no Authenticode signature).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Admin settings for Agent HTTPS endpoint, host and root CA; Windows path/encoding and system-map fixes. No new migrations.'),
+                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 and a valid Authenticode signature (no timestamp).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Admin settings for Agent HTTPS endpoint, host and root CA; Windows path/encoding and system-map fixes. No new migrations.'),
                     agent_provenance=source, agent_transport_settings=True,
                     title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — بازبینی HWI R17',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})

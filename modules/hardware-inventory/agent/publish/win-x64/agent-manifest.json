@@ -1,0 +1,25 @@
+{
+    "product":  "Ticket Hardware Inventory Agent",
+    "version":  "1.63.13",
+    "runtime":  "win-x64",
+    "built_at":  "2026-12-26T07:57:43Z",
+    "dotnet_sdk":  "10.0.405",
+    "files":  [
+                  {
+                      "name":  "appsettings.json",
+                      "bytes":  373,
+                      "sha256":  "765dd2f920cede53c8da6e49f108112c64a64382d8da2c558db424e03aafea94"
+                  },
+                  {
+                      "name":  "HardwareInventory.Agent.exe",
+                      "bytes":  39896176,
+                      "sha256":  "1f3beb749316b22d1e5eb71c3fbc02e268fcc840efad718838ea539713904b29"
+                  }
+              ],
+    "signed":  true,
+    "signer_thumbprint":  "02BAEB5C60FCFD0DF14EA1E7AC8DAA23D928D94C",
+    "signer_subject":  "CN=Ticket Hardware Inventory Internal Code Signing",
+    "signed_at":  "2026-12-27T09:31:09.6374964Z",
+    "timestamped":  false,
+    "exe_sha256":  "1f3beb749316b22d1e5eb71c3fbc02e268fcc840efad718838ea539713904b29"
+}

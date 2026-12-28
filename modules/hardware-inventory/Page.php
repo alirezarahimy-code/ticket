@@ -58,6 +58,8 @@ function hwi_behavior_script(): string
  */
 /** Single source of truth for HTTPS; forwarded headers count only from a configured proxy. */
 require_once __DIR__ . '/TrustedProxy.php';
+require_once __DIR__ . '/AgentSigning.php';
+require_once __DIR__ . '/ServerSetup.php';
 
 function hwi_is_https(): bool
 {
@@ -292,6 +294,7 @@ function hardware_inventory_render_page(): never
             $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 6, 60);
             $found = $domainAction(static fn (): array => hwi_domain_discover(10000));
             $_SESSION['hwi_domain_computers'] = hwi_domain_session_rows($found);
+            hwi_domain_computers_save($found);
             $_SESSION['hwi_domain_selected'] = [];
             flash('success', count($found) . ' رایانه از Active Directory دریافت شد. هنوز هیچ بررسی شبکه‌ای اجرا نشده است.');
             header('Location: hardware-inventory.php?view=computers', true, 303);
@@ -313,6 +316,7 @@ function hardware_inventory_render_page(): never
             }
             unset($pc);
             $_SESSION['hwi_domain_computers'] = hwi_domain_session_rows($computers);
+            hwi_domain_computers_save($computers);
             $onlineCount = count(array_filter($probeResults, static fn(array $r): bool => $r['online']));
             flash('success', count($probeResults) . ' رایانه انتخاب‌شده بررسی شد؛ ' . $onlineCount . ' آنلاین و ' . (count($probeResults) - $onlineCount) . ' آفلاین/غیرقابل‌دسترسی.');
             header('Location: hardware-inventory.php?view=computers', true, 303);
@@ -561,6 +565,86 @@ function hardware_inventory_render_page(): never
                 flash('error', $error->getMessage());
             } catch (Throwable $error) {
                 flash('error', 'ذخیرهٔ تنظیمات پراکسی انجام نشد.');
+            }
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'server_open_https_port') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'تغییر فایروال سرور فقط از اتصال HTTPS مجاز است.');
+                header('Location: hardware-inventory.php?view=settings', true, 303);
+                exit;
+            }
+            try {
+                $portResult = hwi_server_open_https_port();
+                hwi_audit_log($viewer, 'hardware_inventory_server_port_opened', [
+                    'ports' => array_values((array) ($portResult['ports'] ?? [443])),
+                    'created' => array_values((array) ($portResult['created'] ?? [])),
+                ]);
+                flash('success', 'قانون فایروال ورودی TCP 443 روی سرور فعال است.');
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'باز کردن پورت ۴۴۳ انجام نشد.');
+            }
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'server_install_tls') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'نصب گواهی TLS فقط از اتصال HTTPS مجاز است.');
+                header('Location: hardware-inventory.php?view=settings', true, 303);
+                exit;
+            }
+            try {
+                $tlsInput = trim((string) ($_POST['tls_host'] ?? ''));
+                if ($tlsInput === '') {
+                    try { $tlsInput = hwi_agent_host_configured(); } catch (Throwable) { $tlsInput = ''; }
+                }
+                if ($tlsInput === '') throw new RuntimeException('نام میزبان یا IP سرور را برای گواهی وارد کنید.');
+                $tlsHost = hwi_server_tls_host_from_input($tlsInput);
+                $tlsResult = hwi_server_install_tls($tlsInput);
+                save_setting('hwi_agent_root_ca', '');
+                if (function_exists('setting_forget_cache')) setting_forget_cache();
+                $tlsBound = !empty($tlsResult['bound']);
+                hwi_audit_log($viewer, 'hardware_inventory_server_tls_installed', [
+                    'host' => $tlsHost,
+                    'thumbprint' => (string) ($tlsResult['thumbprint'] ?? ''),
+                    'bound' => $tlsBound,
+                ]);
+                flash($tlsBound ? 'success' : 'warning', $tlsBound
+                    ? 'گواهی TLS ساخته و در Apache نصب شد؛ Apache چند ثانیه بعد راه‌اندازی مجدد می‌شود و گواهی ریشه هم ذخیره شد.'
+                    : 'گواهی ساخته و به‌عنوان گواهی ریشه ذخیره شد؛ Apache/XAMPP پیدا نشد، گواهی را دستی به وب‌سرور بدهید.');
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'نصب گواهی TLS انجام نشد.');
+            }
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'server_sign_agent') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'امضای Agent فقط از اتصال HTTPS مجاز است.');
+                header('Location: hardware-inventory.php?view=settings', true, 303);
+                exit;
+            }
+            try {
+                $signResult = hwi_server_sign_agent();
+                $signThumbprint = strtoupper((string) ($signResult['thumbprint'] ?? ''));
+                if (!preg_match('/^[0-9A-F]{40}$/D', $signThumbprint)) {
+                    throw new RuntimeException('شناسهٔ گواهی امضا معتبر نیست.');
+                }
+                save_setting('hwi_agent_signer_thumbprint', $signThumbprint);
+                if (function_exists('setting_forget_cache')) setting_forget_cache();
+                hwi_audit_log($viewer, 'hardware_inventory_agent_signed', [
+                    'thumbprint' => $signThumbprint,
+                    'already_signed' => !empty($signResult['already_signed']),
+                ]);
+                flash('success', !empty($signResult['already_signed'])
+                    ? 'Agent از قبل با همین گواهی امضا شده است.'
+                    : 'Agent امضا شد و گواهی عمومی امضاکننده ذخیره شد؛ در نصب خودکار روی مقصدها هم توزیع می‌شود.');
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'امضای Agent انجام نشد.');
             }
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
@@ -1056,11 +1140,22 @@ function hardware_inventory_render_page(): never
     if (is_array($domainTokens) && $domainTokens !== []) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
         foreach ($domainTokens as $entry) {
-            echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" data-hwi-select="1"></td></tr>';
+            echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" dir="ltr" data-fa-digits="off" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" data-hwi-select="1"></td></tr>';
         }
         echo '</tbody></table></div></section>';
     }
     $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
+    $domainComputersSavedAt = '';
+    if ($domainComputers === [] && function_exists('hwi_domain_computers_load')) {
+        // Session expired or the operator signed in again: reuse the last discovered list
+        // so the selection card and its network-admin account fields stay available.
+        $savedDomainList = hwi_domain_computers_load();
+        if ($savedDomainList['computers'] !== []) {
+            $domainComputers = $savedDomainList['computers'];
+            $domainComputersSavedAt = $savedDomainList['saved_at'];
+            $_SESSION['hwi_domain_computers'] = $domainComputers;
+        }
+    }
     // One-shot result of the last inbox import; read once and cleared so a refresh does not repeat it.
     $inboxResults = $_SESSION['hwi_inbox_results_once'] ?? null;
     unset($_SESSION['hwi_inbox_results_once']);
@@ -1237,13 +1332,15 @@ function hardware_inventory_render_page(): never
 
         if ($domainComputers !== []) {
             echo '<section class="hwi-card"><h2>رایانه‌های دامنه — انتخاب و عملیات</h2>'
-                . '<p class="muted">فقط رایانه‌های تیک‌خورده پردازش می‌شوند.</p>';
+                . '<p class="muted">فقط رایانه‌های تیک‌خورده پردازش می‌شوند.'
+                . ($domainComputersSavedAt !== '' ? ' این فهرست از آخرین دریافت ذخیره‌شده است (' . e($domainComputersSavedAt) . ')؛ برای تغییرات دامنه دوباره «دریافت / تازه‌سازی فهرست دامنه» را بزنید.' : '')
+                . '</p>';
             echo '<form method="post" action="hardware-inventory.php">' . csrf_field();
             if ($hwiSecurePage) {
-                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>حساب مجاز نصب Agent '
-                    . '<input type="text" name="domain_username" autocomplete="username" placeholder="DOMAIN\\username"></label>'
-                    . '<label>رمز عبور <input type="password" name="domain_password" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>'
-                    . '<p class="muted" style="margin:0 0 8px">اگر هر دو فیلد را خالی بگذارید، نصب با حساب ویندوزی که سرویس وب سامانه با آن اجرا می‌شود انجام می‌شود (باید روی رایانه‌های مقصد Administrator باشد).</p>';
+                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>نام کاربری ادمین شبکه '
+                    . '<input type="text" name="domain_username" dir="ltr" data-fa-digits="off" autocomplete="username" placeholder="DOMAIN\\username"></label>'
+                    . '<label>رمز عبور ادمین شبکه <input type="password" name="domain_password" dir="ltr" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>'
+                    . '<p class="muted" style="margin:0 0 8px">این حساب برای عملیات‌هایی که به دسترسی Administrator روی رایانه‌های مقصد نیاز دارند (نصب خودکار Agent) استفاده می‌شود و ذخیره نمی‌شود. اگر هر دو فیلد را خالی بگذارید، نصب با حساب ویندوزی که سرویس وب سامانه با آن اجرا می‌شود انجام می‌شود (باید روی رایانه‌های مقصد Administrator باشد).</p>';
             } else {
                 echo '<p class="muted">در این اتصال HTTP، استقرار Agent و ارسال اعتبارنامه غیرفعال است. برای نصب دامنه‌ای، صفحه را با HTTPS و گواهی معتبر باز کنید.</p>';
             }
@@ -1293,7 +1390,7 @@ function hardware_inventory_render_page(): never
     $oneTimeToken = $hwiCanShowSecrets ? ($_SESSION['hwi_agent_token_once'] ?? null) : null;
     if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_token_once']);
     if (is_array($oneTimeToken) && !empty($oneTimeToken['token'])) {
-        echo '<section class="card" style="padding:18px;margin:14px 0;border:1px solid var(--border,#ddd)"><h2>توکن Agent — فقط همین یک‌بار</h2><p>شناسه Agent: <code>' . e((string) ($oneTimeToken['uuid'] ?? '')) . '</code></p><p>توکن را در نصب Agent وارد و در محل امن نگهداری کنید؛ بعد از بستن این صفحه قابل بازیابی نیست.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="hwi-agent-token-once" type="text" readonly value="' . e((string) $oneTimeToken['token']) . '" style="min-width:min(100%,520px);flex:1"><button class="button secondary" type="button" data-hwi-copy="hwi-agent-token-once">کپی توکن</button></div></section>';
+        echo '<section class="card" style="padding:18px;margin:14px 0;border:1px solid var(--border,#ddd)"><h2>توکن Agent — فقط همین یک‌بار</h2><p>شناسه Agent: <code>' . e((string) ($oneTimeToken['uuid'] ?? '')) . '</code></p><p>توکن را در نصب Agent وارد و در محل امن نگهداری کنید؛ بعد از بستن این صفحه قابل بازیابی نیست.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="hwi-agent-token-once" type="text" readonly dir="ltr" data-fa-digits="off" value="' . e((string) $oneTimeToken['token']) . '" style="min-width:min(100%,520px);flex:1"><button class="button secondary" type="button" data-hwi-copy="hwi-agent-token-once">کپی توکن</button></div></section>';
     } elseif (!$hwiCanShowSecrets && (!empty($_SESSION['hwi_agent_token_once']) || !empty($_SESSION['hwi_agent_tokens_once']))) {
         echo '<section class="card" style="padding:14px;margin:14px 0;border-color:#b42318"><b>نمایش توکن متوقف شد:</b> توکن فقط پس از بازکردن همین صفحه با HTTPS و گواهی معتبر قابل مشاهده است.</section>';
     }

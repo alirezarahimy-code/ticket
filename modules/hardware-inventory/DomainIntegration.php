@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/AgentSigning.php';
+
 /**
  * Hardware Inventory-owned Active Directory discovery and network reachability.
  * Only shared application configuration/database adapters are consumed; no
@@ -739,12 +741,24 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
     if ($rootCaPath === '' && (hwi_agent_root_ca_candidate() !== hwi_agent_root_ca_default() || is_file(hwi_agent_root_ca_default()))) {
         throw new RuntimeException('در تنظیمات ماژول ← Agent و HTTPS گواهی ریشه را بارگذاری کنید یا مسیر درست را وارد کنید.');
     }
-    // A code-signing certificate is optional: when it is absent the deployment pins the
-    // SHA-256 of the published executable and the installer verifies it before touching
-    // the service. Both paths are recorded in the audit trail.
-    $signerThumbprint = strtoupper(preg_replace('/\\s+/', '', (string) (getenv('HWI_AGENT_SIGNER_THUMBPRINT') ?: '')));
-    $useSignature = (bool) preg_match('/^[A-F0-9]{40}$/', $signerThumbprint);
-    if (!$useSignature) $signerThumbprint = '';
+    // A signature is used only when the published manifest is signed AND the matching
+    // public certificate is stored on the server. Otherwise the deployment pins the
+    // SHA-256 of the executable and the installer verifies it before touching the service.
+    $agentSignature = hwi_agent_signature_status($publish);
+    $signerThumbprint = '';
+    $signerCertPath = '';
+    $useSignature = false;
+    if (!empty($agentSignature['signed']) && !empty($agentSignature['manifest_matches'])) {
+        $agentThumbprint = strtoupper((string) $agentSignature['thumbprint']);
+        $signerCertPath = hwi_agent_signer_cert_path();
+        if ($signerCertPath === '' || hwi_agent_signer_cert_thumbprint() !== $agentThumbprint) {
+            throw new RuntimeException('Agent امضا شده است ولی گواهی عمومی امضاکننده در storage/certs معتبر نیست؛ امضای Agent را دوباره اجرا کنید.');
+        }
+        $signerThumbprint = $agentThumbprint;
+        $useSignature = true;
+    } elseif (!empty($agentSignature['error'])) {
+        throw new RuntimeException((string) $agentSignature['error']);
+    }
     $packageSha256 = (string) @hash_file('sha256', $publish . DIRECTORY_SEPARATOR . 'HardwareInventory.Agent.exe');
     if (!$useSignature && !preg_match('/^[a-f0-9]{64}$/', $packageSha256)) {
         throw new RuntimeException('بستهٔ Agent روی سرور قابل خواندن نیست؛ فایل HardwareInventory.Agent.exe در publish/win-x64 را بررسی کنید.');
@@ -790,6 +804,8 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
                 $rootCaPath !== '' ? $rootCaPath : null,
                 $useSignature ? '-ExpectedSignerThumbprint' : null,
                 $useSignature ? $signerThumbprint : null,
+                $useSignature ? '-SignerCertificatePath' : null,
+                $useSignature ? $signerCertPath : null,
             ], static fn($part): bool => $part !== null && $part !== '')),
             'env'=>['ITSM_SCAN_USER'=>$login,'ITSM_SCAN_PASS'=>$useCurrentIdentity ? '' : $password,'ITSM_HWI_TOKEN'=>(string)$tokenRow['token']],
         ];
@@ -848,6 +864,50 @@ function hwi_domain_session_rows(array $rows): array
         $compact[] = array_intersect_key($row, $keys);
     }
     return $compact;
+}
+
+/**
+ * The discovered domain list must survive session expiry: without it the
+ * "domain computers - selection and operations" card (with the admin account
+ * fields) disappears until the operator refreshes the list again. The list is
+ * kept under storage/ (not web-readable) and only holds the same compact rows
+ * as the session.
+ */
+function hwi_domain_computers_store_path(): string
+{
+    return dirname(__DIR__, 2) . '/storage/hardware-inventory/domain-computers.json';
+}
+
+/** @param array<int,array<string,mixed>> $rows */
+function hwi_domain_computers_save(array $rows): void
+{
+    $compact = hwi_domain_session_rows($rows);
+    if ($compact === []) return;
+    $target = hwi_domain_computers_store_path();
+    $dir = dirname($target);
+    if (is_link($dir) || (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir))) return;
+    $payload = json_encode(['saved_at' => date('Y-m-d H:i:s'), 'computers' => $compact], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($payload)) return;
+    $tmp = @tempnam($dir, '.hwi-domain-');
+    if ($tmp === false) return;
+    if (@file_put_contents($tmp, $payload, LOCK_EX) !== strlen($payload) || is_link($target) || !@rename($tmp, $target)) {
+        if (is_file($tmp)) @unlink($tmp);
+    }
+}
+
+/** @return array{computers: array<int,array<string,mixed>>, saved_at: string} */
+function hwi_domain_computers_load(): array
+{
+    $empty = ['computers' => [], 'saved_at' => ''];
+    $target = hwi_domain_computers_store_path();
+    if (!is_file($target)) return $empty;
+    $raw = @file_get_contents($target, false, null, 0, 8 * 1024 * 1024);
+    if (!is_string($raw) || $raw === '') return $empty;
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded) || !is_array($decoded['computers'] ?? null)) return $empty;
+    $computers = hwi_domain_session_rows($decoded['computers']);
+    if ($computers === []) return $empty;
+    return ['computers' => $computers, 'saved_at' => (string) ($decoded['saved_at'] ?? '')];
 }
 
 /** Create module-owned Agent identities for selected, freshly verified AD computers. */

@@ -30,6 +30,9 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET'
     header('Location: request-center.php?' . http_build_query($requestCenterQuery), true, 302);
     exit;
 }
+require_once __DIR__ . '/modules/hardware-inventory/LegacyRoutes.php';
+hwi_redirect_retired_route();
+
 require_once __DIR__ . '/modules/request-center/WorkflowService.php';
 require_once __DIR__ . '/user-access-groups.php';
 require_once __DIR__ . '/xlsx-writer.php';
@@ -1227,6 +1230,7 @@ if ($page === 'search') {
         $searchTerm,
         static function (array $section) use ($searchUser): bool {
             $special = (string) ($section['special'] ?? '');
+            if ($special === 'hardware_inventory') return hwi_route_allowed($searchUser);
             if ($special === 'food') {
                 return function_exists('food_ticket_is_allowed') ? food_ticket_is_allowed($searchUser) : false;
             }
@@ -2537,8 +2541,9 @@ $quickLinks = [];
 if (user_can($user, 'foodorder.self')) {
     $quickLinks[] = ['index.php?page=food-order', 'سفارش غذا', 'تقویم شمسی برنامهٔ غذایی و ثبت سفارش'];
 }
-if (user_can($user, 'assets.view')) {
-    $quickLinks[] = ['index.php?page=assets', 'شناسنامه‌های فنی', 'شناسنامه و مشخصات فنی سیستم‌ها'];
+require_once __DIR__ . '/modules/hardware-inventory/LegacyRoutes.php';
+if (hwi_route_allowed($user)) {
+    $quickLinks[] = ['hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار', 'شناسنامهٔ رایانه‌ها و تاریخچهٔ برداشت'];
 }
 if (user_can($user, 'traffic.view')) {
     $quickLinks[] = ['index.php?page=traffic-control', 'کنترل تردد', 'ثبت و گزارش تردد مهمانان ساختمان'];

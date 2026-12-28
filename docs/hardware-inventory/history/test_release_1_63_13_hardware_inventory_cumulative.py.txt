@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Contract checks for the cumulative 1.63.13 Hardware Inventory package (r6).
+
+The Windows release workflow builds the package with tools/build_release_1_63_13.py
+and then runs this test. It verifies the exact ZIP that will be published:
+module files, agent source and build kit (with the embedded Windows Agent
+executable), migrations 043-050, manifest hashes and the no-overwrite rule.
+
+Run: python3 tests/test_release_1_63_13_hardware_inventory_cumulative.py
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILDER = ROOT / "tools/build_release_1_63_13.py"
+FILE_LIST = ROOT / "tools/release-1.63.13-files.txt"
+PACKAGE = ROOT / "downloads/ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip"
+SIDECAR = PACKAGE.with_suffix(PACKAGE.suffix + ".sha256")
+AGENT_EXE = "modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe"
+AGENT_SIDE_FILES = (
+    "START-HERE.cmd",
+    "START-HERE.ps1",
+    "install.ps1",
+    "uninstall.ps1",
+    "Install-HardwareInventory.ps1",
+    "deploy-via-smb.ps1",
+    "Collect-HardwareInventory.ps1",
+    "Ensure-Lldp.ps1",
+    "HowToInstall-FA.txt",
+    "README-FA.md",
+    "appsettings.json",
+    "agent-manifest.json",
+)
+REQUIRED_FILES = (
+    "VERSION",
+    "hardware-inventory.php",
+    "api/hardware-inventory.php",
+    "modules/hardware-inventory/CollectorAccess.php",
+    "modules/hardware-inventory/Page.php",
+    "modules/hardware-inventory/Views.php",
+    "modules/hardware-inventory/Ingest.php",
+    "modules/hardware-inventory/Profile.php",
+    "modules/hardware-inventory/DomainIntegration.php",
+    "modules/hardware-inventory/DeploymentQueue.php",
+    "tools/hardware-inventory/one-line-collector.ps1",
+    "tools/hardware-inventory/Install-Collector-Win7.ps1",
+    "tools/hardware-inventory/Deploy-ToDomain.ps1",
+    "tools/hardware-inventory/Test-PowerShellFiles.ps1",
+    "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+)
+MIGRATIONS = [
+    "043-hardware-inventory-core.sql",
+    "044-hardware-inventory-notes-and-tags.sql",
+    "045-hardware-inventory-profiles.sql",
+    "046-hardware-inventory-security-hardening.sql",
+    "047-hardware-inventory-independent-permissions.sql",
+    "048-hardware-inventory-view-permission-dependency.sql",
+    "049-hardware-inventory-search-index.sql",
+    "050-hardware-inventory-handovers.sql",
+]
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
+
+
+class BuilderContractTests(unittest.TestCase):
+    def test_builder_contract_tokens_and_file_list_exist(self) -> None:
+        builder = read(BUILDER)
+        for token in (
+            'VERSION = "1.63.13"',
+            'REQUIRES = "1.63.10"',
+            'REVISION = "r6"',
+            'PACKAGE_DATE = "20261204-r6"',
+            "20261204-r6-windows-prep",
+            "Refusing to overwrite an existing package artifact",
+            "publish/win-x64/HardwareInventory.Agent.exe",
+            "20 * 1024 * 1024",
+            "--prepare-without-windows-agent",
+            "BUILD_PENDING",
+            "PREPARATION ONLY",
+            "embedded Windows Agent executable is missing or smaller",
+            "r6: ship only the HTTPS/HMAC Agent",
+        ):
+            self.assertIn(token, builder)
+        listing = read(FILE_LIST)
+        for name in (
+            "VERSION",
+            "hardware-inventory.php",
+            "api/hardware-inventory.php",
+            "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+        ):
+            self.assertIn(name, listing)
+        # Module and tool files are collected by scanning their directories.
+        self.assertIn('for base in ("modules/hardware-inventory", "tools/hardware-inventory"):', builder)
+
+    def test_sources_carry_the_new_package_files(self) -> None:
+        for rel in (
+            "modules/hardware-inventory/CollectorAccess.php",
+            "tools/hardware-inventory/Install-Collector-Win7.ps1",
+            AGENT_EXE,
+        ):
+            self.assertTrue((ROOT / rel).is_file(), f"missing source file {rel}")
+
+
+class PackageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not PACKAGE.is_file():
+            raise AssertionError(
+                f"Release package missing: {PACKAGE.relative_to(ROOT)}. "
+                "Run: python tools/build_release_1_63_13.py"
+            )
+        cls.zip = zipfile.ZipFile(PACKAGE)
+        cls.manifest = json.loads(cls.zip.read("manifest.json"))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.zip.close()
+
+    def test_sidecar_matches_the_exact_zip(self) -> None:
+        self.assertTrue(SIDECAR.is_file(), "SHA-256 sidecar is missing")
+        digest = hashlib.sha256(PACKAGE.read_bytes()).hexdigest()
+        self.assertEqual(SIDECAR.read_text(encoding="ascii").strip(), f"{digest}  {PACKAGE.name}")
+
+    def test_manifest_declares_version_prerequisite_revision_and_migrations(self) -> None:
+        manifest = self.manifest
+        self.assertEqual(manifest["version"], "1.63.13")
+        self.assertEqual(manifest["requires_version"], "1.63.10")
+        self.assertEqual(manifest["revision"], "r6")
+        self.assertEqual(manifest["release_status"], "READY")
+        self.assertEqual(manifest["migrations"], MIGRATIONS)
+        self.assertEqual(
+            self.zip.read("files/VERSION").decode("ascii").strip(),
+            "1.63.13",
+        )
+        for migration in MIGRATIONS:
+            self.assertIn(f"migrations/{migration}", self.zip.namelist())
+
+    def test_declared_files_exist_and_hash_matches(self) -> None:
+        files = self.manifest["files"]
+        self.assertEqual(files, sorted(files), "manifest file list must be sorted")
+        self.assertEqual(sorted(self.manifest["sha256"]), files)
+        names = set(self.zip.namelist())
+        for name in files:
+            self.assertIn(f"files/{name}", names, f"declared file missing from ZIP: {name}")
+            content = self.zip.read(f"files/{name}")
+            self.assertEqual(
+                hashlib.sha256(content).hexdigest(),
+                self.manifest["sha256"][name],
+                f"hash mismatch for {name}",
+            )
+
+    def test_package_has_module_agent_and_side_files(self) -> None:
+        files = set(self.manifest["files"])
+        for name in REQUIRED_FILES:
+            self.assertIn(name, files)
+        for side in AGENT_SIDE_FILES:
+            self.assertIn(f"modules/hardware-inventory/agent/publish/win-x64/{side}", files)
+        self.assertIn(AGENT_EXE, files)
+        exe_size = self.zip.getinfo(f"files/{AGENT_EXE}").file_size
+        self.assertGreaterEqual(exe_size, 20 * 1024 * 1024, "embedded Agent executable is too small")
+
+    def test_package_contains_no_protected_runtime_files_or_conflict_markers(self) -> None:
+        for name in self.manifest["files"]:
+            self.assertNotIn(name, ("config.php", ".env"))
+            self.assertFalse(name.startswith("storage/"), f"runtime data leaked: {name}")
+        for name in self.manifest["files"]:
+            if not name.startswith("modules/hardware-inventory/") or not name.endswith(".php"):
+                continue
+            text = self.zip.read(f"files/{name}").decode("utf-8", errors="replace")
+            for marker in ("<<<<<<<", ">>>>>>>"):
+                self.assertNotIn(marker, text, f"conflict marker in {name}")
+
+    def test_package_matches_the_current_source_tree(self) -> None:
+        for rel in (
+            "modules/hardware-inventory/Page.php",
+            "modules/hardware-inventory/Ingest.php",
+            "modules/hardware-inventory/Views.php",
+            "modules/hardware-inventory/CollectorAccess.php",
+            "modules/hardware-inventory/agent/publish/win-x64/deploy-via-smb.ps1",
+            "tools/hardware-inventory/Install-Collector-Win7.ps1",
+            "tools/hardware-inventory/one-line-collector.ps1",
+        ):
+            self.assertEqual(
+                self.zip.read(f"files/{rel}"),
+                (ROOT / rel).read_bytes(),
+                f"packaged copy is stale: {rel}",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

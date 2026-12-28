@@ -2402,3 +2402,324 @@ CREATE TABLE IF NOT EXISTS fleet_assignment_candidates (
     CONSTRAINT fk_fleet_candidate_vehicle FOREIGN KEY (vehicle_id) REFERENCES fleet_vehicles(id) ON DELETE RESTRICT,
     CONSTRAINT fk_fleet_candidate_decider FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Hardware Inventory (1.63.13) — شناسنامهٔ سخت‌افزاری، مستقل از assets/tickets
+-- ============================================================================
+-- Hardware Inventory fresh-install baseline (migrations 043 through 048).
+-- Hardware Inventory مستقل؛ مالک داده: ماژول hardware-inventory
+-- فقط جداول جدید؛ هیچ تغییری در assets یا tickets انجام نمی‌شود.
+CREATE TABLE IF NOT EXISTS hardware_inventory_agents (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, agent_uuid CHAR(36) NOT NULL,
+ asset_tag VARCHAR(100) NULL, hostname VARCHAR(190) NULL, machine_guid VARCHAR(100) NULL,
+ token_hash CHAR(64) NOT NULL, token_label VARCHAR(120) NOT NULL DEFAULT 'agent',
+ is_enabled TINYINT(1) NOT NULL DEFAULT 1, last_seen_at DATETIME NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ PRIMARY KEY (id), UNIQUE KEY uq_hwi_agent_uuid (agent_uuid),
+ KEY idx_hwi_agent_enabled_seen (is_enabled,last_seen_at), KEY idx_hwi_agent_hostname (hostname), KEY idx_hwi_agent_asset_tag (asset_tag)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS hardware_inventory_snapshots (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, agent_id BIGINT UNSIGNED NOT NULL,
+ captured_at DATETIME NOT NULL, received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ payload_sha256 CHAR(64) NOT NULL, payload_json MEDIUMTEXT NOT NULL,
+ search_text MEDIUMTEXT NULL,
+ PRIMARY KEY (id), UNIQUE KEY uq_hwi_snapshot_dedupe (agent_id,payload_sha256),
+ KEY idx_hwi_snapshot_agent_time (agent_id,captured_at),
+ FULLTEXT KEY ft_hwi_snapshot_search (search_text),
+ CONSTRAINT fk_hwi_snapshot_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS hardware_inventory_events (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, agent_id BIGINT UNSIGNED NOT NULL,
+ event_uuid CHAR(36) NOT NULL, event_type VARCHAR(80) NOT NULL,
+ occurred_at DATETIME NOT NULL, received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ payload_json TEXT NOT NULL, PRIMARY KEY (id), UNIQUE KEY uq_hwi_event_uuid (event_uuid),
+ KEY idx_hwi_event_agent_time (agent_id,occurred_at),
+ CONSTRAINT fk_hwi_event_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS hardware_inventory_nonces (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, agent_id BIGINT UNSIGNED NOT NULL,
+ nonce CHAR(36) NOT NULL, seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY (id), UNIQUE KEY uq_hwi_nonce_agent (agent_id,nonce), KEY idx_hwi_nonce_seen (seen_at),
+ CONSTRAINT fk_hwi_nonce_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Hardware Inventory: operator-managed tags and append-only notes.
+CREATE TABLE IF NOT EXISTS hardware_inventory_notes (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+ agent_id BIGINT UNSIGNED NOT NULL,
+ category VARCHAR(80) NOT NULL DEFAULT 'general',
+ note TEXT NOT NULL,
+ created_by INT UNSIGNED NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY (id),
+ KEY idx_hwi_notes_agent_time (agent_id,created_at),
+ FULLTEXT KEY ft_hwi_notes_note (note),
+ CONSTRAINT fk_hwi_note_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
+ CONSTRAINT fk_hwi_note_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hardware_inventory_tags (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+ agent_id BIGINT UNSIGNED NOT NULL,
+ tag VARCHAR(100) NOT NULL,
+ created_by INT UNSIGNED NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY (id),
+ UNIQUE KEY uq_hwi_agent_tag (agent_id,tag),
+ FULLTEXT KEY ft_hwi_tags_tag (tag),
+ CONSTRAINT fk_hwi_tag_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
+ CONSTRAINT fk_hwi_tag_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Hardware Inventory: printed hand-over forms (فرم تحویل دستگاه).
+CREATE TABLE IF NOT EXISTS hardware_inventory_handovers (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    agent_id BIGINT UNSIGNED NOT NULL,
+    form_number VARCHAR(40) NOT NULL,
+    hostname VARCHAR(190) NOT NULL,
+    asset_tag VARCHAR(100) NULL,
+    recipient_name VARCHAR(190) NOT NULL,
+    recipient_unit VARCHAR(190) NULL,
+    recipient_personnel_number VARCHAR(100) NULL,
+    recipient_phone VARCHAR(80) NULL,
+    delivered_by VARCHAR(190) NULL,
+    device_json MEDIUMTEXT NOT NULL,
+    notes TEXT NULL,
+    printed_by INT UNSIGNED NULL,
+    printed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    signed_at DATE NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_hwi_handover_form (form_number),
+    KEY idx_hwi_handover_agent (agent_id, printed_at),
+    KEY idx_hwi_handover_date (printed_at),
+    CONSTRAINT fk_hwi_handover_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
+    CONSTRAINT fk_hwi_handover_user FOREIGN KEY (printed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Hardware Inventory: preserve the 76-field legacy equipment profile independently per managed endpoint.
+CREATE TABLE IF NOT EXISTS hardware_inventory_profiles (
+    agent_id BIGINT UNSIGNED NOT NULL,
+    profile_json LONGTEXT NOT NULL,
+    updated_by INT UNSIGNED NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (agent_id),
+    KEY idx_hwi_profile_updated (updated_at),
+    CONSTRAINT fk_hwi_profile_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE,
+    CONSTRAINT fk_hwi_profile_user FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Hardware Inventory hardening: token grace, request rate limits and searchable snapshots.
+CREATE TABLE IF NOT EXISTS hardware_inventory_previous_tokens (
+    agent_id BIGINT UNSIGNED NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (agent_id,token_hash),
+    KEY idx_hwi_previous_token_expiry (expires_at),
+    KEY idx_hwi_previous_agent_expiry (agent_id,expires_at),
+    CONSTRAINT fk_hwi_previous_token_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hardware_inventory_rate_limits (
+    scope_type VARCHAR(8) NOT NULL,
+    scope_key CHAR(64) NOT NULL,
+    window_started_at DATETIME NOT NULL,
+    request_count INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (scope_type,scope_key),
+    KEY idx_hwi_rate_window (window_started_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 1.63.13: principals that can manage or export Inventory must also be able to view it.
+
+CREATE TABLE IF NOT EXISTS schema_updates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    version VARCHAR(32) NOT NULL,
+    migration VARCHAR(190) NOT NULL,
+    applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_schema_update (version, migration)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- برنامهٔ نوبت‌های رسیدگی کارشناسان (مرکز درخواست‌ها — فاز ۴)
+-- همتای افزایشی migrations/035-request-center-appointments.sql؛ هر دو idempotent هستند تا نصب تازه و ارتقاء به یک نتیجه برسند.
+CREATE TABLE IF NOT EXISTS request_center_appointments (
+    id               INT UNSIGNED      NOT NULL AUTO_INCREMENT,
+    ticket_id        INT UNSIGNED      NOT NULL,
+    assignee_id      INT UNSIGNED      NOT NULL,
+    starts_at        DATETIME          NOT NULL,
+    ends_at          DATETIME          NOT NULL,
+    kind             VARCHAR(24)       NOT NULL DEFAULT 'work',
+    status           VARCHAR(16)       NOT NULL DEFAULT 'planned',
+    note             VARCHAR(500)      NULL,
+    created_by       INT UNSIGNED      NOT NULL,
+    created_at       DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_rc_appt_assignee_time (assignee_id, starts_at, ends_at),
+    KEY idx_rc_appt_ticket (ticket_id),
+    KEY idx_rc_appt_status_time (status, starts_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- نصب تازه از اسکیما‌ی تجمیعی ساخته می‌شود؛ مهاجرت‌های تاریخی در همین اسکیما اعمال شده‌اند.
+-- ثبت baseline مانع گزارش کاذب «مهاجرت اجرا نشده» روی نصب تازه می‌شود.
+INSERT IGNORE INTO schema_updates (version, migration) VALUES
+    ('1.62.88', '001-local-accounts.sql'),
+    ('1.62.88', '002-traffic-notices.sql'),
+    ('1.62.88', '003-sync-schema-151.sql'),
+    ('1.62.88', '004-ticket-cancellation.sql'),
+    ('1.62.88', '005-normalize-pending-status.sql'),
+    ('1.62.88', '006-food-meal-type.sql'),
+    ('1.62.88', '007-traffic-visit-history.sql'),
+    ('1.62.88', '008-traffic-destination-approver.sql'),
+    ('1.62.88', '009-traffic-destination-multi-approver.sql'),
+    ('1.62.88', '010-org-liaison-units.sql'),
+    ('1.62.88', '011-manual-attendance-delivery.sql'),
+    ('1.62.88', '012-manual-attendance-clears-absences.sql'),
+    ('1.62.88', '013-manual-attendance-record-backfill.sql'),
+    ('1.62.88', '014-asset-identity-dedupe.sql'),
+    ('1.62.88', '015-asset-identity-hotfix.sql'),
+    ('1.62.88', '016-auto-asset-finish.sql'),
+    ('1.62.88', '017-org-tree-order.sql'),
+    ('1.62.88', '018-org-company-separation.sql'),
+    ('1.62.88', '019-traffic-destination-link.sql'),
+    ('1.62.88', '020-traffic-destination-upgrade.sql'),
+    ('1.62.88', '021-food-auto-receipts.sql'),
+    ('1.62.88', '022-food-meal-reconciliation-invoices.sql'),
+    ('1.62.88', '023-user-access-groups.sql'),
+    ('1.62.88', '024-central-logging.sql'),
+    ('1.62.88', '025-logging-issues-alerts.sql'),
+    ('1.62.88', '026-logging-legacy-result-unknown.sql'),
+    ('1.62.88', '027-logging-correlation-ids.sql'),
+    ('1.62.88', '028-logging-fingerprint-v2.sql'),
+    ('1.62.88', '029-activity-result-default-unknown.sql'),
+    ('1.62.88', '030-logging-notification-idempotency-and-ticket-history.sql'),
+    ('1.62.88', '031-food-worker-window.sql'),
+    ('1.62.88', '032-schema-updates-baseline.sql'),
+    -- ۰۳۳ فقط داده‌های قدیمی را اصلاح می‌کند؛ عمداً در خط مبنا ثبت نمی‌شود تا
+    -- به‌عنوان مهاجرت داده‌ایِ امن و قابل‌اجرای مجدد جداگانه انجام شود.
+    ('1.62.88', '034-logging-escalation.sql'),
+    -- ۰۳۶ و ۰۳۷ هم در اسکیما اعمال شده‌اند (ستون‌های leftover_* و backfill تحویل).
+    ('1.62.95', '036-food-meal-leftover-disposition.sql'),
+    ('1.62.95', '037-food-auto-receipts-delivered.sql'),
+    -- ۰۳۵: جدولش را همین فایل در بالا می‌سازد (request_center_appointments)؛
+    -- بدون این ردیف، نصب تازه از install-empty-db هشدار کاذب «۰۳۵ اجرا نشده» می‌داد.
+    ('1.63', '035-request-center-appointments.sql'),
+    -- ۰۳۸ و ۰۳۹ نیز در این اسکیما اعمال/idempotent هستند؛ بدون این ردیف‌ها نصب تازه هشدار کاذب «اجرا نشده» می‌داد.
+    ('1.63.2', '038-food-guest-actuals.sql'),
+    ('1.63.2', '039-liaison-manager-role-sync.sql'),
+    -- ۰۴۰ نیز idempotent است و در این اسکیما اعمال می‌شود (نگاشت پایدار ردیف رسیدگی به واحد چارت).
+    ('1.63.3', '040-org-routing-departments.sql'),
+    ('1.63.4', '041-food-monthly-prices-and-leftover-allocations.sql'),
+    ('1.63.4', '042-food-invoice-finalization-state.sql'),
+    ('1.63.13', '043-hardware-inventory-core.sql'),
+    ('1.63.13', '044-hardware-inventory-notes-and-tags.sql'),
+    ('1.63.13', '045-hardware-inventory-profiles.sql'),
+    ('1.63.13', '046-hardware-inventory-security-hardening.sql'),
+    ('1.63.13', '047-hardware-inventory-independent-permissions.sql'),
+    ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql'),
+    ('1.63.13', '049-hardware-inventory-search-index.sql'),
+    ('1.63.13', '050-hardware-inventory-handovers.sql');
+
+
+
+-- Tables added in 1.63.4
+-- 041 — قیمت قطعی ماهانه، تخصیص مستقل مانده و مبلغ فاکتور به ریال.
+
+CREATE TABLE IF NOT EXISTS food_monthly_prices (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_month DATE NOT NULL,
+    food_id INT UNSIGNED NOT NULL,
+    price_irr BIGINT UNSIGNED NOT NULL,
+    invoice_id BIGINT UNSIGNED NOT NULL,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_food_month_price (invoice_month, food_id),
+    INDEX idx_food_month_price_food_month (food_id, invoice_month),
+    CONSTRAINT fk_food_month_price_food FOREIGN KEY (food_id) REFERENCES food_catalog(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_food_month_price_invoice FOREIGN KEY (invoice_id) REFERENCES food_monthly_invoices(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS food_leftover_allocations (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reconciliation_id BIGINT UNSIGNED NOT NULL,
+    employee_id INT UNSIGNED NOT NULL,
+    quantity INT UNSIGNED NOT NULL,
+    is_current TINYINT(1) NOT NULL DEFAULT 1,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_food_leftover_reconciliation (reconciliation_id),
+    INDEX idx_food_leftover_employee (employee_id, created_at),
+    CONSTRAINT fk_food_leftover_reconciliation FOREIGN KEY (reconciliation_id) REFERENCES food_meal_reconciliations(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS food_reconciliation_change_audit (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reconciliation_id BIGINT UNSIGNED NOT NULL,
+    action VARCHAR(80) NOT NULL,
+    changed_by INT UNSIGNED NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reason VARCHAR(500) NULL,
+    old_value LONGTEXT NULL,
+    new_value LONGTEXT NULL,
+    INDEX idx_food_recon_audit_target (reconciliation_id, changed_at),
+    INDEX idx_food_recon_audit_user (changed_by, changed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 1.63.13: whoever can manage or export Inventory must also be able to view it.
+-- (همان دو ردیف ساختاری schema.sql؛ نصب تازه بدون آن‌ها صفحهٔ ماژول را برای مدیر باز نمی‌کند.)
+INSERT IGNORE INTO role_permissions (role, permission)
+SELECT DISTINCT role, 'hardware_inventory.view'
+FROM role_permissions
+WHERE permission IN ('hardware_inventory.manage', 'hardware_inventory.export');
+
+INSERT IGNORE INTO user_access_group_permissions (group_id, permission_code, assigned_by)
+SELECT group_id, 'hardware_inventory.view', MAX(assigned_by)
+FROM user_access_group_permissions
+WHERE permission_code IN ('hardware_inventory.manage', 'hardware_inventory.export')
+GROUP BY group_id;
+
+CREATE TABLE IF NOT EXISTS food_absence_excuse_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    absence_date DATE NOT NULL,
+    employee_id INT UNSIGNED NOT NULL,
+    meal_type ENUM('lunch','dinner') NOT NULL DEFAULT 'lunch',
+    is_excused TINYINT(1) NOT NULL,
+    note VARCHAR(500) NOT NULL DEFAULT '',
+    changed_by INT UNSIGNED NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_food_excuse_day (absence_date, meal_type, employee_id, id),
+    KEY idx_food_excuse_employee (employee_id, meal_type, absence_date, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Hardware Inventory: schema only for switch metadata and MAC-to-port links.
+-- Match the R6 runtime definitions without modifying existing tables.
+CREATE TABLE IF NOT EXISTS hardware_inventory_switch_links (
+    mac VARCHAR(12) NOT NULL,
+    ip VARCHAR(45) NOT NULL DEFAULT '',
+    switch_name VARCHAR(255) NOT NULL DEFAULT '',
+    switch_ip VARCHAR(45) NOT NULL DEFAULT '',
+    switch_port VARCHAR(255) NOT NULL DEFAULT '',
+    switch_port_desc VARCHAR(255) NOT NULL DEFAULT '',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (mac),
+    KEY idx_hwi_switch_links_switch (switch_ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hardware_inventory_switches (
+    switch_ip VARCHAR(45) NOT NULL,
+    community VARCHAR(128) NOT NULL DEFAULT '',
+    version TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    system_name VARCHAR(255) NOT NULL DEFAULT '',
+    system_description VARCHAR(512) NOT NULL DEFAULT '',
+    last_seen_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (switch_ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO schema_updates (version, migration) VALUES
+ ('1.63.12', '051-food-absence-excuses.sql'),
+ ('1.63.13', '052-hardware-inventory-switches.sql');
