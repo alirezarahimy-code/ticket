@@ -10,6 +10,9 @@ param(
     [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
+# When invoked from a running Apache/mod_php process, this inherited variable makes
+# a child httpd believe it is an Apache worker and fail with AH02965.
+Remove-Item Env:AP_PARENT_PID -ErrorAction SilentlyContinue
 $result = [ordered]@{
     ok = $false; thumbprint = ''; public_certificate = ''; bound = $false;
     restart_scheduled = $false; message = ''
@@ -102,7 +105,9 @@ try {
         try {
             $prevEap = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
-            & $httpd -t -f conf/httpd.conf 2>$null | Out-Null
+            # Clearing AP_PARENT_PID above lets a normal `httpd -t` run without
+            # being mistaken for an Apache worker (AH02965).
+            $httpdTestOutput = & $httpd -t -f conf/httpd.conf 2>&1
             $testCode = $LASTEXITCODE
             $ErrorActionPreference = $prevEap
         } finally {
@@ -111,6 +116,9 @@ try {
         if ($testCode -ne 0) {
             if ($hadCert) { Copy-Item -LiteralPath $certBackup -Destination $certTarget -Force } else { Remove-Item -LiteralPath $certTarget -Force -ErrorAction SilentlyContinue }
             if ($hadKey) { Copy-Item -LiteralPath $keyBackup -Destination $keyTarget -Force } else { Remove-Item -LiteralPath $keyTarget -Force -ErrorAction SilentlyContinue }
+            $detail = ($httpdTestOutput | ForEach-Object { $_.ToString() }) -join ' '
+            $detail = ($detail -replace '\s+', ' ').Trim()
+            if ($detail -ne '') { throw ('Apache configuration test failed with the new certificate; the previous certificate was restored. ' + $detail) }
             throw 'Apache configuration test failed with the new certificate; the previous certificate was restored.'
         }
         Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
