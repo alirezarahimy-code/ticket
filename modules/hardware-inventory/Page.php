@@ -1398,7 +1398,7 @@ function hardware_inventory_render_page(): never
         echo '<section class="card" style="padding:14px;margin:14px 0;border-color:#b42318"><b>نمایش توکن متوقف شد:</b> توکن فقط پس از بازکردن همین صفحه با HTTPS و گواهی معتبر قابل مشاهده است.</section>';
     }
     if (!$schemaReady) {
-        echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>بستهٔ رسمی ارتقای سامانه را نصب کنید؛ updater به‌صورت خودکار مهاجرت‌های 043 تا 050 و 052 را به‌ترتیب اجرا می‌کند. اجرای دستی SQL در نصب معمول توصیه نمی‌شود. شناسنامه‌ها در جداول مستقل ذخیره می‌شوند. پل اختیاری «سیستم مرتبط» می‌تواند فهرست قدیمی assets را به‌روز کند.</p></section>';
+        echo '<section class="card" style="padding:20px"><h2>ساختار ماژول هنوز نصب نشده است</h2><p>بستهٔ رسمی ارتقای سامانه را نصب کنید؛ updater به‌صورت خودکار مهاجرت‌های 053 و 044 تا 050 و 052 را به‌ترتیب اجرا می‌کند. اجرای دستی SQL در نصب معمول توصیه نمی‌شود. شناسنامه‌ها در جداول مستقل ذخیره می‌شوند. پل اختیاری «سیستم مرتبط» می‌تواند فهرست قدیمی assets را به‌روز کند.</p></section>';
     } else {
         if (!$selected) {
         $snapshotsQuery = db()->query('SELECT COUNT(*) FROM hardware_inventory_snapshots');
