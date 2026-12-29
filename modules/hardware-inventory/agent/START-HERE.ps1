@@ -298,7 +298,9 @@ if ([string]::IsNullOrWhiteSpace($AgentId) -or [string]::IsNullOrWhiteSpace($Tok
         # local host name otherwise, which produces a wrong URL on any machine
         # whose browser uses a different name than the server's own hostname.
         $enrollEndpoint = "$ServerUrl/api/hardware-inventory.php"
+        $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         $out = (& $PhpPath $prepare "--enroll=$env:COMPUTERNAME" "--endpoint=$enrollEndpoint" 2>&1 | Out-String)
+        $ErrorActionPreference = $prevEap
         Write-Log "Prepare-Agent: $out"
         $s = $out.IndexOf('{'); $e = $out.LastIndexOf('}')
         if ($s -ge 0 -and $e -gt $s) {

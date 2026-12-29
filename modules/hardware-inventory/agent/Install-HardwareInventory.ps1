@@ -44,7 +44,11 @@ function Write-InstallLog([string]$Message) {
 
 try {
   if ($Uninstall) {
-    foreach ($t in @($taskDaily, $taskBoot)) { & schtasks.exe /Delete /TN $t /F 2>&1 | Out-Null }
+    foreach ($t in @($taskDaily, $taskBoot)) {
+        $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        & schtasks.exe /Delete /TN $t /F 2>$null | Out-Null
+        $ErrorActionPreference = $prevEap
+    }
     if (Test-Path -LiteralPath $baseDir) { Remove-Item -LiteralPath $baseDir -Recurse -Force }
     Write-Host 'Hardware Inventory collector removed.'
     exit 0

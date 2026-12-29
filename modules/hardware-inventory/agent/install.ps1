@@ -71,16 +71,22 @@ function Enable-HwiLldpCapture {
     $dism = Join-Path $env:SystemRoot 'System32\dism.exe'
     if (Test-Path -LiteralPath $dism) {
         try {
-            & $dism /online /enable-feature /FeatureName:DataCenterBridging /All /NoRestart /Quiet 2>&1 | Out-Null
+            $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            & $dism /online /enable-feature /FeatureName:DataCenterBridging /All /NoRestart /Quiet 2>$null | Out-Null
+            $ErrorActionPreference = $prevEap
             if ($LASTEXITCODE -eq 0) { $summary.feature = $true }
         } catch { }
         try {
             # Windows 10/11 deliver the LLDP cmdlets through the Rsat.LLDP.Tools capability.
-            & $dism /online /add-capability /CapabilityName:Rsat.LLDP.Tools~~~~0.0.1.0 /NoRestart /Quiet 2>&1 | Out-Null
+            $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            & $dism /online /add-capability /CapabilityName:Rsat.LLDP.Tools~~~~0.0.1.0 /NoRestart /Quiet 2>$null | Out-Null
+            $ErrorActionPreference = $prevEap
         } catch { }
         try {
             # Windows Server delivers the same cmdlets through this RSAT feature.
-            & $dism /online /enable-feature /FeatureName:RSAT-DataCenterBridging-LLDP-Tools /All /NoRestart /Quiet 2>&1 | Out-Null
+            $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            & $dism /online /enable-feature /FeatureName:RSAT-DataCenterBridging-LLDP-Tools /All /NoRestart /Quiet 2>$null | Out-Null
+            $ErrorActionPreference = $prevEap
         } catch { }
     }
     try {

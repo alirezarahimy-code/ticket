@@ -100,8 +100,11 @@ try {
         Copy-Item -LiteralPath $keyPem -Destination $keyTarget -Force
         Push-Location -LiteralPath $apacheDir
         try {
-            & $httpd -t -f conf/httpd.conf 2>&1 | Out-Null
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            & $httpd -t -f conf/httpd.conf 2>$null | Out-Null
             $testCode = $LASTEXITCODE
+            $ErrorActionPreference = $prevEap
         } finally {
             Pop-Location
         }
