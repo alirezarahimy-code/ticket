@@ -672,8 +672,17 @@ function hwi_agent_root_ca_store(string $der): void
     $tmp = tempnam($dir, '.hwi-ca-');
     if ($tmp === false) throw new RuntimeException($error);
     try {
-        if (str_replace('\\', '/', dirname($tmp)) !== str_replace('\\', '/', (string) realpath($dir)) || is_link($target) || @file_put_contents($tmp, $der, LOCK_EX) !== strlen($der)
-            || !@rename($tmp, $target)) throw new RuntimeException($error);
+        $tmpDir = str_replace('\\', '/', (string) dirname($tmp));
+        $realDir = str_replace('\\', '/', (string) realpath($dir));
+        if (strcasecmp($tmpDir, $realDir) !== 0 || is_link($target)) throw new RuntimeException($error);
+        if (@file_put_contents($tmp, $der, LOCK_EX) !== strlen($der)) throw new RuntimeException($error);
+        // On Windows rename() does not always overwrite an existing file, so remove first.
+        if (is_file($target) && !@unlink($target)) throw new RuntimeException($error);
+        if (!@rename($tmp, $target)) {
+            // Fallback for locked/renamed files on Windows.
+            if (!@copy($tmp, $target) || @file_get_contents($target) !== $der) throw new RuntimeException($error);
+            @unlink($tmp);
+        }
     } finally {
         if (is_file($tmp)) @unlink($tmp);
     }

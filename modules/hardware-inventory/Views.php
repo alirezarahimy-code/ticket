@@ -591,6 +591,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         }
         echo '<section class="card" style="padding:16px"><h3>راه‌اندازی خودکار سرور (فقط مدیر)</h3>'
             . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent.</p>'
+            . '<p role="status">پس از «ساخت و نصب گواهی TLS»، گواهی ریشه به‌طور خودکار در بخش بالا شناسایی می‌شود؛ نیازی به بارگذاری دستی آن نیست.</p>'
             . (!empty($lanIps) ? '<p>نشانی IP این سرور: ' . hwi_value_html(implode(', ', $lanIps)) . ' — اگر در «نشانی عمومی HTTPS» از IP استفاده کنید رکورد DNS لازم نیست و گواهی هم با IP SAN ساخته می‌شود.</p>' : '')
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="server_open_https_port">'

@@ -115,17 +115,42 @@ function hwi_server_tls_host_from_input(string $input): string
     return ($first !== false && $first === strrpos($normalized, ':')) ? substr($normalized, 0, $first) : $normalized;
 }
 
-/** Detect the local XAMPP root next to the PHP binary, without a fixed path. */
+/** Detect the local XAMPP root, including when PHP runs as an Apache module. */
 function hwi_server_xampp_root(): string
 {
+    $candidates = [];
     $configured = trim((string) (getenv('HWI_XAMPP_ROOT') ?: ''));
-    if ($configured !== '' && is_dir($configured . '/apache/bin')) return $configured;
-    foreach ([PHP_BINARY, PHP_BINDIR] as $candidate) {
-        if (!is_string($candidate) || $candidate === '') continue;
-        $dir = str_replace('\\', '/', dirname($candidate));
-        if (str_ends_with(strtolower($dir), '/php')) $dir = dirname($dir);
-        if (str_ends_with(strtolower($dir), '/apache')) $dir = dirname($dir);
-        if (is_dir($dir . '/apache/bin')) return rtrim($dir, '/');
+    if ($configured !== '') $candidates[] = $configured;
+    foreach ([PHP_BINARY, PHP_BINDIR] as $source) {
+        if (!is_string($source) || $source === '') continue;
+        $dir = str_replace('\\', '/', $source);
+        if (is_file($source)) $dir = dirname($dir);
+        // Walk up from common locations: php/, apache/bin/, apache/, bin/.
+        for ($i = 0; $i < 4; $i++) {
+            $candidates[] = $dir;
+            $base = basename($dir);
+            if ($base === 'php' || $base === 'bin' || $base === 'apache') {
+                $dir = dirname($dir);
+            } else {
+                break;
+            }
+        }
+    }
+    // The project usually lives in <xampp>/htdocs/<app>, so walk up from this module.
+    $moduleDir = str_replace('\\', '/', __DIR__);
+    $dir = $moduleDir;
+    for ($i = 0; $i < 5; $i++) {
+        $dir = dirname($dir);
+        $candidates[] = $dir;
+    }
+    $seen = [];
+    foreach ($candidates as $candidate) {
+        $candidate = rtrim(str_replace('\\', '/', $candidate), '/');
+        if ($candidate === '' || isset($seen[$candidate])) continue;
+        $seen[$candidate] = true;
+        if (is_dir($candidate . '/apache/bin') && is_file($candidate . '/apache/bin/httpd.exe')) {
+            return $candidate;
+        }
     }
     return '';
 }
