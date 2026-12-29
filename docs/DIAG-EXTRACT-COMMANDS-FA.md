@@ -41,10 +41,10 @@ dir index.php
 ## گام ۲ — اجرای ساده (بدون رمز). **از این شروع کنید**
 
 ```cmd
-C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC
+C:\xampp\php\php.exe tools\diag_extract.php CLIENT-PC
 ```
 
-`BAZRESI-PC` همان نامی است که در پیام خطا آمد.
+`CLIENT-PC` همان نامی است که در پیام خطا آمد.
 
 **چرا مسیر کامل، نه `php`؟** چون XAMPP پیش‌فرض PHP را به `PATH` ویندوز اضافه نمی‌کند. اگر `php` را تایپ کنید، معمولاً `'php' is not recognized` می‌گیرید. `C:\xampp\php\php.exe` همیشه هست.
 
@@ -55,7 +55,7 @@ C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC
 ## گام ۳ — اجرای کامل، با حساب ادمین
 
 ```cmd
-C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC CORP\scanuser
+C:\xampp\php\php.exe tools\diag_extract.php CLIENT-PC CORP\scanuser
 ```
 
 رمز را **پنهان** می‌پرسد (چیزی روی صفحه ظاهر نمی‌شود — طبیعی است، تایپ کنید و Enter).
@@ -69,7 +69,7 @@ C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC CORP\scanuser
 ## گام ۴ — ذخیره و فرستادن
 
 ```cmd
-C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC CORP\scanuser > diag.txt 2>&1
+C:\xampp\php\php.exe tools\diag_extract.php CLIENT-PC CORP\scanuser > diag.txt 2>&1
 ```
 
 فایل `diag.txt` را بفرستید. **رمز در آن نیست** — ابزار هیچ‌جا رمز را چاپ نمی‌کند، و رمز را از خط فرمان هم رد نمی‌کند (از محیط فرآیند می‌رود، که در Task Manager دیده نمی‌شود).
@@ -131,7 +131,7 @@ C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC CORP\scanuser > diag.txt 
 اگر نمی‌خواهید مسیر php را تایپ کنید:
 
 ```cmd
-tools\RUN-DIAG-EXTRACT.bat BAZRESI-PC
+tools\RUN-DIAG-EXTRACT.bat CLIENT-PC
 ```
 
 خودش `C:\xampp\php\php.exe` را پیدا می‌کند.

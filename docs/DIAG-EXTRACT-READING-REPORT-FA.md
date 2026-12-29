@@ -1,6 +1,6 @@
-# خواندن خروجی تشخیص — گزارش واقعی BAZRESI-PC
+# خواندن خروجی تشخیص — گزارش واقعی CLIENT-PC
 
-**نسخه:** ۱.۶۳.۱-r17-ه · **مبنا:** خروجی `diag_extract.php` روی سرور `Patsar.Local`
+**نسخه:** ۱.۶۳.۱-r17-ه · **مبنا:** خروجی `diag_extract.php` روی سرور `example.local`
 
 این سند خروجی واقعی را می‌خواند: چه چیزی درست است، چه چیزی ریشهٔ مشکل است، و دقیقاً چه باید کرد.
 
@@ -11,7 +11,7 @@
 | سنجه | نتیجه | معنا |
 |---|---|---|
 | سیستم‌عامل سرور | Windows 10.0 (Server 2016) | ✅ |
-| عضو دامنه | **Patsar.Local** | ✅ **فرض من غلط بود** — سرور عضو دامنه است |
+| عضو دامنه | **example.local** | ✅ **فرض من غلط بود** — سرور عضو دامنه است |
 | TCP 445 | **باز، ۳–۱۱ ms** | ✅ مسیر SMB از نظر شبکه آماده است |
 | TCP 135 | باز، ۱ ms | ✅ RPC Endpoint Mapper |
 | TCP 5985 | بسته | ❌ WinRM روی مقصد نیست — طبیعی است |
@@ -74,22 +74,22 @@ no logon servers available...
 
 دو علت ممکن، به ترتیب احتمال:
 
-**الف) سرور سامانه کنترل‌کنندهٔ دامنه را نمی‌بیند.** عضو دامنه است (`Patsar.Local`) ولی DC در دسترسش نیست. علامت کلاسیکش: DNS سرور به DNS اینترنت یا روتر اشاره می‌کند، نه به DC.
+**الف) سرور سامانه کنترل‌کنندهٔ دامنه را نمی‌بیند.** عضو دامنه است (`example.local`) ولی DC در دسترسش نیست. علامت کلاسیکش: DNS سرور به DNS اینترنت یا روتر اشاره می‌کند، نه به DC.
 
 آزمون روی سرور سامانه:
 
 ```cmd
-nltest /dsgetdc:patsar.local
+nltest /dsgetdc:example.local
 ```
 
 اگر پاسخ نداد یا خطا داد، همین است.
 
-**ب) نام کاربری حساب دامنه نبود.** در خروجی دوم نوشته بودید `CORP\scanuser` — ولی دامنهٔ واقعی شما **`Patsar.Local`** است، نه `CORP`. آن حساب اصلاً وجود ندارد.
+**ب) نام کاربری حساب دامنه نبود.** در خروجی دوم نوشته بودید `CORP\scanuser` — ولی دامنهٔ واقعی شما **`example.local`** است، نه `CORP`. آن حساب اصلاً وجود ندارد.
 
 آزمون درست:
 
 ```cmd
-C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC Patsar\scanuser
+C:\xampp\php\php.exe tools\diag_extract.php CLIENT-PC DOMAIN\scanuser
 ```
 
 > بخش ۰.۵ ابزار حالا خودش DC را می‌سنجد و اگر پیدا نشد، صریح می‌گوید.
@@ -126,7 +126,7 @@ C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC Patsar\scanuser
 Task Manager → Details → ستون User Name را اضافه کنید → httpd.exe
 ```
 
-**این مهم است:** چون حساب کاربری `PSAdmin` تنها هویت **cmd** شماست، نه هویت Apache. استخراج از پنل با هویت Apache اجرا می‌شود.
+**این مهم است:** چون حساب کاربری `Admin` تنها هویت **cmd** شماست، نه هویت Apache. استخراج از پنل با هویت Apache اجرا می‌شود.
 
 ---
 
@@ -136,11 +136,11 @@ Task Manager → Details → ستون User Name را اضافه کنید → htt
 ۱. INSTALL-UPDATE-FILES.bat C:\xampp\htdocs\ticket
      ← فایل گم‌شده را سر جایش می‌گذارد
 
-۲. C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC Patsar\scanuser
+۲. C:\xampp\php\php.exe tools\diag_extract.php CLIENT-PC DOMAIN\scanuser
      ← با نام دامنهٔ درست، و بخش ۴ این بار اجرا می‌شود
 
 ۳. اگر بخش ۴ «موفق» شد → روش SMB کار می‌کند؛ از پنل استخراج کنید
-   اگر «ناموفق» شد → حساب Patsar\scanuser روی BAZRESI-PC در Administrators نیست
+   اگر «ناموفق» شد → حساب DOMAIN\scanuser روی CLIENT-PC در Administrators نیست
 ```
 
 **نکتهٔ کلیدی:** اگر بخش ۴ سبز شود، استخراج از پنل هم کار می‌کند — حتی با Apache که هویتش LocalSystem یا هر چیز دیگر است، چون SMB با اعتبارنامة خودتان به مقصد وصل می‌شود.
@@ -156,7 +156,7 @@ SMB باز است. پس اگر فایل `collect_via_smb.ps1` سر جایش با
 اگر بعد از گام ۱ سبز نشدند، برای یکی از آن‌ها:
 
 ```cmd
-C:\xampp\php\php.exe tools\diag_extract.php PC-023 Patsar\scanuser
+C:\xampp\php\php.exe tools\diag_extract.php PC-023 DOMAIN\scanuser
 ```
 
 بخش ۴ می‌گوید حساب ادمین محلی هست یا نه — همان شرطی که TNI هم دارد.

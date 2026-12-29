@@ -763,8 +763,8 @@ Deploy-ToDomain.ps1 : The term 'Get-GPO' is not recognized as the name of a cmdl
 و `gpmc.msc` هم روی آن سرور اجرا نمی‌شد (ابزارهای مدیریت GPO نصب نیستند).
 هم‌چنین در خروجی، خط نسخه با یک خط خالی اضافه چاپ شد
 (`(نسخه 1.63.13` + خط بعد `)`) و در پیام `config.php` مسیر با **دو** بک‌اسلش
-چاپ شد (`'inbox_dir' => '\\NER-PC-IT\hwi-inbox$'`) که در PHP یعنی یک بک‌اسلش؛
-مقدار درست **چهار** بک‌اسلش است (`'\\\\NER-PC-IT\hwi-inbox$'`).
+چاپ شد (`'inbox_dir' => '\\SRV-INVENTORY\hwi-inbox$'`) که در PHP یعنی یک بک‌اسلش؛
+مقدار درست **چهار** بک‌اسلش است (`'\\\\SRV-INVENTORY\hwi-inbox$'`).
 
 ### ۲۷.۱ `Deploy-ToDomain.ps1` بدون ماژول GroupPolicy هم تمام می‌شود
 
@@ -788,8 +788,8 @@ Deploy-ToDomain.ps1 : The term 'Get-GPO' is not recognized as the name of a cmdl
 - `docs/HARDWARE-INVENTORY-EXACT-STEPS-FA.md`: گام ۳ حالا ماژول `GroupPolicy` را هم
   بررسی می‌کند و فرمان‌های نصبش را دارد؛ گام ۵ پیام زرد نبودن ماژول را توضیح می‌دهد؛
   گام ۸ («اضافه کردن اسکریپت به GPO») دستور ساخت دستی GPO را دارد؛ همهٔ
-  مسیرهای `\\SERVER\...` به نام واقعی سرور `NER-PC-IT` تغییر کرد.
-- `docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md`: `srv-ticket` → `NER-PC-IT`.
+  مسیرهای `\\SERVER\...` به نام واقعی سرور `SRV-INVENTORY` تغییر کرد.
+- `docs/HARDWARE-INVENTORY-STEP-BY-STEP-FA.md`: `srv-ticket` → `SRV-INVENTORY`.
 - `docs/HARDWARE-INVENTORY-MASS-DEPLOY-FA.md`: یادداشت نصب GPMC زیر «نشانهٔ موفقیت».
 - نگهبان: `tests/test_hwi_release_r3_static.py` (۹ بررسی تازه برای همین رخداد).
 - `rev` از `20261214-r3` به `20261214-r4` رفت.

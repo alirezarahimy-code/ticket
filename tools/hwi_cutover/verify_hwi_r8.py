@@ -16,7 +16,7 @@ def verify(path):
         names = z.namelist()
         m = json.loads(z.read('manifest.json'))
         assert len(set(names)) == len(names) and z.testzip() is None
-        assert (m['version'], m['requires_version'], m['revision']) == ('1.63.13','1.63.12','complete-hwi-r20')
+        assert (m['version'], m['requires_version'], m['revision']) == ('1.63.13','1.63.12','complete-hwi-r21')
         ids = ['053','044','045','046','047','048','049','050','052']
         assert [f[:3] for f in m['migrations']] == ids
         assert m['files'] == sorted(m['sha256'])

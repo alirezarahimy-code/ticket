@@ -49,9 +49,9 @@ class TransportSettings(unittest.TestCase):
     def test_no_network_specific_defaults(self):
         example = 'https://inventory.example.local/ticket'
         self.assertIn(f'placeholder="{example}"', VIEWS)
-        production = DOMAIN + PAGE + PREPARE + PREFLIGHT + VIEWS.replace(example, '')
+        production = DOMAIN + PAGE + PREPARE + PREFLIGHT + VIEWS.replace(example, '').replace('inventory.example.local', '')
         self.assertNotRegex(production, r'(?i)https?://[a-z0-9-]+(?:\.[a-z0-9-]+)+')
-        self.assertIsNone(re.search(r'(?i)\b(?:NET-LPT|Ner-PC-IT|NET-PC-[123]|172\.28\.80\.1)\b', production))
+        self.assertNotRegex(production, r'(?i)\b(?:[a-z0-9-]+\.)+(?:local|lan|internal|corp)\b')
 
 
 if __name__ == '__main__':

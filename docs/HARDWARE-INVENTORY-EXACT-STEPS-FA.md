@@ -48,14 +48,13 @@
 فایل بسته و فایل `.sha256` کنارش را در پوشهٔ Downloads بگذارید. بعد:
 
 ```
-▶️ $zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip"
+▶️ $zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-complete-hwi-r21.zip"
 ▶️ (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 ▶️ (Get-Content "$zip.sha256") -split '\s+' | Select-Object -First 1
 ▶️ (Get-Item $zip).Length
 ```
 
-> فقط r6 را از artifact انتشار/CI دریافت کنید. r5 بستهٔ قدیمی است و شامل سخت‌سازی
-> ACL و فایل اجرایی Agent نیست؛ اگر r6 و فایل `.sha256` آن هنوز منتشر نشده‌اند، نصب را متوقف کنید.
+> فقط بستهٔ نهایی و فایل `.sha256` کنارش را از منبع تحویلی رسمی دریافت کنید. اگر هش ZIP با فایل `.sha256` برابر نیست، نصب را متوقف کنید.
 
 ✅ خط اول و خط دوم باید **دقیقاً یکی** باشند (هر دو ۶۴ کاراکتر هگز).
 خط سوم فقط حجم است؛ همین که فایلی با این حجم ساخته شد کافی است.
@@ -226,8 +225,8 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 [HWI] ساخته شد: C:\hwi-inbox
 [HWI] Collector و نصب کننده در پوشه ابزار کپی شدند.
 [HWI] مجوزها تنظیم شدند: Inbox فقط برای گروه مجاز، بدون خواندن/فهرست/حذف.
-[HWI] اشتراک ساخته شد: \\NER-PC-IT\hwi-tools$
-[HWI] اشتراک ساخته شد: \\NER-PC-IT\hwi-inbox$
+[HWI] اشتراک ساخته شد: \\SRV-INVENTORY\hwi-tools$
+[HWI] اشتراک ساخته شد: \\SRV-INVENTORY\hwi-inbox$
 === ساخت GPO ===
 [HWI] GPO ساخته شد: Ticket Hardware Inventory Collector
 ```
@@ -270,10 +269,10 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 داخل آرایهٔ اصلی `return [` این خط را اضافه کنید:
 
 ```php
-'hardware_inventory' => ['inbox_dir' => '\\\\NER-PC-IT\\hwi-inbox$'],
+'hardware_inventory' => ['inbox_dir' => '\\\\SRV-INVENTORY\\hwi-inbox$'],
 ```
 
-> به‌جای `NER-PC-IT` نام واقعی سرور را بگذارید (همان که `$env:COMPUTERNAME` می‌دهد).
+> به‌جای `SRV-INVENTORY` نام واقعی سرور را بگذارید (همان که `$env:COMPUTERNAME` می‌دهد).
 > در PHP هر `\` باید دوبار نوشته شود، پس چهار بک‌اسلش ابتدای مسیر می‌شود.
 
 برای اطمینان از نام:
@@ -291,7 +290,7 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 ▶️ cd "$ROOT"
 ▶️ C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"
 ```
-✅ باید `\\NER-PC-IT\hwi-inbox$` چاپ شود — نه یک مسیر `C:\...`
+✅ باید `\\SRV-INVENTORY\hwi-inbox$` چاپ شود — نه یک مسیر `C:\...`
 
 ---
 
@@ -322,9 +321,9 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 | فیلد | مقدار دقیق |
 |---|---|
 | **Script Name** | `powershell.exe` |
-| **Script Parameters** | `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "\\NER-PC-IT\hwi-tools$\Install-HardwareInventory.ps1" -ToolsShare "\\NER-PC-IT\hwi-tools$" -InboxPath "\\NER-PC-IT\hwi-inbox$" -DailyAt 12:30` |
+| **Script Parameters** | `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "\\SRV-INVENTORY\hwi-tools$\Install-HardwareInventory.ps1" -ToolsShare "\\SRV-INVENTORY\hwi-tools$" -InboxPath "\\SRV-INVENTORY\hwi-inbox$" -DailyAt 12:30` |
 
-> اگر نام سرور شما `NER-PC-IT` نیست، آن را با نام واقعی عوض کنید. **هر سه** جای مسیر.
+> اگر نام سرور شما `SRV-INVENTORY` نیست، آن را با نام واقعی عوض کنید. **هر سه** جای مسیر.
 
 `OK` ← `OK` ← پنجرهٔ Edit را ببندید
 
@@ -390,7 +389,7 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 **در مرورگر روی SERVER**
 
 ```
-▶️ Start-Process "http://localhost/ticket/hardware-inventory.php?view=computers"
+▶️ Start-Process "https://YOUR-TICKET-HOST/ticket/hardware-inventory.php?view=computers"
 ```
 
 در صفحه: دکمهٔ **«دریافت و پردازش شناسنامه‌ها»** را بزنید.
@@ -468,13 +467,13 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 
 | گام | کجا | دستور | چه باید ببینید |
 |---:|---|---|---|
-| ۱ | SERVER | مقایسهٔ هش فایل بسته با فایل `ticket-update-1.63.13-hardware-inventory-cumulative-20261204-r6.zip.sha256` و نصب بسته | `Get-Content "$ROOT\VERSION"` = `1.63.13` |
+| ۱ | SERVER | مقایسهٔ هش فایل بسته با فایل `ticket-update-1.63.13-complete-hwi-r21.zip.sha256` و نصب بسته | `Get-Content "$ROOT\VERSION"` = `1.63.13` |
 | ۲ | SERVER | `Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"` و `Test-Path "$ROOT\tools\hardware-inventory\Test-PowerShellFiles.ps1"` و بعد `.\tools\hardware-inventory\Test-PowerShellFiles.ps1` | دو `True` و خط `0 problems` |
 | ۳ | SERVER | `Get-Module -ListAvailable -Name ActiveDirectory \| Select-Object Name, Version` و `Get-Module -ListAvailable -Name GroupPolicy \| Select-Object Name, Version` | خط `ActiveDirectory`؛ برای ساخت GPO: خط `GroupPolicy`؛ اگر نبود `Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0` |
 | ۴ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -CollectorGroup "CORP\HWI-Collectors" -InboxServiceAccount "SYSTEM" -WhatIf` | بدون خط `متوقف شد` |
 | ۵ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP"` | دو خط `اشتراک ساخته شد` |
 | ۶ | SERVER | `Get-SmbShare -Name 'hwi-tools$','hwi-inbox$' \| Format-Table Name, Path` | دو خط: `hwi-tools$` و `hwi-inbox$` |
-| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache + `C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"` | `\\NER-PC-IT\hwi-inbox$` |
+| ۷ | SERVER | ویرایش `config.php` + ری‌استارت Apache + `C:\xampp\php\php.exe -r "require 'bootstrap.php'; echo hwi_inbox_dir(), PHP_EOL;"` | `\\SRV-INVENTORY\hwi-inbox$` |
 | ۸ | SERVER | `gpmc.msc` ← ۷ کلیک (جدول گام ۸)؛ اگر GPO نبود: راست‌کلیک Group Policy Objects ← New | خط `powershell.exe` در Startup |
 | ۹ | SERVER | Link GPO به OU رایانه‌ها | آیکون لینک زیر OU |
 | ۱۰ | SERVER | `$pcs = (Get-ADComputer -Filter 'Enabled -eq $true' -SearchBase 'OU=Workstations,OU=Corp,DC=corp,DC=local').Name` سپس `Invoke-Command -ComputerName $pcs -ScriptBlock { gpupdate /force } -ThrottleLimit 30 -ErrorAction SilentlyContinue` | خط `Updating policy...` برای هر رایانهٔ روشن |

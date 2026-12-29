@@ -17,7 +17,7 @@
 **باگ بود — رفع شد و آزمون زنده دارد.**
 
 ```
-bazresi-pc 192.168.1.65 00-1A-2B-3C-4D-5E  →  bazresi-pc
+client-pc 192.168.1.65 00-1A-2B-3C-4D-5E  →  client-pc
 MAC تنها                                  →  «نام ثبت نشده»
 MBA4-01 / PC-12AB34CD                     →  دست‌نخورده
 ```
@@ -123,13 +123,13 @@ INSTALL-UPDATE-FILES.bat C:\xampp\htdocs\ticket
 ```
 
 ```cmd
-C:\xampp\php\php.exe tools\diag_extract.php BAZRESI-PC Patsar\scanuser
+C:\xampp\php\php.exe tools\diag_extract.php CLIENT-PC DOMAIN\scanuser
 ```
 
 بخش ۴ باید بگوید:
 
 ```
-✓ بازکردن \\BAZRESI-PC\C$    موفق — حساب روی این مقصد ادمین محلی است
+✓ بازکردن \\CLIENT-PC\C$    موفق — حساب روی این مقصد ادمین محلی است
 ✓ ساخت C:\ITSM               موفق — یعنی روش دوم SMB قابل اجراست
 ```
 

@@ -131,7 +131,7 @@ class DeployWithoutGroupPolicyModuleTests(unittest.TestCase):
         text = EXACT.read_text(encoding="utf-8")
         self.assertIn("Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0", text)
         self.assertIn("Install-WindowsFeature GPMC", text)
-        self.assertIn("NER-PC-IT", text)
+        self.assertIn("SRV-INVENTORY", text)
         self.assertNotIn("\\\\SERVER\\\\hwi-inbox$", text)
 
     def test_docs_do_not_show_a_two_backslash_php_path(self) -> None:
