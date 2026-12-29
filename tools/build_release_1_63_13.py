@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build HWI R21 (final delivery, portable) from pinned R16, optionally with a Windows SDK 10 publish."""
+"""Build HWI R22 (final delivery, portable) from pinned R16, optionally with a Windows SDK 10 publish."""
 import argparse
 import hashlib
 import json
@@ -24,12 +24,13 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 BASE = '2197aebbc07686152f39273631c2c0349f41bc903e0c538c9ec06a0be767c628'
-REVISION = 'r21'
+REVISION = 'r22'
 NAME = f'ticket-update-1.63.13-complete-hwi-{REVISION}.zip'
 STATUS = 'FINAL'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
          'test_hardware_inventory_entry_points_static.py', 'test_hwi_release_r3_static.py',
          'test_hwi_one_line_collector_static.py',
+         'test_hwi_server_automation_static.py',
          'test_release_1_63_13_hardware_inventory_cumulative.py',
          'test_hwi_trusted_proxy_runtime.php', 'test_hwi_agent_offline_status.php',
          'test_cd_dvd_exit_sheet_required_static.py', 'test_cd_dvd_reusable_serial_and_history_separator.py',
@@ -84,7 +85,7 @@ def build(base, out, stage, agent_publish=None):
     def patch(path, old, new):
         files[path] = replace_once(files[path].decode(), old, new).encode()
     files['00-INSTALL-1.63.13-FA.txt'] = (
-        'راهنمای نصب سریع — Hardware Inventory 1.63.13 — بستهٔ R21\n\n'
+        'راهنمای نصب سریع — Hardware Inventory 1.63.13 — بستهٔ R22\n\n'
         'راهنمای کامل ۰ تا ۱۰۰ نصب و استفاده در فایل 00-INSTALL-GUIDE-FA.md (ریشهٔ بسته) و\n'
         'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md قرار دارد. این بسته به هیچ دامنه یا شبکهٔ خاصی وابسته نیست.\n\n'
         '۱. از فایل‌ها و پایگاه‌داده پشتیبان بگیرید و ابتدا روی محیط آزمایشی بررسی کنید.\n'
@@ -117,6 +118,10 @@ def build(base, out, stage, agent_publish=None):
         'api/hardware-inventory.php',
         PREFIX + 'TrustedProxy.php', PREFIX + 'RateLimit.php',
         PREFIX + 'AgentSigning.php', PREFIX + 'ExtractionReadiness.php',
+        PREFIX + 'ServerSetup.php',
+        PREFIX + 'agent/Enable-HwiServerFirewall.ps1',
+        PREFIX + 'agent/Install-HwiServerTls.ps1',
+        PREFIX + 'agent/Sign-HwiAgentServer.ps1',
         PREFIX + 'agent/Set-HwiFirewall.ps1', PREFIX + 'agent/Sign-InternalAgent.ps1',
         PREFIX + 'agent/Generate-ServerTlsCertificate.ps1',
         PREFIX + 'agent/Collect-HardwareInventory.ps1', PREFIX + 'agent/Install-HardwareInventory.ps1',
@@ -149,9 +154,9 @@ def build(base, out, stage, agent_publish=None):
     nl = chr(10)
     files['tools/release-1.63.13-files.txt'] = (release_header + nl + nl.join(sorted(files)) + nl).encode('utf-8')
     manifest.update(name=NAME[:-4], revision=f'complete-hwi-{REVISION}', release_status=STATUS,
-                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 and a valid Authenticode signature (no timestamp).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Final delivery R21: portable for any domain or network (no test-environment identifiers in code, tests, docs or previews), signed Agent and collectors, in-app TLS certificate and Agent signing, selected-host deployment, 79-field profiles, handover form, complete 0-to-100 install/usage guide and all attachments. No new migrations.'),
+                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 and a valid Authenticode signature (no timestamp).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Final delivery R22: restored in-app admin server automation (TCP 443 firewall, TLS certificate install, Agent signing) with all required files included; portable for any domain or network (no test-environment identifiers in code, tests, docs or previews), signed Agent and collectors, in-app TLS certificate and Agent signing, selected-host deployment, 79-field profiles, handover form, complete 0-to-100 install/usage guide and all attachments. No new migrations.'),
                     agent_provenance=source, agent_transport_settings=True,
-                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — تحویل نهایی HWI R21',
+                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — تحویل نهایی HWI R22',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})
     stage = Path(stage)
     for p, data in files.items():

@@ -70,5 +70,19 @@ class ServerAutomation(unittest.TestCase):
         self.assertIn('رکورد DNS لازم نیست', VIEWS)
 
 
+    def test_release_builder_packages_every_server_automation_file(self):
+        builder = (ROOT / 'tools/build_release_1_63_13.py').read_text(encoding='utf-8')
+        for rel in (
+            'modules/hardware-inventory/ServerSetup.php',
+            'modules/hardware-inventory/agent/Enable-HwiServerFirewall.ps1',
+            'modules/hardware-inventory/agent/Install-HwiServerTls.ps1',
+            'modules/hardware-inventory/agent/Sign-HwiAgentServer.ps1',
+            'tests/test_hwi_server_automation_static.py',
+        ):
+            # Builder lists module paths relative to the modules prefix and tests by file name.
+            needle = rel.split('modules/hardware-inventory/')[-1] if rel.startswith('modules/') else rel.split('/')[-1]
+            self.assertIn(needle, builder, f'{rel} must be included in the cumulative release package')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -48,7 +48,7 @@
 فایل بسته و فایل `.sha256` کنارش را در پوشهٔ Downloads بگذارید. بعد:
 
 ```
-▶️ $zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-complete-hwi-r21.zip"
+▶️ $zip = "$env:USERPROFILE\Downloads\ticket-update-1.63.13-complete-hwi-r22.zip"
 ▶️ (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 ▶️ (Get-Content "$zip.sha256") -split '\s+' | Select-Object -First 1
 ▶️ (Get-Item $zip).Length
@@ -467,7 +467,7 @@ Collector Inbox به‌طور پیش‌فرض خاموش است و JSON آن ا�
 
 | گام | کجا | دستور | چه باید ببینید |
 |---:|---|---|---|
-| ۱ | SERVER | مقایسهٔ هش فایل بسته با فایل `ticket-update-1.63.13-complete-hwi-r21.zip.sha256` و نصب بسته | `Get-Content "$ROOT\VERSION"` = `1.63.13` |
+| ۱ | SERVER | مقایسهٔ هش فایل بسته با فایل `ticket-update-1.63.13-complete-hwi-r22.zip.sha256` و نصب بسته | `Get-Content "$ROOT\VERSION"` = `1.63.13` |
 | ۲ | SERVER | `Test-Path "$ROOT\tools\hardware-inventory\Deploy-ToDomain.ps1"` و `Test-Path "$ROOT\tools\hardware-inventory\Test-PowerShellFiles.ps1"` و بعد `.\tools\hardware-inventory\Test-PowerShellFiles.ps1` | دو `True` و خط `0 problems` |
 | ۳ | SERVER | `Get-Module -ListAvailable -Name ActiveDirectory \| Select-Object Name, Version` و `Get-Module -ListAvailable -Name GroupPolicy \| Select-Object Name, Version` | خط `ActiveDirectory`؛ برای ساخت GPO: خط `GroupPolicy`؛ اگر نبود `Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0` |
 | ۴ | SERVER | `.\Deploy-ToDomain.ps1 -DomainNetbios "CORP" -CollectorGroup "CORP\HWI-Collectors" -InboxServiceAccount "SYSTEM" -WhatIf` | بدون خط `متوقف شد` |

@@ -59,6 +59,7 @@ function hwi_behavior_script(): string
 /** Single source of truth for HTTPS; forwarded headers count only from a configured proxy. */
 require_once __DIR__ . '/TrustedProxy.php';
 require_once __DIR__ . '/AgentSigning.php';
+require_once __DIR__ . '/ServerSetup.php';
 
 function hwi_is_https(): bool
 {
@@ -568,9 +569,83 @@ function hardware_inventory_render_page(): never
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
-        if (in_array($hwiAction, ['server_open_https_port', 'server_install_tls', 'server_sign_agent'], true)) {
+        if ($hwiAction === 'server_open_https_port') {
             require_permission('hardware_inventory.manage');
-            flash('error', 'عملیات مدیریتی سرور از پنل غیرفعال است.');
+            if (!hwi_is_https()) {
+                flash('error', 'تغییر فایروال سرور فقط از اتصال HTTPS مجاز است.');
+                header('Location: hardware-inventory.php?view=settings', true, 303);
+                exit;
+            }
+            try {
+                $portResult = hwi_server_open_https_port();
+                hwi_audit_log($viewer, 'hardware_inventory_server_port_opened', [
+                    'ports' => array_values((array) ($portResult['ports'] ?? [443])),
+                    'created' => array_values((array) ($portResult['created'] ?? [])),
+                ]);
+                flash('success', 'قانون فایروال ورودی TCP 443 روی سرور فعال است.');
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'باز کردن پورت ۴۴۳ انجام نشد.');
+            }
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'server_install_tls') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'نصب گواهی TLS فقط از اتصال HTTPS مجاز است.');
+                header('Location: hardware-inventory.php?view=settings', true, 303);
+                exit;
+            }
+            try {
+                $tlsInput = trim((string) ($_POST['tls_host'] ?? ''));
+                if ($tlsInput === '') {
+                    try { $tlsInput = hwi_agent_host_configured(); } catch (Throwable) { $tlsInput = ''; }
+                }
+                if ($tlsInput === '') throw new RuntimeException('نام میزبان یا IP سرور را برای گواهی وارد کنید.');
+                $tlsHost = hwi_server_tls_host_from_input($tlsInput);
+                $tlsResult = hwi_server_install_tls($tlsInput);
+                save_setting('hwi_agent_root_ca', '');
+                if (function_exists('setting_forget_cache')) setting_forget_cache();
+                $tlsBound = !empty($tlsResult['bound']);
+                hwi_audit_log($viewer, 'hardware_inventory_server_tls_installed', [
+                    'host' => $tlsHost,
+                    'thumbprint' => (string) ($tlsResult['thumbprint'] ?? ''),
+                    'bound' => $tlsBound,
+                ]);
+                flash($tlsBound ? 'success' : 'warning', $tlsBound
+                    ? 'گواهی TLS ساخته و در Apache نصب شد؛ Apache چند ثانیه بعد راه‌اندازی مجدد می‌شود و گواهی ریشه هم ذخیره شد.'
+                    : 'گواهی ساخته و به‌عنوان گواهی ریشه ذخیره شد؛ Apache/XAMPP پیدا نشد، گواهی را دستی به وب‌سرور بدهید.');
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'نصب گواهی TLS انجام نشد.');
+            }
+            header('Location: hardware-inventory.php?view=settings', true, 303);
+            exit;
+        }
+        if ($hwiAction === 'server_sign_agent') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'امضای Agent فقط از اتصال HTTPS مجاز است.');
+                header('Location: hardware-inventory.php?view=settings', true, 303);
+                exit;
+            }
+            try {
+                $signResult = hwi_server_sign_agent();
+                $signThumbprint = strtoupper((string) ($signResult['thumbprint'] ?? ''));
+                if (!preg_match('/^[0-9A-F]{40}$/D', $signThumbprint)) {
+                    throw new RuntimeException('شناسهٔ گواهی امضا معتبر نیست.');
+                }
+                save_setting('hwi_agent_signer_thumbprint', $signThumbprint);
+                if (function_exists('setting_forget_cache')) setting_forget_cache();
+                hwi_audit_log($viewer, 'hardware_inventory_agent_signed', [
+                    'thumbprint' => $signThumbprint,
+                    'already_signed' => !empty($signResult['already_signed']),
+                ]);
+                flash('success', !empty($signResult['already_signed'])
+                    ? 'Agent از قبل با همین گواهی امضا شده است.'
+                    : 'Agent امضا شد و گواهی عمومی امضاکننده ذخیره شد؛ در نصب خودکار روی مقصدها هم توزیع می‌شود.');
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'امضای Agent انجام نشد.');
+            }
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
