@@ -501,6 +501,10 @@ try {
             $wmiError = $_.Exception.Message
             # If the SYSTEM task was never created, let the normal (WinRM) path clean the staging folder.
             if ($wmiError -like 'WMI_PROCESS:*') { $skipOuterCleanup = $false }
+            # A task that ran and reported a failure (preflight, install, timeout) must be
+            # surfaced: without this rethrow the script exited 0 with no output and the
+            # caller could only show a generic error instead of the real reason.
+            if ($wmiError -notlike 'WMI_PROCESS:*') { throw }
         }
     }
     # WinRM is only a fallback when WMI itself could not be used (port 135 closed or

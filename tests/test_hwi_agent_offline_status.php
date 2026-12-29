@@ -2,7 +2,7 @@
 declare(strict_types=1);
 function setting(string $key, string $default): string { return $GLOBALS['settings'][$key] ?? $default; }
 require dirname(__DIR__) . '/modules/hardware-inventory/DomainIntegration.php';
-require dirname(__DIR__) . '/modules/hardware-inventory/AgentSigning.php';
+require_once dirname(__DIR__) . '/modules/hardware-inventory/AgentSigning.php';
 require dirname(__DIR__) . '/modules/hardware-inventory/ExtractionReadiness.php';
 function check(bool $ok, string $label): void { if (!$ok) throw new RuntimeException($label); echo "PASS: $label\n"; }
 $settings = [];

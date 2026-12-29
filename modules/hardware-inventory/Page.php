@@ -1109,8 +1109,10 @@ function hardware_inventory_render_page(): never
         hwi_excel_download('hardware-profile-' . $selectedId . '.xlsx', 'شناسنامه سخت‌افزاری', ['بخش', 'عنوان فیلد', 'مقدار', 'روش تکمیل', 'وضعیت برداشت'], $exportRows, [2]); // ستون «مقدار» (سریال و مدل) لاتین می‌ماند
     }
 
-    render_header('موجودی سخت‌افزار و نرم‌افزار', $viewer);
-    echo hwi_styles();
+    // One-time secrets and result cards must be consumed BEFORE render_header():
+    // render_header() closes the session to release its lock, so an unset() made
+    // afterwards is never saved. A token left in the session this way was shown
+    // again on every later page view instead of exactly once.
     $hwiCanShowSecrets = hwi_is_https();
     $domainTokens = $hwiCanShowSecrets ? ($_SESSION['hwi_agent_tokens_once'] ?? []) : [];
     if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_tokens_once']);
@@ -1118,6 +1120,12 @@ function hardware_inventory_render_page(): never
     unset($_SESSION['hwi_deploy_results_once']);
     $registrationErrorsOnce = $_SESSION['hwi_domain_registration_errors_once'] ?? [];
     unset($_SESSION['hwi_domain_registration_errors_once']);
+    $oneTimeToken = $hwiCanShowSecrets ? ($_SESSION['hwi_agent_token_once'] ?? null) : null;
+    if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_token_once']);
+    $inboxResults = $_SESSION['hwi_inbox_results_once'] ?? null;
+    unset($_SESSION['hwi_inbox_results_once']);
+    render_header('موجودی سخت‌افزار و نرم‌افزار', $viewer);
+    echo hwi_styles();
     if (is_array($registrationErrorsOnce) && $registrationErrorsOnce !== []) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>موارد ردشده در ثبت Agent</h2><ul>';
         foreach ($registrationErrorsOnce as $registrationError) {
@@ -1156,9 +1164,6 @@ function hardware_inventory_render_page(): never
             $_SESSION['hwi_domain_computers'] = $domainComputers;
         }
     }
-    // One-shot result of the last inbox import; read once and cleared so a refresh does not repeat it.
-    $inboxResults = $_SESSION['hwi_inbox_results_once'] ?? null;
-    unset($_SESSION['hwi_inbox_results_once']);
     echo hwi_tabs('computers');
     echo hwi_behavior_script();
 
@@ -1387,8 +1392,6 @@ function hardware_inventory_render_page(): never
             echo '</tbody></table></div></section>';
         }
     }
-    $oneTimeToken = $hwiCanShowSecrets ? ($_SESSION['hwi_agent_token_once'] ?? null) : null;
-    if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_token_once']);
     if (is_array($oneTimeToken) && !empty($oneTimeToken['token'])) {
         echo '<section class="card" style="padding:18px;margin:14px 0;border:1px solid var(--border,#ddd)"><h2>توکن Agent — فقط همین یک‌بار</h2><p>شناسه Agent: <code>' . e((string) ($oneTimeToken['uuid'] ?? '')) . '</code></p><p>توکن را در نصب Agent وارد و در محل امن نگهداری کنید؛ بعد از بستن این صفحه قابل بازیابی نیست.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="hwi-agent-token-once" type="text" readonly dir="ltr" data-fa-digits="off" value="' . e((string) $oneTimeToken['token']) . '" style="min-width:min(100%,520px);flex:1"><button class="button secondary" type="button" data-hwi-copy="hwi-agent-token-once">کپی توکن</button></div></section>';
     } elseif (!$hwiCanShowSecrets && (!empty($_SESSION['hwi_agent_token_once']) || !empty($_SESSION['hwi_agent_tokens_once']))) {

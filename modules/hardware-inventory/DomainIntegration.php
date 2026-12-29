@@ -693,6 +693,51 @@ function hwi_domain_agent_endpoint(): string
     return hwi_agent_endpoint_normalize('https://' . hwi_agent_request_host() . rtrim(dirname($script), '/'));
 }
 
+/**
+ * UUID of an Agent that is already installed on the target, read from its published
+ * appsettings.json over the administrative share (C$). Deployments run with the web
+ * server's Windows identity, so this only succeeds when that identity can read the
+ * target's C$ share; an empty answer simply falls back to the normal enrollment.
+ */
+function hwi_domain_installed_agent_id(string $hostname): string
+{
+    if (!preg_match('/^[A-Za-z0-9._-]{1,190}$/D', $hostname)) return '';
+    $path = '\\\\' . $hostname . '\\C$\\Program Files\\TicketHardwareInventory\\appsettings.json';
+    $raw = @file_get_contents($path, false, null, 0, 65537);
+    if (!is_string($raw) || $raw === '') return '';
+    $config = json_decode($raw, true);
+    $id = is_array($config) ? strtolower(trim((string) ($config['Inventory']['AgentId'] ?? ''))) : '';
+    return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D', $id) ? $id : '';
+}
+
+/**
+ * Keep the identity of an Agent that is already installed on a computer. When the
+ * module database was rebuilt or the computer was registered again from AD, the new
+ * row carries a fresh UUID while the installed Agent still uses its original one, and
+ * its installer rightly refuses to move the offline queue to a different identity.
+ * Adopting the installed UUID before the token is rotated lets the normal upgrade
+ * path run and preserves queued snapshots; the UUID must not belong to another row.
+ */
+function hwi_domain_adopt_installed_identity(string $hostname, int $actorId): void
+{
+    $installedId = hwi_domain_installed_agent_id($hostname);
+    if ($installedId === '') return;
+    $pdo = db();
+    try {
+        $find = $pdo->prepare('SELECT id, agent_uuid FROM hardware_inventory_agents WHERE hostname = ? LIMIT 1');
+        $find->execute([$hostname]);
+        $row = $find->fetch(PDO::FETCH_ASSOC);
+        if (!$row || strtolower((string) $row['agent_uuid']) === $installedId) return;
+        $taken = $pdo->prepare('SELECT id FROM hardware_inventory_agents WHERE agent_uuid = ? AND id <> ? LIMIT 1');
+        $taken->execute([$installedId, (int) $row['id']]);
+        if ($taken->fetchColumn() !== false) return;
+        $pdo->prepare('UPDATE hardware_inventory_agents SET agent_uuid = ? WHERE id = ?')->execute([$installedId, (int) $row['id']]);
+        hwi_record_event($pdo, (int) $row['id'], 'agent_identity_adopted_from_installed', ['hostname' => $hostname, 'installed_agent_uuid' => $installedId], $actorId ?: null);
+    } catch (Throwable $e) {
+        if (function_exists('app_error_log')) app_error_log('[hardware-inventory] installed identity adoption failed (' . get_class($e) . ').');
+    }
+}
+
 /** Deploy and start the persistent Agent only on checked, verified, reachable hosts. */
 function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, array $user): array
 {
@@ -772,6 +817,12 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
         else $offline[] = ['hostname'=>(string)$row['hostname'],'status'=>'offline','message'=>'در شبکه پاسخ نداد؛ نصب و استخراج اجرا نشد.'];
     }
     if ($onlineHosts === []) return ['results'=>$offline,'tokens'=>[],'online'=>0,'offline'=>count($offline)];
+
+    // An Agent that is already installed keeps its identity (and offline queue) even
+    // when the module row was created again from AD with a new UUID.
+    foreach ($onlineHosts as $onlineHost) {
+        hwi_domain_adopt_installed_identity((string) $onlineHost, (int) ($user['id'] ?? 0));
+    }
 
     $registration = hwi_domain_register_selected($onlineHosts, $user, true);
     $tokensByHost = [];
