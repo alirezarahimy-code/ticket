@@ -582,26 +582,8 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . ($transportWarning !== '' ? '<p role="status">' . e($transportWarning) . '</p>' : '')
             . ($endpoint !== '' && $root === '' ? '<p role="status">رایانه‌ها ممکن است گواهی را نپذیرند؛ گواهی ریشه را بارگذاری کنید.</p>' : '')
             . '</section>';
-        $lanIps = function_exists('hwi_server_lan_addresses') ? hwi_server_lan_addresses() : [];
-        $tlsHostValue = '';
-        try {
-            if ($effectiveHost !== '') $tlsHostValue = hwi_server_tls_host_from_input($effectiveHost);
-        } catch (Throwable) {
-            $tlsHostValue = '';
-        }
-        echo '<section class="card" style="padding:16px"><h3>راه‌اندازی خودکار سرور (فقط مدیر)</h3>'
-            . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent.</p>'
-            . (!empty($lanIps) ? '<p>نشانی IP این سرور: ' . hwi_value_html(implode(', ', $lanIps)) . ' — اگر در «نشانی عمومی HTTPS» از IP استفاده کنید رکورد DNS لازم نیست و گواهی هم با IP SAN ساخته می‌شود.</p>' : '')
-            . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
-            . '<input type="hidden" name="hwi_action" value="server_open_https_port">'
-            . '<button type="submit" class="button secondary" data-hwi-confirm="قانون فایروال ورودی TCP 443 روی همین سرور اضافه شود؟">باز کردن پورت ۴۴۳ روی سرور</button></form>'
-            . '<form method="post" action="hardware-inventory.php?view=settings" style="margin-top:12px">' . csrf_field()
-            . '<input type="hidden" name="hwi_action" value="server_install_tls">'
-            . '<label>نام میزبان یا IP برای گواهی TLS <input type="text" name="tls_host" dir="ltr" required maxlength="255" value="' . e($tlsHostValue) . '" placeholder="inventory.example.local"></label>'
-            . '<button type="submit" class="button secondary" data-hwi-confirm="گواهی TLS ساخته و جایگزین گواهی فعلی Apache شود؟ Apache چند ثانیه راه‌اندازی مجدد می‌شود.">ساخت و نصب گواهی TLS</button></form>'
-            . '<form method="post" action="hardware-inventory.php?view=settings" style="margin-top:12px">' . csrf_field()
-            . '<input type="hidden" name="hwi_action" value="server_sign_agent">'
-            . '<button type="submit" class="button secondary" data-hwi-confirm="Agent منتشرشده با گواهی داخلی امضا شود؟ فایل اجرایی تغییر می‌کند و نصب‌های بعدی از گواهی امضا استفاده می‌کنند.">امضای Agent</button></form>'
+        echo '<section class="card" style="padding:16px"><h3>وضعیت گواهی امضای Agent</h3>'
+            . '<p>مدیریت گواهی و فایروال خارج از پنل انجام می‌شود.</p>'
             . '<table><tbody>'
             . '<tr><th>امضای Agent</th><td>' . ($signerThumb !== '' ? 'گواهی تنظیم‌شده: <bdi dir="ltr">' . e($signerThumb) . '</bdi>' : 'بدون گواهی — کنترل با SHA-256 بسته') . '</td></tr>'
             . '<tr><th>گواهی عمومی امضاکننده</th><td><bdi>' . e($signingCert ?: 'پیدا نشد') . '</bdi></td></tr>'
