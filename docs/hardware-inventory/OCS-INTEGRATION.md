@@ -69,6 +69,28 @@ Extract each archive administratively and stage the contained
 redistribute the upstream binary. Verify the downloaded archives against the
 official release page and your organization's software approval process.
 
+Example configuration (replace every placeholder; this is not a real secret):
+
+```php
+'security' => [
+    'ocs_device_secrets' => [
+        'OCS-DEVICE-001' => 'REPLACE_WITH_UNIQUE_RANDOM_64_HEX_CHAR_SECRET',
+    ],
+    'ocs_device_bindings' => [
+        'OCS-DEVICE-001' => [
+            'hostname' => 'WS-001',
+            'asset_tag' => 'PC-0001',
+            'serial_number' => 'BIOS-SERIAL-FROM-ASSET',
+            'mac_address' => '00:11:22:33:44:55',
+        ],
+    ],
+],
+```
+
+The `asset_tag` must already exist in `assets`, and its stored hostname and
+configured strong identity must match. Use a different random secret for every
+device. Do not put real secrets in Git, a shared script, or SYSVOL.
+
 ## OCS command-line notes
 
 OCS documentation describes `/NO_SERVICE` as preventing service registration,
