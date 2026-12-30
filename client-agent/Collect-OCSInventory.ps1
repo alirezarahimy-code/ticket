@@ -27,7 +27,7 @@ if ([string]::IsNullOrWhiteSpace($deviceId) -or [string]::IsNullOrWhiteSpace($de
 $work = Join-Path $env:ProgramData 'Ticket-HardwareInventory\OCS'
 $out = Join-Path $work 'outbox'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-Get-ChildItem -LiteralPath $out -Include '*.xml','*.ocs' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath $out -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer -and @('.xml','.ocs') -contains $_.Extension.ToLowerInvariant() } | Remove-Item -Force -ErrorAction SilentlyContinue
 $arguments = @('/xml="' + $out + '"', '/local="' + $out + '"')
 $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
 if ($process.ExitCode -ne 0) { throw ('OCS Agent failed with exit code ' + $process.ExitCode) }
@@ -95,5 +95,5 @@ try {
     $inventoryToken = ''
     $deviceSecret = ''
     Remove-Item -LiteralPath $latest.FullName -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $out -Include '*.xml','*.ocs' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $out -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer -and @('.xml','.ocs') -contains $_.Extension.ToLowerInvariant() } | Remove-Item -Force -ErrorAction SilentlyContinue
 }
