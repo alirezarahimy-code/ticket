@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build HWI R25 (final delivery, portable) from pinned R16, optionally with a Windows SDK 10 publish."""
+"""Build HWI R26 (final delivery, portable) from pinned R16, optionally with a Windows SDK 10 publish."""
 import argparse
 import hashlib
 import json
@@ -24,7 +24,7 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 BASE = '2197aebbc07686152f39273631c2c0349f41bc903e0c538c9ec06a0be767c628'
-REVISION = 'r25'
+REVISION = 'r26'
 NAME = f'ticket-update-1.63.13-complete-hwi-{REVISION}.zip'
 STATUS = 'FINAL'
 TESTS = ['test_hwi_collector_security_static.py', 'test_hwi_tab_routing_static.py',
@@ -85,13 +85,13 @@ def build(base, out, stage, agent_publish=None):
     def patch(path, old, new):
         files[path] = replace_once(files[path].decode(), old, new).encode()
     files['00-INSTALL-1.63.13-FA.txt'] = (
-        'راهنمای نصب سریع — Hardware Inventory 1.63.13 — بستهٔ R25\n\n'
+        'راهنمای نصب سریع — Hardware Inventory 1.63.13 — بستهٔ R26\n\n'
         'راهنمای کامل ۰ تا ۱۰۰ نصب و استفاده در فایل 00-INSTALL-GUIDE-FA.md (ریشهٔ بسته) و\n'
         'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md قرار دارد. این بسته به هیچ دامنه یا شبکهٔ خاصی وابسته نیست.\n\n'
         '۱. از فایل‌ها و پایگاه‌داده پشتیبان بگیرید و ابتدا روی محیط آزمایشی بررسی کنید.\n'
         '۲. SHA-256 فایل ZIP را با فایل .sha256 کنارش تطبیق دهید.\n'
-        '۳. ZIP را بدون استخراج در «مدیریت ← به‌روزرسانی و پشتیبان‌گیری» بارگذاری کنید.\n'
-        '   مهاجرت‌ها: 053 و 044 تا 050 و 052 (فقط ثبت‌نشده‌ها). SQL را دستی اجرا نکنید.\n'
+        '۳. ZIP را باز نکنید؛ آن را در «مدیریت ← به‌روزرسانی و پشتیبان‌گیری» بارگذاری کنید.\n'
+        '   مهاجرت‌ها: 053 و 044 تا 050 و 052 (فقط ثبت‌نشده‌ها). SQLهای داخل آن را دستی اجرا نکنید.\n'
         '۴. «موجودی سخت‌افزار و نرم‌افزار» را باز کنید؛ گزارش سلامت: hardware-inventory.php?hwi_selftest=1\n'
         '۵. در «تنظیمات و امنیت ← Agent، HTTPS و گواهی» نام میزبان/IP سرور، گواهی TLS، گواهی ریشه و نشانی HTTPS را تنظیم کنید.\n'
         '۶. فهرست دامنه را دریافت کنید، رایانه‌ها را تیک بزنید و Agent را نصب کنید (یا نصب دستی با START-HERE.cmd).\n'
@@ -155,9 +155,9 @@ def build(base, out, stage, agent_publish=None):
     nl = chr(10)
     files['tools/release-1.63.13-files.txt'] = (release_header + nl + nl.join(sorted(files)) + nl).encode('utf-8')
     manifest.update(name=NAME[:-4], revision=f'complete-hwi-{REVISION}', release_status=STATUS,
-                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 and a valid Authenticode signature (no timestamp).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Final delivery R25: XAMPP detection under Apache module + robust root-CA store on Windows; restored in-app admin server automation (TCP 443 firewall, TLS certificate install, Agent signing) with all required files included; fixed TLS install when invoked from running Apache (AP_PARENT_PID); portable for any domain or network (no test-environment identifiers in code, tests, docs or previews), signed Agent and collectors, in-app TLS certificate and Agent signing, selected-host deployment, 79-field profiles, handover form, complete 0-to-100 install/usage guide and all attachments. No new migrations.'),
+                    description=(f'Complete HWI {REVISION.upper()}; ' + ('includes the Windows x64 Agent rebuilt from source with .NET SDK 10 and a valid Authenticode signature (no timestamp).' if source == 'rebuilt-sdk10' else 'includes the verified R16 Windows x64 Agent without rebuilding it (no Authenticode signature).') + ' Final delivery R26: one-click readiness activation — the WinRM/SMB/RPC readiness buttons now run Prepare-HwiTarget.ps1 against the target computers over WMI/RPC and really open TCP 5985/445/135; target-side links land on the real #prepare-targets section; preparation results show only the error code and message (no PowerShell stack trace or server path); when WinRM is already open, TCP 445/135 are checked and their firewall rules are added over WinRM; plus R25: XAMPP detection under Apache module + robust root-CA store on Windows; restored in-app admin server automation (TCP 443 firewall, TLS certificate install, Agent signing) with all required files included; fixed TLS install when invoked from running Apache (AP_PARENT_PID); portable for any domain or network (no test-environment identifiers in code, tests, docs or previews), signed Agent and collectors, in-app TLS certificate and Agent signing, selected-host deployment, 79-field profiles, handover form, complete 0-to-100 install/usage guide and all attachments. No new migrations.'),
                     agent_provenance=source, agent_transport_settings=True,
-                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — تحویل نهایی HWI R25',
+                    title='به‌روزرسانی تجمیعی ۱٫۶۳٫۱۳ — تحویل نهایی HWI R26',
                     files=sorted(files), sha256={p: sha(v) for p,v in files.items()})
     stage = Path(stage)
     for p, data in files.items():
