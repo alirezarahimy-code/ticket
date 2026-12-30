@@ -1,0 +1,103 @@
+<?php
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/bootstrap.php';
+require dirname(__DIR__) . '/inventory.php';
+require dirname(__DIR__) . '/asset-profile.php';
+require dirname(__DIR__) . '/adapters/ocs-adapter.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+function ocs_api_reply(int $status, array $body): never
+{
+    http_response_code($status);
+    echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    ocs_api_reply(405, ['ok' => false, 'error' => 'فقط درخواست POST مجاز است.']);
+}
+
+$contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+if ($contentLength <= 0 || $contentLength > 5 * 1024 * 1024) {
+    ocs_api_reply(413, ['ok' => false, 'error' => 'حجم XML خالی یا بیش از حد مجاز است.']);
+}
+
+$deviceId = trim((string) ($_SERVER['HTTP_X_OCS_DEVICE'] ?? ''));
+$timestamp = trim((string) ($_SERVER['HTTP_X_OCS_TIMESTAMP'] ?? ''));
+$nonce = strtolower(trim((string) ($_SERVER['HTTP_X_OCS_NONCE'] ?? '')));
+$signature = strtolower(trim((string) ($_SERVER['HTTP_X_OCS_SIGNATURE'] ?? '')));
+if ($deviceId === '' || strlen($deviceId) > 128 || preg_match('/^[A-Za-z0-9._:-]+$/', $deviceId) !== 1
+    || !ctype_digit($timestamp) || preg_match('/^[a-f0-9]{32}$/', $nonce) !== 1
+    || preg_match('/^[a-f0-9]{64}$/', $signature) !== 1) {
+    ocs_api_reply(401, ['ok' => false, 'error' => 'سرآیندهای احراز هویت OCS معتبر نیستند.']);
+}
+
+$issuedAt = (int) $timestamp;
+if (abs(time() - $issuedAt) > 300) {
+    ocs_api_reply(401, ['ok' => false, 'error' => 'زمان درخواست خارج از بازه مجاز است.']);
+}
+
+$deviceSecrets = cfg('security.ocs_device_secrets', []);
+if (is_string($deviceSecrets)) {
+    $decodedSecrets = json_decode($deviceSecrets, true);
+    $deviceSecrets = is_array($decodedSecrets) ? $decodedSecrets : [];
+}
+$secret = is_array($deviceSecrets) ? (string) ($deviceSecrets[$deviceId] ?? '') : '';
+if ($secret === '') {
+    ocs_api_reply(401, ['ok' => false, 'error' => 'دستگاه مجاز یا کلید اختصاصی آن تعریف نشده است.']);
+}
+
+$body = file_get_contents('php://input');
+if (!is_string($body) || $body === '' || strlen($body) > 5 * 1024 * 1024) {
+    ocs_api_reply(400, ['ok' => false, 'error' => 'بدنه XML قابل خواندن نیست.']);
+}
+$bodyHash = hash('sha256', $body);
+$canonical = $deviceId . "\n" . $timestamp . "\n" . $nonce . "\n" . $bodyHash;
+$expected = hash_hmac('sha256', $canonical, $secret);
+if (!hash_equals($expected, $signature)) {
+    ocs_api_reply(401, ['ok' => false, 'error' => 'امضای درخواست معتبر نیست.']);
+}
+
+/* Atomic one-time nonce reservation prevents replay on a single application host. */
+$nonceDirectory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'ticket-ocs-nonce-v1';
+if (!is_dir($nonceDirectory) && !@mkdir($nonceDirectory, 0700, true) && !is_dir($nonceDirectory)) {
+    ocs_api_reply(503, ['ok' => false, 'error' => 'ذخیره‌ساز ضدتکرار درخواست در دسترس نیست.']);
+}
+$noncePath = $nonceDirectory . DIRECTORY_SEPARATOR . hash('sha256', $deviceId . '|' . $nonce) . '.nonce';
+$nonceHandle = @fopen($noncePath, 'x');
+if ($nonceHandle === false) {
+    ocs_api_reply(409, ['ok' => false, 'error' => 'این درخواست قبلاً دریافت شده است.']);
+}
+fwrite($nonceHandle, (string) $issuedAt);
+fclose($nonceHandle);
+
+/* Best-effort cleanup; timestamp validation remains the primary replay boundary. */
+if (random_int(1, 50) === 1) {
+    foreach (glob($nonceDirectory . DIRECTORY_SEPARATOR . '*.nonce') ?: [] as $oldNonce) {
+        if (is_file($oldNonce) && filemtime($oldNonce) < time() - 900) {
+            @unlink($oldNonce);
+        }
+    }
+}
+
+try {
+    $result = ocs_inventory_parse_xml($body);
+} catch (Throwable $exception) {
+    app_error_log('[ocs-adapter] XML rejected: ' . $exception->getMessage());
+    ocs_api_reply(422, ['ok' => false, 'error' => 'ساختار XML پذیرفته نشد.']);
+}
+
+$payload = $result['inventory'];
+$hardwareScore = inventory_hardware_score($payload);
+if ($hardwareScore < 3) {
+    ocs_api_reply(422, ['ok' => false, 'error' => 'اطلاعات سخت‌افزاری کافی برای ساخت Snapshot وجود ندارد.']);
+}
+ocs_api_reply(200, [
+    'ok' => true,
+    'device_id' => $deviceId,
+    'hostname' => (string) ($result['metadata']['hostname'] ?? ''),
+    'payload' => $payload,
+    'metadata' => $result['metadata'],
+]);
