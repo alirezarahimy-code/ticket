@@ -69,6 +69,11 @@ jobs:
           php -l api/hardware-inventory.php
           php -l api/ocs-adapter.php
           php -l tools/provision-ocs-gpo.php
+          php -l tools/maintain-hardware-inventory.php
+          php -l tests/test_hardware_inventory_api.php
+          php -l tests/test_hardware_inventory_migrations.php
+          php -l tests/test_hardware_inventory_page_smoke.php
+          php -l tests/test_hardware_inventory_full_app_smoke.php
           find modules/hardware-inventory -type f -name '*.php' -print0 | xargs -0 -n1 php -l
           php -l tests/test_hardware_inventory_contract.php
           php -l tests/test_hwi_ocs_adapter.php
