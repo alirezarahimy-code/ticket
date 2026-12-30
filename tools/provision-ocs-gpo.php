@@ -74,8 +74,9 @@ $pdo = db();
 $where = "WHERE is_enabled=1 AND hostname IS NOT NULL AND TRIM(hostname)<>''";
 $params = [];
 if (!$allEnabled) {
-    $where .= ' AND LOWER(hostname) IN (' . implode(',', array_fill(0, count($hosts), '?')) . ')';
-    $params = array_keys($hosts);
+    $placeholders = implode(',', array_fill(0, count($hosts), '?'));
+    $where .= ' AND (LOWER(hostname) IN (' . $placeholders . ') OR LOWER(SUBSTRING_INDEX(hostname, ".", 1)) IN (' . $placeholders . '))';
+    $params = array_merge(array_keys($hosts), array_keys($hosts));
 }
 $query = $pdo->prepare('SELECT id,agent_uuid,hostname,token_hash FROM hardware_inventory_agents ' . $where . ' ORDER BY hostname,id');
 $query->execute($params);
@@ -99,9 +100,16 @@ try {
                 ->execute([$agentId, $oldHash]);
         }
         $pdo->prepare('UPDATE hardware_inventory_agents SET token_hash=?,token_label=? WHERE id=?')
-            ->execute([hash('sha256', $token), 'OCS GPO: ' . $hostname, $agentId]);
+            ->execute([hash('sha256', $token), substr('OCS GPO: ' . $hostname, 0, 120), $agentId]);
 
-        $filename = $hostname . '.ini';
+        $shortHostname = explode('.', $hostname, 2)[0];
+        if (preg_match('/^[A-Za-z0-9_-]{1,63}$/', $shortHostname) !== 1) throw new RuntimeException('Invalid short computer name for ' . $hostname);
+        foreach ($written as $prior) {
+            if (strcasecmp((string)($prior['short_hostname'] ?? ''), $shortHostname) === 0) {
+                throw new RuntimeException('Duplicate short computer name detected: ' . $shortHostname);
+            }
+        }
+        $filename = $shortHostname . '.ini';
         $destination = rtrim($shareReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $filename;
         $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
         $temporaryFiles[] = $temporary;
@@ -117,8 +125,34 @@ try {
             if ($backup !== null) @rename($backup, $destination);
             throw new RuntimeException('Could not atomically publish credential file for ' . $hostname);
         }
-        $written[] = ['destination'=>$destination,'backup'=>$backup];
-        ocs_cli_icacls($destination, $domain . '\\' . $hostname . '$');
+        $written[] = ['destination'=>$destination,'backup'=>$backup,'short_hostname'=>$shortHostname];
+        ocs_cli_icacls($destination, $domain . '\\' . $shortHostname . '
+
+        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
+        $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
+            ->execute([$agentId, ocs_cli_uuid(), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}']);
+    }
+
+    $pdo->commit();
+    foreach ($written as $item) {
+        if (is_string($item['backup'] ?? null)) @unlink($item['backup']);
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    foreach ($temporaryFiles as $temporary) @unlink($temporary);
+    foreach (array_reverse($written) as $item) {
+        $destination = (string)($item['destination'] ?? '');
+        $backup = $item['backup'] ?? null;
+        if ($destination !== '' && is_file($destination)) @unlink($destination);
+        if (is_string($backup) && is_file($backup)) @rename($backup, $destination);
+    }
+    ocs_cli_fail('Provisioning rolled back: ' . $e->getMessage());
+}
+
+echo 'Provisioned ' . count($written) . ' per-computer OCS credential files.' . PHP_EOL;
+echo 'Share: ' . $shareReal . PHP_EOL;
+echo 'Only SYSTEM, Administrators and the matching DOMAIN\\COMPUTER$ account were granted access on each file.' . PHP_EOL;
+);
 
         $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
         $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
