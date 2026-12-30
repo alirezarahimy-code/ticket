@@ -11,6 +11,7 @@ on:
       - 'modules/hardware-inventory/**'
       - 'client-agent/**'
       - 'tools/provision-ocs-gpo.php'
+      - 'tools/maintain-hardware-inventory.php'
       - 'migrations/049-hardware-inventory-search-index.sql'
       - 'migrations/050-hardware-inventory-handovers.sql'
       - 'migrations/052-hardware-inventory-switches.sql'
