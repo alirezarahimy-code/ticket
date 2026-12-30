@@ -40,6 +40,7 @@ $migrations = [
     'migrations/047-hardware-inventory-independent-permissions.sql',
     'migrations/048-hardware-inventory-view-permission-dependency.sql',
     'migrations/049-hardware-inventory-deployment-queue.sql',
+    'migrations/050-hardware-inventory-agent-directory-scope.sql',
     'migrations/052-hardware-inventory-switches.sql',
 ];
 
