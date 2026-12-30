@@ -989,9 +989,24 @@ function hwi_domain_prepare_targets(array $hosts, array $credentials, array $use
             $results[] = ['hostname' => $hostname, 'status' => 'prepared', 'message' => (string) ($decoded['message'] ?? 'پورت‌های مقصد فعال شد.')];
         } else {
             $failed++;
-            $detail = trim((string) ($process['err'] ?? ''));
-            if ($process['timed_out']) $detail = 'مهلت آماده‌سازی تمام شد.';
-            if ($detail === '') $detail = is_array($decoded) ? (string) ($decoded['error'] ?? '') : 'آماده‌سازی مقصد ناموفق بود؛ دسترسی RPC/WMI و عضویت حساب در Administrators محلی مقصد را بررسی کنید.';
+            $detail = '';
+            if ($process['timed_out']) {
+                $detail = 'مهلت آماده‌سازی تمام شد.';
+            } else {
+                // PowerShell writes the thrown "CODE: message" line plus a stack trace
+                // that contains the server path. Keep only the code and message.
+                $raw = trim((string) ($process['err'] ?? ''));
+                if ($raw === '') $raw = trim((string) ($process['out'] ?? ''));
+                if (preg_match('/\b(BAD_HOST|BAD_CREDENTIALS|LOCAL_HOST|NO_CREDENTIALS|NOT_LOCAL_ADMIN|RPC_UNREACHABLE|TIMEOUT|WMI_PROCESS): ([^\r\n]+)/', $raw, $match)) {
+                    $detail = $match[1] . ': ' . trim($match[2]);
+                } elseif ($raw !== '') {
+                    $detail = trim((string) strtok($raw, "\r\n"));
+                }
+                if ($detail === '') {
+                    $detail = is_array($decoded) ? trim((string) ($decoded['error'] ?? '')) : '';
+                }
+            }
+            if ($detail === '') $detail = 'آماده‌سازی مقصد ناموفق بود؛ دسترسی RPC/WMI و عضویت حساب در Administrators محلی مقصد را بررسی کنید.';
             if (function_exists('mb_substr')) $detail = mb_substr($detail, 0, 800); else $detail = substr($detail, 0, 800);
             $results[] = ['hostname' => $hostname, 'status' => 'failed', 'message' => $detail];
         }

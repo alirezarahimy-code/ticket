@@ -57,12 +57,36 @@ try {
 
     $result = [ordered]@{ ok = $false; hostname = $ComputerName; winrm_open = $false; opened = @(); message = '' }
 
-    # Already open: nothing to do.
+    # WinRM is already open: use it to make sure the SMB/RPC firewall rules exist,
+    # then report which of the three ports really answer. A failure here never
+    # downgrades the already-open WinRM result.
     if (Test-TcpPort $ComputerName 5985 4000) {
+        $adjusted = $false
+        if (-not (Test-TcpPort $ComputerName 445 2500)) {
+            $rules = @'
+$ErrorActionPreference = 'SilentlyContinue'
+foreach ($p in @(5985, 445, 135)) {
+    & netsh.exe advfirewall firewall add rule name="ITSM HWI Target $p" dir=in action=allow protocol=TCP localport=$p profile=any | Out-Null
+}
+'@
+            try {
+                if ($null -ne $credential) {
+                    Invoke-Command -ComputerName $ComputerName -Credential $credential -ScriptBlock { param($code) & ([ScriptBlock]::Create($code)) } -ArgumentList $rules -ErrorAction Stop | Out-Null
+                } else {
+                    Invoke-Command -ComputerName $ComputerName -ScriptBlock { param($code) & ([ScriptBlock]::Create($code)) } -ArgumentList $rules -ErrorAction Stop | Out-Null
+                }
+                $adjusted = $true
+            } catch { }
+        }
+        $openNow = @()
+        foreach ($p in @(5985, 445, 135)) {
+            if (Test-TcpPort $ComputerName $p 2500) { $openNow += [string]$p }
+        }
         $result.ok = $true
         $result.winrm_open = $true
-        $result.opened = @('5985')
-        $result.message = "WinRM (TCP 5985) is already reachable."
+        $result.opened = $openNow
+        $result.message = "WinRM (TCP 5985) was already reachable; open ports: " + ($openNow -join ', ') + "."
+        if ($adjusted -and ($openNow -contains '445')) { $result.message += " Firewall rules for TCP 5985/445/135 were added over WinRM." }
         $result | ConvertTo-Json -Depth 5 -Compress
         exit 0
     }
@@ -134,10 +158,14 @@ $root.GetTask('__TASK__').Run($null) | Out-Null
     for ($i = 0; $i -lt 45; $i++) {
         Start-Sleep -Seconds 2
         if (Test-TcpPort $ComputerName 5985 2000) {
+            $openNow = @()
+            foreach ($p in @(5985, 445, 135)) {
+                if (Test-TcpPort $ComputerName $p 2000) { $openNow += [string]$p }
+            }
             $result.ok = $true
             $result.winrm_open = $true
-            $result.opened = @('5985', '445', '135')
-            $result.message = "WinRM and firewall rules were enabled on $ComputerName."
+            $result.opened = $openNow
+            $result.message = "WinRM and firewall rules were enabled on $ComputerName; open ports: " + ($openNow -join ', ') + "."
             $result | ConvertTo-Json -Depth 5 -Compress
             exit 0
         }
