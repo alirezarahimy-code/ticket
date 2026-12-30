@@ -7,7 +7,7 @@ on:
       - 'arena/hardware-inventory-1.63.13-finalization'
       - 'arena/hardware-inventory-1.63.13-r27-delivery'
     tags:
-      - 'hardware-inventory-1.63.13'
+      - 'hardware-inventory-1.63.13-r27'
     paths:
       - 'modules/hardware-inventory/**'
       - 'modules/hardware-inventory/README-FA.md'
@@ -543,7 +543,7 @@ jobs:
           if-no-files-found: error
 
   publish-release-draft:
-    if: startsWith(github.ref, 'refs/tags/hardware-inventory-1.63.13')
+    if: startsWith(github.ref, 'refs/tags/hardware-inventory-1.63.13-r27')
     needs: [contract, mariadb-migrations, mysql57-compatibility, windows-agent, update-package]
     runs-on: ubuntu-latest
     permissions:
