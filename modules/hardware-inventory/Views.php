@@ -542,6 +542,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         $ocsInventoryUrl = $ocsBase !== '' ? $ocsBase . '/api/hardware-inventory.php' : 'ابتدا نشانی پایهٔ HTTPS سامانه را در تنظیمات Agent وارد کنید';
         $ocsX86Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x86/OCS-NG-Windows-Agent-Setup.exe');
         $ocsX64Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x64/OCS-NG-Windows-Agent-Setup.exe');
+        $ocsSchemaReady = hwi_table_exists($pdo, 'hardware_inventory_ocs_credentials') && hwi_table_exists($pdo, 'hardware_inventory_ocs_previous_tokens');
         echo '<section class="card" style="padding:18px;margin:14px 0"><h3>اتصال OCS Inventory NG به ماژول شناسنامه</h3>'
             . '<p>این روش از Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone برای جایگزینی Collector محلی قدیمی (به‌ویژه Windows 7/x86) استفاده می‌کند؛ OCS Server و پایگاه دادهٔ جداگانه لازم نیست. Agent اختصاصی Ticket برای کلاینت‌های جدید x64 حفظ می‌شود. خروجی XML به Adapter امن تبدیل و از API اصلی همین ماژول ثبت می‌شود.</p>'
             . '<ul><li>نصب‌کننده x86: <b>' . ($ocsX86Ready ? 'موجود' : 'موجود نیست') . '</b></li>'
