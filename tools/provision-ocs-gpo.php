@@ -29,8 +29,7 @@ function ocs_cli_uuid(): string
 function ocs_cli_icacls(string $file, string $account): void
 {
     if (PHP_OS_FAMILY !== 'Windows') {
-        if (!chmod($file, 0600)) throw new RuntimeException('Cannot restrict credential file permissions.');
-        return;
+        throw new RuntimeException('Per-computer Active Directory ACL provisioning requires Windows and icacls.exe.');
     }
     $command = ['icacls.exe', $file, '/inheritance:r', '/grant:r',
         '*S-1-5-18:(F)', '*S-1-5-32-544:(F)', $account . ':(R)'];
@@ -105,11 +104,44 @@ try {
         $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
         $body = 'agent_id=' . $uuid . "\r\n" . 'agent_token=' . $token . "\r\n";
         if (file_put_contents($temporary, $body, LOCK_EX) === false) throw new RuntimeException('Could not write credential file for ' . $hostname);
+        $backup = null;
+        if (is_file($destination)) {
+            $backup = $destination . '.' . bin2hex(random_bytes(6)) . '.bak';
+            if (!@rename($destination, $backup)) {
+                @unlink($temporary);
+                throw new RuntimeException('Could not stage previous credential file for ' . $hostname);
+            }
+        }
         if (!@rename($temporary, $destination)) {
             @unlink($temporary);
+            if ($backup !== null) @rename($backup, $destination);
             throw new RuntimeException('Could not atomically publish credential file for ' . $hostname);
         }
-        $account = $domain . '\\' . $hostname . '$';
+        $written[] = ['destination'=>$destination,'backup'=>$backup];
+        $account = $domain . '\\' . $hostname . '
+        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
+        $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
+            ->execute([$agentId, ocs_cli_uuid(), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}']);
+    }
+    $pdo->commit();
+    foreach ($written as $item) {
+        if (is_string($item['backup'] ?? null)) @unlink($item['backup']);
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    foreach (array_reverse($written) as $item) {
+        $destination = (string)($item['destination'] ?? '');
+        $backup = $item['backup'] ?? null;
+        if ($destination !== '' && is_file($destination)) @unlink($destination);
+        if (is_string($backup) && is_file($backup)) @rename($backup, $destination);
+    }
+    ocs_cli_fail('Provisioning rolled back: ' . $e->getMessage());
+}
+
+echo 'Provisioned ' . count($written) . ' per-computer OCS credential files.' . PHP_EOL;
+echo 'Share: ' . $shareReal . PHP_EOL;
+echo 'Only SYSTEM, Administrators and the matching DOMAIN\\COMPUTER$ account were granted access on each file.' . PHP_EOL;
+;
         ocs_cli_icacls($destination, $account);
         $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
         $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
