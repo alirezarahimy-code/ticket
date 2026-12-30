@@ -77,8 +77,143 @@ try {
     $values = ConvertFrom-StringData ([IO.File]::ReadAllText($credentialPath))
     $agentId = [string]$values['agent_id']
     $agentToken = [string]$values['agent_token']
-    if ($agentId -notmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
-        -or $agentToken -notmatch '^[A-Za-z0-9_-]{32,160}$') {
+    if (($agentId -notmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+        throw 'شناسه یا توکن Agent در فایل محلی معتبر نیست.'
+    }
+
+    # Each run gets its own folder. Failed XML remains in the durable outbox for retry.
+    $runId = [Guid]::NewGuid().ToString('N')
+    $runFolder = Join-Path $outbox $runId
+    New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
+    $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '" /notag'
+    $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0) { throw ('OCS Agent با کد ' + $process.ExitCode + ' متوقف شد؛ فایل خروجی برای بررسی نگهداری شد.') }
+    $generated = @(Get-ChildItem -LiteralPath $runFolder -Filter '*.xml' | Where-Object { -not $_.PSIsContainer })
+    if ($generated.Count -eq 0) { throw 'OCS فایل XML تولید نکرد؛ پوشه خروجی برای بررسی حفظ شد.' }
+
+    Add-Type -AssemblyName System.Web.Extensions
+    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $serializer.MaxJsonLength = 8388608
+    $pending = @(Get-ChildItem -LiteralPath $outbox | Where-Object { $_.PSIsContainer } | Sort-Object LastWriteTimeUtc)
+    foreach ($folder in $pending) {
+        $xmlFiles = @(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.xml' | Where-Object { -not $_.PSIsContainer } | Sort-Object LastWriteTimeUtc)
+        if ($xmlFiles.Count -eq 0) { continue }
+        foreach ($xmlFile in $xmlFiles) {
+            if ($xmlFile.Length -le 0 -or $xmlFile.Length -gt 8MB) { throw ('اندازه XML نامعتبر است: ' + $xmlFile.Name) }
+            $xmlText = [IO.File]::ReadAllText($xmlFile.FullName, [Text.Encoding]::UTF8)
+            $xmlAuth = New-HwiSignature -DeviceToken $agentToken -BodyText $xmlText
+            $xmlHeaders = @{
+                'X-Agent-ID'=$agentId; 'X-Agent-Token'=$agentToken;
+                'X-Agent-Timestamp'=$xmlAuth.Timestamp; 'X-Agent-Nonce'=$xmlAuth.Nonce;
+                'X-Agent-Signature'=$xmlAuth.Signature
+            }
+            $adapterText = Invoke-HwiPost -Uri $AdapterEndpoint -ContentType 'application/xml; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($xmlText)) -Headers $xmlHeaders
+            $adapter = $serializer.DeserializeObject($adapterText)
+            if (-not $adapter['ok'] -or -not $adapter['payload']) { throw 'Adapter سامانه XML را به Snapshot تبدیل نکرد.' }
+
+            $payloadJson = $serializer.Serialize($adapter['payload'])
+            $jsonAuth = New-HwiSignature -DeviceToken $agentToken -BodyText $payloadJson
+            $jsonHeaders = @{
+                'X-Agent-ID'=$agentId; 'X-Agent-Token'=$agentToken;
+                'X-Agent-Timestamp'=$jsonAuth.Timestamp; 'X-Agent-Nonce'=$jsonAuth.Nonce;
+                'X-Agent-Signature'=$jsonAuth.Signature
+            }
+            $inventoryText = Invoke-HwiPost -Uri $InventoryEndpoint -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($payloadJson)) -Headers $jsonHeaders
+            $inventory = $serializer.DeserializeObject($inventoryText)
+            if (-not $inventory['ok'] -or -not $inventory['acknowledged']) {
+                throw 'API اصلی Hardware Inventory برداشت را تأیید نکرد؛ XML در صف آفلاین باقی ماند.'
+            }
+            Remove-Item -LiteralPath $xmlFile.FullName -Force
+            Write-HwiLog ('OCS snapshot acknowledged: ' + $inventory['snapshot_id'])
+        }
+        # OCS may emit both compressed .ocs and plain .xml when /local and /xml are combined.
+        # Keep both until every XML in the run folder has been acknowledged.
+        $remainingXml = @(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.xml' -Force)
+        if ($remainingXml.Count -eq 0) {
+            Get-ChildItem -LiteralPath $folder.FullName -Filter '*.ocs' -Force | Remove-Item -Force
+            $remaining = @(Get-ChildItem -LiteralPath $folder.FullName -Force)
+            if ($remaining.Count -eq 0) { Remove-Item -LiteralPath $folder.FullName -Force }
+        }
+    }
+    Write-HwiLog 'OCS inventory cycle completed.'
+} catch {
+    try { Write-HwiLog ('ERROR: ' + $_.Exception.Message) } catch {}
+    throw
+} finally {
+    $agentToken = ''
+    $values = $null
+    $xmlHeaders = $null
+    $jsonHeaders = $null
+}
+) -or ($agentToken -notmatch '^[A-Za-z0-9_-]{32,160}
+        throw 'شناسه یا توکن Agent در فایل محلی معتبر نیست.'
+    }
+
+    # Each run gets its own folder. Failed XML remains in the durable outbox for retry.
+    $runId = [Guid]::NewGuid().ToString('N')
+    $runFolder = Join-Path $outbox $runId
+    New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
+    $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '" /notag'
+    $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+    if ($process.ExitCode -ne 0) { throw ('OCS Agent با کد ' + $process.ExitCode + ' متوقف شد؛ فایل خروجی برای بررسی نگهداری شد.') }
+    $generated = @(Get-ChildItem -LiteralPath $runFolder -Filter '*.xml' | Where-Object { -not $_.PSIsContainer })
+    if ($generated.Count -eq 0) { throw 'OCS فایل XML تولید نکرد؛ پوشه خروجی برای بررسی حفظ شد.' }
+
+    Add-Type -AssemblyName System.Web.Extensions
+    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $serializer.MaxJsonLength = 8388608
+    $pending = @(Get-ChildItem -LiteralPath $outbox | Where-Object { $_.PSIsContainer } | Sort-Object LastWriteTimeUtc)
+    foreach ($folder in $pending) {
+        $xmlFiles = @(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.xml' | Where-Object { -not $_.PSIsContainer } | Sort-Object LastWriteTimeUtc)
+        if ($xmlFiles.Count -eq 0) { continue }
+        foreach ($xmlFile in $xmlFiles) {
+            if ($xmlFile.Length -le 0 -or $xmlFile.Length -gt 8MB) { throw ('اندازه XML نامعتبر است: ' + $xmlFile.Name) }
+            $xmlText = [IO.File]::ReadAllText($xmlFile.FullName, [Text.Encoding]::UTF8)
+            $xmlAuth = New-HwiSignature -DeviceToken $agentToken -BodyText $xmlText
+            $xmlHeaders = @{
+                'X-Agent-ID'=$agentId; 'X-Agent-Token'=$agentToken;
+                'X-Agent-Timestamp'=$xmlAuth.Timestamp; 'X-Agent-Nonce'=$xmlAuth.Nonce;
+                'X-Agent-Signature'=$xmlAuth.Signature
+            }
+            $adapterText = Invoke-HwiPost -Uri $AdapterEndpoint -ContentType 'application/xml; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($xmlText)) -Headers $xmlHeaders
+            $adapter = $serializer.DeserializeObject($adapterText)
+            if (-not $adapter['ok'] -or -not $adapter['payload']) { throw 'Adapter سامانه XML را به Snapshot تبدیل نکرد.' }
+
+            $payloadJson = $serializer.Serialize($adapter['payload'])
+            $jsonAuth = New-HwiSignature -DeviceToken $agentToken -BodyText $payloadJson
+            $jsonHeaders = @{
+                'X-Agent-ID'=$agentId; 'X-Agent-Token'=$agentToken;
+                'X-Agent-Timestamp'=$jsonAuth.Timestamp; 'X-Agent-Nonce'=$jsonAuth.Nonce;
+                'X-Agent-Signature'=$jsonAuth.Signature
+            }
+            $inventoryText = Invoke-HwiPost -Uri $InventoryEndpoint -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($payloadJson)) -Headers $jsonHeaders
+            $inventory = $serializer.DeserializeObject($inventoryText)
+            if (-not $inventory['ok'] -or -not $inventory['acknowledged']) {
+                throw 'API اصلی Hardware Inventory برداشت را تأیید نکرد؛ XML در صف آفلاین باقی ماند.'
+            }
+            Remove-Item -LiteralPath $xmlFile.FullName -Force
+            Write-HwiLog ('OCS snapshot acknowledged: ' + $inventory['snapshot_id'])
+        }
+        # OCS may emit both compressed .ocs and plain .xml when /local and /xml are combined.
+        # Keep both until every XML in the run folder has been acknowledged.
+        $remainingXml = @(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.xml' -Force)
+        if ($remainingXml.Count -eq 0) {
+            Get-ChildItem -LiteralPath $folder.FullName -Filter '*.ocs' -Force | Remove-Item -Force
+            $remaining = @(Get-ChildItem -LiteralPath $folder.FullName -Force)
+            if ($remaining.Count -eq 0) { Remove-Item -LiteralPath $folder.FullName -Force }
+        }
+    }
+    Write-HwiLog 'OCS inventory cycle completed.'
+} catch {
+    try { Write-HwiLog ('ERROR: ' + $_.Exception.Message) } catch {}
+    throw
+} finally {
+    $agentToken = ''
+    $values = $null
+    $xmlHeaders = $null
+    $jsonHeaders = $null
+}
+)) {
         throw 'شناسه یا توکن Agent در فایل محلی معتبر نیست.'
     }
 
