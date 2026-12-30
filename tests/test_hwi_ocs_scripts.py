@@ -10,7 +10,6 @@ installer = read("client-agent/Install-OCSAgent-GPO.ps1")
 provision = read("client-agent/Provision-OCSCredentials.ps1")
 task = read("client-agent/Configure-OCSInventory-Task.ps1")
 uninstall = read("client-agent/Uninstall-OCSAgent.ps1")
-legacy_uninstall = read("client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1")
 adapter = read("api/ocs-adapter.php")
 provisioner = read("tools/provision-ocs-gpo.php")
 
