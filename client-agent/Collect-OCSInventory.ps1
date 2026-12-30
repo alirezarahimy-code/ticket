@@ -96,20 +96,30 @@ try {
         throw 'شناسه یا توکن Agent در فایل محلی معتبر نیست.'
     }
 
-    # Generate a fresh XML bundle, but keep every failed prior XML for retry.
-    $runId = [Guid]::NewGuid().ToString('N')
-    $runFolder = Join-Path $outbox $runId
-    New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
-    $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '" /notag'
-    try {
-        $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
-        if ($process.ExitCode -ne 0) { throw ('OCS Agent با کد ' + $process.ExitCode + ' متوقف شد.') }
-        $generated = @(Get-ChildItem -LiteralPath $runFolder -Filter '*.xml' | Where-Object { -not $_.PSIsContainer })
-        if ($generated.Count -eq 0) { throw 'OCS فایل XML تولید نکرد.' }
-        Write-HwiLog ('OCS generated ' + $generated.Count + ' XML file(s).')
-    } catch {
-        $scanError = $_.Exception.Message
-        Write-HwiLog ('OCS scan failed; older outbox files will still be retried: ' + $scanError)
+    # Bound the durable outbox. Never delete unacknowledged XML; defer new scans at capacity.
+    $maxOutboxFiles = 500
+    $maxOutboxBytes = 1073741824
+    $existingOutboxFiles = @(Get-ChildItem -LiteralPath $outbox -Recurse | Where-Object { -not $_.PSIsContainer })
+    $existingOutboxBytes = [Int64](($existingOutboxFiles | Measure-Object -Property Length -Sum).Sum)
+    $skipScan = ($existingOutboxFiles.Count -ge $maxOutboxFiles) -or ($existingOutboxBytes -ge $maxOutboxBytes)
+    if ($skipScan) {
+        Write-HwiLog ('Outbox at safety limit; defer new OCS scan without deleting queued files. files=' + $existingOutboxFiles.Count + '; bytes=' + $existingOutboxBytes)
+    } else {
+        # Generate a fresh XML bundle, but keep every failed prior XML for retry.
+        $runId = [Guid]::NewGuid().ToString('N')
+        $runFolder = Join-Path $outbox $runId
+        New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
+        $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '" /notag'
+        try {
+            $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+            if ($process.ExitCode -ne 0) { throw ('OCS Agent با کد ' + $process.ExitCode + ' متوقف شد.') }
+            $generated = @(Get-ChildItem -LiteralPath $runFolder -Filter '*.xml' | Where-Object { -not $_.PSIsContainer })
+            if ($generated.Count -eq 0) { throw 'OCS فایل XML تولید نکرد.' }
+            Write-HwiLog ('OCS generated ' + $generated.Count + ' XML file(s).')
+        } catch {
+            $scanError = $_.Exception.Message
+            Write-HwiLog ('OCS scan failed; older outbox files will still be retried: ' + $scanError)
+        }
     }
 
     Add-Type -AssemblyName System.Web.Extensions
