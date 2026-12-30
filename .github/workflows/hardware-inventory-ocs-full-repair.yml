@@ -158,8 +158,7 @@ jobs:
 
           # Standalone module entrypoint and the complete independent module source.
           cp hardware-inventory.php "$stage/files/"
-          cp api/hardware-inventory.php "$stage/files/api-hardware-inventory.php"
-          mkdir -p "$stage/files/api"
+          mkdir -p "$stage/files/api" "$stage/files/modules"
           cp api/hardware-inventory.php "$stage/files/api/hardware-inventory.php"
           cp api/ocs-adapter.php "$stage/files/api/ocs-adapter.php"
           cp -a modules/hardware-inventory "$stage/files/modules/"
