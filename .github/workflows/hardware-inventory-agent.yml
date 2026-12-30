@@ -6,6 +6,7 @@ on:
       - 'arena/hardware-inventory-1.63.13-hardening'
       - 'arena/hardware-inventory-1.63.13-finalization'
       - 'arena/hardware-inventory-1.63.13-mainline-safe'
+      - 'arena/ocs-hwi-1.63.13-r27-delivery'
     tags:
       - 'hardware-inventory-1.63.13'
     paths:
@@ -423,8 +424,9 @@ jobs:
           {
             "name": "ticket-hardware-inventory-profile",
             "version": "1.63.13",
-            "date": "2026-12-02",
-            "title": "سخت‌سازی Agent و پایداری صف آفلاین",
+            "date": "2026-12-30",
+            "revision": 27,
+            "title": "ویرایش ۲۷ — بستهٔ کامل شناسنامه فنی و Agent",
             "requires_version": "1.63.12",
             "migrations": [
               "043-hardware-inventory-core.sql",
@@ -465,8 +467,8 @@ jobs:
           }
           JSON
           mkdir -p artifacts
-          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-update.zip" manifest.json migrations files)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.13-update.zip > artifacts/ticket-hardware-inventory-1.63.13-update.zip.sha256
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip" manifest.json migrations files)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip > artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip.sha256
       - name: Validate final ZIP through the actual Ticket updater reader and extractor
         run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
       - name: Exercise rollback of the newly installed official updater after late file-copy failure
@@ -494,7 +496,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          delivery=artifacts/ticket-hardware-inventory-1.63.13-complete
+          delivery=artifacts/ticket-hardware-inventory-1.63.13-r27-complete
           mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
           cp artifacts/ticket-hardware-inventory-1.63.13-update.zip "$delivery/01-ticket-update/"
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
@@ -552,14 +554,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          zip -qr Ticket-Hardware-Inventory-1.63.13-Complete.zip release-bundle
+          zip -qr Ticket-Hardware-Inventory-1.63.13-r27-Complete.zip release-bundle
           cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.13-update.zip .
           sha256sum Ticket-Hardware-Inventory-1.63.13-Complete.zip > Ticket-Hardware-Inventory-1.63.13-Complete.zip.sha256
           sha256sum ticket-hardware-inventory-1.63.13-update.zip > ticket-hardware-inventory-1.63.13-update.zip.sha256
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Hardware Inventory 1.63.13
+          name: Hardware Inventory 1.63.13 r27
           draft: true
           prerelease: true
           body_path: release-bundle/03-docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
