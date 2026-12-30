@@ -15,6 +15,7 @@ on:
       - 'migrations/050-hardware-inventory-handovers.sql'
       - 'migrations/052-hardware-inventory-switches.sql'
       - 'migrations/053-hardware-inventory-core.sql'
+      - 'migrations/054-hardware-inventory-ocs-credentials.sql'
       - 'tests/test_hardware_inventory_contract.php'
       - 'tests/test_hardware_inventory_migrations.php'
       - 'tests/test_hardware_inventory_api.php'
@@ -202,6 +203,7 @@ jobs:
             "050-hardware-inventory-handovers.sql"
             "052-hardware-inventory-switches.sql"
             "053-hardware-inventory-core.sql"
+            "054-hardware-inventory-ocs-credentials.sql"
           )
           for migration in "${migrations[@]}"; do
             cp "migrations/$migration" "$stage/migrations/$migration"
@@ -221,6 +223,7 @@ jobs:
               "050-hardware-inventory-handovers.sql",
               "052-hardware-inventory-switches.sql",
               "053-hardware-inventory-core.sql",
+              "054-hardware-inventory-ocs-credentials.sql",
           ]
           manifest = {
               "name": "ticket-hardware-inventory-1.63.13-r28-ocs-repair",
@@ -234,7 +237,7 @@ jobs:
               "notes": {
                   "profile_contract": "76 fields: 51 automatic and 25 manual",
                   "ui": "Standalone hardware-inventory.php plus complete Page, Views, Dashboard, Handover, Export, Diagnostics and Settings",
-                  "collector": "OCS Inventory NG 2.11.0.1 Standalone XML; no OCS Server required",
+                  "collector": "OCS Inventory NG 2.11.0.1 Standalone XML replaces the legacy local Collector; no OCS Server required",
                   "manual_fields": "Manual profile values are stored separately and are never overwritten by OCS ingestion",
                   "legacy": "The old Ticket Agent and legacy Assets Collector are not removed by this repair package"
               }
@@ -270,7 +273,7 @@ jobs:
             "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
             "profile_fields": {"total": 76, "automatic": 51, "manual": 25},
             "module_tabs": ["dashboard", "computers", "handover", "guide", "software", "reports", "audit", "settings"],
-            "agent": "OCS Inventory NG Windows Agent 2.11.0.1 x86/x64, standalone XML",
+            "agent": "Existing Ticket .NET x64 Agent retained; OCS Inventory NG 2.11.0.1 x86/x64 is the legacy Collector replacement",
             "ocs_server_required": false,
             "legacy_custom_agent_removed": false,
             "legacy_assets_collector_removed": false,
