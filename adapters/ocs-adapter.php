@@ -66,8 +66,15 @@ function ocs_inventory_first(array $rows, array $keys, string $default = ''): st
 
 function ocs_inventory_number(string $value): int
 {
-    $value = preg_replace('/[^0-9]/', '', $value) ?? '';
-    return $value === '' ? 0 : (int) $value;
+    $value = trim(str_replace([',', ' '], '', $value));
+    if ($value === '' || preg_match('/^-?\\d+(?:\\.\\d+)?$/', $value) !== 1) {
+        return 0;
+    }
+    $number = (float) $value;
+    if (!is_finite($number) || $number > PHP_INT_MAX || $number < PHP_INT_MIN) {
+        return 0;
+    }
+    return (int) round($number);
 }
 
 /**
@@ -130,7 +137,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
             throw new RuntimeException('نام سیستم در XML معتبر نیست.');
         }
 
-        $cpu = ocs_inventory_first($processorRows, ['DESCRIPTION', 'NAME']);
+        $cpu = ocs_inventory_first($processorRows, ['DESCRIPTION', 'NAME'], (string) ($hardware['PROCESSORT'] ?? ''));
         $cpuCores = ocs_inventory_number(ocs_inventory_first($processorRows, ['CORES']));
         $cpuThreads = ocs_inventory_number(ocs_inventory_first($processorRows, ['THREAD']));
         $cpuId = ocs_inventory_first($processorRows, ['SERIALNUMBER', 'ID']);
@@ -152,8 +159,8 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
         $memoryModules = [];
         foreach ($memoryRows as $memory) {
             $capacity = ocs_inventory_number((string) ($memory['CAPACITY'] ?? ''));
-            // OCS reports module capacity in KB in the Windows inventory format.
-            $capacityBytes = $capacity > 0 ? $capacity * 1024 : 0;
+            // OCS Windows MEMORIES/CAPACITY is expressed in MB (e.g. 8192 for an 8 GiB DIMM).
+            $capacityBytes = $capacity > 0 ? $capacity * 1048576 : 0;
             $memoryModules[] = [
                 'BankLabel' => (string) ($memory['NAME'] ?? $memory['CAPTION'] ?? ''),
                 'Capacity' => $capacityBytes,
@@ -170,7 +177,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
 
         $networks = [];
         foreach ($networkRows as $network) {
-            $ip = trim((string) ($network['IPADDRESS'] ?? ''));
+            $ip = trim((string) ($network['IPADDRESS'] ?? $network['IPADDR'] ?? ''));
             $mac = trim((string) ($network['MACADDR'] ?? ''));
             $networks[] = [
                 'Description' => (string) ($network['DESCRIPTION'] ?? ''),
@@ -183,7 +190,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
         }
         $primaryNetwork = $networks[0] ?? [];
         $ipList = is_array($primaryNetwork['IPAddress'] ?? null) ? $primaryNetwork['IPAddress'] : [];
-        $ipAddress = '';
+        $ipAddress = trim((string) ($hardware['IPADDR'] ?? ''));
         foreach ($ipList as $candidate) {
             if (filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && !str_starts_with($candidate, '169.254.')) {
                 $ipAddress = $candidate;
@@ -240,14 +247,14 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
                 'Name' => $computerName,
                 'Manufacturer' => (string) ($hardware['SMANUFACTURER'] ?? ''),
                 'Model' => (string) ($hardware['SMODEL'] ?? ''),
-                'UserName' => (string) ($hardware['USERDOMAIN'] ?? '') . ((string) ($hardware['USERNAME'] ?? '') !== '' ? '\\' . (string) $hardware['USERNAME'] : ''),
+                'UserName' => (string) ($hardware['USERDOMAIN'] ?? '') . ((string) ($hardware['USERNAME'] ?? $hardware['USERID'] ?? '') !== '' ? '\\' . (string) $hardware['USERNAME'] : ''),
                 'TotalPhysicalMemory' => $totalPhysicalMemory,
                 'Domain' => (string) ($hardware['WORKGROUP'] ?? ''),
             ]],
             'bios' => [[
                 'SerialNumber' => ocs_inventory_first($biosRows, ['SSN', 'SERIALNUMBER']),
                 'Manufacturer' => ocs_inventory_first($biosRows, ['SMANUFACTURER', 'MANUFACTURER']),
-                'SMBIOSBIOSVersion' => ocs_inventory_first($biosRows, ['VERSION', 'SMODEL']),
+                'SMBIOSBIOSVersion' => ocs_inventory_first($biosRows, ['BVERSION', 'VERSION', 'SMODEL']),
                 'ReleaseDate' => ocs_inventory_first($biosRows, ['BDATE', 'DATE']),
             ]],
             'processor' => [[
@@ -266,9 +273,9 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
                 'WindowsDirectory' => (string) ($hardware['WINPATH'] ?? ''),
             ]],
             'motherboard' => [[
-                'Manufacturer' => (string) ($hardware['BMANUFACTURER'] ?? ''),
-                'Product' => (string) ($hardware['BMODEL'] ?? ''),
-                'SerialNumber' => (string) ($hardware['BSN'] ?? ''),
+                'Manufacturer' => (string) ($hardware['BMANUFACTURER'] ?? ocs_inventory_first($biosRows, ['BMANUFACTURER']) ),
+                'Product' => (string) ($hardware['BMODEL'] ?? ocs_inventory_first($biosRows, ['BVERSION']) ),
+                'SerialNumber' => (string) ($hardware['BSN'] ?? ocs_inventory_first($biosRows, ['BSN']) ),
             ]],
             'memory_modules' => $memoryModules,
             'physical_disks' => $diskRows,
