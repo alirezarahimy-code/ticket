@@ -1,143 +1,68 @@
-# ماژول مستقل شناسنامه سخت‌افزاری
+# ماژول شناسنامه سخت‌افزاری — Ticket 1.63.13 r27 (OCS)
 
-این پوشه مالک پیاده‌سازی جدید Hardware Inventory است. کد قدیمی inventory.php و api/inventory.php فقط برای سازگاری تاریخی باقی می‌مانند و وابستگی اجرایی این ماژول نیستند.
+## معماری نهایی جمع‌آوری اطلاعات
 
-## اجزا
-- migrations/043-hardware-inventory-core.sql: جداول مستقل Agent، Snapshot، Event و Nonce.
-- migrations/044-hardware-inventory-notes-and-tags.sql: برچسب‌ها و یادداشت‌های دستی دستگاه.
-- migrations/045-hardware-inventory-profiles.sql: پروفایل دستی مستقل.
-- migrations/046-hardware-inventory-security-hardening.sql: هم‌پوشانی امن توکن و rate limit.
-- migrations/047-hardware-inventory-independent-permissions.sql: جداسازی مجوزهای مشاهده، مدیریت و خروجی Inventory از مجوزهای قدیمی Asset و انتقال grantهای قبلی.
-- api/hardware-inventory.php: دریافت امن و idempotent داده از Agent.
-- tools/create-hardware-inventory-agent.php: ساخت هویت و توکن یک Agent از CLI؛ توکن فقط یک بار چاپ می‌شود.
-- tools/manage-hardware-inventory-agent.php: چرخش و ابطال امن توکن Agent.
-- agent/HardwareInventory.Agent: Windows Service مبتنی بر .NET 10، جمع‌آوری WMI، صف SQLite آفلاین و ارسال مجدد.
+عامل جمع‌آوری اطلاعات این نسخه **OCS Inventory NG Windows Agent 2.11.0.1** است؛ فایل اجرایی HardwareInventory.Agent.exe عامل OCS نیست و در بسته r27 به‌عنوان Collector جدید توزیع نمی‌شود.
 
-## استقرار مرحله‌ای
-1. از پایگاه‌داده نسخه پشتیبان بگیرید.
-2. برای ارتقا از 1.63.12، بستهٔ به‌روزرسانی 1.63.13 را از صفحهٔ رسمی به‌روزرسانی سامانه نصب کنید؛ مهاجرت‌های 043 تا 047 داخل ZIP و در نسخهٔ پایه 1.63.12 ثبت شده‌اند و دوباره اجرا نمی‌شوند؛ مهاجرت 048 وابستگی مجوز view را تکمیل می‌کند و مهاجرت 049 صف پایدار نصب Agent را می‌سازد. اجرای دستی این فایل‌ها در مسیر عادی ارتقا لازم نیست.
-3. از ریشه سامانه اجرا کنید: php tools/create-hardware-inventory-agent.php --label="نام دستگاه".
-4. شناسه Agent و توکن چاپ‌شده را فقط در فرایند نصب امن Agent وارد کنید.
-5. Agent را با endpoint نهایی HTTPS تنظیم و به‌صورت Windows Service نصب کنید.
-6. برای چرخش توکن: php tools/manage-hardware-inventory-agent.php --rotate=AGENT-UUID و برای ابطال: php tools/manage-hardware-inventory-agent.php --revoke=AGENT-UUID.
-7. برای نصب مجدد، نصب‌کننده Agent را اجرا کنید؛ توکن در prompt مخفی پرسیده می‌شود و با DPAPI محافظت می‌شود.
-8. دریافت را در جدول‌های hardware_inventory_agents و hardware_inventory_snapshots بررسی کنید.
+OCS Agent به‌صورت Standalone روی کلاینت اجرا می‌شود و خروجی XML محلی تولید می‌کند. اسکریپت Ticket خروجی XML را با HMAC به api/ocs-adapter.php می‌فرستد؛ Adapter پس از احراز هویت، XML را به قرارداد JSON ماژول تبدیل می‌کند و کلاینت همان JSON را با امضای مستقل به api/hardware-inventory.php می‌فرستد. API اصلی مسئول ثبت Snapshot، کنترل Nonce، Rate Limit و ثبت زمان آخرین ارتباط است. **OCS Management Server نصب نمی‌شود و لازم نیست.**
 
-## قرارداد داده
-هر برداشت یک JSON کامل و مستقل است. سرور بر اساس SHA-256 از payload تکرارهای یکسان را حذف می‌کند. Nonce یکتا، بازپخش درخواست HTTP را رد می‌کند. هر درخواست علاوه بر TLS با HMAC-SHA256 روی ترکیب Timestamp، Nonce و بایت‌های دقیق Payload امضا می‌شود؛ API امضا را با توکن Agent بررسی می‌کند و درخواست فاقد امضای معتبر را نمی‌پذیرد. Agent تا دریافت پاسخ موفق، داده را در SQLite نگه می‌دارد. داده‌های این ماژول در جدول‌های مستقل ذخیره می‌شوند؛ هیچ ستون یا رکوردی از جدول قدیمی assets را تغییر نمی‌دهند.
+## شناسنامه و حفاظت داده
 
+- فرم شناسنامه مطابق ساختار فعلی Profile.php باقی می‌ماند: **۷۶ فیلد، شامل ۵۱ فیلد خودکار و ۲۵ فیلد دستی**.
+- ۲۵ فیلد دستی فقط در hardware_inventory_profiles ذخیره می‌شوند؛ Adapter OCS اصلاً این فیلدها را تولید یا به‌روزرسانی نمی‌کند.
+- داده‌های خودکار از Snapshot خوانده می‌شوند. اگر OCS XML بخشی را ارائه نکند، مقدار قبلی آن بخش در Snapshot جدید حفظ می‌شود و وضعیت منبع «در این برداشت تلاش نشده» باقی می‌ماند؛ مقدار ساختگی ساخته نمی‌شود.
+- برای فیلدهایی که OCS استاندارد پوشش نمی‌دهد، پذیرش نهایی باید با XML واقعی کلاینت‌های سازمان انجام شود. مقدار خالی یا داده قبلی به‌عنوان برداشت تازه و موفق تلقی نمی‌شود.
+- اطلاعات دستی، یادداشت‌ها، برچسب‌ها و تاریخچه Snapshot از مسیر جمع‌آوری OCS تغییر نمی‌کنند.
 
-- Agent به‌صورت Windows Service با نام ثابت `TicketHardwareInventory` نصب می‌شود؛ نصب‌کننده اجرای elevated را الزام می‌کند، UUID و HTTPS را اعتبارسنجی می‌کند و خطاهای ساخت/راه‌اندازی سرویس را گزارش می‌دهد.
-- فهرست نرم‌افزارها از رجیستری Uninstall در هر دو نمای ۳۲ و ۶۴ بیتی HKLM و hive کاربران بارگذاری‌شده در HKU خوانده می‌شود؛ HKCU حساب LocalSystem به‌اشتباه به‌عنوان کاربر تعاملی گزارش نمی‌شود. پروفایل‌هایی که hive آن‌ها بارگذاری نشده باشد در این برداشت رجیستری دیده نمی‌شوند.
+## اجزای تحویل
 
-## منابع و مجوزها
-پیاده‌سازی این ماژول مستقل و تازه‌نویسی شده است؛ از این پروژه‌ها فقط برای مقایسهٔ قابلیت‌ها و الگوهای معماری استفاده شده و کد آن‌ها در این شاخه کپی یا vendored نشده است:
-- [Windows Inventory Lite](https://github.com/didimozg/windows-inventory-lite) — MIT.
-- [Marco](https://github.com/djlactose/Marco) — MIT.
-- [GLPI Agent](https://github.com/glpi-project/glpi-agent) — GPL-2.0.
-- [OCS Inventory Windows Agent](https://github.com/OCSInventory-NG/WindowsAgent) — GPL-2.0؛ فایل مجوز Agent وابستگی‌های ثالث همراه را جداگانه مشمول مجوزهای خودشان می‌داند.
-- [osquery](https://github.com/osquery/osquery) — Apache-2.0 OR GPL-2.0-only.
-- [Wazuh](https://github.com/wazuh/wazuh) — مجوز برحسب جزء متفاوت است؛ بخش اصلی GPL-2.0 و موتور جدید AGPL-3.0-or-later/dual-licensed.
+- api/ocs-adapter.php: احراز هویت HMAC و تبدیل XML؛ بدون نوشتن Snapshot.
+- modules/hardware-inventory/OcsXmlAdapter.php: parser امن XML و نگاشت به قرارداد Snapshot فعلی.
+- api/hardware-inventory.php: API اصلی موجود؛ ذخیره Snapshot، کنترل Nonce، HMAC، Rate Limit و revoke.
+- client-agent/Collect-OCSInventory.ps1: اجرای OCS، ارسال XML، ارسال JSON امضاشده و صف پایدار خروجی در صورت قطع ارتباط.
+- client-agent/Install-OCSAgent-GPO.ps1: نصب/ارتقای OCS Agent رسمی x86/x64 و تنظیم Scheduled Task.
+- client-agent/Provision-OCSCredentials.ps1: نصب اعتبارنامه اختصاصی هر کلاینت در ProgramData با ACL محدود.
+- client-agent/Configure-OCSInventory-Task.ps1: ساخت Scheduled Task روزانه با هویت SYSTEM.
+- client-agent/Test-OCSAgent-Deployment.ps1: کنترل نصب، نسخه، اعتبارنامه و Task.
+- client-agent/Uninstall-OCSAgent.ps1: حذف OCS و Task برای Rollback؛ داده‌ها را به‌صورت پیش‌فرض نگه می‌دارد.
+- client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1: حذف Agent اختصاصی قدیمی Ticket پس از پذیرش OCS؛ داده‌ها را به‌صورت پیش‌فرض حفظ می‌کند.
+- tools/provision-ocs-gpo.php: تولید فایل اعتبارنامه مجزا برای هر رایانه و اعمال ACL حساب Computer.
+- migrations 043 تا 049: اجزای دیتابیس ماژول r26؛ Adapter OCS migration جدیدی به دیتابیس اضافه نمی‌کند.
 
-هیچ کد GPL/AGPL از این پروژه‌ها وارد ماژول نشده است. در صورت افزودن کد یا باینری ثالث، نسخه، فایل مجوز، copyright و اعلان‌های وابستگی باید پیش از توزیع ثبت شوند.
+## راه‌اندازی GPO
 
-## وضعیت فعلی نسخه 1.63.13
-هسته ماژول شامل ثبت و مدیریت Agent، دریافت Snapshot، شناسنامه ۷۶ فیلدی، جستجو، نمایش جزئیات سخت‌افزار و نرم‌افزار، اطلاعات AD/OU/GPO، یادداشت و برچسب، خروجی Excel و چاپ/PDF است. نسخه 1.63.13 داشبورد سلامت ارتباط، نگهداری کنترل‌شده داده‌ها، محدودیت رشد صف آفلاین و اعتبارسنجی ACK سمت Agent را نیز اضافه می‌کند.
+1. در صفحه Hardware Inventory، فهرست Active Directory را دریافت کنید؛ در صورت نیاز رایانه‌های منتخب را Ping کنید.
+2. رایانه‌های موردنظر را انتخاب و «ثبت رایانه‌های انتخاب‌شده برای OCS» را اجرا کنید.
+3. روی سرور Ticket و در PowerShell/CMD با دسترسی Administrator، ابزار زیر را اجرا کنید:
+   - همه Agentهای فعال ثبت‌شده:
+     php tools/provision-ocs-gpo.php --share="D:\OCS-Credentials" --domain=ORG --all-enabled
+   - فقط چند رایانه:
+     php tools/provision-ocs-gpo.php --share="D:\OCS-Credentials" --domain=ORG --hosts=PC-01,PC-02
+4. پوشه اعتبارنامه باید خارج از Web Root باشد و به‌صورت Share در دسترس Computer Accountها قرار گیرد. ابزار برای هر رایانه فایل COMPUTERNAME.ini می‌سازد و ACL آن را فقط به SYSTEM، Administrators و ORG\COMPUTER$ می‌دهد.
+5. پوشه client-agent بسته را به یک Share فقط‌خواندنی برای کلاینت‌های مجاز منتقل کنید؛ زیرپوشه‌های x86 و x64 و فایل‌های PS1 باید کنار هم بمانند.
+6. در Group Policy Preferences، متغیرهای Machine زیر را تعریف کنید:
+   - HWI_OCS_CREDENTIAL_ROOT = مسیر UNC پوشه اعتبارنامه
+   - HWI_OCS_ADAPTER_ENDPOINT = نشانی HTTPS مسیر /api/ocs-adapter.php
+   - HWI_AGENT_ENDPOINT = نشانی HTTPS مسیر /api/hardware-inventory.php
+7. اسکریپت client-agent\Install-OCSAgent-GPO.ps1 را به‌عنوان Computer Startup Script و با هویت SYSTEM اجرا کنید.
+8. اسکریپت فقط رایانه‌ای را نصب می‌کند که فایل اعتبارنامه اختصاصی خودش را در Share داشته باشد. OCS Agent نسخه 2.11.0.1 به‌صورت Standalone نصب می‌شود؛ سپس Scheduled Task روزانه ایجاد می‌شود.
+9. گزارش کلاینت در %ProgramData%\Ticket-HardwareInventory\logs و XMLهای ارسال‌نشده در پوشه outbox نگهداری می‌شوند.
 
-نصب‌کننده رسمی Agent در این نسخه PowerShell است و بسته MSI امضاشده ارائه نمی‌شود. آزمون واقعی Domain Controller، شبکه، نصب انبوه و بار عملیاتی باید در محیط مقصد انجام شود. گردش‌کار تعمیرات و ویرایش دستی قطعات، جزو دامنه این ماژول نیستند.
+## امنیت
 
+- هر دو Endpoint فقط HTTPS را می‌پذیرند.
+- هر درخواست با شناسه Agent، توکن، Timestamp، Nonce و HMAC-SHA256 امضا می‌شود.
+- Adapter فقط XML را تبدیل می‌کند؛ API اصلی با امضای JSON مستقل، Nonce و Rate Limit آن را ذخیره می‌کند.
+- توکن هر رایانه مجزا است؛ فایل اعتبارنامه در Share با ACL حساب Computer محدود می‌شود و در خط فرمان قرار نمی‌گیرد.
+- توکن قبلی تا ۷ روز پس از Rotation برای Rollback پذیرفته می‌شود.
+- XMLهای تأییدنشده حذف نمی‌شوند و در اجرای بعدی دوباره ارسال می‌شوند.
 
-## شناسنامه کامل دستگاه (نسخه 1.63.13)
+## Agent و Collector قدیمی
 
-- ساختار شناسنامه از تعریف ۷۶ فیلد موجود در `asset-profile.php` اقتباس شده است: ۵۱ فیلد خودکار و ۲۵ فیلد دستی.
-- داده‌های خودکار از آخرین Snapshot Agent خوانده می‌شوند و با دریافت Snapshot جدید به‌روزرسانی می‌شوند.
-- فیلدهای دستی در جدول مستقل `hardware_inventory_profiles` نگهداری می‌شوند و با برداشت‌های بعدی پاک یا بازنویسی نمی‌شوند.
-- خروجی Excel برای شناسنامه و چاپ مرورگر (از جمله ذخیره PDF) در صفحه دستگاه در دسترس است.
-- برای ارتقای 1.63.12 به 1.63.13، مهاجرت‌های 043 تا 047 در بسته حضور دارند اما چون در نسخهٔ پایه ثبت شده‌اند، دوباره اجرا نمی‌شوند؛ مهاجرت 048 مجوز view را برای دارندگان manage/export تضمین می‌کند و مهاجرت 049 جداول صف پایدار نصب Agent را اضافه می‌کند. نصب تازه نیز جدول‌ها را از `schema.sql` دریافت می‌کند.
-- مقادیر سخت‌افزاری یا دامین که Agent/دسترسی ویندوز قادر به خواندنشان نباشد، به‌صورت «در برداشت موجود نیست» نشان داده می‌شوند؛ مقدار ساختگی تولید نمی‌شود.
+- Agent اختصاصی .NET با نام سرویس TicketHardwareInventory، Agent رسمی OCS نیست. GPO جدید آن را خودکار حذف نمی‌کند.
+- پس از موفقیت پایلوت و دریافت حداقل دو Snapshot معتبر از هر گروه ویندوزی، می‌توان Uninstall-LegacyHardwareInventoryAgent.ps1 را روی کلاینت‌های تأییدشده اجرا کرد. گزینه -PurgeData را تا پایان بررسی صف SQLite و نیاز به Rollback استفاده نکنید.
+- Collector قدیمی client-agent/Collect-Inventory.ps1، ابزار tools/collect_server_inventory.ps1 و API قدیمی api/inventory.php هنوز به گردش کار قدیمی صفحه Assets وابسته‌اند. در این نسخه حذف نمی‌شوند؛ حذف آن‌ها فقط پس از انتقال کامل صفحات و مسیرهای قدیمی و اثبات عدم وابستگی مجاز است.
 
-- ثبت و مدیریت Agent از داخل صفحه ماژول انجام می‌شود؛ توکن فقط یک‌بار پس از ایجاد/چرخش نمایش داده می‌شود.
+## محدودیت پذیرش
 
-
-## تکمیل پایداری و سخت‌سازی در نسخه 1.63.13
-
-- داشبورد تعداد کل دستگاه‌ها، فعال/غیرفعال، ارتباط قدیمی‌تر از ۴۸ ساعت و آخرین دریافت را مستقل از فیلتر جستجو نمایش می‌دهد.
-- تاریخچه ۵۰ برداشت آخر هر دستگاه قابل مشاهده است و می‌توان Snapshot قدیمی را باز کرد؛ خروجی Excel نیز همان برداشت انتخاب‌شده را صادر می‌کند.
-- ارتقای Agent ابتدا در مسیر موقت آماده می‌شود و در صورت شکست، فایل‌های نسخه قبلی، سرویس و توکن DPAPI بازگردانده می‌شوند.
-- فرمان نگهداری اطلاعات در tools/maintain-hardware-inventory.php فقط CLI است و به‌صورت پیش‌فرض Dry Run اجرا می‌شود. برای حذف باید --execute صریحاً تعیین شود.
-- پاک‌سازی Snapshotها حداقل آخرین سه برداشت هر دستگاه را حفظ می‌کند. یادداشت‌ها، برچسب‌ها و پروفایل‌های دستی به‌طور پیش‌فرض حفظ می‌شوند؛ حذف آن‌ها فقط با گزینه‌های صریح `--notes-days`، `--tags-days`، `--profiles-days` همراه `--execute` ممکن است.
-- صف SQLite Agent سقف پیش‌فرض ۱۰٬۰۰۰ برداشت دارد؛ هنگام پرشدن، جمع‌آوری جدید متوقف موقت می‌شود و Agent ابتدا صف را به‌صورت batch تخلیه می‌کند. هیچ داده تأییدنشده‌ای حذف نمی‌شود.
-- Agent فقط پس از دریافت JSON با ok=true و acknowledged=true صف را ACK و حذف می‌کند.
-- مجوزهای مشاهده، مدیریت Agent/اطلاعات و خروجی در `permissions.php` مستقل‌اند؛ migration 047 مجوزهای قدیمی Asset را برای حفظ دسترسی موجود به مجوزهای جدید منتقل می‌کند.
-- جزئیات نصب و ارتقا در docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md درج شده است.
-
-
-## راهنمای بستهٔ واحد نسخه 1.63.13
-
-راهنمای کامل نصب مرحله‌به‌مرحله، شامل پشتیبان‌گیری، اجرای بستهٔ به‌روزرسانی، مهاجرت‌ها، ثبت Agent، نصب Windows x64، کنترل دریافت، آزمون آفلاین، ارتقا و حذف در `docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md` قرار دارد. بستهٔ تحویلی جامع شامل ZIP به‌روزرسانی، Agent اجرایی، راهنماها و SHA-256 است.
-
-
-## امنیت، مجوز و سیاست داده نسخه 1.63.13
-
-- API فقط HTTPS را می‌پذیرد؛ پشت reverse proxy، مقدار `HWI_TRUSTED_PROXY_IPS` باید فقط شامل IPهای دقیق proxyهای مورد اعتماد باشد. پراکسی باید هدر `X-Real-IP` را خودش با IP واقعی کلاینت بازنویسی کند؛ API این هدر را فقط از پراکسی trusted می‌پذیرد تا محدودیت نرخ ۳۰۰ درخواست/دقیقه به‌اشتباه بین تمام Agentهای پشت یک پراکسی مشترک نشود.
-- payload باید JSON object با `schema_version=1`، hostname و timestamp معتبر ISO-8601 باشد؛ سقف نرخ ۱۲۰ درخواست در دقیقه برای Agent و ۳۰۰ درخواست در دقیقه برای IP اعمال می‌شود.
-- rotation توکن، توکن قبلی را تا ۷ روز برای rollback نگه می‌دارد؛ سپس ابزار retention آن را پاک می‌کند.
-- عملیات حساس در `hardware_inventory_events` ثبت می‌شوند و در صفحه دستگاه قابل مشاهده‌اند.
-- دسترسی با مجوزهای مستقل `hardware_inventory.view`، `hardware_inventory.manage` و `hardware_inventory.export` کنترل می‌شود؛ مهاجرت 047 grantهای قبلی Asset را یک‌بار منتقل می‌کند تا دسترسی فعلی کاربران حفظ شود.
-- Snapshot ممکن است شناسه دستگاه، serial، IP/MAC، نام کاربر، Domain/OU/GPO و نرم‌افزارها را شامل شود. دسترسی و Export فقط باید در اختیار اپراتورهای مجاز IT باشد. سیاست پیش‌فرض نگهداری Snapshot برابر ۳۶۵ روز، Event برابر ۹۰ روز و حفظ حداقل سه Snapshot آخر است. یادداشت‌ها، tagها و فیلدهای دستی تا زمان پاک‌سازی سازمانی صریح باقی می‌مانند.
-- فهرست دستگاه‌ها صفحه‌بندی ۵۰تایی دارد و جست‌وجوی payload از FULLTEXT index استفاده می‌کند.
-
-
-## اطلاع‌رسانی و دسترسی به داده‌های حساس
-
-پیش از نصب Agent روی رایانه‌های سازمان، اطلاعیهٔ حریم خصوصی/جمع‌آوری موجودی را برای کارکنان منتشر کنید و هدف جمع‌آوری، گروه‌های دارای دسترسی، دورهٔ نگهداری و مسیر درخواست اصلاح/حذف داده را مشخص کنید. اطلاعات خام Snapshot فقط برای دارندگان مجوز مستقل `hardware_inventory.view` قابل مشاهده است؛ مشاهدهٔ شناسنامه/برداشت، تغییرات مدیریتی و خروجی Excel در `hardware_inventory_events` با شناسه کاربر و زمان ثبت می‌شوند. مجوز `hardware_inventory.export` جداست و باید فقط به نقش‌های واقعاً نیازمند دادهٔ خروجی داده شود.
-
-
-نمونهٔ پاک‌سازی اختیاری پس از تأیید سیاست سازمانی (ابتدا بدون `--execute` برای مشاهدهٔ تعداد رکوردها اجرا شود):
-
-```bash
-php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --profiles-days=1095
-php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --profiles-days=1095 --execute
-```
-
-
-### نصب خودکار Agent روی رایانه‌های انتخاب‌شده
-
-برای فعال شدن دکمه «نصب خودکار Agent و استخراج فقط رایانه‌های انتخاب‌شده»، در بستهٔ کامل تحویل، مسیر `04-server-agent-payload/modules` را با حفظ ساختار در ریشهٔ نصب Ticket ادغام کنید. فایل‌های اجرایی x64 باید در `modules/hardware-inventory/agent/publish/win-x64` قرار بگیرند. سپس در صفحهٔ Inventory، رایانه‌های موردنظر را تیک بزنید، حساب دامنه‌ای را وارد کنید که روی مقصدها عضو Administrators محلی است و عملیات را اجرا کنید.
-
-این عملیات فقط روی میزبان‌های تیک‌خورده انجام می‌شود: ابتدا همان میزبان‌ها بررسی شبکه می‌شوند، سپس Agent x64 از طریق ADMIN$ کپی و نصب‌کننده با WinRM/PowerShell Remoting و اعتبارنامه مدیر محلی اجرا می‌شود؛ سرویس Agent با هویت SYSTEM بالا می‌آید. مقصد باید SMB (TCP 445)، مدیریت WinRM و PowerShell Remoting و دسترسی Administrator را بپذیرد. آدرس API Agent باید HTTPS باشد؛ در صورت استفاده از Reverse Proxy یا نشانی متفاوت، مقدار `hwi_agent_endpoint` را در تنظیمات سامانه تعیین کنید. رمز حساب و توکن برای ادامهٔ امن عملیات در صف پایدار با AES-256-GCM رمز می‌شوند؛ در خط فرمان یا فایل موقت نوشته نمی‌شوند و پس از پایان نهایی Job از رکورد صف پاک می‌شوند.
-
-
-## نسخه 1.63.13 — ارتقا از 1.63.12
-
-- قرارداد شناسنامه دقیقاً ۷۶ فیلد (۵۱ خودکار و ۲۵ دستی) است؛ فیلد یا بخش موجودی جدید اضافه نشده است.
-- API دریافت Snapshot از HTTPS و HMAC-SHA256 همراه Timestamp و Nonce استفاده می‌کند؛ Agentهای قبلی باید با نسخهٔ جدید همراه بسته ارتقا یابند.
-- وضعیت هر پرس‌وجوی WMI و AD و منشأ داده برای فیلدهای خودکار ثبت می‌شود.
-- صف آفلاین SQLite و توکن DPAPI حفظ می‌شوند؛ حذف Snapshot از صف فقط پس از ACK معتبر API انجام می‌شود.
-- بستهٔ ارتقا از نسخهٔ 1.63.12 به 1.63.13 است. مهاجرت‌های 043 تا 047 در نسخهٔ پایه ثبت شده‌اند و دوباره اجرا نمی‌شوند؛ مهاجرت‌های 048 و 049 به‌صورت افزایشی اجرا می‌شوند.
-
-## صف پایدار نصب Agent در نسخه 1.63.13
-
-مهاجرت 049 دو جدول مستقل برای دسته‌های نصب و وضعیت تک‌تک رایانه‌ها ایجاد می‌کند. درخواست وب فقط کارها را در صف ثبت می‌کند؛ Worker مستقل ویندوزی نصب را با Lease، تلاش مجدد زمان‌بندی‌شده و قابلیت ادامه پس از Restart اجرا می‌کند. هر رایانه وضعیت، تعداد تلاش و خطای مستقل دارد. اجرای هم‌زمان چند Worker با Lease دیتابیس کنترل می‌شود و یک رایانه در دو عملیات فعال تکراری قرار نمی‌گیرد.
-
-رمز حساب دامنه و توکن هر Agent با AES-256-GCM رمز می‌شوند و تا پایان Job به‌صورت رمز‌شده در صف می‌مانند. پس از پایان موفق، ناموفق یا لغو نهایی، داده محرمانه همان Job پاک می‌شود. کلید رمزنگاری باید در فایلی خارج از Web Root و با ACL محدود به هویت سرویس وب Ticket و حساب SYSTEM نگهداری شود. کلید یا رمز حساب را در Git یا دیتابیس به‌صورت متن ساده قرار ندهید. مسیر فایل از متغیر محیطی HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE خوانده می‌شود.
-
-برای ساخت کلید، روی سرور ویندوز یک مقدار تصادفی Base64 با ۳۲ بایت تصادفی بسازید، آن را در فایل محافظت‌شده‌ای مانند C:\ProgramData\Ticket\Secrets\hwi-deployment.key ذخیره کنید و مجوز Read را فقط به SYSTEM و حساب اجرای Apache/IIS بدهید؛ مجوز نوشتن فقط برای Administrators باشد. سپس متغیر Machine با نام HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE را به مسیر فایل تنظیم و سرویس وب را Restart کنید.
-
-### امضای داخلی Agent بدون PFX
-
-اگر سازمان گواهی Code Signing آماده ندارد، اسکریپت tools/hardware-inventory/Initialize-InternalCodeSigning.ps1 یک گواهی Code Signing داخلی با کلید خصوصی غیرقابل‌خروج در LocalMachine می‌سازد و Agent را امضا می‌کند. فایل CER عمومی را با GPO به مخازن Trusted Root Certification Authorities و Trusted Publishers کلاینت‌ها توزیع کنید. اسکریپت tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1 برای نصب و بررسی thumbprint روی کلاینت‌ها فراهم شده است. کلید خصوصی فقط روی سرور Ticket باقی می‌ماند و نباید به کلاینت‌ها یا Git منتقل شود.
-
-اعتماد Windows به گواهی به‌تنهایی تضمین نمی‌کند Padvish فایل را مجاز بداند؛ گواهی داخلی باید در سیاست Padvish نیز تأیید یا Whitelist شود. در صورت وجود PKI سازمانی، گواهی صادرشده از PKI بر گواهی خودامضا ترجیح دارد.
-
-### فعال‌سازی Worker
-
-اسکریپت tools/hardware-inventory/Register-Deployment-WorkerTask.ps1 یک Task در Windows Task Scheduler ثبت می‌کند که با حساب SYSTEM هر دقیقه Worker را اجرا می‌کند. پارامترهای آن TicketRoot و PhpPath هستند؛ برای نمونه در محیط XAMPP مسیر ریشه C:\xampp\htdocs\ticket و PHP برابر C:\xampp\php\php.exe است. Worker در هر اجرا حداکثر ۱۰ Job را پردازش می‌کند. برای ظرفیت بیشتر می‌توان چند Task با نام‌های متفاوت ثبت کرد؛ Lease دیتابیس از اجرای هم‌زمان یک Job توسط دو Worker جلوگیری می‌کند.
-
-لغو عملیات، کارهای در صف را متوقف می‌کند؛ Jobی که نصبش شروع شده برای جلوگیری از قطع ناایمن اجازه دارد تمام شود. وضعیت هر رایانه، تعداد تلاش و آخرین خطا در صفحه Inventory نمایش داده می‌شود. آزمون واقعی Padvish، SMB/WinRM و کلاینت‌های سازمانی همچنان نیازمند پایلوت در شبکه مقصد است.
-
-برای ساخت امن کلید صف، اسکریپت tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1 را با دسترسی Administrator اجرا کنید. پارامتر WebServiceIdentity باید حساب واقعی اجرای Apache/IIS باشد؛ در نصب XAMPP که Apache به‌صورت LocalSystem اجرا می‌شود مقدار پیش‌فرض مناسب است. اسکریپت کلید تصادفی ۳۲ بایتی را زیر ProgramData می‌سازد، ACL پوشه و فایل را محدود می‌کند و متغیر Machine را تنظیم می‌کند. پس از آن سرویس وب را Restart کنید.
-
-ثبت Worker با پیش‌فرض سه پردازشگر مستقل انجام می‌شود؛ در صورت نیاز تعداد را با پارامتر WorkerCount از ۱ تا ۸ تغییر دهید. هر Worker حداکثر ۱۰ Job را در هر نوبت اجرا می‌کند و Lease دیتابیس مانع اجرای تکراری یک Job می‌شود.
-
-اگر تنظیمات محیطی سامانه از فایل .env خوانده می‌شود، فقط مسیر فایل کلید را در HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE نیز در .env قرار دهید؛ محتوای کلید Base64 را هرگز در .env، Git یا دیتابیس قرار ندهید. مقدار HWI_AGENT_SIGNER_THUMBPRINT نیز باید در محیط PHP و Task Scheduler یکسان باشد.
+تست CI و XML نمونه، جایگزین اجرای واقعی OCS Agent روی Windows 7 SP1 x86 و Windows 10/11 x64 نیست. پیش از نصب سراسری باید نسخه Agent، TLS 1.2، GPO، ACL، XML واقعی، تطبیق hostname، دو برداشت متوالی و عدم تغییر ۲۵ فیلد دستی بررسی شوند. OCS ممکن است بعضی داده‌های خاص WMI/AD را در XML استاندارد ندهد؛ این موارد باید در گزارش پایلوت مشخص شوند.
