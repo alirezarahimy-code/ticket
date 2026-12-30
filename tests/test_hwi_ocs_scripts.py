@@ -1,0 +1,49 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+collector = read("client-agent/Collect-OCSInventory.ps1")
+installer = read("client-agent/Install-OCSAgent-GPO.ps1")
+provision = read("client-agent/Provision-OCSCredentials.ps1")
+task = read("client-agent/Configure-OCSInventory-Task.ps1")
+uninstall = read("client-agent/Uninstall-OCSAgent.ps1")
+legacy_uninstall = read("client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1")
+adapter = read("api/ocs-adapter.php")
+
+assert "#requires -Version 2.0" in collector
+assert "OCSInventory.exe" in collector or "OcsExecutable" in collector
+assert "/local=" in collector and "/xml=" in collector
+assert "X-Agent-ID" in collector and "X-Agent-Signature" in collector
+assert "HMACSHA256" in collector
+assert "acknowledged" in collector
+assert "outbox" in collector.lower()
+assert "Remove-Item -LiteralPath $xmlFile.FullName" in collector
+assert collector.index("acknowledged") < collector.index("Remove-Item -LiteralPath $xmlFile.FullName")
+assert "Tls12" in collector
+assert "https" in collector.lower()
+
+assert "#requires -Version 2.0" in installer
+assert "2.11.0.1" in installer
+assert "/NO_SERVICE" in installer
+assert "HWI_OCS_CREDENTIAL_ROOT" in installer
+assert "Install-OCSAgent-GPO.ps1" not in installer
+assert "Legacy Ticket Agent was not removed" in installer
+
+assert "icacls.exe" in provision
+assert "S-1-5-18" in provision and "S-1-5-32-544" in provision
+assert "agent_id=" in provision and "agent_token=" in provision
+
+assert "schtasks.exe /Create" in task
+assert "/RU SYSTEM" in task
+assert "DAILY" in task
+
+assert "PurgeData" in uninstall
+assert "PurgeData" in legacy_uninstall
+assert "hardware_inventory_previous_tokens" in adapter
+assert "agent_hostname_binding_mismatch" in adapter
+assert "hwi_ocs_parse_xml" in adapter
+
+print("OCS deployment script contract passed.")
