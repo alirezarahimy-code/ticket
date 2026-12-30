@@ -107,6 +107,26 @@ if (!is_array($binding)) {
 }
 $expectedHostname = trim((string) ($binding['hostname'] ?? ''));
 $expectedAssetTag = trim((string) ($binding['asset_tag'] ?? ''));
+
+/* Resolve the configured tag to one existing asset before forwarding anything.
+ * This prevents a typo or stale binding from silently creating a new asset. */
+$boundAssetQuery = db()->prepare('SELECT id, asset_tag, hostname, serial_number, mac_address FROM assets WHERE UPPER(TRIM(asset_tag)) = UPPER(TRIM(?)) ORDER BY id ASC LIMIT 2');
+$boundAssetQuery->execute([$expectedAssetTag]);
+$boundAssets = $boundAssetQuery->fetchAll(PDO::FETCH_ASSOC);
+if (count($boundAssets) !== 1) {
+    ocs_api_reply(409, ['ok' => false, 'error' => 'تگ شناسنامه باید دقیقاً به یک رکورد موجود متصل باشد.']);
+}
+$boundAsset = $boundAssets[0];
+$boundAssetId = (int) ($boundAsset['id'] ?? 0);
+$storedHostname = trim((string) ($boundAsset['hostname'] ?? ''));
+$storedSerial = trim((string) ($boundAsset['serial_number'] ?? ''));
+$storedMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($boundAsset['mac_address'] ?? '')) ?? '');
+$configuredMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($binding['mac_address'] ?? '')) ?? '');
+if ($boundAssetId <= 0 || strcasecmp($storedHostname, $expectedHostname) !== 0
+    || ($expectedSerial !== '' && strcasecmp($storedSerial, $expectedSerial) !== 0)
+    || ($configuredMac !== '' && $storedMac !== $configuredMac)) {
+    ocs_api_reply(409, ['ok' => false, 'error' => 'اتصال تنظیم‌شده با هویت رکورد موجود در شناسنامه یکسان نیست.']);
+}
 $expectedSerial = trim((string) ($binding['serial_number'] ?? ''));
 $expectedMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($binding['mac_address'] ?? '')) ?? '');
 $actualHostname = trim((string) ($result['metadata']['hostname'] ?? ''));
@@ -120,6 +140,7 @@ if ($expectedHostname === '' || $expectedAssetTag === '' || !$hasStrongIdentity
     ocs_api_reply(409, ['ok' => false, 'error' => 'هویت XML با اتصال ثبت‌شده دستگاه تطبیق ندارد؛ Snapshot قرنطینه شد.']);
 }
 $payload['asset_tag'] = $expectedAssetTag;
+$payload['asset_id'] = $boundAssetId;
 
 ocs_api_reply(200, [
     'ok' => true,
