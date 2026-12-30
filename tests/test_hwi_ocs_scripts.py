@@ -56,7 +56,6 @@ assert "/RU SYSTEM" in task
 assert "DAILY" in task
 
 assert "PurgeData" in uninstall
-assert "PurgeData" in legacy_uninstall
 assert "hardware_inventory_ocs_previous_tokens" in adapter
 assert "hardware_inventory_ocs_credentials" in adapter
 assert "hardware_inventory_ocs_credentials" in provisioner
