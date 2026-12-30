@@ -86,7 +86,7 @@ try {
     $runId = [Guid]::NewGuid().ToString('N')
     $runFolder = Join-Path $outbox $runId
     New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
-    $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '"'
+    $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '" /notag'
     $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
     if ($process.ExitCode -ne 0) { throw ('OCS Agent با کد ' + $process.ExitCode + ' متوقف شد؛ فایل خروجی برای بررسی نگهداری شد.') }
     $generated = @(Get-ChildItem -LiteralPath $runFolder -Filter '*.xml' | Where-Object { -not $_.PSIsContainer })
@@ -127,8 +127,14 @@ try {
             Remove-Item -LiteralPath $xmlFile.FullName -Force
             Write-HwiLog ('OCS snapshot acknowledged: ' + $inventory['snapshot_id'])
         }
-        $remaining = @(Get-ChildItem -LiteralPath $folder.FullName -Force)
-        if ($remaining.Count -eq 0) { Remove-Item -LiteralPath $folder.FullName -Force }
+        # OCS may emit both compressed .ocs and plain .xml when /local and /xml are combined.
+        # Keep both until every XML in the run folder has been acknowledged.
+        $remainingXml = @(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.xml' -Force)
+        if ($remainingXml.Count -eq 0) {
+            Get-ChildItem -LiteralPath $folder.FullName -Filter '*.ocs' -Force | Remove-Item -Force
+            $remaining = @(Get-ChildItem -LiteralPath $folder.FullName -Force)
+            if ($remaining.Count -eq 0) { Remove-Item -LiteralPath $folder.FullName -Force }
+        }
     }
     Write-HwiLog 'OCS inventory cycle completed.'
 } catch {
