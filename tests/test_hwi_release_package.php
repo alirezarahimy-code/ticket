@@ -35,11 +35,14 @@ system_update_extract_package($zipPath, $stage, $package['manifest']);
 foreach ($expectedMigrations as $migration) {
     if (!is_file($stage . '/migrations/' . $migration)) throw new RuntimeException('Updater stage is missing migration ' . $migration);
 }
-foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','api/hardware-inventory.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/DeploymentQueue.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/agent/deploy-via-smb.ps1','docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md','tools/hardware-inventory/Sign-Agent.ps1','tools/hardware-inventory/Test-NetworkAcceptance.ps1','tools/hardware-inventory/Initialize-InternalCodeSigning.ps1','tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1','tools/hardware-inventory/Measure-AgentPerformance.ps1','tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1','tools/hardware-inventory/Register-Deployment-WorkerTask.ps1','tools/run-hardware-inventory-deployment-worker.php'] as $relative) {
+foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','api/hardware-inventory.php','api/ocs-adapter.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/OcsXmlAdapter.php','modules/hardware-inventory/README-FA.md','client-agent/Collect-OCSInventory.ps1','client-agent/Provision-OCSCredentials.ps1','client-agent/Configure-OCSInventory-Task.ps1','client-agent/Install-OCSAgent-GPO.ps1','client-agent/Test-OCSAgent-Deployment.ps1','client-agent/Uninstall-OCSAgent.ps1','client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1','client-agent/x86/OCS-NG-Windows-Agent-Setup.exe','client-agent/x64/OCS-NG-Windows-Agent-Setup.exe','docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md','tools/provision-ocs-gpo.php'] as $relative) {
     if (!is_file($stage . '/files/' . $relative)) throw new RuntimeException('Updater stage is missing application file ' . $relative);
 }
 if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.13') {
     throw new RuntimeException('Staged VERSION does not match package manifest.');
+}
+if (is_file($stage . '/files/modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe')) {
+    throw new RuntimeException('Custom Ticket .NET Agent binary must not be shipped as the OCS Agent.');
 }
 
 /* Negative tests: the official updater must reject unsupported bases and incomplete ZIPs. */
@@ -59,4 +62,4 @@ $rejected = false;
 try { system_update_read_package($missingMigrationZip); } catch (RuntimeException) { $rejected = true; }
 if (!$rejected) throw new RuntimeException('Official updater accepted a package with a missing declared migration.');
 
-echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, seven-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
+echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, seven-migration order, OCS x86/x64 installers, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
