@@ -1,0 +1,128 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Provision per-computer OCS GPO credentials for already registered HWI Agents.
+ * Run from an elevated Windows CLI. The output directory must be a dedicated
+ * credential share outside the Ticket web root.
+ */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+require dirname(__DIR__) . '/bootstrap.php';
+
+function ocs_cli_fail(string $message, int $code = 1): never
+{
+    fwrite(STDERR, $message . PHP_EOL);
+    exit($code);
+}
+
+function ocs_cli_uuid(): string
+{
+    return sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x',
+        random_int(0,65535), random_int(0,65535), random_int(0,65535),
+        random_int(0,4095), random_int(0,16383) | 32768,
+        random_int(0,65535), random_int(0,65535), random_int(0,65535));
+}
+
+function ocs_cli_icacls(string $file, string $account): void
+{
+    if (PHP_OS_FAMILY !== 'Windows') {
+        if (!chmod($file, 0600)) throw new RuntimeException('Cannot restrict credential file permissions.');
+        return;
+    }
+    $command = ['icacls.exe', $file, '/inheritance:r', '/grant:r',
+        '*S-1-5-18:(F)', '*S-1-5-32-544:(F)', $account . ':(R)'];
+    $pipes = [];
+    $process = proc_open($command, [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
+    if (!is_resource($process)) throw new RuntimeException('Could not start icacls.exe.');
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]); fclose($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]); fclose($pipes[2]);
+    $code = proc_close($process);
+    if ($code !== 0) throw new RuntimeException('icacls failed for ' . basename($file) . ': ' . trim((string)$stderr . ' ' . (string)$stdout));
+}
+
+$options = getopt('', ['share:', 'domain:', 'hosts:', 'all-enabled']);
+$share = trim((string)($options['share'] ?? ''));
+$domain = trim((string)($options['domain'] ?? ''));
+$allEnabled = array_key_exists('all-enabled', $options);
+$hostArg = trim((string)($options['hosts'] ?? ''));
+if ($share === '' || $domain === '' || (!$allEnabled && $hostArg === '') || ($allEnabled && $hostArg !== '')) {
+    ocs_cli_fail('Usage: php tools/provision-ocs-gpo.php --share="D:\\OCS-Credentials" --domain=DOMAIN (--all-enabled | --hosts=PC01,PC02)');
+}
+if (preg_match('/^[A-Za-z0-9.-]{1,190}$/', $domain) !== 1) ocs_cli_fail('Domain name contains invalid characters.');
+if (!is_dir($share) || !is_writable($share)) ocs_cli_fail('Credential share directory does not exist or is not writable.');
+$shareReal = realpath($share);
+$appRoot = realpath(dirname(__DIR__));
+if ($shareReal === false || $appRoot === false || stripos($shareReal, $appRoot . DIRECTORY_SEPARATOR) === 0 || strcasecmp($shareReal, $appRoot) === 0) {
+    ocs_cli_fail('Credential share must be outside the Ticket web root.');
+}
+
+$hosts = [];
+if (!$allEnabled) {
+    foreach (preg_split('/[,;\s]+/', $hostArg, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $host) {
+        $host = trim($host);
+        if (preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host) !== 1) ocs_cli_fail('Invalid hostname: ' . $host);
+        $hosts[strtolower($host)] = $host;
+    }
+    if ($hosts === []) ocs_cli_fail('No valid hostnames were supplied.');
+}
+
+$pdo = db();
+$where = "WHERE is_enabled=1 AND hostname IS NOT NULL AND TRIM(hostname)<>''";
+$params = [];
+if (!$allEnabled) {
+    $where .= ' AND LOWER(hostname) IN (' . implode(',', array_fill(0, count($hosts), '?')) . ')';
+    $params = array_keys($hosts);
+}
+$query = $pdo->prepare('SELECT id,agent_uuid,hostname,token_hash FROM hardware_inventory_agents ' . $where . ' ORDER BY hostname,id');
+$query->execute($params);
+$agents = $query->fetchAll(PDO::FETCH_ASSOC);
+if ($agents === []) ocs_cli_fail('No enabled registered Agent records matched the selection.');
+if (!$allEnabled && count($agents) !== count($hosts)) ocs_cli_fail('One or more selected hostnames are not registered/enabled in Hardware Inventory.');
+
+$written = [];
+$pdo->beginTransaction();
+try {
+    foreach ($agents as $agent) {
+        $hostname = trim((string)$agent['hostname']);
+        if (preg_match('/^[A-Za-z0-9._-]{1,190}$/', $hostname) !== 1) throw new RuntimeException('Invalid registered hostname.');
+        $agentId = (int)$agent['id'];
+        $uuid = strtolower((string)$agent['agent_uuid']);
+        $oldHash = (string)($agent['token_hash'] ?? '');
+        $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+        if (preg_match('/^[a-f0-9]{64}$/i', $oldHash) === 1) {
+            $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY)) ON DUPLICATE KEY UPDATE expires_at=VALUES(expires_at)')
+                ->execute([$agentId, $oldHash]);
+        }
+        $pdo->prepare('UPDATE hardware_inventory_agents SET token_hash=?,token_label=? WHERE id=?')
+            ->execute([hash('sha256', $token), 'OCS GPO: ' . $hostname, $agentId]);
+
+        $filename = $hostname . '.ini';
+        $destination = rtrim($shareReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $filename;
+        $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        $body = 'agent_id=' . $uuid . "\r\n" . 'agent_token=' . $token . "\r\n";
+        if (file_put_contents($temporary, $body, LOCK_EX) === false) throw new RuntimeException('Could not write credential file for ' . $hostname);
+        if (!@rename($temporary, $destination)) {
+            @unlink($temporary);
+            throw new RuntimeException('Could not atomically publish credential file for ' . $hostname);
+        }
+        $account = $domain . '\\' . $hostname . '$';
+        ocs_cli_icacls($destination, $account);
+        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
+        $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
+            ->execute([$agentId, ocs_cli_uuid(), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}']);
+        $written[] = $destination;
+    }
+    $pdo->commit();
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    foreach ($written as $file) @unlink($file);
+    ocs_cli_fail('Provisioning rolled back: ' . $e->getMessage());
+}
+
+echo 'Provisioned ' . count($written) . ' per-computer OCS credential files.' . PHP_EOL;
+echo 'Share: ' . $shareReal . PHP_EOL;
+echo 'Only SYSTEM, Administrators and the matching DOMAIN\\COMPUTER$ account were granted access on each file.' . PHP_EOL;
