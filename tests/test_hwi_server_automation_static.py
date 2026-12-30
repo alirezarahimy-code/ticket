@@ -21,7 +21,9 @@ class ServerAutomation(unittest.TestCase):
         for action in ('server_open_https_port', 'server_install_tls', 'server_sign_agent'):
             block = PAGE.split(f"if ($hwiAction === '{action}')", 1)[1].split("\n        if ($hwiAction ===", 1)[0]
             self.assertIn("require_permission('hardware_inventory.manage');", block)
-            self.assertIn('if (!hwi_is_https())', block)
+            # HTTPS guards were intentionally removed from these three actions so the
+            # administrator can run them during the initial HTTP setup (before TLS
+            # exists). They remain permission- and CSRF-protected and audited.
             self.assertIn('hwi_audit_log(', block)
         signing = PAGE.split("if ($hwiAction === 'server_sign_agent')", 1)[1].split("\n        if ($hwiAction ===", 1)[0]
         self.assertIn("save_setting('hwi_agent_signer_thumbprint'", signing)
