@@ -551,18 +551,18 @@ jobs:
         run: |
           set -euo pipefail
           zip -qr Ticket-Hardware-Inventory-1.63.13-r27-OCS-Complete.zip release-bundle
-          cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.13-update.zip .
+          cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.13-r27-ocs-update.zip .
           sha256sum Ticket-Hardware-Inventory-1.63.13-r27-OCS-Complete.zip > Ticket-Hardware-Inventory-1.63.13-r27-OCS-Complete.zip.sha256
-          sha256sum ticket-hardware-inventory-1.63.13-update.zip > ticket-hardware-inventory-1.63.13-update.zip.sha256
+          sha256sum ticket-hardware-inventory-1.63.13-r27-ocs-update.zip > ticket-hardware-inventory-1.63.13-r27-ocs-update.zip.sha256
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Hardware Inventory 1.63.13
+          name: Hardware Inventory 1.63.13 r27 OCS
           draft: true
           prerelease: true
-          body_path: release-bundle/03-docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
+          body_path: release-bundle/02-docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
           files: |
             Ticket-Hardware-Inventory-1.63.13-r27-OCS-Complete.zip
             Ticket-Hardware-Inventory-1.63.13-r27-OCS-Complete.zip.sha256
-            ticket-hardware-inventory-1.63.13-update.zip
-            ticket-hardware-inventory-1.63.13-update.zip.sha256
+            ticket-hardware-inventory-1.63.13-r27-ocs-update.zip
+            ticket-hardware-inventory-1.63.13-r27-ocs-update.zip.sha256
