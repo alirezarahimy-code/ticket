@@ -30,7 +30,7 @@ Adapter فقط داده‌های خودکار را از XML استخراج می�
 ## Agent/Collector قدیمی
 
 - Agent اختصاصی .NET قبلی به‌عنوان Agent جدید r27 توزیع نمی‌شود.
-- GPO جدید آن را خودکار حذف نمی‌کند. پس از دو Snapshot معتبر و تأیید عدم تغییر ۲۵ فیلد دستی، می‌توان Uninstall-LegacyHardwareInventoryAgent.ps1 را اجرا کرد.
+- GPO جدید آن را خودکار حذف نمی‌کند. پس از دو Snapshot معتبر و تأیید عدم تغییر ۲۵ فیلد دستی، می‌توان Uninstall-LegacyHardwareInventoryAgent.ps1 را روی کلاینت اجرا کرد؛ ابزار cleanup-legacy-hwi-agent.php فایل‌های سمت سرور Agent اختصاصی را با پشتیبان‌گیری حذف می‌کند.
 - Collector قدیمی Assets (client-agent/Collect-Inventory.ps1، tools/collect_server_inventory.ps1 و api/inventory.php) تا زمان انتقال و آزمون کامل صفحات قدیمی حذف نمی‌شود.
 
 ## محدودیت پذیرش
