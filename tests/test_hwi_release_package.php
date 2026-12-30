@@ -41,8 +41,25 @@ foreach ($expectedMigrations as $migration) {
         throw new RuntimeException('Missing or inconsistent recovery migration ' . $migration);
     }
 }
-foreach (['VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql','api/hardware-inventory.php','modules/hardware-inventory/Page.php','modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php','modules/hardware-inventory/agent/deploy-via-smb.ps1','docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md','tools/hardware-inventory/Sign-Agent.ps1','tools/hardware-inventory/Test-NetworkAcceptance.ps1'] as $relative) {
-    if (!is_file($stage . '/files/' . $relative)) throw new RuntimeException('Updater stage is missing application file ' . $relative);
+$requiredFiles = [
+    'VERSION','system-update.php','permissions.php','index.php','lib/render.php','schema.sql',
+    'hardware-inventory.php','api/hardware-inventory.php','api/ocs-adapter.php',
+    'modules/hardware-inventory/.htaccess','modules/hardware-inventory/Page.php',
+    'modules/hardware-inventory/Views.php','modules/hardware-inventory/Dashboard.php',
+    'modules/hardware-inventory/Handover.php','modules/hardware-inventory/ExtractionReadiness.php',
+    'modules/hardware-inventory/Export.php','modules/hardware-inventory/Diagnostics.php',
+    'modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php',
+    'modules/hardware-inventory/OcsXmlAdapter.php','modules/hardware-inventory/AssetBridge.php',
+    'modules/hardware-inventory/CollectorAccess.php','modules/hardware-inventory/LegacyRoutes.php',
+    'client-agent/Install-OCSAgent-GPO.ps1','client-agent/Collect-OCSInventory.ps1',
+    'client-agent/Configure-OCSInventory-Task.ps1','client-agent/Provision-OCSCredentials.ps1',
+    'client-agent/x86/OCS-NG-Windows-Agent-Setup.exe','client-agent/x64/OCS-NG-Windows-Agent-Setup.exe',
+    'tools/provision-ocs-gpo.php','docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md',
+    'docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md',
+    'tools/hardware-inventory/Sign-Agent.ps1','tools/hardware-inventory/Test-NetworkAcceptance.ps1'
+];
+foreach ($requiredFiles as $relative) {
+    if (!is_file($stage . '/files/' . $relative)) throw new RuntimeException('Updater stage is missing required full-module/OCS file ' . $relative);
 }
 if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.13') {
     throw new RuntimeException('Staged VERSION does not match package manifest.');
@@ -65,4 +82,4 @@ $rejected = false;
 try { system_update_read_package($missingMigrationZip); } catch (RuntimeException) { $rejected = true; }
 if (!$rejected) throw new RuntimeException('Official updater accepted a package with a missing declared migration.');
 
-echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, nine-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
+echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, nine-migration order, all eight module tabs and independent entrypoint, OCS x86/x64 installers, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
