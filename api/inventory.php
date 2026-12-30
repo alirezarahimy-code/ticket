@@ -221,7 +221,7 @@ try {
     }
     if (function_exists('asset_sync_identity_key')) { asset_sync_identity_key($assetId); }
     sync_inventory_rows($assetId, $payload, 'agent');
-    asset_profile_apply_auto($assetId, asset_profile_auto_values($payload), 0, false);
+    asset_profile_apply_auto($assetId, asset_profile_auto_values($payload), 0, true);
     $snapshot = $receivedPayload;
     $snapshot['asset_tag'] = $assetTag;
     $snapshot['received_at'] = date('c');
