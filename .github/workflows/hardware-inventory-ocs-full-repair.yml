@@ -109,7 +109,6 @@ jobs:
             "client-agent/Provision-OCSCredentials.ps1",
             "client-agent/Test-OCSAgent-Deployment.ps1",
             "client-agent/Uninstall-OCSAgent.ps1",
-            "client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
@@ -180,7 +179,6 @@ jobs:
           cp client-agent/Provision-OCSCredentials.ps1 "$stage/files/client-agent/"
           cp client-agent/Test-OCSAgent-Deployment.ps1 "$stage/files/client-agent/"
           cp client-agent/Uninstall-OCSAgent.ps1 "$stage/files/client-agent/"
-          cp client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1 "$stage/files/client-agent/"
           mkdir -p "$stage/files/client-agent/x86" "$stage/files/client-agent/x64" "$stage/files/client-agent/upstream"
           cp artifacts/ocs/x86/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x86/"
           cp artifacts/ocs/x64/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x64/"
