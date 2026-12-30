@@ -1198,7 +1198,7 @@ function hardware_inventory_render_page(): never
             . '<p><b>رایانه‌های انتخاب‌شده:</b> ' . e(implode('، ', $ocsGpoHostsOnce)) . '</p>'
             . '<p>روی سرور Ticket (Windows) و خارج از پوشهٔ وب، Share اختصاصی اعتبارنامه بسازید؛ سپس دستور زیر را با نام دامنه و مسیر Share واقعی اجرا کنید:</p>'
             . '<pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>php tools/provision-ocs-gpo.php --share="D:\\OCS-Credentials" --domain="YOUR-DOMAIN" --hosts="' . e($hostsArg) . '"</code></pre>'
-            . '<p class="muted">این فرمان توکن هر رایانه را چرخش می‌دهد و فایل INI را فقط برای Computer Account همان رایانه، SYSTEM و Administrators قابل‌خواندن می‌کند. رمز حساب مدیر دامنه لازم نیست.</p>'
+            . '<p class="muted">این فرمان توکن مستقل OCS را ایجاد/چرخش می‌دهد و توکن Agent اختصاصی Ticket را تغییر نمی‌دهد. فایل INI فقط برای Computer Account همان رایانه، SYSTEM و Administrators قابل‌خواندن می‌شود؛ رمز حساب مدیر دامنه لازم نیست.</p>'
             . '<p>فایل‌های نصب و Agent رسمی OCS در پوشهٔ <code dir="ltr">client-agent</code> هستند. راهنمای کامل GPO در راهنمای نصب ماژول درج می‌شود.</p>'
             . '</section>';
     }
