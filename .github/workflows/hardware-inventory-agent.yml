@@ -117,6 +117,8 @@ jobs:
             permissions.php
             tools
             modules/hardware-inventory
+            client-agent
+            docs
             migrations
             schema.sql
             asset-profile.php
