@@ -545,13 +545,13 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
         $ocsX86Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x86/OCS-NG-Windows-Agent-Setup.exe');
         $ocsX64Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x64/OCS-NG-Windows-Agent-Setup.exe');
         echo '<section class="card" style="padding:18px;margin:14px 0"><h3>اتصال OCS Inventory NG به ماژول شناسنامه</h3>'
-            . '<p>این روش از Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone استفاده می‌کند؛ OCS Server و پایگاه دادهٔ جداگانه لازم نیست. خروجی XML به Adapter امن تبدیل و از API اصلی همین ماژول ثبت می‌شود.</p>'
+            . '<p>این روش از Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone برای جایگزینی Collector محلی قدیمی (به‌ویژه Windows 7/x86) استفاده می‌کند؛ OCS Server و پایگاه دادهٔ جداگانه لازم نیست. Agent اختصاصی Ticket برای کلاینت‌های جدید x64 حفظ می‌شود. خروجی XML به Adapter امن تبدیل و از API اصلی همین ماژول ثبت می‌شود.</p>'
             . '<ul><li>نصب‌کننده x86: <b>' . ($ocsX86Ready ? 'موجود' : 'موجود نیست') . '</b></li>'
             . '<li>نصب‌کننده x64: <b>' . ($ocsX64Ready ? 'موجود' : 'موجود نیست') . '</b></li>'
             . '<li>Adapter XML: <code dir="ltr">' . e($ocsAdapterUrl) . '</code></li>'
             . '<li>API اصلی Snapshot: <code dir="ltr">' . e($ocsInventoryUrl) . '</code></li></ul>'
             . '<p><b>مراحل دامنه:</b> در تب «رایانه‌ها و شناسنامه» رایانه‌های انتخابی را ثبت کنید؛ روی سرور Windows یک Share اعتبارنامه خارج از DocumentRoot بسازید؛ ابزار <code dir="ltr">tools/provision-ocs-gpo.php</code> را برای همان نام‌های میزبان اجرا کنید؛ سپس کل پوشهٔ <code dir="ltr">client-agent</code> را به Share استقرار منتقل و اسکریپت <code dir="ltr">Install-OCSAgent-GPO.ps1</code> را با پارامترهای Adapter، API و Credential Share از طریق GPO اجرا کنید.</p>'
-            . '<p class="muted">برای تولید اعتبارنامه از حساب مدیر دامنه در مرورگر استفاده نمی‌شود. فایل هر دستگاه با ACL محدود به Computer Account خودش، SYSTEM و Administrators محافظت می‌شود. حذف Agent اختصاصی قبلی و Collector قدیمی مرحلهٔ جداگانه و پس از پایلوت است.</p></section>';
+            . '<p class="muted">اعتبارنامهٔ OCS در جدول جداگانه نگهداری می‌شود و توکن Agent اختصاصی Ticket را تغییر نمی‌دهد. فایل هر دستگاه با ACL محدود به Computer Account خودش، SYSTEM و Administrators محافظت می‌شود. Collector قدیمی فقط پس از پایلوت بازنشسته می‌شود؛ Agent اختصاصی حذف نمی‌شود.</p></section>';
         $snmpConfigured = function_exists('hwi_switch_communities') && hwi_switch_communities() !== [];
         echo '<section class="card" style="padding:16px"><h3>وضعیت سوییچ</h3><p>اسکن خودکار غیرفعال است. تنظیمات SNMP فقط سمت سرور نگهداری می‌شوند.</p><p>' . ($snmpConfigured ? 'تنظیمات تعریف شده‌اند.' : 'تنظیمات تعریف نشده‌اند.') . '</p></section>';
         echo '<section class="card" style="padding:16px"><h3>پراکسی مورداعتماد و TLS</h3>'
