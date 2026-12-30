@@ -25,6 +25,8 @@ on:
       - 'tests/test_hwi_ocs_scripts.py'
       - 'tests/test_hwi_release_package.php'
       - 'docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md'
+      - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
+      - 'docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md'
       - '.github/workflows/hardware-inventory-ocs-full-repair.yml'
 permissions:
   contents: read
