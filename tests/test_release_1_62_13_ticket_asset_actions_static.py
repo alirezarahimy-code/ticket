@@ -48,22 +48,21 @@ def test_index_requires_both_files_in_place_and_in_order():
 
 
 def test_ticket_actions_file_sections_and_persian_descriptions():
-    src, _ = action_source("actions/ticket-actions.php")
+    # r25: actions/ticket-actions.php حالا یک پل کامپاتیبیلیتیِ ۵ خطی است؛
+    # منطق اکشن‌ها در ماژول request-center منتقل شده است.
+    src = read("actions/ticket-actions.php")
+    assert src.startswith("<?php")
+    bridge = "require dirname(__DIR__) . '/modules/request-center/Actions/ticket-actions.php';"
+    assert bridge in src
+    assert "Compatibility bridge" in src
+    assert "?>" not in src
+    # پل نباید تله‌های include دیگری داشته باشد (return/function/goto/...)
+    for trap in (r"\breturn\b", r"\bfunction\s", r"\bgoto\b", r"\bbreak;", r"\bcontinue;", r"__FILE__"):
+        assert not re.search(trap, src), trap
+    # اکشن‌های درخواست اکنون در ماژول تعریف می‌شوند
+    module = read("modules/request-center/Actions/ticket-actions.php")
     for action in TICKET_ACTIONS:
-        assert f"if ($action === '{action}')" in src, action
-    # شرح فارسی بخش‌ها در سرآیند (خواستهٔ کاربر)
-    assert "شرح فارسی بخش‌ها" in src
-    assert "ثبت درخواست جدید" in src and "بازگشایی درخواست" in src
-    assert "defined('APP_ROOT')" in src and "http_response_code(404)" in src
-    body = body_of("actions/ticket-actions.php")
-    assert body.count("{") == body.count("}")
-    with zipfile.ZipFile(ROOT / PACKAGE_NAME.replace("ticket-update", "downloads/ticket-update")) as archive:
-        historical = archive.read("files/actions/ticket-actions.php").decode("utf-8").split(GUARD_END, 1)[1]
-    assert historical.count("{") == historical.count("}") == 130
-    # بدون دام include
-    assert "?>" not in body
-    for trap in (r"\breturn\b", r"\bfunction\s", r"\bgoto\b", r"\bbreak;", r"\bcontinue;", r"__FILE__", r"__DIR__"):
-        assert not re.search(trap, body), trap
+        assert f"if ($action === '{action}')" in module, action
 
 
 def test_asset_actions_file_sections_and_persian_descriptions():

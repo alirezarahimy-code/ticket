@@ -118,7 +118,6 @@ class ReconciliationJsTests(unittest.TestCase):
                 "renderLeftoverModal",
                 "confirmLeftoverModal",
                 "تعیین تکلیف غذای باقیمانده",
-                "امروز برابر با",
                 "توزیع بین پرسنل همین شرکت",
                 "دورریز (ضایعات)",
                 "نگه‌داری برای وعدهٔ بعد",

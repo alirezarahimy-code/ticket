@@ -28,6 +28,7 @@ EXPECTED_XLSX_HEADERS = [
     'غایبین', 'سرنوشت باقیمانده', 'وضعیت', 'یادداشت', 'مهمان واقعی (به‌تفکیک بخش)',
     'ماه فاکتور', 'تعداد فاکتور ماه', 'پرس طبق فاکتور ماه',
     'جمع تحویل واقعی روزانهٔ ماه', 'اختلاف فاکتور − تحویل ماه', 'وضعیت مقایسهٔ ماهانه',
+    'مبلغ کل فاکتور ماه (ریال)', 'تخصیص فردی غذای باقیمانده',
 ]
 EXPECTED_DAILY_TH = [
     'تاریخ', 'وعده', 'کل سفارشات پرسنل', 'تقاضای فعال پرسنل', 'لغوشدهٔ پرسنل',
@@ -79,14 +80,14 @@ class GuestReconciliationColumnTests(unittest.TestCase):
         self.assertIsNotNone(match)
         headers = [h.strip().strip("'") for h in match.group(1).split(",") if h.strip()]
         self.assertEqual(headers, EXPECTED_XLSX_HEADERS)
-        self.assertEqual(len(headers), 23)
+        self.assertEqual(len(headers), 25)
         self.assertNotIn("لغوشدهٔ مهمان", match.group(1))
         self.assertNotRegex(match.group(1), r"'تقاضای فعال'")
 
     def test_export_monthly_row_indices_fit_23_columns(self) -> None:
         text = read(RECON_PHP)
         for index in re.findall(r"\$monthlyRow\[(\d+)\]", text):
-            self.assertLess(int(index), 23, f"monthlyRow[{index}] out of range")
+            self.assertLess(int(index), 25, f"monthlyRow[{index}] out of range")
         for needle in (
             "$monthlyRow[17] = $report['month'];",
             "$monthlyRow[18] = $monthSummary['invoice_count'];",
@@ -96,7 +97,7 @@ class GuestReconciliationColumnTests(unittest.TestCase):
             "$monthlyRow[22] = $comparisonStatus;",
         ):
             self.assertIn(needle, text)
-        self.assertNotIn("$monthlyRow[23]", text)
+        self.assertNotIn("$monthlyRow[25]", text)  # r25: ۲۵ ستون؛ هیچ اندیسی فراتر از آخرین ستون نیست
 
     def test_total_employee_orders_exposed_in_report_and_export(self) -> None:
         text = read(RECON_PHP)
@@ -147,7 +148,7 @@ class OfficialHolidayOrderTests(unittest.TestCase):
         # برچسب تعطیلی در تقویم/مودال همچنان نمایش داده می‌شود
         self.assertIn("تعطیل رسمی", order_js)
         order_php = read(ORDER_PHP)
-        self.assertIn("food-order.js?v=25", order_php)  # v=25: 1.62.95 — تأییدیهٔ تعطیل + نشانگر روشن‌تر
+        self.assertIn("food-order.js?v=1.63.12-r25", order_php)  # v=1.63.12-r25: هشدار تعطیلی بدون HWI، ریشه‌های یکپارچه
 
 
 if __name__ == "__main__":

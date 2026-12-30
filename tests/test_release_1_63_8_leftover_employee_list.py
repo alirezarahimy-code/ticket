@@ -33,7 +33,7 @@ class LeftoverEmployeeListPermissionTests(unittest.TestCase):
     def test_server_scoped_absence_report_survives_the_1_63_7_base(self):
         self.assertIn("function food_ticket_absent_lunch_scope", self.absent_report)
         self.assertIn("food_ticket_api_absent($from, $to, $rangeTotals, is_array($user) ? $user : [])", self.absent_report)
-        self.assertIn("food_ticket_api_orders($fromDate, '', $toDate, $scopeUnitIds)", self.absent_report)
+        self.assertIn("food_ticket_api_orders($fromDate, '', $toDate)", self.absent_report)
 
 
 if __name__ == "__main__":

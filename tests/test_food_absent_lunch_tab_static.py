@@ -36,7 +36,7 @@ def test_panel_versions_match():
 
 
 def test_three_subviews_and_fields():
-    for title in ('فهرست یکجا', 'بر اساس معاونت', 'تفکیک و جزئیات'):
+    for title in ('فهرست یکجا', 'بر اساس واحد سازمانی', 'تفکیک و جزئیات'):
         assert title in BUNDLE
     assert "detail:['row','pc','first','last','dep','food','jal','status','amount','priceState']" in BUNDLE
     assert "flat:['row','pc','first','last','dep','count','amountTotal','status']" in BUNDLE
@@ -52,7 +52,7 @@ def test_multi_deputy_checkboxes():
     assert 'data-alr-dep-toggle=' in BUNDLE
     assert 'function syncIndeterminate(' in BUNDLE
     assert '.alr-row.off{opacity:.38}' in BUNDLE
-    assert 'همه معاونتها' in HTML
+    assert 'همه واحدهای سازمانی' in HTML
 
 
 def test_chart_is_compact_and_explicit():

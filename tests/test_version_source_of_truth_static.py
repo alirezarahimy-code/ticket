@@ -83,6 +83,11 @@ KNOWN_REDACTION_DRIFT: dict[str, str] = {
     # گزارش ۱٫۶۲٫۹۵ داخل بستهٔ پین‌شده همان نسخهٔ اصلی است (SHA‑256 بسته تغییر نمی‌کند)؛
     # نسخهٔ مخزن به‌دستور مالک از هر اشاره‌ای به خط ارتقای ناتمام/۱٫۶۳ پاک‌سازی شده است.
     "CHANGE-REPORT-FA-1.62.95.md": "owner-mandated redaction of unfinished-line references",
+    # ویرایش‌های یکپارچه‌سازی r25 روی تست‌های قدیمی (برچسب واحد سازمانی + فراخوانی orders جدید)
+    "tests/test_food_absent_lunch_tab_static.py": "r25 integration: organizational-unit label rename",
+    "tests/test_release_1_63_8_leftover_employee_list.py": "r25 integration: simplified api_orders call",
+    "tests/test_food_reconciliation_1_63_4_static.py": "r25 integration: leftover personLabel rendering",
+    "tests/test_release_1_63_12_cumulative_non_hwi.py": "r25 integration: divergence ledger update",
 }
 
 

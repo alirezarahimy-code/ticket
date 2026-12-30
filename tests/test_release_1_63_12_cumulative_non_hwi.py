@@ -53,6 +53,9 @@ WORKTREE_DIVERGENCE = {
     "schema.sql",
     "install-empty-db.sql",
     "tests/test_release_1_63_12_cumulative_non_hwi.py",
+    "tests/test_food_absent_lunch_tab_static.py",  # ویرایش یکپارچه‌سازی: برچسب واحد سازمانی
+    "tests/test_release_1_63_8_leftover_employee_list.py",  # ویرایش یکپارچه‌سازی: فراخوانی orders در r25
+    "tests/test_food_reconciliation_1_63_4_static.py",  # ویرایش یکپارچه‌سازی: رندر personLabel افراد
 }
 
 

@@ -91,7 +91,7 @@ class CdDvdAttributionTest(unittest.TestCase):
         self.assertIn('cd_dvd_user_root_id($user)', window)
 
     def test_update_passes_stored_department_for_keep(self):
-        self.assertIn("cd_dvd_validate_payload($_POST, $user, $id, (string) ($record['direction'] ?? ''), (int) ($record['department_id'] ?? 0))", self.source)
+        self.assertIn("cd_dvd_validate_payload($data, $user, $id, (string) ($record['direction'] ?? ''), (int) ($record['department_id'] ?? 0))", self.source)
 
 
 class GuideMentionsLockTest(unittest.TestCase):

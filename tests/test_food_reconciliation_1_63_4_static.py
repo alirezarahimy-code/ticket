@@ -104,8 +104,9 @@ def test_leftover_person_rows_show_full_names_only_with_aligned_checkboxes():
     start = js.index("m.people.map(function(person)")
     end = js.index(".join('');", start)
     row = js[start:end]
-    assert "esc(person.name||'')" in row
-    assert "employee_number" not in row
+    # r25: ردیف افراد حالا personLabel را (نام یا «کاربر N») با کد پرسنلی جدا رندر می‌کند
+    assert "esc(personLabel)" in row
+    assert "employee_number" in row
     css = (ROOT / "assets/food-menu.css").read_text()
     assert "grid-template-columns:20px max-content 76px" in css
     assert "overflow:visible;text-overflow:clip" in css
