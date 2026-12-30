@@ -56,6 +56,19 @@ https://ticket.example/api/ocs-adapter.php -InventoryEndpoint
 https://ticket.example/api/inventory.php`. Provision the three machine-level
 secrets securely before enabling the task.
 
+## Official agent packages
+
+Use the official OCS Inventory NG Windows Agent 2.11.0.1 release archives:
+
+- x86: https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x86.zip
+- x64: https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x64.zip
+
+Extract each archive administratively and stage the contained
+`OCS-NG-Windows-Agent-Setup.exe` under `client-agent/x86/` or
+`client-agent/x64/` beside the GPO installer script. The repository does not
+redistribute the upstream binary. Verify the downloaded archives against the
+official release page and your organization's software approval process.
+
 ## OCS command-line notes
 
 OCS documentation describes `/NO_SERVICE` as preventing service registration,
