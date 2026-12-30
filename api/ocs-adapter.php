@@ -93,7 +93,7 @@ try {
         && (int) ($ocsCredential['is_enabled'] ?? 0) === 1
         && is_string($ocsCredential['token_hash'] ?? null)
         && hash_equals((string) $ocsCredential['token_hash'], $providedHash);
-    if (!$tokenValid) {
+    if (!$tokenValid && is_array($ocsCredential) && (int) ($ocsCredential['is_enabled'] ?? 0) === 1) {
         $previous = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
         $previous->execute([(int) $agent['id']]);
         foreach ($previous->fetchAll(PDO::FETCH_COLUMN) as $previousHash) {
