@@ -44,6 +44,8 @@ ocs_check('motherboard identity is mapped', ($automatic['motherboard_serial'] ??
 ocs_check('software inventory is retained', count($inventory['software'] ?? []) === 1);
 ocs_check('OCS INPUTS map keyboard and mouse peripherals', ($automatic['keyboard_model'] ?? '') === 'Example USB Keyboard' && ($automatic['mouse_model'] ?? '') === 'Example USB Mouse');
 ocs_check('adapter does not emit any manual profile keys', count(array_intersect(array_keys($automatic), $manualKeys)) === 0);
+$inventoryApiSource = file_get_contents(APP_ROOT . '/api/inventory.php');
+ocs_check('Inventory API refreshes only mapped automatic fields on every scan', strpos((string) $inventoryApiSource, 'asset_profile_apply_auto($assetId, asset_profile_auto_values($payload), 0, true);') !== false && count(array_intersect(array_keys($automatic), $manualKeys)) === 0);
 
 $rejected = false;
 try {
