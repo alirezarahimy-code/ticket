@@ -1,4 +1,4 @@
-name: Hardware Inventory Agent
+name: Hardware Inventory OCS Agent
 on:
   push:
     branches:
@@ -19,6 +19,7 @@ on:
       - 'client-agent/**'
       - 'tools/provision-ocs-gpo.php'
       - 'tests/test_hwi_ocs_adapter.php'
+      - 'tests/test_hwi_ocs_scripts.py'
       - 'tests/fixtures/ocs-agent-2.11-sample.xml'
       - 'system-update.php'
       - 'index.php'
