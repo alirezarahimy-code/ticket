@@ -34,6 +34,9 @@ assert "agentToken -notmatch" in collector
 assert "Tls12" in collector
 assert ")) {" not in collector
 assert "Only after every XML" not in collector
+assert "$maxOutboxFiles = 500" in collector
+assert "$maxOutboxBytes = 1073741824" in collector
+assert "defer new OCS scan without deleting queued files" in collector
 
 assert "#requires -Version 2.0" in installer
 assert "$PSScriptRoot" not in installer
