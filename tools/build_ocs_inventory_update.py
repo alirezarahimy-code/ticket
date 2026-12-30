@@ -162,7 +162,19 @@ Agent: OCS Inventory NG Windows Agent 2.11.0.1، x86 و x64
     (out_dir / (PACKAGE + ".sha256")).write_text(package_hash + "  " + PACKAGE + "\n", encoding="ascii")
     (out_dir / REPORT).write_text(report, encoding="utf-8")
     (out_dir / NOTE).write_text(note, encoding="utf-8")
-    page = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بسته OCS شناسنامه‌های فنی</title><body style="font:16px/2 Tahoma,sans-serif;max-width:900px;margin:40px auto;padding:20px"><h1>بسته به‌روزرسانی OCS شناسنامه‌های فنی — 1.63.12</h1><p>پیش‌نیاز: 1.63.12 یا بالاتر؛ بدون migration؛ شامل فایل اجرایی Agent 2.11.0.1 برای x86 و x64.</p><p><a href="""" + RAW + PACKAGE + """">دانلود ZIP</a></p><p><a href="""" + RAW + PACKAGE + """.sha256">SHA-256</a></p><p><a href="""" + RAW + REPORT + """">گزارش ساخت</a></p><p><a href="""" + RAW + NOTE + """">راهنمای نصب</a></p><p>Candidate شاخه مستقل؛ ابتدا در Staging آزمایش شود.</p></body></html>"""
+    page = (
+        '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>بسته OCS شناسنامه‌های فنی</title>'
+        '<body style="font:16px/2 Tahoma,sans-serif;max-width:900px;margin:40px auto;padding:20px">'
+        '<h1>بسته به‌روزرسانی OCS شناسنامه‌های فنی — 1.63.12</h1>'
+        '<p>پیش‌نیاز: 1.63.12 یا بالاتر؛ بدون migration؛ شامل فایل اجرایی Agent 2.11.0.1 برای x86 و x64.</p>'
+        '<p><a href="' + RAW + PACKAGE + '">دانلود ZIP</a></p>'
+        '<p><a href="' + RAW + PACKAGE + '.sha256">SHA-256</a></p>'
+        '<p><a href="' + RAW + REPORT + '">گزارش ساخت</a></p>'
+        '<p><a href="' + RAW + NOTE + '">راهنمای نصب</a></p>'
+        '<p>Candidate شاخه مستقل؛ ابتدا در Staging آزمایش شود.</p></body></html>'
+    )
     (out_dir / PAGE).write_text(page, encoding="utf-8")
     print(json.dumps({
         "package": str(package), "bytes": package.stat().st_size,
