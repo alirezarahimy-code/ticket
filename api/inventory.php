@@ -100,26 +100,46 @@ $receivedPayload = $payload;
  */
 $existing = false;
 $resolved = 0;
-if (function_exists('asset_resolve_by_machine')) {
-    $byMachine = asset_resolve_by_machine($hostname, $payload['serial_number'] ?? null, $payload['mac_address'] ?? null);
-    $resolved = (int) ($byMachine['id'] ?? 0);
-}
-if ($resolved > 0) {
-    $refetch = db()->prepare('SELECT * FROM assets WHERE id = ? LIMIT 1');
-    $refetch->execute([$resolved]);
-    $existing = $refetch->fetch();
-}
-if (!$existing) {
-    $assetQuery = db()->prepare('SELECT * FROM assets WHERE asset_tag = ? LIMIT 1');
-    $assetQuery->execute([$assetTag]);
-    $existing = $assetQuery->fetch();
-}
-if (!$existing) {
-    $resolved = asset_resolve_id($hostname, null, $payload['serial_number'] ?? null);
+$boundAssetId = max(0, (int) ($payload['asset_id'] ?? 0));
+if ($boundAssetId > 0) {
+    $boundQuery = db()->prepare('SELECT * FROM assets WHERE id = ? LIMIT 1');
+    $boundQuery->execute([$boundAssetId]);
+    $existing = $boundQuery->fetch();
+    $tagMatches = $existing && strcasecmp(trim((string) ($existing['asset_tag'] ?? '')), $assetTag) === 0;
+    $hostMatches = $existing && strcasecmp(trim((string) ($existing['hostname'] ?? '')), $hostname) === 0;
+    $serialMatches = $existing && trim((string) ($payload['serial_number'] ?? '')) !== ''
+        && strcasecmp(trim((string) ($existing['serial_number'] ?? '')), trim((string) $payload['serial_number'])) === 0;
+    $normalizeMac = static function ($value): string {
+        return strtoupper((string) preg_replace('/[^A-Fa-f0-9]/', '', (string) $value));
+    };
+    $macMatches = $existing && $normalizeMac($payload['mac_address'] ?? '') !== ''
+        && $normalizeMac($existing['mac_address'] ?? '') === $normalizeMac($payload['mac_address'] ?? '');
+    if (!$existing || !$tagMatches || !$hostMatches || (!$serialMatches && !$macMatches)) {
+        inventory_api_response(409, ['ok' => false, 'error' => 'شناسه شناسنامه مقیدشده با هویت دستگاه تطبیق ندارد؛ ثبت متوقف شد.']);
+    }
+    $resolved = $boundAssetId;
+} else {
+    if (function_exists('asset_resolve_by_machine')) {
+        $byMachine = asset_resolve_by_machine($hostname, $payload['serial_number'] ?? null, $payload['mac_address'] ?? null);
+        $resolved = (int) ($byMachine['id'] ?? 0);
+    }
     if ($resolved > 0) {
         $refetch = db()->prepare('SELECT * FROM assets WHERE id = ? LIMIT 1');
         $refetch->execute([$resolved]);
         $existing = $refetch->fetch();
+    }
+    if (!$existing) {
+        $assetQuery = db()->prepare('SELECT * FROM assets WHERE asset_tag = ? LIMIT 1');
+        $assetQuery->execute([$assetTag]);
+        $existing = $assetQuery->fetch();
+    }
+    if (!$existing) {
+        $resolved = asset_resolve_id($hostname, null, $payload['serial_number'] ?? null);
+        if ($resolved > 0) {
+            $refetch = db()->prepare('SELECT * FROM assets WHERE id = ? LIMIT 1');
+            $refetch->execute([$resolved]);
+            $existing = $refetch->fetch();
+        }
     }
 }
 $existingId = 0;
