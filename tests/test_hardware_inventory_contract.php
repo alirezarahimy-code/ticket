@@ -318,6 +318,19 @@ $check('unauthenticated API attempts are IP-rate-limited before body parsing and
 $check('security audit records authentication failures without raw IP or credential material', str_contains($api, 'function hwi_security_log') && str_contains($api, 'source_ip_sha256') && str_contains($api, 'agent_signature_rejected') && str_contains($api, 'agent_authentication_rejected') && !str_contains(explode('function hwi_validate_payload_tree', explode('function hwi_security_log', $api, 2)[1] ?? '', 2)[0] ?? '', 'token') && !str_contains($api, '$e->getMessage()'));
 $check('agent signature canonicalization uses timestamp, nonce and exact payload bytes', (str_contains($transport, 'timestamp+"\\n"+nonce+"\\n"+payload') || str_contains($transport, 'timestamp + "\\n" + nonce + "\\n" + payload')) && str_contains($api, '$timestamp . "\\n" . $nonce . "\\n" . $raw'));
 $check('API does not require or store detailed local user profile paths', !str_contains($api, 'user_profiles'));
+
+$views = $read('modules/hardware-inventory/Views.php');
+$dashboardView = $read('modules/hardware-inventory/Dashboard.php');
+$handoverView = $read('modules/hardware-inventory/Handover.php');
+$entrypoint = $read('hardware-inventory.php');
+$ocsAdapter = $read('api/ocs-adapter.php');
+$ocsParser = $read('modules/hardware-inventory/OcsXmlAdapter.php');
+$check('standalone module entrypoint is present and renders the full page', str_contains($entrypoint, 'hardware_inventory_render_page') && str_contains($entrypoint, 'Page.php'));
+$check('all eight independent module tabs are registered', str_contains($views, "'dashboard'") && str_contains($views, "'computers'") && str_contains($views, "'handover'") && str_contains($views, "'guide'") && str_contains($views, "'software'") && str_contains($views, "'reports'") && str_contains($views, "'audit'") && str_contains($views, "'settings'"));
+$check('dashboard and handover pages remain separate module views', str_contains($dashboardView, 'function hwi_view_dashboard') && str_contains($handoverView, 'function hwi_view_handover'));
+$check('OCS is the visible AD/GPO enrollment path without removing the full computer page', str_contains($page, 'prepare_ocs_gpo_selected') && str_contains($page, 'OCS Inventory NG') && str_contains($page, 'hardware_inventory_render_page'));
+$check('OCS adapter enforces trusted HTTPS, HMAC, nonce replay protection and per-agent rate limit', str_contains($ocsAdapter, 'hwi_proxy_request_is_https') && str_contains($ocsAdapter, 'hash_hmac') && str_contains($ocsAdapter, 'nonce_replayed') && str_contains($ocsAdapter, 'hwi_rate_limit'));
+$check('OCS parser maps disk serial and asset tag while the API only fills an empty asset tag', str_contains($ocsParser, "'SerialNumber' => (string) ($row['SERIALNUMBER']") && str_contains($ocsParser, "'asset_tag'=>") && str_contains($api, "asset_tag=COALESCE(NULLIF(asset_tag,''),NULLIF(?,''))"));
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
 exit($failures === [] ? 0 : 1);
