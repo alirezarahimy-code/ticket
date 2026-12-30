@@ -32,6 +32,11 @@ $transport = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/Inv
 $installer = $read('modules/hardware-inventory/agent/install.ps1');
 $uninstaller = $read('modules/hardware-inventory/agent/uninstall.ps1');
 $page = $read('modules/hardware-inventory/Page.php');
+$ocsAdapter = $read('api/ocs-adapter.php');
+$ocsParser = $read('modules/hardware-inventory/OcsXmlAdapter.php');
+$ocsInstaller = $read('client-agent/Install-OCSAgent-GPO.ps1');
+$ocsProvisioner = $read('tools/provision-ocs-gpo.php');
+$legacyCleanup = $read('tools/cleanup-legacy-hwi-agent.php');
 $manage = $read('tools/manage-hardware-inventory-agent.php');
 $retention = $read('tools/maintain-hardware-inventory.php');
 $transportSource = $read('modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs');
@@ -265,20 +270,20 @@ $check('fresh-install schema records 043-047 as base migrations and 048-049 as 1
 $check('module does not write to legacy assets table', !preg_match('/\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+|FROM\s+)?assets\b/i', $api));
 $check('migration 049 creates durable deployment batch and per-device job tables', str_contains($migration49,'hardware_inventory_deployment_batches') && str_contains($migration49,'hardware_inventory_deployment_jobs') && str_contains($migration49,'lease_until'));
 $check('deployment secrets use authenticated AES-256-GCM encryption and an external key file', str_contains($deploymentQueue,"aes-256-gcm") && str_contains($deploymentQueue,'HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE') && str_contains($deploymentQueue,'secret_ciphertext'));
-$check('remote deployment is queued from the web action and worker supports leased retries', str_contains($page,'hwi_domain_enqueue_selected(') && str_contains($deploymentQueue,'hwi_deployment_claim') && str_contains($deploymentQueue,'hwi_deployment_worker_run'));
+$check('AD selection registers only checked devices for OCS GPO and no longer queues the legacy remote Agent worker', str_contains($page,'prepare_ocs_gpo_selected') && str_contains($page,'hwi_domain_register_selected(') && !str_contains($page,'hwi_domain_enqueue_selected(') && str_contains($page,'provision-ocs-gpo.php'));
 $check('internal code-signing and endpoint trust bootstrap scripts are included', str_contains($read('tools/hardware-inventory/Initialize-InternalCodeSigning.ps1'),'New-SelfSignedCertificate') && str_contains($read('tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1'),'TrustedPublisher'));
 
 
 
 $deployScript = $read('modules/hardware-inventory/agent/deploy-via-smb.ps1');
-$check('selected deployment is queued from the page and the worker probes only its selected host', str_contains($page, 'hwi_domain_enqueue_selected(') && str_contains($deploymentQueue, 'hwi_domain_ping_hosts([$host])'));
-$check('checkbox POSTs are restricted to the current session AD discovery list', str_contains($domainIntegration, 'function hwi_domain_selected_from_discovery') && substr_count($page, 'hwi_domain_selected_from_discovery(') >= 3);
+$check('selected OCS enrollment revalidates hosts against the current AD discovery session', str_contains($page, 'prepare_ocs_gpo_selected') && str_contains($page, 'hwi_domain_selected_from_discovery(') && !str_contains($page, 'hwi_domain_enqueue_selected('));
+$check('checkbox POSTs are restricted to the current session AD discovery list', str_contains($domainIntegration, 'function hwi_domain_selected_from_discovery') && substr_count($page, 'hwi_domain_selected_from_discovery(') >= 2);
 $check('disabled AD computer accounts are shown and excluded from Agent enrollment', str_contains($page, 'حساب AD') && str_contains($domainIntegration, "empty(") && str_contains($domainIntegration, "'enabled'"));
-$check('remote Agent deployment uses encrypted PowerShell remoting and runs installer elevated', str_contains($deployScript, 'New-PSSession -ComputerName $ComputerName -Credential $credential') && str_contains($deployScript, 'Invoke-Command -Session $session') && str_contains($deployScript, '[Security.SecureString]$TokenSecureString'));
-$check('remote Agent deployment does not put passwords or enrollment tokens in process arguments or temporary files', !str_contains($deployScript, 'schtasks.exe') && !str_contains($deployScript, 'enrollment.token') && str_contains($deployScript, 'ITSM_SCAN_PASS'));
-$check('remote deployment credentials and action are HTTPS-only', str_contains($page, '$hwiSecurePage') && str_contains($page, 'نصب خودکار فقط در HTTPS فعال است') && str_contains($deploymentQueue, '$secureRequest'));
+$check('OCS GPO installer deploys the official 2.11.0.1 Standalone Agent for the detected architecture', str_contains($ocsInstaller, '2.11.0.1') && str_contains($ocsInstaller, 'x64\\OCS-NG-Windows-Agent-Setup.exe') && str_contains($ocsInstaller, 'x86\\OCS-NG-Windows-Agent-Setup.exe') && str_contains($ocsInstaller, '/NO_SERVICE'));
+$check('OCS GPO uses per-computer credential files and NTFS ACLs rather than domain passwords in command arguments', str_contains($ocsInstaller, 'HWI_OCS_CREDENTIAL_ROOT') && str_contains($ocsProvisioner, 'icacls.exe') && str_contains($ocsProvisioner, 'agent_token=') && !str_contains($ocsInstaller, 'domain_password'));
+$check('OCS enrollment UI is HTTPS-gated and both OCS endpoints require HTTPS', str_contains($page, '$hwiSecurePage') && str_contains($page, 'prepare_ocs_gpo_selected') && str_contains($ocsInstaller, 'https://') && str_contains($ocsAdapter, 'https_required'));
 $check('existing Agent token rotation retains seven-day rollback token', str_contains($domainIntegration, 'hardware_inventory_previous_tokens') && str_contains($domainIntegration, 'INTERVAL 7 DAY') && str_contains($domainIntegration, 'agent_token_rotated_from_ad'));
-$check('remote Agent deployment success, failure and disabled-host blocks are audited', str_contains($deploymentQueue, 'agent_remote_deployment_succeeded') && str_contains($deploymentQueue, 'agent_remote_deployment_failed') && str_contains($deploymentQueue, 'agent_remote_deployment_blocked'));
+$check('OCS credential provisioning is audited without writing raw tokens to event payloads', str_contains($ocsProvisioner, 'ocs_gpo_credentials_provisioned') && str_contains($ocsProvisioner, 'credential_file') && !str_contains($ocsProvisioner, 'agent_token\' =>'));
 $check('Agent filters system/public/service profiles locally and sends only the count', str_contains($agent, 'SELECT SID,LocalPath,Loaded,Special FROM Win32_UserProfile') && str_contains($agent, 'CountRealUserProfiles') && str_contains($agent, 'user_profile_count=userProfileCount') && !str_contains($agent, 'user_profiles=userProfiles') && str_contains($agent, 'systemprofile') && str_contains($agent, 'networkservice'));
 $check('Agent API requires HMAC-SHA256 over timestamp, nonce and exact request body', str_contains($api, 'HTTP_X_AGENT_SIGNATURE') && str_contains($api, "hash_hmac('sha256', " . '$signedMessage, $token)') && str_contains($api, 'agent_signature_invalid') && str_contains($transport, 'HMACSHA256') && str_contains($transport, 'X-Agent-Signature'));
 $check('unauthenticated API attempts are IP-rate-limited before Agent lookup', strpos($api, "hwi_rate_limit(" . '$pdo' . ", 'ip'") < strpos($api, "SELECT id,token_hash,is_enabled FROM hardware_inventory_agents") && str_contains($api, 'agent_ip_rate_limited'));
