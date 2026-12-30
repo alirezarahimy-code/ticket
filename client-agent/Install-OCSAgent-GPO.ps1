@@ -30,11 +30,11 @@ try {
         $setup = Join-Path $scriptRoot 'x86\OCS-NG-Windows-Agent-Setup.exe'
     }
     $programFilesCandidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) { $programFilesCandidates += $env:ProgramFiles }
     if ($is64) {
         $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
         if (-not [string]::IsNullOrWhiteSpace($pf86)) { $programFilesCandidates += $pf86 }
     }
-    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) { $programFilesCandidates += $env:ProgramFiles }
     $ocsExe = ''
     foreach ($programFilesPath in $programFilesCandidates) {
         $candidate = Join-Path $programFilesPath 'OCS Inventory Agent\OCSInventory.exe'
