@@ -469,7 +469,7 @@ jobs:
               "tools/run-hardware-inventory-deployment-worker.php",
               "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. This package targets the current main 1.63.12 baseline, which does not include Hardware Inventory. Migrations 043-049 are applied in order when not already recorded; 049 adds the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. This package targets the current main 1.63.12 baseline, which does not include Hardware Inventory. Migrations 043-050 and 052 are applied in order when not already recorded; 049 adds the durable per-device deployment queue, 050 stores Agent directory scope and 052 adds switch metadata tables. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
