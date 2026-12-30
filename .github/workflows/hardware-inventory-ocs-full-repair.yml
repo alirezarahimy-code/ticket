@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hwi-ocs-repair-${{ github.ref }}
+  group: hwi-ocs-repair-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
