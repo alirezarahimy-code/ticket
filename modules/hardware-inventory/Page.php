@@ -1355,7 +1355,7 @@ function hardware_inventory_render_page(): never
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، HTTPS و گواهی</a></div></article>';
         echo '<article class="hwi-start-card is-collector"><header><span class="hwi-step" aria-hidden="true">۲</span>'
             . '<h2>OCS Inventory NG — جایگزین Collector قدیمی</h2><span class="badge">برای Windows 7 / x86 و کلاینت‌های قدیمی</span></header>'
-            . '<p>Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone؛ XML از طریق Adapter احرازشده به Snapshot فعلی تبدیل می‌شود. این مسیر Collector محلی قدیمی را جایگزین می‌کند، نه Agent اختصاصی x64 را. OCS Server جداگانه لازم نیست.</p>'
+            . '<p>Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone؛ XML از طریق Adapter احرازشده به Snapshot فعلی تبدیل می‌شود. این مسیر Collector محلی قدیمی را جایگزین می‌کند، نه Agent اختصاصی x64 را. فیلدهایی که OCS گزارش نکند ساختگی نمی‌شوند و مقدار قبلی معتبر حفظ می‌شود. OCS Server جداگانه لازم نیست.</p>'
             . '<ul class="hwi-facts"><li>نصب‌کننده x86: <b>' . ($hwiOcsX86Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
             . '<li>نصب‌کننده x64: <b>' . ($hwiOcsX64Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
             . '<li>جدول اعتبارنامهٔ مستقل: <b>' . ($hwiOcsSchemaReady ? 'آماده' : 'مهاجرت 054 لازم است') . '</b></li>'
