@@ -52,7 +52,7 @@ fails fast if TLS 1.2 is unavailable. Do not use `AllowInsecureHttp` in producti
 Set the non-secret machine environment variables `ITSM_OCS_ADAPTER_ENDPOINT`
 and `ITSM_INVENTORY_ENDPOINT` through Group Policy Preferences. The GPO startup
 script installs the standalone Agent (with `/NO_SERVICE`) and invokes
-`Configure-OCSInventory-Task.ps1`, which creates a daily 03:15 Scheduled Task
+`Configure-OCSInventory-Task.ps1`, which creates a daily Scheduled Task at a stable per-device time between 01:00 and 04:59
 under Local SYSTEM. The task runs the collector outside user logon and appends
 standard output/errors to `%ProgramData%\Ticket-HardwareInventory\logs\collector.log`.
 Provision the three machine-level device credentials securely before the first
