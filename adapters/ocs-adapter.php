@@ -142,6 +142,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
         $cpuThreads = ocs_inventory_number(ocs_inventory_first($processorRows, ['THREAD']));
         $cpuId = ocs_inventory_first($processorRows, ['SERIALNUMBER', 'ID']);
         $memoryMb = ocs_inventory_number((string) ($hardware['MEMORY'] ?? ''));
+        $loggedUser = (string) ($hardware['USERNAME'] ?? $hardware['USERID'] ?? '');
         $diskRows = [];
         foreach ($storageRows as $storage) {
             $sizeMb = ocs_inventory_number((string) ($storage['DISKSIZE'] ?? ''));
@@ -247,7 +248,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
                 'Name' => $computerName,
                 'Manufacturer' => (string) ($hardware['SMANUFACTURER'] ?? ''),
                 'Model' => (string) ($hardware['SMODEL'] ?? ''),
-                'UserName' => (string) ($hardware['USERDOMAIN'] ?? '') . ((string) ($hardware['USERNAME'] ?? $hardware['USERID'] ?? '') !== '' ? '\\' . (string) $hardware['USERNAME'] : ''),
+                'UserName' => (string) ($hardware['USERDOMAIN'] ?? '') . ($loggedUser !== '' ? '\\' . $loggedUser : ''),
                 'TotalPhysicalMemory' => $totalPhysicalMemory,
                 'Domain' => (string) ($hardware['WORKGROUP'] ?? ''),
             ]],
