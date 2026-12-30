@@ -356,6 +356,8 @@ jobs:
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
             tools/provision-ocs-gpo.php
+            tools/cleanup-legacy-hwi-agent.php
+            tools/cleanup-legacy-hwi-agent.php
             tools/run-hardware-inventory-deployment-worker.php
             VERSION
             system-update.php
@@ -483,7 +485,7 @@ jobs:
               "client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1",
               "client-agent/x86/OCS-NG-Windows-Agent-Setup.exe", "client-agent/x64/OCS-NG-Windows-Agent-Setup.exe",
               "client-agent/upstream/OCS-Windows-Agent-2.11.0.1_x86.zip", "client-agent/upstream/OCS-Windows-Agent-2.11.0.1_x64.zip",
-              "tools/provision-ocs-gpo.php", "tools/create-hardware-inventory-agent.php",
+              "tools/provision-ocs-gpo.php", "tools/cleanup-legacy-hwi-agent.php", "tools/create-hardware-inventory-agent.php",
               "tools/manage-hardware-inventory-agent.php", "tools/maintain-hardware-inventory.php"
             ],
             "notes": "Upgrade from Ticket 1.63.12 to 1.63.13 r27. The update ZIP embeds official OCS Inventory NG Windows Agent 2.11.0.1 Setup executables for x86 and x64; no separate Agent artifact or OCS Server is required. OCS runs in standalone local XML mode and feeds the existing Hardware Inventory API through an authenticated XML adapter. The existing 76-field profile (51 automatic, 25 manual) and r26 migrations 043-049 are retained. The 25 manual fields are stored separately and are not written by the OCS mapper. The legacy custom Ticket Agent and legacy Assets Collector are not automatically removed; see the installation guide for staged retirement."
