@@ -26,6 +26,14 @@ assert "Remove-Item -LiteralPath $xmlFile.FullName" in collector
 assert collector.index("acknowledged") < collector.index("Remove-Item -LiteralPath $xmlFile.FullName")
 assert "Tls12" in collector
 assert "https" in collector.lower()
+assert collector.count("function New-HwiSignature") == 1
+assert collector.count("function Invoke-HwiPost") == 1
+assert collector.count("$runId = [Guid]::NewGuid()") == 1
+assert "ConvertFrom-StringData" in collector
+assert "agentToken -notmatch" in collector
+assert "Tls12" in collector
+assert ")) {" not in collector
+assert "Only after every XML" not in collector
 
 assert "#requires -Version 2.0" in installer
 assert "$PSScriptRoot" not in installer
