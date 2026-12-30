@@ -40,6 +40,7 @@ $migrations = [
     'migrations/047-hardware-inventory-independent-permissions.sql',
     'migrations/048-hardware-inventory-view-permission-dependency.sql',
     'migrations/049-hardware-inventory-deployment-queue.sql',
+    'migrations/052-hardware-inventory-switches.sql',
 ];
 
 foreach ($migrations as $path) {
@@ -90,6 +91,8 @@ $requiredTables = [
     'hardware_inventory_rate_limits',
     'hardware_inventory_deployment_batches',
     'hardware_inventory_deployment_jobs',
+    'hardware_inventory_switches',
+    'hardware_inventory_switch_links',
 ];
 foreach ($requiredTables as $table) {
     $q = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
