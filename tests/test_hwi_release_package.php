@@ -27,6 +27,7 @@ $expectedMigrations = [
     '047-hardware-inventory-independent-permissions.sql',
     '048-hardware-inventory-view-permission-dependency.sql',
     '049-hardware-inventory-deployment-queue.sql',
+    '052-hardware-inventory-switches.sql',
 ];
 if ($package['migrations'] !== $expectedMigrations) throw new RuntimeException('Updater migration order/list differs from the release contract.');
 $stage = $tempRoot . '/stage';
@@ -53,10 +54,10 @@ $missingMigrationZip = $tempRoot . '/missing-migration.zip';
 if (!copy($zipPath, $missingMigrationZip)) throw new RuntimeException('Cannot create negative-test ZIP.');
 $bad = new ZipArchive();
 if ($bad->open($missingMigrationZip) !== true) throw new RuntimeException('Cannot open negative-test ZIP.');
-$bad->deleteName('migrations/049-hardware-inventory-deployment-queue.sql');
+$bad->deleteName('migrations/052-hardware-inventory-switches.sql');
 $bad->close();
 $rejected = false;
 try { system_update_read_package($missingMigrationZip); } catch (RuntimeException) { $rejected = true; }
 if (!$rejected) throw new RuntimeException('Official updater accepted a package with a missing declared migration.');
 
-echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, seven-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
+echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, eight-migration order, server acceptance scripts/runbook, file manifest and missing-migration rejection.\n";
