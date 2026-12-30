@@ -2,12 +2,14 @@ name: OCS Hardware Inventory Contract
 
 on:
   push:
-    branches: [ arena/ocs-hardware-inventory ]
+    branches: [ arena/ocs-hardware-inventory, arena/ocs-hardware-inventory-delivery ]
   pull_request:
     branches: [ main ]
     paths:
       - 'adapters/ocs-adapter.php'
       - 'api/ocs-adapter.php'
+      - 'api/inventory.php'
+      - 'config.sample.php'
       - 'client-agent/**'
       - 'tests/test_ocs_inventory_adapter.php'
       - 'tests/fixtures/ocs-inventory-sample.xml'
