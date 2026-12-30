@@ -358,6 +358,32 @@ jobs:
         with:
           php-version: '8.2'
           extensions: pdo_mysql, zip
+      - name: Download and verify official OCS Windows Agent 2.11.0.1 archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ocs-agent/x86 artifacts/ocs-agent/x64
+          curl -L --fail --retry 3 "https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x86.zip" -o artifacts/ocs-agent/OCS-Windows-Agent-2.11.0.1_x86.zip
+          curl -L --fail --retry 3 "https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x64.zip" -o artifacts/ocs-agent/OCS-Windows-Agent-2.11.0.1_x64.zip
+          echo "c665f2a9f2f1ed29744b80c950af6f64eb6608f7af05016b22d34bb45a6234b6  artifacts/ocs-agent/OCS-Windows-Agent-2.11.0.1_x86.zip" | sha256sum -c -
+          echo "50273e19eddd63eb235dfba9114411e16a38ea6f5fdb96cec151a3769c449d01  artifacts/ocs-agent/OCS-Windows-Agent-2.11.0.1_x64.zip" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          root = Path("artifacts/ocs-agent")
+          for arch in ("x86", "x64"):
+              archive = root / ("OCS-Windows-Agent-2.11.0.1_" + arch + ".zip")
+              with zipfile.ZipFile(archive) as z:
+                  bad = z.testzip()
+                  if bad: raise SystemExit("OCS archive CRC error: " + bad)
+                  matches = [n for n in z.namelist() if not n.endswith("/") and n.lower().endswith(".exe") and "setup" in Path(n).name.lower()]
+                  if len(matches) != 1: raise SystemExit("Expected one OCS Setup EXE for " + arch + ": " + repr(matches))
+                  data = z.read(matches[0])
+              if not data.startswith(b"MZ"): raise SystemExit("Extracted OCS Setup is not a Windows PE executable: " + arch)
+              target = root / arch / "OCS-NG-Windows-Agent-Setup.exe"
+              target.write_bytes(data)
+              print(arch, matches[0], "->", target, "bytes", len(data))
+          PY
       - name: Assemble Ticket update package
         shell: bash
         run: |
@@ -403,53 +429,46 @@ jobs:
             mkdir -p "$stage/files/$(dirname "$file")"
             cp "$file" "$stage/files/$file"
           done
+          mkdir -p "$stage/files/client-agent/x86" "$stage/files/client-agent/x64"
+          cp artifacts/ocs-agent/x86/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x86/"
+          cp artifacts/ocs-agent/x64/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x64/"
           cat > "$stage/manifest.json" <<'JSON'
           {
-            "name": "ticket-hardware-inventory-profile",
+            "name": "ticket-hardware-inventory-ocs-r27",
             "version": "1.63.13",
-            "date": "2026-12-02",
-            "title": "سخت‌سازی Agent و پایداری صف آفلاین",
+            "date": "2026-12-30",
+            "title": "شناسنامه سخت‌افزاری — OCS Inventory NG Agent 2.11.0.1",
             "requires_version": "1.63.12",
             "migrations": [
               "043-hardware-inventory-core.sql",
               "044-hardware-inventory-notes-and-tags.sql",
-              "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql",
+              "045-hardware-inventory-profiles.sql",
+              "046-hardware-inventory-security-hardening.sql",
               "047-hardware-inventory-independent-permissions.sql",
               "048-hardware-inventory-view-permission-dependency.sql",
               "049-hardware-inventory-deployment-queue.sql"
             ],
             "files": [
-              "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
-              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php", "modules/hardware-inventory/DeploymentQueue.php", "modules/hardware-inventory/Profile.php",
+              "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php",
+              "api/hardware-inventory.php", "api/ocs-adapter.php",
+              "modules/hardware-inventory/Page.php", "modules/hardware-inventory/DomainIntegration.php",
+              "modules/hardware-inventory/Profile.php", "modules/hardware-inventory/OcsXmlAdapter.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
               "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
-              "tools/hardware-inventory/Sign-Agent.ps1", "tools/hardware-inventory/Test-NetworkAcceptance.ps1",
-              "tools/hardware-inventory/Initialize-DeploymentQueueKey.ps1", "tools/hardware-inventory/Initialize-InternalCodeSigning.ps1", "tools/hardware-inventory/Install-InternalCodeSigningTrust.ps1", "tools/hardware-inventory/Measure-AgentPerformance.ps1",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/AgentOptions.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/CredentialStore.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/DirectoryCollector.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/HardwareInventory.Agent.csproj",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryCollector.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryTransport.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/InventoryWorker.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/OutboxStore.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/Program.cs",
-              "modules/hardware-inventory/agent/HardwareInventory.Agent/appsettings.json",
-              "modules/hardware-inventory/agent/README-FA.md",
-              "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1",
-              "modules/hardware-inventory/agent/publish-win-x64.ps1",
-              "modules/hardware-inventory/agent/uninstall.ps1",
-              "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
-              "tools/maintain-hardware-inventory.php",
-              "tools/run-hardware-inventory-deployment-worker.php",
-              "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
+              "client-agent/Collect-OCSInventory.ps1", "client-agent/Provision-OCSCredentials.ps1",
+              "client-agent/Configure-OCSInventory-Task.ps1", "client-agent/Install-OCSAgent-GPO.ps1",
+              "client-agent/Test-OCSAgent-Deployment.ps1", "client-agent/Uninstall-OCSAgent.ps1",
+              "client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1",
+              "client-agent/x86/OCS-NG-Windows-Agent-Setup.exe", "client-agent/x64/OCS-NG-Windows-Agent-Setup.exe",
+              "tools/provision-ocs-gpo.php", "tools/create-hardware-inventory-agent.php",
+              "tools/manage-hardware-inventory-agent.php", "tools/maintain-hardware-inventory.php"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-047 are retained from base 1.63.12; migrations 048-049 are applied by 1.63.13, with 049 adding the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "Upgrade from Ticket 1.63.12 to 1.63.13 r27. The update ZIP embeds official OCS Inventory NG Windows Agent 2.11.0.1 Setup executables for x86 and x64; no separate Agent artifact or OCS Server is required. OCS runs in standalone local XML mode and feeds the existing Hardware Inventory API through an authenticated XML adapter. The existing 76-field profile (51 automatic, 25 manual) and r26 migrations 043-049 are retained. The 25 manual fields are stored separately and are not written by the OCS mapper. The legacy custom Ticket Agent and legacy Assets Collector are not automatically removed; see the installation guide for staged retirement."
           }
           JSON
           mkdir -p artifacts
-          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-update.zip" manifest.json migrations files)
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-r27-ocs-update.zip" manifest.json migrations files)
           sha256sum artifacts/ticket-hardware-inventory-1.63.13-update.zip > artifacts/ticket-hardware-inventory-1.63.13-update.zip.sha256
       - name: Validate final ZIP through the actual Ticket updater reader and extractor
         run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
