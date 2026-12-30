@@ -20,12 +20,16 @@ assert "X-Agent-ID" in collector and "X-Agent-Signature" in collector
 assert "HMACSHA256" in collector
 assert "acknowledged" in collector
 assert "outbox" in collector.lower()
+assert "Filter '*.ocs'" in collector
+assert "Only after every XML" not in collector
 assert "Remove-Item -LiteralPath $xmlFile.FullName" in collector
 assert collector.index("acknowledged") < collector.index("Remove-Item -LiteralPath $xmlFile.FullName")
 assert "Tls12" in collector
 assert "https" in collector.lower()
 
 assert "#requires -Version 2.0" in installer
+assert "$PSScriptRoot" not in installer
+assert "$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path" in installer
 assert "2.11.0.1" in installer
 assert "/NO_SERVICE" in installer
 assert "HWI_OCS_CREDENTIAL_ROOT" in installer
