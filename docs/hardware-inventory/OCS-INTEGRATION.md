@@ -32,7 +32,10 @@ their current collection paths.
 ## Configuration
 
 Configure `security.ocs_device_secrets` as a map from exact device ID to a
-unique high-entropy secret. Do not use one shared key for all clients. On each
+unique high-entropy secret, and `security.ocs_device_bindings` as a map from
+device ID to an exact `hostname`, existing `asset_tag`, and at least one of
+`serial_number` or `mac_address`. The endpoint rejects XML unless all configured
+identity values match. Do not use one shared key for all clients. On each
 client, provision these machine-level environment variables through a secure
 device-specific mechanism (not a plaintext SYSVOL script):
 
@@ -81,6 +84,7 @@ asset identity; this must be added before production acceptance.
 
 The endpoint's nonce files are local to one application host. Multi-node
 deployments require a shared durable replay store before enabling this route.
+The endpoint also needs request rate limiting before production rollout.
 
 ## Acceptance gate
 
