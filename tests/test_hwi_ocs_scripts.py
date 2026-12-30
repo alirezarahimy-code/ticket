@@ -54,7 +54,10 @@ assert "DAILY" in task
 
 assert "PurgeData" in uninstall
 assert "PurgeData" in legacy_uninstall
-assert "hardware_inventory_previous_tokens" in adapter
+assert "hardware_inventory_ocs_previous_tokens" in adapter
+assert "hardware_inventory_ocs_credentials" in adapter
+assert "hardware_inventory_ocs_credentials" in provision
+assert "UPDATE hardware_inventory_agents SET token_hash" not in provision
 assert "agent_hostname_binding_mismatch" in adapter
 assert "hwi_ocs_parse_xml" in adapter
 
