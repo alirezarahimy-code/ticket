@@ -1686,7 +1686,7 @@ CREATE TABLE IF NOT EXISTS food_reconciliation_change_audit (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
--- Hardware Inventory fresh-install baseline (migrations 043 through 048).
+-- Hardware Inventory fresh-install baseline (migrations 043 through 050 and 052).
 -- Hardware Inventory مستقل؛ مالک داده: ماژول hardware-inventory
 -- فقط جداول جدید؛ هیچ تغییری در assets یا tickets انجام نمی‌شود.
 CREATE TABLE IF NOT EXISTS hardware_inventory_agents (
