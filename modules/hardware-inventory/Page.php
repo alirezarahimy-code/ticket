@@ -1227,6 +1227,7 @@ function hardware_inventory_render_page(): never
     // پس از تنظیم ACL محدود فعال کند، فرمان HTTPS کوتاه‌عمر فقط مسیر و اسکریپت را می‌دهد؛
     // برای اثبات هویت دستگاه از Agent ویندوز با HMAC استفاده کنید.
     if (!$selected) {
+        echo '<details class="hwi-card"><summary><strong>روش قدیمی / بازگشت: Collector محلی و Inbox</strong></summary>';
         $hwiSetupScheme = hwi_is_https() ? 'https' : 'http';
         $hwiSetupHost = '';
         $hwiHostWarning = '';
@@ -1312,6 +1313,7 @@ function hardware_inventory_render_page(): never
             . '</tbody></table>'
             . '<p class="muted">توکن موقت Setup، هویت رایانه را تأیید نمی‌کند؛ برای اثبات هویت از Agent استفاده کنید.</p></details>'
             . '</section>';
+        echo '</details>';
     }
 
     if ($selected) {
@@ -1324,7 +1326,7 @@ function hardware_inventory_render_page(): never
     } else {
         echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
             . '<h1>موجودی سخت‌افزار و نرم‌افزار</h1>'
-            . '<p>راه پیش‌فرض، Agent ویندوز با احراز هویت است. Collector قدیمی فقط با فعال‌سازی صریح Inbox پذیرفته می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ '
+            . '<p>راه پیش‌فرض، Agent رسمی OCS با GPO و ارسال XML احرازشده است. Collector قدیمی فقط در بخش بازگشت و با فعال‌سازی صریح Inbox نگهداری می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ '
             . 'برای دیدن یا ویرایش شناسنامه روی نام رایانه بزنید.</p></div>'
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و ابزارها</a></div></section>';
     }
@@ -1356,21 +1358,19 @@ function hardware_inventory_render_page(): never
             . '<input type="hidden" name="hwi_action" value="discover_domain">'
             . '<button class="button secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form></div></article>';
 
-        echo '<article class="hwi-start-card is-collector"><header><span class="hwi-step" aria-hidden="true">۳</span>'
-            . '<h2>Collector محلی (Legacy)</h2><span class="badge">' . ($hwiInboxEnabled ? 'فعال‌شده توسط مدیر' : 'خاموش به‌طور پیش‌فرض') . '</span></header>'
-            . '<p><strong>روش قدیمیِ بدون احراز هویت دستگاه.</strong> JSON فایل Inbox امضای دستگاه ندارد و hostname قابل جعل است؛ فقط در محیط مورد اعتماد، پس از تنظیم ACL محدود و فعال‌سازی صریح مدیر استفاده کنید.</p>'
-            . '<ul class="hwi-facts"><li>پوشهٔ ورودی: <b dir="ltr">' . e(hwi_inbox_dir()) . '</b></li>'
-            . '<li>فایل آمادهٔ پردازش: <b>' . $hwiPendingFiles . '</b></li></ul>'
-            . '<div class="hwi-actions">'
-            . ($hwiInboxEnabled
-                ? '<form method="post" action="hardware-inventory.php">' . csrf_field()
-                    . '<button class="button" type="submit" name="hwi_action" value="import_inbox">دریافت و پردازش شناسنامه‌ها</button></form>'
-                : '<button class="button" type="button" disabled title="Collector Inbox به‌طور پیش‌فرض خاموش است">Inbox خاموش — فعال‌سازی در تنظیمات امنیت</button>')
-            . '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
+        echo '<details class="hwi-card"><summary><strong>روش بازگشت: Collector محلی / بارگذاری دستی JSON</strong></summary>'
+            . '<p>این مسیر Legacy و فاقد امضای دستگاه است؛ فقط پس از فعال‌سازی Inbox و محدودکردن ACL استفاده شود.</p>'
+            . '<p>پوشهٔ ورودی: <code dir="ltr">' . e(hwi_inbox_dir()) . '</code> — فایل‌های آماده: ' . $hwiPendingFiles . '</p>';
+        if ($hwiInboxEnabled) {
+            echo '<form method="post" action="hardware-inventory.php">' . csrf_field()
+                . '<button class="button" type="submit" name="hwi_action" value="import_inbox">دریافت و پردازش شناسنامه‌های Legacy</button></form>';
+        } else {
+            echo '<p class="muted">Inbox خاموش است؛ برای بازگشت اضطراری فقط مدیر آن را در تنظیمات فعال کند.</p>';
+        }
+        echo '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="upload_snapshot">'
             . '<input type="file" name="hwi_file" accept=".json,application/json" required> '
-            . '<button class="button secondary" type="submit">بارگذاری فایل شناسنامه</button></form></div>'
-            . '<details><summary>راه‌اندازی Collector (فقط محیط مورد اعتماد)</summary><p>فرمان HTTPS کوتاه‌عمر فقط پس از فعال‌سازی Inbox صادر می‌شود. Share/NTFS را به گروه اختصاصی رایانه‌های مجاز محدود کنید؛ Everyone/Users ممنوع. فیلتر AD فقط نام میزبان را تطبیق می‌دهد و هویت SMB را اثبات نمی‌کند.</p></details></article>';
+            . '<button class="button secondary" type="submit">بارگذاری دستی JSON</button></form></details>';
 
         echo '</section>';
 
@@ -1381,8 +1381,8 @@ function hardware_inventory_render_page(): never
             . '<li><b>تیک زدن رایانه‌های دامنه:</b> در کارت ۲ دکمهٔ «دریافت / تازه‌سازی فهرست دامنه» را بزنید. بعد از دریافت موفق فهرست، جدول «رایانه‌های دامنه — انتخاب و عملیات» با ستون تیک زیر همین کارت‌ها ظاهر می‌شود. شرط: آدرس کنترلر دامنه و Base DN در تنظیمات، و دسترسی شبکهٔ همین سرور به آن کنترلر. وضعیت تنظیم فعلی: '
             . ($ldapHost !== '' && $ldapBase !== '' ? '<span class="badge success">تنظیم شده</span>' : '<span class="badge">تنظیم نشده — در تب تنظیمات وارد کنید</span>') . '</li>'
             . '<li><b>تیک و پینگ رایانه‌های ثبت‌شده:</b> در فهرست پایین همین صفحه کنار هر رایانه یک تیک هست. رایانه‌ها را تیک بزنید و «پینگ انتخاب‌شده‌ها» را بزنید. شرط: نام رایانه یا IP ثبت‌شده در شبکه قابل حل و پاسخ‌ده باشد.</li>'
-            . '<li><b>Agent احراز هویت‌شده:</b> فایل اجرایی x64 داخل بسته است؛ نصب دستی از START-HERE یا نصب دامنه‌ای با SMB/WinRM انجام می‌شود. API فقط با HMAC دستگاه و HTTPS کار می‌کند.</li>'
-            . '<li><b>دریافت شناسنامه:</b> با Collector محلی (فایل JSON در پوشهٔ ورودی یا بارگذاری دستی) یا با Agent انجام می‌شود؛ این ماژول هیچ برداشتی را از راه دور و بدون این دو اجرا نمی‌کند.</li>'
+            . '<li><b>Agent جدید OCS:</b> رایانه‌های انتخاب‌شده را برای OCS/GPO ثبت کنید، اعتبارنامهٔ اختصاصی بسازید و Agent رسمی x86/x64 را از طریق GPO نصب کنید. XML با HMAC و HTTPS وارد API می‌شود.</li>'
+            . '<li><b>دریافت شناسنامه:</b> مسیر اصلی Agent رسمی OCS است. Collector قدیمی و بارگذاری دستی JSON فقط در بخش Legacy برای بازگشت اضطراری باقی مانده‌اند.</li>'
             . '</ul></details>';
 
         if (!function_exists('ldap_connect')) {
