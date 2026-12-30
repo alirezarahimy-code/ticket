@@ -86,8 +86,8 @@ def main() -> None:
 مراحل پس از نصب:
 1. وجود api/ocs-adapter.php، adapters/ocs-adapter.php و پوشه client-agent را بررسی کنید.
 2. پوشه client-agent را برای GPO به یک Share امن منتقل کنید؛ فایل‌های BAT و PS1 و پوشه‌های x86 و x64 باید کنار هم بمانند.
-3. متغیرهای غیرمحرمانه ITSM_OCS_ADAPTER_ENDPOINT و ITSM_INVENTORY_ENDPOINT را در سطح Computer تعریف کنید؛ هر دو باید HTTPS باشند.
-4. برای هر رایانه یک فایل با نام دقیق COMPUTERNAME.ini در Share امن بسازید که فقط حساب Computer همان دستگاه اجازه خواندن آن را داشته باشد. قالب فایل: device_id=... ، device_secret=... (حداقل 64 رقم Hex) و inventory_token=... . مسیر پوشه Share را در ITSM_OCS_CREDENTIAL_ROOT قرار دهید. فایل را در SYSVOL عمومی یا Git قرار ندهید.
+3. متغیرهای غیرمحرمانه ITSM_OCS_ADAPTER_ENDPOINT، ITSM_INVENTORY_ENDPOINT و ITSM_OCS_CREDENTIAL_ROOT را در سطح Computer تعریف کنید؛ دو Endpoint باید HTTPS باشند.
+4. برای هر رایانه یک فایل با نام دقیق COMPUTERNAME.ini در Share امن بسازید که فقط حساب Computer همان دستگاه اجازه خواندن آن را داشته باشد. قالب فایل: device_id=... ، device_secret=... (حداقل 64 رقم Hex) و inventory_token=... . فایل را در SYSVOL عمومی یا Git قرار ندهید.
 5. در config.php سرور، security.ocs_device_secrets و security.ocs_device_bindings را برای هر دستگاه تنظیم کنید. asset_tag باید از قبل در شناسنامه‌های موجود باشد و hostname و serial_number یا mac_address با همان رکورد تطبیق کند. config.php داخل بسته نیست و بازنویسی نمی‌شود.
 6. اسکریپت GPO اعتبارنامه را در ProgramData نصب و ACL آن را به SYSTEM و Administrators محدود می‌کند؛ سپس Scheduled Task روزانه را در ساعت ثابت اختصاصی هر کلاینت بین 01:00 تا 04:59 می‌سازد.
 7. ابتدا فقط یک Windows 10 x64 و یک Windows 7 SP1 x86 را آزمایش کنید. پس از دو برداشت، عدم تغییر 25 فیلد دستی را بررسی کنید.
@@ -119,7 +119,7 @@ Agent: OCS Inventory NG Windows Agent 2.11.0.1، x86 و x64
 - کنترل MZ برای فایل‌های Setup.
 - manifest شامل فهرست دقیق فایل‌ها و SHA-256 تک‌تک فایل‌ها.
 - عدم وجود config.php، .env، storage، uploads و migration.
-- فایل VERSION در payload همان 1.63.12 است.
+- فایل VERSION در payload همان 1.63.12 است؛ مهاجرت دیتابیس تعریف نشده است.
 
 وضعیت پذیرش:
 تست ایستا جایگزین اجرای واقعی Windows 7/10، HTTPS/TLS، GPO، و آزمون دو برداشت برای اثبات عدم تغییر 25 فیلد دستی نیست. تا پذیرش این موارد، نصب سراسری توصیه نمی‌شود.
