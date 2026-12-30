@@ -24,6 +24,7 @@ on:
       - 'tests/test_hardware_inventory_full_app_smoke.php'
       - 'tests/test_hwi_ocs_adapter.php'
       - 'tests/test_hwi_ocs_scripts.py'
+      - 'tests/test_hwi_domain_integration_static.py'
       - 'tests/test_hwi_release_package.php'
       - 'docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md'
       - 'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md'
@@ -86,6 +87,7 @@ jobs:
       - name: Verify OCS GPO and Windows PowerShell script constraints
         run: |
           python3 tests/test_hwi_ocs_scripts.py
+          python3 tests/test_hwi_domain_integration_static.py
       - name: Apply module migrations twice and verify complete schema
         run: php tests/test_hardware_inventory_migrations.php
       - name: Exercise authenticated API, HMAC, replay, rate limits and revocation
