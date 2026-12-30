@@ -95,6 +95,11 @@ foreach ($requiredTables as $table) {
     }
 }
 
+$directoryColumns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='hardware_inventory_agents'")->fetchAll(PDO::FETCH_COLUMN);
+foreach (['directory_domain', 'directory_search_base_dn'] as $column) {
+    if (!in_array($column, $directoryColumns, true)) throw new RuntimeException("Missing Agent directory-scope column: {$column}");
+}
+
 foreach ([
     'hardware_inventory_snapshots' => 'ft_hwi_snapshot_payload',
     'hardware_inventory_notes' => 'ft_hwi_notes_note',
