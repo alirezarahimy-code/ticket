@@ -91,6 +91,13 @@ try {
     if (!hwi_ocs_rate($pdo, 'agent', (string) (int) $agent['id'], 120)) hwi_ocs_reply(429, ['ok'=>false,'error'=>'rate_limit_exceeded']);
 
     $payload = hwi_ocs_parse_xml($raw);
+    $previousQuery = $pdo->prepare('SELECT payload_json FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1');
+    $previousQuery->execute([(int)$agent['id']]);
+    $previousRaw = $previousQuery->fetchColumn();
+    $previousPayload = is_string($previousRaw) ? json_decode($previousRaw, true) : null;
+    if (is_array($previousPayload)) {
+        $payload = hwi_ocs_merge_previous_payload($payload, $previousPayload);
+    }
     $registeredHostname = trim((string) ($agent['hostname'] ?? ''));
     $reportedHostname = trim((string) ($payload['computer']['hostname'] ?? ''));
     if ($registeredHostname === '' || strcasecmp($registeredHostname, $reportedHostname) !== 0) {
