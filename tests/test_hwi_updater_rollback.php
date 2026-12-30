@@ -63,6 +63,8 @@ foreach ([
 
 $db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','048-hardware-inventory-view-permission-dependency.sql']);
 $db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','049-hardware-inventory-deployment-queue.sql']);
+$db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','050-hardware-inventory-agent-directory-scope.sql']);
+$db->prepare('INSERT IGNORE INTO schema_updates(version,migration) VALUES(?,?)')->execute(['1.63.13','052-hardware-inventory-switches.sql']);
 
 $tempRoot = sys_get_temp_dir() . '/hwi-updater-rollback-' . bin2hex(random_bytes(6));
 if (!mkdir($tempRoot,0700,true)) throw new RuntimeException('Cannot create rollback integration root.');
@@ -78,7 +80,7 @@ if (!mkdir($lateTarget,0700,true)) throw new RuntimeException('Cannot prepare la
 define('APP_ROOT',$tempRoot);
 require dirname(__DIR__) . '/system-update.php';
 
-$upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
+$upload = ['error'=>UPLOAD_ERR_OK,'name'=>'ticket-hardware-inventory-1.63.13-r27-update.zip','size'=>filesize($zipPath),'tmp_name'=>$zipPath];
 $failed = false;
 try { system_update_apply($upload,['id'=>1]); }
 catch (RuntimeException $e) {
