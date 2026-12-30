@@ -7,6 +7,12 @@ param(
     [switch]$AllowInsecureHttp
 )
 $ErrorActionPreference = 'Stop'
+try {
+    $tls12 = [Enum]::Parse([Net.SecurityProtocolType], 'Tls12')
+    [Net.ServicePointManager]::SecurityProtocol = $tls12
+} catch {
+    throw 'برای HTTPS امن به .NET Framework دارای TLS 1.2 (حداقل 4.5) و به‌روزرسانی‌های لازم Windows 7 نیاز است.'
+}
 if (($AdapterEndpoint.Scheme -ne 'https' -or $InventoryEndpoint.Scheme -ne 'https') -and -not $AllowInsecureHttp) {
     throw 'ارسال اطلاعات فقط از طریق HTTPS مجاز است.'
 }
@@ -21,6 +27,7 @@ if ([string]::IsNullOrWhiteSpace($deviceId) -or [string]::IsNullOrWhiteSpace($de
 $work = Join-Path $env:ProgramData 'Ticket-HardwareInventory\OCS'
 $out = Join-Path $work 'outbox'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
+Get-ChildItem -LiteralPath $out -Include '*.xml','*.ocs' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 $arguments = @('/xml="' + $out + '"', '/local="' + $out + '"')
 $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
 if ($process.ExitCode -ne 0) { throw ('OCS Agent failed with exit code ' + $process.ExitCode) }
@@ -49,6 +56,7 @@ function Invoke-HttpBytes {
     $request.ContentType = $ContentType
     $request.Timeout = 120000
     $request.ReadWriteTimeout = 120000
+    $request.AllowAutoRedirect = $false
     foreach ($header in $Headers.Keys) { $request.Headers[$header] = [string]$Headers[$header] }
     $request.ContentLength = $Body.Length
     $stream = $request.GetRequestStream()
@@ -87,4 +95,5 @@ try {
     $inventoryToken = ''
     $deviceSecret = ''
     Remove-Item -LiteralPath $latest.FullName -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $out -Include '*.xml','*.ocs' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 }
