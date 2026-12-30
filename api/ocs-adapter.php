@@ -94,6 +94,33 @@ $hardwareScore = inventory_hardware_score($payload);
 if ($hardwareScore < 3) {
     ocs_api_reply(422, ['ok' => false, 'error' => 'اطلاعات سخت‌افزاری کافی برای ساخت Snapshot وجود ندارد.']);
 }
+
+/* A signing key proves who sent the XML; this binding proves which asset it may update. */
+$deviceBindings = cfg('security.ocs_device_bindings', []);
+if (is_string($deviceBindings)) {
+    $decodedBindings = json_decode($deviceBindings, true);
+    $deviceBindings = is_array($decodedBindings) ? $decodedBindings : [];
+}
+$binding = is_array($deviceBindings) ? ($deviceBindings[$deviceId] ?? null) : null;
+if (!is_array($binding)) {
+    ocs_api_reply(403, ['ok' => false, 'error' => 'برای این دستگاه اتصال صریح به شناسنامه تعریف نشده است.']);
+}
+$expectedHostname = trim((string) ($binding['hostname'] ?? ''));
+$expectedAssetTag = trim((string) ($binding['asset_tag'] ?? ''));
+$expectedSerial = trim((string) ($binding['serial_number'] ?? ''));
+$expectedMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($binding['mac_address'] ?? '')) ?? '');
+$actualHostname = trim((string) ($result['metadata']['hostname'] ?? ''));
+$actualSerial = trim((string) ($payload['serial_number'] ?? ''));
+$actualMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($payload['mac_address'] ?? '')) ?? '');
+$hasStrongIdentity = $expectedSerial !== '' || $expectedMac !== '';
+if ($expectedHostname === '' || $expectedAssetTag === '' || !$hasStrongIdentity
+    || strcasecmp($expectedHostname, $actualHostname) !== 0
+    || ($expectedSerial !== '' && strcasecmp($expectedSerial, $actualSerial) !== 0)
+    || ($expectedMac !== '' && $expectedMac !== $actualMac)) {
+    ocs_api_reply(409, ['ok' => false, 'error' => 'هویت XML با اتصال ثبت‌شده دستگاه تطبیق ندارد؛ Snapshot قرنطینه شد.']);
+}
+$payload['asset_tag'] = $expectedAssetTag;
+
 ocs_api_reply(200, [
     'ok' => true,
     'device_id' => $deviceId,
