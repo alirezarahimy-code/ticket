@@ -14,6 +14,7 @@ $payload = hwi_ocs_parse_xml($xml);
 check_ocs(($payload['schema_version'] ?? null) === 1, 'schema version');
 check_ocs(($payload['computer']['hostname'] ?? '') === 'WS-OCS-TEST01', 'hostname mapping');
 check_ocs(($payload['computer']['machine_guid'] ?? '') === '4C4C4544-0030-4C10-8053-B5C04F373633', 'machine GUID mapping');
+check_ocs(($payload['computer']['asset_tag'] ?? '') === 'ASSET-123', 'BIOS asset tag mapping');
 check_ocs(($payload['bios']['SerialNumber'] ?? '') === 'BIOS-SERIAL-001', 'BIOS serial mapping');
 check_ocs(($payload['physical_disks'][0]['SerialNumber'] ?? '') === 'DISK-SERIAL-001', 'hard disk serial mapping');
 check_ocs(($payload['processors'][0]['NumberOfCores'] ?? 0) === 8, 'CPU cores mapping');
