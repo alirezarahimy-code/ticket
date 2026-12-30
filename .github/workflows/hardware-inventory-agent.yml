@@ -357,7 +357,6 @@ jobs:
             tools/maintain-hardware-inventory.php
             tools/provision-ocs-gpo.php
             tools/cleanup-legacy-hwi-agent.php
-            tools/cleanup-legacy-hwi-agent.php
             tools/run-hardware-inventory-deployment-worker.php
             VERSION
             system-update.php
@@ -440,6 +439,7 @@ jobs:
             "client-agent/Uninstall-OCSAgent.ps1"
             "client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1"
             "tools/provision-ocs-gpo.php"
+            "tools/cleanup-legacy-hwi-agent.php"
             "tools/create-hardware-inventory-agent.php"
             "tools/manage-hardware-inventory-agent.php"
             "tools/maintain-hardware-inventory.php"
