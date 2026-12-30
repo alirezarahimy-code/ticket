@@ -74,3 +74,11 @@ WHERE a.token_label LIKE 'OCS GPO:%'
       FROM hardware_inventory_previous_tokens p
       WHERE p.agent_id=a.id AND p.expires_at>NOW()
   );
+
+-- The restored current Ticket Agent hash no longer needs a grace copy. Remove
+-- stale hashes from the shared legacy table so an old OCS token cannot bypass
+-- the separate OCS credential enable/disable switch through the main API.
+DELETE p
+FROM hardware_inventory_previous_tokens p
+INNER JOIN hardware_inventory_agents a ON a.id=p.agent_id
+WHERE a.token_label='Ticket Agent (restored from pre-OCS token)';
