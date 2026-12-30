@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Provision per-computer OCS GPO credentials for already registered HWI Agents.
+ * Provision separate per-computer OCS GPO credentials for already registered HWI devices; do not rotate the existing Ticket Agent token.
  * Run from an elevated Windows CLI. The output directory must be a dedicated
  * credential share outside the Ticket web root.
  */
@@ -78,7 +78,7 @@ if (!$allEnabled) {
     $where .= " AND (LOWER(hostname) IN ($placeholders) OR LOWER(SUBSTRING_INDEX(hostname, '.', 1)) IN ($placeholders))";
     $params = array_merge(array_keys($hosts), array_keys($hosts));
 }
-$query = $pdo->prepare('SELECT id,agent_uuid,hostname,token_hash FROM hardware_inventory_agents ' . $where . ' ORDER BY hostname,id');
+$query = $pdo->prepare('SELECT id,agent_uuid,hostname,is_enabled FROM hardware_inventory_agents ' . $where . ' ORDER BY hostname,id');
 $query->execute($params);
 $agents = $query->fetchAll(PDO::FETCH_ASSOC);
 if ($agents === []) ocs_cli_fail('No enabled registered Agent records matched the selection.');
@@ -93,14 +93,16 @@ try {
         if (preg_match('/^[A-Za-z0-9._-]{1,190}$/', $hostname) !== 1) throw new RuntimeException('Invalid registered hostname.');
         $agentId = (int)$agent['id'];
         $uuid = strtolower((string)$agent['agent_uuid']);
-        $oldHash = (string)($agent['token_hash'] ?? '');
+        $existingCredential = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_credentials WHERE agent_id=? LIMIT 1 FOR UPDATE');
+        $existingCredential->execute([$agentId]);
+        $oldHash = (string)($existingCredential->fetchColumn() ?: '');
         $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
         if (preg_match('/^[a-f0-9]{64}$/i', $oldHash) === 1) {
-            $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY)) ON DUPLICATE KEY UPDATE expires_at=VALUES(expires_at)')
+            $pdo->prepare('INSERT INTO hardware_inventory_ocs_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY)) ON DUPLICATE KEY UPDATE expires_at=VALUES(expires_at)')
                 ->execute([$agentId, $oldHash]);
         }
-        $pdo->prepare('UPDATE hardware_inventory_agents SET token_hash=?,token_label=? WHERE id=?')
-            ->execute([hash('sha256', $token), substr('OCS GPO: ' . $hostname, 0, 120), $agentId]);
+        $pdo->prepare('INSERT INTO hardware_inventory_ocs_credentials (agent_id,token_hash,token_label,is_enabled,created_at,rotated_at) VALUES (?,?,?,1,NOW(),NOW()) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),token_label=VALUES(token_label),is_enabled=1,rotated_at=NOW()')
+            ->execute([$agentId, hash('sha256', $token), substr('OCS GPO: ' . $hostname, 0, 120)]);
 
         $shortHostname = explode('.', $hostname, 2)[0];
         if (preg_match('/^[A-Za-z0-9_-]{1,63}$/', $shortHostname) !== 1) throw new RuntimeException('Invalid short computer name for ' . $hostname);
