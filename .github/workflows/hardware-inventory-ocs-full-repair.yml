@@ -108,7 +108,7 @@ jobs:
             "client-agent/Install-OCSAgent-GPO.ps1",
             "client-agent/Provision-OCSCredentials.ps1",
             "client-agent/Test-OCSAgent-Deployment.ps1",
-            "client-agent/Uninstall-OCSAgent.ps1",
+            "client-agent/Uninstall-OCSAgent.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
