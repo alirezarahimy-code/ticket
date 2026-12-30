@@ -33,7 +33,7 @@
 - **OCS Inventory NG 2.11.0.1 (x86/x64):** برای جایگزینی Collector محلی قدیمی، به‌ویژه روی Windows 7/x86 و کلاینت‌های قدیمی اضافه شده است. OCS به‌صورت Standalone اجرا می‌شود؛ OCS Server یا دیتابیس جداگانه لازم نیست.
 - **Collector محلی قدیمی و Inbox:** در این بسته خودکار حذف نمی‌شوند تا امکان بازگشت وجود داشته باشد. پس از پایلوت موفق OCS می‌توان مسیر قدیمی را جداگانه بازنشسته کرد.
 
-اعتبارنامهٔ OCS در جداول مستقل `hardware_inventory_ocs_credentials` و `hardware_inventory_ocs_previous_tokens` نگهداری می‌شود. چرخش توکن OCS، توکن Agent اختصاصی Ticket را تغییر نمی‌دهد. فایل اعتبارنامهٔ هر دستگاه با ACL محدود به Computer Account خودش، SYSTEM و Administrators محافظت می‌شود.
+اعتبارنامهٔ OCS در جداول مستقل `hardware_inventory_ocs_credentials` و `hardware_inventory_ocs_previous_tokens` نگهداری می‌شود. مهاجرت 054 همچنین نصب‌هایی را که ابزار r27 قبلاً توکن OCS را در ردیف Agent اختصاصی نوشته باشد اصلاح می‌کند: هش OCS را به جدول مستقل منتقل می‌کند و در صورت باقی‌بودن مهلت ۷روزه، توکن قبلی Agent اختصاصی را بازمی‌گرداند. چرخش توکن OCS در ادامه، توکن Agent اختصاصی Ticket را تغییر نمی‌دهد. فایل اعتبارنامهٔ هر دستگاه با ACL محدود به Computer Account خودش، SYSTEM و Administrators محافظت می‌شود.
 
 ## مهاجرت‌های تکمیلی r28
 
