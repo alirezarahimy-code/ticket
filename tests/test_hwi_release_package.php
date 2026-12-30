@@ -50,6 +50,7 @@ $requiredFiles = [
     'modules/hardware-inventory/CollectorAccess.php','modules/hardware-inventory/LegacyRoutes.php',
     'client-agent/Install-OCSAgent-GPO.ps1','client-agent/Collect-OCSInventory.ps1',
     'client-agent/Configure-OCSInventory-Task.ps1','client-agent/Provision-OCSCredentials.ps1',
+    'client-agent/Test-OCSAgent-Deployment.ps1','client-agent/Uninstall-OCSAgent.ps1',
     'client-agent/x86/OCS-NG-Windows-Agent-Setup.exe','client-agent/x64/OCS-NG-Windows-Agent-Setup.exe',
     'tools/provision-ocs-gpo.php','docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md',
     'docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md'
