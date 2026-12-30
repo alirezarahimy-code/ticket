@@ -60,8 +60,8 @@ $selectionRejected = false;
 try { hwi_domain_selected_from_discovery(['PC-03'], [['hostname'=>'PC-01'],['hostname'=>'PC-02']]); } catch (RuntimeException) { $selectionRejected = true; }
 $check('only explicitly checked rows from the current AD session are accepted', $sessionSelection === ['PC-01'] && $selectionRejected);
 
-$check('profile catalog contains exactly 79 fields', count($profileFields) === 79);
-$check('profile catalog classifies 57 automatic and 22 manual fields', count($automaticKeys) === 57 && count($manualKeys) === 22);
+$check('profile catalog contains exactly 76 fields', count($profileFields) === 76);
+$check('profile catalog preserves exactly 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
 if (!defined('APP_ROOT')) define('APP_ROOT', $root);
 require_once $root . '/asset-profile.php';
 $legacyFieldMap = [];
@@ -72,21 +72,17 @@ $newFieldMap = [];
 foreach ($profileFields as $newField) $newFieldMap[(string)$newField['key']] = [(string)($newField['type'] ?? 'text'), !empty($newField['auto'])];
 ksort($legacyFieldMap);
 ksort($newFieldMap);
-// The module keeps all 76 legacy fields; two of them (record_number, registrar_name)
-// are now auto-filled and three switch fields are added. registry_date intentionally
-// changes from legacy HTML date to text because its generated value is Jalali, not ISO/Gregorian.
-$allowedAutoFlip = ['record_number' => true, 'registrar_name' => true, 'registry_date' => true];
-$legacyParity = count($legacyFieldMap) === 76;
+// The independent module must preserve the exact 76-field legacy model and its classification.
+$legacyParity = count($legacyFieldMap) === 76 && count($newFieldMap) === 76;
 foreach ($legacyFieldMap as $legacyKey => $legacySpec) {
     if (!isset($newFieldMap[$legacyKey])) { $legacyParity = false; break; }
     $newSpec = $newFieldMap[$legacyKey];
-    if ($legacyKey === 'registry_date' && $legacySpec === ['date', false] && $newSpec === ['text', true]) continue;
-    if (isset($allowedAutoFlip[$legacyKey]) && $newSpec[1] === true && $legacySpec[1] === false && $newSpec[0] === $legacySpec[0]) continue;
+    // registry_date is stored as text because the module displays the Jalali date.
+    if ($legacyKey === 'registry_date' && $legacySpec === ['date', false] && $newSpec === ['text', false]) continue;
     if ($newSpec !== $legacySpec) { $legacyParity = false; break; }
 }
 $addedKeys = array_values(array_diff(array_keys($newFieldMap), array_keys($legacyFieldMap)));
-sort($addedKeys);
-$check('independent profile preserves every legacy field key, type and auto/manual classification', $legacyParity && $addedKeys === ['switch_ip', 'switch_name', 'switch_port']);
+$check('independent profile preserves every legacy field key, type and auto/manual classification with no extra fields', $legacyParity && $addedKeys === []);
 $check('every automatic source field has a collector mapping', array_diff($automaticKeys, array_keys($sampleMapped)) === []);
 $sampleStatusMapped = hwi_profile_auto_values([
     'collection_status' => [
@@ -242,7 +238,7 @@ $check('profile manual fields are CSRF protected and separately persisted', str_
 $check('profile UI offers print and spreadsheet export', str_contains($page, 'window.print()') && str_contains($page, 'export=excel'));
 $check('print/PDF and Excel controls are both gated by the dedicated export permission', str_contains($page, '($canExport ?') && str_contains($page, "require_permission('hardware_inventory.export')"));
 $check('profile automatic values are mapped from agent snapshots', str_contains($page, 'hwi_profile_auto_values') && str_contains($profile, "'machine_serial' =>") && str_contains($profile, "'SerialNumber'"));
-$check('profile catalog retains all 79 source fields and 57 auto flags', substr_count($profile, '"key"') >= 79 && substr_count($profile, '"auto":true') === 57);
+$check('profile catalog retains exactly 76 fields and 51 automatic flags', substr_count($profile, '"key"') === 76 && substr_count($profile, '"auto":true') === 51);
 $check('device tags are persisted and removable', str_contains($page, 'hardware_inventory_tags') && str_contains($page, 'remove_tag'));
 $check('asset tag can be maintained by authorized operator', str_contains($page, 'set_asset_tag') && str_contains($page, 'UPDATE hardware_inventory_agents SET asset_tag'));
 $check('installer supports both source and extracted Agent bundle layouts', str_contains($installer, '$PublishPath = $PSScriptRoot'));
