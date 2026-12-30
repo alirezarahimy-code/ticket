@@ -1326,7 +1326,7 @@ function hardware_inventory_render_page(): never
     } else {
         echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
             . '<h1>موجودی سخت‌افزار و نرم‌افزار</h1>'
-            . '<p>راه پیش‌فرض، Agent رسمی OCS با GPO و ارسال XML احرازشده است. Collector قدیمی فقط در بخش بازگشت و با فعال‌سازی صریح Inbox نگهداری می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ '
+            . '<p>راه اصلی، Agent اختصاصی Ticket برای کلاینت‌های جدید است؛ OCS با GPO جایگزین Collector قدیمی و مناسب کلاینت‌های قدیمی/Windows 7 است. Inbox قدیمی فقط مسیر بازگشت اضطراری است. رایانه‌ها اینجا فهرست می‌شوند؛ '
             . 'برای دیدن یا ویرایش شناسنامه روی نام رایانه بزنید.</p></div>'
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و ابزارها</a></div></section>';
     }
@@ -1338,11 +1338,18 @@ function hardware_inventory_render_page(): never
 
         echo '<section class="hwi-start" aria-label="راه‌های برداشت موجودی">';
 
+        $hwiAgentReady = function_exists('hwi_agent_package_ready') && hwi_agent_package_ready();
         $hwiOcsX86Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x86/OCS-NG-Windows-Agent-Setup.exe');
         $hwiOcsX64Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x64/OCS-NG-Windows-Agent-Setup.exe');
         echo '<article class="hwi-start-card is-agent"><header><span class="hwi-step" aria-hidden="true">۱</span>'
-            . '<h2>OCS Inventory NG — Agent رسمی</h2><span class="badge success">مسیر جدید استخراج</span></header>'
-            . '<p>Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone؛ خروجی XML از طریق Adapter احرازشده به همین ماژول وارد می‌شود. نصب Server یا دیتابیس جداگانه OCS لازم نیست.</p>'
+            . '<h2>Agent اختصاصی Ticket — Windows x64</h2><span class="badge success">مسیر اصلی کلاینت‌های جدید</span></header>'
+            . '<p>Agent فعلی سامانه برای Windows 10/11 و Windows Server؛ برداشت کامل ۵۱ فیلد خودکار، صف آفلاین و ارسال HMAC/HTTPS. این Agent حفظ می‌شود و با OCS جایگزین نمی‌شود.</p>'
+            . '<ul class="hwi-facts"><li>بستهٔ اجرایی روی سرور: <b>' . ($hwiAgentReady ? 'آماده' : 'نصب نشده') . '</b></li>'
+            . '<li>روش استقرار: <b>نصب دستی یا SMB/WMI/WinRM دامنه‌ای</b></li></ul>'
+            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، HTTPS و گواهی</a></div></article>';
+        echo '<article class="hwi-start-card is-collector"><header><span class="hwi-step" aria-hidden="true">۲</span>'
+            . '<h2>OCS Inventory NG — جایگزین Collector قدیمی</h2><span class="badge">برای Windows 7 / x86 و کلاینت‌های قدیمی</span></header>'
+            . '<p>Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone؛ XML از طریق Adapter احرازشده به Snapshot فعلی تبدیل می‌شود. این مسیر Collector محلی قدیمی را جایگزین می‌کند، نه Agent اختصاصی x64 را. OCS Server جداگانه لازم نیست.</p>'
             . '<ul class="hwi-facts"><li>نصب‌کننده x86: <b>' . ($hwiOcsX86Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
             . '<li>نصب‌کننده x64: <b>' . ($hwiOcsX64Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
             . '<li>روش استقرار: <b>GPO / Scheduled Task</b></li></ul>'
@@ -1381,8 +1388,8 @@ function hardware_inventory_render_page(): never
             . '<li><b>تیک زدن رایانه‌های دامنه:</b> در کارت ۲ دکمهٔ «دریافت / تازه‌سازی فهرست دامنه» را بزنید. بعد از دریافت موفق فهرست، جدول «رایانه‌های دامنه — انتخاب و عملیات» با ستون تیک زیر همین کارت‌ها ظاهر می‌شود. شرط: آدرس کنترلر دامنه و Base DN در تنظیمات، و دسترسی شبکهٔ همین سرور به آن کنترلر. وضعیت تنظیم فعلی: '
             . ($ldapHost !== '' && $ldapBase !== '' ? '<span class="badge success">تنظیم شده</span>' : '<span class="badge">تنظیم نشده — در تب تنظیمات وارد کنید</span>') . '</li>'
             . '<li><b>تیک و پینگ رایانه‌های ثبت‌شده:</b> در فهرست پایین همین صفحه کنار هر رایانه یک تیک هست. رایانه‌ها را تیک بزنید و «پینگ انتخاب‌شده‌ها» را بزنید. شرط: نام رایانه یا IP ثبت‌شده در شبکه قابل حل و پاسخ‌ده باشد.</li>'
-            . '<li><b>Agent جدید OCS:</b> رایانه‌های انتخاب‌شده را برای OCS/GPO ثبت کنید، اعتبارنامهٔ اختصاصی بسازید و Agent رسمی x86/x64 را از طریق GPO نصب کنید. XML با HMAC و HTTPS وارد API می‌شود.</li>'
-            . '<li><b>دریافت شناسنامه:</b> مسیر اصلی Agent رسمی OCS است. Collector قدیمی و بارگذاری دستی JSON فقط در بخش Legacy برای بازگشت اضطراری باقی مانده‌اند.</li>'
+            . '<li><b>Agent اختصاصی Ticket:</b> برای Windows 10/11 و Server از Agent x64 فعلی استفاده کنید؛ نصب راه‌دور از همین جدول انجام می‌شود.</li>'
+            . '<li><b>OCS برای جایگزینی Collector قدیمی:</b> برای Windows 7/x86 و کلاینت‌های قدیمی، گزینهٔ OCS/GPO را اجرا کنید؛ Collector محلی قدیمی فقط برای بازگشت اضطراری نگهداری می‌شود.</li>'
             . '</ul></details>';
 
         if (!function_exists('ldap_connect')) {
@@ -1401,9 +1408,12 @@ function hardware_inventory_render_page(): never
                 . '</p>';
             echo '<form method="post" action="hardware-inventory.php">' . csrf_field();
             if ($hwiSecurePage) {
-                echo '<p class="muted" style="margin:10px 0 8px">استقرار جدید OCS با GPO انجام می‌شود؛ نام کاربری یا رمز مدیر دامنه در این صفحه دریافت یا ذخیره نمی‌شود. فقط رایانه‌های تیک‌خورده برای صدور اعتبارنامهٔ اختصاصی انتخاب می‌شوند.</p>';
+                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>نام کاربری ادمین شبکه '
+                    . '<input type="text" name="domain_username" dir="ltr" data-fa-digits="off" autocomplete="username" placeholder="DOMAIN\\username"></label>'
+                    . '<label>رمز عبور ادمین شبکه <input type="password" name="domain_password" dir="ltr" autocomplete="off" placeholder="فقط برای نصب Agent اختصاصی؛ ذخیره نمی‌شود"></label></div>'
+                    . '<p class="muted" style="margin:0 0 8px">این حساب فقط برای نصب راه‌دور Agent اختصاصی Ticket روی رایانه‌های انتخاب‌شده استفاده می‌شود و ذخیره نمی‌شود. استقرار OCS از GPO و Computer Account انجام می‌شود و به این رمز نیاز ندارد.</p>';
             } else {
-                echo '<p class="muted">در این اتصال HTTP، ثبت رایانه برای OCS و هرگونه عملیات دارای اعتبارنامه غیرفعال است. صفحه را با HTTPS معتبر باز کنید.</p>';
+                echo '<p class="muted">در این اتصال HTTP، نصب راه‌دور Agent و ثبت اعتبارنامهٔ OCS غیرفعال است. صفحه را با HTTPS و گواهی معتبر باز کنید.</p>';
             }
             echo '<div class="table-scroll"><table class="data-table"><thead><tr>'
                 . '<th><input type="checkbox" data-hwi-select-all=".hwi-domain-pc" aria-label="انتخاب همه"></th>'
@@ -1422,13 +1432,21 @@ function hardware_inventory_render_page(): never
                     . '<td>' . $adBadge . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string) ($pc['dn'] ?? '')) . '</td></tr>';
             }
             echo '</tbody></table></div><div class="hwi-actions">'
-                . '<button class="button secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین‌بودن انتخاب‌شده‌ها</button>';
-            if ($hwiSecurePage && $hwiOcsX86Ready && $hwiOcsX64Ready) {
-                echo '<button class="button" type="submit" name="hwi_action" value="prepare_ocs_gpo_selected">ثبت رایانه‌های انتخاب‌شده برای OCS / GPO</button>';
+                . '<button class="button secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین‌بودن انتخاب‌شده‌ها</button>'
+                . '<button class="button secondary" type="submit" name="hwi_action" value="register_domain_selected">ثبت هویت Agent اختصاصی Ticket</button>';
+            if (!$hwiSecurePage) {
+                echo '<button class="button" type="button" disabled>نصب راه‌دور Agent فقط با HTTPS</button>';
+            } elseif (!$hwiAgentReady) {
+                echo '<button class="button" type="button" disabled title="بستهٔ Agent اختصاصی روی سرور نیست">نصب Agent اختصاصی (بسته نصب نشده)</button>';
             } else {
-                echo '<button class="button" type="button" disabled>ثبت برای OCS فقط با HTTPS و بستهٔ کامل x86/x64</button>';
+                echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب راه‌دور Agent اختصاصی Ticket</button>';
             }
-            echo '</div><p class="muted">این مرحله فقط هویت رایانه‌های انتخاب‌شده را در ماژول ثبت می‌کند. سپس ابزار CLI فایل اعتبارنامهٔ جداگانهٔ هر Computer Account را می‌سازد و GPO، Agent رسمی OCS را نصب و زمان‌بندی می‌کند. Agent اختصاصی قدیمی Ticket در این مرحله حذف نمی‌شود.</p>'
+            if ($hwiSecurePage && $hwiOcsX86Ready && $hwiOcsX64Ready) {
+                echo '<button class="button secondary" type="submit" name="hwi_action" value="prepare_ocs_gpo_selected">ثبت برای OCS / جایگزینی Collector قدیمی</button>';
+            } else {
+                echo '<button class="button secondary" type="button" disabled>ثبت OCS فقط با HTTPS و بستهٔ x86/x64</button>';
+            }
+            echo '</div><p class="muted">Agent اختصاصی Ticket با SMB/WMI/WinRM نصب می‌شود. OCS مسیر جداگانه‌ای برای جایگزینی Collector قدیمی است و اعتبارنامهٔ آن در جدول مستقل نگهداری می‌شود؛ صدور توکن OCS، توکن Agent اختصاصی را تغییر نمی‌دهد.</p>'
                 . '</form></section>';
         }
 
