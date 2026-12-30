@@ -24,6 +24,7 @@ $expectedMigrations = [
     '050-hardware-inventory-handovers.sql',
     '052-hardware-inventory-switches.sql',
     '053-hardware-inventory-core.sql',
+    '054-hardware-inventory-ocs-credentials.sql',
 ];
 if ($package['migrations'] !== $expectedMigrations) throw new RuntimeException('Updater migration order/list differs from the release contract.');
 $stage = $tempRoot . '/stage';
@@ -76,4 +77,4 @@ $rejected = false;
 try { system_update_read_package($missingMigrationZip); } catch (RuntimeException) { $rejected = true; }
 if (!$rejected) throw new RuntimeException('Official updater accepted a package with a missing declared migration.');
 
-echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, four-migration repair order, all eight module tabs and independent entrypoint, OCS x86/x64 installers, file manifest and missing-migration rejection.\n";
+echo "Hardware Inventory package integration passed: official updater reader/extractor, minimum-version guard, five-migration repair order, all eight module tabs and independent entrypoint, OCS x86/x64 installers, file manifest and missing-migration rejection.\n";
