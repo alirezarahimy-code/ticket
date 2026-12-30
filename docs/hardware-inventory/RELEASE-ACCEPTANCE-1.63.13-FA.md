@@ -115,7 +115,7 @@ $clients = @("PC-TEST-01","PC-TEST-02")
 
 ## 7) صف پایدار نصب انبوه و پذیرش امنیتی
 
-نسخه 1.63.13 شامل Migration 049، صف پایدار سمت سرور و Worker مستقل Windows Task Scheduler است. رمز حساب دامنه و توکن Agent با AES-256-GCM در صف رمز می‌شوند؛ کلید در فایل خارج از Web Root با ACL محدود نگهداری می‌شود. برای فعال‌سازی، راهنمای نصب نسخه 1.63.13 را برای تنظیم HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE، ثبت Task و بررسی وضعیت Jobها اجرا کنید.
+نسخه 1.63.13 شامل Migration 050 برای محدودهٔ دامنه و Search Base Agent و Migration 052 برای فرادادهٔ سوئیچ، در کنار Migration 049، صف پایدار سمت سرور و Worker مستقل Windows Task Scheduler است. رمز حساب دامنه و توکن Agent با AES-256-GCM در صف رمز می‌شوند؛ کلید در فایل خارج از Web Root با ACL محدود نگهداری می‌شود. برای فعال‌سازی، راهنمای نصب نسخه 1.63.13 را برای تنظیم HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE، ثبت Task و بررسی وضعیت Jobها اجرا کنید.
 
 برای امضا می‌توان از گواهی Code Signing سازمانی یا گواهی داخلی غیرقابل‌خروج تولیدشده با Initialize-InternalCodeSigning.ps1 استفاده کرد. گواهی عمومی باید از طریق GPO به Trusted Root Certification Authorities و Trusted Publishers توزیع شود؛ private key فقط روی سرور باقی می‌ماند. HWI_AGENT_SIGNER_THUMBPRINT باید با thumbprint گواهی یکسان باشد.
 
