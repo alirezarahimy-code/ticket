@@ -126,7 +126,9 @@ try {
             throw new RuntimeException('Could not atomically publish credential file for ' . $hostname);
         }
         $written[] = ['destination'=>$destination,'backup'=>$backup,'short_hostname'=>$shortHostname];
-        ocs_cli_icacls($destination, $domain . '\\' . $shortHostname . '        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
+        ocs_cli_icacls($destination, $domain . '\\' . $shortHostname . '$');
+
+        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
         $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
             ->execute([$agentId, ocs_cli_uuid(), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}']);
     }
