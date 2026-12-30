@@ -67,7 +67,8 @@ WHERE a.token_label LIKE 'OCS GPO:%'
   );
 
 UPDATE hardware_inventory_agents a
-SET a.token_label = 'Ticket Agent token requires reissue'
+SET a.token_hash = SHA2(CONCAT(UUID(), RAND(), NOW()), 256),
+    a.token_label = 'Ticket Agent token requires reissue'
 WHERE a.token_label LIKE 'OCS GPO:%'
   AND NOT EXISTS (
       SELECT 1
