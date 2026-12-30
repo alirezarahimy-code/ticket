@@ -126,6 +126,7 @@ def build(base, out, stage, agent_publish=None):
         PREFIX + 'agent/Generate-ServerTlsCertificate.ps1',
         PREFIX + 'agent/Collect-HardwareInventory.ps1', PREFIX + 'agent/Install-HardwareInventory.ps1',
         PREFIX + 'agent/deploy-via-smb.ps1',
+        PREFIX + 'agent/Prepare-HwiTarget.ps1',
         PREFIX + 'agent/publish/win-x64/Collect-HardwareInventory.ps1',
         PREFIX + 'agent/publish/win-x64/Install-HardwareInventory.ps1',
         'tools/hardware-inventory/Install-Collector-Win7.ps1', 'tools/hardware-inventory/one-line-collector.ps1',

@@ -634,6 +634,30 @@ function hardware_inventory_render_page(): never
             header('Location: hardware-inventory.php?view=settings', true, 303);
             exit;
         }
+        if ($hwiAction === 'prepare_targets') {
+            require_permission('hardware_inventory.manage');
+            try {
+                $prepareHosts = preg_split('/\r?\n|,/', (string) ($_POST['target_hosts'] ?? '')) ?: [];
+                $prepareHosts = array_values(array_filter(array_map('trim', $prepareHosts), static fn(string $h): bool => $h !== ''));
+                $prepareResult = hwi_domain_prepare_targets($prepareHosts, [
+                    'username' => (string) ($_POST['domain_username'] ?? ''),
+                    'password' => (string) ($_POST['domain_password'] ?? ''),
+                ], $viewer);
+                hwi_audit_log($viewer, 'hardware_inventory_targets_prepared', [
+                    'prepared' => (int) $prepareResult['prepared'],
+                    'failed' => (int) $prepareResult['failed'],
+                    'hosts' => array_map(static fn(array $r): array => ['hostname' => $r['hostname'], 'status' => $r['status']], $prepareResult['results']),
+                ]);
+                $_SESSION['hwi_prepare_results_once'] = $prepareResult['results'];
+                $prepareMessage = $prepareResult['prepared'] . ' رایانه آماده شد (WinRM و پورت‌های مقصد فعال شد).';
+                if ($prepareResult['failed'] > 0) $prepareMessage .= ' ' . $prepareResult['failed'] . ' رایانه ناموفق بود؛ جزئیات در جدول نتیجه آمده است.';
+                flash($prepareResult['failed'] > 0 ? 'warning' : 'success', $prepareMessage);
+            } catch (Throwable $error) {
+                flash('error', $error instanceof RuntimeException ? $error->getMessage() : 'آماده‌سازی رایانه‌های مقصد انجام نشد.');
+            }
+            header('Location: hardware-inventory.php?view=settings#prepare-targets', true, 303);
+            exit;
+        }
         if ($hwiAction === 'save_agent_transport') {
             require_permission('hardware_inventory.manage');
             $transportDb = null;

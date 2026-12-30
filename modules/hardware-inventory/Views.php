@@ -626,6 +626,44 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             }
             echo '</tbody></table></div></section>';
         }
+        // Target-side preparation: the readiness buttons for WinRM/SMB/RPC point here.
+        // It runs Prepare-HwiTarget.ps1 against the selected computers over WMI/RPC and
+        // really opens the ports on the target; it is not a navigation link.
+        $prepareHosts = [];
+        try {
+            foreach ($pdo->query('SELECT hostname FROM hardware_inventory_agents WHERE is_enabled=1 ORDER BY hostname')->fetchAll(PDO::FETCH_COLUMN) as $agentHost) {
+                $agentHost = trim((string) $agentHost);
+                if ($agentHost !== '') $prepareHosts[] = $agentHost;
+            }
+        } catch (Throwable $prepareHostError) {
+            $prepareHosts = [];
+        }
+        $prepareResults = $_SESSION['hwi_prepare_results_once'] ?? null;
+        unset($_SESSION['hwi_prepare_results_once']);
+        echo '<section class="card" id="prepare-targets" style="padding:16px;margin:14px 0"><h3>آماده‌سازی رایانه‌های مقصد (فعال‌سازی WinRM و پورت‌ها)</h3>'
+            . '<p>این دکمه روی رایانه‌های مقصد زیر با کانال WMI/RPC (TCP 135) و حساب Administrator محلی اجرا می‌شود، سرویس WinRM را روشن می‌کند و قواعد فایروال ورودی پورت‌های ۵۹۸۵ (WinRM)، ۴۴۵ (SMB) و ۱۳۵ (RPC) را باز می‌کند. اگر پورت ۵۹۸۵ از قبل باز باشد، همان را گزارش می‌کند.</p>'
+            . '<p class="muted">شرط لازم: پورت ۱۳۵ (RPC/WMI) روی مقصد باز باشد و حساب واردشده Administrator محلی آن مقصد باشد. اگر هر دو فیلد حساب خالی بماند، هویت ویندوزی سرور سامانه استفاده می‌شود. اگر پورت ۱۳۵ هم بسته باشد، هیچ کانال راه‌دوری وجود ندارد و باید اسکریپت را روی خود مقصد اجرا کنید یا از GPO استفاده کنید.</p>';
+        if (is_array($prepareResults) && $prepareResults !== []) {
+            echo '<div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>وضعیت</th><th>پیام</th></tr></thead><tbody>';
+            foreach ($prepareResults as $prepareRow) {
+                if (!is_array($prepareRow)) continue;
+                $prepareStatus = (string) ($prepareRow['status'] ?? 'failed');
+                $prepareBadge = $prepareStatus === 'prepared'
+                    ? '<span class="badge" style="color:#137333;background:#e6f4ea">آماده شد</span>'
+                    : '<span class="badge" style="color:#b42318;background:#fdecea">ناموفق</span>';
+                echo '<tr><td>' . hwi_value_html((string) ($prepareRow['hostname'] ?? '')) . '</td><td>' . $prepareBadge . '</td><td>' . e((string) ($prepareRow['message'] ?? '')) . '</td></tr>';
+            }
+            echo '</tbody></table></div>';
+        }
+        if ($canManage) {
+            echo '<form method="post" action="hardware-inventory.php?view=settings" style="margin-top:12px">' . csrf_field()
+                . '<input type="hidden" name="hwi_action" value="prepare_targets">'
+                . '<label>نام رایانه‌های مقصد (هر خط یک نام؛ یا جداشده با ویرگول)<textarea name="target_hosts" rows="4" dir="ltr" style="width:100%;max-width:640px;font-family:monospace">' . e(implode("\n", $prepareHosts)) . '</textarea></label>'
+                . '<label>نام کاربری Administrator مقصد (اختیاری) <input type="text" name="domain_username" dir="ltr" maxlength="190" placeholder="DOMAIN\\administrator"></label>'
+                . '<label>رمز عبور (اختیاری) <input type="password" name="domain_password" dir="ltr" maxlength="512" autocomplete="off"></label>'
+                . '<button type="submit" class="button" data-hwi-confirm="WinRM و پورت‌های مقصد روی رایانه‌های فهرست‌شده فعال شوند؟">فعال‌سازی روی رایانه‌های مقصد</button></form>';
+        }
+        echo '</section>';
         $lanIps = function_exists('hwi_server_lan_addresses') ? hwi_server_lan_addresses() : [];
         $tlsHostValue = '';
         try {
@@ -634,7 +672,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             $tlsHostValue = '';
         }
         echo '<section class="card" style="padding:16px"><h3>راه‌اندازی خودکار سرور (فقط مدیر)</h3>'
-            . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent. پورت‌های روی رایانه‌های مقصد (WinRM ۵۹۸۵، SMB ۴۴۵، RPC ۱۳۵) از صفحهٔ «اسکن دامنه» ← آماده‌سازی باز می‌شوند.</p>'
+            . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent. پورت‌های روی رایانه‌های مقصد (WinRM ۵۹۸۵، SMB ۴۴۵، RPC ۱۳۵) از بخش «آماده‌سازی رایانه‌های مقصد» در همین صفحه فعال می‌شوند.</p>'
             . '<p role="status">پس از «ساخت و نصب گواهی TLS»، گواهی ریشه به‌طور خودکار در بخش بالا شناسایی می‌شود؛ نیازی به بارگذاری دستی آن نیست.</p>'
             . (!empty($lanIps) ? '<p>نشانی IP این سرور: ' . hwi_value_html(implode(', ', $lanIps)) . ' — اگر در «نشانی عمومی HTTPS» از IP استفاده کنید رکورد DNS لازم نیست و گواهی هم با IP SAN ساخته می‌شود.</p>' : '')
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()

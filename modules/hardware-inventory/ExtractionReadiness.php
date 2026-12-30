@@ -119,33 +119,33 @@ function hwi_extraction_readiness(): array
 
     // --- Agent → server outbound 443 (from targets) ---
     $checks[] = ['پورت ۴۴۳ خروجی از مقصد به سرور', 'warn',
-        'رایانه‌های مقصد باید بتوانند به پورت TCP 443 سرور متصل شوند (معمولاً outbound پیش‌فرض باز است). اگر شبکه outbound را محدود می‌کند، از صفحهٔ «رایانه‌ها» ← آماده‌سازی قانون فایروال مقصد→سرور:443 را باز کنید.',
-        'link:hardware-inventory.php?view=computers'];
+        'رایانه‌های مقصد باید بتوانند به پورت TCP 443 سرور متصل شوند (معمولاً outbound پیش‌فرض باز است). اگر شبکه outbound را محدود می‌کند، از بخش «آماده‌سازی رایانه‌های مقصد» ← آماده‌سازی قانون فایروال مقصد→سرور:443 را باز کنید.',
+        'link:#prepare-targets'];
 
     // --- WinRM on targets (inbound on targets, TCP 5985) ---
     $checks[] = ['WinRM روی رایانه‌های مقصد (TCP 5985)', 'warn',
-        'پورت TCP 5985 باید روی هر رایانه باز و WinRM فعال باشد. دکمهٔ «فعال‌سازی» صفحهٔ آماده‌سازی را باز می‌کند تا WinRM را از راه دور روی مقصدها فعال کنید.',
-        'link:hardware-inventory.php?view=computers'];
+        'پورت TCP 5985 باید روی هر رایانه باز و WinRM فعال باشد. دکمهٔ «فعال‌سازی» بخش «آماده‌سازی رایانه‌های مقصد» را باز می‌کند تا WinRM را از راه دور روی مقصدها فعال کنید.',
+        'link:#prepare-targets'];
 
     // --- SMB on targets (inbound on targets, TCP 445) ---
     $checks[] = ['SMB روی رایانه‌های مقصد (TCP 445)', 'warn',
-        'پورت TCP 445 برای کپی Agent روی C$ مقصد لازم است (روش SMB fallback). فایروال File and Printer Sharing و سرویس Server روی مقصد باید فعال باشند. برای باز کردن از راه دور از صفحهٔ «رایانه‌ها» ← آماده‌سازی استفاده کنید.',
-        'link:hardware-inventory.php?view=computers'];
+        'پورت TCP 445 برای کپی Agent روی C$ مقصد لازم است (روش SMB fallback). فایروال File and Printer Sharing و سرویس Server روی مقصد باید فعال باشند. برای باز کردن از راه دور از بخش «آماده‌سازی رایانه‌های مقصد» ← آماده‌سازی استفاده کنید.',
+        'link:#prepare-targets'];
 
     // --- RPC on targets (inbound on targets, TCP 135) ---
     $checks[] = ['RPC روی رایانه‌های مقصد (TCP 135)', 'warn',
         'پورت TCP 135 (RPC endpoint mapper) برای WMI/DCOM لازم است. قاعدهٔ فایروال «Windows Management Instrumentation (WMI-In)» و «Remote Service Management» روی مقصد باید فعال باشد.',
-        'link:hardware-inventory.php?view=computers'];
+        'link:#prepare-targets'];
 
     // --- Dynamic RPC range on targets (optional, for DCOM) ---
     $checks[] = ['محدودهٔ Dynamic RPC روی مقصد (۴۹۱۵۲–۶۵۵۳۵)', 'warn',
-        'در صورت استفاده از DCOM، محدودهٔ Dynamic RPC باید از IP سرور مجاز باشد (پیش‌فرض ویندوز ۴۹۱۵۲–۶۵۵۳۵). اگر فقط WinRM استفاده می‌کنید، این مورد لازم نیست. آماده‌سازی از صفحهٔ «رایانه‌ها» انجام می‌شود.',
-        'link:hardware-inventory.php?view=computers'];
+        'در صورت استفاده از DCOM، محدودهٔ Dynamic RPC باید از IP سرور مجاز باشد (پیش‌فرض ویندوز ۴۹۱۵۲–۶۵۵۳۵). اگر فقط WinRM استفاده می‌کنید، این مورد لازم نیست. آماده‌سازی از بخش «آماده‌سازی رایانه‌های مقصد» انجام می‌شود.',
+        'link:#prepare-targets'];
 
     // --- TLS cert trust on targets ---
     $checks[] = ['اعتماد به گواهی روی مقصد', 'warn',
-        'در استقرار خودکار، گواهی ریشه سرور روی مقصد توزیع می‌شود؛ برای فعال‌سازی راه‌دور از صفحهٔ «رایانه‌ها» ← آماده‌سازی استفاده کنید.',
-        'link:hardware-inventory.php?view=computers'];
+        'در استقرار خودکار، گواهی ریشه سرور روی مقصد توزیع می‌شود؛ برای فعال‌سازی راه‌دور از بخش «آماده‌سازی رایانه‌های مقصد» ← آماده‌سازی استفاده کنید.',
+        'link:#prepare-targets'];
 
     // --- LDAP / AD connectivity (server → DC) ---
     $ldapHost = '';

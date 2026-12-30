@@ -911,6 +911,95 @@ function hwi_domain_deploy_selected(array $selectedHosts, array $credentials, ar
 }
 
 /**
+ * Open the target-side ports (WinRM 5985, SMB 445, RPC 135) on the selected
+ * computers by running Prepare-HwiTarget.ps1. The remote channel is WMI/RPC
+ * (TCP 135) with a local Administrator account or the web server's Windows
+ * identity; it starts a one-shot SYSTEM task on the target that enables WinRM
+ * and the firewall rules. This is what makes the readiness buttons real: a
+ * closed port is actually opened on the target, not just linked to a page.
+ *
+ * @param string[] $hosts
+ * @param array{username?:string,password?:string} $credentials
+ * @param array<string,mixed> $user
+ * @return array{results: array<int,array{hostname:string,status:string,message:string}>, prepared:int, failed:int}
+ */
+function hwi_domain_prepare_targets(array $hosts, array $credentials, array $user): array
+{
+    if (PHP_OS_FAMILY !== 'Windows') {
+        throw new RuntimeException('آماده‌سازی راه‌دور رایانه‌های مقصد فقط روی میزبان ویندوزی (همان سرور سامانه) اجرا می‌شود.');
+    }
+    $selected = [];
+    foreach ($hosts as $host) {
+        $host = trim((string) $host);
+        if ($host === '') continue;
+        if (!preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host)) {
+            throw new RuntimeException('نام رایانهٔ نامعتبر در فهرست مقصدها: ' . $host);
+        }
+        $selected[strtolower($host)] = $host;
+    }
+    if ($selected === []) throw new RuntimeException('ابتدا حداقل یک رایانهٔ مقصد را انتخاب کنید.');
+    if (count($selected) > 200) throw new RuntimeException('برای هر نوبت حداکثر ۲۰۰ رایانه را انتخاب کنید.');
+
+    $script = __DIR__ . '/agent/Prepare-HwiTarget.ps1';
+    if (!is_file($script)) throw new RuntimeException('اسکریپت آماده‌سازی مقصد روی سرور پیدا نشد: Prepare-HwiTarget.ps1');
+
+    if (function_exists('set_time_limit')) { @set_time_limit(0); }
+    if (function_exists('ignore_user_abort')) { @ignore_user_abort(true); }
+
+    $username = trim((string) ($credentials['username'] ?? ''));
+    $password = (string) ($credentials['password'] ?? '');
+    $useCurrentIdentity = ($username === '' && $password === '');
+    if (!$useCurrentIdentity && ($username === '' || $password === '')) {
+        throw new RuntimeException('برای آماده‌سازی راه‌دور، حساب دامنه دارای دسترسی Administrator روی رایانه‌های مقصد لازم است (یا هر دو فیلد را خالی بگذارید تا از هویت ویندوزی سرور استفاده شود).');
+    }
+    $domain = trim((string) ldap_cfg('domain_suffix', ''));
+    $login = $username;
+    if (!$useCurrentIdentity && strpos($login, '\\') === false && strpos($login, '@') === false && $domain !== '') {
+        $login = $domain . '\\' . $login;
+    }
+
+    $powershellRoot = (string) (getenv('SystemRoot') ?: getenv('windir') ?: 'C:\\Windows');
+    $powershell = rtrim($powershellRoot, '\\/') . '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+    if (!is_file($powershell)) $powershell = 'powershell.exe';
+
+    $jobs = [];
+    foreach ($selected as $key => $hostname) {
+        $jobs[$key] = [
+            'cmd' => [$powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script, '-ComputerName', $hostname],
+            'env' => ['ITSM_SCAN_USER' => $login, 'ITSM_SCAN_PASS' => $useCurrentIdentity ? '' : $password],
+        ];
+    }
+    $processResults = hwi_domain_run_processes($jobs, 8, 180);
+
+    $results = [];
+    $prepared = 0;
+    $failed = 0;
+    foreach ($selected as $key => $hostname) {
+        $process = $processResults[$key] ?? ['code' => -1, 'out' => '', 'err' => 'Preparation process did not start.', 'timed_out' => false];
+        $output = trim((string) $process['out']);
+        $output = preg_replace('/^\xEF\xBB\xBF/', '', $output) ?? $output;
+        $start = strpos($output, '{');
+        $end = strrpos($output, '}');
+        $decoded = ($start !== false && $end !== false && $end >= $start)
+            ? json_decode(substr($output, $start, $end - $start + 1), true)
+            : null;
+        $ok = !$process['timed_out'] && (int) $process['code'] === 0 && is_array($decoded) && !empty($decoded['ok']);
+        if ($ok) {
+            $prepared++;
+            $results[] = ['hostname' => $hostname, 'status' => 'prepared', 'message' => (string) ($decoded['message'] ?? 'پورت‌های مقصد فعال شد.')];
+        } else {
+            $failed++;
+            $detail = trim((string) ($process['err'] ?? ''));
+            if ($process['timed_out']) $detail = 'مهلت آماده‌سازی تمام شد.';
+            if ($detail === '') $detail = is_array($decoded) ? (string) ($decoded['error'] ?? '') : 'آماده‌سازی مقصد ناموفق بود؛ دسترسی RPC/WMI و عضویت حساب در Administrators محلی مقصد را بررسی کنید.';
+            if (function_exists('mb_substr')) $detail = mb_substr($detail, 0, 800); else $detail = substr($detail, 0, 800);
+            $results[] = ['hostname' => $hostname, 'status' => 'failed', 'message' => $detail];
+        }
+    }
+    return ['results' => $results, 'prepared' => $prepared, 'failed' => $failed];
+}
+
+/**
  * Keep only what the discovery table renders when the list is parked in $_SESSION.
  * Ten thousand full LDAP rows bloated the session file; these seven keys are the
  * whole contract between the discovery form and the view.
