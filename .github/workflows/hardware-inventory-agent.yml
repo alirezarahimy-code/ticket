@@ -358,6 +358,8 @@ jobs:
             tools/maintain-hardware-inventory.php
             tools/provision-ocs-gpo.php
             tools/cleanup-legacy-hwi-agent.php
+            tools/provision-ocs-gpo.php
+            tools/cleanup-legacy-hwi-agent.php
             tools/run-hardware-inventory-deployment-worker.php
             VERSION
             system-update.php
