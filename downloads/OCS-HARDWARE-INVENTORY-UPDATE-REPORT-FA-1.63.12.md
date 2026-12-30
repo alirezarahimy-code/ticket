@@ -16,7 +16,7 @@ Agent: OCS Inventory NG Windows Agent 2.11.0.1، x86 و x64
 - کنترل MZ برای فایل‌های Setup.
 - manifest شامل فهرست دقیق فایل‌ها و SHA-256 تک‌تک فایل‌ها.
 - عدم وجود config.php، .env، storage، uploads و migration.
-- فایل VERSION در payload همان 1.63.12 است.
+- فایل VERSION در payload همان 1.63.12 است؛ مهاجرت دیتابیس تعریف نشده است.
 
 وضعیت پذیرش:
 تست ایستا جایگزین اجرای واقعی Windows 7/10، HTTPS/TLS، GPO، و آزمون دو برداشت برای اثبات عدم تغییر 25 فیلد دستی نیست. تا پذیرش این موارد، نصب سراسری توصیه نمی‌شود.
