@@ -65,10 +65,12 @@ these conversions are provisional until validated against actual XML.
 
 The adapter intentionally leaves some values unavailable rather than guessing.
 It does not derive LDAP OU, live reachability, SNMP topology, or manual profile
-fields. A missing or ambiguous machine identity must be quarantined, never
-matched by hostname alone. The current adapter endpoint returns a normalized
-payload but does not independently bind the signed device ID to an existing
-asset identity; this must be added before production acceptance.
+fields. A missing or ambiguous machine identity is rejected, never matched by
+hostname alone. The adapter requires the configured asset tag to resolve to
+exactly one existing asset row, verifies that row against the configured
+hostname and serial/MAC identity, and includes the resolved asset ID in the
+handoff. The existing Inventory API validates that ID against the asset tag,
+hostname, and at least one strong identity value before updating the row.
 
 ## Security and production gate
 
@@ -82,12 +84,10 @@ asset identity; this must be added before production acceptance.
 8. The 25 manual fields must be excluded from every automated update transaction.
 9. Keep the existing collector running in parallel until acceptance tests pass.
 
-The endpoint's nonce files are local to one application host. Multi-node
-deployments require a shared durable replay store before enabling this route.
 The endpoint applies a file-backed per-device rate limit (12 accepted signed
-requests per 10 minutes) in addition to the nonce replay check. The rate and
-nonce stores are local to one application host; multi-node deployments require
-a shared durable replay/rate-limit store before enabling this route.
+requests per 10 minutes) and a one-time nonce replay check. Both stores are
+local to one application host; multi-node deployments require a shared durable
+replay/rate-limit store before enabling this route.
 
 ## Acceptance gate
 
