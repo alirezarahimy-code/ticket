@@ -44,24 +44,33 @@ def test_page_exposes_selected_only_probe_and_registration_actions():
     assert "بررسی‌نشده" in source
 
 
-def test_selected_deployment_is_durable_and_uses_secure_powershell_remoting():
-    source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
+def test_selected_ad_enrollment_registers_for_ocs_gpo_not_remote_agent_queue():
     page = (ROOT / "modules/hardware-inventory/Page.php").read_text(encoding="utf-8")
-    queue = (ROOT / "modules/hardware-inventory/DeploymentQueue.php").read_text(encoding="utf-8")
-    worker = (ROOT / "tools/run-hardware-inventory-deployment-worker.php").read_text(encoding="utf-8")
-    deploy = (ROOT / "modules/hardware-inventory/agent/deploy-via-smb.ps1").read_text(encoding="utf-8")
-    assert "deploy_domain_selected" in page
-    assert "hwi_domain_enqueue_selected(" in page
-    assert "hwi_domain_ping_hosts([$host])" in queue
-    assert "hwi_deployment_claim" in queue and "lease_until" in queue
-    assert "aes-256-gcm" in queue and "secret_ciphertext" in queue
-    assert "hwi_deployment_worker_run" in worker
-    assert "New-PSSession -ComputerName $ComputerName -Credential $credential" in deploy
-    assert "Invoke-Command -Session $session" in deploy
-    assert "[Security.SecureString]$TokenSecureString" in deploy
-    assert "schtasks.exe" not in deploy
-    assert "hwi_domain_deploy_selected" not in source
-    assert "enrollment.token" not in deploy
+    source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
+    installer = (ROOT / "client-agent/Install-OCSAgent-GPO.ps1").read_text(encoding="utf-8")
+    provisioner = (ROOT / "tools/provision-ocs-gpo.php").read_text(encoding="utf-8")
+    assert "prepare_ocs_gpo_selected" in page
+    assert "hwi_domain_register_selected(" in page
+    assert "hwi_domain_selected_from_discovery(" in page
+    assert "hwi_domain_enqueue_selected(" not in page
+    assert "2.11.0.1" in installer
+    assert "/NO_SERVICE" in installer
+    assert "HWI_OCS_CREDENTIAL_ROOT" in installer
+    assert "icacls.exe" in provisioner
+    assert "hardware_inventory_previous_tokens" in provisioner
+    assert "ocs_gpo_credentials_provisioned" in provisioner
+    assert "SUBSTRING_INDEX(hostname, '.', 1)" in provisioner
+    assert "hwi_domain_register_selected" in source
+
+
+def test_ocs_adapter_binds_short_computer_name_to_registered_ad_fqdn():
+    adapter = (ROOT / "api/ocs-adapter.php").read_text(encoding="utf-8")
+    api = (ROOT / "api/hardware-inventory.php").read_text(encoding="utf-8")
+    domain = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
+    assert "registeredShort" in adapter and "reportedShort" in adapter
+    assert "agent_hostname_binding_mismatch" in adapter
+    assert "COALESCE(NULLIF(hostname,''),?)" in api
+    assert "shortHost" in domain
 
 def test_tcp_probe_batches_sockets_below_windows_select_limit():
     source = (ROOT / "modules/hardware-inventory/DomainIntegration.php").read_text(encoding="utf-8")
