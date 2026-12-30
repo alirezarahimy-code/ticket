@@ -44,6 +44,8 @@ $requiredFiles = [
     'modules/hardware-inventory/Handover.php','modules/hardware-inventory/ExtractionReadiness.php',
     'modules/hardware-inventory/Export.php','modules/hardware-inventory/Diagnostics.php',
     'modules/hardware-inventory/DomainIntegration.php','modules/hardware-inventory/Profile.php',
+    'modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe',
+    'modules/hardware-inventory/agent/publish/win-x64/agent-manifest.json',
     'modules/hardware-inventory/OcsXmlAdapter.php','modules/hardware-inventory/AssetBridge.php',
     'modules/hardware-inventory/CollectorAccess.php','modules/hardware-inventory/LegacyRoutes.php',
     'client-agent/Install-OCSAgent-GPO.ps1','client-agent/Collect-OCSInventory.ps1',
