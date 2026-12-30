@@ -53,6 +53,8 @@ $migrations = [
 $legacyOcsAgentId = 0;
 $legacyOcsHash = hash('sha256', 'r27-ocs-token-before-separation');
 $legacyTicketHash = hash('sha256', 'ticket-agent-token-before-r27-ocs');
+$legacyOcsNoGraceHash = hash('sha256', 'r27-ocs-token-without-grace');
+$legacyOcsNoGraceAgentId = 0;
 foreach ($migrations as $path) {
     if ($path === 'migrations/054-hardware-inventory-ocs-credentials.sql') {
         $legacyInsert = $pdo->prepare("INSERT INTO hardware_inventory_agents (agent_uuid,token_hash,token_label,hostname,is_enabled) VALUES (?,?,?,?,1)");
@@ -60,6 +62,8 @@ foreach ($migrations as $path) {
         $legacyOcsAgentId = (int) $pdo->lastInsertId();
         $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens(agent_id,token_hash,expires_at) VALUES(?,?,DATE_ADD(NOW(), INTERVAL 7 DAY))')
             ->execute([$legacyOcsAgentId, $legacyTicketHash]);
+        $legacyInsert->execute(['99999999-8888-4777-8666-555555555556', $legacyOcsNoGraceHash, 'OCS GPO: LEGACY-W7-NOGRACE', 'LEGACY-W7-NOGRACE']);
+        $legacyOcsNoGraceAgentId = (int) $pdo->lastInsertId();
     }
     $sql = file_get_contents($root . '/' . $path);
     if (!is_string($sql)) {
@@ -89,6 +93,18 @@ $oldGraceCount = $pdo->prepare('SELECT COUNT(*) FROM hardware_inventory_previous
 $oldGraceCount->execute([$legacyOcsAgentId]);
 if ((int) $oldGraceCount->fetchColumn() !== 0) {
     throw new RuntimeException('Migration 054 left shared old OCS grace hashes in the Ticket Agent token table.');
+}
+
+$noGraceAgent = $pdo->prepare('SELECT token_hash,token_label FROM hardware_inventory_agents WHERE id=?');
+$noGraceAgent->execute([$legacyOcsNoGraceAgentId]);
+$noGraceAgentRow = $noGraceAgent->fetch(PDO::FETCH_ASSOC);
+$noGraceOcsCredential = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_credentials WHERE agent_id=?');
+$noGraceOcsCredential->execute([$legacyOcsNoGraceAgentId]);
+if (!is_array($noGraceAgentRow)
+    || hash_equals($legacyOcsNoGraceHash, (string) $noGraceAgentRow['token_hash'])
+    || (string) $noGraceAgentRow['token_label'] !== 'Ticket Agent token requires reissue'
+    || !hash_equals($legacyOcsNoGraceHash, (string) $noGraceOcsCredential->fetchColumn())) {
+    throw new RuntimeException('Migration 054 did not isolate OCS credentials when the pre-OCS Ticket Agent token grace hash had expired.');
 }
 
 // Re-running the module migrations must be safe.
