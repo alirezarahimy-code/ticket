@@ -98,9 +98,11 @@ try {
     if (is_array($previousPayload)) {
         $payload = hwi_ocs_merge_previous_payload($payload, $previousPayload);
     }
-    $registeredHostname = trim((string) ($agent['hostname'] ?? ''));
-    $reportedHostname = trim((string) ($payload['computer']['hostname'] ?? ''));
-    if ($registeredHostname === '' || strcasecmp($registeredHostname, $reportedHostname) !== 0) {
+    $registeredHostname = strtolower(rtrim(trim((string) ($agent['hostname'] ?? '')), '.'));
+    $reportedHostname = strtolower(rtrim(trim((string) ($payload['computer']['hostname'] ?? '')), '.'));
+    $registeredShort = explode('.', $registeredHostname, 2)[0] ?? '';
+    $reportedShort = explode('.', $reportedHostname, 2)[0] ?? '';
+    if ($registeredShort === '' || $reportedShort === '' || $registeredShort !== $reportedShort) {
         hwi_ocs_reply(409, ['ok'=>false,'error'=>'agent_hostname_binding_mismatch']);
     }
 
