@@ -70,6 +70,7 @@ def test_ocs_adapter_binds_short_computer_name_to_registered_ad_fqdn():
     assert "registeredShort" in adapter and "reportedShort" in adapter
     assert "agent_hostname_binding_mismatch" in adapter
     assert "COALESCE(NULLIF(hostname,''),?)" in api
+    assert "asset_tag=COALESCE(NULLIF(asset_tag,''),NULLIF(?,''))" in api
     assert "shortHost" in domain
 
 def test_tcp_probe_batches_sockets_below_windows_select_limit():
