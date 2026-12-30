@@ -47,6 +47,10 @@ return [
         'max_upload_mb' => 8,
         'allowed_uploads' => ['pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip'],
         'inventory_token' => '',
+        // OCS per-device HMAC secrets and strict binding to existing asset records.
+        // Populate only in config.php; never distribute secrets through SYSVOL.
+        'ocs_device_secrets' => [],
+        'ocs_device_bindings' => [],
     ],
     'food_ticket' => [
         'odbc_driver' => 'Microsoft Access Driver (*.mdb, *.accdb)',

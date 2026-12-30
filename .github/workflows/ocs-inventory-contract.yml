@@ -1,0 +1,39 @@
+name: OCS Hardware Inventory Contract
+
+on:
+  push:
+    branches: [ arena/ocs-hardware-inventory, arena/ocs-hardware-inventory-delivery ]
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'adapters/ocs-adapter.php'
+      - 'api/ocs-adapter.php'
+      - 'api/inventory.php'
+      - 'config.sample.php'
+      - 'client-agent/**'
+      - 'tests/test_ocs_inventory_adapter.php'
+      - 'tests/fixtures/ocs-inventory-sample.xml'
+      - 'docs/hardware-inventory/OCS-INTEGRATION.md'
+      - 'tools/build_ocs_inventory_update.py'
+      - 'tests/test_ocs_agent_deployment.py'
+
+jobs:
+  adapter-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: dom, libxml, mbstring
+          coverage: none
+      - name: PHP syntax
+        run: |
+          php -l adapters/ocs-adapter.php
+          php -l api/ocs-adapter.php
+          php -l tests/test_ocs_inventory_adapter.php
+      - name: Existing 76-field profile and OCS adapter contract
+        run: php tests/test_ocs_inventory_adapter.php
+      - name: OCS Windows deployment contract
+        run: python3 tests/test_ocs_agent_deployment.py
