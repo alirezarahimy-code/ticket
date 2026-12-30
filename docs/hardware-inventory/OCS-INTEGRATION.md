@@ -84,7 +84,10 @@ asset identity; this must be added before production acceptance.
 
 The endpoint's nonce files are local to one application host. Multi-node
 deployments require a shared durable replay store before enabling this route.
-The endpoint also needs request rate limiting before production rollout.
+The endpoint applies a file-backed per-device rate limit (12 accepted signed
+requests per 10 minutes) in addition to the nonce replay check. The rate and
+nonce stores are local to one application host; multi-node deployments require
+a shared durable replay/rate-limit store before enabling this route.
 
 ## Acceptance gate
 
