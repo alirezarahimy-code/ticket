@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 rem Run as a Computer Startup script (Local SYSTEM).
 rem Standalone OCS mode is intentional: the scheduled collector launches OCSInventory.exe.
-rem Device secrets must be provisioned separately as machine environment variables.
+rem Secrets are read from a computer-account-only secure share, then protected locally.
 set "BASE=%~dp0"
 set "ARCH=%PROCESSOR_ARCHITECTURE%"
 if defined PROCESSOR_ARCHITEW6432 set "ARCH=AMD64"
@@ -33,9 +33,15 @@ if /i "%ARCH%"=="AMD64" (
 
 if not exist "%BASE%Collect-OCSInventory.ps1" exit /b 27
 if not exist "%BASE%Configure-OCSInventory-Task.ps1" exit /b 28
-if not defined ITSM_OCS_ADAPTER_ENDPOINT exit /b 29
-if not defined ITSM_INVENTORY_ENDPOINT exit /b 30
+if not exist "%BASE%Provision-OCSCredentials.ps1" exit /b 29
+if not defined ITSM_OCS_ADAPTER_ENDPOINT exit /b 30
+if not defined ITSM_INVENTORY_ENDPOINT exit /b 31
+if not defined ITSM_OCS_CREDENTIAL_ROOT exit /b 32
+set "CREDENTIAL_SOURCE=%ITSM_OCS_CREDENTIAL_ROOT%\%COMPUTERNAME%.ini"
+if not exist "%CREDENTIAL_SOURCE%" exit /b 33
 
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%BASE%Provision-OCSCredentials.ps1" -SourcePath "%CREDENTIAL_SOURCE%"
+if errorlevel 1 exit /b 34
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%BASE%Configure-OCSInventory-Task.ps1" -CollectorSource "%BASE%Collect-OCSInventory.ps1" -OcsExecutable "%OCS_EXE%" -AdapterEndpoint "%ITSM_OCS_ADAPTER_ENDPOINT%" -InventoryEndpoint "%ITSM_INVENTORY_ENDPOINT%"
-if errorlevel 1 exit /b 31
+if errorlevel 1 exit /b 35
 exit /b 0
