@@ -56,6 +56,14 @@
       <IPADDRESS>10.10.20.21</IPADDRESS>
       <MACADDR>00:11:22:33:44:55</MACADDR>
     </NETWORKS>
+    <INPUTS>
+      <TYPE>Keyboard</TYPE>
+      <DESCRIPTION>Example USB Keyboard</DESCRIPTION>
+    </INPUTS>
+    <INPUTS>
+      <TYPE>Mouse</TYPE>
+      <DESCRIPTION>Example USB Mouse</DESCRIPTION>
+    </INPUTS>
     <SOFTWARES>
       <NAME>Example App</NAME>
       <VERSION>1.0</VERSION>
