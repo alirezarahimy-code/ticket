@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Diagnostics.php';
+if (is_file(__DIR__ . '/ExtractionReadiness.php')) require_once __DIR__ . '/ExtractionReadiness.php';
+if (is_file(__DIR__ . '/AgentSigning.php')) require_once __DIR__ . '/AgentSigning.php';
 
 /**
  * Hardware Inventory — secondary views (software inventory, reports/exports, audit, settings & security).
@@ -582,6 +584,37 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . ($transportWarning !== '' ? '<p role="status">' . e($transportWarning) . '</p>' : '')
             . ($endpoint !== '' && $root === '' ? '<p role="status">رایانه‌ها ممکن است گواهی را نپذیرند؛ گواهی ریشه را بارگذاری کنید.</p>' : '')
             . '</section>';
+        // Readiness (pre-flight) panel: every prerequisite for extraction, with a
+        // one-click remediation button for each blocking server-side item.
+        if (function_exists('hwi_extraction_readiness')) {
+            echo '<section class="card" style="padding:16px;margin:14px 0"><h3>بررسی آمادگی استخراج (پیش‌پرواز)</h3>'
+                . '<p>این بررسی همهٔ پیش‌نیازهای استخراج شناسنامه را مثل یک آزمون اجرا می‌کند و نتیجه را نشان می‌دهد. هر مورد قرمز با یک دکمهٔ «فعال‌سازی» رفع می‌شود.</p>'
+                . '<div class="table-scroll"><table class="data-table"><thead><tr><th>پیش‌نیاز</th><th>وضعیت</th><th>توضیح</th><th>اقدام</th></tr></thead><tbody>';
+            foreach (hwi_extraction_readiness() as $readinessRow) {
+                $rLabel = (string) ($readinessRow[0] ?? '');
+                $rStatus = (string) ($readinessRow[1] ?? 'warn');
+                $rMessage = (string) ($readinessRow[2] ?? '');
+                $rAction = (string) ($readinessRow[3] ?? '');
+                $badge = $rStatus === 'ok' ? '<span class="badge" style="color:#137333;background:#e6f4ea">سالم</span>'
+                    : ($rStatus === 'fail' ? '<span class="badge" style="color:#b42318;background:#fdecea">ایراد</span>'
+                        : '<span class="badge" style="color:#b45309;background:#fef3c7">هشدار</span>');
+                $actionHtml = '';
+                if ($rAction !== '' && $canManage) {
+                    if (str_starts_with($rAction, 'link:')) {
+                        $linkHref = substr($rAction, 5);
+                        $actionHtml = '<a class="button secondary" href="' . e($linkHref) . '">فعال‌سازی</a>';
+                    } else {
+                        $actionHtml = '<form method="post" action="hardware-inventory.php?view=settings" style="margin:0">' . csrf_field()
+                            . '<input type="hidden" name="hwi_action" value="' . e($rAction) . '">'
+                            . '<button type="submit" class="button secondary" data-hwi-confirm="این اقدام روی همین سرور اجرا شود؟">فعال‌سازی</button></form>';
+                    }
+                } elseif ($rAction === 'server_install_tls' && $canManage) {
+                    $actionHtml = '';
+                }
+                echo '<tr><td>' . e($rLabel) . '</td><td>' . $badge . '</td><td>' . e($rMessage) . '</td><td>' . $actionHtml . '</td></tr>';
+            }
+            echo '</tbody></table></div></section>';
+        }
         $lanIps = function_exists('hwi_server_lan_addresses') ? hwi_server_lan_addresses() : [];
         $tlsHostValue = '';
         try {
@@ -590,7 +623,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             $tlsHostValue = '';
         }
         echo '<section class="card" style="padding:16px"><h3>راه‌اندازی خودکار سرور (فقط مدیر)</h3>'
-            . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent.</p>'
+            . '<p>این دکمه‌ها روی همین سرور ویندوزی اجرا می‌شوند و به دسترسی Administrator روی سرور نیاز دارند: باز کردن پورت ۴۴۳، ساخت و نصب گواهی TLS، و امضای Agent. پورت‌های روی رایانه‌های مقصد (WinRM ۵۹۸۵، SMB ۴۴۵، RPC ۱۳۵) از صفحهٔ «اسکن دامنه» ← آماده‌سازی باز می‌شوند.</p>'
             . '<p role="status">پس از «ساخت و نصب گواهی TLS»، گواهی ریشه به‌طور خودکار در بخش بالا شناسایی می‌شود؛ نیازی به بارگذاری دستی آن نیست.</p>'
             . (!empty($lanIps) ? '<p>نشانی IP این سرور: ' . hwi_value_html(implode(', ', $lanIps)) . ' — اگر در «نشانی عمومی HTTPS» از IP استفاده کنید رکورد DNS لازم نیست و گواهی هم با IP SAN ساخته می‌شود.</p>' : '')
             . '<form method="post" action="hardware-inventory.php?view=settings">' . csrf_field()
