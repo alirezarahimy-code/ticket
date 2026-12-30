@@ -44,7 +44,9 @@ device-specific mechanism (not a plaintext SYSVOL script):
 - `ITSM_INVENTORY_TOKEN` (the existing Inventory API token)
 
 The adapter endpoint URL and existing Inventory API URL must both use HTTPS
-with certificate validation. Do not use `AllowInsecureHttp` in production.
+with certificate validation. Windows 7 clients must have a .NET Framework
+version exposing TLS 1.2 and the corresponding Windows updates; the collector
+fails fast if TLS 1.2 is unavailable. Do not use `AllowInsecureHttp` in production.
 Configure a Windows Scheduled Task (Local SYSTEM) to run the collector at an
 off-peak time, rather than synchronously at user logon. Example action:
 `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
