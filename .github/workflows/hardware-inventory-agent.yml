@@ -524,6 +524,7 @@ jobs:
           {
             "product": "Ticket Hardware Inventory",
             "version": "1.63.13",
+            "revision": 27,
             "base_version": "1.63.12",
             "branch": "${GITHUB_REF_NAME}",
             "commit": "${GITHUB_SHA}",
