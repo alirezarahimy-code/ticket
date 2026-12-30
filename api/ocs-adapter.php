@@ -150,6 +150,9 @@ if (!is_array($binding)) {
 }
 $expectedHostname = trim((string) ($binding['hostname'] ?? ''));
 $expectedAssetTag = trim((string) ($binding['asset_tag'] ?? ''));
+if ($expectedAssetTag === '' || preg_match('/^[A-Za-z0-9_-]{1,100}$/', $expectedAssetTag) !== 1) {
+    ocs_api_reply(403, ['ok' => false, 'error' => 'قالب شماره شناسنامه در اتصال دستگاه معتبر نیست.']);
+}
 
 /* Resolve the configured tag to one existing asset before forwarding anything.
  * This prevents a typo or stale binding from silently creating a new asset. */
