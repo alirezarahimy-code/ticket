@@ -118,6 +118,8 @@ Agent: OCS Inventory NG Windows Agent 2.11.0.1، x86 و x64
 - CRC آرشیوهای رسمی و ZIP نهایی.
 - کنترل MZ برای فایل‌های Setup.
 - manifest شامل فهرست دقیق فایل‌ها و SHA-256 تک‌تک فایل‌ها.
+- payload شامل GPO installer، Collector، ساخت Scheduled Task و provision اعتبارنامه محافظت‌شده per-device است.
+- API در برداشت مجدد فقط فیلدهای خودکار allowlist‌شده را refresh می‌کند؛ 25 فیلد دستی از mapper خودکار خارج‌اند.
 - عدم وجود config.php، .env، storage، uploads و migration.
 - فایل VERSION در payload همان 1.63.12 است؛ مهاجرت دیتابیس تعریف نشده است.
 
