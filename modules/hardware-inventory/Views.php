@@ -547,6 +547,7 @@ function hwi_view_settings(PDO $pdo, bool $canManage): void
             . '<p>این روش از Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone برای جایگزینی Collector محلی قدیمی (به‌ویژه Windows 7/x86) استفاده می‌کند؛ OCS Server و پایگاه دادهٔ جداگانه لازم نیست. Agent اختصاصی Ticket برای کلاینت‌های جدید x64 حفظ می‌شود. خروجی XML به Adapter امن تبدیل و از API اصلی همین ماژول ثبت می‌شود.</p>'
             . '<ul><li>نصب‌کننده x86: <b>' . ($ocsX86Ready ? 'موجود' : 'موجود نیست') . '</b></li>'
             . '<li>نصب‌کننده x64: <b>' . ($ocsX64Ready ? 'موجود' : 'موجود نیست') . '</b></li>'
+            . '<li>جداول اعتبارنامهٔ مستقل OCS: <b>' . ($ocsSchemaReady ? 'آماده' : 'مهاجرت 054 لازم است') . '</b></li>'
             . '<li>Adapter XML: <code dir="ltr">' . e($ocsAdapterUrl) . '</code></li>'
             . '<li>API اصلی Snapshot: <code dir="ltr">' . e($ocsInventoryUrl) . '</code></li></ul>'
             . '<p><b>مراحل دامنه:</b> در تب «رایانه‌ها و شناسنامه» رایانه‌های انتخابی را ثبت کنید؛ روی سرور Windows یک Share اعتبارنامه خارج از DocumentRoot بسازید؛ ابزار <code dir="ltr">tools/provision-ocs-gpo.php</code> را برای همان نام‌های میزبان اجرا کنید؛ سپس کل پوشهٔ <code dir="ltr">client-agent</code> را به Share استقرار منتقل و اسکریپت <code dir="ltr">Install-OCSAgent-GPO.ps1</code> را با پارامترهای Adapter، API و Credential Share از طریق GPO اجرا کنید.</p>'
