@@ -6,6 +6,7 @@ on:
       - arena/hwi-ocs-preserve-full-module
     paths:
       - 'hardware-inventory.php'
+      - 'index.php'
       - 'api/hardware-inventory.php'
       - 'api/ocs-adapter.php'
       - 'modules/hardware-inventory/**'
