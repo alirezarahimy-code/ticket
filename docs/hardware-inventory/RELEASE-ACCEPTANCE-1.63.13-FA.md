@@ -55,7 +55,7 @@ r27 بر پایه ماژول 1.63.13 r26 است و جمع‌آوری کلاین�
 ## 6) Agent و Collector قدیمی
 
 - GPO جدید نباید Agent اختصاصی قدیمی Ticket را خودکار حذف کند.
-- پس از دو Snapshot معتبر و تأیید پوشش داده، اسکریپت Uninstall-LegacyHardwareInventoryAgent.ps1 فقط روی کلاینت‌های پذیرفته‌شده اجرا شود.
+- پس از دو Snapshot معتبر و تأیید پوشش داده، اسکریپت Uninstall-LegacyHardwareInventoryAgent.ps1 فقط روی کلاینت‌های پذیرفته‌شده اجرا شود؛ سپس ابزار cleanup-legacy-hwi-agent.php فایل‌های سمت سرور Agent اختصاصی را با پشتیبان‌گیری حذف کند.
 - داده‌های ProgramData و صف قدیمی تا زمانی که نیاز به Rollback وجود دارد حفظ شوند؛ -PurgeData در پایلوت استفاده نشود.
 - OCS Rollback با Uninstall-OCSAgent.ps1 باید Task و OCS Agent را حذف کند و داده‌های OCS را به‌صورت پیش‌فرض نگه دارد.
 - Collector قدیمی Assets شامل client-agent/Collect-Inventory.ps1، tools/collect_server_inventory.ps1 و api/inventory.php تا زمانی که مسیرهای قدیمی Assets منتقل و آزموده نشده‌اند حذف نشود.
