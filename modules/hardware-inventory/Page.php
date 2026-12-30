@@ -63,32 +63,19 @@ function hardware_inventory_render_page(array $user): never
         if ($hwiAction === 'prepare_ocs_gpo_selected') {
             require_permission('hardware_inventory.manage');
             try {
-                $result = hwi_ocs_provision_selected(
+                $result = hwi_domain_register_selected(
                     hwi_domain_selected_from_discovery((array) ($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])),
-                    $viewer
+                    $viewer,
+                    false
                 );
+                $_SESSION['hwi_domain_registration_result'] = $result['devices'] ?? [];
                 $_SESSION['hwi_domain_registration_errors_once'] = $result['errors'] ?? [];
-                $published = count((array) ($result['published'] ?? []));
+                $registered = count((array) ($result['devices'] ?? []));
                 $errors = count((array) ($result['errors'] ?? []));
-                if ($published > 0) {
-                    flash($errors > 0 ? 'warning' : 'success', $published . ' فایل اعتبارنامه اختصاصی OCS برای GPO آماده شد؛ ' . $errors . ' مورد نیازمند بررسی است. نصب روی کلاینت‌ها در اجرای بعدی Group Policy انجام می‌شود.');
-                } else {
-                    flash('warning', 'هیچ فایل اعتبارنامه OCS ساخته نشد؛ تنظیم HWI_OCS_CREDENTIAL_SHARE و HWI_OCS_DOMAIN و موارد ردشده را بررسی کنید.');
-                }
+                flash($errors > 0 ? 'warning' : 'success', $registered . ' رایانه برای OCS ثبت/شناسایی شد؛ اکنون با ابزار provision-ocs-gpo.php فایل‌های اعتبارنامه اختصاصی و ACL شده را برای GPO بسازید. هیچ توکنی در مرورگر نمایش داده نمی‌شود.');
             } catch (Throwable $e) {
                 flash('warning', $e->getMessage());
             }
-            header('Location: index.php?page=hardware-inventory', true, 303);
-            exit;
-        }
-        if ($hwiAction === 'register_domain_selected') {
-            require_permission('hardware_inventory.manage');
-            $result = hwi_domain_register_selected(hwi_domain_selected_from_discovery((array)($_POST['domain_hosts'] ?? []), (array) ($_SESSION['hwi_domain_computers'] ?? [])), $viewer);
-            $_SESSION['hwi_agent_tokens_once'] = $result['tokens'];
-            $_SESSION['hwi_domain_registration_result'] = $result['devices'];
-            $_SESSION['hwi_domain_registration_errors_once'] = $result['errors'] ?? [];
-            $registrationErrors = count((array) ($result['errors'] ?? []));
-            flash($registrationErrors > 0 ? 'warning' : 'success', count($result['devices']) . ' رایانه در ماژول مستقل ثبت/شناسایی شد؛ ' . $registrationErrors . ' مورد به دلیل غیرفعال بودن Agent رد شد. توکن موارد جدید فقط همین یک‌بار نمایش داده می‌شود.');
             header('Location: index.php?page=hardware-inventory', true, 303);
             exit;
         }
@@ -326,7 +313,7 @@ function hardware_inventory_render_page(array $user): never
         }
         echo '</ul></section>';
     }
-    if (is_array($domainTokens) && $domainTokens !== []) {
+    if (false && is_array($domainTokens) && $domainTokens !== []) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
         foreach ($domainTokens as $entry) {
             echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" onclick="this.select()"></td></tr>';
