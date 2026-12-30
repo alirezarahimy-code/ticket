@@ -118,6 +118,19 @@ hostname and serial/MAC identity, and includes the resolved asset ID in the
 handoff. The existing Inventory API validates that ID against the asset tag,
 hostname, and at least one strong identity value before updating the row.
 
+### Field coverage policy
+
+The profile remains exactly 51 automatic plus 25 manual fields; the schema and
+manual/automatic classification are not changed. OCS values are mapped into the
+existing automatic-field contract when the corresponding XML sections contain
+usable data. OCS does not expose every WMI-derived value in every environment
+(for example, a reliable local-user count, enclosure/case identity, complete
+PnP scanner/barcode details, or Windows Security Center antivirus products may
+be absent). Such values are marked unknown/not attempted and the existing
+profile value is preserved; absence in OCS XML is never treated as proof that a
+device has no such component. Therefore, do not interpret a successful OCS
+snapshot as proof that all 51 automatic fields were freshly populated.
+
 ## Security and production gate
 
 1. HTTPS with certificate validation.
