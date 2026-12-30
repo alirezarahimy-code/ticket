@@ -47,6 +47,7 @@ $migrations = [
     'migrations/049-hardware-inventory-search-index.sql',
     'migrations/050-hardware-inventory-handovers.sql',
     'migrations/052-hardware-inventory-switches.sql',
+    'migrations/054-hardware-inventory-ocs-credentials.sql',
 ];
 
 foreach ($migrations as $path) {
@@ -94,6 +95,8 @@ $requiredTables = [
     'hardware_inventory_tags',
     'hardware_inventory_profiles',
     'hardware_inventory_previous_tokens',
+    'hardware_inventory_ocs_credentials',
+    'hardware_inventory_ocs_previous_tokens',
     'hardware_inventory_rate_limits',
     'hardware_inventory_handovers',
     'hardware_inventory_switches',
