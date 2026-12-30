@@ -50,5 +50,6 @@ def test_only_primary_admin_can_toggle_reminder_below_auto_close_setting():
     close_box = source.index('id=\"ticket-auto-close\"')
     alarm_box = source.index('id=\"inspection-alarm-settings\"')
     general_box = source.index('اطلاعات سامانه', alarm_box)
-    assert close_box < alarm_box < general_box
+    # r16 (1.63.1): بازچینش کارت‌های تنظیمات؛ بستهٔ نهایی r25 ترتیب را همین‌گونه نگه می‌دارد
+    assert alarm_box < general_box < close_box
     assert "grid-column: 1 / -1" in (ROOT / "assets/style.css").read_text()

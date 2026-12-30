@@ -179,7 +179,7 @@ class GuestActualsFrontendTests(unittest.TestCase):
             self.assertNotIn(">نمایش بر اساس معاونت<", js)
             self.assertIn("نمایش بر اساس معاونت / بخش", js)
         html = read(INDEX_HTML)
-        self.assertIn("نمایش بر اساس معاونت / بخش", html)
+        self.assertIn("نمایش بر اساس واحد سازمانی / بخش", html)
 
 
 class OrgSectionsTests(unittest.TestCase):

@@ -440,7 +440,7 @@
 /* مودال‌های قیمت قطعی و سرنوشت مانده: لایهٔ مستقل بالای هدر و فرم قیمت فشرده */
 .fm-price-modal{width:min(680px,100%)}
 .fm-price-modal .fm-reconciliation-form{display:block}
-.fm-price-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(8ch,12ch) auto;align-items:center;gap:8px 10px;padding:9px 0;border-bottom:1px solid #e8eef0}
+.fm-price-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(12ch,22ch) auto;align-items:center;gap:8px 10px;padding:9px 0;border-bottom:1px solid #e8eef0}
 .fm-price-food-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#24424b;font-size:12px}
 .fm-price-input{box-sizing:border-box;width:100%;min-width:0;height:38px;padding:6px 9px;border:1px solid #cbd8df;border-radius:8px;text-align:left;direction:ltr;font:inherit;font-variant-numeric:tabular-nums}
 .fm-price-currency{font-size:12px;font-weight:800;color:#24424b;white-space:nowrap}
@@ -452,7 +452,7 @@
 .fm-leftover-person-row[hidden]{display:none}
 .fm-leftover-person-qty button{display:none!important}
 .fm-invoice-price-modal .fm-field small{display:block}
-@media(max-width:520px){.fm-price-row{grid-template-columns:minmax(0,1fr) minmax(8ch,12ch) auto}.fm-leftover-person{gap:6px}.fm-leftover-person input[type=number]{width:62px;min-width:62px}}
+@media(max-width:520px){.fm-price-row{grid-template-columns:minmax(0,1fr) minmax(12ch,22ch) auto}.fm-leftover-person{gap:6px}.fm-leftover-person input[type=number]{width:62px;min-width:62px}}
 
 /* نمودار غایبین: مقایسهٔ بازه در یک خط، قابل چاپ */
 .alr-chart-summary{display:block;margin:12px 0 2px;padding:10px 12px;border:1px solid var(--food-line);border-radius:9px;background:var(--food-paper);color:var(--navy);text-align:center;font-size:16px;font-weight:800;line-height:1.5;white-space:nowrap;overflow-x:auto}
@@ -473,3 +473,17 @@
 .fm-reconciliation-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;padding-bottom:8px;border-bottom:1px solid #dce5e6}
 .fm-reconciliation-tab{border:1px solid #d5e0e2;border-radius:9px;background:#f7f9fa;color:#526970;padding:9px 16px;font:inherit;font-weight:800;cursor:pointer}
 .fm-reconciliation-tab.active{background:#087f78;border-color:#087f78;color:#fff}
+
+/* Invoice actions keep independent hit targets and readable colors. */
+.fm-invoice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fm-invoice-actions .btn{color:#fff;border:1px solid transparent;white-space:nowrap}
+.fm-invoice-actions .fm-invoice-download{background:#166534}
+.fm-invoice-actions .fm-invoice-edit{background:#1d4ed8}
+.fm-invoice-actions .fm-invoice-delete{background:#b91c1c}
+.fm-invoice-actions .btn:hover{filter:brightness(.9)}
+.fm-invoice-actions .btn:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+
+.fm-price-food{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-width:0}
+.fm-price-food .fm-price-food-name{white-space:normal;overflow-wrap:anywhere}
+.fm-price-dates{display:inline-flex;flex-wrap:wrap;gap:2px 6px;color:#415867;font-size:12px;min-width:0}
+.fm-price-dates bdi{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

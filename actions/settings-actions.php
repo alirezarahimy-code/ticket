@@ -164,6 +164,30 @@ if (!defined('APP_ROOT')) {
 
         if ($action === 'save_settings') {
             $settingsUser = require_login();
+            if (post_value('settings_section') === 'food_absence_warning_range') {
+                $settingsAdmin = require_primary_admin();
+                try {
+                    $range = food_ticket_validate_absence_warning_range(post_value('warning_from'), post_value('warning_to'));
+                    $template = food_ticket_validate_absence_warning_template(post_value('warning_template'));
+                } catch (RuntimeException $error) {
+                    flash('error', $error->getMessage());
+                    redirect('index.php?page=settings#general');
+                }
+                $settingsPdo = db();
+                $settingsPdo->beginTransaction();
+                try {
+                    save_setting('food_absence_warning_range', json_encode($range, JSON_THROW_ON_ERROR));
+                    save_setting('food_absence_warning_template', $template);
+                    save_audit_required((int)$settingsAdmin['id'], 'food_absence_warning_range_updated', null, $range + ['custom_message' => $template !== '']);
+                    $settingsPdo->commit();
+                } catch (Throwable $error) {
+                    if ($settingsPdo->inTransaction()) $settingsPdo->rollBack();
+                    setting_forget_cache();
+                    throw $error;
+                }
+                flash('success', 'تنظیمات هشدار مبلغ غذا ذخیره شد.');
+                redirect('index.php?page=settings#general');
+            }
             if (post_value('settings_section') === 'inspection_alarm') {
                 $settingsAdmin = require_primary_admin();
                 $enabled = post_value('inspection_food_absence_alarm_enabled', '0') === '1' ? '1' : '0';

@@ -41,6 +41,10 @@ POST_RELEASE_WORKTREE_CHANGES = {
     "modules/request-center/Pages/detail.php",
     "modules/request-center/lib/functions.php",
     "tools/test_food_org_groups_offline.php",
+    "actions/settings-actions.php",  # بازچینش کارت‌های تنظیمات r16 (۱.۶۳.۱) — بعد از انتشار ۱.۶۳.۲-r21
+    "assets/cd-dvd.js",  # تغییرات بعد از انتشار ۱.۶۳.۲-r21
+    "food-ticket-order-source.php",  # تغییرات بعد از انتشار ۱.۶۳.۲-r21
+    "permissions.php",  # تغییرات بعد از انتشار ۱.۶۳.۲-r21
 }
 REQUIRED_FILES = {
     "VERSION",

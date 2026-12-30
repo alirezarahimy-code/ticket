@@ -1,0 +1,32 @@
+/* Scope the layout to Settings → General; other settings grids stay unchanged. */
+#general.settings-panel-grid,
+#general > .general-settings-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#general > .general-settings-pair {
+    display: grid;
+    grid-column: 1 / -1;
+    align-items: stretch;
+    gap: inherit;
+    min-width: 0;
+}
+#general > .form-card,
+#general > .general-settings-pair > .form-card {
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+#general .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#general .form-grid > label,
+#general :is(input:not([type=checkbox]), select, textarea) { min-width: 0; max-width: 100%; }
+@media (max-width: 900px) {
+    #general.settings-panel-grid,
+    #general > .general-settings-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 901px) and (max-width: 1100px), (max-width: 520px) {
+    #general .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+#food-absence-warning-settings .food-warning-fields { display:flex; flex-wrap:wrap; gap:6px; margin-block:6px; }
+#food-absence-warning-settings .food-warning-fields .button { font-size:.85rem; }

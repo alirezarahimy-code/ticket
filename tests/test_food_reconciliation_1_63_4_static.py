@@ -45,7 +45,7 @@ def test_monthly_price_modal_and_individual_leftover_allocations_are_present():
     assert "data-leftover-staff-total" in js
     assert "checked?asciiDigits(selected[String(id)]):'1'" in js
     assert "leftoverSelectedTotal" in js
-    assert "maxlength=\"12\"" in js
+    assert "digits.length > 12" in js  # Validate normalized digits, not separators.
     assert "fm-price-currency" in js
     assert "قیمت‌های غذا در ماه" in js
     assert "دریافت‌کنندگان:" in js
@@ -104,8 +104,9 @@ def test_leftover_person_rows_show_full_names_only_with_aligned_checkboxes():
     start = js.index("m.people.map(function(person)")
     end = js.index(".join('');", start)
     row = js[start:end]
-    assert "esc(person.name||'')" in row
-    assert "employee_number" not in row
+    # r25: ردیف افراد حالا personLabel را (نام یا «کاربر N») با کد پرسنلی جدا رندر می‌کند
+    assert "esc(personLabel)" in row
+    assert "employee_number" in row
     css = (ROOT / "assets/food-menu.css").read_text()
     assert "grid-template-columns:20px max-content 76px" in css
     assert "overflow:visible;text-overflow:clip" in css

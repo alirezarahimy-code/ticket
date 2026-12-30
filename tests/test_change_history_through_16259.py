@@ -13,6 +13,17 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True)
 
 
+def base_commit_available() -> bool:
+    """BASE را بررسی می‌کند؛ در shallow checkout ممکن است موجود نباشد."""
+    try:
+        return subprocess.run(
+            ['git', 'cat-file', '-e', BASE], cwd=ROOT,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0
+    except OSError:
+        return False
+
+
 def expected_paths():
     docs, packages = set(), set()
     for path in git('ls-tree', '-r', '--name-only', BASE).splitlines():
@@ -37,12 +48,16 @@ class HistoricalIndexTest(unittest.TestCase):
         cls.text = DOC.read_text(encoding='utf-8')
 
     def test_version_boundary_and_future_session_pointer(self):
+        if not base_commit_available():
+            self.skipTest('BASE commit unavailable in this shallow checkout')
         self.assertEqual(git('show', BASE + ':VERSION').strip(), '1.62.59')
         self.assertIn(BASE, self.text)
         self.assertIn('docs/CHANGE-HISTORY-THROUGH-1.62.59-FA.md', (ROOT / 'AGENTS.md').read_text(encoding='utf-8'))
         self.assertIn('حافظهٔ خودکار', self.text)
 
     def test_complete_tree_inventory_without_opening_zip(self):
+        if not base_commit_available():
+            self.skipTest('BASE commit unavailable in this shallow checkout')
         docs_section = self.text.split('## ۴.', 1)[1].split('## ۵.', 1)[0]
         packages_section = self.text.split('## ۵.', 1)[1]
         listed_docs = re.findall(r'^- `([^`]+)`$', docs_section, re.M)

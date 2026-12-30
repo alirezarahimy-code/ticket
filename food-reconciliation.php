@@ -398,7 +398,7 @@ function food_reconciliation_invoice_rows(?string $monthStart = null): array
 {
     food_reconciliation_schema_ensure();
     $sql = 'SELECT id, invoice_month, invoice_date, supplier_name, invoice_number,
-            portion_count, amount_irr, finalized_at, original_name, mime_type, size_bytes, created_at
+            portion_count, amount_irr, amount_toman, finalized_at, original_name, mime_type, size_bytes, created_at
         FROM food_monthly_invoices';
     if ($monthStart !== null) {
         $stmt = db()->prepare($sql . ' WHERE invoice_month = ? ORDER BY invoice_date DESC, id DESC');
@@ -410,11 +410,12 @@ function food_reconciliation_invoice_rows(?string $monthStart = null): array
         return [
             'id' => (int) $row['id'],
             'invoice_month' => (string) $row['invoice_month'],
+            'month_key' => food_reconciliation_month_key((string) $row['invoice_month']),
             'invoice_date' => (string) $row['invoice_date'],
             'supplier_name' => (string) $row['supplier_name'],
             'invoice_number' => (string) $row['invoice_number'],
             'portion_count' => (int) $row['portion_count'],
-            'amount_irr' => $row['amount_irr'] === null ? null : (int) $row['amount_irr'],
+            'amount_irr' => $row['amount_irr'] !== null ? (int) $row['amount_irr'] : ($row['amount_toman'] === null ? null : 10 * (int) $row['amount_toman']),
             'is_finalized' => !empty($row['finalized_at']),
             'original_name' => (string) $row['original_name'],
             'mime_type' => (string) $row['mime_type'],
@@ -426,9 +427,23 @@ function food_reconciliation_invoice_rows(?string $monthStart = null): array
 
 function food_reconciliation_month_foods(string $from, string $to, string $monthStart): array
 {
-    $stmt = db()->prepare("SELECT food_id AS id, food_name FROM (SELECT DISTINCT c.id AS food_id,c.food_name FROM food_orders o JOIN food_calendar_items i ON i.id=o.calendar_item_id JOIN food_catalog c ON c.id=i.food_id WHERE o.food_date BETWEEN ? AND ? AND o.status='active' UNION SELECT DISTINCT c.id AS food_id,c.food_name FROM food_guest_requests g JOIN food_catalog c ON c.id=g.food_id WHERE g.request_date BETWEEN ? AND ? AND g.status='active' AND g.food_id IS NOT NULL) selected_foods ORDER BY food_name,id");
-    $stmt->execute([$from, $to, $from, $to]);
-    $foods = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Match the staff order list. A guest request or calendar entry alone does not qualify.
+    $stmt = db()->prepare("SELECT DISTINCT c.id AS food_id,c.food_name,o.food_date FROM food_orders o JOIN users u ON u.id=o.employee_id JOIN food_calendar_items i ON i.id=o.calendar_item_id JOIN food_catalog c ON c.id=i.food_id WHERE o.food_date BETWEEN ? AND ? AND o.status='active' ORDER BY c.food_name,c.id,o.food_date");
+    $stmt->execute([$from, $to]);
+    $foods = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $id = (int)$row['food_id'];
+        if (!isset($foods[$id])) $foods[$id] = ['id'=>$id, 'food_name'=>$row['food_name'], 'order_dates'=>[], 'menu_dates'=>[]];
+        $foods[$id]['order_dates'][] = food_order_jalali_label($row['food_date']);
+    }
+    if (!$foods) return [];
+    // Menu dates are metadata only: they never introduce additional foods.
+    $menu = db()->prepare("SELECT DISTINCT i.food_id,c.food_date FROM food_calendar c JOIN food_calendar_items i ON i.calendar_id=c.id WHERE c.food_date BETWEEN ? AND ? AND i.active=1 ORDER BY c.food_date,i.food_id");
+    $menu->execute([$from,$to]);
+    foreach ($menu->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $id = (int)$row['food_id'];
+        if (isset($foods[$id])) $foods[$id]['menu_dates'][] = food_order_jalali_label($row['food_date']);
+    }
     $current = db()->prepare('SELECT p.food_id,p.price_irr FROM food_monthly_prices p WHERE p.invoice_month=?');
     $current->execute([$monthStart]);
     $currentMap = [];
@@ -441,10 +456,11 @@ function food_reconciliation_month_foods(string $from, string $to, string $month
     foreach ($previous->fetchAll(PDO::FETCH_ASSOC) as $row) $previousMap[(int)$row['food_id']] = (int)$row['price_irr'];
     return array_map(static function(array $food) use ($currentMap,$previousMap,$monthIsFinal): array {
         $id=(int)$food['id'];
-        if($monthIsFinal && array_key_exists($id,$currentMap)) return ['food_id'=>$id,'food_name'=>(string)$food['food_name'],'price_irr'=>$currentMap[$id],'price_status'=>'final'];
-        if(array_key_exists($id,$currentMap)) return ['food_id'=>$id,'food_name'=>(string)$food['food_name'],'price_irr'=>$currentMap[$id],'price_status'=>'draft'];
-        return ['food_id'=>$id,'food_name'=>(string)$food['food_name'],'price_irr'=>$previousMap[$id]??null,'price_status'=>isset($previousMap[$id])?'estimated':'missing'];
-    }, $foods);
+        $base = ['food_id'=>$id,'food_name'=>(string)$food['food_name'],'menu_dates'=>$food['menu_dates'],'order_dates'=>$food['order_dates']];
+        if($monthIsFinal && array_key_exists($id,$currentMap)) return $base + ['price_irr'=>$currentMap[$id],'price_status'=>'final'];
+        if(array_key_exists($id,$currentMap)) return $base + ['price_irr'=>$currentMap[$id],'price_status'=>'draft'];
+        return $base + ['price_irr'=>$previousMap[$id]??null,'price_status'=>isset($previousMap[$id])?'estimated':'missing'];
+    }, array_values($foods));
 }
 
 function food_reconciliation_report(string $fromRaw, string $toRaw, string $mealRaw, string $monthRaw): array
@@ -942,9 +958,13 @@ function food_reconciliation_validate_file(array $upload): array
 
 function food_reconciliation_upload_invoice(array $post, array $files, array $user): array
 {
-    food_order_require_permission($user, 'food.menu_edit');
+    $editInvoiceId = max(0, (int)($post['invoice_id'] ?? 0));
+    food_order_require_permission($user, $editInvoiceId > 0 ? 'food.invoice_edit' : 'food.menu_edit');
     food_reconciliation_schema_ensure();
     $monthStart = food_reconciliation_month($post['invoice_month'] ?? '');
+    if ($editInvoiceId === 0 && !str_contains(food_reconciliation_month_key($monthStart), '/')) {
+        throw new RuntimeException('برای ثبت فاکتور جدید ماه شمسی را وارد کنید.');
+    }
     $invoiceDate = food_order_iso_date((string)($post['invoice_date'] ?? ''));
     [$monthFrom, $monthToExclusive] = food_reconciliation_month_range($monthStart);
     if ($invoiceDate === null || $invoiceDate < $monthFrom || $invoiceDate >= $monthToExclusive) throw new RuntimeException('تاریخ فاکتور باید در همان ماه انتخاب‌شده باشد.');
@@ -957,8 +977,12 @@ function food_reconciliation_upload_invoice(array $post, array $files, array $us
     $amountRaw=trim(food_order_normalize_digits($post['amount_irr']??'')); $amountRaw=str_replace([',','٬',' '],'',$amountRaw);
     if(!preg_match('/^\d+$/',$amountRaw)||strlen(ltrim($amountRaw,'0'))>15) throw new RuntimeException('مبلغ کل فاکتور به ریال الزامی و باید عدد صحیح مثبت باشد.');
     $amount=(int)$amountRaw; if($amount<1) throw new RuntimeException('مبلغ فاکتور باید بزرگ‌تر از صفر باشد.');
-    $upload=$files['file']??null; if(!is_array($upload)) throw new RuntimeException('فایل فاکتور را انتخاب کنید.');
-    $fileInfo=food_reconciliation_validate_file($upload);
+    // حالت ویرایش: invoice_id ارسال شده → همان فاکتور ثبت‌شده آپدیت می‌شود (حتی اگر نهایی شده باشد).
+    // حالت ثبت جدید: invoice_id خالی → اگر در این ماه فاکتوری ثبت شده باشد، ثبت جدید ممنوع است.
+    $upload=$files['file']??null;
+    $hasNewFile = is_array($upload) && (int)($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    if ($editInvoiceId <= 0 && !$hasNewFile) throw new RuntimeException('فایل فاکتور را انتخاب کنید.');
+    $fileInfo = $hasNewFile ? food_reconciliation_validate_file($upload) : null;
     $rawPrices=json_decode((string)($post['prices_json']??''),true);
     if(!is_array($rawPrices)) throw new RuntimeException('فهرست قیمت غذاها کامل نیست.');
     $foods=food_reconciliation_month_foods($monthFrom,(new DateTimeImmutable($monthToExclusive))->modify('-1 day')->format('Y-m-d'),$monthStart);
@@ -973,30 +997,50 @@ function food_reconciliation_upload_invoice(array $post, array $files, array $us
     }
     $submittedIds=array_keys($prices); sort($submittedIds);
     if($submittedIds!==$requiredIds) throw new RuntimeException('فهرست غذاهای قیمت‌گذاری‌شده با منوی ماه انتخاب‌شده همخوان نیست؛ گزارش را تازه‌سازی و دوباره تلاش کنید.');
+    $pdo=db();
     $directory=food_reconciliation_upload_directory();
     if(!is_dir($directory)&&!mkdir($directory,0750,true)&&!is_dir($directory)) throw new RuntimeException('پوشهٔ امن نگه‌داری فاکتورها ساخته نشد.');
     @file_put_contents($directory.'/.htaccess',"Require all denied\nOptions -Indexes\n");
-    $storedName=bin2hex(random_bytes(24)).'.'.$fileInfo['extension']; $destination=$directory.'/'.$storedName;
-    if(!move_uploaded_file((string)$upload['tmp_name'],$destination)) throw new RuntimeException('ذخیرهٔ امن فایل فاکتور ناموفق بود.');
-    @chmod($destination,0640); $sha256=hash_file('sha256',$destination)?:''; $pdo=db();
+    $storedName=null; $destination=null; $sha256=null;
+    if ($hasNewFile) {
+        $storedName=bin2hex(random_bytes(24)).'.'.$fileInfo['extension']; $destination=$directory.'/'.$storedName;
+        if(!move_uploaded_file((string)$upload['tmp_name'],$destination)) throw new RuntimeException('ذخیرهٔ امن فایل فاکتور ناموفق بود.');
+        @chmod($destination,0640); $sha256=hash_file('sha256',$destination)?:'';
+    }
     $oldStoredName=null; $oldInvoiceAudit=null; $oldPriceAudit=[];
+    // Serialize saves even when the month has no row yet; keep legacy duplicates intact.
+    $locked = false;
+    $auditAction = $editInvoiceId > 0 ? 'food_monthly_invoice_edited' : 'food_monthly_invoice_finalized';
     try {
+        $lockName = 'ticket.food.invoice.' . substr(hash('sha256', (string)$pdo->query('SELECT DATABASE()')->fetchColumn() . '|' . $monthStart), 0, 40);
+        $lock = $pdo->prepare('SELECT GET_LOCK(?, 10)');
+        $lock->execute([$lockName]);
+        $locked = (int)$lock->fetchColumn() === 1;
+        if (!$locked) throw new RuntimeException('ثبت یا ویرایش این ماه در جریان است؛ دوباره تلاش کنید.');
         $pdo->beginTransaction();
-        $check=$pdo->prepare('SELECT id,invoice_month,invoice_date,supplier_name,invoice_number,portion_count,amount_toman,amount_irr,finalized_at,original_name,stored_name,mime_type,size_bytes,sha256,uploaded_by,created_at FROM food_monthly_invoices WHERE invoice_month=? ORDER BY id LIMIT 2 FOR UPDATE');
-        $check->execute([$monthStart]); $existingInvoices=$check->fetchAll(PDO::FETCH_ASSOC);
-        foreach($existingInvoices as $existingInvoice) if(!empty($existingInvoice['finalized_at'])) throw new RuntimeException('برای این ماه فاکتور قبلاً نهایی شده است.');
-        if(count($existingInvoices)===1){
-            $oldInvoiceAudit=$existingInvoices[0];
+        if ($editInvoiceId > 0) {
+            // ویرایش فاکتور ثبت‌شده (نهایی‌شده یا قدیمی): ماه قابل تغییر نیست.
+            $check=$pdo->prepare('SELECT id,invoice_month,invoice_date,supplier_name,invoice_number,portion_count,amount_toman,amount_irr,finalized_at,original_name,stored_name,mime_type,size_bytes,sha256,uploaded_by,created_at FROM food_monthly_invoices WHERE id=? LIMIT 1 FOR UPDATE');
+            $check->execute([$editInvoiceId]); $existingInvoice=$check->fetch(PDO::FETCH_ASSOC)?:null;
+            if (!$existingInvoice) throw new RuntimeException('فاکتور موردنظر پیدا نشد؛ صفحه را تازه‌سازی کنید.');
+            if ((string)$existingInvoice['invoice_month'] !== $monthStart) throw new RuntimeException('ماه فاکتور قابل تغییر نیست؛ برای ماه دیگر فاکتور تازه ثبت کنید (در صورت نبود فاکتور در آن ماه).');
+            $invoiceId=$editInvoiceId; $oldInvoiceAudit=$existingInvoice; $oldStoredName=(string)$existingInvoice['stored_name'];
             $oldPriceStmt=$pdo->prepare('SELECT food_id,price_irr,invoice_id FROM food_monthly_prices WHERE invoice_month=? ORDER BY food_id');
             $oldPriceStmt->execute([$monthStart]); $oldPriceAudit=$oldPriceStmt->fetchAll(PDO::FETCH_ASSOC);
-        }
-        if(count($existingInvoices)>1) throw new RuntimeException('برای این ماه چند فاکتور قدیمی وجود دارد؛ برای جلوگیری از ثبت تکراری ابتدا سوابق ماه را بررسی کنید.');
-        if($existingInvoices){
-            $invoiceId=(int)$existingInvoices[0]['id']; $oldStoredName=(string)$existingInvoices[0]['stored_name'];
-            $ins=$pdo->prepare('UPDATE food_monthly_invoices SET invoice_date=?,supplier_name=?,invoice_number=?,portion_count=?,amount_toman=NULL,amount_irr=?,original_name=?,stored_name=?,mime_type=?,size_bytes=?,sha256=?,uploaded_by=?,finalized_at=CURRENT_TIMESTAMP WHERE id=? AND finalized_at IS NULL');
-            $ins->execute([$invoiceDate,$supplier,$number,$portions,$amount,$fileInfo['original_name'],$storedName,$fileInfo['mime_type'],$fileInfo['size_bytes'],$sha256,(int)($user['id']??0),$invoiceId]);
-            if($ins->rowCount()!==1) throw new RuntimeException('فاکتور قدیمی هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید.');
+            if ($hasNewFile) {
+                $ins=$pdo->prepare('UPDATE food_monthly_invoices SET invoice_date=?,supplier_name=?,invoice_number=?,portion_count=?,amount_toman=NULL,amount_irr=?,original_name=?,stored_name=?,mime_type=?,size_bytes=?,sha256=?,uploaded_by=?,finalized_at=COALESCE(finalized_at,CURRENT_TIMESTAMP) WHERE id=?');
+                $ins->execute([$invoiceDate,$supplier,$number,$portions,$amount,$fileInfo['original_name'],$storedName,$fileInfo['mime_type'],$fileInfo['size_bytes'],$sha256,(int)($user['id']??0),$invoiceId]);
+            } else {
+                // بدون فایل تازه: فایل قبلی حفظ می‌شود.
+                $ins=$pdo->prepare('UPDATE food_monthly_invoices SET invoice_date=?,supplier_name=?,invoice_number=?,portion_count=?,amount_toman=NULL,amount_irr=?,uploaded_by=?,finalized_at=COALESCE(finalized_at,CURRENT_TIMESTAMP) WHERE id=?');
+                $ins->execute([$invoiceDate,$supplier,$number,$portions,$amount,(int)($user['id']??0),$invoiceId]);
+                $storedName=$oldStoredName;
+            }
         } else {
+            // ثبت جدید: اگر در این ماه فاکتوری ثبت شده باشد، ثبت جدید ممنوع است.
+            $check=$pdo->prepare('SELECT id,invoice_month,invoice_date,supplier_name,invoice_number,portion_count,amount_toman,amount_irr,finalized_at,original_name,stored_name,mime_type,size_bytes,sha256,uploaded_by,created_at FROM food_monthly_invoices WHERE invoice_month=? ORDER BY id LIMIT 2 FOR UPDATE');
+            $check->execute([$monthStart]); $existingInvoices=$check->fetchAll(PDO::FETCH_ASSOC);
+            if ($existingInvoices) throw new RuntimeException('برای این ماه فاکتور ثبت شده است؛ برای اصلاح، فاکتور ثبت‌شده را ویرایش کنید.');
             $ins=$pdo->prepare('INSERT INTO food_monthly_invoices (invoice_month,invoice_date,supplier_name,invoice_number,portion_count,amount_toman,amount_irr,finalized_at,original_name,stored_name,mime_type,size_bytes,sha256,uploaded_by) VALUES (?,?,?,?,?,NULL,?,CURRENT_TIMESTAMP,?,?,?,?,?,?)');
             $ins->execute([$monthStart,$invoiceDate,$supplier,$number,$portions,$amount,$fileInfo['original_name'],$storedName,$fileInfo['mime_type'],$fileInfo['size_bytes'],$sha256,(int)($user['id']??0)]);
             $invoiceId=(int)$pdo->lastInsertId();
@@ -1004,12 +1048,60 @@ function food_reconciliation_upload_invoice(array $post, array $files, array $us
         $priceIns=$pdo->prepare('INSERT INTO food_monthly_prices (invoice_month,food_id,price_irr,invoice_id,created_by) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE price_irr=VALUES(price_irr),invoice_id=VALUES(invoice_id),created_by=VALUES(created_by),created_at=CURRENT_TIMESTAMP');
         foreach($prices as $foodId=>$price) $priceIns->execute([$monthStart,$foodId,$price,$invoiceId,(int)($user['id']??0)]);
         $audit=$pdo->prepare('INSERT INTO food_reconciliation_change_audit (reconciliation_id,action,changed_by,old_value,new_value) VALUES (0,?,?,?,?)');
-        $audit->execute(['food_monthly_invoice_finalized',(int)($user['id']??0),json_encode(['invoice'=>$oldInvoiceAudit,'prices'=>$oldPriceAudit],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE),json_encode(['invoice_id'=>$invoiceId,'invoice_month'=>$monthStart,'amount_irr'=>$amount,'food_prices'=>$prices],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE)]);
+        $audit->execute([$auditAction,(int)($user['id']??0),json_encode(['invoice'=>$oldInvoiceAudit,'prices'=>$oldPriceAudit],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE),json_encode(['invoice_id'=>$invoiceId,'invoice_month'=>$monthStart,'amount_irr'=>$amount,'food_prices'=>$prices],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE)]);
         $pdo->commit();
-    } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); @unlink($destination); if($e instanceof PDOException&&(string)$e->getCode()==='23000') throw new RuntimeException('فاکتور یا قیمت این ماه قبلاً ثبت شده است.'); throw $e; }
+    } catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); if($destination) @unlink($destination); if($e instanceof PDOException&&(string)$e->getCode()==='23000') throw new RuntimeException('فاکتور یا قیمت این ماه قبلاً ثبت شده است؛ برای اصلاح، فاکتور ثبت‌شده را ویرایش کنید.'); throw $e; } finally {
+        if ($locked) {
+            try { $release = $pdo->prepare('SELECT RELEASE_LOCK(?)'); $release->execute([$lockName]); }
+            catch (Throwable $e) { app_error_log('[food-reconciliation] invoice lock release: ' . $e->getMessage()); }
+        }
+    }
     if($oldStoredName!==null && $oldStoredName!==$storedName && preg_match('/^[a-f0-9]{48}\\.(pdf|jpg|jpeg|png|xls|xlsx)$/',$oldStoredName)) @unlink($directory.'/'.$oldStoredName);
-    try { food_order_audit('food_monthly_invoice_finalized',$user,'food_monthly_invoice',$invoiceId,null,['month'=>food_reconciliation_month_key($monthStart),'invoice_number'=>$number,'portion_count'=>$portions,'amount_irr'=>$amount,'food_prices'=>$prices]); } catch(Throwable $e){app_error_log('[food-reconciliation] invoice audit failed: '.$e->getMessage());}
-    return ['ok'=>true,'id'=>$invoiceId,'message'=>'فاکتور، فایل و قیمت‌های ماه با موفقیت نهایی شدند؛ روزهای این ماه قفل شد.'];
+    try { food_order_audit($auditAction,$user,'food_monthly_invoice',$invoiceId,['invoice'=>$oldInvoiceAudit,'prices'=>$oldPriceAudit],['month'=>food_reconciliation_month_key($monthStart),'invoice_number'=>$number,'portion_count'=>$portions,'amount_irr'=>$amount,'food_prices'=>$prices]); } catch(Throwable $e){app_error_log('[food-reconciliation] invoice audit failed: '.$e->getMessage());}
+    return ['ok'=>true,'id'=>$invoiceId,'message'=>$editInvoiceId > 0 ? 'فاکتور ویرایش و ذخیره شد.' : 'فاکتور، فایل و قیمت‌های ماه با موفقیت نهایی شدند؛ روزهای این ماه قفل شد.'];
+}
+
+function food_reconciliation_delete_invoice(int $invoiceId, array $user): array
+{
+    food_order_require_permission($user, 'food.invoice_delete');
+    food_reconciliation_schema_ensure();
+    $pdo = db();
+    $lookup = $pdo->prepare('SELECT invoice_month FROM food_monthly_invoices WHERE id=?');
+    $lookup->execute([$invoiceId]);
+    $month = $lookup->fetchColumn();
+    if (!$month) throw new RuntimeException('فاکتور موردنظر پیدا نشد.');
+    // Use the same month lock as registration and editing.
+    $lockName = 'ticket.food.invoice.' . substr(hash('sha256', (string)$pdo->query('SELECT DATABASE()')->fetchColumn() . '|' . $month), 0, 40);
+    $lock = $pdo->prepare('SELECT GET_LOCK(?, 10)');
+    $lock->execute([$lockName]);
+    if ((int)$lock->fetchColumn() !== 1) throw new RuntimeException('فاکتور این ماه در حال تغییر است؛ دوباره تلاش کنید.');
+    try {
+        $pdo->beginTransaction();
+        $select = $pdo->prepare('SELECT * FROM food_monthly_invoices WHERE id=? AND invoice_month=? FOR UPDATE');
+        $select->execute([$invoiceId, $month]);
+        $invoice = $select->fetch(PDO::FETCH_ASSOC);
+        if (!$invoice) throw new RuntimeException('فاکتور موردنظر پیدا نشد.');
+        $select = $pdo->prepare('SELECT food_id, price_irr FROM food_monthly_prices WHERE invoice_id=?');
+        $select->execute([$invoiceId]);
+        $prices = $select->fetchAll(PDO::FETCH_ASSOC);
+        $pdo->prepare('DELETE FROM food_monthly_prices WHERE invoice_id=?')->execute([$invoiceId]);
+        $pdo->prepare('DELETE FROM food_monthly_invoices WHERE id=?')->execute([$invoiceId]);
+        $pdo->prepare('INSERT INTO food_reconciliation_change_audit (reconciliation_id,action,changed_by,old_value,new_value) VALUES (0,?,?,?,NULL)')
+            ->execute(['food_monthly_invoice_deleted',(int)($user['id']??0),json_encode(['invoice'=>$invoice,'prices'=>$prices],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR)]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    } finally {
+        try { $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]); }
+        catch (Throwable $e) { app_error_log('[food-reconciliation] invoice lock release: ' . $e->getMessage()); }
+    }
+    $name = (string)$invoice['stored_name'];
+    if (preg_match('/^[a-f0-9]{48}\.(pdf|jpg|jpeg|png|xls|xlsx)$/D', $name)) {
+        $path = food_reconciliation_upload_directory() . '/' . $name;
+        if (is_file($path) && !@unlink($path)) app_error_log('[food-reconciliation] invoice attachment cleanup failed: ' . $invoiceId);
+    }
+    return ['ok'=>true, 'message'=>'فاکتور و قیمت‌های وابسته به آن حذف شدند.'];
 }
 
 function food_reconciliation_download_invoice(int $invoiceId, array $user): never
@@ -1501,6 +1593,10 @@ function food_reconciliation_api_handle(string $route, string $method, array $us
     }
     if ($method === 'POST' && $route === 'food-menu/invoice-upload') {
         food_order_send_json(food_reconciliation_upload_invoice($_POST, $_FILES, $user));
+    }
+    if ($method === 'POST' && $route === 'food-menu/invoice-delete') {
+        $body = food_order_api_body();
+        food_order_send_json(food_reconciliation_delete_invoice((int)($body['invoice_id'] ?? 0), $user));
     }
     if ($method === 'GET' && $route === 'food-menu/invoice-file') {
         food_reconciliation_download_invoice(max(0, (int) ($_GET['id'] ?? 0)), $user);

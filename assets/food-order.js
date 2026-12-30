@@ -308,22 +308,28 @@
     }
     return '<dialog class="fo-modal fo-recipient-dialog" id="fo-visit-dialog" aria-labelledby="fo-visit-title"><div class="fo-modal-inner"><div class="fo-modal-head"><div><h2 id="fo-visit-title">تغییر سلف امروز</h2><p>سفارش برای <strong>' + esc(who) + '</strong></p></div><button class="fo-modal-close" type="button" data-fo-action="visit-close" aria-label="بستن">×</button></div>' + inner + '</div></dialog>';
   }
+  var monthRequestId = 0;
   async function loadMonth() {
+    var id = ++monthRequestId, flow = state.flowRequestId;
+    var current = function () { return id === monthRequestId && flow === state.flowRequestId; };
     state.loading = true; state.error = '';
     render();
     try {
+      var data;
       if (state.targetMode === 'proxy') {
         if (!state.targetId || normalizedDigits(state.nationalCode).length !== 10) throw new Error('برای مشاهدهٔ سفارش این شخص، ابتدا هویت او را دوباره تأیید کنید.');
-        state.monthData = await request('proxy-month', null, { method: 'POST', body: JSON.stringify({ month: monthKey(), meal_type: state.mealType, employee_id: state.targetId, national_code: normalizedDigits(state.nationalCode) }) });
+        data = await request('proxy-month', null, { method: 'POST', body: JSON.stringify({ month: monthKey(), meal_type: state.mealType, employee_id: state.targetId, national_code: normalizedDigits(state.nationalCode) }) });
       } else {
-        state.monthData = await request('month', { month: monthKey(), meal_type: state.mealType });
+        data = await request('month', { month: monthKey(), meal_type: state.mealType });
       }
+      if (current()) state.monthData = data;
     } catch (e) {
-      state.error = e.message || 'تقویم بارگذاری نشد.';
-      state.monthData = null;
+      if (current()) {
+        state.error = e.message || 'تقویم بارگذاری نشد.';
+        state.monthData = null;
+      }
     } finally {
-      state.loading = false;
-      render();
+      if (current()) { state.loading = false; render(); }
     }
   }
 
@@ -413,6 +419,15 @@
     return '<button type="button" class="button" data-fo-action="guest-order">سفارش غذای مهمان</button>';
   }
 
+  function absenceBadge(cell, monthData, mealType) {
+    if (mealType !== 'lunch' || !cell.isCurrentMonth || !monthData || !monthData.today || cell.iso > monthData.today) return null;
+    var status = monthData.absence_marks && monthData.absence_marks[cell.iso];
+    if (status === 'excused') return {label:'غیبت موجه', color:'is-excused'};
+    if (status === 'pending') return {label:'هنوز فیش ثبت نشده', color:'is-absent is-pending'};
+    if (status === 'absent') return {label:'غیبت', color:'is-absent'};
+    return null;
+  }
+
   function renderCalendar() {
     if (!state.monthData && state.loading) return '<div class="card fo-calendar-card"><div class="fo-loading-panel"><strong>در حال بارگذاری تقویم…</strong></div></div>';
     var map = state.monthData && state.monthData.days ? state.monthData.days : {};
@@ -424,7 +439,10 @@
       var todayFlag = cell.iso === today;
       var items = day && Array.isArray(day.items) ? day.items : [];
       var status = dayStatus(day, holiday, cell);
+      var mark = absenceBadge(cell, state.monthData, state.mealType);
+      var markHtml = mark ? '<span class="fo-absence-ribbon-label" title="' + esc(mark.label) + '">' + esc(mark.label) + '</span>' : '';
       var classes = ['fo-day'];
+      if (mark) classes.push('has-absence-ribbon');
       var adjacentAttrs = cell.isCurrentMonth ? '' : ' disabled aria-disabled="true" tabindex="-1"';
       if (!cell.isCurrentMonth) classes.push('is-adjacent');
       if (cell.isWeekend) classes.push('is-weekend');
@@ -436,13 +454,13 @@
       var orderOwnerLabel = state.targetMode === 'proxy' ? ('سفارش برای ' + state.targetName) : 'سفارش شما';
       if (selectedOrder) classes.push('has-order');
       if (selectedOrder && holidayForCell) classes.push('has-holiday-order');
-      var tip = [cell.jalali, status, holiday ? holiday : '', items.map(function (x) { return x.food_name; }).join('، '), selectedOrder ? (orderOwnerLabel + ': ' + selectedOrder.food_name) : ''].filter(Boolean).join(' • ');
+      var tip = [cell.jalali, status, mark && mark.label, holiday ? holiday : '', items.map(function (x) { return x.food_name; }).join('، '), selectedOrder ? (orderOwnerLabel + ': ' + selectedOrder.food_name) : ''].filter(Boolean).join(' • ');
       var badges = '<span class="fo-day-status ' + (day && (day.order_status === 'open' || day.late_order_window_open) ? 'is-open' : day && day.order_status === 'closed' ? 'is-closed' : '') + '">' + esc(status) + '</span>';
       if (todayFlag) badges += '<span class="fo-day-status">امروز</span>';
       var orderMarker = selectedOrder ? '<span class="fo-day-order-marker" title="' + esc(orderOwnerLabel + ': ' + selectedOrder.food_name) + '">✓ سفارش</span>' : '';
       var meals = items.map(function (item) { return '<span class="fo-day-meal">' + esc(item.food_name) + '</span>'; }).join('');
       if (selectedOrder) meals += '<span class="fo-day-my-order">✓ ' + esc(orderOwnerLabel) + ': ' + esc(selectedOrder.food_name) + '</span>';
-      return '<button type="button" class="' + classes.join(' ') + '" data-fo-day="' + esc(cell.iso) + '" data-current-month="' + (cell.isCurrentMonth ? '1' : '0') + '" data-has-food="' + (items.length ? '1' : '0') + '" data-has-order="' + (selectedOrder ? '1' : '0') + '" data-tooltip="' + esc(tip) + '" aria-label="' + esc(cell.jalali + '، ' + status + (holiday ? '، ' + holiday : '') + (items.length ? '، ' + items.map(function (x) { return x.food_name; }).join('، ') : '') + (selectedOrder ? '، ' + orderOwnerLabel + ': ' + selectedOrder.food_name : '')) + '"' + adjacentAttrs + '><span class="fo-day-number-row"><span class="fo-day-number">' + faDigits(cell.day) + '</span>' + (holiday ? '<span class="fo-day-status is-holiday">تعطیل</span>' : '') + '</span>' + badges + orderMarker + '<span class="fo-day-meals">' + meals + '</span></button>';
+      return '<button type="button" class="' + classes.join(' ') + '" data-fo-day="' + esc(cell.iso) + '" data-current-month="' + (cell.isCurrentMonth ? '1' : '0') + '" data-has-food="' + (items.length ? '1' : '0') + '" data-has-order="' + (selectedOrder ? '1' : '0') + '" data-tooltip="' + esc(tip) + '" aria-label="' + esc(cell.jalali + '، ' + status + (mark ? '، ' + mark.label : '') + (holiday ? '، ' + holiday : '') + (items.length ? '، ' + items.map(function (x) { return x.food_name; }).join('، ') : '') + (selectedOrder ? '، ' + orderOwnerLabel + ': ' + selectedOrder.food_name : '')) + '"' + adjacentAttrs + '><span class="fo-day-number-row' + (mark ? ' fo-absence-ribbon ' + mark.color : '') + '"><span class="fo-day-number">' + faDigits(cell.day) + '</span>' + markHtml + (holiday ? '<span class="fo-day-status is-holiday">تعطیل</span>' : '') + '</span>' + badges + orderMarker + '<span class="fo-day-meals">' + meals + '</span></button>';
     }).join('');
     var mealSwitch = '<div class="fo-meal-switch" role="group" aria-label="وعدهٔ غذایی"><button type="button" class="button ' + (state.mealType === 'lunch' ? '' : 'secondary') + '" data-fo-action="meal-type" data-meal-type="lunch">ناهار</button><button type="button" class="button ' + (state.mealType === 'dinner' ? '' : 'secondary') + '" data-fo-action="meal-type" data-meal-type="dinner">شام</button></div>';
     return '<div class="card fo-calendar-card">' + mealSwitch + '<div class="fo-calendar-toolbar"><h2>تقویم شمسی</h2><div class="fo-month-label">' + esc(monthLabel()) + '</div><div class="fo-calendar-actions">' + guestOrderButton() + '<button type="button" class="button secondary" data-fo-action="prev">ماه قبل</button><button type="button" class="button secondary" data-fo-action="today">امروز</button><button type="button" class="button secondary" data-fo-action="next">ماه بعد</button></div></div>' + (state.error ? '<div class="alert danger" role="alert">' + esc(state.error) + '</div>' : '') + (state.loading ? '<div class="fo-modal-notice">در حال بارگذاری ماه…</div>' : '') + '<div class="fo-calendar-grid" role="grid" aria-label="تقویم سفارش غذا">' + headings + content + '</div><div class="fo-legend"><span><i class="legend-open"></i> سفارش باز</span><span><i class="legend-closed"></i> سفارش بسته</span><span><i class="legend-holiday"></i> تعطیل رسمی / پنجشنبه و جمعه</span><span><i class="legend-today"></i> امروز</span><span><i class="legend-order"></i> سفارش ثبت‌شده</span></div></div>';
@@ -713,6 +731,49 @@
     }
   }
 
+  async function showAbsenceWarning(sequence, calendarReady) {
+    var payload = state.targetMode === 'proxy' ? {employee_id:state.targetId,national_code:state.nationalCode} : {};
+    var name = state.targetName || selfName;
+    try {
+      var result = await request('absence-warning', null, {method:'POST',body:JSON.stringify(payload)});
+      await calendarReady;
+      if (sequence !== state.flowRequestId || !state.recipientReady || !result.warning) return;
+      var w = result.warning;
+      var fmt = function(n){return Number(n).toLocaleString('fa-IR');};
+      var old = document.getElementById('fo-absence-notice');
+      if (old) old.remove();
+      var dialog = document.createElement('dialog');
+      dialog.id = 'fo-absence-notice';
+      dialog.className = 'fo-absence-notice';
+      dialog.dir = 'rtl';
+      dialog.setAttribute('aria-labelledby','fo-absence-notice-title');
+      var period = w.from && w.to ? 'در بازهٔ <bdi>' + esc(w.from) + '</bdi> تا <bdi>' + esc(w.to) + '</bdi>' : 'در ماه جاری';
+      var highlight = function (value) { return '<strong class="fo-absence-value">' + esc(value) + '</strong>'; };
+      var msg = 'همکار محترم ' + highlight(name) + '، شما ' + highlight(fmt(w.count) + ' وعده') + ' غیبت غیرموجه ' + period + ' داشته اید.';
+      var amount = '';
+      if (w.missing < w.count) {
+        amount = 'مبلغ ' + (w.missing ? 'وعده‌های دارای نرخ ' : 'خسارت به شرکت ') + (w.estimated ? 'حدوداً ' : '') + highlight(fmt(w.amount) + ' ریال') + ' است.';
+        if (!w.missing) amount += ' این مبلغ با تصمیم مدیریت از حساب کارانه شما کسر می‌گردد.';
+      }
+      if (w.missing) amount += ' نرخ ' + fmt(w.missing) + ' وعده مشخص نیست؛ مبلغ کل هنوز قابل محاسبه نیست.';
+      var content = '<p>' + msg + '</p>' + (amount ? '<p>' + amount + '</p>' : '');
+      if (typeof result.template === 'string' && result.template.trim()) {
+        var amountValue = w.missing < w.count ? (w.estimated ? 'حدوداً ' : '') + fmt(w.amount) + ' ریال' : '';
+        if (w.missing) amountValue = (amountValue ? amountValue + ' (برای وعده‌های دارای نرخ؛ ' : '(') + 'نرخ ' + fmt(w.missing) + ' وعده مشخص نیست)';
+        var values = {نام:name, تعداد:fmt(w.count), بازه:w.from && w.to ? 'از ' + w.from + ' تا ' + w.to : 'ماه جاری', مبلغ:amountValue};
+        var custom = result.template.split(/\{\s*(نام|تعداد|بازه|مبلغ)\s*\}/g).map(function (part, index) {
+          if (index % 2 === 0) return esc(part);
+          return part === 'بازه' ? esc(values[part]) : highlight(values[part]);
+        }).join('');
+        content = '<p class="fo-absence-custom">' + custom + '</p>';
+      }
+      dialog.innerHTML = '<span class="fo-absence-brand">سامانه آریا</span><h2 id="fo-absence-notice-title">پیام مدیر سامانه</h2><div class="fo-absence-text">' + content + '</div><form method="dialog"><button class="button" autofocus>متوجه شدم</button></form>';
+      dialog.addEventListener('close',function(){dialog.remove();},{once:true});
+      document.body.appendChild(dialog);
+      dialog.showModal();
+    } catch (error) { /* An unavailable report must not block ordering. */ }
+  }
+
   function activateRecipient() {
     state.proxyCancelConfirmingOrderId = 0;
     state.recipientReady = true;
@@ -728,7 +789,8 @@
     state.visitOpen = false;
     render();
     var jobs = [loadMonth(), loadMyOrders(), loadVisit()];
-    Promise.all(jobs).then(function () { render(); });
+    var ready = Promise.all(jobs).then(function () { render(); });
+    showAbsenceWarning(state.flowRequestId, ready);
   }
 
   function startRecipientChoice() {

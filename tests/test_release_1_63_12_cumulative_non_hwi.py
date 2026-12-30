@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r6-cumulative-non-hwi-20261204.zip"
+PACKAGE = ROOT / "downloads/ticket-update-1.63.12-r25-cumulative-non-hwi-food-warning-styling-20261206.zip"
 REQUIRED_RELEASE_FILES = {
     "asset-names.php",
     "chatbot.php",
@@ -45,6 +45,19 @@ REQUIRED_RELEASE_FILES = {
     "tools/diagnose_food_full.php",
 }
 
+# فایل‌هایی که مخزن عمداً جلوتر از بستهٔ r25 است: یکپارچه‌سازی مهاجرت ۰۵۱ در
+# اسکیمای نصب تازه (جدول و ردیف رجیستری) و به‌روزرسانی خودِ این تست به r25.
+# بستهٔ r25 این یکپارچه‌سازی را در خود ندارد، پس مقایسهٔ بایت‌به‌بایت روی این
+# فایل‌ها معنی ندارد — همان الگوی POST_RELEASE_WORKTREE_CHANGES.
+WORKTREE_DIVERGENCE = {
+    "schema.sql",
+    "install-empty-db.sql",
+    "tests/test_release_1_63_12_cumulative_non_hwi.py",
+    "tests/test_food_absent_lunch_tab_static.py",  # ویرایش یکپارچه‌سازی: برچسب واحد سازمانی
+    "tests/test_release_1_63_8_leftover_employee_list.py",  # ویرایش یکپارچه‌سازی: فراخوانی orders در r25
+    "tests/test_food_reconciliation_1_63_4_static.py",  # ویرایش یکپارچه‌سازی: رندر personLabel افراد
+}
+
 
 class Release16312CumulativeNonHwiTests(unittest.TestCase):
     def test_package_manifest_version_base_and_scope(self):
@@ -53,8 +66,12 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
             manifest = json.loads(archive.read("manifest.json"))
             self.assertEqual(manifest["version"], "1.63.12")
             self.assertEqual(manifest["requires_version"], "1.63.7")
-            self.assertEqual(manifest["migrations"], ["042-food-invoice-finalization-state.sql"])
+            self.assertEqual(
+                manifest["migrations"],
+                ["042-food-invoice-finalization-state.sql", "051-food-absence-excuses.sql"],
+            )
             self.assertIn("migrations/042-food-invoice-finalization-state.sql", archive.namelist())
+            self.assertIn("migrations/051-food-absence-excuses.sql", archive.namelist())
             self.assertEqual(manifest["release_status"], "RELEASE")
             self.assertFalse(any("hardware-inventory" in name.lower() for name in manifest["files"]))
             self.assertFalse(any("hardware-inventory" in name.lower() for name in archive.namelist()))
@@ -67,6 +84,8 @@ class Release16312CumulativeNonHwiTests(unittest.TestCase):
         with zipfile.ZipFile(PACKAGE) as archive:
             manifest = json.loads(archive.read("manifest.json"))
             for name in manifest["files"]:
+                if name in WORKTREE_DIVERGENCE:
+                    continue
                 relative = Path(name)
                 source = ROOT / relative
                 if not source.is_file() and relative.parts and relative.parts[0] == "downloads":

@@ -12,16 +12,19 @@ class AbsentLunchDeputyScopeTests(unittest.TestCase):
         cls.source = (ROOT / "food-ticket-order-source.php").read_text(encoding="utf-8")
         cls.html = (ROOT / "food-ticket-web/index.html").read_text(encoding="utf-8")
 
-    def test_separate_permission_and_strict_active_deputy_appointment(self):
+    def test_strict_active_chart_appointment(self):
         self.assertIn("food.absent.own_deputy", self.permissions)
         scope = self.php[self.php.index("function food_ticket_absent_lunch_scope"):self.php.index("function food_ticket_can_view_absent_lunch")]
         self.assertIn("$user['id']", scope)
-        self.assertIn("ou.is_active = 1 AND ou.unit_type = 'deputy'", scope)
+        self.assertIn("ou.is_active = 1", scope)
+        self.assertIn("ou.unit_type IN ('deputy', 'liaison')", scope)
+        self.assertIn("ou.unit_type = 'management' AND parent.is_active = 1", scope)
         self.assertIn("ou.manager_user_id = ? OR oum.user_id IS NOT NULL", scope)
-        self.assertIn("user_can($user, 'food.absent.own_deputy')", scope)
+        self.assertNotIn("user_can(", scope)
         self.assertNotIn("$_GET", scope)
         self.assertNotIn("$_POST", scope)
-        self.assertIn("food_ticket_is_primary_admin($user) || food_ticket_is_support_manager($user)", scope)
+        self.assertIn("food_ticket_is_primary_admin", scope)
+        self.assertNotIn("food_ticket_is_support_manager", scope)
 
     def test_scope_is_current_server_chart_and_sql_filters_active_employees(self):
         source = self.source[self.source.index("function food_order_internal_items"):]
@@ -29,7 +32,7 @@ class AbsentLunchDeputyScopeTests(unittest.TestCase):
         self.assertIn("JOIN org_units scope_unit ON scope_unit.id = u.org_unit_id AND scope_unit.is_active = 1", source)
         self.assertIn("AND u.is_active = 1 AND scope_unit.id IN (", source)
         absent = self.php[self.php.index("function food_ticket_api_absent"):self.php.index("\nfunction ", self.php.index("function food_ticket_api_absent") + 10)]
-        self.assertIn("food_ticket_api_orders($fromDate, '', $toDate, $scopeUnitIds)", absent)
+        self.assertIn("food_order_internal_items($fromDate, $toDate, $scopeUnitIds, $employeeId, true)", absent)
         self.assertIn("unset($row['org_unit_id'], $row['user_id'], $row['deputy_name']);", absent)
         self.assertIn("unset($row['nat']);", absent)
         self.assertIn("$scopeEventWhere = $scopeEventClauses ? ' AND (' . implode(' OR ', $scopeEventClauses)", absent)
@@ -43,7 +46,7 @@ class AbsentLunchDeputyScopeTests(unittest.TestCase):
         aggregate = self.php[self.php.index("function food_ticket_api_aggregate_report"):self.php.index("function food_ticket_aggregate_columns")]
         self.assertIn("unset($result['counts']['absent']", aggregate)
         self.assertIn("unset($result['diagnostics']);", aggregate)
-        self.assertIn("$isDeputyScoped", aggregate)
+        self.assertIn("if ($isOrgScoped)", aggregate)
         self.assertIn("$printedPeople = [];", aggregate)
         self.assertIn("$scopedCounts['lunch_orders'] = (int) ($absentRangeTotals['total_ordered_portions'] ?? 0)", aggregate)
         export = self.php[self.php.index("function food_ticket_aggregate_export"):self.php.index("function food_ticket_aggregate_row")]
@@ -57,9 +60,9 @@ class AbsentLunchDeputyScopeTests(unittest.TestCase):
         self.assertIn("FOOD_TICKET_ABSENT_LUNCH_ONLY", render)
         self.assertIn("FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE", render)
         self.assertIn("function visibleReportTabs()", self.html)
-        self.assertIn("window.FOOD_TICKET_ABSENT_LUNCH_ONLY===true", self.html)
-        self.assertIn("key!=='absent-lunch'||canAbsent", self.html)
-        self.assertIn("window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE!==true", self.html)
+        self.assertIn("window.FOOD_TICKET_ABSENT_LUNCH_ONLY!==true", self.html)
+        self.assertIn("key==='absent-lunch' ? canAbsent", self.html)
+        self.assertIn("const canAbsent=serviceMode&&window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT===true", self.html)
 
     def test_charts_exports_printing_use_server_scoped_rows_and_denominators(self):
         self.assertIn("'expected_absent' => max(0, $totalOrderPortions - $printedOrderPortions)", self.php)

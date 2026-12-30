@@ -149,7 +149,10 @@ function permission_catalog(): array
                 ['code' => 'food.groups', 'label' => 'گروه‌های غذا'],
                 ['code' => 'food.groups_edit', 'label' => 'ویرایش'],
                 ['code' => 'food.reports', 'label' => 'گزارش‌ها'],
-                ['code' => 'food.absent.own_deputy', 'label' => 'غایبین ناهارِ معاونت خود'],
+                ['code' => 'food.invoice_edit', 'label' => 'ویرایش فاکتور ثبت‌شدهٔ غذا'],
+                ['code' => 'food.invoice_delete', 'label' => 'حذف فاکتور ثبت‌شدهٔ غذا'],
+                ['code' => 'food.absence_excuses', 'label' => 'موجه‌کردن غیبت غذا'],
+                ['code' => 'food.absent.own_deputy', 'label' => 'غایبین ناهار (دسترسی از انتساب در درخت سازمان)'],
             ],
         ],
         [
@@ -242,6 +245,9 @@ function permission_filter_role_codes(string $role, array $codes): array
     if (!in_array($role, permission_cddvd_direct_edit_roles(), true)) {
         $codes = array_values(array_diff($codes, ['cddvd.edit']));
     }
+    if (!in_array($role, ['primary_admin', 'support_manager'], true)) {
+        $codes = array_values(array_diff($codes, ['food.absence_excuses']));
+    }
     return $codes;
 }
 
@@ -306,7 +312,7 @@ function print_fish_role_targets(): array
 {
     return [
         // مدیر پشتیبانی: داشبورد، پایش، گزارش، کارکنان، گروه‌ها، برنامهٔ غذایی و بستن روز؛ بدون تنظیمات.
-        'support_manager' => ['system.health', 'food.dashboard', 'food.monitor', 'food.reports', 'food.employees', 'food.employees_edit', 'food.groups', 'food.groups_edit', 'food.menu', 'food.menu_edit'],
+        'support_manager' => ['system.health', 'food.dashboard', 'food.monitor', 'food.reports', 'food.employees', 'food.employees_edit', 'food.groups', 'food.groups_edit', 'food.menu', 'food.menu_edit', 'food.invoice_edit', 'food.invoice_delete'],
         // بازرس: فقط داشبورد و مشاهدهٔ گروه‌های غذا.
         'inspector' => ['food.dashboard', 'food.groups'],
     ];

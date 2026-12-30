@@ -36,7 +36,7 @@ def test_panel_versions_match():
 
 
 def test_three_subviews_and_fields():
-    for title in ('فهرست یکجا', 'بر اساس معاونت', 'تفکیک و جزئیات'):
+    for title in ('فهرست یکجا', 'بر اساس واحد سازمانی', 'تفکیک و جزئیات'):
         assert title in BUNDLE
     assert "detail:['row','pc','first','last','dep','food','jal','status','amount','priceState']" in BUNDLE
     assert "flat:['row','pc','first','last','dep','count','amountTotal','status']" in BUNDLE
@@ -52,7 +52,7 @@ def test_multi_deputy_checkboxes():
     assert 'data-alr-dep-toggle=' in BUNDLE
     assert 'function syncIndeterminate(' in BUNDLE
     assert '.alr-row.off{opacity:.38}' in BUNDLE
-    assert 'همه معاونتها' in HTML
+    assert 'همه واحدهای سازمانی' in HTML
 
 
 def test_chart_is_compact_and_explicit():
@@ -94,7 +94,7 @@ def test_flat_and_department_show_per_person_absence_amount_totals_without_dates
     assert "key:'amountTotal',label:'مجموع مبلغ (ریال)'" in BUNDLE
     assert "u.amountValue+=r.amountValue" in BUNDLE
     assert "u.amountMissingCount++" in BUNDLE
-    assert "u.amountTotal=fa(u.amountValue)" in BUNDLE
+    assert "u.amountTotal=rial(u.amountValue)" in BUNDLE
     fields = BUNDLE[BUNDLE.index("var TAB_FIELDS="):BUNDLE.index("var FKEY=")]
     flat = fields.split("flat:[", 1)[1].split("]", 1)[0]
     dept = fields.split("dept:[", 1)[1].split("]", 1)[0]
