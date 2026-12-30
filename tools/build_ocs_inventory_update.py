@@ -21,6 +21,7 @@ SOURCES = [
     "api/ocs-adapter.php", "api/inventory.php",
     "client-agent/Collect-OCSInventory.ps1",
     "client-agent/Install-OCSAgent-GPO.bat",
+    "client-agent/Configure-OCSInventory-Task.ps1",
     "docs/hardware-inventory/OCS-INTEGRATION.md",
 ]
 
