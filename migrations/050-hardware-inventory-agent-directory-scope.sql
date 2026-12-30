@@ -16,13 +16,13 @@ SET @hwi050_agent_table = CASE
 END;
 
 SET @hwi050_add_domain_sql = CASE
-  WHEN @hwi050_agent_table IS NULL THEN 'SELECT 1'
+  WHEN @hwi050_agent_table IS NULL THEN 'SET @hwi050_noop = 1'
   WHEN EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = DATABASE()
       AND table_name = @hwi050_agent_table
       AND column_name = 'directory_domain'
-  ) THEN 'SELECT 1'
+  ) THEN 'SET @hwi050_noop = 1'
   ELSE CONCAT('ALTER TABLE `', @hwi050_agent_table, '` ADD COLUMN directory_domain VARCHAR(190) NULL')
 END;
 PREPARE hwi050_add_domain_stmt FROM @hwi050_add_domain_sql;
@@ -30,13 +30,13 @@ EXECUTE hwi050_add_domain_stmt;
 DEALLOCATE PREPARE hwi050_add_domain_stmt;
 
 SET @hwi050_add_search_base_sql = CASE
-  WHEN @hwi050_agent_table IS NULL THEN 'SELECT 1'
+  WHEN @hwi050_agent_table IS NULL THEN 'SET @hwi050_noop = 1'
   WHEN EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = DATABASE()
       AND table_name = @hwi050_agent_table
       AND column_name = 'directory_search_base_dn'
-  ) THEN 'SELECT 1'
+  ) THEN 'SET @hwi050_noop = 1'
   ELSE CONCAT('ALTER TABLE `', @hwi050_agent_table, '` ADD COLUMN directory_search_base_dn VARCHAR(1000) NULL')
 END;
 PREPARE hwi050_add_search_base_stmt FROM @hwi050_add_search_base_sql;
