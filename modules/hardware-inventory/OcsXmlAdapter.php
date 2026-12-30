@@ -307,6 +307,7 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
             'computer'=>[
                 'hostname'=>$hostname,
                 'machine_guid'=>(string)($hardware['UUID'] ?? ''),
+                'asset_tag'=>(string)($bios['ASSETTAG'] ?? $hardware['ASSETTAG'] ?? ''),
                 'manufacturer'=>(string)($hardware['SMANUFACTURER'] ?? $bios['SMANUFACTURER'] ?? ''),
                 'model'=>(string)($hardware['SMODEL'] ?? $bios['SMODEL'] ?? ''),
                 'case_manufacturer'=>'', 'case_model'=>'',
