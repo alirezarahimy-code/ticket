@@ -134,6 +134,7 @@ jobs:
           php -l api/ocs-adapter.php
           php -l modules/hardware-inventory/OcsXmlAdapter.php
           php -l tools/provision-ocs-gpo.php
+          php -l tools/cleanup-legacy-hwi-agent.php
           php -l index.php
           php -l lib/render.php
           php -l permissions.php
