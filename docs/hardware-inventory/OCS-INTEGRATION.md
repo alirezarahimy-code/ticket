@@ -27,6 +27,9 @@ their current collection paths.
   using `/NO_SERVICE`, `/NO_SYSTRAY`, and `/NOTAG`; it then provisions the collector task.
 - `client-agent/Configure-OCSInventory-Task.ps1`: copies the collector into
   ProgramData, writes a local runner/log path, and registers a daily SYSTEM task.
+- `client-agent/Provision-OCSCredentials.ps1`: imports a per-device credential
+  file from a computer-account-restricted share and applies a local ACL limited
+  to SYSTEM and Administrators before writing its contents.
 - `tests/fixtures/ocs-inventory-sample.xml`: synthetic fixture only; not a
   captured OCS Agent output.
 - `tests/test_ocs_inventory_adapter.php`: parser and 76-field contract tests.
@@ -37,20 +40,23 @@ Configure `security.ocs_device_secrets` as a map from exact device ID to a
 unique high-entropy secret, and `security.ocs_device_bindings` as a map from
 device ID to an exact `hostname`, existing `asset_tag`, and at least one of
 `serial_number` or `mac_address`. The endpoint rejects XML unless all configured
-identity values match. Do not use one shared key for all clients. On each
-client, provision these machine-level environment variables through a secure
-device-specific mechanism (not a plaintext SYSVOL script):
-
-- `ITSM_OCS_DEVICE_ID`
-- `ITSM_OCS_DEVICE_SECRET`
-- `ITSM_INVENTORY_TOKEN` (the existing Inventory API token)
+identity values match. Do not use one shared key for all clients. Do not store secrets in machine environment variables: ordinary local
+users can read those values. Instead, place a separate `COMPUTERNAME.ini` file
+for each device on a secure share whose ACL grants read access only to that
+computer account and administrators. The file contains `device_id`,
+`device_secret` (at least 64 hexadecimal characters), and `inventory_token`.
+Set the non-secret machine variable `ITSM_OCS_CREDENTIAL_ROOT` to the share
+directory. The GPO startup script invokes `Provision-OCSCredentials.ps1`, which
+copies the file to ProgramData, restricts its ACL to SYSTEM and Administrators,
+and only then writes the secret values. The collector reads that protected
+local file; it does not read credentials from environment variables.
 
 The adapter endpoint URL and existing Inventory API URL must both use HTTPS
 with certificate validation. Windows 7 clients must have a .NET Framework
 version exposing TLS 1.2 and the corresponding Windows updates; the collector
 fails fast if TLS 1.2 is unavailable. Do not use `AllowInsecureHttp` in production.
-Set the non-secret machine environment variables `ITSM_OCS_ADAPTER_ENDPOINT`
-and `ITSM_INVENTORY_ENDPOINT` through Group Policy Preferences. The GPO startup
+Set the non-secret machine environment variables `ITSM_OCS_ADAPTER_ENDPOINT`,
+`ITSM_INVENTORY_ENDPOINT`, and `ITSM_OCS_CREDENTIAL_ROOT` through Group Policy Preferences. The GPO startup
 script installs the standalone Agent (with `/NO_SERVICE`) and invokes
 `Configure-OCSInventory-Task.ps1`, which creates a daily Scheduled Task at a stable per-device time between 01:00 and 04:59
 under Local SYSTEM. The task runs the collector outside user logon and appends
