@@ -17,11 +17,17 @@ if (($AdapterEndpoint.Scheme -ne 'https' -or $InventoryEndpoint.Scheme -ne 'http
     throw 'ارسال اطلاعات فقط از طریق HTTPS مجاز است.'
 }
 if (-not (Test-Path -LiteralPath $OcsExecutable -PathType Leaf)) { throw 'فایل OCSInventory.exe پیدا نشد.' }
-$deviceId = [Environment]::GetEnvironmentVariable('ITSM_OCS_DEVICE_ID', 'Machine')
-$deviceSecret = [Environment]::GetEnvironmentVariable('ITSM_OCS_DEVICE_SECRET', 'Machine')
-$inventoryToken = [Environment]::GetEnvironmentVariable('ITSM_INVENTORY_TOKEN', 'Machine')
+$credentialPath = Join-Path $env:ProgramData 'Ticket-HardwareInventory\device-credentials.ini'
+if (-not (Test-Path -LiteralPath $credentialPath -PathType Leaf)) {
+    throw 'فایل اعتبارنامه محافظت‌شده دستگاه پیدا نشد؛ Provision-OCSCredentials.ps1 را اجرا کنید.'
+}
+$credentialText = [IO.File]::ReadAllText($credentialPath)
+$credentials = ConvertFrom-StringData $credentialText
+$deviceId = [string]$credentials['device_id']
+$deviceSecret = [string]$credentials['device_secret']
+$inventoryToken = [string]$credentials['inventory_token']
 if ([string]::IsNullOrWhiteSpace($deviceId) -or [string]::IsNullOrWhiteSpace($deviceSecret) -or [string]::IsNullOrWhiteSpace($inventoryToken)) {
-    throw 'شناسه و کلید اختصاصی دستگاه و توکن Inventory باید به‌صورت امن در سطح Machine provision شوند.'
+    throw 'مقادیر فایل اعتبارنامه دستگاه ناقص است.'
 }
 
 $work = Join-Path $env:ProgramData 'Ticket-HardwareInventory\OCS'
