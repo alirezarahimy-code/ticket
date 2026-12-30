@@ -60,8 +60,9 @@ OCS Agent به‌صورت Standalone روی کلاینت اجرا می‌شود 
 ## Agent و Collector قدیمی
 
 - Agent اختصاصی .NET با نام سرویس TicketHardwareInventory، Agent رسمی OCS نیست. GPO جدید آن را خودکار حذف نمی‌کند.
-- پس از موفقیت پایلوت و دریافت حداقل دو Snapshot معتبر از هر گروه ویندوزی، می‌توان Uninstall-LegacyHardwareInventoryAgent.ps1 را روی کلاینت‌های تأییدشده اجرا کرد. گزینه -PurgeData را تا پایان بررسی صف SQLite و نیاز به Rollback استفاده نکنید.
-- Collector قدیمی client-agent/Collect-Inventory.ps1، ابزار tools/collect_server_inventory.ps1 و API قدیمی api/inventory.php هنوز به گردش کار قدیمی صفحه Assets وابسته‌اند. در این نسخه حذف نمی‌شوند؛ حذف آن‌ها فقط پس از انتقال کامل صفحات و مسیرهای قدیمی و اثبات عدم وابستگی مجاز است.
+- پس از موفقیت پایلوت و دریافت حداقل دو Snapshot معتبر از هر گروه ویندوزی، اسکریپت client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1 را روی کلاینت‌های تأییدشده اجرا کنید. گزینه -PurgeData را تا پایان بررسی صف SQLite و نیاز به Rollback استفاده نکنید.
+- برای حذف فایل‌های سمت سرور Agent اختصاصی و Worker قدیمی، پس از پذیرش OCS و تهیه پشتیبان، ابزار tools/cleanup-legacy-hwi-agent.php را با --backup-dir خارج از Web Root و --confirm=remove-legacy-agent اجرا کنید. این ابزار Collector قدیمی Assets را حذف نمی‌کند.
+- Collector قدیمی Assets یعنی client-agent/Collect-Inventory.ps1، tools/collect_server_inventory.ps1، api/inventory.php و asset-profile.php حفظ می‌شوند تا صفحات قدیمی Assets از کار نیفتند. حذف آن‌ها فقط پس از انتقال و آزمون کامل آن گردش کار مجاز است.
 
 ## محدودیت پذیرش
 
