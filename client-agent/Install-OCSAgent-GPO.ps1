@@ -29,20 +29,7 @@ try {
     } else {
         $setup = Join-Path $scriptRoot 'x86\OCS-NG-Windows-Agent-Setup.exe'
     }
-    $programFilesCandidates = @()
-    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) { $programFilesCandidates += $env:ProgramFiles }
-    if ($is64) {
-        $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-        if (-not [string]::IsNullOrWhiteSpace($pf86)) { $programFilesCandidates += $pf86 }
-    }
-    $ocsExe = ''
-    foreach ($programFilesPath in $programFilesCandidates) {
-        $candidate = Join-Path $programFilesPath 'OCS Inventory Agent\OCSInventory.exe'
-        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $ocsExe = $candidate; break }
-    }
-    if ($ocsExe -eq '' -and $programFilesCandidates.Count -gt 0) {
-        $ocsExe = Join-Path $programFilesCandidates[0] 'OCS Inventory Agent\OCSInventory.exe'
-    }
+    $ocsExe = Join-Path $env:ProgramFiles 'OCS Inventory Agent\OCSInventory.exe'
     if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw ('نصب‌کننده OCS برای معماری این رایانه پیدا نشد: ' + $setup) }
 
     $installedVersion = ''
