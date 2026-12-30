@@ -38,7 +38,7 @@ foreach ($expectedMigrations as $migration) {
     }
 }
 $requiredFiles = [
-    'VERSION','hardware-inventory.php','api/hardware-inventory.php','api/ocs-adapter.php',
+    'VERSION','index.php','hardware-inventory.php','api/hardware-inventory.php','api/ocs-adapter.php',
     'modules/hardware-inventory/.htaccess','modules/hardware-inventory/Page.php',
     'modules/hardware-inventory/Views.php','modules/hardware-inventory/Dashboard.php',
     'modules/hardware-inventory/Handover.php','modules/hardware-inventory/ExtractionReadiness.php',
@@ -61,6 +61,12 @@ foreach ($requiredFiles as $relative) {
 }
 if (trim((string) file_get_contents($stage . '/files/VERSION')) !== '1.63.13') {
     throw new RuntimeException('Staged VERSION does not match package manifest.');
+}
+$frontController = (string) file_get_contents($stage . '/files/index.php');
+if (!str_contains($frontController, "modules/hardware-inventory/LegacyRoutes.php")
+    || !str_contains($frontController, 'hwi_redirect_retired_route();')
+    || !str_contains($frontController, "'hardware-inventory.php'")) {
+    throw new RuntimeException('The repaired front controller does not preserve legacy inventory bookmarks and the independent module link.');
 }
 
 /* Negative tests: the official updater must reject unsupported bases and incomplete ZIPs. */
