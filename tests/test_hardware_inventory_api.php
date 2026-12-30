@@ -267,6 +267,19 @@ try {
     [$status, $body] = $send($agentUuid, $oldToken, $payload());
     $assert('unexpired previous token is accepted during rollback grace', $status === 200 && ($body['acknowledged'] ?? false) === true);
 
+    $ocsToken = 'hwi-ocs-test-' . str_repeat('e', 40);
+    $pdo->prepare('INSERT INTO hardware_inventory_ocs_credentials(agent_id,token_hash,token_label,is_enabled) VALUES(?,?,?,1)')
+        ->execute([$agentId, hash('sha256', $ocsToken), 'OCS integration']);
+    [$status, $body] = $send($agentUuid, $ocsToken, $payload());
+    $assert('separate OCS credential can submit snapshots for the same device', $status === 200 && ($body['acknowledged'] ?? false) === true);
+    [$status, $body] = $send($agentUuid, $token, $payload());
+    $assert('OCS credential provisioning does not invalidate the existing Ticket Agent token', $status === 200 && ($body['acknowledged'] ?? false) === true);
+    $oldOcsToken = 'old-hwi-ocs-token-' . str_repeat('f', 40);
+    $pdo->prepare('INSERT INTO hardware_inventory_ocs_previous_tokens(agent_id,token_hash,expires_at) VALUES(?,?,DATE_ADD(NOW(), INTERVAL 7 DAY))')
+        ->execute([$agentId, hash('sha256', $oldOcsToken)]);
+    [$status, $body] = $send($agentUuid, $oldOcsToken, $payload());
+    $assert('unexpired previous OCS token is accepted during rollback grace', $status === 200 && ($body['acknowledged'] ?? false) === true);
+
     $rateUuid = '22222222-3333-4444-8555-666666666666';
     $rateToken = 'hwi-rate-' . str_repeat('d', 48);
     $pdo->prepare('INSERT INTO hardware_inventory_agents(agent_uuid,token_hash,token_label,is_enabled) VALUES(?,?,?,1)')
