@@ -36,7 +36,7 @@ ocs_check('device is explicitly classified as a Windows client', ($inventory['co
 ocs_check('BIOS serial maps to machine identity serial', ($inventory['serial_number'] ?? '') === 'BIOS-SERIAL-001');
 ocs_check('CPU model and core count are mapped', ($automatic['cpu_model'] ?? '') === 'Example CPU 8-Core' && ($automatic['cpu_cores'] ?? '') === '8');
 ocs_check('RAM total is mapped without changing profile schema', (int) ($inventory['memory_mb'] ?? 0) === 16384);
-ocs_check('OCS memory module capacity is converted from MB to bytes', (int) ($inventory['memory_modules'][0]['Capacity'] ?? 0) === 8589934592);
+ocs_check('OCS memory module capacity is converted from MB to bytes', (int) ($inventory['hardware']['memory_modules'][0]['Capacity'] ?? 0) === 8589934592);
 ocs_check('decimal OCS disk sizes are rounded, not concatenated', ocs_inventory_number('42949.67296') === 42950);
 ocs_check('disk model and serial are mapped', ($automatic['disk1_model'] ?? '') === 'Example SSD 512GB' && ($automatic['disk1_serial'] ?? '') === 'DISK-SERIAL-001');
 ocs_check('motherboard identity is mapped', ($automatic['motherboard_serial'] ?? '') === 'BOARD-TEST-001');
