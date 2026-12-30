@@ -143,7 +143,13 @@ try {
         $removed[] = $target['relative'];
     }
 } catch (Throwable $e) {
-    hwi_cleanup_fail('Partial cleanup failure. The complete pre-cleanup backup is available at ' . $zipPath . '. Error: ' . $e->getMessage());
+    $restore = new ZipArchive();
+    $restored = $restore->open($zipPath) === true;
+    if ($restored) {
+        $restored = $restore->extractTo($appRoot);
+        $restore->close();
+    }
+    hwi_cleanup_fail('Cleanup failed. Automatic restore ' . ($restored ? 'completed' : 'could not be confirmed') . '; backup retained at ' . $zipPath . '. Error: ' . $e->getMessage());
 }
 
 echo 'Backup: ' . $zipPath . PHP_EOL;
