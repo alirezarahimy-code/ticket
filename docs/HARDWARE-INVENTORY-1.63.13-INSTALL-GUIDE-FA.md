@@ -103,7 +103,7 @@ ORG را با NetBIOS Domain واقعی جایگزین کنید. ابزار بر
 1. وجود OCS Agent و نسخه 2.11.0.1 را کنترل کنید.
 2. وجود Scheduled Task با نام Ticket OCS Hardware Inventory را کنترل کنید.
 3. لاگ gpo-install.log و ocs-collector.log را بررسی کنید.
-4. در Ticket، همان Agent را باز کنید و Snapshot جدید، زمان دریافت، CPU، RAM، BIOS Serial، Disk Serial، MAC و IP را کنترل کنید.
+4. در Ticket، همان Agent را باز کنید و Snapshot جدید، زمان دریافت، CPU، RAM، BIOS Serial، Disk Serial، BIOS Asset Tag (فقط اگر شماره اموال قبلاً خالی بوده)، MAC و IP را کنترل کنید.
 5. حداقل دو برداشت متوالی بگیرید و ۲۵ فیلد دستی را قبل و بعد مقایسه کنید.
 6. یک بار ارتباط API را موقتاً قطع کنید؛ XML باید در outbox باقی بماند و پس از بازگشت ارتباط ارسال شود.
 
