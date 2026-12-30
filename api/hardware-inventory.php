@@ -248,7 +248,7 @@ try {
     $s->execute([$agentId, $captured, $payloadHash, $raw]);
     $snapshotId = (int) $pdo->lastInsertId();
 
-    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");
+    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=COALESCE(NULLIF(hostname,''),?),machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");
     $u->execute([$safeHostname, $machineGuid, $agentId]);
 
     $event = $pdo->prepare('INSERT INTO hardware_inventory_events(agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES(?,?,?,?,?)');
