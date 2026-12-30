@@ -103,6 +103,11 @@ foreach ($requiredTables as $table) {
     }
 }
 
+$directoryColumns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='hardware_inventory_agents'")->fetchAll(PDO::FETCH_COLUMN);
+foreach (['directory_domain', 'directory_search_base_dn'] as $column) {
+    if (!in_array($column, $directoryColumns, true)) throw new RuntimeException("Missing Agent directory-scope column: {$column}");
+}
+
 $deploymentIndexes = $pdo->query('SHOW INDEX FROM hardware_inventory_deployment_jobs')->fetchAll(PDO::FETCH_COLUMN, 2);
 if (!in_array('idx_hwi_deploy_job_hostname_status', $deploymentIndexes, true)) {
     throw new RuntimeException('Deployment active-host lookup index is missing. Existing indexes: ' . implode(', ', array_unique($deploymentIndexes)));
