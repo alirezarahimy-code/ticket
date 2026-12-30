@@ -28,7 +28,7 @@ try {
         $setup = Join-Path $scriptRoot 'x64\OCS-NG-Windows-Agent-Setup.exe'
         $ocsExe = Join-Path $env:ProgramFiles 'OCS Inventory Agent\OCSInventory.exe'
     } else {
-        $setup = Join-Path $PSScriptRoot 'x86\OCS-NG-Windows-Agent-Setup.exe'
+        $setup = Join-Path $scriptRoot 'x86\OCS-NG-Windows-Agent-Setup.exe'
         $ocsExe = Join-Path $env:ProgramFiles 'OCS Inventory Agent\OCSInventory.exe'
     }
     if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw ('نصب‌کننده OCS برای معماری این رایانه پیدا نشد: ' + $setup) }
@@ -46,9 +46,9 @@ try {
         if ($installedVersion -notmatch '^2\.11\.0\.1') { throw ('نسخه نصب‌شده OCS مورد انتظار نیست: ' + $installedVersion) }
     }
 
-    $provision = Join-Path $PSScriptRoot 'Provision-OCSCredentials.ps1'
-    $configure = Join-Path $PSScriptRoot 'Configure-OCSInventory-Task.ps1'
-    $collector = Join-Path $PSScriptRoot 'Collect-OCSInventory.ps1'
+    $provision = Join-Path $scriptRoot 'Provision-OCSCredentials.ps1'
+    $configure = Join-Path $scriptRoot 'Configure-OCSInventory-Task.ps1'
+    $collector = Join-Path $scriptRoot 'Collect-OCSInventory.ps1'
     foreach ($file in @($provision,$configure,$collector)) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw ('فایل لازم پیدا نشد: ' + $file) } }
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $provision -SourcePath $credentialSource
