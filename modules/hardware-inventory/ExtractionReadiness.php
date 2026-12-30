@@ -73,9 +73,13 @@ function hwi_extraction_readiness(): array
         } else {
             $https = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
         }
-        $checks[] = ['اتصال HTTPS این صفحه', $https ? 'ok' : 'fail',
-            $https ? 'اتصال HTTPS برقرار است.' : 'Setup و دانلود Agent فقط از HTTPS معتبر مجاز است؛ ابتدا گواهی TLS را نصب کنید.',
-            $https ? '' : 'server_install_tls'];
+        if ($https) {
+            $checks[] = ['اتصال HTTPS این صفحه', 'ok', 'اتصال HTTPS برقرار است.', ''];
+        } else {
+            $checks[] = ['اتصال HTTPS این صفحه', 'warn',
+                'این صفحه با HTTP باز شده است؛ برای استفاده از HTTPS، نشانی https:// را باز کنید یا گواهی TLS را نصب کنید (دکمهٔ فعال‌سازی).',
+                'server_install_tls'];
+        }
     }
 
     // --- port 443 listening on this server (inbound on server) ---
@@ -115,12 +119,12 @@ function hwi_extraction_readiness(): array
 
     // --- Agent → server outbound 443 (from targets) ---
     $checks[] = ['پورت ۴۴۳ خروجی از مقصد به سرور', 'warn',
-        'رایانه‌های مقصد باید بتوانند به پورت TCP 443 سرور متصل شوند (معمولاً outbound پیش‌فرض باز است). اگر شبکه outbound را محدود می‌کند، قانون فایروال برای مقصد→سرور:443 را باز کنید.',
-        ''];
+        'رایانه‌های مقصد باید بتوانند به پورت TCP 443 سرور متصل شوند (معمولاً outbound پیش‌فرض باز است). اگر شبکه outbound را محدود می‌کند، از صفحهٔ «اسکن دامنه» ← آماده‌سازی قانون فایروال مقصد→سرور:443 را باز کنید.',
+        'link:index.php?page=settings#domain-scan'];
 
     // --- WinRM on targets (inbound on targets, TCP 5985) ---
     $checks[] = ['WinRM روی رایانه‌های مقصد (TCP 5985)', 'warn',
-        'پورت TCP 5985 باید روی هر رایانه باز و WinRM فعال باشد. روی مقصد اجرا کنید: Enable-PSRemoting -Force و باز کردن فایروال Windows Remote Management. برای فعال‌سازی راه‌دور از صفحهٔ «اسکن دامنه» ← آماده‌سازی استفاده کنید.',
+        'پورت TCP 5985 باید روی هر رایانه باز و WinRM فعال باشد. دکمهٔ «فعال‌سازی» صفحهٔ آماده‌سازی را باز می‌کند تا WinRM را از راه دور روی مقصدها فعال کنید.',
         'link:index.php?page=settings#domain-scan'];
 
     // --- SMB on targets (inbound on targets, TCP 445) ---
@@ -135,13 +139,13 @@ function hwi_extraction_readiness(): array
 
     // --- Dynamic RPC range on targets (optional, for DCOM) ---
     $checks[] = ['محدودهٔ Dynamic RPC روی مقصد (۴۹۱۵۲–۶۵۵۳۵)', 'warn',
-        'در صورت استفاده از DCOM، محدودهٔ Dynamic RPC باید از IP سرور مجاز باشد (پیش‌فرض ویندوز ۴۹۱۵۲–۶۵۵۳۵). اگر فقط WinRM استفاده می‌کنید، این مورد لازم نیست.',
-        ''];
+        'در صورت استفاده از DCOM، محدودهٔ Dynamic RPC باید از IP سرور مجاز باشد (پیش‌فرض ویندوز ۴۹۱۵۲–۶۵۵۳۵). اگر فقط WinRM استفاده می‌کنید، این مورد لازم نیست. آماده‌سازی از صفحهٔ «اسکن دامنه» انجام می‌شود.',
+        'link:index.php?page=settings#domain-scan'];
 
     // --- TLS cert trust on targets ---
     $checks[] = ['اعتماد به گواهی روی مقصد', 'warn',
-        'در استقرار خودکار، گواهی ریشه سرور روی مقصد توزیع می‌شود؛ اگر نصب دستی انجام می‌دهید، گواهی را در Trusted Root نصب کنید.',
-        ''];
+        'در استقرار خودکار، گواهی ریشه سرور روی مقصد توزیع می‌شود؛ برای فعال‌سازی راه‌دور از صفحهٔ «اسکن دامنه» ← آماده‌سازی استفاده کنید.',
+        'link:index.php?page=settings#domain-scan'];
 
     // --- LDAP / AD connectivity (server → DC) ---
     $ldapHost = '';
@@ -167,7 +171,7 @@ function hwi_extraction_readiness(): array
     if ($ldapHost === '') {
         $checks[] = ['اتصال LDAP به کنترلر دامنه', $ldapEnabled ? 'fail' : 'warn',
             'کنترلر دامنه در تنظیمات LDAP وارد نشده است. برای دریافت فهرست رایانه‌ها، آدرس DC، Base DN و حساب سرویس را در تنظیمات سامانه وارد کنید.',
-            ''];
+            'link:index.php?page=settings#ldap-sync'];
     } else {
         $ldapOpen = false;
         $ls = @stream_socket_client('tcp://' . $ldapHost . ':' . $ldapPort, $le, $ler, 2);
@@ -179,7 +183,7 @@ function hwi_extraction_readiness(): array
             $ldapOpen
                 ? 'پورت ' . $ldapPort . ' روی ' . $ldapHost . ' پاسخ می‌دهد.'
                 : 'پورت ' . $ldapPort . ' روی ' . $ldapHost . ' پاسخ نمی‌دهد؛ فایروال/شبکهٔ بین سرور و DC را بررسی کنید.',
-            ''];
+            'link:index.php?page=settings#ldap-sync'];
     }
 
     return $checks;

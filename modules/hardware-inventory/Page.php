@@ -571,11 +571,6 @@ function hardware_inventory_render_page(): never
         }
         if ($hwiAction === 'server_open_https_port') {
             require_permission('hardware_inventory.manage');
-            if (!hwi_is_https()) {
-                flash('error', 'تغییر فایروال سرور فقط از اتصال HTTPS مجاز است.');
-                header('Location: hardware-inventory.php?view=settings', true, 303);
-                exit;
-            }
             try {
                 $portResult = hwi_server_open_https_port();
                 hwi_audit_log($viewer, 'hardware_inventory_server_port_opened', [
@@ -591,11 +586,6 @@ function hardware_inventory_render_page(): never
         }
         if ($hwiAction === 'server_install_tls') {
             require_permission('hardware_inventory.manage');
-            if (!hwi_is_https()) {
-                flash('error', 'نصب گواهی TLS فقط از اتصال HTTPS مجاز است.');
-                header('Location: hardware-inventory.php?view=settings', true, 303);
-                exit;
-            }
             try {
                 $tlsInput = trim((string) ($_POST['tls_host'] ?? ''));
                 if ($tlsInput === '') {
@@ -623,11 +613,6 @@ function hardware_inventory_render_page(): never
         }
         if ($hwiAction === 'server_sign_agent') {
             require_permission('hardware_inventory.manage');
-            if (!hwi_is_https()) {
-                flash('error', 'امضای Agent فقط از اتصال HTTPS مجاز است.');
-                header('Location: hardware-inventory.php?view=settings', true, 303);
-                exit;
-            }
             try {
                 $signResult = hwi_server_sign_agent();
                 $signThumbprint = strtoupper((string) ($signResult['thumbprint'] ?? ''));
