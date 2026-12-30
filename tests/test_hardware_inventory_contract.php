@@ -330,6 +330,7 @@ $check('all eight independent module tabs are registered', str_contains($views, 
 $check('dashboard and handover pages remain separate module views', str_contains($dashboardView, 'function hwi_dashboard_data') && str_contains($handoverView, 'function hwi_handover_context'));
 $check('OCS is the visible AD/GPO enrollment path without removing the full computer page', str_contains($page, 'prepare_ocs_gpo_selected') && str_contains($page, 'OCS Inventory NG') && str_contains($page, 'hardware_inventory_render_page'));
 $check('OCS adapter enforces trusted HTTPS, HMAC, nonce replay protection and per-agent rate limit', str_contains($ocsAdapter, 'hwi_proxy_request_is_https') && str_contains($ocsAdapter, 'hash_hmac') && str_contains($ocsAdapter, 'nonce_replayed') && str_contains($ocsAdapter, 'hwi_rate_limit'));
+$check('OCS credentials are isolated from the existing Ticket Agent token lifecycle', str_contains($ocsAdapter, 'hardware_inventory_ocs_credentials') && str_contains($ocsAdapter, 'hardware_inventory_ocs_previous_tokens') && str_contains($api, 'hardware_inventory_ocs_credentials') && str_contains($api, "asset_tag=COALESCE(NULLIF(asset_tag,"));
 $check('OCS parser maps disk serial and asset tag while the API only fills an empty asset tag', str_contains($ocsParser, "'SerialNumber'") && str_contains($ocsParser, "'asset_tag'") && str_contains($api, "asset_tag=COALESCE(NULLIF(asset_tag,"));
 echo "Hardware Inventory contract: {$checks} checks; " . count($failures) . " failures.\n";
 foreach ($failures as $failure) echo "FAIL: {$failure}\n";
