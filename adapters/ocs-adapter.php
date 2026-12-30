@@ -223,10 +223,13 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
             'root/SecurityCenter2|AntiVirusProduct' => null,
         ];
         foreach ($statusMap as $key => $count) {
+            // OCS XML has no per-WMI-query success metadata. An absent section is
+            // therefore unknown, not proof that the hardware category is empty.
+            $hasRows = $count !== null && $count > 0;
             $collectionStatus[$key] = [
-                'ok' => $count !== null,
-                'count' => (int) ($count ?? 0),
-                'attempted' => $count !== null,
+                'ok' => $count === null ? null : $hasRows,
+                'count' => $count === null ? null : (int) $count,
+                'attempted' => $hasRows,
                 'last_attempt_source' => 'ocs-2.x',
             ];
         }
@@ -317,6 +320,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
         $inventory = inventory_apply_powershell_data(inventory_base_inventory(), $data);
         $inventory['reported_hostname'] = $computerName;
         $inventory['hostname'] = $computerName;
+        $inventory['computer_type'] = 'Windows client';
         $inventory['serial_number'] = (string) ($data['bios'][0]['SerialNumber'] ?? '');
         $inventory['ip_address'] = $ipAddress;
         $inventory['mac_address'] = $macAddress;
