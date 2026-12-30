@@ -150,6 +150,8 @@ if (!is_array($binding)) {
 }
 $expectedHostname = trim((string) ($binding['hostname'] ?? ''));
 $expectedAssetTag = trim((string) ($binding['asset_tag'] ?? ''));
+$expectedSerial = trim((string) ($binding['serial_number'] ?? ''));
+$expectedMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($binding['mac_address'] ?? '')) ?? '');
 if ($expectedAssetTag === '' || preg_match('/^[A-Za-z0-9_-]{1,100}$/', $expectedAssetTag) !== 1) {
     ocs_api_reply(403, ['ok' => false, 'error' => 'قالب شماره شناسنامه در اتصال دستگاه معتبر نیست.']);
 }
@@ -173,8 +175,6 @@ if ($boundAssetId <= 0 || strcasecmp($storedHostname, $expectedHostname) !== 0
     || ($configuredMac !== '' && $storedMac !== $configuredMac)) {
     ocs_api_reply(409, ['ok' => false, 'error' => 'اتصال تنظیم‌شده با هویت رکورد موجود در شناسنامه یکسان نیست.']);
 }
-$expectedSerial = trim((string) ($binding['serial_number'] ?? ''));
-$expectedMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($binding['mac_address'] ?? '')) ?? '');
 $actualHostname = trim((string) ($result['metadata']['hostname'] ?? ''));
 $actualSerial = trim((string) ($payload['serial_number'] ?? ''));
 $actualMac = strtoupper(preg_replace('/[^A-Fa-f0-9]/', '', (string) ($payload['mac_address'] ?? '')) ?? '');
