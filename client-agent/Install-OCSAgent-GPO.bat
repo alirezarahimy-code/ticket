@@ -1,32 +1,30 @@
 @echo off
 setlocal EnableExtensions
-rem OCS 2.x is installed as a standalone executable; no OCS service is registered.
-rem Deploy the signed, internally approved x86/x64 installers from SYSVOL.
+rem Run as Computer Startup script (Local SYSTEM).
+rem The official 2.11.0.1 release assets are ZIP archives. Extract each ZIP
+rem administratively and place its OCS-NG-Windows-Agent-Setup.exe here:
+rem   x86\OCS-NG-Windows-Agent-Setup.exe
+rem   x64\OCS-NG-Windows-Agent-Setup.exe
+rem Never place per-device secrets in SYSVOL.
 set "BASE=%~dp0"
-set "AGENT32=%ProgramFiles(x86)%\OCS Inventory Agent\OCSInventory.exe"
+set "AGENT32=%ProgramFiles%\OCS Inventory Agent\OCSInventory.exe"
 set "AGENT64=%ProgramFiles%\OCS Inventory Agent\OCSInventory.exe"
-set "SETUP32=%BASE%OCS-Windows-Agent-2.11.0.1_x86.exe"
-set "SETUP64=%BASE%OCS-Windows-Agent-2.11.0.1_x64.exe"
-if exist "%AGENT64%" goto :ready64
-if exist "%AGENT32%" goto :ready32
+set "SETUP32=%BASE%x86\OCS-NG-Windows-Agent-Setup.exe"
+set "SETUP64=%BASE%x64\OCS-NG-Windows-Agent-Setup.exe"
+if exist "%AGENT32%" goto :done
 if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
+  set "AGENT64=%ProgramFiles%\OCS Inventory Agent\OCSInventory.exe"
+  if exist "%AGENT64%" goto :done
   if not exist "%SETUP64%" exit /b 21
   "%SETUP64%" /S /NOSPLASH /NO_SERVICE /NO_SYSTRAY /NOTAG
-  if errorlevel 1 exit /b %errorlevel%
-  if exist "%AGENT64%" goto :ready64
-) else (
-  if not exist "%SETUP32%" exit /b 22
-  "%SETUP32%" /S /NOSPLASH /NO_SERVICE /NO_SYSTRAY /NOTAG
-  if errorlevel 1 exit /b %errorlevel%
-  if exist "%AGENT32%" goto :ready32
+  if errorlevel 1 exit /b 22
+  if exist "%AGENT64%" goto :done
+  exit /b 23
 )
-exit /b 23
-:ready64
-set "AGENT=%AGENT64%"
-goto :run
-:ready32
-set "AGENT=%AGENT32%"
-:run
-rem Actual collection/upload is scheduled separately after per-device credentials
-rem and the endpoint have been provisioned. Do not put a shared secret in SYSVOL.
+if not exist "%SETUP32%" exit /b 24
+"%SETUP32%" /S /NOSPLASH /NO_SERVICE /NO_SYSTRAY /NOTAG
+if errorlevel 1 exit /b 25
+if exist "%AGENT32%" goto :done
+exit /b 26
+:done
 exit /b 0
