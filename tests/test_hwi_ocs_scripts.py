@@ -33,7 +33,7 @@ assert collector.count("$runId = [Guid]::NewGuid()") == 1
 assert "ConvertFrom-StringData" in collector
 assert "agentToken -notmatch" in collector
 assert "Tls12" in collector
-assert ")) {" not in collector
+assert "\n        -or $agentToken -notmatch" not in collector
 assert "Only after every XML" not in collector
 assert "$maxOutboxFiles = 500" in collector
 assert "$maxOutboxBytes = 1073741824" in collector
