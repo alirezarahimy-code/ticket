@@ -361,6 +361,11 @@ jobs:
         with:
           php-version: '8.2'
           extensions: pdo_mysql, zip
+      - name: Download the published Windows Agent for embedding in the update ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: hardware-inventory-agent-win-x64
+          path: artifacts/agent-win-x64
       - name: Assemble Ticket update package
         shell: bash
         run: |
@@ -420,6 +425,10 @@ jobs:
             mkdir -p "$stage/files/$(dirname "$file")"
             cp "$file" "$stage/files/$file"
           done
+          # Embed the compiled x64 Agent at the exact runtime path used by the deployment queue.
+          agent_target="$stage/files/modules/hardware-inventory/agent/publish/win-x64"
+          mkdir -p "$agent_target"
+          cp -a artifacts/agent-win-x64/. "$agent_target/"
           cat > "$stage/manifest.json" <<'JSON'
           {
             "name": "ticket-hardware-inventory-profile",
@@ -460,12 +469,18 @@ jobs:
               "modules/hardware-inventory/agent/install.ps1", "modules/hardware-inventory/agent/deploy-via-smb.ps1",
               "modules/hardware-inventory/agent/publish-win-x64.ps1",
               "modules/hardware-inventory/agent/uninstall.ps1",
+              "modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.exe",
+              "modules/hardware-inventory/agent/publish/win-x64/HardwareInventory.Agent.pdb",
+              "modules/hardware-inventory/agent/publish/win-x64/README-FA.md",
+              "modules/hardware-inventory/agent/publish/win-x64/appsettings.json",
+              "modules/hardware-inventory/agent/publish/win-x64/install.ps1",
+              "modules/hardware-inventory/agent/publish/win-x64/uninstall.ps1",
               "tools/create-hardware-inventory-agent.php", "tools/manage-hardware-inventory-agent.php",
               "tools/maintain-hardware-inventory.php",
               "tools/run-hardware-inventory-deployment-worker.php",
               "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-047 are retained for compatibility with the 1.63.12 baseline and skipped when already registered; 1.63.13 applies the new migrations 048, 049, 050 and 052. Migration 049 adds the durable per-device deployment queue, 050 stores Agent directory scope, and 052 adds switch metadata tables. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "The compiled Windows x64 Agent and its runtime files are embedded directly in this Ticket update ZIP at files/modules/hardware-inventory/agent/publish/win-x64; no manual server-side copy from a second package is required. Install on a 1.63.12 system using the built-in update installer. Migrations 043-047 are retained for compatibility with the 1.63.12 baseline and skipped when already registered; 1.63.13 applies the new migrations 048, 049, 050 and 052. Migration 049 adds the durable per-device deployment queue, 050 stores Agent directory scope, and 052 adds switch metadata tables. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
@@ -489,26 +504,17 @@ jobs:
           mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.12.sql"
           unset MYSQL_PWD
           HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip "$RUNNER_TEMP/system-update-base.php"
-      - name: Download the published Windows Agent into the unified delivery
-        uses: actions/download-artifact@v4
-        with:
-          name: hardware-inventory-agent-win-x64
-          path: artifacts/agent-win-x64
       - name: Assemble one complete delivery bundle
         shell: bash
         run: |
           set -euo pipefail
           delivery=artifacts/ticket-hardware-inventory-1.63.13-r27-complete
-          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
+          mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs"
           cp artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip "$delivery/01-ticket-update/"
           (cd "$delivery/01-ticket-update" && sha256sum ticket-hardware-inventory-1.63.13-r27-update.zip > ticket-hardware-inventory-1.63.13-r27-update.zip.sha256 && sha256sum -c ticket-hardware-inventory-1.63.13-r27-update.zip.sha256)
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
-          cp -a artifacts/agent-win-x64/. "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64/"
-          cp modules/hardware-inventory/agent/install.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/install.ps1"
-          cp modules/hardware-inventory/agent/deploy-via-smb.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/deploy-via-smb.ps1"
-          cat > "$delivery/04-server-agent-payload/README-FA.txt" <<'EOF'
-          برای فعال‌سازی نصب خودکار Agent از داخل ماژول، پوشه modules موجود در این مسیر را در ریشه نصب سامانه Ticket کپی/ادغام کنید؛ مسیر نهایی باید modules/hardware-inventory/agent/publish/win-x64 باشد. این عملیات فایل‌های PHP یا VERSION را تغییر نمی‌دهد.
-          EOF
+          # The update ZIP contains the server-side Agent payload at its runtime path.
+          # The separate 02-agent folder is only for standalone client installation.
           cp docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md "$delivery/03-docs/"
           cp docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md "$delivery/03-docs/"
           cp modules/hardware-inventory/README-FA.md "$delivery/03-docs/HARDWARE-INVENTORY-README-FA.md"
