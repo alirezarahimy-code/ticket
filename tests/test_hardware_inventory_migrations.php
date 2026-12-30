@@ -50,7 +50,17 @@ $migrations = [
     'migrations/054-hardware-inventory-ocs-credentials.sql',
 ];
 
+$legacyOcsAgentId = 0;
+$legacyOcsHash = hash('sha256', 'r27-ocs-token-before-separation');
+$legacyTicketHash = hash('sha256', 'ticket-agent-token-before-r27-ocs');
 foreach ($migrations as $path) {
+    if ($path === 'migrations/054-hardware-inventory-ocs-credentials.sql') {
+        $legacyInsert = $pdo->prepare("INSERT INTO hardware_inventory_agents (agent_uuid,token_hash,token_label,hostname,is_enabled) VALUES (?,?,?,?,1)");
+        $legacyInsert->execute(['99999999-8888-4777-8666-555555555555', $legacyOcsHash, 'OCS GPO: LEGACY-W7', 'LEGACY-W7']);
+        $legacyOcsAgentId = (int) $pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens(agent_id,token_hash,expires_at) VALUES(?,?,DATE_ADD(NOW(), INTERVAL 7 DAY))')
+            ->execute([$legacyOcsAgentId, $legacyTicketHash]);
+    }
     $sql = file_get_contents($root . '/' . $path);
     if (!is_string($sql)) {
         throw new RuntimeException("Cannot read migration: {$path}");
@@ -61,6 +71,24 @@ foreach ($migrations as $path) {
             $pdo->exec($statement);
         }
     }
+}
+
+// Migration 054 must split the old r27 OCS hash from the Ticket Agent hash.
+$legacyAgent = $pdo->prepare('SELECT token_hash,token_label FROM hardware_inventory_agents WHERE id=?');
+$legacyAgent->execute([$legacyOcsAgentId]);
+$legacyAgentRow = $legacyAgent->fetch(PDO::FETCH_ASSOC);
+$legacyOcsCredential = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_credentials WHERE agent_id=?');
+$legacyOcsCredential->execute([$legacyOcsAgentId]);
+if (!is_array($legacyAgentRow)
+    || !hash_equals($legacyTicketHash, (string) $legacyAgentRow['token_hash'])
+    || (string) $legacyAgentRow['token_label'] !== 'Ticket Agent (restored from pre-OCS token)'
+    || !hash_equals($legacyOcsHash, (string) $legacyOcsCredential->fetchColumn())) {
+    throw new RuntimeException('Migration 054 did not split the r27 OCS token from the existing Ticket Agent token.');
+}
+$oldGraceCount = $pdo->prepare('SELECT COUNT(*) FROM hardware_inventory_previous_tokens WHERE agent_id=?');
+$oldGraceCount->execute([$legacyOcsAgentId]);
+if ((int) $oldGraceCount->fetchColumn() !== 0) {
+    throw new RuntimeException('Migration 054 left shared old OCS grace hashes in the Ticket Agent token table.');
 }
 
 // Re-running the module migrations must be safe.
