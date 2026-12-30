@@ -69,6 +69,8 @@ $eventCandidates->execute([$eventCutoff]);
 $nonceCandidates = $pdo->prepare('SELECT COUNT(*) FROM hardware_inventory_nonces WHERE seen_at < ?');
 $nonceCandidates->execute([$nonceCutoff]);
 $previousTokenCandidates = $pdo->query('SELECT COUNT(*) FROM hardware_inventory_previous_tokens WHERE expires_at < NOW()');
+$ocsPreviousTable = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='hardware_inventory_ocs_previous_tokens'")->fetchColumn() > 0;
+$ocsPreviousTokenCandidates = $ocsPreviousTable ? $pdo->query('SELECT COUNT(*) FROM hardware_inventory_ocs_previous_tokens WHERE expires_at < NOW()') : null;
 $rateLimitCandidates = $pdo->query('SELECT COUNT(*) FROM hardware_inventory_rate_limits WHERE window_started_at < NOW() - INTERVAL 1 DAY');
 $noteCandidates = $noteCutoff !== null ? $pdo->prepare('SELECT COUNT(*) FROM hardware_inventory_notes WHERE created_at < ?') : null;
 if ($noteCandidates) $noteCandidates->execute([$noteCutoff]);
@@ -82,6 +84,7 @@ $counts = [
     'events' => (int) $eventCandidates->fetchColumn(),
     'nonces' => (int) $nonceCandidates->fetchColumn(),
     'previous_tokens' => (int) $previousTokenCandidates->fetchColumn(),
+    'ocs_previous_tokens' => $ocsPreviousTokenCandidates ? (int) $ocsPreviousTokenCandidates->fetchColumn() : 0,
     'rate_limits' => (int) $rateLimitCandidates->fetchColumn(),
     'notes' => $noteCandidates ? (int) $noteCandidates->fetchColumn() : 0,
     'tags' => $tagCandidates ? (int) $tagCandidates->fetchColumn() : 0,
@@ -91,7 +94,8 @@ echo "Hardware Inventory retention plan\n";
 echo "Snapshots older than {$options['snapshots-days']} days (preserve latest {$options['keep-latest']} per device): {$counts['snapshots']}\n";
 echo "Events older than {$options['events-days']} days: {$counts['events']}\n";
 echo "Nonces older than {$options['nonces-days']} days: {$counts['nonces']}\n";
-echo "Expired previous tokens: {$counts['previous_tokens']}\n";
+echo "Expired previous Ticket Agent tokens: {$counts['previous_tokens']}\n";
+echo "Expired previous OCS tokens: {$counts['ocs_previous_tokens']}\n";
 echo "Rate-limit windows older than 1 day: {$counts['rate_limits']}\n";
 echo "Old notes (0=preserve): {$counts['notes']}\n";
 echo "Old tags (0=preserve): {$counts['tags']}\n";
@@ -102,7 +106,7 @@ if (!$options['execute']) {
     exit(0);
 }
 
-$deleted = ['snapshots' => 0, 'events' => 0, 'nonces' => 0, 'previous_tokens' => 0, 'rate_limits' => 0, 'notes' => 0, 'tags' => 0, 'profiles' => 0];
+$deleted = ['snapshots' => 0, 'events' => 0, 'nonces' => 0, 'previous_tokens' => 0, 'ocs_previous_tokens' => 0, 'rate_limits' => 0, 'notes' => 0, 'tags' => 0, 'profiles' => 0];
 $deleteBatches = static function (PDO $pdo, string $sql, array $params, string $key) use (&$deleted, $options): void {
     do {
         $pdo->beginTransaction();
@@ -137,9 +141,10 @@ $deleteBatches($pdo, $snapshotDelete, [':cutoff' => $snapshotCutoff, ':keep' => 
 $deleteBatches($pdo, "DELETE FROM hardware_inventory_events WHERE received_at < ? LIMIT {$options['batch-size']}", [$eventCutoff], 'events');
 $deleteBatches($pdo, "DELETE FROM hardware_inventory_nonces WHERE seen_at < ? LIMIT {$options['batch-size']}", [$nonceCutoff], 'nonces');
 $deleteBatches($pdo, "DELETE FROM hardware_inventory_previous_tokens WHERE expires_at < NOW() LIMIT {$options['batch-size']}", [], 'previous_tokens');
+if ($ocsPreviousTable) $deleteBatches($pdo, "DELETE FROM hardware_inventory_ocs_previous_tokens WHERE expires_at < NOW() LIMIT {$options['batch-size']}", [], 'ocs_previous_tokens');
 $deleteBatches($pdo, "DELETE FROM hardware_inventory_rate_limits WHERE window_started_at < NOW() - INTERVAL 1 DAY LIMIT {$options['batch-size']}", [], 'rate_limits');
 if ($noteCutoff !== null) $deleteBatches($pdo, "DELETE FROM hardware_inventory_notes WHERE created_at < ? LIMIT {$options['batch-size']}", [$noteCutoff], 'notes');
 if ($tagCutoff !== null) $deleteBatches($pdo, "DELETE FROM hardware_inventory_tags WHERE created_at < ? LIMIT {$options['batch-size']}", [$tagCutoff], 'tags');
 if ($profileCutoff !== null) $deleteBatches($pdo, "DELETE FROM hardware_inventory_profiles WHERE updated_at < ? LIMIT {$options['batch-size']}", [$profileCutoff], 'profiles');
 
-echo "Deleted: snapshots={$deleted['snapshots']}, events={$deleted['events']}, nonces={$deleted['nonces']}, previous_tokens={$deleted['previous_tokens']}, rate_limits={$deleted['rate_limits']}, notes={$deleted['notes']}, tags={$deleted['tags']}, profiles={$deleted['profiles']}\n";
+echo "Deleted: snapshots={$deleted['snapshots']}, events={$deleted['events']}, nonces={$deleted['nonces']}, previous_tokens={$deleted['previous_tokens']}, ocs_previous_tokens={$deleted['ocs_previous_tokens']}, rate_limits={$deleted['rate_limits']}, notes={$deleted['notes']}, tags={$deleted['tags']}, profiles={$deleted['profiles']}\n";
