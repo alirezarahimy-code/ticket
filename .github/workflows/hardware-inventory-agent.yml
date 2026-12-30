@@ -5,14 +5,21 @@ on:
       - 'arena/hardware-inventory-1.63.13'
       - 'arena/hardware-inventory-1.63.13-hardening'
       - 'arena/hardware-inventory-1.63.13-finalization'
+      - 'arena/hardware-inventory-1.63.13-ocs-r27'
     tags:
-      - 'hardware-inventory-1.63.13'
+      - 'hardware-inventory-1.63.13-r27-ocs'
     paths:
       - 'modules/hardware-inventory/**'
       - 'modules/hardware-inventory/README-FA.md'
       - 'modules/hardware-inventory/agent/README-FA.md'
       - '.env.example'
       - 'api/hardware-inventory.php'
+      - 'api/ocs-adapter.php'
+      - 'modules/hardware-inventory/OcsXmlAdapter.php'
+      - 'client-agent/**'
+      - 'tools/provision-ocs-gpo.php'
+      - 'tests/test_hwi_ocs_adapter.php'
+      - 'tests/fixtures/ocs-agent-2.11-sample.xml'
       - 'system-update.php'
       - 'index.php'
       - 'lib/render.php'
@@ -299,11 +306,6 @@ jobs:
           Copy-Item modules/hardware-inventory/agent/install.ps1 artifacts/hardware-inventory/win-x64/install.ps1
           Copy-Item modules/hardware-inventory/agent/uninstall.ps1 artifacts/hardware-inventory/win-x64/uninstall.ps1
           Copy-Item modules/hardware-inventory/agent/README-FA.md artifacts/hardware-inventory/win-x64/README-FA.md
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hardware-inventory-agent-win-x64
-          path: artifacts/hardware-inventory/win-x64/
-          if-no-files-found: error
 
   update-package:
     needs: [contract, mariadb-migrations, mysql57-compatibility, full-app-smoke, windows-agent]
@@ -334,6 +336,8 @@ jobs:
             .env.example
             README.md
             api/hardware-inventory.php
+            api/ocs-adapter.php
+            client-agent
             index.php
             lib/render.php
             schema.sql
@@ -346,10 +350,13 @@ jobs:
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
+            tools/provision-ocs-gpo.php
             tools/run-hardware-inventory-deployment-worker.php
             VERSION
             system-update.php
             tests/test_hwi_release_package.php
+            tests/test_hwi_ocs_adapter.php
+            tests/fixtures/ocs-agent-2.11-sample.xml
             tests/test_hwi_updater_base_apply.php
             tests/test_hwi_updater_rollback.php
             tools/hardware-inventory
@@ -357,7 +364,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_mysql, zip
+          extensions: pdo_mysql, zip, dom, xml
       - name: Download and verify official OCS Windows Agent 2.11.0.1 archives
         shell: bash
         run: |
@@ -384,6 +391,10 @@ jobs:
               target.write_bytes(data)
               print(arch, matches[0], "->", target, "bytes", len(data))
           PY
+      - name: Validate OCS XML mapping and manual field isolation
+        run: php tests/test_hwi_ocs_adapter.php
+      - name: Validate OCS client deployment scripts
+        run: python3 tests/test_hwi_ocs_scripts.py
       - name: Assemble Ticket update package
         shell: bash
         run: |
