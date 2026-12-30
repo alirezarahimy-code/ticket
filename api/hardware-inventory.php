@@ -199,6 +199,7 @@ try {
     }
 
     $providedHash = hash('sha256', $token);
+    $authKind = 'ticket_agent';
     $tokenValid = hash_equals((string) $agent['token_hash'], $providedHash);
     if (!$tokenValid) {
         $previous = $pdo->prepare('SELECT token_hash FROM hardware_inventory_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
@@ -208,6 +209,30 @@ try {
                 $tokenValid = true;
                 break;
             }
+        }
+    }
+    if (!$tokenValid) {
+        // OCS has a distinct credential lifecycle. Rotating OCS must not invalidate
+        // the established .NET Ticket Agent installed on the same computer.
+        $ocsCredentialQuery = $pdo->prepare('SELECT token_hash,is_enabled FROM hardware_inventory_ocs_credentials WHERE agent_id=? LIMIT 1 FOR UPDATE');
+        $ocsCredentialQuery->execute([(int) $agent['id']]);
+        $ocsCredential = $ocsCredentialQuery->fetch(PDO::FETCH_ASSOC);
+        $tokenValid = is_array($ocsCredential)
+            && (int) ($ocsCredential['is_enabled'] ?? 0) === 1
+            && is_string($ocsCredential['token_hash'] ?? null)
+            && hash_equals((string) $ocsCredential['token_hash'], $providedHash);
+        if (!$tokenValid) {
+            $ocsPrevious = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
+            $ocsPrevious->execute([(int) $agent['id']]);
+            foreach ($ocsPrevious->fetchAll(PDO::FETCH_COLUMN) as $previousHash) {
+                if (is_string($previousHash) && hash_equals($previousHash, $providedHash)) {
+                    $tokenValid = true;
+                    $authKind = 'ocs_agent';
+                    break;
+                }
+            }
+        } else {
+            $authKind = 'ocs_agent';
         }
     }
     if (!$tokenValid) {
@@ -246,9 +271,13 @@ try {
 
     $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),asset_tag=COALESCE(NULLIF(asset_tag,''),NULLIF(?,'')),last_seen_at=NOW() WHERE id=?");
     $u->execute([$safeHostname, $machineGuid, $assetTag, $agentId]);
+    if ($authKind === 'ocs_agent') {
+        $pdo->prepare('UPDATE hardware_inventory_ocs_credentials SET last_seen_at=NOW() WHERE agent_id=?')->execute([$agentId]);
+    }
 
+    $eventType = $authKind === 'ocs_agent' ? 'snapshot_received_ocs' : 'snapshot_received';
     $event = $pdo->prepare('INSERT INTO hardware_inventory_events(agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES(?,?,?,?,?)');
-    $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), 'snapshot_received', date('Y-m-d H:i:s'), json_encode(['snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash], JSON_UNESCAPED_SLASHES)]);
+    $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), $eventType, date('Y-m-d H:i:s'), json_encode(['snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash], JSON_UNESCAPED_SLASHES)]);
     $pdo->commit();
 
     /* Keep Request Center's «سیستم مرتبط» list current; never fail the ingest for it. */
