@@ -74,7 +74,7 @@ if (abs(time() - (int) $timestamp) > 300) {
 
 try {
     $pdo->beginTransaction();
-    $find = $pdo->prepare('SELECT id,hostname,token_hash,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
+    $find = $pdo->prepare('SELECT id,hostname,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
     $find->execute([$agentUuid]);
     $agent = $find->fetch(PDO::FETCH_ASSOC);
     if (!$agent || (int) ($agent['is_enabled'] ?? 0) !== 1) {
@@ -83,11 +83,18 @@ try {
         hwi_ocs_reply(401, ['ok'=>false,'error'=>'agent_unauthorized']);
     }
 
+    // OCS uses its own credential row; it must never rotate or impersonate the
+    // existing x64 Ticket Agent token for the same computer.
     $providedHash = hash('sha256', $token);
-    $tokenValid = is_string($agent['token_hash'] ?? null)
-        && hash_equals((string) $agent['token_hash'], $providedHash);
+    $credentialQuery = $pdo->prepare('SELECT token_hash,is_enabled FROM hardware_inventory_ocs_credentials WHERE agent_id=? LIMIT 1 FOR UPDATE');
+    $credentialQuery->execute([(int) $agent['id']]);
+    $ocsCredential = $credentialQuery->fetch(PDO::FETCH_ASSOC);
+    $tokenValid = is_array($ocsCredential)
+        && (int) ($ocsCredential['is_enabled'] ?? 0) === 1
+        && is_string($ocsCredential['token_hash'] ?? null)
+        && hash_equals((string) $ocsCredential['token_hash'], $providedHash);
     if (!$tokenValid) {
-        $previous = $pdo->prepare('SELECT token_hash FROM hardware_inventory_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
+        $previous = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
         $previous->execute([(int) $agent['id']]);
         foreach ($previous->fetchAll(PDO::FETCH_COLUMN) as $previousHash) {
             if (is_string($previousHash) && hash_equals($previousHash, $providedHash)) {
