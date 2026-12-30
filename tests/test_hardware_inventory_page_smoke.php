@@ -153,6 +153,20 @@ try {
         throw new RuntimeException('Independent Hardware Inventory dashboard tab did not render: HTTP ' . $dashboardStatus . '. ' . substr($dashboardHtml,0,1000));
     }
 
+    $tabChecks = [
+        'handover' => 'فرم تحویل',
+        'guide' => 'پاسخ کوتاه به پرسش‌های رایج',
+        'reports' => 'گزارش',
+        'audit' => 'تاریخچه',
+        'settings' => 'اتصال OCS Inventory NG',
+    ];
+    foreach ($tabChecks as $tab => $expectedText) {
+        [$tabStatus,$tabHtml] = $fetch('view=' . $tab);
+        if ($tabStatus !== 200 || !str_contains($tabHtml, $expectedText)) {
+            throw new RuntimeException('Independent Hardware Inventory tab ' . $tab . ' did not render expected content: HTTP ' . $tabStatus . '. ' . substr($tabHtml,0,1000));
+        }
+    }
+
     [$detailStatus,$detailHtml] = $fetch('id=' . $agentId);
     if ($detailStatus !== 200
         || !str_contains($detailHtml,'شناسنامه کامل دستگاه')
@@ -167,7 +181,7 @@ try {
     $q->execute([$agentId]);
     if ((int)$q->fetchColumn() !== 1) throw new RuntimeException('Opening the detail page did not write the expected audit event.');
 
-    echo "Hardware Inventory PHP page smoke: list and detail routes rendered from MariaDB; dashboard, software inventory, profile, snapshot history and audit sections verified.\n";
+    echo "Hardware Inventory PHP page smoke: list and detail routes rendered from MariaDB; all eight tabs, software inventory, profile, snapshot history and audit sections verified.\n";
 } finally {
     proc_terminate($process);
     proc_close($process);
