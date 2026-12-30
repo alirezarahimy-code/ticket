@@ -14,6 +14,8 @@ on:
       - 'tests/test_ocs_inventory_adapter.php'
       - 'tests/fixtures/ocs-inventory-sample.xml'
       - 'docs/hardware-inventory/OCS-INTEGRATION.md'
+      - 'tools/build_ocs_inventory_update.py'
+      - 'tests/test_ocs_agent_deployment.py'
 
 jobs:
   adapter-contract:
@@ -33,3 +35,5 @@ jobs:
           php -l tests/test_ocs_inventory_adapter.php
       - name: Existing 76-field profile and OCS adapter contract
         run: php tests/test_ocs_inventory_adapter.php
+      - name: OCS Windows deployment contract
+        run: python3 tests/test_ocs_agent_deployment.py
