@@ -6,7 +6,7 @@
 
 ## ساختار کامل ماژول
 
-نقطهٔ ورود مستقل `hardware-inventory.php` و تمام فایل‌های `modules/hardware-inventory` همراه بسته هستند. هشت تب ماژول:
+نقطهٔ ورود مستقل `hardware-inventory.php` و تمام فایل‌های `modules/hardware-inventory` همراه بسته هستند. فایل `index.php` نیز از همان مبنای r26 بازگردانده شده است؛ `LegacyRoutes.php` نشانی‌های قدیمی `index.php?page=inventory` و `index.php?page=hardware-inventory` را به صفحهٔ مستقل هدایت می‌کند و نام میزبان جست‌وجوشده را در انتقال حفظ می‌کند. هشت تب ماژول:
 
 1. داشبورد
 2. رایانه‌ها و شناسنامه
