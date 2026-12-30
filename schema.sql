@@ -1636,7 +1636,9 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     ('1.63.12', '046-hardware-inventory-security-hardening.sql'),
     ('1.63.12', '047-hardware-inventory-independent-permissions.sql'),
     ('1.63.13', '048-hardware-inventory-view-permission-dependency.sql'),
-    ('1.63.13', '049-hardware-inventory-deployment-queue.sql');
+    ('1.63.13', '049-hardware-inventory-deployment-queue.sql'),
+    ('1.63.13', '050-hardware-inventory-agent-directory-scope.sql'),
+    ('1.63.13', '052-hardware-inventory-switches.sql');
 
 
 
@@ -1692,6 +1694,7 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_agents (
  asset_tag VARCHAR(100) NULL, hostname VARCHAR(190) NULL, machine_guid VARCHAR(100) NULL,
  token_hash CHAR(64) NOT NULL, token_label VARCHAR(120) NOT NULL DEFAULT 'agent',
  is_enabled TINYINT(1) NOT NULL DEFAULT 1, last_seen_at DATETIME NULL,
+ directory_domain VARCHAR(190) NULL, directory_search_base_dn VARCHAR(1000) NULL,
  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  PRIMARY KEY (id), UNIQUE KEY uq_hwi_agent_uuid (agent_uuid),
@@ -1846,4 +1849,29 @@ CREATE TABLE IF NOT EXISTS hardware_inventory_deployment_jobs (
     KEY idx_hwi_deploy_job_hostname_status (hostname, status),
     CONSTRAINT fk_hwi_deploy_job_batch FOREIGN KEY (batch_id) REFERENCES hardware_inventory_deployment_batches(id) ON DELETE CASCADE,
     CONSTRAINT fk_hwi_deploy_job_agent FOREIGN KEY (agent_id) REFERENCES hardware_inventory_agents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Hardware Inventory switch inventory metadata (Migration 052).
+CREATE TABLE IF NOT EXISTS hardware_inventory_switch_links (
+    mac VARCHAR(12) NOT NULL,
+    ip VARCHAR(45) NOT NULL DEFAULT '',
+    switch_name VARCHAR(255) NOT NULL DEFAULT '',
+    switch_ip VARCHAR(45) NOT NULL DEFAULT '',
+    switch_port VARCHAR(255) NOT NULL DEFAULT '',
+    switch_port_desc VARCHAR(255) NOT NULL DEFAULT '',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (mac),
+    KEY idx_hwi_switch_links_switch (switch_ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hardware_inventory_switches (
+    switch_ip VARCHAR(45) NOT NULL,
+    community VARCHAR(128) NOT NULL DEFAULT '',
+    version TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    system_name VARCHAR(255) NOT NULL DEFAULT '',
+    system_description VARCHAR(512) NOT NULL DEFAULT '',
+    last_seen_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (switch_ip)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
