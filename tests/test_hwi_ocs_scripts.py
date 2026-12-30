@@ -12,6 +12,7 @@ task = read("client-agent/Configure-OCSInventory-Task.ps1")
 uninstall = read("client-agent/Uninstall-OCSAgent.ps1")
 legacy_uninstall = read("client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1")
 adapter = read("api/ocs-adapter.php")
+provisioner = read("tools/provision-ocs-gpo.php")
 
 assert "#requires -Version 2.0" in collector
 assert "OCSInventory.exe" in collector or "OcsExecutable" in collector
@@ -59,8 +60,9 @@ assert "PurgeData" in uninstall
 assert "PurgeData" in legacy_uninstall
 assert "hardware_inventory_ocs_previous_tokens" in adapter
 assert "hardware_inventory_ocs_credentials" in adapter
-assert "hardware_inventory_ocs_credentials" in provision
-assert "UPDATE hardware_inventory_agents SET token_hash" not in provision
+assert "hardware_inventory_ocs_credentials" in provisioner
+assert "hardware_inventory_ocs_previous_tokens" in provisioner
+assert "UPDATE hardware_inventory_agents SET token_hash" not in provisioner
 assert "agent_hostname_binding_mismatch" in adapter
 assert "hwi_ocs_parse_xml" in adapter
 
