@@ -75,7 +75,7 @@ $where = "WHERE is_enabled=1 AND hostname IS NOT NULL AND TRIM(hostname)<>''";
 $params = [];
 if (!$allEnabled) {
     $placeholders = implode(',', array_fill(0, count($hosts), '?'));
-    $where .= ' AND (LOWER(hostname) IN (' . $placeholders . ') OR LOWER(SUBSTRING_INDEX(hostname, ".", 1)) IN (' . $placeholders . '))';
+    $where .= " AND (LOWER(hostname) IN ($placeholders) OR LOWER(SUBSTRING_INDEX(hostname, '.', 1)) IN ($placeholders))";
     $params = array_merge(array_keys($hosts), array_keys($hosts));
 }
 $query = $pdo->prepare('SELECT id,agent_uuid,hostname,token_hash FROM hardware_inventory_agents ' . $where . ' ORDER BY hostname,id');
