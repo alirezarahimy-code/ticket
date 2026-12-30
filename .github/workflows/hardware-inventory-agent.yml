@@ -501,7 +501,7 @@ jobs:
           delivery=artifacts/ticket-hardware-inventory-1.63.13-r27-complete
           mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
           cp artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip "$delivery/01-ticket-update/"
-          cp artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip.sha256 "$delivery/01-ticket-update/"
+          (cd "$delivery/01-ticket-update" && sha256sum ticket-hardware-inventory-1.63.13-r27-update.zip > ticket-hardware-inventory-1.63.13-r27-update.zip.sha256 && sha256sum -c ticket-hardware-inventory-1.63.13-r27-update.zip.sha256)
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
           cp -a artifacts/agent-win-x64/. "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64/"
           cp modules/hardware-inventory/agent/install.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/install.ps1"
