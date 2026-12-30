@@ -1,0 +1,291 @@
+name: Hardware Inventory full-module OCS repair
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/hwi-ocs-preserve-full-module
+    paths:
+      - 'hardware-inventory.php'
+      - 'api/hardware-inventory.php'
+      - 'api/ocs-adapter.php'
+      - 'modules/hardware-inventory/**'
+      - 'client-agent/**'
+      - 'tools/provision-ocs-gpo.php'
+      - 'migrations/049-hardware-inventory-search-index.sql'
+      - 'migrations/050-hardware-inventory-handovers.sql'
+      - 'migrations/052-hardware-inventory-switches.sql'
+      - 'migrations/053-hardware-inventory-core.sql'
+      - 'tests/test_hardware_inventory_contract.php'
+      - 'tests/test_hardware_inventory_migrations.php'
+      - 'tests/test_hardware_inventory_api.php'
+      - 'tests/test_hardware_inventory_page_smoke.php'
+      - 'tests/test_hardware_inventory_full_app_smoke.php'
+      - 'tests/test_hwi_ocs_adapter.php'
+      - 'tests/test_hwi_ocs_scripts.py'
+      - 'tests/test_hwi_release_package.php'
+      - 'docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md'
+      - '.github/workflows/hardware-inventory-ocs-full-repair.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hwi-ocs-repair-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  php-and-database-tests:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: hwi_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      HWI_DB_HOST: 127.0.0.1
+      HWI_DB_PORT: 3306
+      HWI_DB_USER: root
+      HWI_DB_PASSWORD: root
+      HWI_DB_NAME: hwi_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: dom,xml,mbstring,pdo_mysql,mysqli,zip
+      - name: PHP syntax checks for full module and OCS adapter
+        run: |
+          set -euo pipefail
+          php -l hardware-inventory.php
+          php -l api/hardware-inventory.php
+          php -l api/ocs-adapter.php
+          php -l tools/provision-ocs-gpo.php
+          find modules/hardware-inventory -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l tests/test_hardware_inventory_contract.php
+          php -l tests/test_hwi_ocs_adapter.php
+          php -l tests/test_hwi_release_package.php
+      - name: Verify exact 76-field model and full module contract
+        run: php tests/test_hardware_inventory_contract.php
+      - name: Verify OCS XML mapping and manual-field isolation
+        run: php tests/test_hwi_ocs_adapter.php
+      - name: Verify OCS GPO and Windows PowerShell script constraints
+        run: |
+          python3 tests/test_hwi_ocs_scripts.py
+      - name: Apply module migrations twice and verify complete schema
+        run: php tests/test_hardware_inventory_migrations.php
+      - name: Exercise authenticated API, HMAC, replay, rate limits and revocation
+        run: php tests/test_hardware_inventory_api.php
+      - name: Render full computer list and profile detail against MariaDB
+        run: php tests/test_hardware_inventory_page_smoke.php
+      - name: Exercise standalone route and full Ticket bootstrap
+        run: php tests/test_hardware_inventory_full_app_smoke.php
+
+  windows-script-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse every OCS PowerShell script
+        shell: pwsh
+        run: |
+          $scripts = @(
+            "client-agent/Collect-OCSInventory.ps1",
+            "client-agent/Configure-OCSInventory-Task.ps1",
+            "client-agent/Install-OCSAgent-GPO.ps1",
+            "client-agent/Provision-OCSCredentials.ps1",
+            "client-agent/Test-OCSAgent-Deployment.ps1",
+            "client-agent/Uninstall-OCSAgent.ps1",
+            "client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1"
+          )
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; throw "PowerShell parse failed: $script" }
+          }
+
+  build-repair-package:
+    needs: [php-and-database-tests, windows-script-parse]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: dom,xml,pdo_mysql,zip
+      - name: Download and verify official OCS Agent 2.11.0.1 x86/x64 archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/ocs/x86 artifacts/ocs/x64
+          curl -L --fail --retry 3 "https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x86.zip" -o artifacts/ocs/OCS-Windows-Agent-2.11.0.1_x86.zip
+          curl -L --fail --retry 3 "https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x64.zip" -o artifacts/ocs/OCS-Windows-Agent-2.11.0.1_x64.zip
+          echo "c665f2a9f2f1ed29744b80c950af6f64eb6608f7af05016b22d34bb45a6234b6  artifacts/ocs/OCS-Windows-Agent-2.11.0.1_x86.zip" | sha256sum -c -
+          echo "50273e19eddd63eb235dfba9114411e16a38ea6f5fdb96cec151a3769c449d01  artifacts/ocs/OCS-Windows-Agent-2.11.0.1_x64.zip" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          root = Path("artifacts/ocs")
+          for arch in ("x86", "x64"):
+              archive = root / ("OCS-Windows-Agent-2.11.0.1_" + arch + ".zip")
+              with zipfile.ZipFile(archive) as z:
+                  bad = z.testzip()
+                  if bad:
+                      raise SystemExit("OCS archive CRC error: " + bad)
+                  matches = [n for n in z.namelist() if not n.endswith("/") and n.lower().endswith(".exe") and "setup" in Path(n).name.lower()]
+                  if len(matches) != 1:
+                      raise SystemExit("Expected exactly one OCS Setup EXE for " + arch + ": " + repr(matches))
+                  data = z.read(matches[0])
+              if not data.startswith(b"MZ"):
+                  raise SystemExit("Extracted OCS Setup is not a Windows PE executable: " + arch)
+              target = root / arch / "OCS-NG-Windows-Agent-Setup.exe"
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(data)
+              print(arch, matches[0], "->", target, "bytes", len(data))
+          PY
+      - name: Assemble complete HWI repair update with every module page
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/hwi-ocs-repair"
+          mkdir -p "$stage/files" "$stage/migrations" artifacts
+          printf '1.63.13\n' > "$stage/files/VERSION"
+
+          # Standalone module entrypoint and the complete independent module source.
+          cp hardware-inventory.php "$stage/files/"
+          cp api/hardware-inventory.php "$stage/files/api-hardware-inventory.php"
+          mkdir -p "$stage/files/api"
+          cp api/hardware-inventory.php "$stage/files/api/hardware-inventory.php"
+          cp api/ocs-adapter.php "$stage/files/api/ocs-adapter.php"
+          cp -a modules/hardware-inventory "$stage/files/modules/"
+
+          # OCS client, scripts and embedded official x86/x64 setup executables.
+          mkdir -p "$stage/files/client-agent"
+          cp client-agent/Collect-OCSInventory.ps1 "$stage/files/client-agent/"
+          cp client-agent/Configure-OCSInventory-Task.ps1 "$stage/files/client-agent/"
+          cp client-agent/Install-OCSAgent-GPO.ps1 "$stage/files/client-agent/"
+          cp client-agent/Provision-OCSCredentials.ps1 "$stage/files/client-agent/"
+          cp client-agent/Test-OCSAgent-Deployment.ps1 "$stage/files/client-agent/"
+          cp client-agent/Uninstall-OCSAgent.ps1 "$stage/files/client-agent/"
+          cp client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1 "$stage/files/client-agent/"
+          mkdir -p "$stage/files/client-agent/x86" "$stage/files/client-agent/x64" "$stage/files/client-agent/upstream"
+          cp artifacts/ocs/x86/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x86/"
+          cp artifacts/ocs/x64/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x64/"
+          cp artifacts/ocs/OCS-Windows-Agent-2.11.0.1_x86.zip "$stage/files/client-agent/upstream/"
+          cp artifacts/ocs/OCS-Windows-Agent-2.11.0.1_x64.zip "$stage/files/client-agent/upstream/"
+
+          # Module-owned operations and legacy rollback tools.
+          mkdir -p "$stage/files/tools"
+          cp tools/provision-ocs-gpo.php "$stage/files/tools/"
+          cp tools/create-hardware-inventory-agent.php "$stage/files/tools/"
+          cp tools/manage-hardware-inventory-agent.php "$stage/files/tools/"
+          cp tools/maintain-hardware-inventory.php "$stage/files/tools/"
+          cp tools/run-hardware-inventory-deployment-worker.php "$stage/files/tools/"
+          cp -a tools/hardware-inventory "$stage/files/tools/"
+
+          # Persian runbooks and third-party notices.
+          mkdir -p "$stage/files/docs/third-party" "$stage/files/docs/hardware-inventory"
+          cp docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md "$stage/files/docs/"
+          cp docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md "$stage/files/docs/"
+          cp docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md "$stage/files/docs/"
+          cp docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md "$stage/files/docs/hardware-inventory/"
+          cp docs/third-party/OCS-Windows-Agent-LICENSE-2.11.0.1.txt "$stage/files/docs/third-party/"
+          cp modules/hardware-inventory/THIRD-PARTY-NOTICES.md "$stage/files/modules/hardware-inventory/"
+
+          # Only the not-yet-applied cumulative migrations for the installed 1.63.13 repair.
+          migrations=(
+            "049-hardware-inventory-search-index.sql"
+            "050-hardware-inventory-handovers.sql"
+            "052-hardware-inventory-switches.sql"
+            "053-hardware-inventory-core.sql"
+          )
+          for migration in "${migrations[@]}"; do
+            cp "migrations/$migration" "$stage/migrations/$migration"
+            mkdir -p "$stage/files/migrations"
+            cp "migrations/$migration" "$stage/files/migrations/$migration"
+          done
+
+          python3 - "$stage" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          stage = Path(sys.argv[1])
+          files_root = stage / "files"
+          files = sorted(p.relative_to(files_root).as_posix() for p in files_root.rglob("*") if p.is_file())
+          hashes = {name: hashlib.sha256((files_root / name).read_bytes()).hexdigest() for name in files}
+          migrations = [
+              "049-hardware-inventory-search-index.sql",
+              "050-hardware-inventory-handovers.sql",
+              "052-hardware-inventory-switches.sql",
+              "053-hardware-inventory-core.sql",
+          ]
+          manifest = {
+              "name": "ticket-hardware-inventory-1.63.13-r28-ocs-repair",
+              "version": "1.63.13",
+              "requires_version": "1.63.13",
+              "title": "ترمیم کامل ماژول مستقل شناسنامه فنی و اتصال OCS",
+              "description": "Restore the complete eight-tab Hardware Inventory workspace and embed official OCS Inventory NG Windows Agent 2.11.0.1 x86/x64.",
+              "migrations": migrations,
+              "files": files,
+              "sha256": hashes,
+              "notes": {
+                  "profile_contract": "76 fields: 51 automatic and 25 manual",
+                  "ui": "Standalone hardware-inventory.php plus complete Page, Views, Dashboard, Handover, Export, Diagnostics and Settings",
+                  "collector": "OCS Inventory NG 2.11.0.1 Standalone XML; no OCS Server required",
+                  "manual_fields": "Manual profile values are stored separately and are never overwritten by OCS ingestion",
+                  "legacy": "The old Ticket Agent and legacy Assets Collector are not removed by this repair package"
+              }
+          }
+          (stage / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip" manifest.json migrations files)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip > artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip.sha256
+      - name: Validate package with the actual installed updater reader and extractor
+        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip
+      - name: Build complete delivery bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          delivery=artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete
+          mkdir -p "$delivery/01-update" "$delivery/02-guides"
+          cp artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip "$delivery/01-update/"
+          cp artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip.sha256 "$delivery/01-update/"
+          cp docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md "$delivery/02-guides/"
+          cp docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md "$delivery/02-guides/"
+          cp docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md "$delivery/02-guides/"
+          cp modules/hardware-inventory/README-FA.md "$delivery/02-guides/"
+          cat > "$delivery/DELIVERY-MANIFEST.json" <<JSON
+          {
+            "product": "Ticket Hardware Inventory",
+            "version": "1.63.13",
+            "revision": "r28-ocs-full-module-repair",
+            "base_version": "1.63.13",
+            "source_branch": "arena/8b25ac53-ticket",
+            "repair_branch": "${GITHUB_REF_NAME}",
+            "commit": "${GITHUB_SHA}",
+            "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
+            "profile_fields": {"total": 76, "automatic": 51, "manual": 25},
+            "module_tabs": ["dashboard", "computers", "handover", "guide", "software", "reports", "audit", "settings"],
+            "agent": "OCS Inventory NG Windows Agent 2.11.0.1 x86/x64, standalone XML",
+            "ocs_server_required": false,
+            "legacy_custom_agent_removed": false,
+            "legacy_assets_collector_removed": false,
+            "main_branch_modified": false
+          }
+          JSON
+          (cd "$delivery" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd artifacts && zip -qr ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip > artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete
+          path: |
+            artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip
+            artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip.sha256
+            artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete/
+          if-no-files-found: error
