@@ -47,6 +47,7 @@ $runnerLines = @(
 )
 [IO.File]::WriteAllLines($runner, $runnerLines, [Text.Encoding]::ASCII)
 
+# The deterministic host-specific time spreads a large AD fleet across the quiet window.
 $taskName = 'Ticket OCS Hardware Inventory'
 $taskAction = '"' + $runner + '"'
 & schtasks.exe /Create /TN $taskName /SC DAILY /ST $TaskTime /RU SYSTEM /RL HIGHEST /TR $taskAction /F | Out-Null
