@@ -26,10 +26,22 @@ try {
     $is64 = ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'AMD64')
     if ($is64) {
         $setup = Join-Path $scriptRoot 'x64\OCS-NG-Windows-Agent-Setup.exe'
-        $ocsExe = Join-Path $env:ProgramFiles 'OCS Inventory Agent\OCSInventory.exe'
     } else {
         $setup = Join-Path $scriptRoot 'x86\OCS-NG-Windows-Agent-Setup.exe'
-        $ocsExe = Join-Path $env:ProgramFiles 'OCS Inventory Agent\OCSInventory.exe'
+    }
+    $programFilesCandidates = @()
+    if ($is64) {
+        $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+        if (-not [string]::IsNullOrWhiteSpace($pf86)) { $programFilesCandidates += $pf86 }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) { $programFilesCandidates += $env:ProgramFiles }
+    $ocsExe = ''
+    foreach ($programFilesPath in $programFilesCandidates) {
+        $candidate = Join-Path $programFilesPath 'OCS Inventory Agent\OCSInventory.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $ocsExe = $candidate; break }
+    }
+    if ($ocsExe -eq '' -and $programFilesCandidates.Count -gt 0) {
+        $ocsExe = Join-Path $programFilesCandidates[0] 'OCS Inventory Agent\OCSInventory.exe'
     }
     if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw ('نصب‌کننده OCS برای معماری این رایانه پیدا نشد: ' + $setup) }
 
