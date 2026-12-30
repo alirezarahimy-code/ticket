@@ -32,6 +32,7 @@ foreach (asset_profile_sections() as $section) {
 ocs_check('profile still has exactly 76 fields', count($automaticKeys) + count($manualKeys) === 76);
 ocs_check('profile still has 51 automatic and 25 manual fields', count($automaticKeys) === 51 && count($manualKeys) === 25);
 ocs_check('hostname maps from OCS HARDWARE/NAME', ($inventory['hostname'] ?? '') === 'WS-OCS-TEST01');
+ocs_check('device is explicitly classified as a Windows client', ($inventory['computer_type'] ?? '') === 'Windows client');
 ocs_check('BIOS serial maps to machine identity serial', ($inventory['serial_number'] ?? '') === 'BIOS-SERIAL-001');
 ocs_check('CPU model and core count are mapped', ($automatic['cpu_model'] ?? '') === 'Example CPU 8-Core' && ($automatic['cpu_cores'] ?? '') === '8');
 ocs_check('RAM total is mapped without changing profile schema', (int) ($inventory['memory_mb'] ?? 0) === 16384);
