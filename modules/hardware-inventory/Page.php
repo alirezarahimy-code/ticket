@@ -367,6 +367,31 @@ function hardware_inventory_render_page(): never
             header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
+        if ($hwiAction === 'prepare_ocs_gpo_selected') {
+            require_permission('hardware_inventory.manage');
+            if (!hwi_is_https()) {
+                flash('error', 'ثبت رایانه‌ها برای استقرار OCS فقط از اتصال HTTPS معتبر مجاز است.');
+                header('Location: hardware-inventory.php?view=computers', true, 303);
+                exit;
+            }
+            $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 4, 180);
+            $selectedHosts = $domainAction(static fn (): array => hwi_domain_selected_from_discovery(
+                (array) ($_POST['domain_hosts'] ?? []),
+                (array) ($_SESSION['hwi_domain_computers'] ?? [])
+            ));
+            $result = $domainAction(static fn (): array => hwi_domain_register_selected($selectedHosts, $viewer, false));
+            $registeredHosts = array_values(array_map(
+                static fn (array $row): string => (string) ($row['hostname'] ?? ''),
+                (array) ($result['devices'] ?? [])
+            ));
+            $_SESSION['hwi_ocs_gpo_hosts_once'] = array_values(array_filter($registeredHosts, static fn (string $host): bool => $host !== ''));
+            $_SESSION['hwi_ocs_gpo_errors_once'] = (array) ($result['errors'] ?? []);
+            $errorCount = count((array) ($result['errors'] ?? []));
+            flash($errorCount > 0 ? 'warning' : 'success',
+                count($registeredHosts) . ' رایانه برای دریافت OCS شناسایی/ثبت شد؛ اکنون اعتبارنامه‌های اختصاصی را با ابزار CLI بسازید و GPO را اعمال کنید. هیچ Agent قدیمی حذف یا جایگزین نشده است.');
+            header('Location: hardware-inventory.php?view=computers', true, 303);
+            exit;
+        }
         if ($hwiAction === 'probe_agents') {
             require_permission('hardware_inventory.manage');
             $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 12, 60);
