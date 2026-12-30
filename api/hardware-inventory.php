@@ -164,6 +164,10 @@ $machineGuidRaw = $computer['machine_guid'] ?? '';
 if ($machineGuidRaw !== null && !is_string($machineGuidRaw)) hwi_reply(422, ['ok'=>false,'error'=>'machine_guid_invalid']);
 $machineGuid = trim((string) ($machineGuidRaw ?? ''));
 if (strlen($machineGuid) > 100) hwi_reply(422, ['ok'=>false,'error'=>'machine_guid_too_long']);
+$assetTagRaw = $computer['asset_tag'] ?? '';
+if ($assetTagRaw !== null && !is_string($assetTagRaw)) hwi_reply(422, ['ok'=>false,'error'=>'asset_tag_invalid']);
+$assetTag = trim((string) ($assetTagRaw ?? ''));
+if (strlen($assetTag) > 100) hwi_reply(422, ['ok'=>false,'error'=>'asset_tag_too_long']);
 
 $agentUuid = trim((string) ($_SERVER['HTTP_X_AGENT_ID'] ?? ''));
 $token = trim((string) ($_SERVER['HTTP_X_AGENT_TOKEN'] ?? ''));
@@ -240,8 +244,8 @@ try {
     $s->execute([$agentId, $captured, $payloadHash, $raw, $searchText]);
     $snapshotId = (int) $pdo->lastInsertId();
 
-    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");
-    $u->execute([$safeHostname, $machineGuid, $agentId]);
+    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),asset_tag=COALESCE(NULLIF(asset_tag,''),NULLIF(?,'')),last_seen_at=NOW() WHERE id=?");
+    $u->execute([$safeHostname, $machineGuid, $assetTag, $agentId]);
 
     $event = $pdo->prepare('INSERT INTO hardware_inventory_events(agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES(?,?,?,?,?)');
     $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), 'snapshot_received', date('Y-m-d H:i:s'), json_encode(['snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash], JSON_UNESCAPED_SLASHES)]);
