@@ -20,6 +20,7 @@
 - اضافه شدن Collector PowerShell با امضای HMAC برای XML و JSON، outbox پایدار و حذف XML فقط پس از ACK API اصلی.
 - اضافه شدن GPO installer برای OCS Agent 2.11.0.1 در x86 و x64، نصب Standalone بدون Windows Service و Scheduled Task روزانه.
 - اضافه شدن ابزار CLI برای ساخت فایل اعتبارنامه مجزای هر رایانه و ACL محدود به Computer Account.
+- نگاشت BIOS Asset Tag فقط برای پر کردن شماره اموال خالی؛ شماره سریال دیسک از STORAGES/SERIALNUMBER به Snapshot منتقل می‌شود.
 - اضافه شدن اسکریپت‌های Test و Uninstall برای OCS و حذف Agent اختصاصی قدیمی پس از پذیرش.
 - تغییر عملیات انتخاب رایانه در UI: ثبت هویت Agent برای OCS؛ توکن خام در مرورگر نمایش داده نمی‌شود و فایل‌های اعتبارنامه با ابزار CLI ساخته می‌شوند.
 
