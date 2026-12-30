@@ -89,6 +89,34 @@ function hwi_ocs_captured_at(string $raw): string
 }
 
 /**
+ * Preserve fields that standard OCS XML does not report by carrying forward the
+ * last trusted snapshot. Provenance remains "not attempted" for these fields.
+ */
+function hwi_ocs_merge_previous_payload(array $incoming, array $previous): array
+{
+    foreach (['computer','operating_system','bios'] as $objectKey) {
+        if (!is_array($incoming[$objectKey] ?? null) || !is_array($previous[$objectKey] ?? null)) continue;
+        foreach ($previous[$objectKey] as $fieldKey => $oldValue) {
+            $newValue = $incoming[$objectKey][$fieldKey] ?? null;
+            if ($newValue === null || $newValue === '') $incoming[$objectKey][$fieldKey] = $oldValue;
+        }
+    }
+    foreach (['processors','motherboards','memory_modules','physical_disks','logical_disks','network_adapters','graphics_adapters','monitors','display_monitors','printers','pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software'] as $arrayKey) {
+        if (($incoming[$arrayKey] ?? []) === [] && is_array($previous[$arrayKey] ?? null)) {
+            $incoming[$arrayKey] = $previous[$arrayKey];
+        }
+    }
+    if ((int)($incoming['user_profile_count'] ?? 0) === 0 && isset($previous['user_profile_count'])) {
+        $incoming['user_profile_count'] = max(0, (int)$previous['user_profile_count']);
+    }
+    if (($incoming['directory']['status'] ?? '') === 'not_attempted' && is_array($previous['directory'] ?? null)) {
+        $incoming['directory'] = $previous['directory'];
+        $incoming['directory']['status'] = '';
+    }
+    return $incoming;
+}
+
+/**
  * Convert a genuine OCS REQUEST/CONTENT inventory into the existing HWI JSON contract.
  * No database writes occur here. Unsupported OCS sections are marked not-attempted.
  */
