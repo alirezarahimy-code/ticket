@@ -24,6 +24,7 @@ function hwi_module_migrations(): array
         '049-hardware-inventory-search-index.sql',
         '050-hardware-inventory-handovers.sql',
         '052-hardware-inventory-switches.sql',
+        '054-hardware-inventory-ocs-credentials.sql',
     ];
 }
 
@@ -95,6 +96,10 @@ function hwi_installation_status(PDO $pdo): array
         ['hardware_inventory_agents', 'machine_guid'],
         ['hardware_inventory_agents', 'last_seen_at'],
     ];
+    $ocsTables = [];
+    foreach (['hardware_inventory_ocs_credentials', 'hardware_inventory_ocs_previous_tokens'] as $table) {
+        $ocsTables[$table] = hwi_table_exists($pdo, $table);
+    }
     $columns = [];
     foreach ($requiredColumns as [$table, $column]) {
         $columns[$table . '.' . $column] = hwi_column_exists($pdo, $table, $column);
@@ -123,6 +128,7 @@ function hwi_installation_status(PDO $pdo): array
         'tables' => $tables,
         'columns' => $columns,
         'optional' => $optional,
+        'ocs_tables' => $ocsTables,
         'reasons' => $reasons,
         'unrecorded' => $unrecorded,
         'ok' => $reasons === [],
