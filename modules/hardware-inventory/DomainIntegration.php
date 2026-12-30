@@ -522,9 +522,18 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
     try {
         foreach ($directory as $key => $pc) {
             $hostname = (string) $pc['hostname'];
-            $find = $pdo->prepare('SELECT id,agent_uuid,token_hash,is_enabled FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
+            $find = $pdo->prepare('SELECT id,agent_uuid,token_hash,is_enabled,hostname FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
             $find->execute([$hostname]);
             $existing = $find->fetch(PDO::FETCH_ASSOC);
+            if (!$existing) {
+                // Older Agent builds may have replaced the AD FQDN with the short
+                // Windows hostname. Reuse only a short-name row; never match a
+                // different FQDN from another domain by its prefix.
+                $shortHost = explode('.', $hostname, 2)[0];
+                $findShort = $pdo->prepare("SELECT id,agent_uuid,token_hash,is_enabled,hostname FROM hardware_inventory_agents WHERE LOWER(hostname)=LOWER(?) AND INSTR(hostname,'.')=0 LIMIT 1 FOR UPDATE");
+                $findShort->execute([$shortHost]);
+                $existing = $findShort->fetch(PDO::FETCH_ASSOC);
+            }
             if (empty($pc['enabled'])) {
                 $errors[] = ['id'=>(int)($existing['id'] ?? 0),'hostname'=>$hostname,'message'=>'حساب رایانه در Active Directory غیرفعال است؛ نصب Agent انجام نشد.'];
                 continue;
@@ -533,6 +542,9 @@ function hwi_domain_register_selected(array $selectedHosts, array $user, bool $r
             $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
             if ($existing) {
                 $id = (int) $existing['id'];
+                if (strcasecmp((string)($existing['hostname'] ?? ''), $hostname) !== 0) {
+                    $pdo->prepare('UPDATE hardware_inventory_agents SET hostname=? WHERE id=?')->execute([$hostname, $id]);
+                }
                 if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
                     $errors[] = ['id'=>$id,'hostname'=>$hostname,'message'=>'Agent این رایانه غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، نصب رد شد.'];
                     continue;
