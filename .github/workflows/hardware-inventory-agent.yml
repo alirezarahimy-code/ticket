@@ -351,6 +351,7 @@ jobs:
             docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
             docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md
             docs/hardware-inventory
+            docs/third-party
             tools/create-hardware-inventory-agent.php
             tools/manage-hardware-inventory-agent.php
             tools/maintain-hardware-inventory.php
@@ -428,6 +429,7 @@ jobs:
             "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md"
             "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md"
             "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md"
+            "docs/third-party/OCS-Windows-Agent-LICENSE-2.11.0.1.txt"
             "client-agent/Collect-OCSInventory.ps1"
             "client-agent/Provision-OCSCredentials.ps1"
             "client-agent/Configure-OCSInventory-Task.ps1"
@@ -448,6 +450,9 @@ jobs:
           mkdir -p "$stage/files/client-agent/x86" "$stage/files/client-agent/x64"
           cp artifacts/ocs-agent/x86/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x86/"
           cp artifacts/ocs-agent/x64/OCS-NG-Windows-Agent-Setup.exe "$stage/files/client-agent/x64/"
+          mkdir -p "$stage/files/client-agent/upstream"
+          cp artifacts/ocs-agent/OCS-Windows-Agent-2.11.0.1_x86.zip "$stage/files/client-agent/upstream/"
+          cp artifacts/ocs-agent/OCS-Windows-Agent-2.11.0.1_x64.zip "$stage/files/client-agent/upstream/"
           cat > "$stage/manifest.json" <<'JSON'
           {
             "name": "ticket-hardware-inventory-ocs-r27",
@@ -471,12 +476,13 @@ jobs:
               "modules/hardware-inventory/Profile.php", "modules/hardware-inventory/OcsXmlAdapter.php",
               "modules/hardware-inventory/README-FA.md", "modules/hardware-inventory/THIRD-PARTY-NOTICES.md",
               "docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md", "docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md",
-              "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md",
+              "docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md", "docs/third-party/OCS-Windows-Agent-LICENSE-2.11.0.1.txt",
               "client-agent/Collect-OCSInventory.ps1", "client-agent/Provision-OCSCredentials.ps1",
               "client-agent/Configure-OCSInventory-Task.ps1", "client-agent/Install-OCSAgent-GPO.ps1",
               "client-agent/Test-OCSAgent-Deployment.ps1", "client-agent/Uninstall-OCSAgent.ps1",
               "client-agent/Uninstall-LegacyHardwareInventoryAgent.ps1",
               "client-agent/x86/OCS-NG-Windows-Agent-Setup.exe", "client-agent/x64/OCS-NG-Windows-Agent-Setup.exe",
+              "client-agent/upstream/OCS-Windows-Agent-2.11.0.1_x86.zip", "client-agent/upstream/OCS-Windows-Agent-2.11.0.1_x64.zip",
               "tools/provision-ocs-gpo.php", "tools/create-hardware-inventory-agent.php",
               "tools/manage-hardware-inventory-agent.php", "tools/maintain-hardware-inventory.php"
             ],
