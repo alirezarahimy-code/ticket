@@ -131,6 +131,9 @@ jobs:
       - name: PHP syntax and contract
         run: |
           php -l api/hardware-inventory.php
+          php -l api/ocs-adapter.php
+          php -l modules/hardware-inventory/OcsXmlAdapter.php
+          php -l tools/provision-ocs-gpo.php
           php -l index.php
           php -l lib/render.php
           php -l permissions.php
