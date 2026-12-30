@@ -4,7 +4,7 @@
 
 This integration targets the existing 76-field technical profile: 51 automatic
 fields and 25 manually maintained fields. It does not alter the profile schema,
-the existing Inventory API, or the manual-field update rules.
+the existing 76-field profile schema or the manual-field update rules. The existing Inventory API receives a small backward-compatible optional asset-ID binding guard.
 
 The PHP adapter translates OCS XML into the existing collector contract. It
 does not write to the database. LDAP/OU, reachability, and SNMP remain owned by
@@ -45,6 +45,14 @@ device-specific mechanism (not a plaintext SYSVOL script):
 
 The adapter endpoint URL and existing Inventory API URL must both use HTTPS
 with certificate validation. Do not use `AllowInsecureHttp` in production.
+Configure a Windows Scheduled Task (Local SYSTEM) to run the collector at an
+off-peak time, rather than synchronously at user logon. Example action:
+`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
+C:\ProgramData\Ticket-HardwareInventory\Collect-OCSInventory.ps1 -OcsExecutable
+"C:\Program Files\OCS Inventory Agent\OCSInventory.exe" -AdapterEndpoint
+https://ticket.example/api/ocs-adapter.php -InventoryEndpoint
+https://ticket.example/api/inventory.php`. Provision the three machine-level
+secrets securely before enabling the task.
 
 ## OCS command-line notes
 
@@ -59,9 +67,10 @@ installers on Windows 7 SP1 x86 and Windows 10 before GPO rollout.
 
 The XML fixture is synthetic. OCS XML field names, optional nodes, and units
 must be confirmed against real 2.11.0.1 captures from both target operating
-systems. The current adapter treats OCS storage size as MB and memory-module
-capacity as KB according to the expected Windows inventory representation;
-these conversions are provisional until validated against actual XML.
+systems. The adapter parses decimal OCS numeric values safely, treats Windows OCS storage
+size as MB, and converts `MEMORIES/CAPACITY` from MB to bytes. The 8 GiB module
+example (CAPACITY=8192) is consistent with a published OCS Windows-agent capture;
+final confirmation against the organization's 2.11.0.1 captures is still required.
 
 The adapter intentionally leaves some values unavailable rather than guessing.
 It does not derive LDAP OU, live reachability, SNMP topology, or manual profile
