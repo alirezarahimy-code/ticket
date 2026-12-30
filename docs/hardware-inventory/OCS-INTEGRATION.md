@@ -154,3 +154,8 @@ Capture actual OCS XML from Win7 SP1 x86 and Windows 10, compare all mapped
 fields and units, run two consecutive imports, and prove that all 25 manual
 fields remain byte-for-byte unchanged. No production rollout or removal of the
 existing collector is authorized by this change.
+
+
+## بستهٔ به‌روزرسانی سامانه
+
+بستهٔ نصب‌پذیر این شاخه با ابزار tools/build_ocs_inventory_update.py ساخته می‌شود و فایل اجرایی رسمی Agent 2.11.0.1 برای هر دو معماری x86 و x64 را داخل ZIP قرار می‌دهد. بسته با نسخهٔ 1.63.12 و بدون migration دیتابیس تولید می‌شود؛ نصب مجدد همان نسخه از صفحهٔ «به‌روزرسانی و پشتیبان‌گیری» انجام می‌شود. بستهٔ خروجی فقط روی شاخهٔ arena/ocs-hardware-inventory-delivery ثبت می‌شود و به main انتشار داده نمی‌شود.
