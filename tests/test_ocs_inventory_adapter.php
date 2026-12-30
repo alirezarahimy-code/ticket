@@ -42,6 +42,7 @@ ocs_check('decimal OCS disk sizes are rounded, not concatenated', ocs_inventory_
 ocs_check('disk model and serial are mapped', ($automatic['disk1_model'] ?? '') === 'Example SSD 512GB' && ($automatic['disk1_serial'] ?? '') === 'DISK-SERIAL-001');
 ocs_check('motherboard identity is mapped', ($automatic['motherboard_serial'] ?? '') === 'BOARD-TEST-001');
 ocs_check('software inventory is retained', count($inventory['software'] ?? []) === 1);
+ocs_check('OCS INPUTS map keyboard and mouse peripherals', ($automatic['keyboard_model'] ?? '') === 'Example USB Keyboard' && ($automatic['mouse_model'] ?? '') === 'Example USB Mouse');
 ocs_check('adapter does not emit any manual profile keys', count(array_intersect(array_keys($automatic), $manualKeys)) === 0);
 
 $rejected = false;
