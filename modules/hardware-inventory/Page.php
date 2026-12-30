@@ -301,8 +301,6 @@ function hardware_inventory_render_page(array $user): never
     }
 
     render_header('Inventory مستقل', $viewer);
-    $domainTokens = $_SESSION['hwi_agent_tokens_once'] ?? [];
-    unset($_SESSION['hwi_agent_tokens_once']);
     $registrationErrorsOnce = $_SESSION['hwi_domain_registration_errors_once'] ?? [];
     unset($_SESSION['hwi_domain_registration_errors_once']);
     if (is_array($registrationErrorsOnce) && $registrationErrorsOnce !== []) {
@@ -313,13 +311,6 @@ function hardware_inventory_render_page(array $user): never
         }
         echo '</ul></section>';
     }
-    if (false && is_array($domainTokens) && $domainTokens !== []) {
-        echo '<section class="card" style="padding:18px;margin:14px 0"><h2>توکن‌های Agent ایجادشده از دامنه</h2><p>هر توکن فقط یک‌بار نمایش داده می‌شود. آن را برای نصب Agent همان رایانه نگهداری کنید.</p><div class="table-scroll"><table class="data-table"><thead><tr><th>رایانه</th><th>Agent UUID</th><th>توکن یک‌بارمصرف</th></tr></thead><tbody>';
-        foreach ($domainTokens as $entry) {
-            echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" onclick="this.select()"></td></tr>';
-        }
-        echo '</tbody></table></div></section>';
-    }
     $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
     if ($canManage) {
         echo '<section class="card" style="padding:18px;margin:14px 0"><h2>اتصال به Active Directory و انتخاب رایانه‌ها</h2><p>فهرست فقط از LDAP دریافت می‌شود. بررسی آنلاین‌بودن و هر عملیات بعدی صرفاً روی رایانه‌هایی اجرا می‌شود که تیک آن‌ها را انتخاب کرده‌اید.</p><form method="post" action="index.php?page=hardware-inventory" style="margin-bottom:14px">' . csrf_field() . '<input type="hidden" name="hwi_action" value="discover_domain"><button class="btn btn-secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form>';
@@ -327,7 +318,7 @@ function hardware_inventory_render_page(array $user): never
             $hwiSecurePage = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
                 || strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https';
             echo '<form method="post" action="index.php?page=hardware-inventory">' . csrf_field();
-            echo '<p class="muted">نصب کلاینت با Group Policy انجام می‌شود؛ در این مرحله فقط رایانه‌های انتخاب‌شده ثبت می‌شوند و فایل اعتبارنامه اختصاصی هر رایانه با ACL محدود در Share امن قرار می‌گیرد. نیازی به ارسال رمز مدیر دامنه یا مدیر محلی نیست.</p>';
+            echo '<p class="muted">نصب کلاینت با Group Policy انجام می‌شود. ابتدا رایانه‌های انتخاب‌شده ثبت می‌شوند؛ سپس مدیر سامانه با ابزار CLI فایل اعتبارنامه جداگانه هر رایانه را با ACL محدود در Share امن ایجاد می‌کند. نیازی به ارسال رمز مدیر دامنه یا مدیر محلی نیست.</p>';
             echo '<div class="table-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll(`.hwi-domain-pc`).forEach(x=>x.checked=this.checked)"></th><th>نام رایانه</th><th>سیستم‌عامل</th><th>حساب AD</th><th>وضعیت شبکه</th><th>OU / مسیر دامنه</th></tr></thead><tbody>';
             foreach ($domainComputers as $pc) {
                 if (!is_array($pc)) continue;
@@ -341,7 +332,7 @@ function hardware_inventory_render_page(array $user): never
             }
             echo '</tbody></table></div><div class="form-row" style="margin-top:12px;gap:8px"><button class="btn btn-secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین / آفلاین فقط رایانه‌های انتخاب‌شده</button>';
             if ($hwiSecurePage) {
-                echo '<button class="btn btn-primary" type="submit" name="hwi_action" value="prepare_ocs_gpo_selected">ثبت رایانه‌ها و آماده‌سازی OCS Agent برای GPO</button>';
+                echo '<button class="btn btn-primary" type="submit" name="hwi_action" value="prepare_ocs_gpo_selected">ثبت رایانه‌های انتخاب‌شده برای OCS</button>';
             } else {
                 echo '<button class="btn btn-primary" type="button" disabled>نصب خودکار فقط در HTTPS فعال است</button>';
             }
