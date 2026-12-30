@@ -399,9 +399,6 @@ function hwi_profile_auto_values(array $payload, ?array $profileEditor = null): 
 
     $values = [
         'computer_type' => $computerType,
-        'record_number' => trim((string) ($computer['hostname'] ?? '')),
-        'registrar_name' => $registrarName,
-        'registry_date' => hwi_profile_jalali_date((string) ($payload['captured_at'] ?? '')),
         'user_login' => $currentUser,
         'os_name' => $os['Caption'] ?? '',
         'hostname' => $computer['hostname'] ?? '',
@@ -512,7 +509,7 @@ function hwi_profile_auto_values(array $payload, ?array $profileEditor = null): 
     // Keep per-field source health beside the value. A blank caused by a failed
     // WMI query must not look identical to a successful query that found no device.
     $fieldQueries = [
-        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model','hostname','record_number','registrar_name','registry_date'],
+        'root/cimv2|Win32_ComputerSystem' => ['computer_type','user_login','machine_model','hostname'],
         'root/cimv2|Win32_SystemEnclosure' => ['computer_type','case_model','machine_serial'],
         'root/cimv2|Win32_BIOS' => ['machine_serial'],
         'root/microsoft/windows/storage|MSFT_PhysicalDisk' => ['disk1_model','disk1_capacity','disk1_serial','disk2_model','disk2_capacity','disk2_serial'],
