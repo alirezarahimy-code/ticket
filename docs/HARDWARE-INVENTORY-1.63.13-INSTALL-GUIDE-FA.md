@@ -51,6 +51,8 @@ Agent داخل همین بستهٔ جامع قرار دارد؛ دریافت Art
    - 047-hardware-inventory-independent-permissions.sql
    - 048-hardware-inventory-view-permission-dependency.sql
    - 049-hardware-inventory-deployment-queue.sql
+   - 050-hardware-inventory-agent-directory-scope.sql
+   - 052-hardware-inventory-switches.sql
 8. این شش فایل را جداگانه و دستی اجرا نکنید. اگر نام هرکدام در schema_updates ثبت نشده است، قبل از نصب بسته وضعیت پایگاه داده را بررسی کنید؛ نصب‌کننده بر اساس نام مهاجرت از اجرای دوبارهٔ موارد ثبت‌شده جلوگیری می‌کند.
 9. پس از پیام موفقیت، نسخهٔ سامانه را دوباره کنترل کنید؛ باید 1.63.13 باشد.
 10. اگر نصب‌کننده خطا داد، نصب Agent را متوقف کنید و متن خطا و گزارش به‌روزرسانی را نگه دارید.

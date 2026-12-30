@@ -5,6 +5,7 @@ on:
       - 'arena/hardware-inventory-1.63.13'
       - 'arena/hardware-inventory-1.63.13-hardening'
       - 'arena/hardware-inventory-1.63.13-finalization'
+      - 'arena/hardware-inventory-1.63.13-r27-delivery'
     tags:
       - 'hardware-inventory-1.63.13'
     paths:
@@ -24,6 +25,8 @@ on:
       - 'migrations/047-hardware-inventory-independent-permissions.sql'
       - 'migrations/048-hardware-inventory-view-permission-dependency.sql'
       - 'migrations/049-hardware-inventory-deployment-queue.sql'
+      - 'migrations/050-hardware-inventory-agent-directory-scope.sql'
+      - 'migrations/052-hardware-inventory-switches.sql'
       - 'schema.sql'
       - 'tools/create-hardware-inventory-agent.php'
       - 'tools/manage-hardware-inventory-agent.php'
@@ -364,7 +367,7 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/hardware-inventory-update"
           mkdir -p "$stage/files" "$stage/migrations"
-          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql 046-hardware-inventory-security-hardening.sql 047-hardware-inventory-independent-permissions.sql 048-hardware-inventory-view-permission-dependency.sql 049-hardware-inventory-deployment-queue.sql; do
+          for migration in 043-hardware-inventory-core.sql 044-hardware-inventory-notes-and-tags.sql 045-hardware-inventory-profiles.sql 046-hardware-inventory-security-hardening.sql 047-hardware-inventory-independent-permissions.sql 048-hardware-inventory-view-permission-dependency.sql 049-hardware-inventory-deployment-queue.sql 050-hardware-inventory-agent-directory-scope.sql 052-hardware-inventory-switches.sql; do
             test -s "migrations/$migration"
             cp "migrations/$migration" "$stage/migrations/$migration"
           done
@@ -421,8 +424,9 @@ jobs:
           {
             "name": "ticket-hardware-inventory-profile",
             "version": "1.63.13",
-            "date": "2026-12-02",
-            "title": "سخت‌سازی Agent و پایداری صف آفلاین",
+            "date": "2026-12-30",
+            "revision": 27,
+            "title": "ویرایش ۲۷ — بستهٔ کامل شناسنامه فنی و Agent",
             "requires_version": "1.63.12",
             "migrations": [
               "043-hardware-inventory-core.sql",
@@ -430,7 +434,9 @@ jobs:
               "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql",
               "047-hardware-inventory-independent-permissions.sql",
               "048-hardware-inventory-view-permission-dependency.sql",
-              "049-hardware-inventory-deployment-queue.sql"
+              "049-hardware-inventory-deployment-queue.sql",
+              "050-hardware-inventory-agent-directory-scope.sql",
+              "052-hardware-inventory-switches.sql"
             ],
             "files": [
               "VERSION", ".env.example", "index.php", "lib/render.php", "permissions.php", "schema.sql", "system-update.php", "api/hardware-inventory.php",
@@ -459,16 +465,16 @@ jobs:
               "tools/run-hardware-inventory-deployment-worker.php",
               "tools/hardware-inventory/Register-Deployment-WorkerTask.ps1"
             ],
-            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-047 are retained from base 1.63.12; migrations 048-049 are applied by 1.63.13, with 049 adding the durable per-device deployment queue. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
+            "notes": "Install on a 1.63.12 system using the built-in update installer. Migrations 043-050 and 052 are applied by 1.63.13; 049 adds the durable per-device deployment queue, 050 stores Agent directory scope, and 052 adds switch metadata tables. The Windows x64 Agent, Task Scheduler worker and internal code-signing bootstrap scripts are included in the complete delivery bundle. Remote deployment requires a trusted Authenticode signer thumbprint and an ACL-protected HWI_DEPLOYMENT_ENCRYPTION_KEY_FILE."
           }
           JSON
           mkdir -p artifacts
-          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-update.zip" manifest.json migrations files)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.13-update.zip > artifacts/ticket-hardware-inventory-1.63.13-update.zip.sha256
+          (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip" manifest.json migrations files)
+          sha256sum artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip > artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip.sha256
       - name: Validate final ZIP through the actual Ticket updater reader and extractor
-        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
+        run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip
       - name: Exercise rollback of the newly installed official updater after late file-copy failure
-        run: php tests/test_hwi_updater_rollback.php artifacts/ticket-hardware-inventory-1.63.13-update.zip
+        run: php tests/test_hwi_updater_rollback.php artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip
       - name: Test the actual 1.63.12 base updater on a clean clone database
         shell: bash
         run: |
@@ -482,7 +488,7 @@ jobs:
           mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" -e "CREATE DATABASE IF NOT EXISTS hwi_base_updater_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
           mysql -h "$HWI_DB_HOST" -P "$HWI_DB_PORT" -u "$HWI_DB_USER" hwi_base_updater_test < "$RUNNER_TEMP/schema-1.63.12.sql"
           unset MYSQL_PWD
-          HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.13-update.zip "$RUNNER_TEMP/system-update-base.php"
+          HWI_DB_NAME=hwi_base_updater_test php tests/test_hwi_updater_base_apply.php artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip "$RUNNER_TEMP/system-update-base.php"
       - name: Download the published Windows Agent into the unified delivery
         uses: actions/download-artifact@v4
         with:
@@ -492,9 +498,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          delivery=artifacts/ticket-hardware-inventory-1.63.13-complete
+          delivery=artifacts/ticket-hardware-inventory-1.63.13-r27-complete
           mkdir -p "$delivery/01-ticket-update" "$delivery/02-agent-windows-x64" "$delivery/03-docs" "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64"
-          cp artifacts/ticket-hardware-inventory-1.63.13-update.zip "$delivery/01-ticket-update/"
+          cp artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip "$delivery/01-ticket-update/"
+          cp artifacts/ticket-hardware-inventory-1.63.13-r27-update.zip.sha256 "$delivery/01-ticket-update/"
           cp -a artifacts/agent-win-x64/. "$delivery/02-agent-windows-x64/"
           cp -a artifacts/agent-win-x64/. "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/publish/win-x64/"
           cp modules/hardware-inventory/agent/install.ps1 "$delivery/04-server-agent-payload/modules/hardware-inventory/agent/install.ps1"
@@ -521,7 +528,7 @@ jobs:
             "branch": "${GITHUB_REF_NAME}",
             "commit": "${GITHUB_SHA}",
             "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
-            "database_migrations": ["043-hardware-inventory-core.sql", "044-hardware-inventory-notes-and-tags.sql", "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql", "047-hardware-inventory-independent-permissions.sql", "048-hardware-inventory-view-permission-dependency.sql", "049-hardware-inventory-deployment-queue.sql"],
+            "database_migrations": ["043-hardware-inventory-core.sql", "044-hardware-inventory-notes-and-tags.sql", "045-hardware-inventory-profiles.sql", "046-hardware-inventory-security-hardening.sql", "047-hardware-inventory-independent-permissions.sql", "048-hardware-inventory-view-permission-dependency.sql", "049-hardware-inventory-deployment-queue.sql", "050-hardware-inventory-agent-directory-scope.sql", "052-hardware-inventory-switches.sql"],
             "agent": "Windows x64 self-contained; PowerShell installer; durable server-side deployment queue",
             "msi_signed": false,
             "deployment_worker": "Windows Task Scheduler CLI worker; encrypted per-job credentials; leased retryable jobs",
@@ -531,8 +538,8 @@ jobs:
           (cd "$delivery" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: ticket-hardware-inventory-1.63.13-complete
-          path: artifacts/ticket-hardware-inventory-1.63.13-complete/
+          name: ticket-hardware-inventory-1.63.13-r27-complete
+          path: artifacts/ticket-hardware-inventory-1.63.13-r27-complete/
           if-no-files-found: error
 
   publish-release-draft:
@@ -544,25 +551,25 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ticket-hardware-inventory-1.63.13-complete
+          name: ticket-hardware-inventory-1.63.13-r27-complete
           path: release-bundle
       - name: Prepare release assets and checksums
         shell: bash
         run: |
           set -euo pipefail
-          zip -qr Ticket-Hardware-Inventory-1.63.13-Complete.zip release-bundle
-          cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.13-update.zip .
-          sha256sum Ticket-Hardware-Inventory-1.63.13-Complete.zip > Ticket-Hardware-Inventory-1.63.13-Complete.zip.sha256
-          sha256sum ticket-hardware-inventory-1.63.13-update.zip > ticket-hardware-inventory-1.63.13-update.zip.sha256
+          zip -qr Ticket-Hardware-Inventory-1.63.13-r27-Complete.zip release-bundle
+          cp release-bundle/01-ticket-update/ticket-hardware-inventory-1.63.13-r27-update.zip .
+          sha256sum Ticket-Hardware-Inventory-1.63.13-r27-Complete.zip > Ticket-Hardware-Inventory-1.63.13-r27-Complete.zip.sha256
+          sha256sum ticket-hardware-inventory-1.63.13-r27-update.zip > ticket-hardware-inventory-1.63.13-r27-update.zip.sha256
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Hardware Inventory 1.63.13
+          name: Hardware Inventory 1.63.13 r27
           draft: true
           prerelease: true
           body_path: release-bundle/03-docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md
           files: |
-            Ticket-Hardware-Inventory-1.63.13-Complete.zip
-            Ticket-Hardware-Inventory-1.63.13-Complete.zip.sha256
-            ticket-hardware-inventory-1.63.13-update.zip
-            ticket-hardware-inventory-1.63.13-update.zip.sha256
+            Ticket-Hardware-Inventory-1.63.13-r27-Complete.zip
+            Ticket-Hardware-Inventory-1.63.13-r27-Complete.zip.sha256
+            ticket-hardware-inventory-1.63.13-r27-update.zip
+            ticket-hardware-inventory-1.63.13-r27-update.zip.sha256

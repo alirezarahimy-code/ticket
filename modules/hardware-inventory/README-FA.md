@@ -8,6 +8,9 @@
 - migrations/045-hardware-inventory-profiles.sql: پروفایل دستی مستقل.
 - migrations/046-hardware-inventory-security-hardening.sql: هم‌پوشانی امن توکن و rate limit.
 - migrations/047-hardware-inventory-independent-permissions.sql: جداسازی مجوزهای مشاهده، مدیریت و خروجی Inventory از مجوزهای قدیمی Asset و انتقال grantهای قبلی.
+- migrations/048 و 049: تکمیل وابستگی مجوز مشاهده و صف پایدار نصب Agent.
+- migrations/050: افزودن محدودهٔ دامنه و Search Base برای Agentها.
+- migrations/052: ایجاد جداول فرادادهٔ سوئیچ و پیوند MAC به پورت.
 - api/hardware-inventory.php: دریافت امن و idempotent داده از Agent.
 - tools/create-hardware-inventory-agent.php: ساخت هویت و توکن یک Agent از CLI؛ توکن فقط یک بار چاپ می‌شود.
 - tools/manage-hardware-inventory-agent.php: چرخش و ابطال امن توکن Agent.
