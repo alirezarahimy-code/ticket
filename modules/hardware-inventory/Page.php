@@ -374,6 +374,11 @@ function hardware_inventory_render_page(): never
                 header('Location: hardware-inventory.php?view=computers', true, 303);
                 exit;
             }
+            if (!hwi_table_exists(db(), 'hardware_inventory_ocs_credentials') || !hwi_table_exists(db(), 'hardware_inventory_ocs_previous_tokens')) {
+                flash('error', 'مهاجرت 054 اعتبارنامه‌های مستقل OCS اجرا نشده است؛ ابتدا بستهٔ ترمیمی را کامل اعمال کنید.');
+                header('Location: hardware-inventory.php?view=computers', true, 303);
+                exit;
+            }
             $hwiRequireActionBudget($hwiAction, (int) ($viewer['id'] ?? 0), 4, 180);
             $selectedHosts = $domainAction(static fn (): array => hwi_domain_selected_from_discovery(
                 (array) ($_POST['domain_hosts'] ?? []),
@@ -1341,6 +1346,7 @@ function hardware_inventory_render_page(): never
         $hwiAgentReady = function_exists('hwi_agent_package_ready') && hwi_agent_package_ready();
         $hwiOcsX86Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x86/OCS-NG-Windows-Agent-Setup.exe');
         $hwiOcsX64Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x64/OCS-NG-Windows-Agent-Setup.exe');
+        $hwiOcsSchemaReady = hwi_table_exists(db(), 'hardware_inventory_ocs_credentials') && hwi_table_exists(db(), 'hardware_inventory_ocs_previous_tokens');
         echo '<article class="hwi-start-card is-agent"><header><span class="hwi-step" aria-hidden="true">۱</span>'
             . '<h2>Agent اختصاصی Ticket — Windows x64</h2><span class="badge success">مسیر اصلی کلاینت‌های جدید</span></header>'
             . '<p>Agent فعلی سامانه برای Windows 10/11 و Windows Server؛ برداشت کامل ۵۱ فیلد خودکار، صف آفلاین و ارسال HMAC/HTTPS. این Agent حفظ می‌شود و با OCS جایگزین نمی‌شود.</p>'
@@ -1352,6 +1358,7 @@ function hardware_inventory_render_page(): never
             . '<p>Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone؛ XML از طریق Adapter احرازشده به Snapshot فعلی تبدیل می‌شود. این مسیر Collector محلی قدیمی را جایگزین می‌کند، نه Agent اختصاصی x64 را. OCS Server جداگانه لازم نیست.</p>'
             . '<ul class="hwi-facts"><li>نصب‌کننده x86: <b>' . ($hwiOcsX86Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
             . '<li>نصب‌کننده x64: <b>' . ($hwiOcsX64Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
+            . '<li>جدول اعتبارنامهٔ مستقل: <b>' . ($hwiOcsSchemaReady ? 'آماده' : 'مهاجرت 054 لازم است') . '</b></li>'
             . '<li>روش استقرار: <b>GPO / Scheduled Task</b></li></ul>'
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و راهنمای OCS</a></div></article>';
 
@@ -1441,10 +1448,10 @@ function hardware_inventory_render_page(): never
             } else {
                 echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب راه‌دور Agent اختصاصی Ticket</button>';
             }
-            if ($hwiSecurePage && $hwiOcsX86Ready && $hwiOcsX64Ready) {
+            if ($hwiSecurePage && $hwiOcsX86Ready && $hwiOcsX64Ready && $hwiOcsSchemaReady) {
                 echo '<button class="button secondary" type="submit" name="hwi_action" value="prepare_ocs_gpo_selected">ثبت برای OCS / جایگزینی Collector قدیمی</button>';
             } else {
-                echo '<button class="button secondary" type="button" disabled>ثبت OCS فقط با HTTPS و بستهٔ x86/x64</button>';
+                echo '<button class="button secondary" type="button" disabled>ثبت OCS فقط با HTTPS، مهاجرت 054 و بستهٔ x86/x64</button>';
             }
             echo '</div><p class="muted">Agent اختصاصی Ticket با SMB/WMI/WinRM نصب می‌شود. OCS مسیر جداگانه‌ای برای جایگزینی Collector قدیمی است و اعتبارنامهٔ آن در جدول مستقل نگهداری می‌شود؛ صدور توکن OCS، توکن Agent اختصاصی را تغییر نمی‌دهد.</p>'
                 . '</form></section>';
