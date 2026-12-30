@@ -6,6 +6,7 @@ param(
     [string]$CredentialRoot = $env:HWI_OCS_CREDENTIAL_ROOT
 )
 $ErrorActionPreference = 'Stop'
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Join-Path $env:ProgramData 'Ticket-HardwareInventory'
 $logs = Join-Path $root 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
@@ -24,7 +25,7 @@ try {
 
     $is64 = ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'AMD64')
     if ($is64) {
-        $setup = Join-Path $PSScriptRoot 'x64\OCS-NG-Windows-Agent-Setup.exe'
+        $setup = Join-Path $scriptRoot 'x64\OCS-NG-Windows-Agent-Setup.exe'
         $ocsExe = Join-Path $env:ProgramFiles 'OCS Inventory Agent\OCSInventory.exe'
     } else {
         $setup = Join-Path $PSScriptRoot 'x86\OCS-NG-Windows-Agent-Setup.exe'
