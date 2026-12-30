@@ -66,3 +66,24 @@ def test_tcp_probe_batches_sockets_below_windows_select_limit():
     assert "20.0 / count($hostBatches)" in probe
     assert "stream_select" in probe
     assert "foreach ($pending as $row)" in probe
+
+def test_ocs_replaces_only_the_legacy_collector_and_keeps_ticket_agent_credentials():
+    page = (ROOT / "modules/hardware-inventory/Page.php").read_text(encoding="utf-8")
+    provisioner = (ROOT / "tools/provision-ocs-gpo.php").read_text(encoding="utf-8")
+    api = (ROOT / "api/hardware-inventory.php").read_text(encoding="utf-8")
+    adapter = (ROOT / "api/ocs-adapter.php").read_text(encoding="utf-8")
+    start = page.index("if ($hwiAction === 'prepare_ocs_gpo_selected')")
+    end = page.index("if ($hwiAction === 'probe_agents')", start)
+    ocs_action = page[start:end]
+    assert "hwi_domain_register_selected($selectedHosts, $viewer, false)" in ocs_action
+    assert "hwi_domain_deploy_selected" not in ocs_action
+    assert "hwi_domain_enqueue_selected" not in ocs_action
+    assert "OCS / جایگزینی Collector قدیمی" in page
+    assert "Agent اختصاصی Ticket — Windows x64" in page
+    assert "hardware_inventory_ocs_credentials" in provisioner
+    assert "hardware_inventory_ocs_previous_tokens" in provisioner
+    assert "UPDATE hardware_inventory_agents SET token_hash" not in provisioner
+    assert "hardware_inventory_ocs_credentials" in adapter
+    assert "hardware_inventory_ocs_previous_tokens" in adapter
+    assert "hardware_inventory_ocs_credentials" in api
+
