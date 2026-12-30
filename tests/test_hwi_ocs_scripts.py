@@ -21,7 +21,7 @@ assert "HMACSHA256" in collector
 assert "acknowledged" in collector
 assert "outbox" in collector.lower()
 assert "Filter '*.ocs'" in collector
-assert "Only after every XML" not in collector
+assert collector.index("$remainingXml.Count -eq 0") < collector.index("Filter '*.ocs'")
 assert "Remove-Item -LiteralPath $xmlFile.FullName" in collector
 assert collector.index("acknowledged") < collector.index("Remove-Item -LiteralPath $xmlFile.FullName")
 assert "Tls12" in collector
