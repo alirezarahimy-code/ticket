@@ -58,6 +58,7 @@ $appRoot = realpath(dirname(__DIR__));
 if ($shareReal === false || $appRoot === false || stripos($shareReal, $appRoot . DIRECTORY_SEPARATOR) === 0 || strcasecmp($shareReal, $appRoot) === 0) {
     ocs_cli_fail('Credential share must be outside the Ticket web root.');
 }
+if (PHP_OS_FAMILY !== 'Windows') ocs_cli_fail('Run this provisioner on the Windows Ticket server so per-computer NTFS ACLs can be applied.');
 
 $hosts = [];
 if (!$allEnabled) {
@@ -83,6 +84,7 @@ if ($agents === []) ocs_cli_fail('No enabled registered Agent records matched th
 if (!$allEnabled && count($agents) !== count($hosts)) ocs_cli_fail('One or more selected hostnames are not registered/enabled in Hardware Inventory.');
 
 $written = [];
+$temporaryFiles = [];
 $pdo->beginTransaction();
 try {
     foreach ($agents as $agent) {
@@ -102,56 +104,40 @@ try {
         $filename = $hostname . '.ini';
         $destination = rtrim($shareReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $filename;
         $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        $temporaryFiles[] = $temporary;
         $body = 'agent_id=' . $uuid . "\r\n" . 'agent_token=' . $token . "\r\n";
         if (file_put_contents($temporary, $body, LOCK_EX) === false) throw new RuntimeException('Could not write credential file for ' . $hostname);
+
         $backup = null;
         if (is_file($destination)) {
             $backup = $destination . '.' . bin2hex(random_bytes(6)) . '.bak';
-            if (!@rename($destination, $backup)) {
-                @unlink($temporary);
-                throw new RuntimeException('Could not stage previous credential file for ' . $hostname);
-            }
+            if (!@rename($destination, $backup)) throw new RuntimeException('Could not stage previous credential file for ' . $hostname);
         }
         if (!@rename($temporary, $destination)) {
-            @unlink($temporary);
             if ($backup !== null) @rename($backup, $destination);
             throw new RuntimeException('Could not atomically publish credential file for ' . $hostname);
         }
         $written[] = ['destination'=>$destination,'backup'=>$backup];
-        $account = $domain . '\\' . $hostname . '
+        ocs_cli_icacls($destination, $domain . '\\' . $hostname . '$');
+
         $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
         $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
             ->execute([$agentId, ocs_cli_uuid(), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}']);
     }
+
     $pdo->commit();
     foreach ($written as $item) {
         if (is_string($item['backup'] ?? null)) @unlink($item['backup']);
     }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
+    foreach ($temporaryFiles as $temporary) @unlink($temporary);
     foreach (array_reverse($written) as $item) {
         $destination = (string)($item['destination'] ?? '');
         $backup = $item['backup'] ?? null;
         if ($destination !== '' && is_file($destination)) @unlink($destination);
         if (is_string($backup) && is_file($backup)) @rename($backup, $destination);
     }
-    ocs_cli_fail('Provisioning rolled back: ' . $e->getMessage());
-}
-
-echo 'Provisioned ' . count($written) . ' per-computer OCS credential files.' . PHP_EOL;
-echo 'Share: ' . $shareReal . PHP_EOL;
-echo 'Only SYSTEM, Administrators and the matching DOMAIN\\COMPUTER$ account were granted access on each file.' . PHP_EOL;
-;
-        ocs_cli_icacls($destination, $account);
-        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>$filename,'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
-        $pdo->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES (?,?,?,?,?)')
-            ->execute([$agentId, ocs_cli_uuid(), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}']);
-        $written[] = $destination;
-    }
-    $pdo->commit();
-} catch (Throwable $e) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
-    foreach ($written as $file) @unlink($file);
     ocs_cli_fail('Provisioning rolled back: ' . $e->getMessage());
 }
 
