@@ -279,6 +279,12 @@ try {
         ->execute([$agentId, hash('sha256', $oldOcsToken)]);
     [$status, $body] = $send($agentUuid, $oldOcsToken, $payload());
     $assert('unexpired previous OCS token is accepted during rollback grace', $status === 200 && ($body['acknowledged'] ?? false) === true);
+    $pdo->prepare('UPDATE hardware_inventory_ocs_credentials SET is_enabled=0 WHERE agent_id=?')->execute([$agentId]);
+    [$status, $body] = $send($agentUuid, $oldOcsToken, $payload());
+    $assert('disabled OCS credential rejects even an unexpired previous OCS token', $status === 401);
+    [$status, $body] = $send($agentUuid, $token, $payload());
+    $assert('disabling OCS credentials leaves the existing Ticket Agent active', $status === 200 && ($body['acknowledged'] ?? false) === true);
+    $pdo->prepare('UPDATE hardware_inventory_ocs_credentials SET is_enabled=1 WHERE agent_id=?')->execute([$agentId]);
 
     $rateUuid = '22222222-3333-4444-8555-666666666666';
     $rateToken = 'hwi-rate-' . str_repeat('d', 48);
