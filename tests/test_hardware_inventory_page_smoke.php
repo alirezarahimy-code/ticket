@@ -143,6 +143,16 @@ try {
         throw new RuntimeException('Hardware Inventory list page did not render the seeded Agent: HTTP ' . $listStatus . '. ' . substr($listHtml,0,1200) . '. Server log: ' . (is_file($logPath) ? file_get_contents($logPath) : ''));
     }
 
+    [$softwareStatus,$softwareHtml] = $fetch('view=software');
+    if ($softwareStatus !== 200 || !str_contains($softwareHtml, 'QC Test App')) {
+        throw new RuntimeException('Independent software inventory tab did not render the seeded installed application: HTTP ' . $softwareStatus . '. ' . substr($softwareHtml,0,1200) . '. Server log: ' . (is_file($logPath) ? file_get_contents($logPath) : ''));
+    }
+
+    [$dashboardStatus,$dashboardHtml] = $fetch('view=dashboard');
+    if ($dashboardStatus !== 200 || !str_contains($dashboardHtml, 'داشبورد')) {
+        throw new RuntimeException('Independent Hardware Inventory dashboard tab did not render: HTTP ' . $dashboardStatus . '. ' . substr($dashboardHtml,0,1000));
+    }
+
     [$detailStatus,$detailHtml] = $fetch('id=' . $agentId);
     if ($detailStatus !== 200
         || !str_contains($detailHtml,'شناسنامه کامل دستگاه')
@@ -157,7 +167,7 @@ try {
     $q->execute([$agentId]);
     if ((int)$q->fetchColumn() !== 1) throw new RuntimeException('Opening the detail page did not write the expected audit event.');
 
-    echo "Hardware Inventory PHP page smoke: list and detail routes rendered from MariaDB; profile, software, snapshot history and audit sections verified.\n";
+    echo "Hardware Inventory PHP page smoke: list and detail routes rendered from MariaDB; dashboard, software inventory, profile, snapshot history and audit sections verified.\n";
 } finally {
     proc_terminate($process);
     proc_close($process);
