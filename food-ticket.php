@@ -38,6 +38,7 @@ if (is_file(__DIR__ . '/food-ticket-order-source.php')) {
 if (is_file(__DIR__ . '/food-ticket-web-host.php')) {
     require_once __DIR__ . '/food-ticket-web-host.php';
 }
+require_once __DIR__ . '/lib/org-grouping.php';
 // آزمون جامع worker/چاپ/مدیریت — همان منطقی که ابزار CLI استفاده می‌کند.
 if (is_file(__DIR__ . '/food-ticket-selftest.php')) {
     require_once __DIR__ . '/food-ticket-selftest.php';
@@ -67,7 +68,8 @@ function food_ticket_panel_version(): string
 
 function food_ticket_is_primary_admin(array $user): bool
 {
-    return function_exists('user_is_primary_admin') ? user_is_primary_admin($user) : (($user['role'] ?? '') === 'admin' && (int) ($user['is_primary_admin'] ?? 0) === 1);
+    return function_exists('user_is_primary_admin') ? user_is_primary_admin($user)
+        : (($user['role'] ?? '') === 'primary_admin' || (($user['role'] ?? '') === 'admin' && (int) ($user['is_primary_admin'] ?? 0) === 1));
 }
 
 function food_ticket_is_support_manager(array $user): bool
@@ -76,18 +78,17 @@ function food_ticket_is_support_manager(array $user): bool
 }
 
 /**
- * تعیین دسترسی غایبین ناهار فقط از انتساب مدیرِ نشست‌دار در چارت فعلی.
- * مدیران واحدهای غیرمعاونت، حتی با food.reports، از این مسیر مجوز نمی‌گیرند.
+ * مدیر اصلی و نقش صریح مدیر پشتیبانی گزارش سراسری دارند؛ سایر حساب‌ها تابع چارت‌اند.
+ * فقط انتساب به معاونت، مدیریت مستقل یا واحد مستقل مجوز گزارش می‌دهد.
  * خروجی unit_ids و unit_labels صرفاً از DB سمت سرور ساخته می‌شود.
  */
 function food_ticket_absent_lunch_scope(array $user): array
 {
-    if (food_ticket_is_primary_admin($user) || food_ticket_is_support_manager($user)) {
+    if ((int) ($user['id'] ?? 0) > 0
+        && (food_ticket_is_primary_admin($user) || ($user['role'] ?? '') === 'support_manager')) {
         return ['allowed' => true, 'global' => true, 'unit_ids' => null, 'unit_labels' => []];
     }
     if ((int) ($user['id'] ?? 0) <= 0
-        || !function_exists('user_can')
-        || !user_can($user, 'food.absent.own_deputy')
         || !function_exists('db')
         || !function_exists('org_ensure_schema')) {
         return ['allowed' => false, 'global' => false, 'unit_ids' => [], 'unit_labels' => []];
@@ -100,8 +101,13 @@ function food_ticket_absent_lunch_scope(array $user): array
             "SELECT DISTINCT ou.id, ou.company_id, ou.name
                FROM org_units ou
                LEFT JOIN org_unit_managers oum ON oum.unit_id = ou.id AND oum.user_id = ?
-              WHERE ou.is_active = 1 AND ou.unit_type = 'deputy'
-                AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)"
+               LEFT JOIN org_units parent ON parent.id = ou.parent_id
+              WHERE ou.is_active = 1
+                AND (ou.unit_type IN ('deputy', 'liaison')
+                     OR (ou.unit_type = 'management' AND parent.is_active = 1
+                         AND parent.company_id = ou.company_id AND parent.unit_type IN ('ceo', 'company_manager')))
+                AND (ou.manager_user_id = ? OR oum.user_id IS NOT NULL)
+              ORDER BY ou.id"
         );
         $rootsQuery->execute([$managerId, $managerId]);
         $roots = $rootsQuery->fetchAll(PDO::FETCH_ASSOC);
@@ -126,7 +132,7 @@ function food_ticket_absent_lunch_scope(array $user): array
             $rootId = (int) ($root['id'] ?? 0);
             $companyId = (int) ($root['company_id'] ?? 0);
             if ($rootId <= 0 || !isset($byId[$rootId])) continue;
-            $rootName = trim((string) ($root['name'] ?? ''));
+            $rootName = trim((string) ($root['name'] ?? '')) ?: 'واحد سازمانی #' . $rootId;
             $stack = [$rootId];
             $visited = [];
             while ($stack) {
@@ -156,7 +162,7 @@ function food_ticket_can_view_absent_lunch(array $user): bool
 
 function food_ticket_is_allowed(array $user): bool
 {
-    if (food_ticket_can_view_absent_lunch($user)) {
+    if (food_ticket_can_manage_absence_excuses($user) || food_ticket_can_view_absent_lunch($user)) {
         return true;
     }
     if (function_exists('user_can')) {
@@ -226,6 +232,13 @@ function food_ticket_route_allowed(array $user, string $route): bool
             return false;
         }
         $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        if ($route === 'food-menu/invoice-delete') {
+            return $method === 'POST' && user_can($user, 'food.invoice_delete');
+        }
+        if ($route === 'food-menu/invoice-upload') {
+            $editing = (int)($_POST['invoice_id'] ?? 0) > 0;
+            return $method === 'POST' && user_can($user, $editing ? 'food.invoice_edit' : 'food.menu_edit');
+        }
         $readMenu = [
             'food-menu/status', 'food-menu/month', 'food-menu/catalog', 'food-menu/cancel-requests',
             'food-menu/emergency/people', 'food-menu/emergency/orders', 'food-menu/bulk-snapshot',
@@ -236,7 +249,7 @@ function food_ticket_route_allowed(array $user, string $route): bool
             'food-menu/emergency/order', 'food-menu/emergency/cancel', 'food-menu/bulk-apply',
             'food-menu/cancel-request-cutoff',
             'food-menu/guest-request-update', 'food-menu/guest-request-cancel', 'food-menu/guest-request-delete',
-            'food-menu/reconciliation-save', 'food-menu/invoice-upload',
+            'food-menu/reconciliation-save',
             'food-menu/guest-actuals',
         ];
         $reportRoutes = [
@@ -282,6 +295,12 @@ function food_ticket_route_allowed(array $user, string $route): bool
             return user_can($user, 'food.menu');
         }
         return false;
+    }
+    if ($route === 'absence-excuse-users') {
+        return strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET' && food_ticket_can_manage_absence_excuses($user);
+    }
+    if ($route === 'absence-excuses') {
+        return in_array(strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET','POST'], true) && food_ticket_can_manage_absence_excuses($user);
     }
     if ($route === 'absent') {
         return strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET'
@@ -3949,7 +3968,9 @@ function food_ticket_api_aggregate_report(string $fromDate, string $toDate, arra
     // غایبین (سفارش ناهار دارند ولی فیش ناهار نگرفته‌اند).
     $absentPeople = [];
     $absentRangeTotals = [];
-    $canSeeAbsent = $user === [] || food_ticket_can_view_absent_lunch($user);
+    $reportScope = food_ticket_absent_lunch_scope($user);
+    $canSeeAbsent = !empty($reportScope['allowed']);
+    $isOrgScoped = $canSeeAbsent && empty($reportScope['global']);
     try {
         $scopedAbsentRows = $canSeeAbsent
             ? food_ticket_api_absent($from, $to, $absentRangeTotals, $user)
@@ -3972,6 +3993,7 @@ function food_ticket_api_aggregate_report(string $fromDate, string $toDate, arra
                 'meal_type' => 'lunch',
                 'status' => (string) ($row['status'] ?? 'غایب'),
                 'declared' => !empty($row['declared_absent']),
+                'dep' => (string) ($row['dep'] ?? ''),
             ];
         }
     } catch (Throwable $e) {
@@ -3980,44 +4002,28 @@ function food_ticket_api_aggregate_report(string $fromDate, string $toDate, arra
         throw new RuntimeException('منابع گزارش تجمیعی در دسترس نیستند؛ آمار قابل محاسبه نیست.', 0, $e);
     }
 
-    if ($canSeeAbsent) {
-        $counts['absent'] = count($absentPeople);
-        if ($user !== [] && empty(food_ticket_absent_lunch_scope($user)['global'])) {
-            // شاخص‌های تطبیق هم از همان کوئریِ محدودشده به معاونت فعلی ساخته شوند.
-            $counts['lunch_orders'] = (int) ($absentRangeTotals['total_ordered_portions'] ?? 0);
-            $counts['order_rows'] = $counts['lunch_orders'];
-            $counts['printed_final'] = (int) ($absentRangeTotals['printed_ordered_portions'] ?? 0);
-            $expected = (int) ($absentRangeTotals['expected_absent'] ?? 0);
-        } else {
-            // فیش و غیبت شام جدا گزارش می‌شوند و در تفریق غایبین ناهار وارد نمی‌شوند.
-            $expected = $counts['lunch_orders'] - $counts['printed_final'];
-        }
-        $counts['expected_absent'] = $expected;
-        $counts['has_mismatch'] = ($expected !== $counts['absent']);
-        $counts['difference'] = $expected - $counts['absent'];
-    }
-
     food_ticket_aggregate_sort_people($printedPeople);
     food_ticket_aggregate_sort_people($absentPeople);
-    $reportScope = $user !== [] ? food_ticket_absent_lunch_scope($user) : ['global' => true];
-    $isDeputyScoped = $user !== [] && !empty($canSeeAbsent) && empty($reportScope['global']);
-    $diagnostics = ($user === [] || !empty($reportScope['global']))
-        ? food_ticket_aggregate_diagnostics($from, $to, $printedPeople, $counts, $sourceNotes)
-        : [];
-    if ($isDeputyScoped) {
+    $diagnostics = [];
+    if ($isOrgScoped) {
         // گزارش تجمیعی برای مدیر معاونت نباید در خلاصه/چاپ/Excel آمار یا فهرست کل سازمان را نشت دهد.
         $scopedCounts = array_fill_keys(array_keys($counts), 0);
         $scopedCounts['lunch_orders'] = (int) ($absentRangeTotals['total_ordered_portions'] ?? 0);
         $scopedCounts['order_rows'] = $scopedCounts['lunch_orders'];
         $scopedCounts['printed_final'] = (int) ($absentRangeTotals['printed_ordered_portions'] ?? 0);
-        $scopedCounts['absent'] = count($absentPeople);
-        $scopedCounts['expected_absent'] = (int) ($absentRangeTotals['expected_absent'] ?? 0);
-        $scopedCounts['has_mismatch'] = ($scopedCounts['expected_absent'] !== $scopedCounts['absent']);
-        $scopedCounts['difference'] = $scopedCounts['expected_absent'] - $scopedCounts['absent'];
         $counts = $scopedCounts;
         $printedPeople = [];
         $sourceNotes = [];
         $diagnostics = [];
+    }
+    if ($canSeeAbsent) {
+        // شمارنده‌های تطبیق از همان بازه و همان سفارش‌های گزارش غیبت ساخته می‌شوند.
+        $counts['absence_ordered_portions'] = (int) ($absentRangeTotals['total_ordered_portions'] ?? 0);
+        $counts['absence_printed_portions'] = (int) ($absentRangeTotals['printed_ordered_portions'] ?? 0);
+        $counts['absent'] = count($absentPeople);
+        $counts['expected_absent'] = (int) ($absentRangeTotals['expected_absent'] ?? 0);
+        $counts['difference'] = $counts['expected_absent'] - $counts['absent'];
+        $counts['has_mismatch'] = $counts['difference'] !== 0;
     }
     $publicPrintedPeople = $printedPeople;
     foreach ($publicPrintedPeople as &$person) {
@@ -4039,10 +4045,6 @@ function food_ticket_api_aggregate_report(string $fromDate, string $toDate, arra
         // مجوز عمومی food.reports به‌تنهایی نباید شمار یا ردیف‌های غایبین را افشا کند.
         unset($result['counts']['absent'], $result['counts']['expected_absent'], $result['counts']['has_mismatch'], $result['counts']['difference']);
         unset($result['diagnostics']);
-    }
-    if ($user !== [] && !empty($canSeeAbsent) && empty(food_ticket_absent_lunch_scope($user)['global'])) {
-        // داده‌های عیب‌یابیِ مبتنی بر کل سازمان را در پاسخ مدیر معاونت قرار نده.
-        $result['diagnostics'] = [];
     }
     return $result;
 }
@@ -4092,6 +4094,7 @@ function food_ticket_aggregate_export(string $fromDate, string $toDate, string $
     $rows[] = ['چاپ فیزیکی مهمان ناهار', $c['physical_guest_printed_lunch'], 'چاپ فیزیکی مهمان شام', $c['physical_guest_printed_dinner']];
     $rows[] = ['فیش خودکار مهمان ناهار', $c['auto_guest_printed_lunch'], 'فیش خودکار مهمان شام', $c['auto_guest_printed_dinner']];
     if (array_key_exists('absent_people', $report)) {
+        $rows[] = ['سفارش ناهار در بازهٔ محاسبهٔ غیبت', $c['absence_ordered_portions'], 'فیش متناظر', $c['absence_printed_portions']];
         $rows[] = ['تعداد غایبین', $c['absent'] ?? 0, 'تفریق تخمینی، نه تطبیق فردی', $c['expected_absent'] ?? 0];
     }
     $rows[] = ['فیش چاپی به‌تنهایی تأیید مستقل تحویل فیزیکی غذا نیست.'];
@@ -4152,8 +4155,213 @@ function food_ticket_aggregate_row(array $selected, array $person): array
     return $out;
 }
 
-function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array &$rangeTotals = null, array $user = []): array
+/**
+ * کلید ماه فاکتور برای یک روز میلادی: اولین روز ماه شمسیِ همان روز (به میلادی).
+ * food_monthly_prices.invoice_month دقیقاً با همین کلید ذخیره می‌شود؛ استفاده از
+ * اول ماه میلادی (YYYY-MM-01) باعث می‌شد روزهای ابتدای ماه شمسی که در ماه میلادی
+ * قبلی می‌افتند قیمت پیدا نکنند («قیمت نامشخص» / «قیمت ثبت نشده»).
+ */
+function food_ticket_invoice_month_key_for_day(string $day): string
 {
+    $day = trim($day);
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $day, $m) && function_exists('gregorian_to_jalali') && function_exists('jalali_to_gregorian')) {
+        try {
+            [$jy, $jm] = gregorian_to_jalali((int)$m[1], (int)$m[2], (int)$m[3]);
+            [$gy, $gm, $gd] = jalali_to_gregorian((int)$jy, (int)$jm, 1);
+            if (checkdate((int)$gm, (int)$gd, (int)$gy)) {
+                return sprintf('%04d-%02d-%02d', (int)$gy, (int)$gm, (int)$gd);
+            }
+        } catch (Throwable $e) {
+            app_error_log('[absent] invoice month key: ' . $e->getMessage());
+        }
+    }
+    // Fallback (تقویم در دسترس نیست): رفتار قبلی — اول ماه میلادی.
+    return substr($day, 0, 7) . '-01';
+}
+
+function food_ticket_can_manage_absence_excuses(array $user): bool
+{
+    return food_ticket_is_primary_admin($user)
+        || ((string) ($user['role'] ?? '') === 'support_manager'
+            && food_order_user_can($user, 'food.absence_excuses'));
+}
+
+function food_ticket_absence_excuses(string $from, string $to, ?int $employeeId = null): array
+{
+    if (!db_table_exists('food_absence_excuse_events')) return [];
+    $sql = "SELECT absence_date,employee_id,is_excused,note FROM food_absence_excuse_events
+        WHERE absence_date BETWEEN ? AND ? AND meal_type='lunch'";
+    $args = [$from,$to];
+    if ($employeeId !== null) { $sql .= ' AND employee_id=?'; $args[] = $employeeId; }
+    $stmt = db()->prepare($sql . ' ORDER BY id');
+    $stmt->execute($args);
+    $result = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) $result[$row['absence_date']][(int)$row['employee_id']] = $row;
+    return $result;
+}
+
+function food_ticket_absence_excuse_users(string $query, array $user): array
+{
+    if (!food_ticket_can_manage_absence_excuses($user)) throw new RuntimeException('مجوز مشاهدهٔ فهرست کاربران وجود ندارد.');
+    $query = trim($query);
+    if (strlen($query) > 190) return [];
+    $filter = '';
+    $args = [];
+    if ($query !== '') {
+        $query = strtr(food_order_normalize_digits($query), ['ي'=>'ی','ى'=>'ی','ك'=>'ک']);
+        $pattern = '%' . strtr($query, ['!'=>'!!','%'=>'!%','_'=>'!_']) . '%';
+        $filter = " AND (u.username LIKE ? ESCAPE '!' OR REPLACE(REPLACE(REPLACE(CONCAT_WS(' ',u.full_name,u.first_name,u.last_name),'ي','ی'),'ى','ی'),'ك','ک') LIKE ? ESCAPE '!' OR u.employee_number LIKE ? ESCAPE '!')";
+        $args = [$pattern,$pattern,$pattern];
+    }
+    $stmt = db()->prepare("SELECT u.username,u.full_name,u.first_name,u.last_name,u.employee_number FROM users u WHERE u.username IS NOT NULL AND u.username<>''" . $filter . " ORDER BY u.is_active DESC,u.full_name,u.username LIMIT 35");
+    $stmt->execute($args);
+    return array_map(static fn(array $row): array => ['username'=>(string)$row['username'],'name'=>food_order_full_name($row),'pc'=>(string)($row['employee_number']??'')], $stmt->fetchAll(PDO::FETCH_ASSOC));
+}
+
+function food_ticket_absence_excuse_admin(string $method, array $user): array
+{
+    if (!food_ticket_can_manage_absence_excuses($user)) throw new RuntimeException('مجوز ثبت غیبت موجه وجود ندارد.');
+    if (!db_table_exists('food_absence_excuse_events')) throw new RuntimeException('مهاجرت ثبت غیبت موجه هنوز نصب نشده است.');
+    $data = $method === 'POST' ? food_order_api_body() : $_GET;
+    $username = trim((string)($data['username'] ?? ''));
+    $history = array_key_exists('username', $data);
+    $employeeId = null;
+    $personName = '';
+    $day = '';
+    $today = food_order_today();
+    if ($history) {
+        if ($username === '' || strlen($username) > 190) throw new RuntimeException('نام کاربری معتبر وارد کنید.');
+        $lookup = db()->prepare("SELECT u.id,u.full_name,u.first_name,u.last_name, MIN(o.food_date) AS first_day FROM users u LEFT JOIN food_orders o ON o.employee_id=u.id AND o.meal_type='lunch' AND o.status='active' AND o.food_date<=? WHERE u.username=? GROUP BY u.id,u.full_name,u.first_name,u.last_name LIMIT 2");
+        $lookup->execute([$today,$username]);
+        $users = $lookup->fetchAll(PDO::FETCH_ASSOC);
+        if (count($users) !== 1) throw new RuntimeException('حسابی با این نام کاربری پیدا نشد.');
+        $employeeId = (int)$users[0]['id'];
+        $personName = food_order_full_name($users[0]) ?: $username;
+        $day = (string)($users[0]['first_day'] ?? '');
+    } else {
+        $day = food_ticket_parse_date((string)($data['date'] ?? ''));
+        if (!$day || $day > $today) throw new RuntimeException('روز گزارش معتبر نیست.');
+    }
+    $totals = [];
+    $rows = $day === '' ? [] : food_ticket_api_absent($day, $history ? $today : $day, $totals, $user, $employeeId, true);
+    $items = [];
+    foreach ($rows as $row) {
+        $id = (int)($row['user_id'] ?? 0);
+        $date = (string)$row['foodDate'];
+        $key = $history ? $date : $id;
+        if ($id > 0) $items[$key] = ['id'=>$id,'date'=>$date,'jalali_date'=>food_order_jalali_label($date),'name'=>$row['full_name'],'pc'=>$row['pc'],'food'=>$row['food'],'is_excused'=>$row['is_excused'],'note'=>$row['excuse_note']];
+    }
+    if ($history) ksort($items);
+    if ($method === 'GET') return ['date'=>$day,'person_name'=>$personName,'items'=>array_values($items)];
+    $changes = $data['changes'] ?? null;
+    if (!is_array($changes) || count($changes) > count($items)) throw new RuntimeException('فهرست تغییرات معتبر نیست.');
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $ins = $pdo->prepare("INSERT INTO food_absence_excuse_events (absence_date,employee_id,meal_type,is_excused,note,changed_by) VALUES (?,?,'lunch',?,?,?)");
+        $seen = [];
+        foreach ($changes as $change) {
+            $id = (int)($change['id'] ?? 0);
+            $key = $history ? (string)($change['date'] ?? '') : $id;
+            if (!isset($items[$key]) || $items[$key]['id'] !== $id || isset($seen[$key]) || !is_bool($change['is_excused'] ?? null)) throw new RuntimeException('فهرست غایبین تغییر کرده است؛ دوباره دریافت کنید.');
+            $seen[$key] = true;
+            $note = trim((string)($change['note'] ?? ''));
+            if (strlen($note) > 500) throw new RuntimeException('یادداشت بیش از حد طولانی است.');
+            $excused = $change['is_excused'];
+            if ($excused === $items[$key]['is_excused'] && $note === $items[$key]['note']) continue;
+            $ins->execute([$items[$key]['date'],$id,(int)$excused,$note,(int)$user['id']]);
+            $items[$key]['is_excused'] = $excused;
+            $items[$key]['note'] = $note;
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    return ['date'=>$day,'person_name'=>$personName,'items'=>array_values($items)];
+}
+
+/** Stored in a single settings value so both endpoints change atomically. */
+function food_ticket_absence_warning_range(): array
+{
+    $stored = json_decode((string)setting('food_absence_warning_range', ''), true);
+    return is_array($stored) ? ['from'=>(string)($stored['from'] ?? ''),'to'=>(string)($stored['to'] ?? '')] : ['from'=>'','to'=>''];
+}
+
+function food_ticket_absence_warning_template(): string
+{
+    return (string) setting('food_absence_warning_template', '');
+}
+
+function food_ticket_validate_absence_warning_template(string $text): string
+{
+    $text = trim($text);
+    if (!mb_check_encoding($text, 'UTF-8') || mb_strlen($text, 'UTF-8') > 1200) {
+        throw new RuntimeException('متن هشدار باید حداکثر ۱۲۰۰ نویسه باشد.');
+    }
+    return $text;
+}
+
+/** Only a day/status map; never expose notes, amounts or employee identifiers. */
+function food_ticket_absence_calendar_marks(int $employeeId, string $from, string $to, string $today): array
+{
+    $to = min($to, $today);
+    if ($employeeId <= 0 || $from > $to) return [];
+    $totals = [];
+    $marks = [];
+    foreach (food_ticket_api_absent($from, $to, $totals, [], $employeeId) as $row) {
+        $day = (string) $row['foodDate'];
+        $status = !empty($row['is_excused']) ? 'excused' : ($day === $today ? 'pending' : 'absent');
+        if (!isset($marks[$day]) || $status !== 'excused') $marks[$day] = $status;
+    }
+    return $marks;
+}
+
+function food_ticket_validate_absence_warning_range(string $fromRaw, string $toRaw): array
+{
+    $fromRaw = trim($fromRaw);
+    $toRaw = trim($toRaw);
+    if ($fromRaw === '' && $toRaw === '') return ['from'=>'','to'=>''];
+    $from = food_ticket_parse_date($fromRaw);
+    $to = food_ticket_parse_date($toRaw);
+    if (!$from || !$to || $from > $to) throw new RuntimeException('تاریخ شروع و پایان معتبر وارد کنید؛ پایان نباید قبل از شروع باشد.');
+    if ((new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days >= 366) {
+        throw new RuntimeException('بازهٔ محاسبه نمی‌تواند بیشتر از ۳۶۶ روز باشد.');
+    }
+    return ['from'=>$from,'to'=>$to];
+}
+
+/** آخرین روزِ قابل محاسبه با تاریخ محلی سامانهٔ غذا. */
+function food_ticket_absence_last_closed_day(?string $today = null): string
+{
+    return (new DateTimeImmutable($today ?? food_order_today(), new DateTimeZone('UTC')))
+        ->modify('-1 day')->format('Y-m-d');
+}
+
+function food_ticket_absence_calendar_warning(int $employeeId): ?array
+{
+    if ($employeeId <= 0 || !db_table_exists('food_absence_excuse_events')) return null;
+    $today = food_order_today();
+    $totals = [];
+    $range = food_ticket_absence_warning_range();
+    $custom = $range['from'] !== '' && $range['to'] !== '';
+    $from = $custom ? $range['from'] : food_ticket_invoice_month_key_for_day($today);
+    $lastClosedDay = food_ticket_absence_last_closed_day($today);
+    $to = $custom ? min($range['to'], $lastClosedDay) : $lastClosedDay;
+    if ($from > $to) return null;
+    $rows = food_ticket_api_absent($from, $to, $totals, [], $employeeId);
+    $result = ['count'=>0,'amount'=>0,'estimated'=>false,'missing'=>0];
+    if ($custom) { $result['from'] = food_order_jalali_label($from); $result['to'] = food_order_jalali_label($to); }
+    foreach ($rows as $row) {
+        if ($row['is_excused']) continue;
+        $result['count']++;
+        if ($row['amount_irr'] === null) $result['missing']++;
+        else $result['amount'] += $row['amount_irr'];
+        if ($row['price_status'] === 'estimated') $result['estimated'] = true;
+    }
+    return $result['count'] ? $result : null;
+}
+
+function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array &$rangeTotals = null, array $user = [], ?int $employeeId = null, bool $includeIds = false): array
+{
+    $absentPriceCache = [];
     $fromDate = food_ticket_parse_date($fromDate) ?: trim($fromDate);
     $toDate = food_ticket_parse_date($toDate ?? $fromDate) ?: trim((string) ($toDate ?? $fromDate));
     if ($fromDate === '' || $toDate === '' || $fromDate > $toDate) {
@@ -4164,21 +4372,35 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
     }
 
     // مجوز و دامنه از حساب نشست‌دار و چارت فعلی گرفته می‌شود؛ ورودی مرورگر در این تصمیم نقشی ندارد.
-    $scope = $user !== []
-        ? food_ticket_absent_lunch_scope($user)
-        : ['allowed' => true, 'global' => true, 'unit_ids' => null, 'unit_labels' => []];
+    if ($includeIds || $user === []) {
+        $internalAllowed = $includeIds ? food_ticket_can_manage_absence_excuses($user) : ($employeeId ?? 0) > 0;
+        $scope = ['allowed' => $internalAllowed, 'global' => true, 'unit_ids' => null, 'unit_labels' => []];
+    } else {
+        $scope = food_ticket_absent_lunch_scope($user);
+    }
     if (empty($scope['allowed'])) {
         throw new RuntimeException('دسترسی گزارش غایبین ناهار برای این حساب مجاز نیست.');
+    }
+    // گزارش روز جاری را نشان می‌دهد؛ فقط هشدار تقویم، بازه‌اش را تا دیروز می‌بندد.
+    if (!$includeIds) {
+        $toDate = min($toDate, food_order_today());
+        if ($fromDate > $toDate) {
+            $rangeTotals = ['total_ordered_people' => 0, 'total_ordered_portions' => 0,
+                'printed_ordered_portions' => 0, 'expected_absent' => 0];
+            return [];
+        }
     }
     $scopeUnitIds = !empty($scope['global']) ? null : (array) ($scope['unit_ids'] ?? []);
 
     // سفارش‌های بازه فقط از منبع داخلی خوانده می‌شوند؛ در دامنهٔ محدود، SQL هم فقط کارکنان فعالِ زیردرخت را می‌خواند.
     $orders = [];
     $scopeEmployeeIds = [];
+    $globalOrgUsers = [];
+    $globalOrgReport = $scopeUnitIds === null && $user !== [] && !$includeIds;
     $scopeNationalCodes = [];
     $scopePersonnelCodes = [];
     try {
-        $items = food_ticket_api_orders($fromDate, '', $toDate, $scopeUnitIds);
+        $items = food_order_internal_items($fromDate, $toDate, $scopeUnitIds, $employeeId, true);
         $personRefs = [];
         foreach ($items as $it) {
             $nat = food_ticket_digits((string) ($it['nat'] ?? ''));
@@ -4194,6 +4416,7 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
             $orderRow = [
                 'nat' => $nat,
                 'pc' => $pc,
+                'user_id' => (int)($it['user_id'] ?? 0),
                 'person_ref' => $personRefs[$identityKey],
                 'first' => (string) ($it['first'] ?? ''),
                 'last' => (string) ($it['last'] ?? ''),
@@ -4201,7 +4424,7 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
                 'foodId' => (int) ($it['foodId'] ?? 0),
                 'foodDate' => $day,
             ];
-            if ($scopeUnitIds !== null) {
+            if ($scopeUnitIds !== null || $employeeId !== null) {
                 $unitId = (int) ($it['org_unit_id'] ?? 0);
                 if ((int) ($it['user_id'] ?? 0) > 0) $scopeEmployeeIds[(int) $it['user_id']] = true;
                 if ($nat !== '') {
@@ -4216,11 +4439,19 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
                 $orderRow['user_id'] = (int) ($it['user_id'] ?? 0);
                 $orderRow['deputy_name'] = (string) (($scope['unit_labels'][$unitId] ?? ''));
             }
+            if ($globalOrgReport && $orderRow['user_id'] > 0) $globalOrgUsers[$orderRow['user_id']] = $orderRow['user_id'];
             $orders[$day][$identityKey] = $orderRow;
         }
     } catch (Throwable $e) {
         app_error_log('[absent] internal orders query failed: ' . $e->getMessage());
         throw $e;
+    }
+
+    $globalOrgMeta = [];
+    if ($globalOrgUsers) {
+        foreach (array_chunk($globalOrgUsers, 500) as $userIds) {
+            $globalOrgMeta += org_group_meta_for_users($userIds);
+        }
     }
 
     $totalOrderers = [];
@@ -4234,7 +4465,7 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
     try {
         $eventParams = [$fromDate, $toDate];
         $scopeEventWhere = '';
-        if ($scopeUnitIds !== null) {
+        if ($scopeUnitIds !== null || $employeeId !== null) {
             $scopeEventClauses = [];
             foreach ([['user_id', array_keys($scopeEmployeeIds)], ['national_code', array_keys($scopeNationalCodes)], ['personnel_code', array_keys($scopePersonnelCodes)]] as [$column, $values]) {
                 $values = array_values(array_unique(array_filter($values, static fn ($value): bool => (string) $value !== '')));
@@ -4302,6 +4533,7 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
     }
     $userIdsByNational = [];
     $userIdsByPersonnel = [];
+    $excuses = food_ticket_absence_excuses($fromDate, $toDate, $employeeId);
     $absent = [];
     foreach ($orders as $day => $dayOrders) {
         foreach ($dayOrders as $row) {
@@ -4312,11 +4544,20 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
                 continue;
             }
             $row['full_name'] = trim(($row['first'] ?? '') . ' ' . ($row['last'] ?? ''));
-            $foodId=(int)($row['foodId']??0); $dayMonth=substr((string)$day,0,7).'-01';
-            $priceStmt=db()->prepare('SELECT p.price_irr,p.invoice_month FROM food_monthly_prices p WHERE p.food_id=? AND p.invoice_month<=? AND (p.invoice_month<? OR EXISTS (SELECT 1 FROM food_monthly_invoices i WHERE i.invoice_month=p.invoice_month AND i.finalized_at IS NOT NULL)) ORDER BY p.invoice_month DESC LIMIT 1');
-            $priceStmt->execute([$foodId,$dayMonth,$dayMonth]); $priceRow=$priceStmt->fetch(PDO::FETCH_ASSOC)?:null;
+            $foodId=(int)($row['foodId']??0);
+            // کلید ماه فاکتور = اولین روز ماه شمسیِ روز غیبت (به میلادی)، نه اول ماه میلادی.
+            // invoice_month در food_monthly_prices با همین کلید ذخیره می‌شود (food_reconciliation_month).
+            $invoiceMonthKey = food_ticket_invoice_month_key_for_day((string)$day);
+            $cacheKey = $foodId . '|' . $invoiceMonthKey;
+            if (!array_key_exists($cacheKey, $absentPriceCache)) {
+                $priceStmt=db()->prepare('SELECT p.price_irr,p.invoice_month FROM food_monthly_prices p WHERE p.food_id=? AND p.invoice_month<=? AND (p.invoice_month<? OR EXISTS (SELECT 1 FROM food_monthly_invoices i WHERE i.invoice_month=p.invoice_month AND i.finalized_at IS NOT NULL)) ORDER BY p.invoice_month DESC LIMIT 1');
+                $priceStmt->execute([$foodId,$invoiceMonthKey,$invoiceMonthKey]); $priceRow=$priceStmt->fetch(PDO::FETCH_ASSOC)?:null;
+                $absentPriceCache[$cacheKey] = $priceRow;
+            } else {
+                $priceRow = $absentPriceCache[$cacheKey];
+            }
             $row['price_irr']=$priceRow?(int)$priceRow['price_irr']:null;
-            $row['price_status']=$priceRow&&$priceRow['invoice_month']===$dayMonth?'final':($priceRow?'estimated':'missing');
+            $row['price_status']=$priceRow&&(string)$priceRow['invoice_month']===$invoiceMonthKey?'final':($priceRow?'estimated':'missing');
             $row['amount_irr']=$row['price_irr'];
             $declared = false;
             try {
@@ -4340,6 +4581,7 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
             } catch (Throwable $e) {
                 app_error_log('[absent] user lookup: ' . $e->getMessage());
             }
+            $sourceUid = (int)($row['user_id'] ?? 0);
             $row['declared_absent'] = $declared;
             $row['status'] = $declared
                 ? 'غایب اعلام‌شده — فیش چاپ نشده'
@@ -4347,7 +4589,13 @@ function food_ticket_api_absent(string $fromDate, ?string $toDate = null, ?array
             if ($scopeUnitIds !== null) {
                 $row['dep'] = (string) ($row['deputy_name'] ?? '');
                 unset($row['org_unit_id'], $row['user_id'], $row['deputy_name']);
+            } elseif ($globalOrgReport) {
+                $row['dep'] = (string) ($globalOrgMeta[$sourceUid]['label'] ?? 'واحد سازمانی نامشخص');
             }
+            $excuse = $excuses[$day][(int)($sourceUid ?? 0)] ?? null;
+            $row['is_excused'] = !empty($excuse['is_excused']);
+            if ($includeIds) $row['excuse_note'] = (string)($excuse['note'] ?? '');
+            else unset($row['user_id']);
             $row['person_ref'] = (string) ($row['person_ref'] ?? '');
             unset($row['nat']);
             $absent[] = $row;
@@ -5456,6 +5704,13 @@ function food_ticket_api_handle(string $route, array $user): never
             }
             food_ticket_aggregate_export($aggFrom, $aggTo, (string) ($_GET['fields'] ?? ''), is_array($user) ? $user : []);
         }
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && $route === 'absence-excuse-users') {
+            check_api_rate_limit('food_absence_excuse_users_' . (int)$user['id'], 180, 60);
+            food_ticket_api_json(['items'=>food_ticket_absence_excuse_users((string)($_GET['q'] ?? ''), $user)]);
+        }
+        if ($route === 'absence-excuses') {
+            food_ticket_api_json(food_ticket_absence_excuse_admin($_SERVER['REQUEST_METHOD'], $user));
+        }
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $route === 'absent') {
             // این گزارش عمداً فقط ناهار را پوشش می‌دهد؛ درخواست صریح برای وعدهٔ دیگر باید روشن رد شود، نه نادیده.
             $absentMeal = strtolower(trim((string) ($_GET['meal_type'] ?? '')));
@@ -6215,8 +6470,9 @@ function food_ticket_render_page(array $user): void
     // دسترسی هر بخش پنل از روی کدهای food.* (ادمین اصلی همه‌چیز). سرور هم هر درخواست را جداگانه کنترل می‌کند.
     $fpIsPrimary = food_ticket_is_primary_admin($user);
     $fpCan = static fn (string $code): bool => $fpIsPrimary || (function_exists('user_can') && user_can($user, $code));
-    $fpCanAbsentLunch = food_ticket_can_view_absent_lunch($user);
-    $fpAbsentScope = $fpCanAbsentLunch ? food_ticket_absent_lunch_scope($user) : ['global' => false];
+    $fpAbsentScope = food_ticket_absent_lunch_scope($user);
+    $fpCanAbsentLunch = !empty($fpAbsentScope['allowed']);
+    $fpCanExcuse = food_ticket_can_manage_absence_excuses($user);
     $fpCanGeneralReports = $fpCan('food.reports');
     $fpCanManageGuestRequests = function_exists('food_guest_request_is_reviewer') && food_guest_request_is_reviewer($user);
     $fpViews = [
@@ -6225,7 +6481,7 @@ function food_ticket_render_page(array $user): void
         'employees' => $fpCan('food.employees'),
         'food-menu' => $fpCan('food.menu') || $fpCan('food.menu_edit'),
         'food-groups' => $fpCan('food.groups'),
-        'reports' => $fpCanGeneralReports || $fpCanAbsentLunch,
+        'reports' => $fpCanGeneralReports || $fpCanAbsentLunch || $fpCanExcuse,
         'settings' => $fpCan('food.db') || $fpCan('food.printer') || $fpCan('food.guest') || $fpCan('food.design') || $fpCan('food.health') || $fpCan('food.manual_attendance') || $fpCan('food.emergency_window'),
     ];
     $fpSections = [
@@ -6262,6 +6518,10 @@ function food_ticket_render_page(array $user): void
         . ';window.FOOD_TICKET_CAN_ORDER_CLOSE=' . ($canOrderClose ? 'true' : 'false')
         . ';window.FOOD_TICKET_CAN_EMERGENCY=' . ($canMenuEdit ? 'true' : 'false')
         . ';window.FOOD_TICKET_CAN_GUEST_REQUEST_MANAGE=' . ($canMenuEdit ? 'true' : 'false')
+        . ';window.FOOD_TICKET_CAN_GENERAL_REPORTS=' . ($fpCanGeneralReports ? 'true' : 'false')
+        . ';window.FOOD_TICKET_CAN_INVOICE_EDIT=' . ($fpCan('food.invoice_edit') ? 'true' : 'false')
+        . ';window.FOOD_TICKET_CAN_INVOICE_DELETE=' . ($fpCan('food.invoice_delete') ? 'true' : 'false')
+        . ';window.FOOD_TICKET_CAN_MANAGE_ABSENCE_EXCUSES=' . ($fpCanExcuse ? 'true' : 'false')
         . ';window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT=' . ($fpCanAbsentLunch ? 'true' : 'false')
         . ';window.FOOD_TICKET_ABSENT_LUNCH_ONLY=' . ($fpCanAbsentLunch && !$fpCanGeneralReports ? 'true' : 'false')
         . ';window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE=' . ($fpCanAbsentLunch && empty($fpAbsentScope['global']) ? 'true' : 'false')

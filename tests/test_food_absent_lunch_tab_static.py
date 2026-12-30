@@ -94,7 +94,7 @@ def test_flat_and_department_show_per_person_absence_amount_totals_without_dates
     assert "key:'amountTotal',label:'مجموع مبلغ (ریال)'" in BUNDLE
     assert "u.amountValue+=r.amountValue" in BUNDLE
     assert "u.amountMissingCount++" in BUNDLE
-    assert "u.amountTotal=fa(u.amountValue)" in BUNDLE
+    assert "u.amountTotal=rial(u.amountValue)" in BUNDLE
     fields = BUNDLE[BUNDLE.index("var TAB_FIELDS="):BUNDLE.index("var FKEY=")]
     flat = fields.split("flat:[", 1)[1].split("]", 1)[0]
     dept = fields.split("dept:[", 1)[1].split("]", 1)[0]

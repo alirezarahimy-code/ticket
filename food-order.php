@@ -3382,6 +3382,20 @@ function food_guest_request_delete(array $user, int $id, bool $ownerOnly = true)
     return ['ok' => true, 'message' => 'درخواست غذای مهمان حذف شد.'];
 }
 
+/** Personal calendar data is added only to the authenticated ordering endpoints. */
+function food_order_personal_month(string $month, array $recipient, string $meal): array
+{
+    $data = food_order_month_status($month, $recipient, false, false, $meal);
+    if ($meal === 'lunch') {
+        try {
+            $data['absence_marks'] = food_ticket_absence_calendar_marks((int) $recipient['id'], $data['month_start'], $data['month_end'], $data['today']);
+        } catch (Throwable $e) {
+            app_error_log('[food-order-absence-marks] ' . $e->getMessage());
+        }
+    }
+    return $data;
+}
+
 function food_order_api_handle(string $route, array $user): never
 {
     if (!$user) {
@@ -3394,10 +3408,12 @@ function food_order_api_handle(string $route, array $user): never
     }
     try {
         if ($method === 'GET' && $route === 'month') {
+            food_order_require_permission($user, 'foodorder.self');
             $month = (string) ($_GET['month'] ?? '');
-            food_order_send_json(food_order_month_status($month, $user, false, false, food_order_meal_type($_GET['meal_type'] ?? 'lunch')));
+            food_order_send_json(food_order_personal_month($month, $user, food_order_meal_type($_GET['meal_type'] ?? 'lunch')));
         }
         if ($method === 'POST' && $route === 'proxy-month') {
+            food_order_require_permission($user, 'foodorder.self');
             check_api_rate_limit('food_order_proxy_month_' . (int) $user['id'], 80, 60);
             $body = food_order_api_body();
             $target = food_order_verify_employee_national_code(
@@ -3405,7 +3421,7 @@ function food_order_api_handle(string $route, array $user): never
                 (string) ($body['national_code'] ?? ''),
                 true
             );
-            food_order_send_json(food_order_month_status((string) ($body['month'] ?? ''), $target, false, false, food_order_meal_type($body['meal_type'] ?? 'lunch')));
+            food_order_send_json(food_order_personal_month((string) ($body['month'] ?? ''), $target, food_order_meal_type($body['meal_type'] ?? 'lunch')));
         }
         if ($method === 'GET' && $route === 'guest-requests') {
             if (!food_guest_request_allowed($user)) {
@@ -3467,6 +3483,17 @@ function food_order_api_handle(string $route, array $user): never
         if ($method === 'GET' && $route === 'search-users') {
             check_api_rate_limit('food_order_search_' . (int) $user['id'], 30, 60);
             food_order_send_json(['items' => food_order_employee_search((string) ($_GET['q'] ?? ''))]);
+        }
+        if ($method === 'POST' && $route === 'absence-warning') {
+            food_order_require_permission($user, 'foodorder.self');
+            check_api_rate_limit('food_order_absence_warning_' . (int)$user['id'], 30, 60);
+            $body = food_order_api_body();
+            $targetId = (int)$user['id'];
+            if (isset($body['employee_id'])) {
+                $target = food_order_verify_employee_national_code((int)$body['employee_id'], (string)($body['national_code'] ?? ''), true);
+                $targetId = (int)$target['id'];
+            }
+            food_order_send_json(['warning'=>food_ticket_absence_calendar_warning($targetId), 'template'=>food_ticket_absence_warning_template()]);
         }
         if ($method === 'POST' && $route === 'verify-proxy') {
             check_api_rate_limit('food_order_proxy_verify_' . (int) $user['id'], 80, 60);
@@ -3910,7 +3937,7 @@ function food_order_menu_api_handle(string $route, array $user): never
             'food-menu/reconciliation', 'food-menu/reconciliation-save',
             'food-menu/reconciliation-remainder',
             'food-menu/guest-actuals',
-            'food-menu/reconciliation-export', 'food-menu/invoice-upload', 'food-menu/invoice-file',
+            'food-menu/reconciliation-export', 'food-menu/invoice-upload', 'food-menu/invoice-delete', 'food-menu/invoice-file',
         ], true)) {
             if (!function_exists('food_reconciliation_api_handle')) {
                 throw new RuntimeException('ماژول تطبیق و فاکتور غذا بارگذاری نشده است.');
@@ -4150,7 +4177,7 @@ function food_order_render_page(array $user): never
         : 'کد ملی ثبت‌شدهٔ شما معتبر نیست؛ ثبت سفارش برای خودتان غیرفعال است. برای اصلاح اطلاعات با منابع انسانی هماهنگ کنید.';
     $canProxy = true; // هر کاربر وارد‌شده می‌تواند برای دیگری سفارش ثبت کند (با کد ملی فرد)
     render_header('سفارش غذا', $user);
-    echo '<link rel="stylesheet" href="assets/food-order.css?v=21">';
+    echo '<link rel="stylesheet" href="assets/food-order.css?v=1.63.12-r25">';
     echo '<section class="food-order-page"><header class="page-heading"><div><span class="eyebrow">برنامه غذایی سازمان</span><h1>سفارش غذا</h1></div><a class="button secondary" href="index.php">بازگشت به داشبورد</a></header>';
     if (!$hasNational) {
         echo '<div class="alert info" role="status">' . e($nationalIssue) . '</div>';
@@ -4164,7 +4191,7 @@ function food_order_render_page(array $user): never
     if (food_guest_request_allowed($user) && food_guest_schema_ready()) {
         echo '<div hidden id="food-guest-app" data-api="index.php?page=food-order&amp;food_api=" data-csrf="' . e(csrf_token()) . '" data-self-name="' . e(food_order_full_name($profile)) . '"></div>';
     }
-    echo '<script defer src="assets/food-order-calendar.js?v=1"></script><script defer src="assets/food-order.js?v=25"></script><script defer src="assets/food-order-guest.js?v=1.63.3"></script>';
+    echo '<script defer src="assets/food-order-calendar.js?v=1"></script><script defer src="assets/food-order.js?v=1.63.12-r25"></script><script defer src="assets/food-order-guest.js?v=1.63.3"></script>';
     render_footer();
     exit;
 }

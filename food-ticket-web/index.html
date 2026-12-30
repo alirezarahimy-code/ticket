@@ -74,6 +74,30 @@ label.field .browse-btn{max-width:100%}
 .server-rows b{color:var(--navy,#153b52)}
 .printer-item-current{background:#ecfdf5;border-radius:8px}
 .printer-mark{margin-inline-start:6px;color:#047857;font-size:11px}
+
+.excuse-modes{margin-bottom:16px}.excuse-panel{max-width:1120px;margin-inline:auto;padding:clamp(14px,2.5vw,26px)}
+.excuse-head,.excuse-tools,.excuse-footer{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.excuse-head{border-bottom:1px solid var(--food-line,#dce5eb);padding-bottom:16px}
+.excuse-head h3{margin:.35rem 0}.excuse-head p{margin:0;color:var(--muted,#536577)}
+.excuse-kicker,.excuse-check{border-radius:30px;padding:5px 12px;background:#d9f3ef;color:#165a55;font-weight:700}
+.excuse-date{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.excuse-date label,.excuse-tools label,.excuse-note{display:grid;gap:5px;font-size:.88rem}
+.excuse-tools,.excuse-footer{padding:14px 0}.excuse-tools label{flex:1 1 230px;max-width:420px}
+.excuse-person-label{border-radius:9px;background:#d9f3ef;color:#165a55;padding:8px 12px}.excuse-history-day{display:grid;gap:3px;font-size:1.1rem;font-weight:700}.excuse-history-day span{color:var(--muted,#536577)}
+.excuse-list{display:grid;gap:7px}.excuse-person{display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(130px,1fr);gap:12px;align-items:center;border:1px solid var(--food-line,#dce5eb);border-radius:12px;padding:10px 12px}
+.excuse-person[hidden],.excuse-empty[hidden],.excuse-message[hidden]{display:none}.excuse-person:has(input:checked){border-color:#65b8a9;background:color-mix(in srgb,#79c9ba 10%,transparent)}
+.excuse-person-id{display:flex;align-items:center;gap:9px}.excuse-person-id small{display:block;color:var(--muted,#536577)}
+.excuse-avatar{display:grid;place-items:center;background:#e5edf9;color:#24466c;border-radius:10px;width:34px;height:34px;flex:none;font-weight:800}
+.excuse-check{display:flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap}.excuse-check input{width:auto;min-width:0;accent-color:#087f78}
+.excuse-note input,.excuse-tools input{width:100%;min-width:0}.excuse-message,.excuse-empty{margin:12px 0;padding:10px;border-radius:8px;background:#edf4fb;color:#24466c}
+@media(max-width:560px){.excuse-person{grid-template-columns:minmax(0,1fr) auto}.excuse-note{grid-column:1/-1}.excuse-head,.excuse-footer{align-items:start}}
+
+
+.excuse-user-picker{position:relative;display:grid;gap:5px;min-width:min(260px,75vw)}
+#excuse-user-results{position:absolute;inset-inline:0;top:100%;margin-top:4px;z-index:25;max-height:250px;overflow:auto;border:1px solid var(--food-line,#dce5eb);border-radius:10px;background:var(--food-paper,#fff);box-shadow:0 8px 25px #29405030}
+#excuse-user-results[hidden]{display:none}#excuse-user-results [role=option],.excuse-user-hint{padding:8px 12px}
+#excuse-user-results [role=option]{cursor:pointer;border-bottom:1px solid var(--food-line,#dce5eb)}
+#excuse-user-results [role=option]:hover,#excuse-user-results [aria-selected=true]{background:#d9f3ef;color:#165a55}
+#excuse-user-results small{display:block;opacity:.8}
 </style>
 <style>.agg-tabs{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 18px;border-bottom:2px solid var(--line)}.agg-tab{padding:10px 18px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font-weight:700;font-size:14px;cursor:pointer;margin-bottom:-2px}.agg-tab:hover{color:var(--teal)}.agg-tab.active{color:var(--teal);border-bottom-color:var(--teal)}.agg-fields{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 14px;margin:0;white-space:nowrap}.agg-fields-card{overflow-x:auto}.agg-fields-title{flex:0 0 auto;margin-inline-end:6px;font-size:13px}.agg-field{display:inline-flex;flex:0 0 auto;align-items:center;gap:5px;font-size:13px;font-weight:600;cursor:pointer}.agg-summary-wrap{overflow-x:auto;padding:8px 14px}.agg-summary-table{margin:0;white-space:nowrap}.agg-summary-table td{border:0;padding:7px 4px;font-size:13px}.agg-summary-table td b{font-size:15px;color:var(--teal);margin-inline-start:4px}.agg-summary-table td.agg-sep{color:var(--muted);padding:0 10px}.agg-mismatch-text b{color:var(--red)!important}.agg-ok-text b{color:var(--teal)}.fm-embedded-head{margin:0 0 14px}.fm-embedded-head h2{font-size:18px;margin:0 0 4px}.fm-embedded-report .fm-tabs,.fm-embedded-report .fm-intro{display:none}.agg-print-summary{padding:12px;background:var(--teal2);border-radius:8px;margin-bottom:14px;font-size:13px;line-height:2}.section-gap h3{font-size:15px;margin:18px 0 8px}</style>
 <style>
@@ -86,7 +110,7 @@ label.field .browse-btn{max-width:100%}
 <style>.settings-shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}.settings-tabs{display:flex;flex-direction:column;gap:7px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.settings-tab{padding:11px 13px;border-radius:9px;background:transparent;color:var(--ink);text-align:right;font-weight:700}.settings-tab:hover,.settings-tab.active{background:var(--teal2);color:var(--teal)}.settings-subtab{margin-right:10px;padding-right:22px;border-right:2px solid var(--teal2);font-size:13px}.settings-parent{color:var(--muted);cursor:default;padding-bottom:2px}.settings-content{min-width:0}@media(max-width:900px){.settings-shell{grid-template-columns:1fr}.settings-tabs{flex-direction:row;overflow:auto}.settings-tab{white-space:nowrap}.settings-subtab{margin-right:0}}</style>
 <link rel="stylesheet" href="assets/food-ticket-theme.css?v=11">
 <link rel="stylesheet" href="assets/food-order.css?v=16">
-<link rel="stylesheet" href="assets/food-menu.css?v=1.63.4-r2">
+<link rel="stylesheet" href="assets/food-menu.css?v=1.63.12-r15">
 <link rel="stylesheet" href="assets/food-capitalio-dashboard-r42.css?v=1.62.2-dashboard-fix">
 <link rel="stylesheet" href="assets/food-ticket-global-theme-r42.css?v=45">
 <script defer src="assets/food-capitalio-dashboard-r42.js?v=1.62.2-dashboard-fix"></script>
@@ -741,7 +765,7 @@ let reportFilterDirty=false, reportRenderPending=false, classicRequestSeq=0;
 function reportInputFocused(){return !!document.querySelector('#report-filter input:focus,#report-filter select:focus,#aggregate-filter input:focus')}
 function safeReportRender(){if(reportFilterDirty||reportInputFocused()){reportRenderPending=true;return}reportRenderPending=false;render()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-report-tab],[data-view]')){reportFilterDirty=false;reportRenderPending=false}},true);
-// ۱.۶۳.۴ — کلید «نمایش بر اساس معاونت / بخش» در گزارش تجمیعی
+// ۱.۶۳.۴ — کلید «نمایش بر اساس واحد سازمانی / بخش» در گزارش تجمیعی
 document.addEventListener('click',e=>{const b=e.target.closest('[data-absent-org-view]');if(!b)return;e.preventDefault();state.absentOrgView=b.dataset.absentOrgView==='on';const p=state.absentOrgView?loadOrgMap():Promise.resolve();p.then(()=>{if(view==='reports')render()})},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-agg-org-view]');if(!b)return;e.preventDefault();state.aggOrgView=b.dataset.aggOrgView==='on';const p=state.aggOrgView?loadOrgMap():Promise.resolve();p.then(()=>{if(view==='reports')render()})},true);
 document.addEventListener('input',e=>{if(e.target.closest('#report-filter,#aggregate-filter'))reportFilterDirty=true},true);
@@ -784,42 +808,145 @@ function reportAggregateView(){
  </tbody></table></div>`;
  const fieldChecks=`<div class="card section-gap agg-fields-card"><div class="agg-fields"><strong class="agg-fields-title">فیلدهای گزارش:</strong>${AGG_ALL_FIELDS.map(c=>`<label class="agg-field"><input type="checkbox" data-agg-field="${c.key}" ${aggFields().includes(c.key)?'checked':''}><span>${esc(c.label)}</span></label>`).join('')}</div></div>`;
  const note=a&&Array.isArray(a.source_notes)&&a.source_notes.length?`<div class="notice warn">برخی منابع داده در دسترس نبودند: ${esc(a.source_notes.join(' | '))}</div>`:'';
- const scopeNote=window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE===true?'<div class="notice">محدودهٔ این گزارش برای این حساب فقط معاونت‌های منتسب در چارت فعلی است؛ داده‌های تاریخی بر مبنای همین چارت فعلی طبقه‌بندی می‌شوند.</div>':'';
- const reconciliation=canSeeAbsent&&a?`<div class="notice ${mismatch?'warn':''}">تطبیق غایبین فقط برای ناهار انجام می‌شود: ${toFaDigits(r.lunch_orders??0)} سفارش فعال ناهار − ${toFaDigits(r.printed_final??0)} ثبت فیش ناهار (فیزیکی + خودکار) = ${toFaDigits(r.expected_absent??0)} غایبِ موردانتظار؛ غایب ثبت‌شده ${toFaDigits(r.absent??0)}؛ اختلاف ${toFaDigits(r.difference??0)}. سفارش فعال/لغوشدهٔ شام و فیش شام در ستون‌های مستقل گزارش شده‌اند و در محاسبهٔ غایبین ناهار وارد نمی‌شوند. فیش خودکار یک ثبت منطقی است و به معنی چاپ فیزیکی نیست.${mismatch?' مغایرت عددی به‌تنهایی اثبات تطبیق یا عدم تطبیق فردی نیست.':''}</div>`:'';
+ const scopeNote=window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE===true?'<div class="notice">محدودهٔ این گزارش برای این حساب فقط زیرمجموعهٔ واحدهای مدیریتی منتسب در چارت فعلی است؛ داده‌های تاریخی بر مبنای همین چارت فعلی طبقه‌بندی می‌شوند.</div>':'';
+ const reconciliation=canSeeAbsent&&a?`<div class="notice ${mismatch?'warn':''}">تطبیق غایبین ناهار در بازهٔ گزارش: ${toFaDigits(r.absence_ordered_portions??0)} سفارش فعال ناهار − ${toFaDigits(r.absence_printed_portions??0)} ثبت فیش ناهار (فیزیکی + خودکار) = ${toFaDigits(r.expected_absent??0)} غایبِ موردانتظار؛ غایب ثبت‌شده ${toFaDigits(r.absent??0)}؛ اختلاف ${toFaDigits(r.difference??0)}. سفارش فعال/لغوشدهٔ شام و فیش شام در ستون‌های مستقل گزارش شده‌اند و در محاسبهٔ غایبین ناهار وارد نمی‌شوند. فیش خودکار یک ثبت منطقی است و به معنی چاپ فیزیکی نیست.${mismatch?' مغایرت عددی به‌تنهایی اثبات تطبیق یا عدم تطبیق فردی نیست.':''}</div>`:'';
  const diagnosticDetails=canSeeAbsent&&a?`<details class="card section-gap"><summary style="cursor:pointer;font-weight:700">عیب‌یابی و تفکیک منبع آمار</summary><div class="section-gap"><p>سفارش فعال ناهار: <b>${toFaDigits(d.active_lunch_orders??r.lunch_orders??0)}</b> · سفارش فعال شام: <b>${toFaDigits(d.active_dinner_orders??r.dinner_orders??0)}</b> · سایر وعده‌های فعال: <b>${toFaDigits(d.active_other_meal_orders??0)}</b>.</p><p>ردیف‌های ناهار قابل گزارش: <b>${toFaDigits(d.reportable_lunch_rows??0)}</b> · هویت‌های یکتای دارای کد ملی: <b>${toFaDigits(d.unique_lunch_identities??0)}</b> · هویت‌های دارای ثبت فیش ناهار متناظر: <b>${toFaDigits(d.matched_printed_lunch_identities??0)}</b> · غایب محاسبه‌شده: <b>${toFaDigits(d.absent_count??r.absent??0)}</b> · باقیماندهٔ مغایرت ناهار: <b>${toFaDigits(d.difference??r.difference??0)}</b>.</p>${d.legacy_printed_event_count?'<div class="notice warn">'+toFaDigits(d.legacy_printed_event_count)+' رویداد چاپ با نوع قدیمی print شناسایی شد؛ در شمار چاپ ناهار لحاظ شده است.</div>':''}${d.orders_without_national_code_count?'<div class="notice warn">'+toFaDigits(d.orders_without_national_code_count)+' سفارش ناهار کد ملی ندارد؛ این موارد از فهرست غایبین قابل تطبیق نیستند.</div>':''}${d.duplicate_order_rows?'<div class="notice warn">'+toFaDigits(d.duplicate_order_rows)+' ردیف سفارش اضافه به‌علت هویت تکراری در یک روز پیدا شد.</div>':''}${d.unprintable_lunch_order_count?'<div class="notice warn">'+toFaDigits(d.unprintable_lunch_order_count)+' سفارش ناهار به‌علت پیوند ناقص یا غیرفعال‌بودن آیتم/غذا از مسیر چاپ عادی خارج است.</div>':''}${d.unmatched_printed_event_count?'<div class="notice warn">'+toFaDigits(d.unmatched_printed_event_count)+' رویداد چاپ‌شدهٔ ناهار به سفارش فعال ناهار وصل نشد (ممکن است دستی، مهمان یا قدیمی باشد).</div>':''}${aggregateDiagTable(d.legacy_printed_events,[['date','تاریخ رویداد قدیمی print'],['first_name','نام'],['last_name','نام خانوادگی'],['pc','کد پرسنلی'],['event_id','شناسه رویداد']])}${aggregateDiagTable(d.orders_without_national_code,[['date','تاریخ سفارش بدون کد ملی'],['first_name','نام'],['last_name','نام خانوادگی'],['pc','کد پرسنلی']])}${aggregateDiagTable(d.duplicate_order_identities,[['date','تاریخ هویت تکراری'],['first_name','نام'],['last_name','نام خانوادگی'],['pc','کد پرسنلی'],['rows','تعداد ردیف']])}${aggregateDiagTable(d.unprintable_lunch_orders,[['date','تاریخ سفارش ناهار غیرقابل‌چاپ'],['first_name','نام'],['last_name','نام خانوادگی'],['pc','کد پرسنلی'],['id','شناسه سفارش'],['issue','علت']])}${aggregateDiagTable(d.unmatched_printed_events,[['date','تاریخ رویداد بی‌تطبیق'],['first_name','نام'],['last_name','نام خانوادگی'],['pc','کد پرسنلی'],['event_id','شناسه رویداد']])}${Array.isArray(d.event_type_status_counts)&&d.event_type_status_counts.length?'<h4>تفکیک رویدادهای چاپ بر اساس وعده</h4>'+aggregateDiagTable(d.event_type_status_counts,[['event_type','نوع رویداد'],['meal_type','وعده'],['print_status','وضعیت چاپ'],['total','تعداد']]):''}</div></details>`:'';
- const orgMode=state.aggOrgView===true,orgBar=`<div class="agg-tabs" role="group" aria-label="نحوهٔ نمایش گزارش تجمیعی" style="margin:12px 0"><button type="button" class="agg-tab ${!orgMode?'active':''}" data-agg-org-view="off">فهرست یکجا</button><button type="button" class="agg-tab ${orgMode?'active':''}" data-agg-org-view="on">نمایش بر اساس معاونت / بخش</button></div>`;
+ const orgMode=state.aggOrgView===true,orgBar=`<div class="agg-tabs" role="group" aria-label="نحوهٔ نمایش گزارش تجمیعی" style="margin:12px 0"><button type="button" class="agg-tab ${!orgMode?'active':''}" data-agg-org-view="off">فهرست یکجا</button><button type="button" class="agg-tab ${orgMode?'active':''}" data-agg-org-view="on">نمایش بر اساس واحد سازمانی / بخش</button></div>`;
  return `<section>${heading('گزارش تجمیعی','شمارش جداگانهٔ سفارش ناهار، شام، فیش خودکار و غایبین — بازه: '+esc(aggDateLabel()),'')}
  <form class="card agg-filter-row" id="aggregate-filter"><label class="field agg-date">از تاریخ (شمسی)<input name="from" value="${esc((state.report||{}).from||todayJalali())}" placeholder="۱۴۰۵/۰۷/۰۱"></label><label class="field agg-date">تا تاریخ (شمسی)<input name="to" value="${esc((state.report||{}).to||todayJalali())}" placeholder="۱۴۰۵/۰۷/۳۰"></label><div class="form-actions agg-inline-actions"><button class="btn primary">نمایش گزارش</button><button type="button" class="btn ghost" data-action="aggregate-today">امروز</button><button type="button" class="btn ghost" data-action="aggregate-export">استخراج Excel</button><button type="button" class="btn ghost" data-action="aggregate-print">چاپ گزارش</button></div></form>
  ${note}${scopeNote}${state.aggregateError?'<div class="notice warn">خطا در دریافت گزارش؛ اعداد معتبر نیستند: '+esc(state.aggregateError)+'</div>':''}${loading?'<div class="notice">در حال بارگذاری…</div>':''}${have&&state.aggregateUpdatedAt?'<div class="notice">آخرین دریافت: '+esc(new Date(state.aggregateUpdatedAt).toLocaleTimeString('fa-IR'))+'؛ وضعیت فعلی رکوردها، نه تعداد دفعات لغو.</div>':''}
  ${cards}${reconciliation}${diagnosticDetails}${fieldChecks}
  ${orgBar}
  <div class="section-gap"><h3>فیش‌های ثبت‌شده (${fmt((a&&a.printed_people||[]).length)} ردیف)</h3>${orgMode?aggOrgList(a&&a.printed_people||[],'موردی یافت نشد.'):aggTable(a&&a.printed_people||[],'موردی یافت نشد.')}</div>
- ${canSeeAbsent?`<div class="section-gap"><h3>غایبین ناهار (${fmt((a&&a.absent_people||[]).length)} ردیف)</h3>${orgMode?aggOrgList(a&&a.absent_people||[],'موردی یافت نشد.'):aggTable(a&&a.absent_people||[],'موردی یافت نشد.')}</div>`:''}
+ ${canSeeAbsent?`<div class="section-gap"><h3>غایبین ناهار (${fmt((a&&a.absent_people||[]).length)} ردیف)</h3>${orgMode?aggAbsentOrgList(a&&a.absent_people||[]):aggTable(a&&a.absent_people||[],'موردی یافت نشد.')}</div>`:''}
  </section>`;
 }
 const FOOD_REPORT_TABS={delivered:'delivered',statistics:'statistics',todayorders:'todayorders',reconciliation:'reconciliation'};
-const REPORT_TABS=[['classic','گزارشگیری'],['aggregate','گزارش تجمیعی'],['delivered','غذای تحویلی'],['statistics','آمار سفارشها'],['todayorders','سفارشهای امروز'],['reconciliation','تطبیق خرید و توزیع'],['absent-lunch','غایبین ناهار']];
+const REPORT_TABS=[['classic','گزارشگیری'],['aggregate','گزارش تجمیعی'],['delivered','غذای تحویلی'],['statistics','آمار سفارشها'],['todayorders','سفارشهای امروز'],['reconciliation','تطبیق خرید و توزیع'],['absent-lunch','غایبین ناهار'],['absence-excuses','موجه‌کردن غیبت غذا']];
 function visibleReportTabs(){
- const canAbsent=!serviceMode||window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT===true;
- if(window.FOOD_TICKET_ABSENT_LUNCH_ONLY===true)return REPORT_TABS.filter(([key])=>key==='absent-lunch');
- return REPORT_TABS.filter(([key])=>key!=='absent-lunch'||canAbsent);
+ const canAbsent=serviceMode&&window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT===true;
+ return REPORT_TABS.filter(([key])=>key==='absence-excuses' ? serviceMode&&window.FOOD_TICKET_CAN_MANAGE_ABSENCE_EXCUSES===true : key==='absent-lunch' ? canAbsent : window.FOOD_TICKET_CAN_GENERAL_REPORTS!==false&&window.FOOD_TICKET_ABSENT_LUNCH_ONLY!==true);
 }
 function reportView(){
  const tabsForUser=visibleReportTabs();
- const tab=window.FOOD_TICKET_ABSENT_LUNCH_ONLY===true?'absent-lunch':((state.reportTab||'classic'));
+ const tab=tabsForUser.some(([key])=>key===state.reportTab)?state.reportTab:(tabsForUser[0]?.[0]||'');
+ if(!tab)return '';
+ state.reportTab=tab;
  const tabs=`<div class="agg-tabs" role="tablist">${tabsForUser.map(([k,label])=>`<button type="button" class="agg-tab ${tab===k?'active':''}" data-report-tab="${k}" role="tab" aria-selected="${tab===k}">${label}</button>`).join('')}</div>`;
  let body;
  if(tab==='aggregate')body=reportAggregateView();
  else if(FOOD_REPORT_TABS[tab])body=window.FoodMenuUI&&typeof window.FoodMenuUI.html==='function'?window.FoodMenuUI.html(FOOD_REPORT_TABS[tab]):'<section class="card"><p>ماژول برنامه غذایی بارگذاری نشد. صفحه را تازه کنید.</p></section>';
+ else if(tab==='absence-excuses')body=absenceExcuseView();
  else if(tab==='absent-lunch')body=window.AbsentLunchReport?window.AbsentLunchReport.html():'<section class="card"><p>در حال بارگذاری تب غایبین ناهار…</p></section>';else body=reportClassicView();
  return `<section>${tabs}${body}</section>`;
 }
+const excuseUserPicker={open:false,timer:null,sequence:0,active:-1,items:[],query:'',selected:null};
+function paintExcuseUsers(message){
+ const p=excuseUserPicker, box=document.getElementById('excuse-user-results'), input=document.getElementById('excuse-user-search');
+ if(!box||!input)return;
+ box.hidden=!p.open;input.setAttribute('aria-expanded',String(p.open));
+ if(!p.open||p.active<0)input.removeAttribute('aria-activedescendant');else input.setAttribute('aria-activedescendant','excuse-user-option-'+p.active);
+ box.innerHTML=message?`<div class="excuse-user-hint" role="status">${esc(message)}</div>`:p.items.map((r,i)=>`<div role="option" id="excuse-user-option-${i}" data-excuse-user-option="${i}" aria-selected="${p.active===i}"><strong>${esc(r.name||r.username)}</strong><small><bdi>${esc(r.username)}</bdi></small></div>`).join('');
+ if(p.active>=0)document.getElementById('excuse-user-option-'+p.active)?.scrollIntoView?.({block:'nearest'});
+}
+function findExcuseUsers(query){
+ const p=excuseUserPicker;clearTimeout(p.timer);const sequence=++p.sequence;
+ p.open=true;p.active=-1;p.items=[];p.query=query;paintExcuseUsers('در حال جستجو…');
+ p.timer=setTimeout(async()=>{
+  try{const result=await api('/api/absence-excuse-users?q='+encodeURIComponent(query.trim()));if(sequence!==p.sequence||!p.open)return;p.items=result.items||[];paintExcuseUsers(p.items.length?'':'کاربری یافت نشد.');}
+  catch(error){if(sequence===p.sequence&&p.open)paintExcuseUsers(error.message||'جستجو انجام نشد.');}
+ },180);
+}
+function closeExcuseUsers(){const p=excuseUserPicker;p.open=false;p.active=-1;p.sequence++;clearTimeout(p.timer);paintExcuseUsers();}
+function pickExcuseUser(index){
+ const item=excuseUserPicker.items[index],input=document.getElementById('excuse-user-search');if(!item||!input)return;
+ excuseUserPicker.selected=item;input.value=item.name||item.username;excuseUserPicker.query=input.value;closeExcuseUsers();
+}
+document.addEventListener('focusin',e=>{if(e.target.id==='excuse-user-search')findExcuseUsers(e.target.value)});
+document.addEventListener('pointerdown',e=>{if(excuseUserPicker.open&&!e.target.closest?.('.excuse-user-picker'))closeExcuseUsers()});
+document.addEventListener('focusout',e=>{if(e.target.id==='excuse-user-search'&&!e.relatedTarget?.closest?.('.excuse-user-picker')&&e.relatedTarget)closeExcuseUsers()});
+document.addEventListener('click',e=>{const option=e.target.closest?.('[data-excuse-user-option]');if(option)pickExcuseUser(Number(option.dataset.excuseUserOption));});
+document.addEventListener('keydown',e=>{
+ const p=excuseUserPicker;if(e.target.id!=='excuse-user-search'||!p.open)return;
+ if(e.key==='Escape'){e.preventDefault();closeExcuseUsers();}
+ else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  if(!p.items.length)return;e.preventDefault();p.active=p.active<0?(e.key==='ArrowDown'?0:p.items.length-1):(p.active+(e.key==='ArrowDown'?1:-1)+p.items.length)%p.items.length;paintExcuseUsers();
+ }else if(e.key==='Enter'&&p.active>=0){e.preventDefault();pickExcuseUser(p.active);}
+});
+const excuseEditor={mode:'day',username:'',personName:'',date:'',items:[],busy:false,message:'',loaded:false,attempted:false,query:'',draft:new Map()};
+function excuseSearchKey(value){return String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)).replace(/[\u200c\u200d]/g,' ').replace(/\s+/g,' ').trim().toLowerCase()}
+function absenceExcuseView(){
+ const x=excuseEditor, date=x.date||todayJalali();
+ if(x.mode==='day'&&!x.attempted&&!x.busy){x.attempted=true;queueMicrotask(()=>{if(document.getElementById('absence-excuse-load'))loadExcuseDay(date);else x.attempted=false})}
+ const query=excuseSearchKey(x.query);
+ const matches=r=>!query||query.split(' ').every(part=>excuseSearchKey(r.name+' '+r.pc).includes(part));
+ const rows=x.items.map(r=>{const key=x.mode==='history'?r.date:String(r.id),edit=x.draft.get(key)||r;return `<article class="excuse-person" data-excuse-id="${esc(key)}" data-search="${esc(excuseSearchKey(r.name+' '+r.pc))}" ${matches(r)?'':'hidden'}>${x.mode==='history'?`<div class="excuse-history-day"><strong><bdi>${esc(toFaDigits(r.jalali_date||r.date))}</bdi></strong><span>${esc(r.food||'ناهار')}</span></div>`:`<div class="excuse-person-id"><span class="excuse-avatar" aria-hidden="true">${esc(r.name.trim().slice(0,1)||'؟')}</span><div><strong>${esc(r.name)}</strong><small>کد پرسنلی: ${esc(toFaDigits(r.pc||'—'))}</small></div></div>`}<label class="excuse-check"><input type="checkbox" data-excuse-field="is_excused" ${edit.is_excused?'checked':''} ${x.busy?'disabled':''}> موجه</label><label class="excuse-note">یادداشت <input type="text" data-excuse-field="note" maxlength="125" aria-label="یادداشت ${esc(r.name)}" value="${esc(edit.note||'')}" placeholder="اختیاری" ${x.busy?'disabled':''}></label></article>`}).join('');
+ const visible=x.items.filter(matches).length;
+ const selector=x.mode==='history'?`<form id="absence-excuse-user" class="excuse-date"><div class="excuse-user-picker"><label for="excuse-user-search">نام کاربری</label><input id="excuse-user-search" name="username" role="combobox" aria-autocomplete="list" aria-controls="excuse-user-results" aria-expanded="false" value="${esc(excuseUserPicker.query||x.username)}" dir="auto" maxlength="190" autocomplete="off" placeholder="نام، نام کاربری یا کد پرسنلی" required ${x.busy?'disabled':''}><div id="excuse-user-results" role="listbox" hidden></div></div><button class="btn secondary" ${x.busy?'disabled':''}>تأیید و نمایش سوابق</button></form>`:`<form id="absence-excuse-load" class="excuse-date"><label>روز گزارش<input name="date" data-jalali value="${esc(date)}" inputmode="numeric" required ${x.busy?'disabled':''}></label><button class="btn secondary" ${x.busy?'disabled':''}>دریافت فهرست</button></form>`;
+ return `<section class="card excuse-panel"><nav class="agg-tabs excuse-modes" aria-label="روش مشاهدهٔ غایبین"><button type="button" class="agg-tab ${x.mode==='day'?'active':''}" aria-pressed="${x.mode==='day'}" data-excuse-mode="day" ${x.busy?'disabled':''}>بر اساس روز</button><button type="button" class="agg-tab ${x.mode==='history'?'active':''}" aria-pressed="${x.mode==='history'}" data-excuse-mode="history" ${x.busy?'disabled':''}>بر اساس نام کاربری</button></nav><header class="excuse-head"><div><span class="excuse-kicker">گزارش غایبین ناهار</span><h3>موجه‌کردن غیبت غذا</h3><p>${x.mode==='history'?'نام کاربری دقیق را وارد کنید تا سوابق غیبت ناهار از قدیمی‌ترین روز تا امروز نمایش داده شود.':'روز را انتخاب کنید و وضعیت نفرات موردنظر را ثبت کنید.'}</p></div>${selector}</header><div class="excuse-message" role="status" ${x.message?'':'hidden'}>${esc(x.message)}</div>${x.loaded?`<form id="absence-excuse-save"><div class="excuse-tools">${x.mode==='history'?`<span class="excuse-person-label">سوابق غیبت: <strong>${esc(x.personName||x.username)}</strong></span><span>${toFaDigits(x.items.length)} غیبت</span>`:`<label>جستجو در فهرست<input type="search" id="excuse-search" value="${esc(x.query)}" placeholder="نام یا کد پرسنلی" autocomplete="off"></label><span id="excuse-visible-count" aria-live="polite">${toFaDigits(visible)} از ${toFaDigits(x.items.length)} نفر</span>`}</div><div class="excuse-footer"><span id="excuse-draft-count" aria-live="polite">${toFaDigits(x.draft.size)} تغییر ثبت‌نشده</span><button type="submit" class="btn primary" ${x.busy||!x.draft.size?'disabled':''}>ثبت تغییرات</button></div><div class="excuse-list">${rows}<p class="excuse-empty" id="excuse-empty" ${visible?'hidden':''}>${rows?'نتیجه‌ای برای جستجو یافت نشد.':(x.mode==='history'?'سابقهٔ غیبتی برای این حساب یافت نشد.':'غایبی برای این روز یافت نشد.')}</p></div></form>`:''}</section>`;
+}
+function refreshExcuseSearch(){
+ const x=excuseEditor, terms=excuseSearchKey(x.query).split(' ').filter(Boolean);
+ let shown=0;
+ document.querySelectorAll('#absence-excuse-save [data-excuse-id]').forEach(row=>{row.hidden=!terms.every(t=>row.dataset.search.includes(t));if(!row.hidden)shown++});
+ const count=document.getElementById('excuse-visible-count');if(count)count.textContent=toFaDigits(shown)+' از '+toFaDigits(x.items.length)+(x.mode==='history'?' غیبت':' نفر');
+ const empty=document.getElementById('excuse-empty');if(empty)empty.hidden=shown!==0;
+}
+async function loadExcuseDay(date){
+ const x=excuseEditor;if(x.busy)return;
+ if(x.draft.size&&!window.confirm('تغییرات این روز ذخیره نشده‌اند. فهرست روز دیگری را دریافت می‌کنید؟')){render();return;}
+ x.attempted=true;x.date=date;x.items=[];x.loaded=false;x.query='';x.draft.clear();x.busy=true;x.message='در حال دریافت فهرست…';render();
+ try{const response=await api('/api/absence-excuses?date='+encodeURIComponent(date));x.items=response.items||[];x.loaded=true;x.message='';}
+ catch(error){x.message=error.message||'فهرست دریافت نشد.';}
+ finally{x.busy=false;render();}
+}
+async function loadExcuseHistory(username){
+ const x=excuseEditor;if(x.busy)return;
+ if(x.draft.size&&!window.confirm('تغییرات ذخیره نشده‌اند. سوابق دیگری را دریافت می‌کنید؟'))return;
+ x.username=username;x.personName='';x.items=[];x.loaded=false;x.query='';x.draft.clear();x.busy=true;x.message='در حال دریافت سوابق…';render();
+ try{const response=await api('/api/absence-excuses?username='+encodeURIComponent(username));x.items=response.items||[];x.personName=response.person_name||x.items[0]?.name||username;x.loaded=true;x.message='';}
+ catch(error){x.message=error.message||'سوابق دریافت نشد.';}
+ finally{x.busy=false;render();}
+}
+document.addEventListener('click',e=>{
+ const btn=e.target.closest?.('[data-excuse-mode]'),x=excuseEditor;if(!btn||x.busy||btn.dataset.excuseMode===x.mode)return;
+ if(x.draft.size&&!window.confirm('تغییرات ذخیره نشده‌اند. زبانه را عوض می‌کنید؟'))return;
+ closeExcuseUsers();excuseUserPicker.query='';excuseUserPicker.selected=null;x.mode=btn.dataset.excuseMode;x.items=[];x.loaded=false;x.attempted=false;x.date='';x.query='';x.message='';x.draft.clear();render();
+});
+document.addEventListener('input',e=>{
+ const x=excuseEditor,input=e.target;
+ if(input.id==='excuse-user-search'){excuseUserPicker.selected=null;findExcuseUsers(input.value);return;}
+ if(input.id==='excuse-search'){x.query=input.value;refreshExcuseSearch();return;}
+ if(!input.dataset.excuseField||x.busy)return;
+ const key=input.closest('[data-excuse-id]')?.dataset.excuseId,row=x.items.find(r=>(x.mode==='history'?r.date:String(r.id))===key);if(!row)return;
+ const edit={...(x.draft.get(key)||{id:row.id,date:row.date,is_excused:row.is_excused,note:row.note||''})};
+ edit[input.dataset.excuseField]=input.type==='checkbox'?input.checked:input.value;
+ if(edit.is_excused===row.is_excused&&edit.note===(row.note||''))x.draft.delete(key);else x.draft.set(key,edit);
+ const count=document.getElementById('excuse-draft-count');if(count)count.textContent=toFaDigits(x.draft.size)+' تغییر ثبت‌نشده';
+ const button=document.querySelector('#absence-excuse-save button[type="submit"],#absence-excuse-save .excuse-footer button');if(button)button.disabled=!x.draft.size;
+});
+document.addEventListener('change',e=>{if(e.target.matches('#absence-excuse-load input[name="date"]')&&e.target.value!==excuseEditor.date)loadExcuseDay(e.target.value)},true);
+document.addEventListener('submit',async e=>{
+ const form=e.target,load=form.id==='absence-excuse-load',history=form.id==='absence-excuse-user';if(!load&&!history&&form.id!=='absence-excuse-save')return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const x=excuseEditor;if(x.busy)return;
+ if(history){closeExcuseUsers();loadExcuseHistory(excuseUserPicker.selected?.username||String(new FormData(form).get('username')||'').trim());return;}
+ if(load){loadExcuseDay(String(new FormData(form).get('date')||''));return;}
+ if(!x.draft.size)return;
+ x.busy=true;x.message='در حال ثبت تغییرات…';render();
+ try{
+  const response=await api('/api/absence-excuses',{method:'POST',body:JSON.stringify({...((x.mode==='history')?{username:x.username}:{date:x.date}),changes:Array.from(x.draft.values())})});
+  x.items=response.items||[];x.draft.clear();x.message='تغییرات ثبت شد.';
+  if(window.AbsentLunchReport)window.AbsentLunchReport.state.key='';
+ }catch(error){x.message=error.message||'عملیات انجام نشد.';}
+ finally{x.busy=false;render();}
+},true);
 function aggDownloadUrl(){const{from,to}=aggRange();const q='from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)+'&fields='+encodeURIComponent(aggFields().join(','));const base=apiBase?(apiBase+encodeURIComponent('api/aggregate-report-export')+'&'+q):('/api/aggregate-report-export?'+q);return base}
 function showAggregatePreview(){
  const a=state.aggregate||{},r=a.counts||{},cols=aggSelectedCols();
  const table=rows=>`<table class="report-preview-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${aggSorted(rows||[]).map((person,index)=>`<tr>${cols.map(column=>`<td>${aggCell({...person,row:index+1,status:person.status||'—',kind:person.kind||'—'},column)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}">موردی یافت نشد.</td></tr>`}</tbody></table>`;
  const canSeeAbsent=window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT===true;
- const absentPrintSummary=canSeeAbsent?`<br><b>مبنای تطبیق ناهار (فیزیکی + ثبت خودکار):</b> ${toFaDigits(r.lunch_orders??0)} − ${toFaDigits(r.printed_final??0)} = ${toFaDigits(r.expected_absent??0)} غایب موردانتظار؛ غایب ثبت‌شده ${toFaDigits(r.absent??0)}؛ مغایرت: ${r.has_mismatch?'دارد':'ندارد'} (${toFaDigits(r.difference??0)}). فیش خودکار ثبت منطقی است و چاپ فیزیکی انجام نمی‌شود.`:'';
+ const absentPrintSummary=canSeeAbsent?`<br><b>مبنای تطبیق غیبت ناهار در بازهٔ گزارش:</b> ${toFaDigits(r.absence_ordered_portions??0)} − ${toFaDigits(r.absence_printed_portions??0)} = ${toFaDigits(r.expected_absent??0)} غایب موردانتظار؛ غایب ثبت‌شده ${toFaDigits(r.absent??0)}؛ مغایرت: ${r.has_mismatch?'دارد':'ندارد'} (${toFaDigits(r.difference??0)}). فیش خودکار ثبت منطقی است و چاپ فیزیکی انجام نمی‌شود.`:'';
  const layer=document.createElement('div');layer.className='print-preview-layer';
  layer.innerHTML=`<div class="print-preview-box" style="min-width:760px"><div class="print-preview-head"><strong>پیش‌نمایش گزارش تجمیعی — ${esc(aggDateLabel())}</strong><div><button class="btn primary" data-action="native-print-report">چاپ</button> <button class="btn danger" data-action="close-print-preview">بستن</button></div></div><div class="agg-print-summary"><b>ناهار:</b> فعال ${toFaDigits(r.lunch_orders??0)} | لغوشده ${toFaDigits(r.cancelled_orders??0)} | مجموع ردیف ${toFaDigits(r.order_rows??0)}<br><b>شام:</b> فعال ${toFaDigits(r.dinner_orders??0)} | لغوشده ${toFaDigits(r.dinner_cancelled_orders??0)} | مجموع ردیف ${toFaDigits(r.dinner_order_rows??0)}<br><b>چاپ فیزیکی پرسنل:</b> ناهار ${toFaDigits(r.physical_printed_lunch??0)}، شام ${toFaDigits(r.physical_printed_dinner??0)}<br><b>فیش خودکار:</b> پرسنل ناهار ${toFaDigits(r.auto_printed_lunch??0)}، پرسنل شام ${toFaDigits(r.auto_printed_dinner??0)}، مهمان ناهار ${toFaDigits(r.auto_guest_printed_lunch??0)}، مهمان شام ${toFaDigits(r.auto_guest_printed_dinner??0)}${absentPrintSummary}</div><h3>فیش‌های ثبت‌شده</h3>${table(a.printed_people||[])}${window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT===true?'<h3>غایبین ناهار</h3>'+table(a.absent_people||[]):''}</div>`;
  document.body.appendChild(layer);
@@ -830,7 +957,12 @@ function loadOrgMap(){
  if(state.__orgMap)return Promise.resolve(state.__orgMap);
  return window.FoodOrgGroups.load(api).then(x=>{state.__orgMap=x;return x});
 }
-/** ۱.۶۳.۴ — فهرست گزارش تجمیعی، گروه‌بندی‌شده بر اساس معاونت / بخش. */
+/** ۱.۶۳.۴ — فهرست گزارش تجمیعی، گروه‌بندی‌شده بر اساس واحد سازمانی / بخش. */
+function aggAbsentOrgList(rows){
+ const groups=new Map(),empty='موردی یافت نشد.';
+ for(const row of rows){const label=row.dep||'واحد سازمانی نامشخص';if(!groups.has(label))groups.set(label,[]);groups.get(label).push(row);}
+ return groups.size?[...groups].map(([label,list])=>`<section><h4>${esc(label)}</h4>${aggTable(list,empty)}</section>`).join(''):aggTable([],empty);
+}
 function aggOrgList(rows,emptyText){
  const map=state.__orgMap||null;
  if(!map){
@@ -843,7 +975,7 @@ function aggOrgList(rows,emptyText){
  return window.FoodOrgGroups.render(map,rows,function(list){return aggTable(list,emptyText)},
    {unitLabel:'ردیف',uniquePeople:false,emptyText:emptyText,foodKey:'food'});
 }
-/** ۱.۶۳.۴ — غایبین ناهار گروه‌بندی‌شده بر اساس معاونت / بخش (تب گزارش‌گیری). */
+/** ۱.۶۳.۴ — غایبین ناهار گروه‌بندی‌شده بر اساس واحد سازمانی / بخش (تب گزارش‌گیری). */
 function absentByOrgHtml(rows){
  const map=state.__orgMap||null;
  if(!map){
@@ -878,7 +1010,7 @@ function reportClassicView(){
  if(isGuestOrders){table=guestOrdersTable(rows)}
  else if(isOrders){table=`<div class="card table-wrap section-gap"><table class="table"><thead><tr><th>تاریخ</th><th>وعده</th><th>ساعت ثبت</th><th>کد پرسنلی</th><th>نام</th><th>غذا</th><th>وضعیت سفارش</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${faDate(e.date)}</td><td>${reportMealLabel(e.meal_type)}</td><td>${e.time?timeLabel(e.time):'—'}</td><td>${esc(e.pc)}</td><td>${esc(e.name)}</td><td>${esc(e.food||'—')}</td><td>${esc(e.result)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">سفارشی برای این بازه وجود ندارد.</td></tr>'}</tbody></table></div>`}
  else{table=`<div class="card table-wrap section-gap"><table class="table"><thead><tr><th>تاریخ</th><th>وعده</th><th>ساعت</th><th>کد پرسنلی</th><th>نام</th><th>غذا</th><th>نتیجه</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${faDate(e.date)}</td><td>${reportMealLabel(e.meal_type)}</td><td>${e.time?timeLabel(e.time):'—'}</td><td>${esc(e.pc)}</td><td>${esc(e.name)}</td><td>${esc(e.food||'—')}</td><td>${esc(e.result)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">رکوردی برای این بازه وجود ندارد.</td></tr>'}</tbody></table></div>`}
- return `<section>${heading('گزارش‌گیری','گزارش تردد، فیش، مهمان، سفارش، خطا و غایبین با بازهٔ شمسی','')}<form class="card report-filter-row" id="report-filter"><label class="field rf-field rf-date">از تاریخ (شمسی)<input name="from" value="${esc(r.from)}" placeholder="۱۴۰۵/۰۷/۰۱"></label><label class="field rf-field rf-date">تا تاریخ (شمسی)<input name="to" value="${esc(r.to)}" placeholder="۱۴۰۵/۰۷/۳۰"></label><label class="field rf-field rf-type">نوع گزارش<select name="type"><option value="attendance" ${r.type==='attendance'?'selected':''}>گزارش تردد و چاپ</option><option value="guest" ${r.type==='guest'?'selected':''}>گزارش کارت مهمان</option><option value="orders" ${r.type==='orders'?'selected':''}>گزارش سفارش غذا</option><option value="errors" ${r.type==='errors'?'selected':''}>گزارش خطا و چاپ مجدد</option><option value="guest-orders" ${r.type==='guest-orders'?'selected':''}>سفارش مهمان (درخواست مدیران)</option></select></label>${isGuestOrders?guestDeputyField(r):''}<div class="form-actions rf-actions"><button class="btn primary">نمایش گزارش</button><button type="button" class="btn ghost" data-action="export">خروجی XLSX</button><button type="button" class="btn ghost" data-action="print-report">چاپ گزارش</button></div>${classicChips}</form>${isAbsent?`<div class="agg-tabs" role="group" aria-label="نحوهٔ نمایش غایبین ناهار" style="margin:12px 0"><button type="button" class="agg-tab ${state.absentOrgView!==true?'active':''}" data-absent-org-view="off">فهرست یکجا</button><button type="button" class="agg-tab ${state.absentOrgView===true?'active':''}" data-absent-org-view="on">نمایش بر اساس معاونت / بخش</button></div>`:''}${state.classicError?`<div class="notice bad">خطا در دریافت اطلاعات: ${esc(state.classicError)}؛ آمار قابل اتکا نیست. بازخوانی کنید.</div>`:`<div class="notice">${state.classicUpdatedAt?`آخرین دریافت: ${esc(state.classicUpdatedAt)}`:'هنوز اطلاعات دریافت نشده است.'}</div>`}<div class="stat-strip">${state.classicError?'':statCards}</div>${state.classicError?'':(isAbsent&&state.absentOrgView===true?absentByOrgHtml(rows):table)}</section>`
+ return `<section>${heading('گزارش‌گیری','گزارش تردد، فیش، مهمان، سفارش، خطا و غایبین با بازهٔ شمسی','')}<form class="card report-filter-row" id="report-filter"><label class="field rf-field rf-date">از تاریخ (شمسی)<input name="from" value="${esc(r.from)}" placeholder="۱۴۰۵/۰۷/۰۱"></label><label class="field rf-field rf-date">تا تاریخ (شمسی)<input name="to" value="${esc(r.to)}" placeholder="۱۴۰۵/۰۷/۳۰"></label><label class="field rf-field rf-type">نوع گزارش<select name="type"><option value="attendance" ${r.type==='attendance'?'selected':''}>گزارش تردد و چاپ</option><option value="guest" ${r.type==='guest'?'selected':''}>گزارش کارت مهمان</option><option value="orders" ${r.type==='orders'?'selected':''}>گزارش سفارش غذا</option><option value="errors" ${r.type==='errors'?'selected':''}>گزارش خطا و چاپ مجدد</option><option value="guest-orders" ${r.type==='guest-orders'?'selected':''}>سفارش مهمان (درخواست مدیران)</option></select></label>${isGuestOrders?guestDeputyField(r):''}<div class="form-actions rf-actions"><button class="btn primary">نمایش گزارش</button><button type="button" class="btn ghost" data-action="export">خروجی XLSX</button><button type="button" class="btn ghost" data-action="print-report">چاپ گزارش</button></div>${classicChips}</form>${isAbsent?`<div class="agg-tabs" role="group" aria-label="نحوهٔ نمایش غایبین ناهار" style="margin:12px 0"><button type="button" class="agg-tab ${state.absentOrgView!==true?'active':''}" data-absent-org-view="off">فهرست یکجا</button><button type="button" class="agg-tab ${state.absentOrgView===true?'active':''}" data-absent-org-view="on">نمایش بر اساس واحد سازمانی / بخش</button></div>`:''}${state.classicError?`<div class="notice bad">خطا در دریافت اطلاعات: ${esc(state.classicError)}؛ آمار قابل اتکا نیست. بازخوانی کنید.</div>`:`<div class="notice">${state.classicUpdatedAt?`آخرین دریافت: ${esc(state.classicUpdatedAt)}`:'هنوز اطلاعات دریافت نشده است.'}</div>`}<div class="stat-strip">${state.classicError?'':statCards}</div>${state.classicError?'':(isAbsent&&state.absentOrgView===true?absentByOrgHtml(rows):table)}</section>`
 }
 function showReportPreview(){
  const{rows,type,from,to}=currentReportRows();
@@ -938,7 +1070,7 @@ function loadReleaseNotes(){
     }
   }).catch(function(){});
 }
-function render(){if(state.report&&state.report.type==='absent'){state.report.type='attendance';state.reportTab='absent-lunch';persist()}if(window.FOOD_TICKET_ABSENT_LUNCH_ONLY===true)state.reportTab='absent-lunch';else if(window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT!==true&&state.reportTab==='absent-lunch')state.reportTab='classic';const pages={dashboard:dashboardView,live:liveView,employees:employeeView,printer:printerForm,guests:guestView,'food-menu':()=>window.FoodMenuUI?window.FoodMenuUI.html():'<section class="card"><p>ماژول برنامه غذایی بارگذاری نشد.</p></section>','food-groups':()=>window.FoodGroupsUI?window.FoodGroupsUI.html():'<section class="card"><p>ماژول گروه‌های غذا بارگذاری نشد.</p></section>',reports:reportView,connections,settings:settingsForm,'ticket-design':ticketDesignForm,health:healthView};if(view==='reports'){ensureReportRange();if((state.reportTab||'classic')==='aggregate')loadAggregate(false);else if((state.reportTab||'classic')==='absent-lunch'&&window.AbsentLunchReport)window.AbsentLunchReport.load(false);else if(!FOOD_REPORT_TABS[state.reportTab]&&state.report&&state.report.type==='absent')loadAbsent(false)}const app=document.getElementById('app');app.classList.toggle('food-dashboard-active',view==='dashboard');document.body.classList.toggle('food-dashboard-active',view==='dashboard');const screen=document.getElementById('screen');screen.classList.toggle('food-dashboard-host',view==='dashboard');screen.classList.toggle('food-dashboard-dark',view==='dashboard'&&dashboardIsDark());screen.innerHTML=(pages[view]||dashboardView)();if(view==='employees'&&window.FOOD_TICKET_CAN_EMPLOYEES_EDIT!==true){screen.querySelector('#employee-form')?.remove();screen.querySelector('.import-card')?.remove();screen.querySelectorAll('[data-action="import-employees"],[data-action="import-help"],[data-action="edit-employee"],[data-action="delete-employee"],[data-action="clear-employee"]').forEach(el=>el.hidden=true)}if(view==='dashboard')mountFoodProductDashboard();enhanceDateFields();enhanceBrowseFields();enhanceDesignPalette();if((view==='health'||state.settingsSection==='health')&&serviceMode)probeHealth();scheduleHealthProbe();if((view==='printer'||(view==='settings'&&state.settingsSection==='printer'))&&serviceMode&&!window.__ftPrintersLoaded){window.__ftPrintersLoaded=true;api('/api/printers').then(x=>{state.printers=x.items||[];state.printersInstalled=x.installed||x.items||[];state.printersHint=x.hint||'';if(x.selected&&!state.printer.name)state.printer.name=x.selected;persist();const pf=document.getElementById('printer-form');if(!pf||!pf.dataset.dirty)render()}).catch(err=>toast('خطا در دریافت چاپگر: '+err.message))}if(view==='dashboard'&&serviceMode)loadDashboardData();loadReleaseNotes();if(view==='live'&&serviceMode&&window.__ftMonView!=='live'){window.__ftMonView='live';loadMonitoring()}else if(view!=='live'){window.__ftMonView=''}if(view==='reports'&&serviceMode&&window.__ftRepView!=='reports'){window.__ftRepView='reports';if((state.reportTab||'classic')==='aggregate')loadAggregate(false);else if(!(state.report&&state.report.type==='absent'))loadReportMonitoring()}else if(view!=='reports'){window.__ftRepView=''}
+function render(){if(state.report&&state.report.type==='absent'){state.report.type='attendance';state.reportTab='absent-lunch';persist()}const pages={dashboard:dashboardView,live:liveView,employees:employeeView,printer:printerForm,guests:guestView,'food-menu':()=>window.FoodMenuUI?window.FoodMenuUI.html():'<section class="card"><p>ماژول برنامه غذایی بارگذاری نشد.</p></section>','food-groups':()=>window.FoodGroupsUI?window.FoodGroupsUI.html():'<section class="card"><p>ماژول گروه‌های غذا بارگذاری نشد.</p></section>',reports:reportView,connections,settings:settingsForm,'ticket-design':ticketDesignForm,health:healthView};if(view==='reports'){ensureReportRange();if((state.reportTab||'classic')==='aggregate')loadAggregate(false);else if((state.reportTab||'classic')==='absent-lunch'&&window.AbsentLunchReport)window.AbsentLunchReport.load(false);else if(!FOOD_REPORT_TABS[state.reportTab]&&state.report&&state.report.type==='absent')loadAbsent(false)}const app=document.getElementById('app');app.classList.toggle('food-dashboard-active',view==='dashboard');document.body.classList.toggle('food-dashboard-active',view==='dashboard');const screen=document.getElementById('screen');screen.classList.toggle('food-dashboard-host',view==='dashboard');screen.classList.toggle('food-dashboard-dark',view==='dashboard'&&dashboardIsDark());screen.innerHTML=(pages[view]||dashboardView)();if(view==='employees'&&window.FOOD_TICKET_CAN_EMPLOYEES_EDIT!==true){screen.querySelector('#employee-form')?.remove();screen.querySelector('.import-card')?.remove();screen.querySelectorAll('[data-action="import-employees"],[data-action="import-help"],[data-action="edit-employee"],[data-action="delete-employee"],[data-action="clear-employee"]').forEach(el=>el.hidden=true)}if(view==='dashboard')mountFoodProductDashboard();enhanceDateFields();enhanceBrowseFields();enhanceDesignPalette();if((view==='health'||state.settingsSection==='health')&&serviceMode)probeHealth();scheduleHealthProbe();if((view==='printer'||(view==='settings'&&state.settingsSection==='printer'))&&serviceMode&&!window.__ftPrintersLoaded){window.__ftPrintersLoaded=true;api('/api/printers').then(x=>{state.printers=x.items||[];state.printersInstalled=x.installed||x.items||[];state.printersHint=x.hint||'';if(x.selected&&!state.printer.name)state.printer.name=x.selected;persist();const pf=document.getElementById('printer-form');if(!pf||!pf.dataset.dirty)render()}).catch(err=>toast('خطا در دریافت چاپگر: '+err.message))}if(view==='dashboard'&&serviceMode)loadDashboardData();loadReleaseNotes();if(view==='live'&&serviceMode&&window.__ftMonView!=='live'){window.__ftMonView='live';loadMonitoring()}else if(view!=='live'){window.__ftMonView=''}if(view==='reports'&&serviceMode&&window.__ftRepView!=='reports'){window.__ftRepView='reports';if((state.reportTab||'classic')==='aggregate')loadAggregate(false);else if(!(state.report&&state.report.type==='absent'))loadReportMonitoring()}else if(view!=='reports'){window.__ftRepView=''}
 if(view==='food-groups'&&window.FoodGroupsUI){if(window.__ftGroupsView!=='food-groups'){window.__ftGroupsView='food-groups';window.FoodGroupsUI.reload?window.FoodGroupsUI.reload():window.FoodGroupsUI.mount()}else window.FoodGroupsUI.mount()}else window.__ftGroupsView='';if(view==='settings'&&state.settingsSection==='manual-attendance'&&window.FoodManualAttendanceUI)window.FoodManualAttendanceUI.mount();if(view==='employees'&&serviceMode&&window.__ftEmpView!=='employees'){window.__ftEmpView='employees';api('/api/employees').then(er=>{if(er&&Array.isArray(er.items)){state.employees=er.items;persist();if(view==='employees')render()}}).catch(()=>{})}else if(view!=='employees')window.__ftEmpView='';if(window.FoodDesignerUI&&(view==='ticket-design'||(view==='settings'&&state.settingsSection==='ticket-design')))window.FoodDesignerUI.mount();if((view==='food-menu'||(view==='reports'&&FOOD_REPORT_TABS[state.reportTab]))&&window.FoodMenuUI)window.FoodMenuUI.mount()}
  function formObject(form){return Object.fromEntries(new FormData(form).entries())}
    function enhanceBrowseFields(){/* browse حذف شد — مسیر دستی */}
@@ -970,7 +1102,7 @@ function enhanceDateFields(){
     // کارت «ثبت خودکار فیش روزهای گذشته» هم تقویم بازشو می‌خواهد؛
     // بدون data-jalali فقط یک کادر متنی ساده بود و کاربر مجبور می‌شد
     // تاریخ را دستی تایپ کند (گزارش کاربر: «تقویم بازشو نداره»).
-    root.querySelectorAll('#order-filter input[name="date"], #emergency-window-settings-form input[name="date"], #ft-backfill-from, #ft-backfill-to, input[name="from"], input[name="to"]').forEach(el=>{
+    root.querySelectorAll('#order-filter input[name="date"], #emergency-window-settings-form input[name="date"], #ft-backfill-from, #ft-backfill-to, #absence-excuse-load input[name="date"], input[name="from"], input[name="to"]').forEach(el=>{
       if(el.closest('[data-jalali-picker]'))return;
       el.setAttribute('data-jalali-input','');
       el.autocomplete='off';
@@ -1152,7 +1284,7 @@ if(serviceMode){
 <script src="assets/fa-digits.js?v=1"></script>
 <script src="assets/food-order-calendar.js?v=1"></script>
 <script src="assets/list-sort.js?v=2"></script><script src="assets/food-org-groups.js?v=1.63.3"></script>
-<script src="assets/food-menu.js?v=1.63.4-r2"></script><script>
+<script src="assets/food-menu.js?v=1.63.12-r17"></script><script>
 document.addEventListener('change',function(e){if(!e.target||e.target.name!=='guest-cap-mode')return;const chosen=e.target.value;if(guestCapSaving){e.target.checked=false;document.querySelectorAll('input[name="guest-cap-mode"]').forEach(r=>{r.checked=r.value===state.guests.capMode});return}const box=document.getElementById('guest-cap-live');const notice=document.getElementById('guest-cap-save-status');const previous=(box&&box.dataset.savedMode)||'';guestCapRevision++;state.guests.capMode=chosen;guestCapModeDirty=chosen!==previous;if(notice){notice.hidden=!guestCapModeDirty;notice.textContent='در حال ذخیرهٔ حالت سقف…'}if(!serviceMode){persist();return}if(!guestCapModeDirty)return;guestCapSaving=true;document.querySelectorAll('[data-action="save-guests"]').forEach(b=>b.disabled=true);const radios=Array.from(document.querySelectorAll('input[name="guest-cap-mode"]'));radios.forEach(r=>r.disabled=true);api('/api/guest-cap',{method:'POST',body:JSON.stringify({mode:chosen})}).then(x=>{if(!x||x.mode!==chosen)throw new Error('حالت سقف تأیید نشد.');return loadGuestCap()}).then(x=>{if(!x||x.mode!==chosen)throw new Error('خواندن مجدد حالت سقف ناموفق بود.');guestCapModeDirty=false;state.guests.capMode=chosen;persist();const n=document.getElementById('guest-cap-save-status');if(n)n.hidden=true;toast(chosen==='requested'?'سقف بر اساس مجموع درخواست‌های فعال ذخیره شد.':'سقف کنترل تردد ذخیره شد.')}).catch(err=>{guestCapModeDirty=true;document.querySelectorAll('input[name="guest-cap-mode"]').forEach(r=>r.checked=false);const n=document.getElementById('guest-cap-save-status');if(n){n.hidden=false;n.textContent='ذخیره یا خواندن مجدد حالت سقف تأیید نشد؛ دوباره تلاش کنید.'}toast(err.message||'ذخیرهٔ حالت سقف تأیید نشد.')}).finally(()=>{guestCapSaving=false;document.querySelectorAll('input[name="guest-cap-mode"]').forEach(r=>r.disabled=false);document.querySelectorAll('[data-action="save-guests"]').forEach(b=>b.disabled=false)});});
 setInterval(function(){var box=document.getElementById('guest-cap-live');if(box&&box.style.display!=='none'&&typeof loadGuestCap==='function')loadGuestCap();},60000);
 </script>
@@ -1162,7 +1294,7 @@ setInterval(function(){var box=document.getElementById('guest-cap-live');if(box&
 (function(){
 'use strict';
 var FIELDS=[{key:'row',label:'ردیف'},{key:'pc',label:'کد پرسنلی'},{key:'first',label:'نام'},{key:'last',label:'نام خانوادگی'},
- {key:'dep',label:'معاونت'},{key:'count',label:'تعداد غیبت'},{key:'food',label:'نوع غذا'},{key:'jal',label:'تاریخ غیبت'},{key:'status',label:'وضعیت غیبت'},{key:'amount',label:'مبلغ غذا (ریال)'},{key:'amountTotal',label:'مجموع مبلغ (ریال)'},{key:'priceState',label:'وضعیت قیمت'}];
+ {key:'dep',label:'واحد سازمانی'},{key:'count',label:'تعداد غیبت'},{key:'food',label:'نوع غذا'},{key:'jal',label:'تاریخ غیبت'},{key:'status',label:'وضعیت غیبت'},{key:'amount',label:'مبلغ غذا (ریال)'},{key:'amountTotal',label:'مجموع مبلغ (ریال)'},{key:'priceState',label:'وضعیت قیمت'}];
 var TAB_FIELDS={flat:['row','pc','first','last','dep','count','amountTotal','status'],dept:['row','pc','first','last','dep','count','amountTotal','status'],detail:['row','pc','first','last','dep','food','jal','status','amount','priceState']};
 var FKEY='food-ticket-absent-fields-v3',BKEY='food-ticket-absent-blocks-v1';
 var PAL=['var(--teal)','var(--navy-2)','var(--gold)','var(--danger)','#4f91c6','#8a63c9','#d9812b'];
@@ -1194,18 +1326,16 @@ function sorted(rows){var s=S.sort;return rows.slice().sort(function(a,b){
  if(numeric){var ax=x==null?null:Number(x),by=y==null?null:Number(y);if(ax==null||!Number.isFinite(ax))return by==null||!Number.isFinite(by)?0:(s.dir==='desc'?1:-1);if(by==null||!Number.isFinite(by))return s.dir==='desc'?-1:1;return (ax<by?-1:ax>by?1:0)*(s.dir==='desc'?-1:1)}
  var c=String(x==null?'':x).localeCompare(String(y==null?'':y),'fa',{numeric:true,sensitivity:'base'});return c?(s.dir==='desc'?-c:c):0})}
 function activeFields(){return FIELDS.filter(function(f){return TAB_FIELDS[S.tab].indexOf(f.key)>=0&&S.fieldsByTab[S.tab].has(f.key)})}
-function tabTitle(){return S.tab==='detail'?'تفکیک و جزئیات':(S.tab==='dept'?'بر اساس معاونت':'فهرست یکجا')}
+function tabTitle(){return S.tab==='detail'?'تفکیک و جزئیات':(S.tab==='dept'?'بر اساس واحد سازمانی':'فهرست یکجا')}
 
-function mapped(items,orgMap){
- var map=orgMap||state.__orgMap||null;
+function rial(value){return fa(String(value).replace(/\B(?=(\d{3})+(?!\d))/g,'٬'))}
+function mapped(items){
  return (items||[]).map(function(it){
   var declared=!!it.declared_absent,serverDeputy=String(it.deputy_name||it.dep||'').trim();
   var r={pc:String(it.pc||'—'),identity:String(it.person_ref||('pc:'+(it.pc||''))),first:String(it.first||''),last:String(it.last||''),
-   food:String(it.food||''),iso:String(it.foodDate||''),jal:jal(String(it.foodDate||'')),amount:it.amount_irr==null?'—':fa(it.amount_irr),amountValue:it.amount_irr==null?null:Number(it.amount_irr),priceState:it.price_status==='final'?'قطعی':(it.price_status==='estimated'?'برآوردی':'قیمت ثبت نشده'),
-   dep:serverDeputy||'بدون معاونت سازمانی',deputy:serverDeputy||'بدون معاونت سازمانی',declared:declared,
-   status:declared?'غایب اعلامشده — فیش چاپ نشده':'غایب — سفارش دارد، فیش چاپ نشده',short:declared?'غایب اعلامشده':'غایب'};
-  try{if(!serverDeputy&&map&&window.FoodOrgGroups&&typeof window.FoodOrgGroups.groupOf==='function'){
-   var g=window.FoodOrgGroups.groupOf(map,r);if(g&&g.label){r.dep=g.label;r.deputy=g.label}}}catch(e){}
+   food:String(it.food||''),iso:String(it.foodDate||''),jal:jal(String(it.foodDate||'')),amount:it.amount_irr==null?'—':rial(it.amount_irr),amountValue:it.amount_irr==null?null:Number(it.amount_irr),priceState:it.price_status==='final'?'قطعی':(it.price_status==='estimated'?'برآوردی':'قیمت ثبت نشده'),
+   dep:serverDeputy||'واحد سازمانی نامشخص',deputy:serverDeputy||'واحد سازمانی نامشخص',declared:declared,
+   excused:it.is_excused===true,status:it.is_excused?'موجه':(declared?'غایب اعلامشده — فیش چاپ نشده':'غایب — سفارش دارد، فیش چاپ نشده'),short:it.is_excused?'موجه':(declared?'غایب اعلامشده':'غایب')};
   return r;});
 }
 function load(force){
@@ -1213,13 +1343,12 @@ function load(force){
  if(!force&&S.key===key)return Promise.resolve();
  S.key=key;if(!serviceMode)return Promise.resolve();
  S.loading=true;S.error='';var seq=++S.seq;
- var mapP=Promise.resolve(null);
- try{if(window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE!==true&&window.FoodOrgGroups&&typeof loadOrgMap==='function')mapP=Promise.resolve(loadOrgMap());}catch(e){}
- return Promise.all([api('/api/absent?from='+encodeURIComponent(r.from)+'&to='+encodeURIComponent(r.to)),mapP.catch(function(){return null})])
+ if(window.FOOD_TICKET_CAN_ABSENT_LUNCH_REPORT!==true){S.loading=false;return Promise.resolve();}
+ return api('/api/absent?from='+encodeURIComponent(r.from)+'&to='+encodeURIComponent(r.to))
   .then(function(res){
    if(seq!==S.seq||S.key!==key)return;
-   S.rows=mapped(res[0]&&Array.isArray(res[0].items)?res[0].items:[],res[1]||state.__orgMap||null);
-   S.totals=(res[0]&&res[0].totals)||{total_ordered_people:0,total_ordered_portions:0};
+   S.rows=mapped(res&&Array.isArray(res.items)?res.items:[]);
+   S.totals=(res&&res.totals)||{total_ordered_people:0,total_ordered_portions:0};
    S.loading=false;S.deps=new Set(allDeps());
    if(active())rerender();
   }).catch(function(e){if(seq!==S.seq)return;S.rows=[];S.totals={total_ordered_people:0,total_ordered_portions:0};S.deps=new Set();S.loading=false;S.error=e.message||'خطا در دریافت گزارش غایبین ناهار';if(active())rerender();});
@@ -1252,7 +1381,7 @@ function chartHtml(){
  if(!gs.length)return '<div class="alr-empty">موردی یافت نشد.</div>'+chartSummaryHtml();
  var max=Math.max.apply(null,gs.map(function(g){return g.v}))||1,total=gs.reduce(function(s,g){return s+g.v},0),mean=total/gs.length,meanPct=(mean/max*100).toFixed(2)+'%';
  var all=allDeps(),sel=selectedDeps(),allOn=sel.length===all.length&&all.length>0;
- var h='<label class="alr-all"><input type="checkbox" data-alr-all'+(allOn?' checked':'')+'> همه معاونتها</label>';
+ var h='<label class="alr-all"><input type="checkbox" data-alr-all'+(allOn?' checked':'')+'> همه واحدهای سازمانی</label>';
  h+='<div class="alr-plot">';
  gs.forEach(function(g,i){
   var on=sel.indexOf(g.name)>=0,w=(g.v/max*100).toFixed(2)+'%';
@@ -1296,21 +1425,21 @@ function tableHtml(rows,b,sortable){
 function rowsForMode(mode){
  var rows=sorted(filtered());if(mode==='detail')return rows;
  var m={},order=[];rows.forEach(function(r){var identity=r.identity||('pc:'+r.pc),u=m[identity];
-  if(!u){u=Object.assign({},r,{count:0,amountValue:0,amountMissingCount:0});m[identity]=u;order.push(u)}
-  u.count++;
+  if(!u){u=Object.assign({},r,{count:0,excusedCount:0,amountValue:0,amountMissingCount:0});m[identity]=u;order.push(u)}
+  u.count++;if(r.excused)u.excusedCount++;
   if(r.amountValue===null||!Number.isFinite(r.amountValue))u.amountMissingCount++;else u.amountValue+=r.amountValue;
   if(r.iso>=u.iso){u.iso=r.iso;u.jal=r.jal;u.food=r.food;u.status=r.status;u.short=r.short;u.declared=r.declared}});
- order.forEach(function(u){u.amountTotal=fa(u.amountValue)+(u.amountMissingCount?' · قیمت نامشخص برای '+fa(u.amountMissingCount)+' وعده':'')});
+ order.forEach(function(u){if(u.excusedCount){u.status=u.short=u.excusedCount===u.count?'موجه':fa(u.excusedCount)+' موجه، '+fa(u.count-u.excusedCount)+' غیرموجه';u.declared=false;}u.amountTotal=rial(u.amountValue)+(u.amountMissingCount?' · قیمت نامشخص برای '+fa(u.amountMissingCount)+' وعده':'')});
  return sorted(order);
 }
 function groupStats(){var m={};filtered().forEach(function(r){if(!m[r.dep])m[r.dep]={people:{},portions:0,amount:0,missingAmount:0};m[r.dep].people[r.identity]=1;m[r.dep].portions++;if(r.amountValue===null||!Number.isFinite(r.amountValue))m[r.dep].missingAmount++;else m[r.dep].amount+=r.amountValue});return m}
 function amountTotal(rows){return (rows||[]).reduce(function(a,r){if(r.amountValue===null||!Number.isFinite(r.amountValue))a.missing++;else a.amount+=r.amountValue;return a},{amount:0,missing:0})}
-function amountLabel(total){var missing=Number(total.missing||total.missingAmount||0);return fa(total.amount)+' ریال'+(missing?' · قیمت نامشخص برای '+fa(missing)+' وعده':'')}
+function amountLabel(total){var missing=Number(total.missing||total.missingAmount||0);return rial(total.amount)+' ریال'+(missing?' · قیمت نامشخص برای '+fa(missing)+' وعده':'')}
 function amountSummary(){var total=amountTotal(filtered());return '<div class="alr-amount-total"><strong>مجموع مبلغ غذای روزهای غیبت در بازه:</strong> <b>'+amountLabel(total)+'</b></div>';}
 function groupedHtml(mode){
  var rows=mode==='detail'?rowsForMode('detail'):rowsForMode('dept'),stats=groupStats(),gs={},order=[];
  rows.forEach(function(r){if(!gs[r.dep]){gs[r.dep]=[];order.push(r.dep)}gs[r.dep].push(r)});
- if(!order.length)return '<div class="alr-empty">'+(S.deps.size?'موردی یافت نشد.':'هیچ معاونتی انتخاب نشده؛ تیک «همه معاونتها» را بزنید.')+'</div>';
+ if(!order.length)return '<div class="alr-empty">'+(S.deps.size?'موردی یافت نشد.':'هیچ واحدی انتخاب نشده؛ تیک «همه واحدهای سازمانی» را بزنید.')+'</div>';
  if(S.sort.key==='dep'){order.sort(function(a,b){var c=a.localeCompare(b,'fa');return S.sort.dir==='desc'?-c:c})}
  else order.sort(function(a,b){return(stats[b]?stats[b].portions:0)-(stats[a]?stats[a].portions:0)||a.localeCompare(b,'fa')});
  return order.map(function(dep){var st=stats[dep]||{people:{},portions:0};
@@ -1352,7 +1481,7 @@ function preparePrint(){
  }catch(e){}
  var area=document.getElementById('alrPrint');
  if(!area){area=document.createElement('div');area.id='alrPrint';document.body.appendChild(area)}
- area.innerHTML='<h1>گزارش غایبین ناهار</h1><div class="alr-tab-title">'+esc2(tabTitle())+'</div>'+(S.chart?'<section class="alr-chart alr-print-chart"><h3>نمودار معاونتها</h3>'+chartHtml()+'</section>':'')+viewHtml(false);
+ area.innerHTML='<h1>گزارش غایبین ناهار</h1><div class="alr-tab-title">'+esc2(tabTitle())+'</div>'+(S.chart?'<section class="alr-chart alr-print-chart"><h3>نمودار واحدهای سازمانی</h3>'+chartHtml()+'</section>':'')+viewHtml(false);
  var dyn=document.getElementById('alrPrintDyn');
  if(!dyn){dyn=document.createElement('style');dyn.id='alrPrintDyn';document.head.appendChild(dyn)}
  var cols=activeFields().length*S.blocks;
@@ -1365,21 +1494,21 @@ function html(){
  var people=Object.keys(S.rows.reduce(function(m,x){m[x.identity]=1;return m},{})).length,portions=S.rows.length,deps=allDeps().length;
  var range='<form class="card alr-filter" id="alr-filter"><label class="field">از تاریخ (شمسی)<input name="from" value="'+esc2(ri.from)+'"></label><label class="field">تا تاریخ (شمسی)<input name="to" value="'+esc2(ri.to)+'"></label>'+
   '<div class="form-actions"><button class="btn primary">نمایش گزارش</button><button type="button" class="btn ghost" data-action="absent-lunch-today">امروز</button><button type="button" class="btn primary" data-action="absent-lunch-export">خروجی XLSX</button><button type="button" class="btn ghost" data-action="absent-lunch-print">چاپ فهرست</button><button type="button" class="btn ghost" data-action="absent-lunch-refresh">بازخوانی</button></div>'+
-  '<div class="alr-chips alr-chips-row"><span class="alr-chip">مجموع پرس <b>'+fa(portions)+'</b></span><span class="alr-chip">افراد یکتا <b>'+fa(people)+'</b></span><span class="alr-chip">معاونتها <b>'+fa(deps)+'</b></span></div>'+
+  '<div class="alr-chips alr-chips-row"><span class="alr-chip">مجموع پرس <b>'+fa(portions)+'</b></span><span class="alr-chip">افراد یکتا <b>'+fa(people)+'</b></span><span class="alr-chip">واحدهای سازمانی <b>'+fa(deps)+'</b></span></div>'+
   '</form>';
  var fields='<div class="alr-fields"><span class="alr-fields-label">فیلدهای گزارش:</span>'+TAB_FIELDS[S.tab].map(function(k){
   var f=FIELDS.filter(function(x){return x.key===k})[0];
   return '<label class="alr-field-chip"><input type="checkbox" data-alr-field="'+k+'"'+(S.fieldsByTab[S.tab].has(k)?' checked':'')+'> '+esc2(f.label)+'</label>'}).join('')+
   '<span class="alr-fields-label alr-blocks-inline">بلوک در هر ردیف:</span>'+[1,2,3].map(function(n){return '<button type="button" class="alr-block-btn '+(S.blocks===n?'active':'')+'" data-alr-block="'+n+'" aria-pressed="'+(S.blocks===n)+'">'+fa(n)+'</button>'}).join('')+'</div>';
- var tabs='<div class="alr-tabs" role="tablist">'+[['flat','فهرست یکجا'],['dept','بر اساس معاونت'],['detail','تفکیک و جزئیات']].map(function(t){return '<button type="button" class="alr-tab '+(S.tab===t[0]?'active':'')+'" data-alr-tab="'+t[0]+'" role="tab" aria-selected="'+(S.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
- var tools='<div class="alr-tools"><input type="search" id="alrSearch" placeholder="جستجو: نام / کد پرسنلی / نوع غذا / معاونت" value="'+esc2(S.query)+'"><span class="alr-fields-label">نمودار:</span><span class="alr-seg"><button type="button" data-alr-metric="people" class="'+(S.metric==='people'?'active':'')+'">افراد</button><button type="button" data-alr-metric="portions" class="'+(S.metric==='portions'?'active':'')+'">وعدهها</button></span><button type="button" class="btn ghost" data-action="absent-lunch-chart">'+(S.chart?'پنهان کردن نمودار':'نمایش نمودار')+'</button></div>';
- var chart=S.chart?'<section class="alr-chart"><div class="alr-chart-head"><h3>نمودار معاونتها</h3><span class="alr-range">'+fa(daysForChart().length)+' روز</span></div><div id="alrChart">'+chartHtml()+'</div></section>':'';
+ var tabs='<div class="alr-tabs" role="tablist">'+[['flat','فهرست یکجا'],['dept','بر اساس واحد سازمانی'],['detail','تفکیک و جزئیات']].map(function(t){return '<button type="button" class="alr-tab '+(S.tab===t[0]?'active':'')+'" data-alr-tab="'+t[0]+'" role="tab" aria-selected="'+(S.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
+ var tools='<div class="alr-tools"><input type="search" id="alrSearch" placeholder="جستجو: نام / کد پرسنلی / نوع غذا / واحد سازمانی" value="'+esc2(S.query)+'"><span class="alr-fields-label">نمودار:</span><span class="alr-seg"><button type="button" data-alr-metric="people" class="'+(S.metric==='people'?'active':'')+'">افراد</button><button type="button" data-alr-metric="portions" class="'+(S.metric==='portions'?'active':'')+'">وعدهها</button></span><button type="button" class="btn ghost" data-action="absent-lunch-chart">'+(S.chart?'پنهان کردن نمودار':'نمایش نمودار')+'</button></div>';
+ var chart=S.chart?'<section class="alr-chart"><div class="alr-chart-head"><h3>نمودار واحدهای سازمانی</h3><span class="alr-range">'+fa(daysForChart().length)+' روز</span></div><div id="alrChart">'+chartHtml()+'</div></section>':'';
  var notice=!serviceMode?'<div class="notice warn">برای گزارش واقعی، پنل باید متصل به سرویس باشد.</div>':S.error?'<div class="notice warn">خطا: '+esc2(S.error)+'؛ بازخوانی کنید.</div>':S.loading?'<div class="notice">در حال دریافت گزارش…</div>':'';
- var scopeNotice=serviceMode&&window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE===true?'<div class="notice">دامنه از انتساب مدیریتی فعلی در چارت سازمانی و فقط در سرور تعیین می‌شود. گزارش تاریخ‌های گذشته نیز با چارت فعلی طبقه‌بندی می‌شود؛ انتقال کارکنان ممکن است نتایج تاریخی را به معاونت فعلی نسبت دهد.</div>':'';
+ var scopeNotice=serviceMode&&window.FOOD_TICKET_ABSENT_LUNCH_SERVER_SCOPE===true?'<div class="notice">دامنه از انتساب مدیریتی فعلی در چارت سازمانی و فقط در سرور تعیین می‌شود. گزارش تاریخ‌های گذشته نیز با چارت فعلی طبقه‌بندی می‌شود؛ انتقال کارکنان ممکن است نتایج تاریخی را به واحد سازمانی فعلی نسبت دهد.</div>':'';
  setTimeout(syncIndeterminate,0);
- return '<section>'+heading('گزارش غایبین ناهار','','')+range+notice+scopeNotice+fields+tabs+tools+chart+
+ return '<section>'+heading('گزارش غایبین ناهار','','')+range+'<div class="notice">گزارش، وضعیت فعلی امروز را هم نشان می‌دهد؛ با ثبت فیش، وضعیت امروز تغییر می‌کند.</div>'+notice+scopeNotice+fields+tabs+tools+chart+
   '<div class="alr-food">'+foodSummary()+'</div>'+(S.tab==='flat'||S.tab==='dept'?amountSummary():'')+'<div id="alrList">'+viewHtml(true)+'</div>'+
-  '<div class="alr-info">بلوک: '+fa(S.blocks)+' · فیلدها: '+fa(activeFields().length)+' · معاونتهای انتخابشده: '+fa(selectedDeps().length)+' از '+fa(deps)+'</div></section>';
+  '<div class="alr-info">بلوک: '+fa(S.blocks)+' · فیلدها: '+fa(activeFields().length)+' · واحدهای سازمانی انتخابشده: '+fa(selectedDeps().length)+' از '+fa(deps)+'</div></section>';
 }
 
 /* ---------- رویدادها (delegation؛ DOM بعد از render پنل عوض میشود) ---------- */

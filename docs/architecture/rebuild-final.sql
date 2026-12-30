@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS
     food_monthly_prices,
     food_leftover_allocations,
     food_reconciliation_change_audit,
+    food_absence_excuse_events,
     food_monthly_invoices,
     org_companies,
     food_ticket_group_uid_history,

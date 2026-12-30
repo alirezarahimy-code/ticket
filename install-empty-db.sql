@@ -1677,7 +1677,8 @@ INSERT IGNORE INTO schema_updates (version, migration) VALUES
     -- ۰۴۰ نیز idempotent است و در این اسکیما اعمال می‌شود (نگاشت پایدار ردیف رسیدگی به واحد چارت).
     ('1.63.3', '040-org-routing-departments.sql'),
     ('1.63.4', '041-food-monthly-prices-and-leftover-allocations.sql'),
-    ('1.63.4', '042-food-invoice-finalization-state.sql');
+    ('1.63.4', '042-food-invoice-finalization-state.sql'),
+    ('1.63.12', '051-food-absence-excuses.sql');
 
 
 
@@ -1722,4 +1723,20 @@ CREATE TABLE IF NOT EXISTS food_reconciliation_change_audit (
     new_value LONGTEXT NULL,
     INDEX idx_food_recon_audit_target (reconciliation_id, changed_at),
     INDEX idx_food_recon_audit_user (changed_by, changed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tables added in 1.63.12
+-- 051 — رخدادهای موجه‌شدن غیبت ناهار (food_absence_excuse_events).
+
+CREATE TABLE IF NOT EXISTS food_absence_excuse_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    absence_date DATE NOT NULL,
+    employee_id INT UNSIGNED NOT NULL,
+    meal_type ENUM('lunch','dinner') NOT NULL DEFAULT 'lunch',
+    is_excused TINYINT(1) NOT NULL,
+    note VARCHAR(500) NOT NULL DEFAULT '',
+    changed_by INT UNSIGNED NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_food_excuse_day (absence_date, meal_type, employee_id, id),
+    KEY idx_food_excuse_employee (employee_id, meal_type, absence_date, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

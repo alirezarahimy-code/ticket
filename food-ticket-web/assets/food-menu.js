@@ -5,6 +5,8 @@
   var Cal = global.FoodOrderCalendar;
   var canMenu = global.FOOD_TICKET_CAN_MENU === true || global.FOOD_TICKET_CAN_MENU_EDIT === true;
   var canMenuEdit = global.FOOD_TICKET_CAN_MENU_EDIT === true;
+  var canInvoiceEdit = global.FOOD_TICKET_CAN_INVOICE_EDIT === true;
+  var canInvoiceDelete = global.FOOD_TICKET_CAN_INVOICE_DELETE === true;
   var canClose = canMenuEdit;
   var canReports = !!(global.FOOD_TICKET_VIEWS && global.FOOD_TICKET_VIEWS.reports === true);
   var isPrimary = global.FOOD_TICKET_IS_PRIMARY_ADMIN === true;
@@ -66,6 +68,8 @@
     guestActualModal: null,
     invoiceDraft: { invoice_month: '', invoice_date: '', supplier_name: '', invoice_number: '', portion_count: '', amount_irr: '' },
     invoiceUploading: false,
+    invoiceEditId: 0,
+    invoiceFile: null,
     invoicePriceModal: null,
     invoicePending: null,
     monthData: null,
@@ -1054,7 +1058,7 @@
 
   function reconciliationAmount(value) {
     if (value == null || value === '') return '—';
-    return faDigits(Number(value).toLocaleString('en-US'));
+    return formatInvoiceAmount(value);
   }
 
   function renderReconciliation() {
@@ -1120,18 +1124,18 @@
         + '<label class="fm-field fm-field-wide">دلیل اصلاح<input type="text" name="edit_reason" maxlength="500" value="' + esc(selectedForm.edit_reason || '') + '"></label>'
         + '<div class="fm-form-actions"><button class="btn primary" type="submit" data-reconciliation-action="order"' + (state.reconciliationSaving ? ' disabled' : '') + '>ثبت سفارش پیمانکار</button><button class="btn secondary" type="submit" data-reconciliation-action="close"' + (state.reconciliationSaving ? ' disabled' : '') + '>ثبت تحویل و بستن روز</button></div></form></section>')
       : '<div class="fm-alert">برای ثبت یا اصلاح خرید و توزیع، مجوز ویرایش برنامهٔ غذایی لازم است.</div>';
-    var invoiceForm = canMenuEdit
-      ? '<section class="fm-card fm-monthly-invoice"><div class="fm-toolbar"><div><h3>ثبت فاکتور ماهانهٔ غذا</h3><span class="fm-small">پرس فاکتور فقط با جمع تحویل واقعی روزانه مقایسه می‌شود و به آن اضافه نمی‌شود. PDF، JPG/PNG یا Excel، حداکثر ۸ مگابایت.</span></div></div>'
-        + '<form id="fm-invoice-form" class="fm-reconciliation-form" enctype="multipart/form-data"><label class="fm-field">ماه شمسی فاکتور<input type="text" name="invoice_month" data-jalali-month inputmode="numeric" placeholder="۱۴۰۵/۰۷" value="' + esc(faDigits(invoiceMonthValue)) + '" required></label>'
+    var invoiceForm = (state.invoiceEditId ? canInvoiceEdit : canMenuEdit)
+      ? '<section class="fm-card fm-monthly-invoice"><div class="fm-toolbar"><div><h3>' + (state.invoiceEditId ? 'ویرایش فاکتور ماهانهٔ غذا' : 'ثبت فاکتور ماهانهٔ غذا') + '</h3><span class="fm-small">پرس فاکتور فقط با جمع تحویل واقعی روزانه مقایسه می‌شود و به آن اضافه نمی‌شود. PDF، JPG/PNG یا Excel، حداکثر ۸ مگابایت.</span></div></div>'
+        + '<form id="fm-invoice-form" class="fm-reconciliation-form" enctype="multipart/form-data"><label class="fm-field">ماه شمسی فاکتور<input type="text" name="invoice_month" data-jalali-month inputmode="numeric" placeholder="۱۴۰۵/۰۷" value="' + esc(faDigits(invoiceMonthValue)) + '"' + (state.invoiceEditId ? ' readonly' : '') + ' required></label>'
         + '<label class="fm-field">تاریخ فاکتور (شمسی)<input type="text" name="invoice_date" data-jalali inputmode="numeric" placeholder="۱۴۰۵/۰۷/۳۰" value="' + esc(faDigits(invoiceDateInput)) + '" required></label>'
         + '<label class="fm-field">پیمانکار<input type="text" name="supplier_name" maxlength="190" value="' + esc(invoiceDraft.supplier_name || '') + '" required></label><label class="fm-field">شمارهٔ فاکتور<input type="text" name="invoice_number" maxlength="100" value="' + esc(invoiceDraft.invoice_number || '') + '" required></label>'
-        + '<label class="fm-field">تعداد پرس فاکتور<input type="number" name="portion_count" min="1" max="1000000" step="1" inputmode="numeric" value="' + esc(invoiceDraft.portion_count || '') + '" required></label><label class="fm-field">مبلغ کل فاکتور با احتساب مالیات (ریال)<input type="text" name="amount_irr" inputmode="numeric" required value="' + esc(faDigits(invoiceDraft.amount_irr || '')) + '"></label>'
-        + '<label class="fm-field fm-field-wide">فایل فاکتور<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.xls,.xlsx,application/pdf,image/jpeg,image/png" required></label>'
-        + '<div class="fm-form-actions"><button class="btn primary" type="submit"' + (state.invoiceUploading ? ' disabled' : '') + '>ثبت فاکتور و بارگذاری امن</button></div></form></section>'
+        + '<label class="fm-field">تعداد پرس فاکتور<input type="number" name="portion_count" min="1" max="1000000" step="1" inputmode="numeric" value="' + esc(invoiceDraft.portion_count || '') + '" required></label><label class="fm-field">مبلغ کل فاکتور با احتساب مالیات (ریال)<input type="text" name="amount_irr" inputmode="numeric" required value="' + esc(formatInvoiceAmount(invoiceDraft.amount_irr)) + '"></label>'
+        + '<label class="fm-field fm-field-wide">فایل فاکتور<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.xls,.xlsx,application/pdf,image/jpeg,image/png">' + (state.invoiceFile ? '<small>' + esc(state.invoiceFile.name) + '</small>' : (state.invoiceEditId ? '<small>اگر فایل جدید انتخاب نشود، فایل قبلی حفظ می‌شود.</small>' : '')) + '</label>'
+        + '<div class="fm-form-actions"><button class="btn primary" type="submit"' + (state.invoiceUploading ? ' disabled' : '') + '>' + (state.invoiceEditId ? 'ادامهٔ ویرایش فاکتور' : 'ثبت فاکتور و بارگذاری امن') + '</button>' + (state.invoiceEditId ? '<button type="button" class="btn secondary" data-fm-action="invoice-edit-cancel">لغو ویرایش</button>' : '') + '</div></form></section>'
       : '';
     var invoiceTable = invoiceRows.length ? '<div class="fm-table-wrap"><table class="fm-rows"><thead><tr><th>ماه</th><th>تاریخ</th><th>پیمانکار</th><th>شمارهٔ فاکتور</th><th>پرس</th><th>مبلغ (ریال)</th><th>وضعیت</th><th>فایل</th></tr></thead><tbody>'
       + invoiceRows.map(function (invoice) {
-        return '<tr><td>' + esc(faDigits((jalaliFromIso(invoice.invoice_month) || invoice.invoice_month || month).slice(0, 7))) + '</td><td>' + esc(faDigits(jalaliFromIso(invoice.invoice_date) || invoice.invoice_date || '—')) + '</td><td>' + esc(invoice.supplier_name || '—') + '</td><td>' + esc(invoice.invoice_number || '—') + '</td><td>' + reconciliationNumber(invoice.portion_count) + '</td><td>' + reconciliationAmount(invoice.amount_irr) + '</td><td>' + (invoice.is_finalized ? 'نهایی‌شده' : 'قدیمی · نهایی‌نشده') + '</td><td><a class="btn secondary" href="' + esc(buildUrl('food-menu/invoice-file', { id: invoice.id })) + '" target="_blank" rel="noopener">دریافت امن · ' + esc(invoice.original_name || 'فاکتور') + '</a></td></tr>';
+        return '<tr><td>' + esc(faDigits(invoice.month_key || (jalaliFromIso(invoice.invoice_month) || invoice.invoice_month || month).slice(0, 7))) + '</td><td>' + esc(faDigits(jalaliFromIso(invoice.invoice_date) || invoice.invoice_date || '—')) + '</td><td>' + esc(invoice.supplier_name || '—') + '</td><td>' + esc(invoice.invoice_number || '—') + '</td><td>' + reconciliationNumber(invoice.portion_count) + '</td><td>' + reconciliationAmount(invoice.amount_irr) + '</td><td>' + (invoice.is_finalized ? 'نهایی‌شده' : 'قدیمی · نهایی‌نشده') + '</td><td><div class="fm-invoice-actions"><a class="btn fm-invoice-download" href="' + esc(buildUrl('food-menu/invoice-file', { id: invoice.id })) + '" target="_blank" rel="noopener">دریافت فاکتور</a>' + (canInvoiceEdit ? ' <button type="button" class="btn fm-invoice-edit" data-fm-action="invoice-edit" data-id="' + Number(invoice.id) + '">ویرایش</button>' : '') + (canInvoiceDelete ? ' <button type="button" class="btn fm-invoice-delete" data-fm-action="invoice-delete" data-id="' + Number(invoice.id) + '">حذف</button>' : '') + '</div></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="fm-empty">هیچ فاکتوری ثبت نشده است.</div>';
     var loading = state.reconciliationLoading ? '<div class="fm-spinner">در حال دریافت گزارش تطبیق…</div>' : '';
     var errors = !state.reconciliationLoaded && !state.reconciliationLoading ? '<div class="fm-empty">برای دریافت گزارش، بازهٔ تاریخ و ماه را انتخاب کنید.</div>' : '';
@@ -1150,11 +1154,14 @@
   function renderInvoicePriceModal() {
     var m=state.invoicePriceModal; if(!m) return '';
     var rows=(m.foods||[]).map(function(food){
-      var prior=(state.invoicePending&&state.invoicePending.prices||[]).find(function(x){return Number(x.food_id)===Number(food.food_id);}); var value=prior?String(prior.price_irr):(food.price_irr==null?'':String(food.price_irr));
+      var prior=m.values[food.food_id]; var value=prior!==undefined?prior:(food.price_irr==null?'':formatInvoiceAmount(food.price_irr));
       var status=food.price_status==='final'?'قیمت قطعی همین ماه':(food.price_status==='draft'?'قیمت ثبت‌شدهٔ غیرقطعی':(food.price_status==='estimated'?'پیش‌فرض موقت از ماه قبل':'بدون سابقهٔ قیمت؛ ورود الزامی'));
-      return '<div class="fm-price-row"><strong class="fm-price-food-name">'+esc(food.food_name)+'</strong><input class="fm-price-input" type="text" inputmode="numeric" maxlength="12" size="12" name="price_'+Number(food.food_id)+'" value="'+esc(value)+'" aria-label="قیمت ریالی '+esc(food.food_name)+'" required><span class="fm-price-currency">ریال</span><small class="fm-price-state">'+esc(status)+(food.price_status==='estimated'?' · تا نهایی‌شدن فاکتور برآوردی است':'')+'</small></div>';
+      var hasMenu = Array.isArray(food.menu_dates) && food.menu_dates.length;
+      var dates = (hasMenu ? food.menu_dates : (food.order_dates || [])).map(function(date){return faDigits(String(date).slice(5).replace('-', '/'));}).join(' - ');
+      var dateMarkup = dates ? '<span class="fm-price-dates"><span>'+(hasMenu?'روزهای منو:':'روزهای سفارش:')+'</span> <bdi dir="ltr">'+esc(dates)+'</bdi></span>' : '';
+      return '<div class="fm-price-row"><div class="fm-price-food"><strong class="fm-price-food-name">'+esc(food.food_name)+'</strong>'+dateMarkup+'</div><input class="fm-price-input" type="text" inputmode="numeric" size="22" name="price_'+Number(food.food_id)+'" value="'+esc(value)+'" aria-label="قیمت ریالی '+esc(food.food_name)+'" required><span class="fm-price-currency">ریال</span><small class="fm-price-state">'+esc(status)+(food.price_status==='estimated'?' · تا نهایی‌شدن فاکتور برآوردی است':'')+'</small></div>';
     }).join('');
-    return '<div class="fm-leftover-backdrop" popover="manual" data-fm-action="invoice-price-backdrop"><section class="fm-leftover-modal fm-price-modal" role="dialog" aria-modal="true" aria-labelledby="fm-price-title"><header><h3 id="fm-price-title">قیمت قطعی غذاهای ماه '+esc(faDigits(m.monthLabel))+'</h3><p>هر غذا یک نرخ دارد و برای ناهار و شام یکسان است. مبالغ به ریال‌اند؛ قیمت‌های ماه قبل فقط تا نهایی‌شدن این فاکتور برآوردی هستند.</p></header><form id="fm-invoice-prices-form" class="fm-leftover-modal-body"><div class="fm-reconciliation-form">'+(rows||'<p class="fm-empty">برای این ماه غذای ثبت‌شده‌ای در برنامه وجود ندارد.</p>')+'</div><footer><button type="button" class="btn secondary" data-fm-action="invoice-price-cancel">انصراف</button><button type="submit" class="btn primary">نهایی‌کردن فاکتور و قیمت‌ها</button></footer></form></section></div>';
+    return '<div class="fm-leftover-backdrop" popover="manual" data-fm-action="invoice-price-backdrop"><section class="fm-leftover-modal fm-price-modal" role="dialog" aria-modal="true" aria-labelledby="fm-price-title"><header><h3 id="fm-price-title">قیمت قطعی غذاهای ماه '+esc(faDigits(m.monthLabel))+'</h3><p>هر غذا یک نرخ دارد و برای ناهار و شام یکسان است. مبالغ به ریال‌اند؛ قیمت‌های ماه قبل فقط تا نهایی‌شدن این فاکتور برآوردی هستند.</p></header><form id="fm-invoice-prices-form" class="fm-leftover-modal-body"><div class="fm-reconciliation-form">'+(m.error ? '<p class="fm-alert" role="alert">'+esc(m.error)+'</p>' : '')+(rows||'<p class="fm-empty">برای این ماه غذای دارای سفارش فعال پرسنل وجود ندارد.</p>')+'</div><footer><button type="button" class="btn secondary" data-fm-action="invoice-price-cancel"' +(state.invoiceUploading ? ' disabled' : '')+'>بازگشت</button><button type="submit" class="btn primary"' +(state.invoiceUploading ? ' disabled' : '')+'>' +(state.invoiceEditId ? 'ذخیرهٔ ویرایش و قیمت‌ها' : 'نهایی‌کردن فاکتور و قیمت‌ها')+'</button></footer></form></section></div>';
   }
 
   function renderGuestActualModal() {
@@ -1561,61 +1568,102 @@
     await postReconciliation(body);
   }
 
-  async function uploadReconciliationInvoice(form, priceList) {
-    if (!canMenuEdit || state.invoiceUploading) return;
-    if (!priceList) {
-      var initial = new FormData(form);
-      var selectedFile = form.elements.file && form.elements.file.files && form.elements.file.files[0];
-      var invoiceMonth = normalizeJalaliMonth(initial.get('invoice_month'));
-      if (!invoiceMonth) { state.error='ماه شمسی فاکتور را به‌شکل سال/ماه وارد کنید.'; render(); return; }
-      if (!selectedFile) { state.error='فایل فاکتور را انتخاب کنید.'; render(); return; }
-      if (!String(initial.get('amount_irr')||'').trim() || !String(initial.get('supplier_name')||'').trim() || !String(initial.get('invoice_number')||'').trim() || !String(initial.get('portion_count')||'').trim() || !normalizeIsoDate(initial.get('invoice_date'))) { state.error='همهٔ فیلدهای فاکتور را کامل و معتبر کنید.'; return; }
-      state.invoicePending={month:invoiceMonth, form:{invoice_month:invoiceMonth,invoice_date:String(initial.get('invoice_date')||''),supplier_name:String(initial.get('supplier_name')||''),invoice_number:String(initial.get('invoice_number')||''),portion_count:String(initial.get('portion_count')||''),amount_irr:String(initial.get('amount_irr')||'')},file:selectedFile};
-      state.invoiceDraft=state.invoicePending.form;
-      if(normalizeJalaliMonth(state.reconciliation&&state.reconciliation.month)!==invoiceMonth){
-        state.error=''; await loadReconciliation(state.reconciliationFrom,state.reconciliationTo,state.reconciliationMealType,invoiceMonth);
-        if(!state.reconciliationLoaded){state.error='فهرست غذاهای ماه فاکتور دریافت نشد؛ گزارش ماه را بررسی و دوباره تلاش کنید.';safeReportRender();return;}
-      }
-      var foods=(state.reconciliation&&state.reconciliation.price_foods)||[];
-      state.invoicePriceModal={monthLabel:invoiceMonth,foods:foods}; state.error=''; render(); return;
+  function formatInvoiceAmount(value) {
+    var digits = asciiDigits(value).replace(/[٬, ]/g, '');
+    return /^\d+$/.test(digits) ? faDigits(digits.replace(/\B(?=(\d{3})+(?!\d))/g, '٬')) : String(value == null ? '' : value);
+  }
+
+  function groupInvoiceInput(input) {
+    var value = input.value;
+    var pos = input.selectionStart;
+    var tail = pos === null ? 0 : asciiDigits(value.slice(pos)).replace(/\D/g, '').length;
+    var grouped = formatInvoiceAmount(value);
+    if (value === grouped) return;
+    input.value = grouped;
+    var caret = grouped.length;
+    while (caret > 0 && tail > 0) {
+      if (/[۰-۹]/.test(grouped[--caret])) tail--;
     }
-    var data = new FormData(form);
-    var invoiceMonthRaw = String(data.get('invoice_month') || (state.invoicePending&&state.invoicePending.month) || '');
-    if(state.invoicePending){ Object.keys(state.invoicePending.form).forEach(function(k){data.set(k,state.invoicePending.form[k]);}); data.set('file',state.invoicePending.file); }
-    data.set('prices_json',JSON.stringify(priceList));
-    var invoiceDateRaw = String(data.get('invoice_date') || '');
-    var month = normalizeJalaliMonth(invoiceMonthRaw);
-    var invoiceDate = normalizeIsoDate(invoiceDateRaw);
-    state.invoiceDraft = {
-      invoice_month: invoiceMonthRaw, invoice_date: invoiceDateRaw,
-      supplier_name: String(data.get('supplier_name') || ''), invoice_number: String(data.get('invoice_number') || ''),
-      portion_count: String(data.get('portion_count') || ''), amount_irr: String(data.get('amount_irr') || ''),
-    };
-    if (!month) { state.error = 'ماه شمسی فاکتور را به‌شکل سال/ماه وارد کنید.'; render(); return; }
-    state.reconciliationMonth = month;
-    if (!invoiceDate) { state.error = 'تاریخ فاکتور را به‌درستی انتخاب کنید.'; render(); return; }
-    if ((!form.elements.file || !form.elements.file.files || !form.elements.file.files.length) && !(state.invoicePending && state.invoicePending.file)) { state.error = 'فایل فاکتور را انتخاب کنید.'; render(); return; }
-    data.set('invoice_month', month);
-    data.set('invoice_date', invoiceDate);
+    if (pos !== null) input.setSelectionRange(caret, caret);
+  }
+
+  async function deleteReconciliationInvoice(id) {
+    if (!canInvoiceDelete || state.invoiceUploading || !id) return;
+    if (!global.confirm('فاکتور و قیمت‌های وابسته به آن حذف می‌شوند. حذف این فاکتور را تأیید می‌کنید؟')) return;
     state.invoiceUploading = true;
     state.error = ''; state.notice = '';
-    var button = form.querySelector('button[type="submit"]');
-    if (button) button.disabled = true;
     try {
-      var result = await request('food-menu/invoice-upload', null, { method: 'POST', body: data });
-      state.notice = result.message || 'فاکتور ماهانه ثبت شد.';
-      state.reconciliationMonth = month;
-      state.invoiceDraft = { invoice_month: month, invoice_date: '', supplier_name: '', invoice_number: '', portion_count: '', amount_irr: '' };
-      state.invoicePending=null; state.invoicePriceModal=null;
-      form.reset();
-      await loadReconciliation(state.reconciliationFrom, state.reconciliationTo, state.reconciliationMealType, month);
-    } catch (error) {
-      if(state.invoicePending){state.invoicePending.prices=priceList;state.invoicePriceModal={monthLabel:state.invoicePending.month,foods:(state.reconciliation&&state.reconciliation.price_foods)||[]};}
-      state.error = error.message || 'بارگذاری فاکتور انجام نشد.';
-    } finally {
-      state.invoiceUploading = false;
-      safeReportRender();
+      var result = await request('food-menu/invoice-delete', null, {method:'POST',body:JSON.stringify({invoice_id:id})});
+      if (state.invoiceEditId === id) {
+        state.invoiceEditId = 0; state.invoiceDraft = {}; state.invoiceFile = null; state.invoicePending = null; state.invoicePriceModal = null;
+      }
+      state.notice = result.message;
+      await loadReconciliation(state.reconciliationFrom,state.reconciliationTo,state.reconciliationMealType,state.reconciliationMonth);
+    } catch (error) { state.error = error.message || 'حذف فاکتور انجام نشد.'; }
+    finally { state.invoiceUploading = false; render(); }
+  }
+
+  function invoicePriceDigits(value) {
+    var digits = asciiDigits(String(value || '')).trim();
+    if (!/^(?:[0-9]+|[0-9]{1,3}(?:[٬, ][0-9]{3})+)$/.test(digits)) return '';
+    return digits.replace(/[٬, ]/g, '').replace(/^0+/, '');
+  }
+
+  async function uploadReconciliationInvoice(form, priceList) {
+    if (!(state.invoiceEditId ? canInvoiceEdit : canMenuEdit) || state.invoiceUploading) return;
+    if (!priceList) {
+      var initial = new FormData(form);
+      var file = form.elements.file.files[0] || state.invoiceFile;
+      var editId = state.invoiceEditId;
+      var rawMonth = asciiDigits(initial.get('invoice_month')).trim();
+      var legacyMonth = editId && /^(?:19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(?:0[1-9]|1[0-2])$/.test(rawMonth);
+      var month = legacyMonth ? rawMonth : normalizeJalaliMonth(rawMonth);
+      var date = normalizeIsoDate(initial.get('invoice_date'));
+      var amount = invoicePriceDigits(initial.get('amount_irr'));
+      state.invoiceDraft = Object.fromEntries(['invoice_month','invoice_date','supplier_name','invoice_number','portion_count','amount_irr'].map(function(key){return [key, String(initial.get(key)||'')];}));
+      state.invoiceFile = file;
+      if (!month || !date || (legacyMonth ? date.slice(0,7) : normalizeJalaliMonth((jalaliFromIso(date)||'').slice(0,7))) !== month || !amount || amount.length > 15 || !state.invoiceDraft.supplier_name.trim() || !state.invoiceDraft.invoice_number.trim()) {
+        state.error = 'تاریخ فاکتور باید در ماه انتخابی باشد و مبلغ ریالی مثبت و اطلاعات فاکتور کامل باشند.'; render(); return;
+      }
+      state.invoiceUploading = true;
+      state.error = ''; state.notice = '';
+      render();
+      try {
+        var report = await request('food-menu/reconciliation', { month: month });
+        if ((legacyMonth ? report.month : normalizeJalaliMonth(report.month)) !== month) throw new Error('فهرست غذاهای ماه انتخابی دریافت نشد.');
+        if (!editId && (report.invoices || []).length) {
+          throw new Error('برای این ماه فاکتور ثبت شده است؛ برای اصلاح، از گزینهٔ «ویرایش» در فهرست فاکتورها استفاده کنید.');
+        }
+        if (!file && !editId) throw new Error('فایل فاکتور را انتخاب کنید.');
+        var values = state.invoicePending && state.invoicePending.month === month && state.invoicePending.editId === editId ? state.invoicePending.values : {};
+        state.invoicePending = {month:month, editId:editId, form:Object.assign({},state.invoiceDraft,{invoice_month:month,invoice_date:date,amount_irr:amount}), file:file, values:values};
+        state.invoicePriceModal = {monthLabel:month, foods:report.price_foods || [], values:values, error:''};
+      } catch (error) {
+        state.error = error.message || 'دریافت اطلاعات فاکتور ناموفق بود.';
+      } finally { state.invoiceUploading = false; render(); }
+      return;
     }
+    var pending = state.invoicePending;
+    if (!pending) return;
+    var data = new FormData();
+    Object.keys(pending.form).forEach(function(k){data.set(k,pending.form[k]);});
+    if (pending.file) data.set('file',pending.file);
+    if (pending.editId) data.set('invoice_id', String(pending.editId));
+    data.set('prices_json', JSON.stringify(priceList));
+    state.invoiceUploading = true;
+    state.invoicePriceModal.error = '';
+    render();
+    try {
+      var result = await request('food-menu/invoice-upload', null, {method:'POST',body:data});
+      state.notice = result.message || 'فاکتور ماهانه ثبت شد.';
+      state.invoiceDraft = {invoice_month:normalizeJalaliMonth(pending.month)||''};
+      state.invoiceEditId = 0; state.invoiceFile = null;
+      state.invoicePending = null; state.invoicePriceModal = null;
+      await loadReconciliation(state.reconciliationFrom,state.reconciliationTo,state.reconciliationMealType,normalizeJalaliMonth(pending.month)||undefined);
+    } catch (error) {
+      if (state.invoicePriceModal) state.invoicePriceModal.error = error.message || 'ذخیرهٔ فاکتور انجام نشد.';
+      else state.error = 'فاکتور ذخیره شد، اما تازه‌سازی گزارش انجام نشد.';
+    } finally { state.invoiceUploading = false; render(); }
   }
 
   function bulkOperationTitle(operation) {
@@ -2819,7 +2867,20 @@
       }
       if (act === 'delivered-report-export') exportPrintedDeliveryReport();
       if (act === 'delivered-report-print') printPrintedDeliveryReport();
-      if (act === 'invoice-price-cancel' || act === 'invoice-price-backdrop') { if(act==='invoice-price-backdrop'&&event.target!==action)return; state.invoicePriceModal=null; state.invoicePending=null; state.error=''; render(); return; }
+      if (act === 'invoice-price-backdrop') return;
+      if (act === 'invoice-price-cancel') { if (!state.invoiceUploading) { state.invoicePriceModal=null; render(); } return; }
+      if (act === 'invoice-delete') { deleteReconciliationInvoice(Number(action.dataset.id)); return; }
+      if (act === 'invoice-edit' || act === 'invoice-edit-cancel') {
+        if (!canInvoiceEdit || state.invoiceUploading) return;
+        var row = act === 'invoice-edit' && ((state.reconciliation && state.reconciliation.invoice_history) || []).find(function(item){return Number(item.id) === Number(action.dataset.id);});
+        state.invoiceEditId = row ? Number(row.id) : 0;
+        state.invoiceDraft = row ? Object.assign({},row,{invoice_month:row.month_key || (jalaliFromIso(row.invoice_month)||'').slice(0,7)}) : {};
+        state.invoiceFile = null; state.invoicePending = null; state.error = ''; state.notice = '';
+        render();
+        var editForm = root.querySelector('#fm-invoice-form');
+        if (editForm && row) { editForm.scrollIntoView({block:'nearest'}); editForm.elements.invoice_date.focus({preventScroll:true}); }
+        return;
+      }
             if (act === 'leftover-cancel' || act === 'leftover-backdrop') { if (act === 'leftover-backdrop' && event.target !== action) return; state.leftoverModal = null; state.error = ''; render(); return; }
       if (act === 'guest-actual-cancel' || act === 'guest-actual-backdrop') { if (act === 'guest-actual-backdrop' && event.target !== action) return; state.guestActualModal = null; state.error = ''; render(); return; }
       if (act === 'guest-actual-confirm') { confirmGuestActualModal(); return; }
@@ -3004,12 +3065,19 @@
     }
     if (form.id === 'fm-invoice-prices-form') {
       event.preventDefault();
-      var entries=[]; var foods=(state.invoicePriceModal&&state.invoicePriceModal.foods)||[]; var missing=false;
-      foods.forEach(function(food){var input=form.elements['price_'+Number(food.food_id)],digits=asciiDigits(input&&input.value||'').replace(/\D/g,''); if(!input||!/^\d+$/.test(digits)||Number(digits)<=0||digits.length>12){missing=true;return;} entries.push({food_id:Number(food.food_id),price_irr:digits});});
-      if(missing){state.error='قیمت ریالی همهٔ غذاها را وارد کنید؛ غذای بدون سابقهٔ قیمت نمی‌تواند صفر بماند.';safeReportRender();return;}
-      var pending=state.invoicePending; if(pending)pending.prices=entries; state.invoicePriceModal=null; render();
-      var invoiceForm=root.querySelector('#fm-invoice-form');
-      if(pending&&invoiceForm) uploadReconciliationInvoice(invoiceForm,entries);
+      var modal = state.invoicePriceModal;
+      if (!modal || state.invoiceUploading) return;
+      var entries = [], missing = false;
+      modal.foods.forEach(function(food){
+        var input = form.elements['price_'+food.food_id];
+        var raw = input ? input.value : '';
+        modal.values[food.food_id] = raw;
+        var digits = invoicePriceDigits(raw);
+        if (!digits || digits.length > 12) { missing = true; return; }
+        entries.push({food_id:Number(food.food_id),price_irr:digits});
+      });
+      if (missing) { modal.error='قیمت ریالی همهٔ غذاها باید عدد صحیح مثبت و حداکثر ۱۲ رقم باشد.'; render(); return; }
+      uploadReconciliationInvoice(form,entries);
       return;
     }
     if (form.id === 'fm-invoice-form') { event.preventDefault(); uploadReconciliationInvoice(form); return; }
@@ -3072,6 +3140,22 @@
     root.addEventListener('click', emergencyClick);
     root.addEventListener('click', eventClick);
     root.addEventListener('change', eventChange);
+    function rememberInvoiceInput(e) {
+      var input = e.target;
+      if (!input || !input.form) return;
+      if (input.form.id === 'fm-invoice-prices-form' && state.invoicePriceModal && /^price_[0-9]+$/.test(input.name)) {
+        groupInvoiceInput(input);
+        state.invoicePriceModal.values[input.name.slice(6)] = input.value;
+      }
+      if (input.form.id !== 'fm-invoice-form' || !input.name) return;
+      if (input.name === 'file') state.invoiceFile = input.files[0] || null;
+      else {
+        if (input.name === 'amount_irr') groupInvoiceInput(input);
+        state.invoiceDraft[input.name] = input.value;
+      }
+    }
+    root.addEventListener('input', rememberInvoiceInput);
+    root.addEventListener('change', rememberInvoiceInput);
     root.addEventListener('input', guestActualLiveSumListener);
     root.addEventListener('input', leftoverLiveInput);
     root.addEventListener('input', daySearchInput);

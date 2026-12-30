@@ -45,7 +45,7 @@ def test_monthly_price_modal_and_individual_leftover_allocations_are_present():
     assert "data-leftover-staff-total" in js
     assert "checked?asciiDigits(selected[String(id)]):'1'" in js
     assert "leftoverSelectedTotal" in js
-    assert "maxlength=\"12\"" in js
+    assert "digits.length > 12" in js  # Validate normalized digits, not separators.
     assert "fm-price-currency" in js
     assert "قیمت‌های غذا در ماه" in js
     assert "دریافت‌کنندگان:" in js

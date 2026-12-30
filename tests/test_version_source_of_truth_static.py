@@ -71,6 +71,12 @@ POST_RELEASE_WORKTREE_CHANGES: set[str] = {
     "modules/request-center/Pages/detail.php",
     "modules/request-center/lib/functions.php",
     "tools/test_food_org_groups_offline.php",
+    # یکپارچه‌سازی مهاجرت ۰۵۱ (۱.۶۳.۱۲-r25): مخزن جدول و ردیف رجیستری ۰۵۱ را به
+    # اسکیمای نصب تازه افزوده و تست یکپارچگی release را به r25 به‌روز کرده است.
+    # بستهٔ r25 این یکپارچه‌سازی را در خود ندارد، پس مخزن عمداً جلوتر از بسته است.
+    "schema.sql",
+    "install-empty-db.sql",
+    "tests/test_release_1_63_12_cumulative_non_hwi.py",
 }
 
 KNOWN_REDACTION_DRIFT: dict[str, str] = {

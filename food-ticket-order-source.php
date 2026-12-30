@@ -113,7 +113,7 @@ function food_order_internal_food_for_employee(int $employeeId, string $isoDate)
 }
 
 /** خروجی با قرارداد صفحهٔ سفارش‌های پنل چاپ فیش (nat/pc/first/last/food/foodDate/...). */
-function food_order_internal_items(string $fromDate, ?string $toDate = null, ?array $orgUnitIds = null): array
+function food_order_internal_items(string $fromDate, ?string $toDate = null, ?array $orgUnitIds = null, ?int $employeeId = null, bool $includeIds = false): array
 {
     food_order_schema_ensure();
     $from = food_order_iso_date($fromDate);
@@ -133,6 +133,7 @@ function food_order_internal_items(string $fromDate, ?string $toDate = null, ?ar
         $scopeSelect = ', u.org_unit_id';
         array_push($params, ...$orgUnitIds);
     }
+    if ($employeeId !== null) { $scopeWhere .= ' AND o.employee_id = ?'; $params[] = $employeeId; }
     $stmt = db()->prepare("SELECT o.employee_id, o.food_date, o.created_at, i.food_id, u.employee_number, u.national_code,
             u.first_name, u.last_name, u.full_name, c.food_name" . $scopeSelect . "
         FROM food_orders o
@@ -167,8 +168,8 @@ function food_order_internal_items(string $fromDate, ?string $toDate = null, ?ar
         ];
         if ($orgUnitIds !== null) {
             $item['org_unit_id'] = (int) ($row['org_unit_id'] ?? 0);
-            $item['user_id'] = (int) ($row['employee_id'] ?? 0);
         }
+        if ($orgUnitIds !== null || $includeIds) $item['user_id'] = (int)($row['employee_id'] ?? 0);
         $items[] = $item;
     }
     return $items;
