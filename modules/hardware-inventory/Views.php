@@ -148,7 +148,7 @@ function hwi_view_software(PDO $pdo): void
     echo '</section>';
 }
 
-/** Column definitions of the 79-field profile: [key => label] with auto/manual flag. */
+/** Column definitions of the exact 76-field profile: [key => label] with auto/manual flag. */
 function hwi_profile_columns(): array
 {
     $columns = [];
