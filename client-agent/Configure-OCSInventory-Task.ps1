@@ -1,4 +1,5 @@
 #requires -Version 2.0
+# Keep the task bootstrap compatible with Windows PowerShell 2.0 on Windows 7 SP1.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$CollectorSource,
