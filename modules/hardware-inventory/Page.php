@@ -393,7 +393,7 @@ function hardware_inventory_render_page(): never
             $_SESSION['hwi_ocs_gpo_errors_once'] = (array) ($result['errors'] ?? []);
             $errorCount = count((array) ($result['errors'] ?? []));
             flash($errorCount > 0 ? 'warning' : 'success',
-                count($registeredHosts) . ' رایانه برای دریافت OCS شناسایی/ثبت شد؛ اکنون اعتبارنامه‌های اختصاصی را با ابزار CLI بسازید و GPO را اعمال کنید. هیچ Agent قدیمی حذف یا جایگزین نشده است.');
+                count($registeredHosts) . ' رایانه برای دریافت OCS شناسایی/ثبت شد؛ اکنون اعتبارنامه‌های اختصاصی را با ابزار CLI بسازید و GPO را اعمال کنید. Agent اختصاصی Ticket حذف یا جایگزین نشده است؛ این مسیر فقط Collector محلی قدیمی را با OCS جایگزین می‌کند.');
             header('Location: hardware-inventory.php?view=computers', true, 303);
             exit;
         }
