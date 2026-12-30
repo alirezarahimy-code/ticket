@@ -122,7 +122,10 @@ ORG را با NetBIOS Domain واقعی جایگزین کنید. ابزار بر
   client-agent\Uninstall-LegacyHardwareInventoryAgent.ps1
   این اسکریپت سرویس و فایل‌های نصب Agent اختصاصی را حذف می‌کند و داده‌های ProgramData را حفظ می‌کند. -PurgeData را فقط پس از اطمینان از عدم نیاز به صف SQLite و Rollback استفاده کنید.
 - برای Rollback خود OCS، client-agent\Uninstall-OCSAgent.ps1 را اجرا کنید؛ Task و OCS Agent حذف می‌شوند و داده‌های OCS به‌صورت پیش‌فرض حفظ می‌شوند.
-- Collector قدیمی Assets شامل client-agent/Collect-Inventory.ps1، tools/collect_server_inventory.ps1 و api/inventory.php است. این فایل‌ها هنوز به مسیرهای قدیمی Assets متصل‌اند؛ در r27 حذف نمی‌شوند تا صفحه‌ها و عملیات قدیمی از کار نیفتند. حذف آن‌ها فقط پس از انتقال و آزمون کامل مسیرهای قدیمی انجام می‌شود.
+- برای حذف فایل‌های سمت سرور Agent اختصاصی .NET و Worker قدیمی، پس از پذیرش OCS و تهیه پشتیبان، از ریشه Ticket اجرا کنید:  
+  php tools/cleanup-legacy-hwi-agent.php --backup-dir="D:\HWI-Legacy-Backup" --confirm=remove-legacy-agent  
+  این ابزار ابتدا ZIP پشتیبان خارج از Web Root می‌سازد و فقط پوشه Agent اختصاصی، DeploymentQueue.php و ابزارهای Worker امضای Agent را حذف می‌کند. اگر پاک‌سازی شکست بخورد، بازیابی از ZIP را تلاش می‌کند.
+- Collector قدیمی Assets شامل client-agent/Collect-Inventory.ps1، tools/collect_server_inventory.ps1 و api/inventory.php است. این فایل‌ها و asset-profile.php حذف نمی‌شوند؛ هنوز به مسیرهای قدیمی Assets متصل‌اند. حذف آن‌ها فقط پس از انتقال و آزمون کامل مسیرهای قدیمی مجاز است.
 
 ## ۱۲. معیار پایان پایلوت
 
