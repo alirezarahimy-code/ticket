@@ -15,6 +15,44 @@ function ocs_api_reply(int $status, array $body): never
     exit;
 }
 
+/** Per-device file-backed rate limiter; shared storage is required for multi-node deployments. */
+function ocs_api_rate_allowed(string $deviceId, int $limit = 12, int $windowSeconds = 600): bool
+{
+    $directory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'ticket-ocs-rate-v1';
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+        return false;
+    }
+    $path = $directory . DIRECTORY_SEPARATOR . hash('sha256', $deviceId) . '.json';
+    $handle = @fopen($path, 'c+');
+    if ($handle === false) {
+        return false;
+    }
+    try {
+        if (!flock($handle, LOCK_EX)) {
+            return false;
+        }
+        $raw = stream_get_contents($handle);
+        $times = json_decode(is_string($raw) ? $raw : '', true);
+        if (!is_array($times)) {
+            $times = [];
+        }
+        $cutoff = time() - $windowSeconds;
+        $times = array_values(array_filter($times, static fn ($value): bool => is_int($value) && $value >= $cutoff));
+        if (count($times) >= $limit) {
+            return false;
+        }
+        $times[] = time();
+        rewind($handle);
+        ftruncate($handle, 0);
+        fwrite($handle, json_encode($times));
+        fflush($handle);
+        return true;
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     ocs_api_reply(405, ['ok' => false, 'error' => 'فقط درخواست POST مجاز است.']);
 }
@@ -58,6 +96,11 @@ $canonical = $deviceId . "\n" . $timestamp . "\n" . $nonce . "\n" . $bodyHash;
 $expected = hash_hmac('sha256', $canonical, $secret);
 if (!hash_equals($expected, $signature)) {
     ocs_api_reply(401, ['ok' => false, 'error' => 'امضای درخواست معتبر نیست.']);
+}
+
+if (!ocs_api_rate_allowed($deviceId)) {
+    header('Retry-After: 600');
+    ocs_api_reply(429, ['ok' => false, 'error' => 'تعداد درخواست‌های این دستگاه در بازه زمانی مجاز بیش از حد است.']);
 }
 
 /* Atomic one-time nonce reservation prevents replay on a single application host. */
