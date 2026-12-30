@@ -106,11 +106,15 @@ try {
         hwi_ocs_reply(409, ['ok'=>false,'error'=>'agent_hostname_binding_mismatch']);
     }
 
+    $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($payloadJson) || $payloadJson === '') {
+        hwi_ocs_reply(422, ['ok'=>false,'error'=>'ocs_payload_encode_failed']);
+    }
     hwi_ocs_reply(200, [
         'ok'=>true,
         'agent_id'=>$agentUuid,
         'payload'=>$payload,
-        'payload_sha256'=>hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: ''),
+        'payload_sha256'=>hash('sha256', $payloadJson),
     ]);
 } catch (Throwable $e) {
     if (function_exists('app_error_log')) app_error_log('[hardware-inventory-ocs-adapter] ' . get_class($e));
