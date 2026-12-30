@@ -1158,6 +1158,10 @@ function hardware_inventory_render_page(): never
     if ($hwiCanShowSecrets) unset($_SESSION['hwi_agent_token_once']);
     $inboxResults = $_SESSION['hwi_inbox_results_once'] ?? null;
     unset($_SESSION['hwi_inbox_results_once']);
+    $ocsGpoHostsOnce = is_array($_SESSION['hwi_ocs_gpo_hosts_once'] ?? null) ? $_SESSION['hwi_ocs_gpo_hosts_once'] : [];
+    unset($_SESSION['hwi_ocs_gpo_hosts_once']);
+    $ocsGpoErrorsOnce = is_array($_SESSION['hwi_ocs_gpo_errors_once'] ?? null) ? $_SESSION['hwi_ocs_gpo_errors_once'] : [];
+    unset($_SESSION['hwi_ocs_gpo_errors_once']);
     render_header('موجودی سخت‌افزار و نرم‌افزار', $viewer);
     echo hwi_styles();
     if (is_array($registrationErrorsOnce) && $registrationErrorsOnce !== []) {
@@ -1185,6 +1189,23 @@ function hardware_inventory_render_page(): never
             echo '<tr><td>' . e((string)($entry['hostname'] ?? '')) . '</td><td><code>' . e((string)($entry['uuid'] ?? '')) . '</code></td><td><input readonly type="text" dir="ltr" data-fa-digits="off" value="' . e((string)($entry['token'] ?? '')) . '" style="min-width:320px" data-hwi-select="1"></td></tr>';
         }
         echo '</tbody></table></div></section>';
+    }
+    if ($ocsGpoHostsOnce !== []) {
+        $hostsArg = implode(',', array_map(static fn($host): string => preg_replace('/[^A-Za-z0-9._-]/', '', (string) $host), $ocsGpoHostsOnce));
+        echo '<section class="card" style="padding:18px;margin:14px 0;border:1px solid #b7d7c5">'
+            . '<h2>رایانه‌های ثبت‌شده برای استقرار OCS</h2>'
+            . '<p>هویت دستگاه‌ها در ماژول حفظ شد. برای هر رایانه فایل اعتبارنامهٔ اختصاصی بسازید؛ سپس پوشهٔ OCS را از طریق GPO به‌عنوان Startup Script اجرا کنید.</p>'
+            . '<p><b>رایانه‌های انتخاب‌شده:</b> ' . e(implode('، ', $ocsGpoHostsOnce)) . '</p>'
+            . '<p>روی سرور Ticket (Windows) و خارج از پوشهٔ وب، Share اختصاصی اعتبارنامه بسازید؛ سپس دستور زیر را با نام دامنه و مسیر Share واقعی اجرا کنید:</p>'
+            . '<pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>php tools/provision-ocs-gpo.php --share="D:\\OCS-Credentials" --domain="YOUR-DOMAIN" --hosts="' . e($hostsArg) . '"</code></pre>'
+            . '<p class="muted">این فرمان توکن هر رایانه را چرخش می‌دهد و فایل INI را فقط برای Computer Account همان رایانه، SYSTEM و Administrators قابل‌خواندن می‌کند. رمز حساب مدیر دامنه لازم نیست.</p>'
+            . '<p>فایل‌های نصب و Agent رسمی OCS در پوشهٔ <code dir="ltr">client-agent</code> هستند. راهنمای کامل GPO در راهنمای نصب ماژول درج می‌شود.</p>'
+            . '</section>';
+    }
+    if ($ocsGpoErrorsOnce !== []) {
+        echo '<section class="card" style="padding:14px;margin:14px 0"><h3>موارد ردشده در ثبت OCS</h3><ul>';
+        foreach ($ocsGpoErrorsOnce as $row) if (is_array($row)) echo '<li>' . e((string)($row['hostname'] ?? '')) . ' — ' . e((string)($row['message'] ?? '')) . '</li>';
+        echo '</ul></section>';
     }
     $domainComputers = is_array($_SESSION['hwi_domain_computers'] ?? null) ? $_SESSION['hwi_domain_computers'] : [];
     $domainComputersSavedAt = '';
@@ -1315,11 +1336,15 @@ function hardware_inventory_render_page(): never
 
         echo '<section class="hwi-start" aria-label="راه‌های برداشت موجودی">';
 
+        $hwiOcsX86Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x86/OCS-NG-Windows-Agent-Setup.exe');
+        $hwiOcsX64Ready = is_file(dirname(__DIR__, 2) . '/client-agent/x64/OCS-NG-Windows-Agent-Setup.exe');
         echo '<article class="hwi-start-card is-agent"><header><span class="hwi-step" aria-hidden="true">۱</span>'
-            . '<h2>Agent ویندوز</h2><span class="badge success">روش پیشنهادی و احرازشده</span></header>'
-            . '<p>برداشت دوره‌ای با توکن اختصاصی دستگاه، HMAC و HTTPS معتبر. TLS و اعتبارسنجی عادی گواهی اجباری است؛ نصب دستی یا استقرار دامنه‌ای پشتیبانی می‌شود.</p>'
-            . '<ul class="hwi-facts"><li>بستهٔ اجرایی روی سرور: <b>' . ($hwiAgentReady ? 'آماده' : 'نصب نشده') . '</b></li></ul>'
-            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات Agent، HTTPS و هش بسته</a></div></article>';
+            . '<h2>OCS Inventory NG — Agent رسمی</h2><span class="badge success">مسیر جدید استخراج</span></header>'
+            . '<p>Agent رسمی OCS نسخه 2.11.0.1 در حالت Standalone؛ خروجی XML از طریق Adapter احرازشده به همین ماژول وارد می‌شود. نصب Server یا دیتابیس جداگانه OCS لازم نیست.</p>'
+            . '<ul class="hwi-facts"><li>نصب‌کننده x86: <b>' . ($hwiOcsX86Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
+            . '<li>نصب‌کننده x64: <b>' . ($hwiOcsX64Ready ? 'آماده' : 'در بسته نصب نشده') . '</b></li>'
+            . '<li>روش استقرار: <b>GPO / Scheduled Task</b></li></ul>'
+            . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و راهنمای OCS</a></div></article>';
 
         echo '<article class="hwi-start-card is-directory"><header><span class="hwi-step" aria-hidden="true">۲</span>'
             . '<h2>دریافت فهرست از Active Directory</h2></header>'
@@ -1376,12 +1401,9 @@ function hardware_inventory_render_page(): never
                 . '</p>';
             echo '<form method="post" action="hardware-inventory.php">' . csrf_field();
             if ($hwiSecurePage) {
-                echo '<div class="form-row" style="gap:10px;margin:10px 0"><label>نام کاربری ادمین شبکه '
-                    . '<input type="text" name="domain_username" dir="ltr" data-fa-digits="off" autocomplete="username" placeholder="DOMAIN\\username"></label>'
-                    . '<label>رمز عبور ادمین شبکه <input type="password" name="domain_password" dir="ltr" autocomplete="off" placeholder="فقط برای همین عملیات؛ ذخیره نمی‌شود"></label></div>'
-                    . '<p class="muted" style="margin:0 0 8px">این حساب برای عملیات‌هایی که به دسترسی Administrator روی رایانه‌های مقصد نیاز دارند (نصب خودکار Agent) استفاده می‌شود و ذخیره نمی‌شود. اگر هر دو فیلد را خالی بگذارید، نصب با حساب ویندوزی که سرویس وب سامانه با آن اجرا می‌شود انجام می‌شود (باید روی رایانه‌های مقصد Administrator باشد).</p>';
+                echo '<p class="muted" style="margin:10px 0 8px">استقرار جدید OCS با GPO انجام می‌شود؛ نام کاربری یا رمز مدیر دامنه در این صفحه دریافت یا ذخیره نمی‌شود. فقط رایانه‌های تیک‌خورده برای صدور اعتبارنامهٔ اختصاصی انتخاب می‌شوند.</p>';
             } else {
-                echo '<p class="muted">در این اتصال HTTP، استقرار Agent و ارسال اعتبارنامه غیرفعال است. برای نصب دامنه‌ای، صفحه را با HTTPS و گواهی معتبر باز کنید.</p>';
+                echo '<p class="muted">در این اتصال HTTP، ثبت رایانه برای OCS و هرگونه عملیات دارای اعتبارنامه غیرفعال است. صفحه را با HTTPS معتبر باز کنید.</p>';
             }
             echo '<div class="table-scroll"><table class="data-table"><thead><tr>'
                 . '<th><input type="checkbox" data-hwi-select-all=".hwi-domain-pc" aria-label="انتخاب همه"></th>'
@@ -1400,18 +1422,14 @@ function hardware_inventory_render_page(): never
                     . '<td>' . $adBadge . '</td><td>' . $networkBadge . '</td><td dir="ltr">' . e((string) ($pc['dn'] ?? '')) . '</td></tr>';
             }
             echo '</tbody></table></div><div class="hwi-actions">'
-                . '<button class="button secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین‌بودن انتخاب‌شده‌ها</button>'
-                . '<button class="button secondary" type="submit" name="hwi_action" value="register_domain_selected">ثبت هویت Agent</button>';
-            $agentReady = function_exists('hwi_agent_package_ready') && hwi_agent_package_ready();
-            if (!$hwiSecurePage) {
-                echo '<button class="button" type="button" disabled>نصب خودکار فقط در HTTPS</button>';
-            } elseif (!$agentReady) {
-                echo '<button class="button" type="button" disabled title="بستهٔ Agent روی سرور نیست">نصب خودکار (بستهٔ Agent نصب نشده)</button>';
+                . '<button class="button secondary" type="submit" name="hwi_action" value="probe_domain_selected">بررسی آنلاین‌بودن انتخاب‌شده‌ها</button>';
+            if ($hwiSecurePage && $hwiOcsX86Ready && $hwiOcsX64Ready) {
+                echo '<button class="button" type="submit" name="hwi_action" value="prepare_ocs_gpo_selected">ثبت رایانه‌های انتخاب‌شده برای OCS / GPO</button>';
             } else {
-                echo '<button class="button" type="submit" name="hwi_action" value="deploy_domain_selected">نصب خودکار Agent</button>';
+                echo '<button class="button" type="button" disabled>ثبت برای OCS فقط با HTTPS و بستهٔ کامل x86/x64</button>';
             }
-            echo '</div><p class="muted">نصب خودکار با SMB و PowerShell Remoting انجام می‌شود؛ رمز و توکن در فایل موقت یا خط فرمان قرار نمی‌گیرند.</p>'
-                . '<p class="muted">پیش از نصب، خود رایانهٔ مقصد باید نام سرور را حل کند و گواهی HTTPS را معتبر بداند؛ وگرنه سرویس اجرا می‌شود ولی هیچ شناسنامه‌ای نمی‌رسد. اگر ریشهٔ CA داخلی از قبل مورد اعتماد رایانه باشد، به بارگذاری دوباره نیاز نیست. برای گواهی خودامضا، ریشه را در «تنظیمات و امنیت ← Agent و HTTPS و گواهی» بارگذاری کنید.</p></form></section>';
+            echo '</div><p class="muted">این مرحله فقط هویت رایانه‌های انتخاب‌شده را در ماژول ثبت می‌کند. سپس ابزار CLI فایل اعتبارنامهٔ جداگانهٔ هر Computer Account را می‌سازد و GPO، Agent رسمی OCS را نصب و زمان‌بندی می‌کند. Agent اختصاصی قدیمی Ticket در این مرحله حذف نمی‌شود.</p>'
+                . '</form></section>';
         }
 
         if (is_array($inboxResults) && $inboxResults !== []) {
