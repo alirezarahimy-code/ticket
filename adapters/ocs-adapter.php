@@ -131,6 +131,7 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
         $soundRows = ocs_inventory_nodes($xpath, 'SOUNDS');
         $monitorRows = ocs_inventory_nodes($xpath, 'MONITORS');
         $printerRows = ocs_inventory_nodes($xpath, 'PRINTERS');
+        $inputRows = ocs_inventory_nodes($xpath, 'INPUTS');
 
         $computerName = trim((string) ($hardware['NAME'] ?? ''));
         if ($computerName === '' || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/', $computerName) !== 1) {
@@ -297,10 +298,10 @@ function ocs_inventory_parse_xml(string $xml, int $maxBytes = 5_242_880): array
                 'DriverName' => (string) ($row['DRIVER'] ?? ''),
                 'PortName' => (string) ($row['PORT'] ?? ''),
             ], $printerRows),
-            'scanners' => [],
+            'scanners' => array_values(array_filter(array_map(static fn (array $row): array => ['Name' => (string) ($row['DESCRIPTION'] ?? $row['NAME'] ?? '')], $inputRows), static fn (array $row): bool => stripos((string) $row['Name'], 'scanner') !== false)),
             'monitors' => array_map(static fn (array $row): array => ['Name' => (string) ($row['NAME'] ?? $row['DESCRIPTION'] ?? '')], $monitorRows),
-            'keyboards' => [],
-            'mice' => [],
+            'keyboards' => array_values(array_filter(array_map(static fn (array $row): array => ['Name' => (string) ($row['DESCRIPTION'] ?? $row['NAME'] ?? '')], $inputRows), static fn (array $row): bool => stripos((string) $row['Name'], 'keyboard') !== false)),
+            'mice' => array_values(array_filter(array_map(static fn (array $row): array => ['Name' => (string) ($row['DESCRIPTION'] ?? $row['NAME'] ?? '')], $inputRows), static fn (array $row): bool => stripos((string) $row['Name'], 'mouse') !== false)),
             'antivirus' => [],
             'software' => $software,
             'os_users' => [],
