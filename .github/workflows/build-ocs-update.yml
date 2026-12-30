@@ -1,0 +1,79 @@
+name: Build OCS hardware inventory update package
+
+on:
+  push:
+    branches:
+      - arena/ocs-hardware-inventory-delivery
+    paths:
+      - 'tools/build_ocs_inventory_update.py'
+      - 'adapters/ocs-adapter.php'
+      - 'api/ocs-adapter.php'
+      - 'api/inventory.php'
+      - 'config.sample.php'
+      - 'client-agent/**'
+      - 'docs/hardware-inventory/**'
+      - '.github/workflows/build-ocs-update.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout delivery branch
+        uses: actions/checkout@v4
+        with:
+          ref: arena/ocs-hardware-inventory-delivery
+          fetch-depth: 1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: xml, dom, mbstring
+          coverage: none
+
+      - name: PHP syntax and OCS adapter contract
+        run: |
+          set -euo pipefail
+          php -l adapters/ocs-adapter.php
+          php -l api/ocs-adapter.php
+          php -l api/inventory.php
+          php tests/test_ocs_inventory_adapter.php
+
+      - name: Download official OCS Agent 2.11.0.1 archives
+        run: |
+          set -euo pipefail
+          mkdir -p build/ocs-agent
+          curl --fail --location --retry 3 --output build/ocs-agent/OCS-Windows-Agent-2.11.0.1_x86.zip \
+            https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x86.zip
+          curl --fail --location --retry 3 --output build/ocs-agent/OCS-Windows-Agent-2.11.0.1_x64.zip \
+            https://github.com/OCSInventory-NG/WindowsAgent/releases/download/2.11.0.1/OCS-Windows-Agent-2.11.0.1_x64.zip
+          echo "c665f2a9f2f1ed29744b80c950af6f64eb6608f7af05016b22d34bb45a6234b6  build/ocs-agent/OCS-Windows-Agent-2.11.0.1_x86.zip" | sha256sum --check
+          echo "50273e19eddd63eb235dfba9114411e16a38ea6f5fdb96cec151a3769c449d01  build/ocs-agent/OCS-Windows-Agent-2.11.0.1_x64.zip" | sha256sum --check
+
+      - name: Build System Update ZIP with both Setup executables
+        run: |
+          set -euo pipefail
+          python3 tools/build_ocs_inventory_update.py build/ocs-agent
+          ls -lh downloads/ticket-update-1.63.12-ocs-hardware-inventory-20261230.zip
+          cat downloads/ticket-update-1.63.12-ocs-hardware-inventory-20261230.zip.sha256
+
+      - name: Publish package files to this branch only
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            downloads/ticket-update-1.63.12-ocs-hardware-inventory-20261230.zip \
+            downloads/ticket-update-1.63.12-ocs-hardware-inventory-20261230.zip.sha256 \
+            downloads/OCS-HARDWARE-INVENTORY-UPDATE-REPORT-FA-1.63.12.md \
+            downloads/OCS-HARDWARE-INVENTORY-INSTALL-FA-1.63.12.md \
+            downloads/ocs-hardware-inventory-1.63.12.html
+          if git diff --cached --quiet; then
+            echo "Package outputs are already current."
+            exit 0
+          fi
+          git commit -m "Build OCS hardware inventory update package with x86/x64 agents"
+          git push origin HEAD:arena/ocs-hardware-inventory-delivery
