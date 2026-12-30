@@ -24,7 +24,9 @@ their current collection paths.
   uses .NET HTTP APIs and JavaScriptSerializer for Windows PowerShell 2.0
   compatibility.
 - `client-agent/Install-OCSAgent-GPO.bat`: silent standalone installation
-  using `/NO_SERVICE`, `/NO_SYSTRAY`, and `/NOTAG`.
+  using `/NO_SERVICE`, `/NO_SYSTRAY`, and `/NOTAG`; it then provisions the collector task.
+- `client-agent/Configure-OCSInventory-Task.ps1`: copies the collector into
+  ProgramData, writes a local runner/log path, and registers a daily SYSTEM task.
 - `tests/fixtures/ocs-inventory-sample.xml`: synthetic fixture only; not a
   captured OCS Agent output.
 - `tests/test_ocs_inventory_adapter.php`: parser and 76-field contract tests.
@@ -47,14 +49,16 @@ The adapter endpoint URL and existing Inventory API URL must both use HTTPS
 with certificate validation. Windows 7 clients must have a .NET Framework
 version exposing TLS 1.2 and the corresponding Windows updates; the collector
 fails fast if TLS 1.2 is unavailable. Do not use `AllowInsecureHttp` in production.
-Configure a Windows Scheduled Task (Local SYSTEM) to run the collector at an
-off-peak time, rather than synchronously at user logon. Example action:
-`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
-C:\ProgramData\Ticket-HardwareInventory\Collect-OCSInventory.ps1 -OcsExecutable
-"C:\Program Files\OCS Inventory Agent\OCSInventory.exe" -AdapterEndpoint
-https://ticket.example/api/ocs-adapter.php -InventoryEndpoint
-https://ticket.example/api/inventory.php`. Provision the three machine-level
-secrets securely before enabling the task.
+Set the non-secret machine environment variables `ITSM_OCS_ADAPTER_ENDPOINT`
+and `ITSM_INVENTORY_ENDPOINT` through Group Policy Preferences. The GPO startup
+script installs the standalone Agent (with `/NO_SERVICE`) and invokes
+`Configure-OCSInventory-Task.ps1`, which creates a daily 03:15 Scheduled Task
+under Local SYSTEM. The task runs the collector outside user logon and appends
+standard output/errors to `%ProgramData%\Ticket-HardwareInventory\logs\collector.log`.
+Provision the three machine-level device credentials securely before the first
+task run. This standalone model is intentional: `/NO_SERVICE` disables OCS
+service registration, while the scheduled task explicitly launches
+`OCSInventory.exe` with `/xml` and `/local` for the custom HTTPS handoff.
 
 ## Official agent packages
 
