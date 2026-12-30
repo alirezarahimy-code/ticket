@@ -493,6 +493,172 @@ function hwi_domain_agent_endpoint(): string
     return 'https://' . $host . ($base !== '' ? $base : '') . '/api/hardware-inventory.php';
 }
 
+/**
+ * Register selected AD computers and publish per-computer OCS credentials to a
+ * dedicated NTFS share. The GPO startup script reads only COMPUTERNAME.ini.
+ * Required server environment: HWI_OCS_CREDENTIAL_SHARE and HWI_OCS_DOMAIN.
+ */
+function hwi_ocs_provision_selected(array $selectedHosts, array $user): array
+{
+    $share = trim((string) (getenv('HWI_OCS_CREDENTIAL_SHARE') ?: ''));
+    $domain = trim((string) (getenv('HWI_OCS_DOMAIN') ?: ''));
+    if ($share === '' || $domain === '') {
+        throw new RuntimeException('متغیرهای HWI_OCS_CREDENTIAL_SHARE و HWI_OCS_DOMAIN روی سرور Ticket تنظیم نشده‌اند.');
+    }
+    if (preg_match('/^[A-Za-z0-9.-]{1,190}$/', $domain) !== 1) {
+        throw new RuntimeException('نام NetBIOS دامنه برای ACL فایل‌های OCS معتبر نیست.');
+    }
+    if (PHP_OS_FAMILY !== 'Windows') {
+        throw new RuntimeException('ساخت ACL اختصاصی حساب رایانه برای GPO باید روی سرور Windows اجرا شود.');
+    }
+    if (!is_dir($share) || !is_writable($share)) {
+        throw new RuntimeException('مسیر HWI_OCS_CREDENTIAL_SHARE وجود ندارد یا قابل نوشتن نیست.');
+    }
+    $shareReal = realpath($share);
+    $appRoot = realpath(dirname(__DIR__, 2));
+    if ($shareReal === false || $appRoot === false
+        || strcasecmp($shareReal, $appRoot) === 0
+        || stripos($shareReal, $appRoot . DIRECTORY_SEPARATOR) === 0) {
+        throw new RuntimeException('پوشه اعتبارنامه OCS باید خارج از ریشه وب Ticket باشد.');
+    }
+
+    $registration = hwi_domain_register_selected($selectedHosts, $user, true);
+    $published = [];
+    $failed = [];
+    foreach ((array) ($registration['tokens'] ?? []) as $entry) {
+        $hostname = trim((string) ($entry['hostname'] ?? ''));
+        $uuid = strtolower(trim((string) ($entry['uuid'] ?? '')));
+        $token = (string) ($entry['token'] ?? '');
+        if (preg_match('/^[A-Za-z0-9._-]{1,190}$/', $hostname) !== 1
+            || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid) !== 1
+            || preg_match('/^[A-Za-z0-9_-]{32,160}$/', $token) !== 1) {
+            $failed[] = ['hostname'=>$hostname,'message'=>'داده هویتی Agent معتبر نیست.'];
+            continue;
+        }
+        $destination = rtrim($shareReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $hostname . '.ini';
+        $temporary = $destination . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        $body = 'agent_id=' . $uuid . "\r\n" . 'agent_token=' . $token . "\r\n";
+        if (file_put_contents($temporary, $body, LOCK_EX) === false) {
+            $failed[] = ['hostname'=>$hostname,'message'=>'نوشتن فایل اعتبارنامه ناموفق بود.'];
+            continue;
+        }
+        if (is_file($destination) && !@unlink($destination)) {
+            @unlink($temporary);
+            $failed[] = ['hostname'=>$hostname,'message'=>'جایگزینی فایل اعتبارنامه قبلی ناموفق بود.'];
+            continue;
+        }
+        if (!@rename($temporary, $destination)) {
+            @unlink($temporary);
+            $failed[] = ['hostname'=>$hostname,'message'=>'انتشار اتمیک فایل اعتبارنامه ناموفق بود.'];
+            continue;
+        }
+        $account = $domain . '\\' . $hostname . 'function hwi_domain_register_selected(array $selectedHosts, array $user, bool $rotateExisting = false): array
+{
+    $selected = [];
+    foreach ($selectedHosts as $host) {
+        $host = trim((string) $host);
+        if ($host !== '' && preg_match('/^[A-Za-z0-9._-]{1,190}$/', $host)) {
+            $selected[strtolower($host)] = $host;
+        }
+    }
+    if ($selected === []) throw new RuntimeException('حداقل یک رایانه معتبر انتخاب کنید.');
+
+    $directory = [];
+    foreach (hwi_ldap_domain_computers(10000) as $pc) {
+        $key = strtolower((string) ($pc['hostname'] ?? ''));
+        if ($key !== '' && isset($selected[$key])) $directory[$key] = $pc;
+    }
+    if (count($directory) !== count($selected)) {
+        throw new RuntimeException('فهرست دامنه تغییر کرده است؛ صفحه را تازه‌سازی و رایانه‌ها را دوباره انتخاب کنید.');
+    }
+
+    $pdo = db();
+    $created = [];
+    $tokens = [];
+    $errors = [];
+    $pdo->beginTransaction();
+    try {
+        foreach ($directory as $key => $pc) {
+            $hostname = (string) $pc['hostname'];
+            $find = $pdo->prepare('SELECT id,agent_uuid,token_hash,is_enabled FROM hardware_inventory_agents WHERE hostname=? LIMIT 1 FOR UPDATE');
+            $find->execute([$hostname]);
+            $existing = $find->fetch(PDO::FETCH_ASSOC);
+            if (empty($pc['enabled'])) {
+                $errors[] = ['id'=>(int)($existing['id'] ?? 0),'hostname'=>$hostname,'message'=>'حساب رایانه در Active Directory غیرفعال است؛ نصب Agent انجام نشد.'];
+                continue;
+            }
+            $token = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+            $label = 'AD: ' . (string)($pc['name'] ?? $hostname);
+            if ($existing) {
+                $id = (int) $existing['id'];
+                if ((int) ($existing['is_enabled'] ?? 0) !== 1) {
+                    $errors[] = ['id'=>$id,'hostname'=>$hostname,'message'=>'Agent این رایانه غیرفعال/لغوشده است؛ برای جلوگیری از فعال‌سازی ناخواسته، نصب رد شد.'];
+                    continue;
+                }
+                if (!$rotateExisting) {
+                    $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>true];
+                    continue;
+                }
+                $oldHash = (string) ($existing['token_hash'] ?? '');
+                if (preg_match('/^[a-f0-9]{64}$/i', $oldHash)) {
+                    $pdo->prepare('INSERT INTO hardware_inventory_previous_tokens (agent_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 7 DAY)) ON DUPLICATE KEY UPDATE expires_at=VALUES(expires_at)')
+                        ->execute([$id, $oldHash]);
+                }
+                $pdo->prepare('UPDATE hardware_inventory_agents SET token_hash=?,token_label=? WHERE id=?')
+                    ->execute([hash('sha256',$token), function_exists('mb_substr')?mb_substr($label,0,120):substr($label,0,120), $id]);
+                hwi_record_event($pdo,$id,'agent_token_rotated_from_ad',['hostname'=>$hostname,'rollback_grace_days'=>7],(int)($user['id']??0)?:null);
+                $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>true];
+                $tokens[] = ['id'=>$id,'uuid'=>(string)$existing['agent_uuid'],'hostname'=>$hostname,'token'=>$token];
+                continue;
+            }
+            $uuid = sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535));
+            $pdo->prepare('INSERT INTO hardware_inventory_agents (agent_uuid,hostname,token_hash,token_label,is_enabled) VALUES (?,?,?,?,1)')
+                ->execute([$uuid,$hostname,hash('sha256',$token),function_exists('mb_substr')?mb_substr($label,0,120):substr($label,0,120)]);
+            $id = (int)$pdo->lastInsertId();
+            hwi_record_event($pdo,$id,'agent_created_from_ad',['hostname'=>$hostname,'distinguished_name'=>(string)($pc['dn']??'')],(int)($user['id']??0)?:null);
+            $created[] = ['id'=>$id,'hostname'=>$hostname,'existing'=>false];
+            $tokens[] = ['id'=>$id,'uuid'=>$uuid,'hostname'=>$hostname,'token'=>$token];
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    return ['devices'=>$created,'tokens'=>$tokens,'errors'=>$errors];
+}
+;
+        $command = ['icacls.exe', $destination, '/inheritance:r', '/grant:r',
+            '*S-1-5-18:(F)', '*S-1-5-32-544:(F)', $account . ':(R)'];
+        $pipes = [];
+        $process = proc_open($command, [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
+        if (!is_resource($process)) {
+            @unlink($destination);
+            $failed[] = ['hostname'=>$hostname,'message'=>'اجرای icacls ناموفق بود.'];
+            continue;
+        }
+        fclose($pipes[0]);
+        $stdout = stream_get_contents($pipes[1]); fclose($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]); fclose($pipes[2]);
+        $exitCode = proc_close($process);
+        if ($exitCode !== 0) {
+            @unlink($destination);
+            $failed[] = ['hostname'=>$hostname,'message'=>'اعمال ACL ناموفق بود: ' . trim((string)$stderr . ' ' . (string)$stdout)];
+            continue;
+        }
+        $published[] = ['hostname'=>$hostname,'file'=>basename($destination)];
+        $eventJson = json_encode(['hostname'=>$hostname,'credential_file'=>basename($destination),'scope'=>'computer-account-only'], JSON_UNESCAPED_SLASHES);
+        db()->prepare('INSERT INTO hardware_inventory_events (agent_id,event_uuid,event_type,occurred_at,payload_json)
+            SELECT id,?,?,?,? FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1')
+            ->execute([sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), 'ocs_gpo_credentials_provisioned', date('Y-m-d H:i:s'), is_string($eventJson) ? $eventJson : '{}', $uuid]);
+    }
+    return [
+        'devices'=>$registration['devices'] ?? [],
+        'published'=>$published,
+        'errors'=>array_merge((array)($registration['errors'] ?? []),$failed),
+        'share'=>$shareReal,
+    ];
+}
+
 /** Create module-owned Agent identities for selected, freshly verified AD computers. */
 function hwi_domain_register_selected(array $selectedHosts, array $user, bool $rotateExisting = false): array
 {
