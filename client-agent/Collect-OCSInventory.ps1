@@ -159,8 +159,6 @@ try {
     }
 
     # Bound the durable outbox. Never delete unacknowledged XML; defer new scans at capacity.
-    $maxOutboxFiles = 500
-    $maxOutboxBytes = 1073741824
     $existingOutboxFiles = @(Get-ChildItem -LiteralPath $outbox -Recurse | Where-Object { -not $_.PSIsContainer })
     $existingOutboxBytes = [Int64](($existingOutboxFiles | Measure-Object -Property Length -Sum).Sum)
     $skipScan = ($existingOutboxFiles.Count -ge $maxOutboxFiles) -or ($existingOutboxBytes -ge $maxOutboxBytes)
