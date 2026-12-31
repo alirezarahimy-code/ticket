@@ -101,12 +101,33 @@ function hwi_ocs_merge_previous_payload(array $incoming, array $previous): array
             if ($newValue === null || $newValue === '') $incoming[$objectKey][$fieldKey] = $oldValue;
         }
     }
-    foreach (['processors','motherboards','memory_modules','physical_disks','logical_disks','network_adapters','graphics_adapters','monitors','display_monitors','printers','pnp_devices','audio_devices','antivirus_products','network_interfaces','installed_software'] as $arrayKey) {
-        if (($incoming[$arrayKey] ?? []) === [] && is_array($previous[$arrayKey] ?? null)) {
+    $arrayStatus = [
+        'processors'=>'root/cimv2|Win32_Processor',
+        'memory_modules'=>'root/cimv2|Win32_PhysicalMemory',
+        'physical_disks'=>'root/cimv2|Win32_DiskDrive',
+        'network_adapters'=>'root/cimv2|Win32_NetworkAdapterConfiguration',
+        'graphics_adapters'=>'root/cimv2|Win32_VideoController',
+        'monitors'=>'root/wmi|WmiMonitorID',
+        'display_monitors'=>'root/cimv2|Win32_DesktopMonitor',
+        'printers'=>'root/cimv2|Win32_Printer',
+        'pnp_devices'=>'root/cimv2|Win32_PnPEntity',
+        'audio_devices'=>'root/cimv2|Win32_SoundDevice',
+        'antivirus_products'=>'root/SecurityCenter2|AntiVirusProduct',
+        'network_interfaces'=>'root/cimv2|Win32_NetworkAdapterConfiguration',
+        'installed_software'=>'ocs|SOFTWARES',
+        'logical_disks'=>'ocs|DRIVES',
+        'motherboards'=>'ocs|MOTHERBOARD',
+    ];
+    foreach ($arrayStatus as $arrayKey => $statusKey) {
+        $status = $incoming['collection_status'][$statusKey] ?? null;
+        $authoritative = is_array($status) && !empty($status['attempted']) && !empty($status['ok']);
+        if (!$authoritative && ($incoming[$arrayKey] ?? []) === [] && is_array($previous[$arrayKey] ?? null)) {
             $incoming[$arrayKey] = $previous[$arrayKey];
         }
     }
-    if ((int)($incoming['user_profile_count'] ?? 0) === 0 && isset($previous['user_profile_count'])) {
+    $profileStatus = $incoming['collection_status']['root/cimv2|Win32_UserProfile'] ?? null;
+    $profileCountAuthoritative = is_array($profileStatus) && !empty($profileStatus['attempted']) && !empty($profileStatus['ok']);
+    if (!$profileCountAuthoritative && (int)($incoming['user_profile_count'] ?? 0) === 0 && isset($previous['user_profile_count'])) {
         $incoming['user_profile_count'] = max(0, (int)$previous['user_profile_count']);
     }
     if (($incoming['directory']['status'] ?? '') === 'not_attempted' && is_array($previous['directory'] ?? null)) {
@@ -385,11 +406,17 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
                 'root/cimv2|Win32_DesktopMonitor'=>hwi_ocs_status($monitorRowsRaw!==[],count($monitorRowsRaw)),
                 'root/cimv2|Win32_Printer'=>hwi_ocs_status($printerRowsRaw!==[],count($printerRowsRaw)),
                 'root/cimv2|Win32_PnPEntity'=>hwi_ocs_status($inputRowsRaw!==[]||$deviceRowsRaw!==[],count($pnpDevices)),
-                'root/cimv2|Win32_UserProfile'=>hwi_ocs_status(false,0),
                 'root/cimv2|Win32_SystemEnclosure'=>$extensionStatus('SYSTEM_ENCLOSURE'),
                 'root/cimv2|Win32_UserProfile'=>$extensionStatus('USER_PROFILES'),
-                'root/cimv2|Win32_OperatingSystem|extended'=> $extensionStatus('OPERATING_SYSTEM'),
-                'root/SecurityCenter2|AntiVirusProduct'=>$extensionStatus('ANTIVIRUS_PRODUCTS'),
+                'root/cimv2|Win32_OperatingSystem|extended'=>$extensionStatus('OPERATING_SYSTEM'),
+                'root/SecurityCenter2|AntiVirusProduct'=>[
+                    'attempted'=>strtolower($extensionValue('ANTIVIRUS_PRODUCTS', 'STATUS')) !== '',
+                    'ok'=>strtolower($extensionValue('ANTIVIRUS_PRODUCTS', 'STATUS')) === 'ok',
+                    'count'=>count($extensionAntivirus),
+                ],
+                'ocs|SOFTWARES'=>hwi_ocs_status($softwareRowsRaw!==[],count($installedSoftware)),
+                'ocs|DRIVES'=>hwi_ocs_status($driveRowsRaw!==[],count($drives)),
+                'ocs|MOTHERBOARD'=>hwi_ocs_status($motherboards!==[],count($motherboards)),
             ],
         ];
         return $payload;
