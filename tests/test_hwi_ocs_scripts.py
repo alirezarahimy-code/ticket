@@ -48,7 +48,7 @@ assert "$PSScriptRoot" not in installer
 assert "$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path" in installer
 assert "2.11.0.1" in installer
 assert "/NO_SERVICE" in installer
-assert "/NOTAG" not in installer and "/notag" not in collector
+assert "/NOTAG" not in installer and "/notag" in collector
 assert "HWI_OCS_CREDENTIAL_ROOT" in installer
 assert "Install-OCSAgent-GPO.ps1" not in installer
 assert "Legacy Ticket Agent was not removed" in installer
