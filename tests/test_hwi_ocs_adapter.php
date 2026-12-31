@@ -21,6 +21,13 @@ check_ocs(($payload['processors'][0]['NumberOfCores'] ?? 0) === 8, 'CPU cores ma
 check_ocs(($payload['memory_modules'][0]['Capacity'] ?? 0) === 8589934592, 'memory capacity conversion');
 check_ocs(($payload['network_adapters'][0]['MACAddress'] ?? '') === '00:11:22:33:44:55', 'MAC mapping');
 check_ocs(($payload['installed_software'][0]['name'] ?? '') === 'Example App', 'software mapping');
+check_ocs(($payload['operating_system']['SerialNumber'] ?? '') === '00330-80000-00000-AA123', 'Windows serial extension mapping');
+check_ocs(($payload['operating_system']['WindowsDirectory'] ?? '') === 'C:\\Windows', 'Windows directory extension mapping');
+check_ocs(($payload['operating_system']['SystemDrive'] ?? '') === 'C:', 'system drive extension mapping');
+check_ocs(($payload['computer']['case_model'] ?? '') === 'Tower-ATX', 'case model extension mapping');
+check_ocs(($payload['computer']['enclosure_serial'] ?? '') === 'CASE-SERIAL-001', 'case serial extension mapping');
+check_ocs(($payload['user_profile_count'] ?? 0) === 7, 'user profile count extension mapping');
+check_ocs(($payload['antivirus_products'][0]['displayName'] ?? '') === 'Microsoft Defender', 'antivirus extension mapping');
 
 $auto = hwi_profile_auto_values($payload);
 check_ocs(($auto['hostname'] ?? '') === 'WS-OCS-TEST01', 'profile hostname');
