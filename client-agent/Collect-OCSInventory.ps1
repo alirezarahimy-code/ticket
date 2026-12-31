@@ -35,6 +35,66 @@ function New-HwiSignature([string]$DeviceToken, [string]$BodyText) {
     return @{ Timestamp=$timestamp; Nonce=$nonce; Signature=$signature }
 }
 
+function Add-HwiSupplementalInventory([string]$XmlPath) {
+    # OCS supplies the standard hardware/software inventory. These additional
+    # WMI fields preserve the existing Ticket 51-field automatic profile.
+    [xml]$doc = [IO.File]::ReadAllText($XmlPath, [Text.Encoding]::UTF8)
+    $root = $doc.DocumentElement
+    if ($null -eq $root -or $root.LocalName -ne 'REQUEST') { throw 'ساختار XML خروجی OCS معتبر نیست.' }
+    $ext = $doc.CreateElement('HWI_EXTENSIONS')
+    $osNode = $doc.CreateElement('OPERATING_SYSTEM')
+    try {
+        $os = Get-WmiObject -Class Win32_OperatingSystem -Namespace root\cimv2 -ErrorAction Stop
+        foreach ($property in @('SerialNumber','WindowsDirectory','SystemDrive','InstallDate')) {
+            $osNode.SetAttribute($property, [string]$os.$property)
+        }
+        $osNode.SetAttribute('STATUS', 'ok')
+    } catch { $osNode.SetAttribute('STATUS', 'failed') }
+    [void]$ext.AppendChild($osNode)
+
+    $computerNode = $doc.CreateElement('COMPUTER_SYSTEM')
+    try {
+        $cs = Get-WmiObject -Class Win32_ComputerSystem -Namespace root\cimv2 -ErrorAction Stop
+        $computerNode.SetAttribute('PCSystemType', [string]$cs.PCSystemType)
+        $computerNode.SetAttribute('STATUS', 'ok')
+    } catch { $computerNode.SetAttribute('STATUS', 'failed') }
+    [void]$ext.AppendChild($computerNode)
+
+    $caseNode = $doc.CreateElement('SYSTEM_ENCLOSURE')
+    try {
+        $case = Get-WmiObject -Class Win32_SystemEnclosure -Namespace root\cimv2 -ErrorAction Stop | Select-Object -First 1
+        if ($null -ne $case) {
+            foreach ($property in @('Manufacturer','Model','SerialNumber')) {
+                $caseNode.SetAttribute($property, [string]$case.$property)
+            }
+            $caseNode.SetAttribute('STATUS', 'ok')
+        } else { $caseNode.SetAttribute('STATUS', 'empty') }
+    } catch { $caseNode.SetAttribute('STATUS', 'failed') }
+    [void]$ext.AppendChild($caseNode)
+
+    $profileNode = $doc.CreateElement('USER_PROFILES')
+    try {
+        $profiles = @(Get-WmiObject -Class Win32_UserProfile -Namespace root\cimv2 -ErrorAction Stop | Where-Object { -not $_.Special })
+        $profileNode.SetAttribute('COUNT', [string]$profiles.Count)
+        $profileNode.SetAttribute('STATUS', 'ok')
+    } catch { $profileNode.SetAttribute('STATUS', 'failed') }
+    [void]$ext.AppendChild($profileNode)
+
+    $avNode = $doc.CreateElement('ANTIVIRUS_PRODUCTS')
+    try {
+        $products = @(Get-WmiObject -Class AntiVirusProduct -Namespace root\SecurityCenter2 -ErrorAction Stop)
+        foreach ($product in $products) {
+            $item = $doc.CreateElement('PRODUCT')
+            $item.SetAttribute('DISPLAY_NAME', [string]$product.displayName)
+            [void]$avNode.AppendChild($item)
+        }
+        $avNode.SetAttribute('STATUS', 'ok')
+    } catch { $avNode.SetAttribute('STATUS', 'unavailable') }
+    [void]$ext.AppendChild($avNode)
+    [void]$root.AppendChild($ext)
+    $doc.Save($XmlPath)
+}
+
 function Invoke-HwiPost {
     param([uri]$Uri, [string]$ContentType, [byte[]]$Body, [hashtable]$Headers)
     $request = [Net.HttpWebRequest]::Create($Uri)
@@ -134,6 +194,8 @@ try {
             if ($xmlFile.Length -le 0 -or $xmlFile.Length -gt 8MB) {
                 throw ('اندازه XML نامعتبر است؛ فایل برای بررسی حفظ شد: ' + $xmlFile.Name)
             }
+            $xmlText = [IO.File]::ReadAllText($xmlFile.FullName, [Text.Encoding]::UTF8)
+            Add-HwiSupplementalInventory -XmlPath $xmlFile.FullName
             $xmlText = [IO.File]::ReadAllText($xmlFile.FullName, [Text.Encoding]::UTF8)
             $xmlAuth = New-HwiSignature -DeviceToken $agentToken -BodyText $xmlText
             $xmlHeaders = @{
