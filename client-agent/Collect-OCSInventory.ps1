@@ -178,7 +178,7 @@ try {
         $runId = [Guid]::NewGuid().ToString('N')
         $runFolder = Join-Path $outbox $runId
         New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
-        $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '" /notag'
+        $arguments = '/local="' + $runFolder + '" /xml="' + $runFolder + '"'
         try {
             $process = Start-Process -FilePath $OcsExecutable -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
             if ($process.ExitCode -ne 0) { throw ('OCS Agent با کد ' + $process.ExitCode + ' متوقف شد.') }
