@@ -160,10 +160,6 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
                 if ($extensionChild instanceof DOMElement) $extensionChildren[strtoupper($extensionChild->tagName)] = $extensionChild;
             }
         }
-        $extensionAttributes = static function (string $name) use ($extensionChildren): array {
-            $node = $extensionChildren[strtoupper($name)] ?? null;
-            return $node instanceof DOMElement ? array_change_key_case(iterator_to_array($node->attributes), CASE_UPPER) : [];
-        };
         $extensionValue = static function (string $section, string $attribute) use ($extensionChildren): string {
             $node = $extensionChildren[strtoupper($section)] ?? null;
             return $node instanceof DOMElement ? trim((string) $node->getAttribute($attribute)) : '';
