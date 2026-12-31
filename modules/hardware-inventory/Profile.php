@@ -147,10 +147,23 @@ function hwi_printers_visible(array $printers): array
     return $rows;
 }
 
+/** Build a safe editor projection across Ticket installations with different users-table columns. */
+function hwi_profile_editor_columns(PDO $pdo): string
+{
+    $available = $pdo->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users'")
+        ->fetchAll(PDO::FETCH_COLUMN);
+    $have = array_flip(array_map('strtolower', $available));
+    $columns = ['username'];
+    foreach (['full_name','first_name','last_name'] as $optional) {
+        if (isset($have[$optional])) $columns[] = $optional;
+    }
+    return implode(', ', array_map(static fn(string $column): string => 'u.' . $column, $columns));
+}
+
 /** Read saved profile and editor together for reports; a missing editor remains unknown. */
 function hwi_profile_report_statement(PDO $pdo): PDOStatement
 {
-    return $pdo->prepare('SELECT p.profile_json, u.username, u.full_name, u.first_name, u.last_name
+    return $pdo->prepare('SELECT p.profile_json, ' . hwi_profile_editor_columns($pdo) . '
         FROM hardware_inventory_profiles p LEFT JOIN users u ON u.id=p.updated_by
         WHERE p.agent_id=? LIMIT 1');
 }
@@ -158,7 +171,7 @@ function hwi_profile_report_statement(PDO $pdo): PDOStatement
 function hwi_profile_last_editor(PDO $pdo, int $agentId): ?array
 {
     if ($agentId <= 0) return null;
-    $q = $pdo->prepare('SELECT u.username, u.full_name, u.first_name, u.last_name FROM hardware_inventory_profiles p
+    $q = $pdo->prepare('SELECT ' . hwi_profile_editor_columns($pdo) . ' FROM hardware_inventory_profiles p
         JOIN users u ON u.id=p.updated_by WHERE p.agent_id=? LIMIT 1');
     $q->execute([$agentId]);
     $row = $q->fetch(PDO::FETCH_ASSOC);
