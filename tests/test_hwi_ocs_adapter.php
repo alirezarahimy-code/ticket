@@ -55,8 +55,14 @@ check_ocs(($merged['antivirus_products'][0]['displayName'] ?? '') === 'Microsoft
 check_ocs(($merged['user_profile_count'] ?? 0) === 7, 'successful profile count replaces prior value');
 
 $emptySuccessful = str_replace(
-    '<ANTIVIRUS_PRODUCTS STATUS="ok"><PRODUCT DISPLAY_NAME="Microsoft Defender"/></ANTIVIRUS_PRODUCTS>',
-    '<ANTIVIRUS_PRODUCTS STATUS="ok"></ANTIVIRUS_PRODUCTS>',
+    [
+        '<ANTIVIRUS_PRODUCTS STATUS="ok"><PRODUCT DISPLAY_NAME="Microsoft Defender"/></ANTIVIRUS_PRODUCTS>',
+        '<USER_PROFILES STATUS="ok" COUNT="7"/>',
+    ],
+    [
+        '<ANTIVIRUS_PRODUCTS STATUS="ok"></ANTIVIRUS_PRODUCTS>',
+        '<USER_PROFILES STATUS="ok" COUNT="0"/>',
+    ],
     $xml
 );
 $emptyPayload = hwi_ocs_parse_xml($emptySuccessful);
