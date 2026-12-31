@@ -38,7 +38,7 @@ try {
     }
     if ($installedVersion -notmatch '^2\.11\.0\.1') {
         Log ('Installing/upgrading official OCS Agent 2.11.0.1; current=' + $installedVersion)
-        $install = Start-Process -FilePath $setup -ArgumentList '/S /NOSPLASH /NO_SYSTRAY /NOTAG /NO_SERVICE' -Wait -PassThru -WindowStyle Hidden
+        $install = Start-Process -FilePath $setup -ArgumentList '/S /NOSPLASH /NO_SYSTRAY /NO_SERVICE' -Wait -PassThru -WindowStyle Hidden
         if ($install.ExitCode -ne 0) { throw ('OCS Setup failed with exit code ' + $install.ExitCode) }
         if (-not (Test-Path -LiteralPath $ocsExe -PathType Leaf)) { throw 'OCSInventory.exe پس از نصب پیدا نشد.' }
         $installedVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($ocsExe).ProductVersion
