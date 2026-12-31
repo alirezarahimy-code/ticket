@@ -25,6 +25,11 @@ assert collector.index("$remainingXml.Count -eq 0") < collector.index("Filter '*
 assert "Remove-Item -LiteralPath $xmlFile.FullName" in collector
 assert collector.index("acknowledged") < collector.index("Remove-Item -LiteralPath $xmlFile.FullName")
 assert "Tls12" in collector
+assert "function Add-HwiSupplementalInventory" in collector
+assert "Win32_SystemEnclosure" in collector
+assert "Win32_UserProfile" in collector
+assert "SecurityCenter2" in collector
+assert "HWI_EXTENSIONS" in collector
 assert "https" in collector.lower()
 assert collector.count("function New-HwiSignature") == 1
 assert collector.count("function Invoke-HwiPost") == 1
