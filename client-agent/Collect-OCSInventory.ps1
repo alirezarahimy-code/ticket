@@ -12,6 +12,8 @@ $credentialPath = Join-Path $root 'device-credentials.ini'
 $outbox = Join-Path $root 'OCS\outbox'
 $logs = Join-Path $root 'logs'
 $log = Join-Path $logs 'ocs-collector.log'
+$maxOutboxFiles = 500
+$maxOutboxBytes = 1073741824
 New-Item -ItemType Directory -Force -Path $outbox | Out-Null
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
@@ -164,6 +166,13 @@ try {
     $skipScan = ($existingOutboxFiles.Count -ge $maxOutboxFiles) -or ($existingOutboxBytes -ge $maxOutboxBytes)
     if ($skipScan) {
         Write-HwiLog ('Outbox at safety limit; defer new OCS scan without deleting queued files. files=' + $existingOutboxFiles.Count + '; bytes=' + $existingOutboxBytes)
+    } else {
+        # Keep the local retry queue bounded. Never delete an unacknowledged inventory.
+    $queuedFiles = @(Get-ChildItem -LiteralPath $outbox -Recurse | Where-Object { -not $_.PSIsContainer })
+    $queuedBytes = [double]0
+    foreach ($queuedFile in $queuedFiles) { $queuedBytes += [double]$queuedFile.Length }
+    if ($queuedFiles.Count -ge $maxOutboxFiles -or $queuedBytes -ge $maxOutboxBytes) {
+        Write-HwiLog 'Outbox at capacity; defer new OCS scan without deleting queued files.'
     } else {
         # Generate a fresh XML bundle, but keep every failed prior XML for retry.
         $runId = [Guid]::NewGuid().ToString('N')
