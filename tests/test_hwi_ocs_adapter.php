@@ -54,6 +54,21 @@ check_ocs(($merged['directory']['status'] ?? null) === '', 'preserved AD provena
 check_ocs(($merged['antivirus_products'][0]['displayName'] ?? '') === 'Existing AV', 'unsupported AV section preserved');
 check_ocs(($merged['user_profile_count'] ?? 0) === 12, 'unsupported profile count preserved');
 
+$emptySuccessful = str_replace(
+    '<ANTIVIRUS_PRODUCTS STATUS="ok"><PRODUCT DISPLAY_NAME="Microsoft Defender"/></ANTIVIRUS_PRODUCTS>',
+    '<ANTIVIRUS_PRODUCTS STATUS="ok"></ANTIVIRUS_PRODUCTS>',
+    $xml
+);
+$emptyPayload = hwi_ocs_parse_xml($emptySuccessful);
+$emptyMerged = hwi_ocs_merge_previous_payload($emptyPayload, $previous);
+check_ocs(($emptyMerged['antivirus_products'] ?? []) === [], 'successful empty AV scan clears stale AV');
+check_ocs(($emptyMerged['user_profile_count'] ?? -1) === 0, 'successful zero profile count clears stale count');
+
+$failedScan = str_replace('ANTIVIRUS_PRODUCTS STATUS="ok"', 'ANTIVIRUS_PRODUCTS STATUS="unavailable"', $emptySuccessful);
+$failedPayload = hwi_ocs_parse_xml($failedScan);
+$failedMerged = hwi_ocs_merge_previous_payload($failedPayload, $previous);
+check_ocs(($failedMerged['antivirus_products'][0]['displayName'] ?? '') === 'Existing AV', 'failed AV query preserves last trusted value');
+
 $rejected = false;
 try { hwi_ocs_parse_xml('<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><REQUEST><CONTENT/></REQUEST>'); }
 catch (RuntimeException $e) { $rejected = true; }
