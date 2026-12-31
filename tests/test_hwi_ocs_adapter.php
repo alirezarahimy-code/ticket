@@ -51,8 +51,8 @@ $previous['user_profile_count'] = 12;
 $merged = hwi_ocs_merge_previous_payload($payload, $previous);
 check_ocs(($merged['directory']['distinguished_name'] ?? '') === 'OU=Clients,DC=example,DC=local', 'unsupported AD fields preserved');
 check_ocs(($merged['directory']['status'] ?? null) === '', 'preserved AD provenance is not falsely marked synchronized');
-check_ocs(($merged['antivirus_products'][0]['displayName'] ?? '') === 'Existing AV', 'unsupported AV section preserved');
-check_ocs(($merged['user_profile_count'] ?? 0) === 12, 'unsupported profile count preserved');
+check_ocs(($merged['antivirus_products'][0]['displayName'] ?? '') === 'Microsoft Defender', 'successful AV scan replaces prior value');
+check_ocs(($merged['user_profile_count'] ?? 0) === 7, 'successful profile count replaces prior value');
 
 $emptySuccessful = str_replace(
     '<ANTIVIRUS_PRODUCTS STATUS="ok"><PRODUCT DISPLAY_NAME="Microsoft Defender"/></ANTIVIRUS_PRODUCTS>',
