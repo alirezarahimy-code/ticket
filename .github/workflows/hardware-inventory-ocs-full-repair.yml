@@ -258,7 +258,7 @@ jobs:
           PY
 
           (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip" manifest.json migrations files)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip > artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip.sha256
+          (cd artifacts && sha256sum ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip > ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip.sha256)
       - name: Validate package with the actual installed updater reader and extractor
         run: php tests/test_hwi_release_package.php artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair.zip
       - name: Build complete delivery bundle
@@ -294,7 +294,7 @@ jobs:
           JSON
           (cd "$delivery" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           (cd artifacts && zip -qr ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete)
-          sha256sum artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip > artifacts/ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip.sha256
+          (cd artifacts && sha256sum ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip > ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete.zip.sha256)
       - uses: actions/upload-artifact@v4
         with:
           name: ticket-hardware-inventory-1.63.13-r28-ocs-repair-complete
