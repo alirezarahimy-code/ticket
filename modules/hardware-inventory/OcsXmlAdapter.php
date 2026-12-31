@@ -153,6 +153,35 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
         $softwareRowsRaw = hwi_ocs_rows($xpath, ['SOFTWARES']);
         $driveRowsRaw = hwi_ocs_rows($xpath, ['DRIVES']);
 
+        $extensionNode = $xpath->query('//*[translate(local-name(), "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")="HWI_EXTENSIONS"]')->item(0);
+        $extensionChildren = [];
+        if ($extensionNode instanceof DOMElement) {
+            foreach ($extensionNode->childNodes as $extensionChild) {
+                if ($extensionChild instanceof DOMElement) $extensionChildren[strtoupper($extensionChild->tagName)] = $extensionChild;
+            }
+        }
+        $extensionAttributes = static function (string $name) use ($extensionChildren): array {
+            $node = $extensionChildren[strtoupper($name)] ?? null;
+            return $node instanceof DOMElement ? array_change_key_case(iterator_to_array($node->attributes), CASE_UPPER) : [];
+        };
+        $extensionValue = static function (string $section, string $attribute) use ($extensionChildren): string {
+            $node = $extensionChildren[strtoupper($section)] ?? null;
+            return $node instanceof DOMElement ? trim((string) $node->getAttribute($attribute)) : '';
+        };
+        $extensionStatus = static function (string $section) use ($extensionValue): array {
+            $status = strtolower($extensionValue($section, 'STATUS'));
+            return ['attempted'=>$status !== '', 'ok'=>$status === 'ok', 'count'=>null];
+        };
+        $extensionAntivirus = [];
+        $avNode = $extensionChildren['ANTIVIRUS_PRODUCTS'] ?? null;
+        if ($avNode instanceof DOMElement) {
+            foreach ($avNode->childNodes as $avProduct) {
+                if (!$avProduct instanceof DOMElement || strtoupper($avProduct->tagName) !== 'PRODUCT') continue;
+                $displayName = trim((string) $avProduct->getAttribute('DISPLAY_NAME'));
+                if ($displayName !== '') $extensionAntivirus[] = ['displayName'=>$displayName];
+            }
+        }
+
         $hostname = trim((string) ($hardware['NAME'] ?? ''));
         if ($hostname === '' || preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,189}$/D', $hostname) !== 1) {
             throw new RuntimeException('ocs_hostname_invalid');
@@ -310,15 +339,18 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
                 'asset_tag'=>(string)($bios['ASSETTAG'] ?? $hardware['ASSETTAG'] ?? ''),
                 'manufacturer'=>(string)($hardware['SMANUFACTURER'] ?? $bios['SMANUFACTURER'] ?? ''),
                 'model'=>(string)($hardware['SMODEL'] ?? $bios['SMODEL'] ?? ''),
-                'case_manufacturer'=>'', 'case_model'=>'',
+                'case_manufacturer'=>$extensionValue('SYSTEM_ENCLOSURE', 'MANUFACTURER'), 'case_model'=>$extensionValue('SYSTEM_ENCLOSURE', 'MODEL'),
+                'enclosure_serial'=>$extensionValue('SYSTEM_ENCLOSURE', 'SERIALNUMBER'),
                 'current_user'=>trim((string)($hardware['USERDOMAIN'] ?? '') . '\\' . (string)($hardware['USERID'] ?? ''), '\\'),
                 'computer_type'=>'',
             ],
             'operating_system'=>[
                 'Caption'=>(string)($hardware['OSNAME'] ?? ''),
                 'Version'=>$osVersion, 'BuildNumber'=>$build,
-                'WindowsDirectory'=>'', 'SystemDrive'=>'', 'SerialNumber'=>'',
-                'InstallDate'=>'',
+                'WindowsDirectory'=>$extensionValue('OPERATING_SYSTEM', 'WINDOWSDIRECTORY'),
+                'SystemDrive'=>$extensionValue('OPERATING_SYSTEM', 'SYSTEMDRIVE'),
+                'SerialNumber'=>$extensionValue('OPERATING_SYSTEM', 'SERIALNUMBER'),
+                'InstallDate'=>$extensionValue('OPERATING_SYSTEM', 'INSTALLDATE'),
             ],
             'bios'=>[
                 'SerialNumber'=>(string)($bios['SSN'] ?? ''),
@@ -339,10 +371,10 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
             'printers'=>$printers,
             'pnp_devices'=>$pnpDevices,
             'audio_devices'=>$audioDevices,
-            'antivirus_products'=>[],
+            'antivirus_products'=>$extensionAntivirus,
             'network_interfaces'=>$networkAdapters,
             'installed_software'=>$installedSoftware,
-            'user_profile_count'=>0,
+            'user_profile_count'=>hwi_ocs_number($extensionValue('USER_PROFILES', 'COUNT')),
             'collection_status'=>[
                 'root/cimv2|Win32_ComputerSystem'=>hwi_ocs_status(true,1),
                 'root/cimv2|Win32_BIOS'=>hwi_ocs_status($biosRows!==[],count($biosRows)),
@@ -358,8 +390,10 @@ function hwi_ocs_parse_xml(string $xml, int $maxBytes = 8_388_608): array
                 'root/cimv2|Win32_Printer'=>hwi_ocs_status($printerRowsRaw!==[],count($printerRowsRaw)),
                 'root/cimv2|Win32_PnPEntity'=>hwi_ocs_status($inputRowsRaw!==[]||$deviceRowsRaw!==[],count($pnpDevices)),
                 'root/cimv2|Win32_UserProfile'=>hwi_ocs_status(false,0),
-                'root/cimv2|Win32_SystemEnclosure'=>hwi_ocs_status(false,0),
-                'root/SecurityCenter2|AntiVirusProduct'=>hwi_ocs_status(false,0),
+                'root/cimv2|Win32_SystemEnclosure'=>$extensionStatus('SYSTEM_ENCLOSURE'),
+                'root/cimv2|Win32_UserProfile'=>$extensionStatus('USER_PROFILES'),
+                'root/cimv2|Win32_OperatingSystem|extended'=> $extensionStatus('OPERATING_SYSTEM'),
+                'root/SecurityCenter2|AntiVirusProduct'=>$extensionStatus('ANTIVIRUS_PRODUCTS'),
             ],
         ];
         return $payload;
