@@ -36,7 +36,7 @@ $temp = sys_get_temp_dir() . '/hwi-api-' . bin2hex(random_bytes(8));
 mkdir($temp, 0770, true);
 mkdir($temp . '/api', 0770, true);
 mkdir($temp . '/modules/hardware-inventory', 0770, true);
-foreach (['AssetBridge.php','Ingest.php','RateLimit.php'] as $module) {
+foreach (['AssetBridge.php','Ingest.php','RateLimit.php','TrustedProxy.php'] as $module) {
     if (!copy($root.'/modules/hardware-inventory/'.$module, $temp.'/modules/hardware-inventory/'.$module)) {
         throw new RuntimeException('Cannot stage API dependency: '.$module);
     }
