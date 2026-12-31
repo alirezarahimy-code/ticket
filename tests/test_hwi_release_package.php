@@ -38,7 +38,7 @@ foreach ($expectedMigrations as $migration) {
     }
 }
 $requiredFiles = [
-    'VERSION','index.php','hardware-inventory.php','api/hardware-inventory.php','api/ocs-adapter.php',
+    'VERSION','index.php','permissions.php','hardware-inventory.php','api/hardware-inventory.php','api/ocs-adapter.php',
     'modules/hardware-inventory/.htaccess','modules/hardware-inventory/Page.php',
     'modules/hardware-inventory/Views.php','modules/hardware-inventory/Dashboard.php',
     'modules/hardware-inventory/Handover.php','modules/hardware-inventory/ExtractionReadiness.php',
