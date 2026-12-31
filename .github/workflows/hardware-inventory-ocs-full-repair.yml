@@ -24,6 +24,7 @@ on:
       - 'tests/test_hardware_inventory_page_smoke.php'
       - 'tests/test_hardware_inventory_full_app_smoke.php'
       - 'tests/test_hwi_ocs_adapter.php'
+      - 'tests/fixtures/ocs-agent-2.11-sample.xml'
       - 'tests/test_hwi_ocs_scripts.py'
       - 'tests/test_hwi_domain_integration_static.py'
       - 'tests/test_hwi_release_package.php'
