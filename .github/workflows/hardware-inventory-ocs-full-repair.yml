@@ -7,6 +7,7 @@ on:
     paths:
       - 'hardware-inventory.php'
       - 'index.php'
+      - 'permissions.php'
       - 'api/hardware-inventory.php'
       - 'api/ocs-adapter.php'
       - 'modules/hardware-inventory/**'
@@ -170,6 +171,7 @@ jobs:
 
           # Standalone module entrypoint and the complete independent module source.
           cp hardware-inventory.php "$stage/files/"
+          cp index.php permissions.php "$stage/files/"
           mkdir -p "$stage/files/api" "$stage/files/modules"
           cp api/hardware-inventory.php "$stage/files/api/hardware-inventory.php"
           cp api/ocs-adapter.php "$stage/files/api/ocs-adapter.php"
