@@ -1227,100 +1227,6 @@ function hardware_inventory_render_page(): never
     echo hwi_tabs('computers');
     echo hwi_behavior_script();
 
-    // ── Collector قدیمی: فرمان یک‌خطی با capability کوتاه‌عمر ───────────
-    // Inbox به‌طور پیش‌فرض خاموش است و JSON امضای دستگاه ندارد. وقتی مدیر آن را
-    // پس از تنظیم ACL محدود فعال کند، فرمان HTTPS کوتاه‌عمر فقط مسیر و اسکریپت را می‌دهد؛
-    // برای اثبات هویت دستگاه از Agent ویندوز با HMAC استفاده کنید.
-    if (!$selected) {
-        echo '<details class="hwi-card"><summary><strong>روش قدیمی / بازگشت: Collector محلی و Inbox</strong></summary>';
-        $hwiSetupScheme = hwi_is_https() ? 'https' : 'http';
-        $hwiSetupHost = '';
-        $hwiHostWarning = '';
-        try {
-            $hwiSetupHost = hwi_agent_host_configured();
-        } catch (RuntimeException $e) {
-            $hwiHostWarning = $e->getMessage();
-        }
-        $hwiInbox = function_exists('hwi_inbox_dir') ? hwi_inbox_dir() : '';
-        // A server-local drive path is not a shared path from a client computer.
-        $hwiInboxShared = $hwiInbox !== '' && (str_starts_with($hwiInbox, '\\\\')
-            || str_starts_with($hwiInbox, '//'));
-        // This is a short-lived, action-scoped capability, not a session cookie.
-        // It is issued only over HTTPS with a strong, installation-specific app.key.
-        $hwiSetupReady = false;
-        $hwiOneLine = '';
-        $hwiSetupWarning = '';
-        $hwiInboxEnabled = function_exists('setting') && (string) setting('hwi_inbox_enabled', '0') === '1';
-        $hwiPublicUrl = $hwiSetupHost === '' ? null : hwi_collector_public_url($hwiSetupHost);
-        if (!$hwiInboxEnabled) {
-            $hwiSetupWarning = 'Inbox ناامنِ بدون امضای دستگاه به‌طور پیش‌فرض خاموش است؛ فقط پس از تنظیم ACL محدود و سیاست پذیرش دامنه آن را در تنظیمات فعال کنید.';
-        } elseif ($hwiHostWarning !== '') {
-            $hwiSetupWarning = $hwiHostWarning;
-        } elseif ($hwiSetupScheme !== 'https') {
-            $hwiSetupWarning = 'فرمان یک‌خطی فقط از راه HTTPS با گواهی معتبر صادر می‌شود؛ HTTP رد شده است.';
-        } elseif (hwi_collector_access_secret() === null) {
-            $hwiSetupWarning = 'کلید app.key خالی، کوتاه یا پیش‌فرض است؛ ابتدا کلید تصادفی و قوی سامانه را تنظیم کنید.';
-        } elseif ($hwiPublicUrl === null) {
-            $hwiSetupWarning = 'نام میزبان یا مسیر عمومی سامانه نامعتبر است؛ نشانی HTTPS را تنظیم و صفحه را تازه کنید.';
-        } else {
-            try {
-                $hwiSetupStamp = time();
-                $hwiSetupKey = hwi_collector_capability_token('setup', $hwiSetupStamp);
-                $hwiSetupUrl = $hwiPublicUrl . '?hwi_collector_bootstrap=1&t=' . $hwiSetupStamp . '&k=' . $hwiSetupKey;
-                $hwiSetupServer = substr($hwiPublicUrl, 0, -strlen('/hardware-inventory.php'));
-                $hwiPsQuote = static fn (string $value): string => "'" . str_replace("'", "''", $value) . "'";
-                // Trust the server's own root certificate before the HTTPS call: the command is
-                // generated on an authenticated HTTPS page, and normal certificate validation
-                // stays enabled. Without this step a self-signed endpoint fails on every PC
-                // that has not imported the root certificate yet.
-                $hwiTrustStep = '';
-                $hwiRootCaFile = hwi_agent_root_ca_path();
-                if ($hwiRootCaFile !== '') {
-                    $hwiRootDer = hwi_agent_root_ca_der((string) @file_get_contents($hwiRootCaFile, false, null, 0, 65537));
-                    if ($hwiRootDer !== '' && strlen($hwiRootDer) > 100) {
-                        $hwiRootB64 = base64_encode($hwiRootDer);
-                        $hwiTrustStep = 'try{$c=New-Object Security.Cryptography.X509Certificates.X509Certificate2(,[Convert]::FromBase64String(\'' . $hwiRootB64 . '\'));'
-                            . '$st=New-Object Security.Cryptography.X509Certificates.X509Store(\'Root\',\'LocalMachine\');$st.Open(\'ReadWrite\');'
-                            . 'if(-not @($st.Certificates|Where-Object{$_.Thumbprint -eq $c.Thumbprint}).Count){$st.Add($c)};$st.Close()}catch{}; ';
-                    }
-                }
-                $hwiOneLine = '$ErrorActionPreference=\'Stop\'; '
-                    . '[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; '
-                    . $hwiTrustStep
-                    . '$hwiSrc=irm -UseBasicParsing -Uri ' . $hwiPsQuote($hwiSetupUrl) . ' -MaximumRedirection 0 -ErrorAction Stop; '
-                    . 'if($hwiSrc -is [byte[]]){$hwiSrc=[Text.Encoding]::UTF8.GetString($hwiSrc)}; '
-                    . '& ([scriptblock]::Create(([string]$hwiSrc).TrimStart([char]0xFEFF)))'
-                    . ' -ServerUrl ' . $hwiPsQuote($hwiSetupServer) . ' -SetupStamp ' . $hwiSetupStamp . ' -SetupKey ' . $hwiPsQuote($hwiSetupKey);
-                $hwiSetupReady = true;
-            } catch (Throwable) {
-                $hwiSetupWarning = 'ساخت مجوز محدود Collector ممکن نشد؛ تنظیم app.key و لاگ سامانه را بررسی کنید.';
-            }
-        }
-        echo '<section class="hwi-card" style="border-color:#bfe3c8;background:#f6fdf8">'
-            . '<div class="hwi-card-head"><h2>Collector محلی — بدون سرویس</h2><span class="badge">ورودی اشتراکی، بدون امضای دستگاه</span></div>'
-            . '<p style="margin:6px 0 10px">برای نصب خودکار Agent و ثبت معتبر هر دستگاه، کارت «Agent ویندوز» را انتخاب کنید. Collector فقط پس از فعال‌سازی صریح مدیر کار می‌کند؛ فایل Inbox امضای دستگاه ندارد و hostname قابل جعل است.</p>'
-            . ($hwiSetupReady
-                ? '<p>روی رایانهٔ هدف، PowerShell را با <b>Run as administrator</b> باز کنید. مجوز راه‌اندازی ۱۵ دقیقه اعتبار دارد و فقط مسیر Inbox و فایل Collector را می‌خواند. اگر گواهی ریشهٔ سرور روی رایانه نصب نیست، همین فرمان آن را از خود سامانه در Root نصب می‌کند و اعتبارسنجی گواهی روشن می‌ماند.</p>'
-                    . '<p class="muted" style="margin:0 0 8px"><b>ویندوز ۷:</b> PowerShell 5.1 (WMF 5.1) لازم است؛ روی ویندوز ۷ ابتدا فایل <code dir="ltr">hwi-tools\WMF51\Win7AndW2K8R2-KB3191566-x64.msu</code> را با <code dir="ltr">wusa /quiet /norestart</code> نصب و ری‌استارت کنید، سپس این فرمان را اجرا کنید (یا از راه‌انداز یکجای <code dir="ltr">hwi-tools\Install-Collector-Win7.ps1</code> استفاده کنید). برای چند رایانهٔ ویندوز ۷، همین اسکریپت را به‌عنوان Startup Script در GPO بگذارید تا خودکار روی همهٔ رایانه‌های آن OU نصب شود (نمونهٔ آرگومان‌ها: <code dir="ltr">-ToolsShare \\\\SERVER\\hwi-tools$ -InboxPath \\\\SERVER\\hwi-inbox$ -DailyAt 12:30 -Reboot</code>).</p>'
-                    . '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-                    . '<input id="hwi-one-line" readonly type="text" dir="ltr" data-fa-digits="off" value="' . e($hwiOneLine) . '" style="flex:1;min-width:320px;font-family:monospace">'
-                    . '<button class="button" type="button" data-hwi-copy="hwi-one-line">کپی فرمان</button></div>'
-                : '<p style="color:#b42318"><b>راه‌اندازی یک‌خطی فعلاً غیرفعال است:</b> ' . e($hwiSetupWarning) . '</p>')
-            . ($hwiHostWarning !== '' ? '<p style="margin:8px 0 0;color:#b45309"><b>توجه:</b> ' . e($hwiHostWarning) . '</p>' : '')
-            . '<p class="muted" style="margin:10px 0 0">پوشهٔ ورودی: <code dir="ltr">' . e($hwiInbox) . '</code> — '
-            . ($hwiInboxShared ? 'مسیر شبکه‌ای تشخیص داده شد.' : '<b style="color:#b45309">برای رایانه‌های دیگر، مسیر مشترک UNC لازم است.</b>')
-            . '</p>'
-            . '<details style="margin-top:10px"><summary>انتخاب روش دریافت</summary>'
-            . '<table class="data-table" style="margin-top:8px"><thead><tr><th>راه</th><th>هویت / امنیت</th><th>برای چه کسی</th></tr></thead><tbody>'
-            . '<tr><td><b>Agent ویندوز (پیشنهادی)</b></td><td>توکن اختصاصی دستگاه، HMAC و HTTPS</td><td>ارسال دوره‌ای با احراز هویت</td></tr>'
-            . '<tr><td>Collector + Inbox</td><td>JSON امضانشده؛ فقط شبکهٔ مورد اعتماد و با پذیرش صریح مدیر</td><td>محیط آفلاین یا قدیمی</td></tr>'
-            . '<tr><td>بارگذاری دستی JSON</td><td>آپلود توسط کاربر واردشده؛ محتوای دستگاه همچنان نیازمند بازبینی</td><td>یک رایانه، بدون دسترسی Inbox</td></tr>'
-            . '</tbody></table>'
-            . '<p class="muted">توکن موقت Setup، هویت رایانه را تأیید نمی‌کند؛ برای اثبات هویت از Agent استفاده کنید.</p></details>'
-            . '</section>';
-        echo '</details>';
-    }
-
     if ($selected) {
         // Detail view: one computer, one page. The list, start cards and KPIs stay on the
         // computers tab so the operator does not scroll through 60 fields to pick a device.
@@ -1331,7 +1237,7 @@ function hardware_inventory_render_page(): never
     } else {
         echo '<section class="hwi-hero"><div><span class="eyebrow">HARDWARE INVENTORY</span>'
             . '<h1>موجودی سخت‌افزار و نرم‌افزار</h1>'
-            . '<p>راه اصلی، Agent اختصاصی Ticket برای کلاینت‌های جدید است؛ OCS با GPO جایگزین Collector قدیمی و مناسب کلاینت‌های قدیمی/Windows 7 است. Inbox قدیمی فقط مسیر بازگشت اضطراری است. رایانه‌ها اینجا فهرست می‌شوند؛ '
+            . '<p>Agent اختصاصی Ticket برای کلاینت‌های جدید x64 حفظ شده است؛ Agent رسمی OCS با GPO جایگزین Collector قدیمی برای کلاینت‌های قدیمی و Windows 7/x86 می‌شود. رایانه‌ها اینجا فهرست می‌شوند؛ '
             . 'برای دیدن یا ویرایش شناسنامه روی نام رایانه بزنید.</p></div>'
             . '<div class="hwi-actions"><a class="button secondary" href="hardware-inventory.php?view=settings">تنظیمات و ابزارها</a></div></section>';
     }
@@ -1371,20 +1277,6 @@ function hardware_inventory_render_page(): never
             . '<div class="hwi-actions"><form method="post" action="hardware-inventory.php">' . csrf_field()
             . '<input type="hidden" name="hwi_action" value="discover_domain">'
             . '<button class="button secondary" type="submit">دریافت / تازه‌سازی فهرست دامنه</button></form></div></article>';
-
-        echo '<details class="hwi-card"><summary><strong>روش بازگشت: Collector محلی / بارگذاری دستی JSON</strong></summary>'
-            . '<p>این مسیر Legacy و فاقد امضای دستگاه است؛ فقط پس از فعال‌سازی Inbox و محدودکردن ACL استفاده شود.</p>'
-            . '<p>پوشهٔ ورودی: <code dir="ltr">' . e(hwi_inbox_dir()) . '</code> — فایل‌های آماده: ' . $hwiPendingFiles . '</p>';
-        if ($hwiInboxEnabled) {
-            echo '<form method="post" action="hardware-inventory.php">' . csrf_field()
-                . '<button class="button" type="submit" name="hwi_action" value="import_inbox">دریافت و پردازش شناسنامه‌های Legacy</button></form>';
-        } else {
-            echo '<p class="muted">Inbox خاموش است؛ برای بازگشت اضطراری فقط مدیر آن را در تنظیمات فعال کند.</p>';
-        }
-        echo '<form method="post" enctype="multipart/form-data" action="hardware-inventory.php">' . csrf_field()
-            . '<input type="hidden" name="hwi_action" value="upload_snapshot">'
-            . '<input type="file" name="hwi_file" accept=".json,application/json" required> '
-            . '<button class="button secondary" type="submit">بارگذاری دستی JSON</button></form></details>';
 
         echo '</section>';
 
