@@ -143,6 +143,12 @@ try {
         throw new RuntimeException('Hardware Inventory list page did not render the seeded Agent: HTTP ' . $listStatus . '. ' . substr($listHtml,0,1200) . '. Server log: ' . (is_file($logPath) ? file_get_contents($logPath) : ''));
     }
 
+    if (!str_contains($listHtml, 'OCS Inventory NG — جایگزین Collector قدیمی')
+        || str_contains($listHtml, 'روش قدیمی / بازگشت')
+        || str_contains($listHtml, 'hwi_collector_bootstrap')) {
+        throw new RuntimeException('Normal computer workspace must expose OCS deployment and keep legacy Collector controls out of the primary UI.');
+    }
+
     [$softwareStatus,$softwareHtml] = $fetch('view=software');
     if ($softwareStatus !== 200 || !str_contains($softwareHtml, 'QC Test App')) {
         throw new RuntimeException('Independent software inventory tab did not render the seeded installed application: HTTP ' . $softwareStatus . '. ' . substr($softwareHtml,0,1200) . '. Server log: ' . (is_file($logPath) ? file_get_contents($logPath) : ''));
