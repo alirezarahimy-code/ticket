@@ -31,7 +31,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "docs" / "system-map"
 
 # پوشههایی که محتوایشان تاریخچه/خروجی است و وارد ایندکس کد نمیشوند.
-EXCLUDE_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", "Unselected files", ".local-php-toolchain"}
+# "attendance" is a separate Python subproject (phase 1 of the attendance motor) with its own
+# README/docs/tests; it is not part of the PHP system map.
+EXCLUDE_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", "Unselected files", ".local-php-toolchain", "attendance"}
 HISTORY_DIRS = {"updates", "downloads", "benchmark-results", "preview", "storage"}
 
 TEXT_EXT = {".php", ".js", ".css", ".py", ".sql", ".md", ".txt", ".json", ".yml", ".yaml",
