@@ -107,7 +107,7 @@ function system_logs_ensure(): void
             logging_emergency_failure('system_logs_table_missing', 'apply database schema/migrations');
         }
     } catch (Throwable $exception) {
-        logging_emergency_failure('system_logs_schema_check_failed', get_class($exception));
+        logging_emergency_failure('system_logs_schema_check_failed', get_class($exception) . ': ' . $exception->getMessage());
     }
 }
 
@@ -122,10 +122,20 @@ function system_log(string $level, string $context, string $message, array $meta
 
     // فاز ۳ — تشدید شدت: شمارش تکرار‌های قبلی این fingerprint
     $escalation = null;
-    if (in_array($level, ['error', 'critical', 'warning'], true)
+    $originalLevel = $level;
+    $isSecurityEvent = (($meta['category'] ?? '') === 'security') || str_starts_with($code, 'SEC-');
+    // رویدادهای امنیتی (مثل رد احراز هویت ایجنت) نباید بر اثر تکرار به «فاجعه»
+    // تشدید شوند؛ آن‌ها با سطح پایهٔ خود ثبت می‌شوند.
+    if (!$isSecurityEvent
+        && in_array($level, ['error', 'critical', 'warning'], true)
         && $fingerprint !== ''
         && function_exists('logging_escalation_count')) {
         $escalation = logging_escalation_count($fingerprint, 3600);
+        // کف برچسب بر اساس سطح پایه: خطای حیاتی نباید «مشکل جزئی» اعلام شود.
+        if ($originalLevel === 'critical'
+            && in_array($escalation['label'], ['مشکل جزئی', 'مشکل تکراری — نیاز به بررسی'], true)) {
+            $escalation['label'] = 'بحرانی — احتمالاً سرویس قطع شده';
+        }
         $meta['escalation_count'] = $escalation['count'];
         $meta['escalation_label'] = $escalation['label'];
         if ($level === 'warning' && $escalation['count'] >= 10) {
@@ -133,6 +143,9 @@ function system_log(string $level, string $context, string $message, array $meta
         } elseif ($level === 'error' && $escalation['count'] >= 50) {
             $level = 'critical';
         }
+    } elseif ($isSecurityEvent) {
+        $meta['escalation_count'] = 0;
+        $meta['escalation_label'] = null;
     }
 
     $event = [
@@ -253,7 +266,7 @@ function system_error_record(string $level, string $source, string $rawMessage, 
         $GLOBALS['__logging_user_message'] = (string) ($catalogDefinition['user_message'] ?? 'در اجرای عملیات مشکلی پیش آمد. کد پیگیری را به پشتیبانی بدهید.');
         system_log($level, $source, $title, $meta);
     } catch (Throwable $exception) {
-        logging_emergency_failure('system_error_record_failed', get_class($exception));
+        logging_emergency_failure('system_error_record_failed', get_class($exception) . ': ' . $exception->getMessage());
     }
 }
 
@@ -441,7 +454,7 @@ function system_logs_prune(int $days = 90): int
         }
         return $total;
     } catch (Throwable $exception) {
-        logging_emergency_failure('system_logs_prune_failed', get_class($exception));
+        logging_emergency_failure('system_logs_prune_failed', get_class($exception) . ': ' . $exception->getMessage());
         return 0;
     }
 }
