@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Chronicle\n"
 "Report-Msgid-Bugs-To: 219307864+AradFarab@users.noreply.github.com\n"
-"POT-Creation-Date: 2027-01-01 12:36+0000\n"
+"POT-Creation-Date: 2027-01-01 13:17+0000\n"
 "Language: fa\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
@@ -59,7 +59,7 @@ msgstr "یک واحد"
 msgid "A designation"
 msgstr "یک سمت"
 
-#: backend/chronicle/services/resources.py:483
+#: backend/chronicle/services/resources.py:498
 msgid "A designation cannot be below itself"
 msgstr "یک سمت نمی‌تواند زیر خودش (یا زیر زیرمجموعه‌اش) قرار بگیرد"
 
@@ -583,7 +583,7 @@ msgstr "انتخاب کارمند"
 msgid "Choose at least one column"
 msgstr "دست‌کم یک ستون انتخاب کنید"
 
-#: backend/chronicle/services/resources.py:759 frontend/src/components/BulkAssignDialog.vue:164
+#: backend/chronicle/services/resources.py:775 frontend/src/components/BulkAssignDialog.vue:164
 msgid "Choose at least one person"
 msgstr "دست‌کم یک نفر را انتخاب کنید"
 
@@ -1119,7 +1119,7 @@ msgstr "هر کاربر دستگاه باید به یک کارمند وصل شو
 msgid "Each part of the shift needs a kind, a start and an end"
 msgstr "هر بخش شیفت نوع، شروع و پایان لازم دارد"
 
-#: backend/chronicle/services/resources.py:377 backend/chronicle/services/resources.py:424
+#: backend/chronicle/services/policy_store.py:168 backend/chronicle/services/resources.py:377 backend/chronicle/services/resources.py:424
 msgid "Each weekday can appear once"
 msgstr "هر روز هفته فقط یک بار می‌تواند بیاید"
 
@@ -1155,6 +1155,10 @@ msgstr "ویرایش ساعت‌ها"
 msgid "Effective from"
 msgstr "معتبر از"
 
+#: backend/chronicle/services/policy_store.py:160
+msgid "Effective from is required"
+msgstr "تاریخ شروع اجرا الزامی است"
+
 #: frontend/src/lib/resources.ts:383
 msgid "Effective until (empty = open)"
 msgstr "تاریخ پایان اجرا (خالی یعنی نامحدود)"
@@ -1187,7 +1191,7 @@ msgstr "پرسنل"
 msgid "Employee Code"
 msgstr "کد پرسنلی"
 
-#: backend/chronicle/api/routes/admin.py:323 backend/chronicle/api/routes/attendance.py:145 backend/chronicle/api/routes/attendance.py:34 backend/chronicle/api/routes/people.py:54 backend/chronicle/services/delegations.py:42 backend/chronicle/services/employees.py:45 backend/chronicle/services/requests.py:103
+#: backend/chronicle/api/routes/admin.py:324 backend/chronicle/api/routes/attendance.py:145 backend/chronicle/api/routes/attendance.py:34 backend/chronicle/api/routes/people.py:54 backend/chronicle/services/delegations.py:42 backend/chronicle/services/employees.py:45 backend/chronicle/services/requests.py:103
 msgid "Employee not found"
 msgstr "کارمند پیدا نشد"
 
@@ -1235,7 +1239,7 @@ msgstr "این واگذاری پایان یابد؟"
 msgid "Ended"
 msgstr "پایان‌یافته"
 
-#: backend/chronicle/api/routes/admin.py:63 backend/chronicle/services/devices.py:127 backend/chronicle/services/devices.py:588
+#: backend/chronicle/api/routes/admin.py:64 backend/chronicle/services/devices.py:127 backend/chronicle/services/devices.py:588
 msgid "Enter a name"
 msgstr "نام را بنویسید"
 
@@ -2291,7 +2295,7 @@ msgstr "بسته نشده"
 msgid "Not enough leave: {0} days available, {1} requested"
 msgstr "مرخصی کافی نیست: {0} روز مانده، {1} روز درخواست شده"
 
-#: backend/chronicle/api/routes/admin.py:156 backend/chronicle/api/routes/admin.py:92 backend/chronicle/api/routes/devices.py:169 backend/chronicle/services/backup.py:136 backend/chronicle/services/backup.py:139 backend/chronicle/services/delegations.py:69 backend/chronicle/services/devices.py:490 backend/chronicle/services/devices.py:582 backend/chronicle/services/excel.py:688 backend/chronicle/services/payslips.py:363 backend/chronicle/services/payslips.py:394 backend/chronicle/services/reports.py:308 backend/chronicle/services/resources.py:216 backend/chronicle/services/resources.py:748 backend/chronicle/services/sms.py:107 backend/chronicle/services/sms.py:275 backend/chronicle/services/sms.py:286 backend/chronicle/services/sms.py:357 backend/chronicle/services/sms.py:499 backend/chronicle/services/sms.py:526 backend/chronicle/services/sms.py:633 backend/chronicle/services/sms.py:667 backend/chronicle/services/suggestions.py:153 frontend/src/pages/DeviceForm.vue:305 frontend/src/pages/ResourceList.vue:26
+#: backend/chronicle/api/routes/admin.py:157 backend/chronicle/api/routes/admin.py:93 backend/chronicle/api/routes/devices.py:169 backend/chronicle/services/backup.py:136 backend/chronicle/services/backup.py:139 backend/chronicle/services/delegations.py:69 backend/chronicle/services/devices.py:490 backend/chronicle/services/devices.py:582 backend/chronicle/services/excel.py:688 backend/chronicle/services/payslips.py:363 backend/chronicle/services/payslips.py:394 backend/chronicle/services/reports.py:308 backend/chronicle/services/resources.py:216 backend/chronicle/services/resources.py:764 backend/chronicle/services/sms.py:107 backend/chronicle/services/sms.py:275 backend/chronicle/services/sms.py:286 backend/chronicle/services/sms.py:357 backend/chronicle/services/sms.py:499 backend/chronicle/services/sms.py:526 backend/chronicle/services/sms.py:633 backend/chronicle/services/sms.py:667 backend/chronicle/services/suggestions.py:153 frontend/src/pages/DeviceForm.vue:305 frontend/src/pages/ResourceList.vue:26
 msgid "Not found"
 msgstr "پیدا نشد"
 
@@ -2343,7 +2347,7 @@ msgstr "عدد"
 msgid "Number the days of the cycle 1, 2, 3, ..."
 msgstr "روزهای چرخه را ۱، ۲، ۳، ... شماره‌گذاری کنید"
 
-#: backend/chronicle/services/resources.py:525
+#: backend/chronicle/services/resources.py:540
 msgid "Number the steps 1, 2, 3, ..."
 msgstr "مراحل را ۱، ۲، ۳، ... شماره‌گذاری کنید"
 
@@ -3435,7 +3439,7 @@ msgstr "متن (CSV)"
 msgid "Text of the message"
 msgstr "متن پیام"
 
-#: backend/chronicle/services/resources.py:478
+#: backend/chronicle/services/resources.py:493
 msgid "The CEO designation must be at the top of the chart"
 msgstr "سمت مدیرعامل باید بالای نمودار سازمانی باشد"
 
@@ -3507,11 +3511,11 @@ msgstr "سمت مشخص می‌کند چه کسی درخواست‌های این
 msgid "The employee has no national id"
 msgstr "کد ملی کارمند ثبت نشده"
 
-#: backend/chronicle/services/resources.py:768
+#: backend/chronicle/services/resources.py:784
 msgid "The employee {0} does not exist"
 msgstr "کارمند {0} وجود ندارد"
 
-#: backend/chronicle/api/routes/attendance.py:124 backend/chronicle/api/routes/attendance.py:62 backend/chronicle/services/delegations.py:50 backend/chronicle/services/devices.py:501 backend/chronicle/services/reports.py:256 backend/chronicle/services/requests.py:148 backend/chronicle/services/requests.py:221 backend/chronicle/services/resources.py:308 backend/chronicle/services/resources.py:419 backend/chronicle/services/resources.py:503
+#: backend/chronicle/api/routes/attendance.py:124 backend/chronicle/api/routes/attendance.py:62 backend/chronicle/services/delegations.py:50 backend/chronicle/services/devices.py:501 backend/chronicle/services/policy_store.py:162 backend/chronicle/services/reports.py:256 backend/chronicle/services/requests.py:148 backend/chronicle/services/requests.py:221 backend/chronicle/services/resources.py:308 backend/chronicle/services/resources.py:419 backend/chronicle/services/resources.py:518
 msgid "The end date is before the start date"
 msgstr "تاریخ پایان قبل از تاریخ شروع است"
 
@@ -3591,7 +3595,7 @@ msgstr "برچسب «کد پرسنلی» روی صفحه پیدا نشد"
 msgid "The legal baseline Labor Rule Set is missing; run chronicle db install"
 msgstr "مجموعه قواعد پایه قانونی وجود ندارد؛ chronicle db install را اجرا کنید"
 
-#: backend/chronicle/services/resources.py:467
+#: backend/chronicle/services/resources.py:482
 msgid "The legal baseline is part of the app and cannot be changed"
 msgstr "مبنای قانونی بخشی از نرم‌افزار است و تغییر نمی‌کند"
 
@@ -3739,7 +3743,7 @@ msgstr "مقدار"
 msgid "The variables of the approved text, and the event field that fills each"
 msgstr "متغیرهای متن تأییدشده و فیلد رویدادی که هرکدام را پر می‌کند"
 
-#: backend/chronicle/services/resources.py:421
+#: backend/chronicle/services/policy_store.py:164 backend/chronicle/services/resources.py:421
 msgid "The weekly rest day must be between 0 and 6"
 msgstr "روز استراحت هفتگی باید بین ۰ تا ۶ باشد"
 
@@ -3822,6 +3826,10 @@ msgstr "این پنل حداکثر {0} متغیر در پترن می‌پذیر�
 #: backend/chronicle/services/sms.py:460
 msgid "This panel needs the service number for a pattern"
 msgstr "این پنل برای پترن شمارهٔ خدماتی می‌خواهد"
+
+#: backend/chronicle/services/policy_store.py:130
+msgid "This policy version is already active"
+msgstr "این نسخهٔ سیاست کاری از قبل فعال است"
 
 #: backend/chronicle/services/resources.py:174
 msgid "This record is used elsewhere and cannot be removed"
@@ -3983,7 +3991,7 @@ msgstr "نتیجهٔ نامعلوم: {0}"
 msgid "Unknown overtime kind"
 msgstr "نوع اضافه‌کار ناشناخته است"
 
-#: backend/chronicle/services/resources.py:533
+#: backend/chronicle/services/resources.py:548
 msgid "Unknown report columns: {0}"
 msgstr "ستون‌های ناشناختهٔ گزارش: {0}"
 
@@ -3999,7 +4007,7 @@ msgstr "نوع درخواست نامعتبر است"
 msgid "Unknown role {0}"
 msgstr "نقش {0} ناشناخته است"
 
-#: backend/chronicle/api/routes/admin.py:123
+#: backend/chronicle/api/routes/admin.py:124
 msgid "Unknown settings: {0}"
 msgstr "تنظیمات ناشناخته: {0}"
 
@@ -4218,6 +4226,10 @@ msgstr "الگوی کاری"
 #: backend/chronicle/services/excel.py:451 frontend/src/lib/resources.ts:228
 msgid "Work patterns"
 msgstr "الگوهای کاری"
+
+#: backend/chronicle/services/policy_store.py:128 backend/chronicle/services/policy_store.py:142
+msgid "Work policy version not found"
+msgstr "نسخهٔ سیاست کاری پیدا نشد"
 
 #: frontend/src/pages/Manage.vue:59
 msgid "Work schedules"
@@ -4467,7 +4479,7 @@ msgstr "{0} دقیقه"
 msgid "{0} more; search to find them"
 msgstr "{0} مورد دیگر؛ برای یافتن جستجو کنید"
 
-#: backend/chronicle/api/routes/admin.py:133 backend/chronicle/services/excel.py:1066 backend/chronicle/services/payslips.py:86 backend/chronicle/services/rule_sets.py:38
+#: backend/chronicle/api/routes/admin.py:134 backend/chronicle/services/excel.py:1066 backend/chronicle/services/payslips.py:86 backend/chronicle/services/rule_sets.py:38
 msgid "{0} must be a number"
 msgstr "{0} باید عدد باشد"
 

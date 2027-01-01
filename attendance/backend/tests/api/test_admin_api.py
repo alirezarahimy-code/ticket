@@ -35,11 +35,18 @@ def test_admin_manages_work_locations_and_audit_is_written(client_for, org):
 	assert [e.action for e in entries] == ["insert", "update"]
 
 
-def test_employee_cannot_change_configuration(client_for):
+def test_employee_cannot_change_configuration(client_for, org):
 	emp = client_for("emp")
 	assert emp.get("/api/admin/work-locations").status_code == 200  # read for forms
 	assert emp.post("/api/admin/work-locations", json={"name": "x", "province_id": 1}).status_code == 403
 	assert emp.get("/api/admin/work-patterns").status_code == 403
+	assert (
+		emp.get(
+			"/api/admin/work-policy-preview",
+			params={"employee_id": org.employee.id, "jdate": TODAY},
+		).status_code
+		== 403
+	)
 
 
 def test_manager_sees_only_their_subtree(client_for, org):

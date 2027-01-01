@@ -69,7 +69,11 @@ somewhere else. To restore, stop the worker and run
 `pre-commit install` once (ruff). Every user-facing string is English in code and Persian in
 `backend/chronicle/locale/fa.po`: run `python3 tools/i18n.py` after adding strings.
 
-## License
+## Source and License
+
+This directory is a full copy of [AradFarab/Chronicle](https://github.com/AradFarab/Chronicle)
+at commit `1b93b13dbdd42638a655a19891396ea5982b5570`, with only the local changes listed in
+[SOURCE.md](SOURCE.md). The upstream GPLv3 license and attribution are preserved.
 
 GPLv3 — see [LICENSE](LICENSE). Code ported from [Frappe HR](https://github.com/frappe/hrms)
 (GPLv3) keeps its attribution comments.

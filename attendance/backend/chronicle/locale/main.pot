@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Chronicle\n"
 "Report-Msgid-Bugs-To: 219307864+AradFarab@users.noreply.github.com\n"
-"POT-Creation-Date: 2027-01-01 12:36+0000\n"
+"POT-Creation-Date: 2027-01-01 13:17+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -58,7 +58,7 @@ msgstr ""
 msgid "A designation"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:483
+#: backend/chronicle/services/resources.py:498
 msgid "A designation cannot be below itself"
 msgstr ""
 
@@ -582,7 +582,7 @@ msgstr ""
 msgid "Choose at least one column"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:759 frontend/src/components/BulkAssignDialog.vue:164
+#: backend/chronicle/services/resources.py:775 frontend/src/components/BulkAssignDialog.vue:164
 msgid "Choose at least one person"
 msgstr ""
 
@@ -1118,7 +1118,7 @@ msgstr ""
 msgid "Each part of the shift needs a kind, a start and an end"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:377 backend/chronicle/services/resources.py:424
+#: backend/chronicle/services/policy_store.py:168 backend/chronicle/services/resources.py:377 backend/chronicle/services/resources.py:424
 msgid "Each weekday can appear once"
 msgstr ""
 
@@ -1154,6 +1154,10 @@ msgstr ""
 msgid "Effective from"
 msgstr ""
 
+#: backend/chronicle/services/policy_store.py:160
+msgid "Effective from is required"
+msgstr ""
+
 #: frontend/src/lib/resources.ts:383
 msgid "Effective until (empty = open)"
 msgstr ""
@@ -1186,7 +1190,7 @@ msgstr ""
 msgid "Employee Code"
 msgstr ""
 
-#: backend/chronicle/api/routes/admin.py:323 backend/chronicle/api/routes/attendance.py:145 backend/chronicle/api/routes/attendance.py:34 backend/chronicle/api/routes/people.py:54 backend/chronicle/services/delegations.py:42 backend/chronicle/services/employees.py:45 backend/chronicle/services/requests.py:103
+#: backend/chronicle/api/routes/admin.py:324 backend/chronicle/api/routes/attendance.py:145 backend/chronicle/api/routes/attendance.py:34 backend/chronicle/api/routes/people.py:54 backend/chronicle/services/delegations.py:42 backend/chronicle/services/employees.py:45 backend/chronicle/services/requests.py:103
 msgid "Employee not found"
 msgstr ""
 
@@ -1234,7 +1238,7 @@ msgstr ""
 msgid "Ended"
 msgstr ""
 
-#: backend/chronicle/api/routes/admin.py:63 backend/chronicle/services/devices.py:127 backend/chronicle/services/devices.py:588
+#: backend/chronicle/api/routes/admin.py:64 backend/chronicle/services/devices.py:127 backend/chronicle/services/devices.py:588
 msgid "Enter a name"
 msgstr ""
 
@@ -2290,7 +2294,7 @@ msgstr ""
 msgid "Not enough leave: {0} days available, {1} requested"
 msgstr ""
 
-#: backend/chronicle/api/routes/admin.py:156 backend/chronicle/api/routes/admin.py:92 backend/chronicle/api/routes/devices.py:169 backend/chronicle/services/backup.py:136 backend/chronicle/services/backup.py:139 backend/chronicle/services/delegations.py:69 backend/chronicle/services/devices.py:490 backend/chronicle/services/devices.py:582 backend/chronicle/services/excel.py:688 backend/chronicle/services/payslips.py:363 backend/chronicle/services/payslips.py:394 backend/chronicle/services/reports.py:308 backend/chronicle/services/resources.py:216 backend/chronicle/services/resources.py:748 backend/chronicle/services/sms.py:107 backend/chronicle/services/sms.py:275 backend/chronicle/services/sms.py:286 backend/chronicle/services/sms.py:357 backend/chronicle/services/sms.py:499 backend/chronicle/services/sms.py:526 backend/chronicle/services/sms.py:633 backend/chronicle/services/sms.py:667 backend/chronicle/services/suggestions.py:153 frontend/src/pages/DeviceForm.vue:305 frontend/src/pages/ResourceList.vue:26
+#: backend/chronicle/api/routes/admin.py:157 backend/chronicle/api/routes/admin.py:93 backend/chronicle/api/routes/devices.py:169 backend/chronicle/services/backup.py:136 backend/chronicle/services/backup.py:139 backend/chronicle/services/delegations.py:69 backend/chronicle/services/devices.py:490 backend/chronicle/services/devices.py:582 backend/chronicle/services/excel.py:688 backend/chronicle/services/payslips.py:363 backend/chronicle/services/payslips.py:394 backend/chronicle/services/reports.py:308 backend/chronicle/services/resources.py:216 backend/chronicle/services/resources.py:764 backend/chronicle/services/sms.py:107 backend/chronicle/services/sms.py:275 backend/chronicle/services/sms.py:286 backend/chronicle/services/sms.py:357 backend/chronicle/services/sms.py:499 backend/chronicle/services/sms.py:526 backend/chronicle/services/sms.py:633 backend/chronicle/services/sms.py:667 backend/chronicle/services/suggestions.py:153 frontend/src/pages/DeviceForm.vue:305 frontend/src/pages/ResourceList.vue:26
 msgid "Not found"
 msgstr ""
 
@@ -2342,7 +2346,7 @@ msgstr ""
 msgid "Number the days of the cycle 1, 2, 3, ..."
 msgstr ""
 
-#: backend/chronicle/services/resources.py:525
+#: backend/chronicle/services/resources.py:540
 msgid "Number the steps 1, 2, 3, ..."
 msgstr ""
 
@@ -3434,7 +3438,7 @@ msgstr ""
 msgid "Text of the message"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:478
+#: backend/chronicle/services/resources.py:493
 msgid "The CEO designation must be at the top of the chart"
 msgstr ""
 
@@ -3506,11 +3510,11 @@ msgstr ""
 msgid "The employee has no national id"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:768
+#: backend/chronicle/services/resources.py:784
 msgid "The employee {0} does not exist"
 msgstr ""
 
-#: backend/chronicle/api/routes/attendance.py:124 backend/chronicle/api/routes/attendance.py:62 backend/chronicle/services/delegations.py:50 backend/chronicle/services/devices.py:501 backend/chronicle/services/reports.py:256 backend/chronicle/services/requests.py:148 backend/chronicle/services/requests.py:221 backend/chronicle/services/resources.py:308 backend/chronicle/services/resources.py:419 backend/chronicle/services/resources.py:503
+#: backend/chronicle/api/routes/attendance.py:124 backend/chronicle/api/routes/attendance.py:62 backend/chronicle/services/delegations.py:50 backend/chronicle/services/devices.py:501 backend/chronicle/services/policy_store.py:162 backend/chronicle/services/reports.py:256 backend/chronicle/services/requests.py:148 backend/chronicle/services/requests.py:221 backend/chronicle/services/resources.py:308 backend/chronicle/services/resources.py:419 backend/chronicle/services/resources.py:518
 msgid "The end date is before the start date"
 msgstr ""
 
@@ -3590,7 +3594,7 @@ msgstr ""
 msgid "The legal baseline Labor Rule Set is missing; run chronicle db install"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:467
+#: backend/chronicle/services/resources.py:482
 msgid "The legal baseline is part of the app and cannot be changed"
 msgstr ""
 
@@ -3738,7 +3742,7 @@ msgstr ""
 msgid "The variables of the approved text, and the event field that fills each"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:421
+#: backend/chronicle/services/policy_store.py:164 backend/chronicle/services/resources.py:421
 msgid "The weekly rest day must be between 0 and 6"
 msgstr ""
 
@@ -3820,6 +3824,10 @@ msgstr ""
 
 #: backend/chronicle/services/sms.py:460
 msgid "This panel needs the service number for a pattern"
+msgstr ""
+
+#: backend/chronicle/services/policy_store.py:130
+msgid "This policy version is already active"
 msgstr ""
 
 #: backend/chronicle/services/resources.py:174
@@ -3982,7 +3990,7 @@ msgstr ""
 msgid "Unknown overtime kind"
 msgstr ""
 
-#: backend/chronicle/services/resources.py:533
+#: backend/chronicle/services/resources.py:548
 msgid "Unknown report columns: {0}"
 msgstr ""
 
@@ -3998,7 +4006,7 @@ msgstr ""
 msgid "Unknown role {0}"
 msgstr ""
 
-#: backend/chronicle/api/routes/admin.py:123
+#: backend/chronicle/api/routes/admin.py:124
 msgid "Unknown settings: {0}"
 msgstr ""
 
@@ -4216,6 +4224,10 @@ msgstr ""
 
 #: backend/chronicle/services/excel.py:451 frontend/src/lib/resources.ts:228
 msgid "Work patterns"
+msgstr ""
+
+#: backend/chronicle/services/policy_store.py:128 backend/chronicle/services/policy_store.py:142
+msgid "Work policy version not found"
 msgstr ""
 
 #: frontend/src/pages/Manage.vue:59
@@ -4466,7 +4478,7 @@ msgstr ""
 msgid "{0} more; search to find them"
 msgstr ""
 
-#: backend/chronicle/api/routes/admin.py:133 backend/chronicle/services/excel.py:1066 backend/chronicle/services/payslips.py:86 backend/chronicle/services/rule_sets.py:38
+#: backend/chronicle/api/routes/admin.py:134 backend/chronicle/services/excel.py:1066 backend/chronicle/services/payslips.py:86 backend/chronicle/services/rule_sets.py:38
 msgid "{0} must be a number"
 msgstr ""
 

@@ -439,6 +439,21 @@ def _policy_people(
 	return None
 
 
+def _policy_changed(ctx: Context, policy: WorkPolicy, before) -> None:
+	"""Toggle/delete a policy family without leaving stale calculated days."""
+	deleted = inspect(policy).deleted
+	if before is None and not deleted:
+		return
+	if before is not None and not deleted and before.get("active") == policy.active:
+		return
+	recalculate(
+		ctx,
+		add_days(ctx.today, -RECALC_LOOKBACK_DAYS),
+		None,
+		"work policy changed",
+	)
+
+
 def _policy_version_changed(ctx: Context, v: WorkPolicyVersion, before) -> None:
 	if v.id is None or inspect(v).deleted:
 		return
@@ -645,6 +660,7 @@ RESOURCES: dict[str, Resource] = {
 			WorkPolicy,
 			("name", "description", "active"),
 			order_by=("name",),
+			changed=_policy_changed,
 		),
 		Resource(
 			"work-policy-versions",

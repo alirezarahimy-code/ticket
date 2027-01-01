@@ -29,6 +29,7 @@ from chronicle.engine import model as engine
 from chronicle.jalali.dates import days_between, weekday
 from chronicle.services.access import designations_on
 from chronicle.services.policy import POLICY_SOURCE
+from chronicle.services.policy_store import PolicyStore
 
 OVERRIDE, NONE = "override", "none"
 
@@ -75,8 +76,11 @@ def shift_spec(s: Shift) -> engine.Shift:
 class ScheduleResolver:
 	"""Resolves many (employee, day) pairs with one session; caches what it reads."""
 
-	def __init__(self, session: Session):
+	def __init__(self, session: Session, policy: PolicyStore | None = None):
 		self.session = session
+		# Every caller resolves the same policy-aware schedule.  In particular, Calculator,
+		# leave allocation and SMS reminders must not silently fall back to work patterns.
+		self.policy = policy if policy is not None else PolicyStore(session)
 		self._shifts: dict[int, engine.Shift] = {}
 		self._patterns: dict[int, WorkPattern] = {}
 		self._assignments: list[WorkPatternAssignment] | None = None
@@ -191,8 +195,10 @@ class ScheduleResolver:
 		)
 
 
-def resolve(session: Session, employee_id: int, jdate: str) -> Schedule:
-	return ScheduleResolver(session).resolve(employee_id, jdate)
+def resolve(
+	session: Session, employee_id: int, jdate: str, policy: PolicyStore | None = None
+) -> Schedule:
+	return ScheduleResolver(session, policy).resolve(employee_id, jdate)
 
 
 def employees_following(session: Session, pattern_id: int) -> set[int] | None:

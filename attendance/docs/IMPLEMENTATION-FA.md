@@ -1,7 +1,7 @@
 # آنچه در این مخزن ساخته شده — مرحلهٔ ۱ موتور حضور و غیاب
 
-> تاریخ: ۲۰۲۷-۰۱-۰۱ · پایه: Chronicle 0.3.0 (GPLv3) · افزودنی‌ها **clean-room**‌اند: از نیازمندی و رفتار
-> بازتولید شده‌اند، نه از کد OnTyme. مجوز این زیرپروژه GPLv3 می‌ماند.
+> تاریخ: ۲۰۲۷-۰۱-۰۱ · پایه: کپی کامل Chronicle 0.3.0 از commit `1b93b13` (GPLv3) با ذکر منبع در
+> [`../SOURCE.md`](../SOURCE.md) · تغییرات محلی فقط برای نیازهای سازمان است. هیچ کد OnTyme کپی نشده است.
 
 ## ۱. دستگاه‌ها: اولویت قطعی با ZKTeco
 
@@ -45,10 +45,13 @@
 ### کد
 - `backend/chronicle/services/policy.py` — **خالص‌پایتون**، بدون دیتابیس و وب؛ قابل‌تست کامل.
 - `backend/chronicle/services/policy_store.py` — adapter دیتابیسی + انتشار/بایگانی با حسابرسی.
-- `backend/chronicle/services/schedules.py` — `ScheduleResolver` در صورت دریافت `policy`، نسخه را
-  پس از override و پیش از الگوی قدیمی حل می‌کند و `policy_version_id` را برمی‌گرداند.
-- `backend/chronicle/services/attendance.py` — `Calculator` یک `PolicyStore` می‌سازد و
-  `policy_version_id` را در ردیف `daily_attendance` می‌نویسد.
+- `backend/chronicle/services/schedules.py` — `ScheduleResolver` یک `PolicyStore` مشترک می‌پذیرد یا
+  برای callerهای موجود یکی می‌سازد؛ نسخه را پس از override و پیش از الگوی قدیمی حل می‌کند و
+  `policy_version_id` را برمی‌گرداند.
+- `backend/chronicle/services/attendance.py` — `Calculator` همان `PolicyStore` را به resolver می‌دهد
+  و `policy_version_id` را در ردیف `daily_attendance` می‌نویسد.
+- `backend/chronicle/services/policy_store.py` — فقط نسخه‌های `active` متعلق به سیاست‌های والد
+  `active` بارگذاری می‌شوند؛ انتشار نسخه نیز اعتبار بازه و روزهای هفته را بررسی می‌کند.
 
 ### API
 - جدول‌های عمومی: `/api/admin/work-policies`، `/api/admin/work-policy-versions`،
@@ -56,8 +59,8 @@
   ویرایش نیستند و `version_no` خودکار شماره می‌خورد).
 - `POST /api/admin/work-policy-versions/{id}/publish` — فعال‌کردن پیش‌نویس + حسابرسی + صف بازمحاسبه.
 - `POST /api/admin/work-policy-versions/{id}/archive` — بیرون‌کشیدن نسخه؛ روزها به الگوی قدیمی برمی‌گردند.
-- `GET /api/admin/work-policy-preview?employee_id=…&jdate=…` — توضیح اینکه کدام شیفت و از کجا برای
-  آن روز به کار می‌آید (برای بررسی رمضان قبل از انتشار).
+- `GET /api/admin/work-policy-preview?employee_id=…&jdate=…` — فقط برای مدیر سیستم؛ توضیح اینکه
+  کدام شیفت و از کجا برای آن روز به کار می‌آید (برای بررسی رمضان قبل از انتشار).
 
 ### PWA
 - «مدیریت ← برنامهٔ کاری»: سیاست‌ها، نسخه‌ها (با ردیف روزهای هفته) و تخصیص‌ها.
@@ -74,8 +77,11 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 ```
 
 در محیطی که PostgreSQL نیست، تست‌های خالص‌پایتون (حل‌کننده، محاسبهٔ روز، واردات فایل، مدل‌ها و
-پurity) اجرا می‌شوند و تست‌های دیتابیسی به‌صورت skip گزارش می‌شوند. مایگریشن‌های 0006 و 0007 با
-`alembic upgrade 0005:0007 --sql` (offline) رندر شده‌اند؛ زنجیرهٔ revisionها 0001→0007 بررسی شده است.
+پurity) اجرا می‌شوند و تست‌های دیتابیسی به‌صورت skip گزارش می‌شوند. تست‌های رگرسیون
+`test_policy_integration.py` همچنین اتصال مشترک `Calculator`/`ScheduleResolver`، اولویت override و
+مسیر `work-policy-preview` را بدون دیتابیس بررسی می‌کنند؛ تست PostgreSQL همان مسیر نیز در محیط واقعی
+اجرا می‌شود. مایگریشن‌های 0006 و 0007 با `alembic upgrade 0005:0007 --sql` (offline) رندر شده‌اند؛
+زنجیرهٔ revisionها 0001→0007 بررسی شده است.
 تست‌های کامل دیتابیسی (`tests/db`, `tests/api`, `tests/services`) در محیط واقعی با PostgreSQL اجرا
 می‌شوند — **هنوز روی دیتابیس واقعی اجرا نشده‌اند.**
 

@@ -17,6 +17,7 @@ from chronicle.db.models.requests import ADMIN_ENTRY, REQUEST_TYPES
 from chronicle.i18n import _
 from chronicle.services import audit, backup, policy_store, resources, schedules, settings, users
 from chronicle.services.errors import NotFound, ValidationError
+from chronicle.services.policy import POLICY_SOURCE
 from chronicle.setup.data import SETTINGS
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -316,15 +317,16 @@ def archive_policy_version(
 
 
 @router.get("/work-policy-preview")
-def preview_policy_schedule(employee_id: int, jdate: str, actor: Actor, db: DB) -> dict:
+def preview_policy_schedule(employee_id: int, jdate: str, actor: Admin, db: DB) -> dict:
 	"""Which schedule applies to one person on one Jalali day, and where it came from."""
 	emp = db.get(Employee, employee_id)
 	if emp is None:
 		raise NotFound(_("Employee not found"))
 	store = policy_store.PolicyStore(db)
-	match = store.match(employee_id, jdate)
+	# Resolve first: a one-day override outranks a policy even when the policy also matches.
+	schedule = schedules.resolve(db, employee_id, jdate, store)
+	match = store.match(employee_id, jdate) if schedule.source == POLICY_SOURCE else None
 	if match is None:
-		schedule = schedules.resolve(db, employee_id, jdate, store)
 		return {
 			"jdate": jdate,
 			"matched": False,

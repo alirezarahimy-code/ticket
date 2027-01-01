@@ -49,6 +49,7 @@ from chronicle.jalali.dates import add_days, iter_days, parse_jdate
 from chronicle.services import audit, settings, suggestions
 from chronicle.services.access import designations_on
 from chronicle.services.periods import closed_months
+from chronicle.services.policy_store import PolicyStore
 from chronicle.services.punches import effective_punches
 from chronicle.services.rule_sets import rule_set_for
 from chronicle.services.schedules import Schedule, ScheduleResolver, minutes
@@ -134,7 +135,8 @@ class Calculator:
 		self.session = session
 		self.today = today
 		self.user_id = user_id
-		self.schedules = ScheduleResolver(session)
+		self.policy = PolicyStore(session)
+		self.schedules = ScheduleResolver(session, self.policy)
 		self._rules: dict[str, tuple[int, RuleSet]] = {}
 		self._holidays: dict[str, list[dict]] = {}
 		self._holiday_range: tuple[str, str] | None = None

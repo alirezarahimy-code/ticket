@@ -13,10 +13,12 @@ from sqlalchemy.orm import Session
 
 from chronicle.db.models import (
 	Employee,
+	WorkPolicy,
 	WorkPolicyAssignment,
 	WorkPolicyDay,
 	WorkPolicyVersion,
 )
+from chronicle.i18n import _
 from chronicle.jalali.dates import add_days, iter_days
 from chronicle.services import access, audit
 from chronicle.services.errors import Conflict, ValidationError
@@ -74,7 +76,9 @@ class PolicyStore:
 		if self._book is None:
 			versions = list(
 				self.session.scalars(
-					select(WorkPolicyVersion).where(WorkPolicyVersion.status == ACTIVE)
+					select(WorkPolicyVersion)
+					.join(WorkPolicy, WorkPolicyVersion.work_policy_id == WorkPolicy.id)
+					.where(WorkPolicyVersion.status == ACTIVE, WorkPolicy.active.is_(True))
 				)
 			)
 			days: dict[int, list[WorkPolicyDay]] = {v.id: [] for v in versions}
@@ -121,9 +125,10 @@ class PolicyStore:
 		"""Make a draft version usable. Its effective range decides where it applies."""
 		row = self.session.get(WorkPolicyVersion, version_id)
 		if row is None:
-			raise ValidationError("نسخهٔ سیاست کاری پیدا نشد")
+			raise ValidationError(_("Work policy version not found"))
 		if row.status == ACTIVE:
-			raise Conflict("این نسخه از قبل فعال است")
+			raise Conflict(_("This policy version is already active"))
+		validate_version(row)
 		row.status = ACTIVE
 		self.session.flush()
 		audit.log(self.session, "work-policy-version", row.id, "publish", actor.user_id, reason)
@@ -134,7 +139,7 @@ class PolicyStore:
 		"""Withdraw a version: its days fall back to the older work pattern."""
 		row = self.session.get(WorkPolicyVersion, version_id)
 		if row is None:
-			raise ValidationError("نسخهٔ سیاست کاری پیدا نشد")
+			raise ValidationError(_("Work policy version not found"))
 		row.status = "archived"
 		self.session.flush()
 		audit.log(self.session, "work-policy-version", row.id, "archive", actor.user_id, reason)
@@ -152,13 +157,13 @@ def affected_days(version: WorkPolicyVersion, lookback: int = RECALC_LOOKBACK_DA
 def validate_version(row: WorkPolicyVersion) -> None:
 	"""A version needs a sane range and at most one rule per weekday."""
 	if not row.effective_from:
-		raise ValidationError("تاریخ شروع اجرا لازم است")
+		raise ValidationError(_("Effective from is required"))
 	if row.effective_to and row.effective_to < row.effective_from:
-		raise ValidationError("تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد")
+		raise ValidationError(_("The end date is before the start date"))
 	if row.weekly_rest_day is not None and not 0 <= row.weekly_rest_day <= 6:
-		raise ValidationError("روز استراحت هفتگی باید بین ۰ تا ۶ باشد")
+		raise ValidationError(_("The weekly rest day must be between 0 and 6"))
 	seen: set[int] = set()
 	for d in row.days:
 		if d.weekday in seen:
-			raise ValidationError("برای یک روز هفته بیش از یک قاعده وجود ندارد")
+			raise ValidationError(_("Each weekday can appear once"))
 		seen.add(d.weekday)
