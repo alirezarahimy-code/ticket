@@ -92,9 +92,6 @@ function render_header(string $title, ?array $user = null): void
             $supportLinks[] = $submenuLink('hardware-inventory.php', 'موجودی سخت‌افزار و نرم‌افزار');
         }
         $reportLinks = [];
-        if (user_can($user, 'analytics.view')) {
-            $reportLinks[] = $submenuLink('index.php?page=analytics', 'چارت‌ها');
-        }
         if (user_can_any($user, ['logs.activity', 'audit.view', 'logs.view'])) {
             $reportLinks[] = $submenuLink('index.php?page=activity-log', 'لاگ سامانه');
         }
