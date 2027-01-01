@@ -71,6 +71,31 @@ for ($i = 0; $i < $zip->numFiles; $i++) {
 }
 $zip->close();
 
+// Drop every legacy Ticket-specific agent/collector artifact inherited from r28.
+// Only the official OCS Agent 2.11.0.1 path and its adapter/API are allowed.
+$legacyExact = [
+    'modules/hardware-inventory/AgentSigning.php',
+    'modules/hardware-inventory/CollectorAccess.php',
+    'modules/hardware-inventory/DeploymentQueue.php',
+    'modules/hardware-inventory/ServerSetup.php',
+    'api/inventory.php',
+    'api/system-alarms.php',
+    'tools/create-hardware-inventory-agent.php',
+    'tools/manage-hardware-inventory-agent.php',
+    'tools/run-hardware-inventory-deployment-worker.php',
+    'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md',
+    'docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md',
+    'docs/hardware-inventory/LEGACY-ASSET-TABLES-FA.md',
+];
+$allowedTools = ['Explain-Profile.php', 'Update-DocFieldCounts.ps1'];
+foreach (array_keys($files) as $rel) {
+    if (in_array($rel, $legacyExact, true)
+        || str_starts_with($rel, 'modules/hardware-inventory/agent/')
+        || (str_starts_with($rel, 'tools/hardware-inventory/') && !in_array(substr($rel, strlen('tools/hardware-inventory/')), $allowedTools, true))) {
+        unset($files[$rel]);
+    }
+}
+
 // Current project files replace matching r28 paths.
 foreach (array_keys($files) as $rel) {
     $local = $root . '/' . $rel;
@@ -91,7 +116,6 @@ $overlayTree = static function (string $dir) use (&$files, $root): void {
     }
 };
 $overlayTree('modules/hardware-inventory');
-$overlayTree('api');
 $overlayTree('client-agent');
 $overlayTree('tools/hardware-inventory');
 
@@ -99,22 +123,17 @@ foreach ([
     'hardware-inventory.php',
     'index.php',
     'permissions.php',
+    'api/hardware-inventory.php',
+    'api/ocs-adapter.php',
     'tools/maintain-hardware-inventory.php',
     'tools/provision-ocs-gpo.php',
-    'tools/manage-hardware-inventory-agent.php',
-    'tools/create-hardware-inventory-agent.php',
-    'tools/run-hardware-inventory-deployment-worker.php',
     'tools/build_hwi_1_63_13_r29.php',
     'VERSION',
     'docs/HARDWARE-INVENTORY-1.63.13-RELEASE-FA.md',
-    'docs/HARDWARE-INVENTORY-1.63.13-INSTALL-GUIDE-FA.md',
     'docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md',
-    'docs/HARDWARE-INVENTORY-1.63.13-TOOLKIT-FA.md',
     'docs/HARDWARE-INVENTORY-1.63.13-ROLLBACK-FA.md',
     'docs/HARDWARE-INVENTORY-1.63.13-r29-PACKAGE-FA.md',
     'docs/hardware-inventory/RELEASE-ACCEPTANCE-1.63.13-FA.md',
-    'docs/hardware-inventory/AGENT-HANDOFF-1.63.13-FA.md',
-    'docs/hardware-inventory/LEGACY-ASSET-TABLES-FA.md',
     'docs/third-party/OCS-Windows-Agent-LICENSE-2.11.0.1.txt',
 ] as $rel) {
     if (is_file($root . '/' . $rel)) $files[$rel] = (string) file_get_contents($root . '/' . $rel);
@@ -147,7 +166,7 @@ $manifest = [
     'date' => '2027-01-01',
     'revision' => 'r29',
     'title' => 'بستهٔ ۱٫۶۳٫۱۳ r29 — کنترل تغییر سخت‌افزار، شناسنامه و گزارش‌ها',
-    'description' => '1.63.13 r29 Hardware Inventory update: hardware change control (pending/approve/block), agent extraction interval, IT ticket history on computer profiles, live Active Directory user dropdown, three automatic profile fields, corrected change/ticket reports, blacklist dashboard card, all Hardware Inventory migrations (043-055), agent scripts and full documentation.',
+    'description' => '1.63.13 r29 Hardware Inventory update: hardware change control (pending/approve/block), extraction interval, IT ticket history on computer profiles, live Active Directory user dropdown, three automatic profile fields, corrected change/ticket reports, blacklist dashboard card, all Hardware Inventory migrations (043-055), official OCS Agent scripts and full documentation. No legacy Ticket-specific agent or collector files are included.',
     'migrations' => $hwiMigrations,
     'files' => array_keys($files),
     'sha256' => $sha256,

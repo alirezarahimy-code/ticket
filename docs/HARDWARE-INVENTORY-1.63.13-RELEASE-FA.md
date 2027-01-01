@@ -31,11 +31,10 @@
 
 ## Agent و Collector
 
-- **Agent اختصاصی Ticket (.NET x64):** حفظ شده و همچنان مسیر اصلی برداشت برای Windows 10/11 و Windows Server است. نصب راه‌دور و سازوکار فعلی آن حذف نشده‌اند.
-- **OCS Inventory NG 2.11.0.1 (x86/x64):** برای جایگزینی Collector محلی قدیمی، به‌ویژه روی Windows 7/x86 و کلاینت‌های قدیمی اضافه شده است. OCS به‌صورت Standalone اجرا می‌شود؛ OCS Server یا دیتابیس جداگانه لازم نیست.
-- **Collector محلی قدیمی و Inbox:** در این بسته خودکار حذف نمی‌شوند تا امکان بازگشت وجود داشته باشد. پس از پایلوت موفق OCS می‌توان مسیر قدیمی را جداگانه بازنشسته کرد.
+- **تنها مسیر برداشت:** Agent رسمی OCS Inventory NG 2.11.0.1 (x86/x64) در حالت Standalone، سپس Adapter امن XML و API ماژول. OCS Server یا دیتابیس جداگانه لازم نیست.
+- **حذف کامل مسیرهای قدیمی:** این بسته هیچ فایل، سورس، باینری، اسکریپت یا ابزار ایجنت و Collector اختصاصی قدیمی را حمل نمی‌کند. مسیر قدیمی در سامانه غیرفعال است و توکن آن پذیرفته نمی‌شود.
 
-اعتبارنامهٔ OCS در جداول مستقل `hardware_inventory_ocs_credentials` و `hardware_inventory_ocs_previous_tokens` نگهداری می‌شود. مهاجرت 054 همچنین نصب‌هایی را که ابزار r27 قبلاً توکن OCS را در ردیف Agent اختصاصی نوشته باشد اصلاح می‌کند: هش OCS را به جدول مستقل منتقل می‌کند و در صورت باقی‌بودن مهلت ۷روزه، توکن قبلی Agent اختصاصی را بازمی‌گرداند. چرخش توکن OCS در ادامه، توکن Agent اختصاصی Ticket را تغییر نمی‌دهد. فایل اعتبارنامهٔ هر دستگاه با ACL محدود به Computer Account خودش، SYSTEM و Administrators محافظت می‌شود.
+اعتبارنامهٔ OCS در جداول مستقل `hardware_inventory_ocs_credentials` و `hardware_inventory_ocs_previous_tokens` نگهداری می‌شود. فایل اعتبارنامهٔ هر دستگاه با ACL محدود به Computer Account خودش، SYSTEM و Administrators محافظت می‌شود.
 
 ## مهاجرت‌های ماژول استخراج (r29)
 
@@ -64,7 +63,7 @@ Adapter فقط HTTPS معتبر را می‌پذیرد و HMAC-SHA256، Timestam
 
 آزمون‌های CI این بسته شامل بررسی قرارداد ۷۶ فیلدی، تست Adapter XML، تست مهاجرت‌های MariaDB، تست API و توکن‌های مستقل، تست صفحات ماژول، بررسی بسته با Reader/Extractor واقعی updater و Parse اسکریپت‌های PowerShell است. این آزمون‌ها جایگزین آزمایش واقعی با Domain Controller، GPO، Firewall، SMB/WinRM، آنتی‌ویروس و کلاینت‌های سازمان نیستند.
 
-این بسته روی سرور عملیاتی کاربر نصب نشده است. پیش از استقرار انبوه باید نسخهٔ پشتیبان کامل تهیه و OCS روی یک Windows 7 x86 و یک Windows 10/11 x64 پایلوت شود. Agent اختصاصی Ticket را حذف نکنید؛ فقط Collector قدیمی را پس از اثبات موفقیت OCS بازنشسته کنید.
+این بسته روی سرور عملیاتی کاربر نصب نشده است. پیش از استقرار انبوه باید نسخهٔ پشتیبان کامل تهیه و OCS روی یک Windows 7 x86 و یک Windows 10/11 x64 پایلوت شود.
 
 ## مشخصات تحویل
 
@@ -72,4 +71,4 @@ Adapter فقط HTTPS معتبر را می‌پذیرد و HMAC-SHA256، Timestam
 - Source baseline: `arena/8b25ac53-ticket`
 - Repair branch: `arena/hwi-ocs-preserve-full-module`
 - Main branch: دست‌نخورده
-- Package includes: entrypoint مستقل، تمام صفحات ماژول، APIها، Agent رسمی OCS x86/x64، ابزار GPO، ابزارهای Agent اختصاصی Ticket، پنج migration و راهنمای فارسی.
+- Package includes: entrypoint مستقل، تمام صفحات ماژول، APIها، Agent رسمی OCS x86/x64، اسکریپت‌های GPO و Collector OCS، ابزار GPO، همهٔ مهاجرت‌های ماژول و راهنمای فارسی. هیچ فایل ایجنت یا Collector اختصاصی قدیمی در بسته نیست.

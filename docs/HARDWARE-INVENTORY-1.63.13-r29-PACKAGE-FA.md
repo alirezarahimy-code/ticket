@@ -16,7 +16,7 @@
 ## محتوای بسته
 
 - ماژول کامل Hardware Inventory، نقطهٔ ورود `hardware-inventory.php`، APIها و Adapter OCS
-- Agent اختصاصی Ticket، Agent رسمی OCS Inventory NG 2.11.0.1 برای x86 و x64 و همهٔ اسکریپت‌های GPO/نصب/استقرار
+- Agent رسمی OCS Inventory NG 2.11.0.1 برای x86 و x64 و همهٔ اسکریپت‌های GPO/نصب/استقرار OCS؛ هیچ فایل یا ابزار ایجنت و Collector اختصاصی قدیمی در بسته نیست
 - ابزارهای `tools/` و `tools/hardware-inventory/`
 - مستندات `docs/` شامل راهنمای نصب OCS، یادداشت انتشار، معیار پذیرش و همین سند
 - گزارش تغییرات: `downloads/CHANGE-REPORT-FA-1.63.13-r29.md`

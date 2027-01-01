@@ -10,20 +10,18 @@
 - migrations/047-hardware-inventory-independent-permissions.sql: جداسازی مجوزهای مشاهده، مدیریت و خروجی Inventory از مجوزهای قدیمی Asset و انتقال grantهای قبلی.
 - migrations/048؛ وابستگی مجوز مشاهده، 049؛ جست‌وجوی `search_text`، 050؛ فرم تحویل، 052؛ جدول‌های سوئیچ و نگاشت MAC به پورت.
 - `RateLimit.php`: ثبت مستقل سهمیهٔ آی‌پی پیش از خواندن بدنهٔ API.
-- api/hardware-inventory.php: دریافت امن و idempotent داده از Agent.
-- tools/create-hardware-inventory-agent.php: ساخت هویت و توکن یک Agent از CLI؛ توکن فقط یک بار چاپ می‌شود.
-- tools/manage-hardware-inventory-agent.php: چرخش و ابطال امن توکن Agent.
-- agent/HardwareInventory.Agent: Windows Service مبتنی بر .NET 10، جمع‌آوری WMI، صف SQLite آفلاین و ارسال مجدد.
+- api/hardware-inventory.php: دریافت امن و idempotent داده از Adapter رسمی OCS.
+- api/ocs-adapter.php: تبدیل XML رسمی OCS 2.11.0.1 به Snapshot ماژول.
+- client-agent: اسکریپت‌های رسمی OCS/GPO برای نصب Agent رسمی و ارسال XML.
+- هیچ فایل، سورس یا ابزار ایجنت و Collector اختصاصی قدیمی در این ماژول یا بسته نیست.
 
 ## استقرار مرحله‌ای
 1. از پایگاه‌داده نسخه پشتیبان بگیرید.
-2. از بخش به‌روزرسانی سامانه، ZIP سازگار با `1.63.12-r25` را نصب کنید. فقط مهاجرت‌های ثبت‌نشده از میان 053 و 044 تا 050 و 052 و 054 اجرا می‌شوند. نصب تمیز پایهٔ `1.63.12-r25` این مهاجرت‌های ماژول را ندارد. SQL را دستی اجرا نکنید.
-3. از ریشه سامانه اجرا کنید: php tools/create-hardware-inventory-agent.php --label="نام دستگاه".
-4. شناسه Agent و توکن چاپ‌شده را فقط در فرایند نصب امن Agent وارد کنید.
-5. Agent را با endpoint نهایی HTTPS تنظیم و به‌صورت Windows Service نصب کنید.
-6. برای چرخش توکن: php tools/manage-hardware-inventory-agent.php --rotate=AGENT-UUID و برای ابطال: php tools/manage-hardware-inventory-agent.php --revoke=AGENT-UUID.
-7. برای نصب مجدد، نصب‌کننده Agent را اجرا کنید؛ توکن در prompt مخفی پرسیده می‌شود و با DPAPI محافظت می‌شود.
-8. دریافت را در جدول‌های hardware_inventory_agents و hardware_inventory_snapshots بررسی کنید.
+2. از بخش به‌روزرسانی سامانه، ZIP را نصب کنید. فقط مهاجرت‌های ثبت‌نشده اجرا می‌شوند و SQL را دستی اجرا نکنید.
+3. در صفحهٔ ماژول، رایانه‌های دامنه را انتخاب و «ثبت رایانه‌ها برای OCS» را اجرا کنید.
+4. با `tools/provision-ocs-gpo.php` فایل اعتبارنامهٔ اختصاصی هر رایانه را بسازید.
+5. پوشهٔ `client-agent` را روی Share استقرار قرار دهید و `Install-OCSAgent-GPO.ps1` را از طریق GPO اجرا کنید.
+6. دریافت را در جدول‌های hardware_inventory_agents و hardware_inventory_snapshots بررسی کنید.
 
 ## قرارداد داده
 هر برداشت یک JSON کامل و مستقل است. سرور بر اساس SHA-256 از payload تکرارهای یکسان را حذف می‌کند. Nonce یکتا، بازپخش درخواست HTTP را رد می‌کند. هر درخواست علاوه بر TLS با HMAC-SHA256 روی ترکیب Timestamp، Nonce و بایت‌های دقیق Payload امضا می‌شود؛ API امضا را با توکن Agent بررسی می‌کند و درخواست فاقد امضای معتبر را نمی‌پذیرد. Agent تا دریافت پاسخ موفق، داده را در SQLite نگه می‌دارد. داده‌های این ماژول در جدول‌های مستقل ذخیره می‌شوند؛ پل «سیستم مرتبط» که پیش‌فرض روشن است، می‌تواند رکورد دستگاه را در assets ایجاد کند و اطلاعات شبکهٔ آن را به‌روز کند؛ شناسنامه در جداول مستقل می‌ماند.
@@ -76,7 +74,7 @@ Agent رسمی OCS 2.11.0.1 از طریق GPO روی Windows 7 و 10 (x86/x64) �
 
 ## راهنمای بستهٔ واحد نسخه 1.63.13
 
-راهنمای کامل بازیابی رابط و استقرار OCS/GPO در `docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md` قرار دارد. ZIP ترمیمی شامل تمام صفحات مستقل ماژول، Agent رسمی OCS برای x86 و x64، اسکریپت‌های نصب، Adapter و ابزارهای حفظ Agent اختصاصی Ticket است.
+راهنمای کامل بازیابی رابط و استقرار OCS/GPO در `docs/HARDWARE-INVENTORY-1.63.13-OCS-INSTALL-GUIDE-FA.md` قرار دارد. ZIP شامل تمام صفحات مستقل ماژول، Agent رسمی OCS برای x86 و x64، اسکریپت‌های نصب GPO و Adapter است و هیچ فایل ایجنت یا Collector اختصاصی قدیمی ندارد.
 
 
 ## امنیت، مجوز و سیاست داده نسخه 1.63.13
@@ -113,7 +111,6 @@ php tools/maintain-hardware-inventory.php --notes-days=730 --tags-days=730 --pro
 
 کد ایجنت و Collector قدیمی از سامانه حذف شده است و مسیر بازگشت فعالی ندارد. جدول‌های قدیمی فقط برای نگهداری تاریخچه باقی می‌مانند و احراز هویت آن‌ها غیرفعال است.
 
-**Inbox از UI:** مسیر Inbox را می‌توان در «تنظیمات و امنیت ← سیاست Inbox» تعیین کرد؛ مقدار خالی یعنی استفاده از `config.php`. حساب سرویس وب باید روی اشتراک Inbox حق Change داشته باشد.
 
 
 ## نسخه 1.63.13 — ارتقا از 1.63.12
