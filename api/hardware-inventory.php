@@ -5,6 +5,8 @@ require dirname(__DIR__) . '/bootstrap.php';
 require_once dirname(__DIR__) . '/modules/hardware-inventory/AssetBridge.php';
 require_once dirname(__DIR__) . '/modules/hardware-inventory/Ingest.php';
 require_once dirname(__DIR__) . '/modules/hardware-inventory/RateLimit.php';
+require_once dirname(__DIR__) . '/modules/hardware-inventory/HardwareChanges.php';
+require_once dirname(__DIR__) . '/modules/hardware-inventory/Schedule.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -40,8 +42,19 @@ function hwi_security_log(string $event, string $agentUuid = ''): void
         'occurred_at' => gmdate('c'),
     ];
     $line = '[hardware-inventory-security] ' . json_encode($entry, JSON_UNESCAPED_SLASHES);
-    if (function_exists('app_error_log')) app_error_log($line);
-    else error_log($line);
+    // ثبت به‌عنوان رویداد امنیتی (نه خطای PHP سامانه)، تا در لاگینگ
+    // به SYS-PHP-001 گروه‌بندی و به‌عنوان «فاجعه» تشدید نشود.
+    if (function_exists('system_log')) {
+        system_log('warning', 'hardware-inventory', 'رویداد امنیتی سخت‌افزار: ' . $event, [
+            'code' => 'SEC-ACL-001',
+            'category' => 'security',
+            'technical' => $line,
+        ]);
+    } elseif (function_exists('app_error_log')) {
+        app_error_log($line);
+    } else {
+        error_log($line);
+    }
 }
 
 /** Bound the decoded JSON tree independently of the HTTP body-size limit. */
@@ -164,6 +177,10 @@ $machineGuidRaw = $computer['machine_guid'] ?? '';
 if ($machineGuidRaw !== null && !is_string($machineGuidRaw)) hwi_reply(422, ['ok'=>false,'error'=>'machine_guid_invalid']);
 $machineGuid = trim((string) ($machineGuidRaw ?? ''));
 if (strlen($machineGuid) > 100) hwi_reply(422, ['ok'=>false,'error'=>'machine_guid_too_long']);
+$assetTagRaw = $computer['asset_tag'] ?? '';
+if ($assetTagRaw !== null && !is_string($assetTagRaw)) hwi_reply(422, ['ok'=>false,'error'=>'asset_tag_invalid']);
+$assetTag = trim((string) ($assetTagRaw ?? ''));
+if (strlen($assetTag) > 100) hwi_reply(422, ['ok'=>false,'error'=>'asset_tag_too_long']);
 
 $agentUuid = trim((string) ($_SERVER['HTTP_X_AGENT_ID'] ?? ''));
 $token = trim((string) ($_SERVER['HTTP_X_AGENT_TOKEN'] ?? ''));
@@ -184,8 +201,10 @@ try {
     $pdo = db();
     $pdo->beginTransaction();
 
-    /* Lock the Agent row in the same transaction as ingest so revoke cannot race a request. */
-    $find = $pdo->prepare('SELECT id,token_hash,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
+    /* OCS is the only accepted collector identity. Lock the device row so a
+       disable/rotation cannot race an ingest request. Legacy Ticket Agent
+       token_hash values in hardware_inventory_agents are never accepted here. */
+    $find = $pdo->prepare('SELECT id,is_enabled FROM hardware_inventory_agents WHERE agent_uuid=? LIMIT 1 FOR UPDATE');
     $find->execute([$agentUuid]);
     $agent = $find->fetch(PDO::FETCH_ASSOC);
     if (!$agent || (int) $agent['is_enabled'] !== 1) {
@@ -195,11 +214,18 @@ try {
     }
 
     $providedHash = hash('sha256', $token);
-    $tokenValid = hash_equals((string) $agent['token_hash'], $providedHash);
-    if (!$tokenValid) {
-        $previous = $pdo->prepare('SELECT token_hash FROM hardware_inventory_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
-        $previous->execute([(int) $agent['id']]);
-        foreach ($previous->fetchAll(PDO::FETCH_COLUMN) as $previousHash) {
+    $authKind = 'ocs_agent';
+    $ocsCredentialQuery = $pdo->prepare('SELECT token_hash,is_enabled FROM hardware_inventory_ocs_credentials WHERE agent_id=? LIMIT 1 FOR UPDATE');
+    $ocsCredentialQuery->execute([(int) $agent['id']]);
+    $ocsCredential = $ocsCredentialQuery->fetch(PDO::FETCH_ASSOC);
+    $tokenValid = is_array($ocsCredential)
+        && (int) ($ocsCredential['is_enabled'] ?? 0) === 1
+        && is_string($ocsCredential['token_hash'] ?? null)
+        && hash_equals((string) $ocsCredential['token_hash'], $providedHash);
+    if (!$tokenValid && is_array($ocsCredential) && (int) ($ocsCredential['is_enabled'] ?? 0) === 1) {
+        $ocsPrevious = $pdo->prepare('SELECT token_hash FROM hardware_inventory_ocs_previous_tokens WHERE agent_id=? AND expires_at>NOW()');
+        $ocsPrevious->execute([(int) $agent['id']]);
+        foreach ($ocsPrevious->fetchAll(PDO::FETCH_COLUMN) as $previousHash) {
             if (is_string($previousHash) && hash_equals($previousHash, $providedHash)) {
                 $tokenValid = true;
                 break;
@@ -235,22 +261,86 @@ try {
     // The computer list searches search_text only (migration 049); without this the
     // Agent path stored snapshots that no serial or software search could ever find.
     $searchText = hwi_ingest_search_text($payload);
-    $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json,search_text)
-        VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), captured_at=VALUES(captured_at), received_at=NOW(), search_text=VALUES(search_text)');
-    $s->execute([$agentId, $captured, $payloadHash, $raw, $searchText]);
+    $hardwareStateSupported = hwi_hardware_state_supported($pdo);
+    $previousSnapshotId = 0;
+    $previousPayload = null;
+    if ($hardwareStateSupported) {
+        $previousQuery = $pdo->prepare("SELECT id,payload_json FROM hardware_inventory_snapshots WHERE agent_id=? AND hardware_state='approved' ORDER BY captured_at DESC,id DESC LIMIT 1");
+    } else {
+        $previousQuery = $pdo->prepare('SELECT id,payload_json FROM hardware_inventory_snapshots WHERE agent_id=? ORDER BY captured_at DESC,id DESC LIMIT 1');
+    }
+    $previousQuery->execute([$agentId]);
+    $previousRow = $previousQuery->fetch(PDO::FETCH_ASSOC);
+    if (is_array($previousRow)) {
+        $previousSnapshotId = (int) ($previousRow['id'] ?? 0);
+        $decodedPrevious = json_decode((string) ($previousRow['payload_json'] ?? ''), true);
+        if (is_array($decodedPrevious)) $previousPayload = $decodedPrevious;
+    }
+    $hardwareChanges = $previousPayload !== null ? hwi_hardware_changes_between($previousPayload, $payload) : [];
+    $agentBlocked = hwi_agent_is_blocked($pdo, $agentId);
+    $snapshotState = ($hardwareStateSupported && $previousSnapshotId > 0 && $hardwareChanges !== [])
+        ? ($agentBlocked ? 'blocked' : 'pending')
+        : 'approved';
+
+    if ($hardwareStateSupported) {
+        $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json,search_text,hardware_state)
+            VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), captured_at=VALUES(captured_at), received_at=NOW(), search_text=VALUES(search_text), hardware_state=VALUES(hardware_state)');
+        $s->execute([$agentId, $captured, $payloadHash, $raw, $searchText, $snapshotState]);
+    } else {
+        $s = $pdo->prepare('INSERT INTO hardware_inventory_snapshots(agent_id,captured_at,payload_sha256,payload_json,search_text)
+            VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), captured_at=VALUES(captured_at), received_at=NOW(), search_text=VALUES(search_text)');
+        $s->execute([$agentId, $captured, $payloadHash, $raw, $searchText]);
+    }
     $snapshotId = (int) $pdo->lastInsertId();
 
-    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),last_seen_at=NOW() WHERE id=?");
-    $u->execute([$safeHostname, $machineGuid, $agentId]);
+    $hardwareChangeId = 0;
+    $hardwareChangeNew = false;
+    $hardwareChangeSummary = '';
+    if ($hardwareStateSupported) {
+        if (in_array($snapshotState, ['pending', 'blocked'], true)) {
+            $summary = hwi_hardware_change_summary($hardwareChanges);
+            $hardwareChangeSummary = $summary;
+            $changeHash = hwi_hardware_change_hash($hardwareChanges);
+            $detailsJson = json_encode(['changes'=>$hardwareChanges, 'baseline_snapshot_id'=>$previousSnapshotId], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $openStatus = $snapshotState === 'blocked' ? 'blocked' : 'pending';
+            $openQuery = $pdo->prepare('SELECT id,snapshot_id FROM hardware_inventory_changes WHERE agent_id=? AND status=? ORDER BY id DESC LIMIT 1 FOR UPDATE');
+            $openQuery->execute([$agentId, $openStatus]);
+            $openChange = $openQuery->fetch(PDO::FETCH_ASSOC);
+            if (is_array($openChange)) {
+                $hardwareChangeId = (int) $openChange['id'];
+                $hardwareChangeNew = (int) ($openChange['snapshot_id'] ?? 0) !== $snapshotId;
+                $pdo->prepare('UPDATE hardware_inventory_changes SET snapshot_id=?,baseline_snapshot_id=?,change_hash=?,summary=?,details_json=?,updated_at=NOW() WHERE id=?')
+                    ->execute([$snapshotId, $previousSnapshotId, $changeHash, $summary, is_string($detailsJson) ? $detailsJson : '{}', $hardwareChangeId]);
+            } else {
+                $pdo->prepare('INSERT INTO hardware_inventory_changes(agent_id,snapshot_id,baseline_snapshot_id,change_hash,summary,details_json,status) VALUES(?,?,?,?,?,?,?)')
+                    ->execute([$agentId, $snapshotId, $previousSnapshotId, $changeHash, $summary, is_string($detailsJson) ? $detailsJson : '{}', $openStatus]);
+                $hardwareChangeId = (int) $pdo->lastInsertId();
+                $hardwareChangeNew = true;
+            }
+        } elseif ($hardwareChanges === []) {
+            $pdo->prepare("UPDATE hardware_inventory_changes SET status='superseded',decided_at=NOW(),decision_note=? WHERE agent_id=? AND status='pending'")
+                ->execute(['سخت‌افزار به وضعیت تأییدشدهٔ قبلی برگشت.', $agentId]);
+        }
+    }
 
+    $u = $pdo->prepare("UPDATE hardware_inventory_agents SET hostname=?,machine_guid=NULLIF(?,''),asset_tag=COALESCE(NULLIF(asset_tag,''),NULLIF(?,'')),last_seen_at=NOW() WHERE id=?");
+    $u->execute([$safeHostname, $machineGuid, $assetTag, $agentId]);
+    $pdo->prepare('UPDATE hardware_inventory_ocs_credentials SET last_seen_at=NOW() WHERE agent_id=?')->execute([$agentId]);
+
+    $eventType = 'snapshot_received_ocs';
     $event = $pdo->prepare('INSERT INTO hardware_inventory_events(agent_id,event_uuid,event_type,occurred_at,payload_json) VALUES(?,?,?,?,?)');
-    $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), 'snapshot_received', date('Y-m-d H:i:s'), json_encode(['snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash], JSON_UNESCAPED_SLASHES)]);
+    $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), $eventType, date('Y-m-d H:i:s'), json_encode(['snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash,'hardware_state'=>$snapshotState], JSON_UNESCAPED_SLASHES)]);
+    if ($hardwareChangeId > 0 && $hardwareChangeNew) {
+        $changeEventType = $snapshotState === 'blocked' ? 'hardware_change_blocked_ingest' : 'hardware_change_pending';
+        $event->execute([$agentId, sprintf('%04x%04x-%04x-4%03x-%04x-%04x%04x%04x', random_int(0,65535), random_int(0,65535), random_int(0,65535), random_int(0,4095), random_int(0,16383)|32768, random_int(0,65535), random_int(0,65535), random_int(0,65535)), $changeEventType, date('Y-m-d H:i:s'), json_encode(['change_id'=>$hardwareChangeId,'snapshot_id'=>$snapshotId,'summary'=>$hardwareChangeSummary], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+    }
     $pdo->commit();
 
     /* Keep Request Center's «سیستم مرتبط» list current; never fail the ingest for it. */
     try { hwi_assets_sync_payload($pdo, $payload); } catch (Throwable) {}
 
-    hwi_reply(200, ['ok'=>true,'acknowledged'=>true,'snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash]);
+    $effectiveInterval = hwi_agent_scan_interval($pdo, $agentId);
+    hwi_reply(200, ['ok'=>true,'acknowledged'=>true,'snapshot_id'=>$snapshotId,'payload_sha256'=>$payloadHash,'scan_interval_days'=>$effectiveInterval,'hardware_change_pending'=>$snapshotState === 'pending','hardware_state'=>$snapshotState,'blocked'=>$agentBlocked]);
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
     if ($e instanceof PDOException && (string) $e->getCode() === '23000') hwi_reply(409, ['ok'=>false,'error'=>'nonce_replayed']);
