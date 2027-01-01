@@ -83,9 +83,10 @@ log_issue_events	install-empty-db.sql	1576
 log_issue_notifications	install-empty-db.sql	1583
 schema_updates	install-empty-db.sql	1602
 request_center_appointments	install-empty-db.sql	1612
-food_monthly_prices	install-empty-db.sql	1687
-food_leftover_allocations	install-empty-db.sql	1701
-food_reconciliation_change_audit	install-empty-db.sql	1714
+food_monthly_prices	install-empty-db.sql	1688
+food_leftover_allocations	install-empty-db.sql	1702
+food_reconciliation_change_audit	install-empty-db.sql	1715
+food_absence_excuse_events	install-empty-db.sql	1731
 settings	migrations/003-sync-schema-151.sql	5
 departments	migrations/003-sync-schema-151.sql	9
 org_units	migrations/003-sync-schema-151.sql	18
@@ -175,6 +176,7 @@ food_guest_actuals	migrations/038-food-guest-actuals.sql	4
 food_monthly_prices	migrations/041-food-monthly-prices-and-leftover-allocations.sql	5
 food_leftover_allocations	migrations/041-food-monthly-prices-and-leftover-allocations.sql	19
 food_reconciliation_change_audit	migrations/041-food-monthly-prices-and-leftover-allocations.sql	32
+food_absence_excuse_events	migrations/051-food-absence-excuses.sql	1
 settings	schema.sql	1
 departments	schema.sql	6
 org_companies	schema.sql	18
@@ -259,9 +261,10 @@ log_issue_events	schema.sql	1527
 log_issue_notifications	schema.sql	1534
 schema_updates	schema.sql	1553
 request_center_appointments	schema.sql	1564
-food_monthly_prices	schema.sql	1639
-food_leftover_allocations	schema.sql	1653
-food_reconciliation_change_audit	schema.sql	1666
+food_monthly_prices	schema.sql	1640
+food_leftover_allocations	schema.sql	1654
+food_reconciliation_change_audit	schema.sql	1667
+food_absence_excuse_events	schema.sql	1683
 chatbot_faq	updates/2026-10-11-chatbot/migrations/001-chatbot-tables.sql	3
 chatbot_logs	updates/2026-10-11-chatbot/migrations/001-chatbot-tables.sql	15
 food_ticket_daily_absence	updates/2026-10-27-release-162-34-attendance-delivery-reconciliation/migrations/012-manual-attendance-clears-absences.sql	4
